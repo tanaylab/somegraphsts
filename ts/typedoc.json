@@ -1,0 +1,14 @@
+{
+    "entryPoints": ["src/index.ts"],
+    "out": "../docs/v0.1.0/ts",
+    "name": "SomeGraphs.js",
+    "treatWarningsAsErrors": true,
+    "validation": {
+        "notExported": true,
+        "invalidLink": true,
+        "notDocumented": true
+    },
+    "requiredToBeDocumented": ["Function", "Variable", "Class", "Interface", "TypeAlias", "Property", "Method", "Enum"],
+    "githubPages": false,
+    "disableSources": true
+}

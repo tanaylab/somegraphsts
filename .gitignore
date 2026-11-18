@@ -1,0 +1,7 @@
+build/
+ts/node_modules/
+ts/src/generated/
+ts/test-results/
+ts/playwright-report/
+.*.swp
+.DS_Store

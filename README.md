@@ -1,0 +1,43 @@
+# SomeGraphs.js - Language-agnostic graphs
+
+## Status
+
+Under development, in parallel to [SomeGraphs.jl](https://github.com/tanaylab/SomeGraphs.jl). Nothing works yet.
+
+## Motivation
+
+The goals of this are:
+
+  - Describe every graph by a single schema. The structs of each language (Julia, Python, R) are generated from it, so
+    they always agree.
+
+  - Render the graphs (using [Plotly](https://plotly.com/javascript/)) by a single TypeScript implementation. It runs
+    in the browser, in Jupyter notebooks of every language, and (through Kaleido) for static images.
+
+  - Do the heavy numeric work (such as ordering the rows and columns of a heatmap) in WebAssembly compiled from C. The
+    same binary runs in the browser and on the server, and gives the same results.
+
+Non-goals are:
+
+  - Get the data of the graphs. This is the job of the data sources, which come from outside of this package.
+
+## Architecture
+
+  - `c/` holds the C sources of the numeric functions, and their tests. They are compiled to WebAssembly, and natively
+    for the tests (using [SIMDe](https://github.com/simd-everywhere/simde) for the SIMD intrinsics).
+
+  - `ts/` holds the TypeScript sources, their tests, and the browser tests.
+
+  - `dist/` holds the published outputs: the WebAssembly module, the JavaScript bundle, and the generated code of the
+    language wrappers. Consumers only ever use this directory.
+
+  - `docs/` holds the generated documentation of the TypeScript API and of the C API.
+
+## Development
+
+Create the conda environment with `conda env create --file environment.yml`, then install the TypeScript tools with
+`cd ts && npm install`. Run `make reformat` to format the sources, and `make -j pc` to check everything before a commit.
+
+## License (MIT)
+
+See [LICENSE.md](LICENSE.md).

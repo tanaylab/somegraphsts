@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <title>SomeGraphs.js browser tests</title>
+    </head>
+    <body>
+        <script type="module">
+            // Load the published bundle, as a consumer would, and expose it to the tests.
+            import * as somegraphs from "/dist/somegraphs.js";
+            window.somegraphs = somegraphs;
+        </script>
+    </body>
+</html>

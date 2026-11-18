@@ -1,0 +1,13 @@
+{
+    "name": "somegraphs",
+    "version": "0.1.0",
+    "description": "Language-agnostic graphs: a single schema, a TypeScript renderer, and WebAssembly numerics.",
+    "type": "module",
+    "main": "somegraphs.js",
+    "exports": {
+        ".": "./somegraphs.js",
+        "./somegraphs.wasm": "./somegraphs.wasm"
+    },
+    "files": ["somegraphs.js", "somegraphs.wasm"],
+    "license": "MIT"
+}

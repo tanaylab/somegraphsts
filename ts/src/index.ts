@@ -1,0 +1,13 @@
+/**
+ * SomeGraphs.js: language-agnostic graphs.
+ *
+ * The graph structs are described by a single schema, the graphs are rendered (using Plotly) by this package, and the
+ * heavy numeric work runs in WebAssembly compiled from C. Thin wrappers make this usable from Julia, Python and R.
+ *
+ * @packageDocumentation
+ */
+
+export { sumFloat32 } from "./numerics.ts";
+
+/** The version of the SomeGraphs.js package. */
+export const VERSION = "0.1.0";

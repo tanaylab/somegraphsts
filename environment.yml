@@ -1,0 +1,18 @@
+# The conda environment for developing SomeGraphs.js: Node for the TypeScript tooling, clang/LLVM for the C code (both
+# the WASM and the native test builds), SIMDe for compiling WASM SIMD intrinsics natively, Doxygen for the C docs, and
+# the libraries the headless browser of the tests needs.
+name: somegraphs-js
+channels:
+  - conda-forge
+dependencies:
+  - nodejs=26
+  - clang=23
+  - clang-tools=23
+  - lld=23
+  - llvm-tools=23
+  - compiler-rt=23
+  - simde
+  - doxygen
+  - make
+  - at-spi2-atk
+  - libgbm

@@ -1,0 +1,18 @@
+# The C lint checks. Every warning fails the gate. The insecure-API check is off: it asks for the C11 Annex K functions,
+# which neither clang nor glibc implement.
+Checks: >
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  misc-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -bugprone-easily-swappable-parameters,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -cert-err33-c,
+  -misc-include-cleaner,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'c/(src|test)/.*'
