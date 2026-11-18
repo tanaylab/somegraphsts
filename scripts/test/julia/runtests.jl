@@ -1,5 +1,7 @@
 # Tests of the generated Julia code: the golden module of the fixture schema (in scripts/test/golden/julia), and that
 # the module of the real schema (in dist/julia) loads.
+import Clustering
+using JSON
 using NamedArrays
 using OrderedCollections
 using Test
@@ -10,6 +12,17 @@ using .SomeGraphsSchema
 # The module of the real schema has the same name, so it is loaded inside another module.
 module RealSchema
 include(joinpath(@__DIR__, "..", "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
+end
+
+# Parse JSON text into mutable dictionaries and vectors, as the tests modify them.
+function parsed(json)::Any
+    return JSON.parse(JSON.json(json); dicttype = Dict{String, Any})
+end
+
+# Send a value through the wire (as JSON text) and back.
+function round_trip(type::Type, value)::Any
+    json, buffers = to_wire(value)
+    return from_wire(type, parsed(json), buffers)
 end
 
 @testset "SomeGraphsSchema" begin
@@ -103,6 +116,137 @@ end
         @test placement.status == partial
         @test_throws UndefKeywordError Placement(; order = [1])
         @test convert(Outcome, "oops") isa Failed
+    end
+
+    @testset "wire" begin
+        @testset "graph" begin
+            graph = PointsGraph(;
+                data = PointsGraphData(;
+                    xs = [1.5, 2.5],
+                    names = ["a", "b"],
+                    labels = ["x", nothing],
+                    order = [2, 1],
+                    matrix = [[1.0, 2.0], [3.0, 4.0]],
+                    selection = Box(; x0 = 1, x1 = 2),
+                ),
+                configuration = PointsGraphConfiguration(;
+                    mode = slow,
+                    shape = Circle(; radius = 2),
+                    palette = ["A" => "red"],
+                    width = 600,
+                ),
+            )
+            json, buffers = to_wire(graph)
+            @test json["kind"] == "PointsGraph"
+            @test json["data"]["kind"] == "PointsGraphData"
+            @test json["data"]["order"] == [1, 0]
+            @test json["data"]["xs"] == Dict("\$buffer" => 0, "dtype" => "float32", "length" => 2)
+            @test reinterpret(Float32, buffers[1]) == Float32[1.5, 2.5]
+            @test json["data"]["sizes"] === nothing
+            @test json["configuration"]["shape"] == Dict("kind" => "Circle", "radius" => 2.0)
+            @test json["configuration"]["mode"] == "slow"
+            back = round_trip(PointsGraph, graph)
+            @test back isa PointsGraph
+            @test back.data.xs == [1.5, 2.5]
+            @test back.data.sizes === nothing
+            @test back.data.order == [2, 1]
+            @test back.data.labels == ["x", nothing]
+            @test back.data.matrix == [[1.0, 2.0], [3.0, 4.0]]
+            @test back.data.selection.x1 == 2
+            @test back.configuration.mode == slow
+            @test back.configuration.shape isa Circle
+            @test back.configuration.shape.radius == 2
+            @test back.configuration.palette.keys == ["A"]
+            @test back.configuration.width == 600
+            @test round_trip(Graph, graph) isa PointsGraph
+        end
+
+        @testset "tree" begin
+            hclust = Clustering.hclust([0.0 1.0 4.0; 1.0 0.0 2.0; 4.0 2.0 0.0]; linkage = :average)
+            data = PointsGraphData(; tree = hclust)
+            json, _ = to_wire(data)
+            @test length(json["tree"]["lefts"]) == 2
+            @test json["tree"]["sizes"] == [2, 3]
+            @test json["tree"]["linkage"] == "average"
+            back = round_trip(PointsGraphData, data).tree
+            @test back.merges == hclust.merges
+            @test back.heights == hclust.heights
+            @test back.order == hclust.order
+            @test back.linkage == hclust.linkage
+        end
+
+        @testset "outputs" begin
+            placement = Placement(;
+                order = [3, 1, 2],
+                tree = nothing,
+                bounds = Box(),
+                mode = fast,
+                scales = [0.5],
+                status = partial,
+            )
+            back = round_trip(Placement, placement)
+            @test back.order == [3, 1, 2]
+            @test back.status == partial
+            @test back.scales == [0.5]
+            @test round_trip(Outcome, Failed(; message = "oops")).message == "oops"
+        end
+
+        @testset "failures to write" begin
+            @test_throws "value.x0: is not finite: NaN" to_wire(Box(; x0 = NaN))
+            @test_throws "value.order[1]: is not a (1-based) index: 0" to_wire(PointsGraphData(; order = [0]))
+        end
+
+        @testset "failures to read" begin
+            wire, buffers = to_wire(PointsGraph())
+            json = parsed(wire)
+            # Read a modified copy of the graph's JSON, with the graph's buffers.
+            function read_modified(modify::Function, read_buffers = buffers)::Any
+                modified = deepcopy(json)
+                modify(modified)
+                return from_wire(PointsGraph, modified, read_buffers; name = "graph")
+            end
+            @test_throws "graph.configuration.shape.kind: is not a kind of Shape: \"Hexagon\"" read_modified(
+                modified -> modified["configuration"]["shape"]["kind"] = "Hexagon",
+            )
+            @test_throws "graph.data.names: is missing" read_modified(modified -> delete!(modified["data"], "names"))
+            @test_throws "graph.data.sise: is not a field" read_modified(modified -> modified["data"]["sise"] = 1)
+            @test_throws "graph.configuration.title: expected a string" read_modified(
+                modified -> modified["configuration"]["title"] = 3,
+            )
+            @test_throws "graph.configuration.mode: is not a Mode: \"medium\"" read_modified(
+                modified -> modified["configuration"]["mode"] = "medium",
+            )
+            @test_throws "graph.kind: expected \"PointsGraph\"" read_modified(modified -> modified["kind"] = "BarsGraph")
+            @test_throws "graph.data.order[2]: expected a (0-based) index" read_modified(
+                modified -> modified["data"]["order"] = [0, -1],
+            )
+            @test_throws "graph.data.matrix[1, 2]: expected a number" read_modified(
+                modified -> modified["data"]["matrix"] = [[1, "x"]],
+            )
+            @test_throws "graph.data.tree.order: expected a permutation of the leaves" read_modified(
+                modified -> modified["data"]["tree"] = Dict{String, Any}(
+                    "lefts" => [0, 3],
+                    "rights" => [1, 2],
+                    "heights" => [1.0, 2.0],
+                    "sizes" => [2, 3],
+                    "order" => [0, 0, 1],
+                    "linkage" => "ward",
+                ),
+            )
+            @test_throws "graph.data.xs: refers to the buffer 0, but there are only 0" read_modified(
+                modified -> nothing,
+                Vector{UInt8}[],
+            )
+            @test_throws "graph.data.xs: the buffer 0 has 2 bytes, but 0 float32 elements need 0" read_modified(
+                modified -> nothing,
+                [UInt8[1, 2]],
+            )
+            @test_throws "graph: the buffer 1 isn't referenced" read_modified(
+                modified -> nothing,
+                [buffers..., UInt8[]],
+            )
+            @test_throws "value: expected an object" from_wire(Box, 5)
+        end
     end
 
     @testset "real schema" begin
