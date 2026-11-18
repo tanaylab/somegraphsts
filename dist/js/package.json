@@ -5,9 +5,8 @@
     "type": "module",
     "main": "somegraphs.js",
     "exports": {
-        ".": "./somegraphs.js",
-        "./somegraphs.wasm": "./somegraphs.wasm"
+        ".": "./somegraphs.js"
     },
-    "files": ["somegraphs.js", "somegraphs.wasm"],
+    "files": ["somegraphs.js"],
     "license": "MIT"
 }

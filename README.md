@@ -28,8 +28,11 @@ Non-goals are:
 
   - `ts/` holds the TypeScript sources, their tests, and the browser tests.
 
-  - `dist/` holds the published outputs: the WebAssembly module, the JavaScript bundle, and the generated code of the
-    language wrappers. Consumers only ever use this directory.
+  - `scripts/` holds the development tools, and their tests.
+
+  - `dist/` holds the published outputs, with one directory per language. `dist/wasm/` holds the WebAssembly module.
+    `dist/js/` holds the JavaScript bundle (with the WebAssembly module embedded). `dist/julia/`, `dist/python/` and
+    `dist/r/` hold the generated code of the language wrappers. Consumers only ever use this directory.
 
   - `docs/` holds the generated documentation of the TypeScript API and of the C API.
 

@@ -7,6 +7,8 @@ export PATH := $(CONDA_ENV)/bin:$(PATH)
 export no_proxy := $(no_proxy),127.0.0.1,localhost
 export NO_PROXY := $(no_proxy)
 NPX = cd ts && npx --no-install
+# The TypeScript tools run from the root (with ts/'s configurations) for the scripts, which live outside ts/.
+TS_TOOLS = ts/node_modules/.bin
 NODE = node
 
 C_SOURCES = $(wildcard c/src/*.c)
@@ -17,9 +19,12 @@ C_ALL = $(C_SOURCES) $(C_HEADERS) $(C_TESTS) $(C_TEST_HEADERS)
 C_WARNINGS = -Wall -Wextra -Werror -Wdocumentation
 C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS)
 TS_SOURCES = $(wildcard ts/src/*.ts) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
+SCRIPTS = $(wildcard scripts/*) $(wildcard scripts/*/*)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
 GENERATED_TS = ts/src/generated/somegraphs_wasm.ts
-DIST = dist/somegraphs.wasm dist/somegraphs.js
+WASM = dist/wasm/somegraphs.wasm
+BUNDLE = dist/js/somegraphs.js
+DIST = $(WASM) $(BUNDLE)
 # Spelled indirectly, so the check for leftover temporary code doesn't find its own name in this file.
 TODO = todo
 TODO_X = $(TODO)x
@@ -34,8 +39,9 @@ pc: ci staged
 
 format: build/.did.format-ts build/.did.format-c
 
-build/.did.format-ts: $(TS_SOURCES) $(TS_CONFIGS) | build
+build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) | build
 	$(NPX) prettier --check .
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --check scripts
 	@touch $@
 
 build/.did.format-c: $(C_ALL) c/.clang-format | build
@@ -44,13 +50,14 @@ build/.did.format-c: $(C_ALL) c/.clang-format | build
 
 reformat:
 	$(NPX) prettier --write .
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --write scripts
 	clang-format --style=file:c/.clang-format -i $(C_ALL)
 
 # Plain text checks of every tracked source file.
 
 text: build/.did.text
 
-build/.did.text: $(TS_SOURCES) $(C_ALL) scripts/check_text.sh | build
+build/.did.text: $(TS_SOURCES) $(SCRIPTS) $(C_ALL) | build
 	scripts/check_text.sh
 	@touch $@
 
@@ -58,8 +65,9 @@ build/.did.text: $(TS_SOURCES) $(C_ALL) scripts/check_text.sh | build
 
 lint: build/.did.lint-ts build/.did.lint-c
 
-build/.did.lint-ts: $(TS_SOURCES) $(TS_CONFIGS) $(GENERATED_TS) | build
+build/.did.lint-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) eslint --max-warnings 0 src test browser_tests playwright.config.ts
+	$(TS_TOOLS)/eslint --config ts/eslint.config.js --max-warnings 0 scripts
 	@touch $@
 
 build/.did.lint-c: $(C_ALL) c/.clang-tidy | build
@@ -68,7 +76,7 @@ build/.did.lint-c: $(C_ALL) c/.clang-tidy | build
 
 typecheck: build/.did.typecheck
 
-build/.did.typecheck: $(TS_SOURCES) $(TS_CONFIGS) $(GENERATED_TS) | build
+build/.did.typecheck: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) tsc --noEmit
 	@touch $@
 
@@ -82,14 +90,14 @@ build/.did.analyze: $(C_ALL) | build
 
 build: $(DIST)
 
-dist/somegraphs.wasm: $(C_SOURCES) $(C_HEADERS)
+$(WASM): $(C_SOURCES) $(C_HEADERS)
 	clang --target=wasm32 -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--strip-all $(C_WARNINGS) -o $@ $(C_SOURCES)
 
-$(GENERATED_TS): dist/somegraphs.wasm scripts/embed_wasm.ts
+$(GENERATED_TS): $(WASM) scripts/embed_wasm.ts
 	@mkdir -p $(dir $@)
 	$(NODE) scripts/embed_wasm.ts $< $@
 
-dist/somegraphs.js: $(wildcard ts/src/*.ts) $(GENERATED_TS)
+$(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
@@ -164,14 +172,15 @@ build/.did.docs: $(TS_SOURCES) ts/typedoc.json $(GENERATED_TS) $(C_HEADERS) c/Do
 
 exports: build/.did.exports
 
-build/.did.exports: dist/somegraphs.wasm c/exports.txt scripts/wasm_exports.ts | build
-	$(NODE) scripts/wasm_exports.ts dist/somegraphs.wasm | diff c/exports.txt -
+build/.did.exports: $(WASM) c/exports.txt scripts/wasm_exports.ts | build
+	$(NODE) scripts/wasm_exports.ts $(WASM) | diff c/exports.txt -
 	@touch $@
 
 pack: build/.did.pack
 
-build/.did.pack: $(DIST) dist/package.json | build
-	cd dist && npm pack --dry-run 2>&1 | grep -E 'somegraphs\.(js|wasm)$$' | wc -l | grep -qx 2
+# The npm package is dist/js: the bundle (with the WebAssembly module embedded) and its package.json.
+build/.did.pack: $(BUNDLE) dist/js/package.json | build
+	cd dist/js && npm pack --dry-run 2>&1 | grep -E 'somegraphs\.js$$' | wc -l | grep -qx 1
 	@git add -A dist
 	@touch $@
 

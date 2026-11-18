@@ -8,8 +8,9 @@ export default tseslint.config(
     tseslint.configs.strictTypeChecked,
     {
         languageOptions: {
+            // An explicit project (rather than the project service) also covers ../scripts, which has no tsconfig.
             parserOptions: {
-                projectService: true,
+                project: "./tsconfig.json",
                 tsconfigRootDir: import.meta.dirname,
             },
         },
