@@ -4,7 +4,8 @@
 // Values on the wire are complete, so the checks require every field. The checks are compiled from an augmented copy of
 // the inputs schema: each union gets ajv's `discriminator` on `kind` (with a `kind` enum of its leaf structs, which
 // nested unions need), so a bad value of a union gives a single error.
-import { Ajv2020, standaloneCode } from "../typescript_tools.ts";
+import { Ajv2020, standalone_code } from "../typescript_tools.ts";
+import { doc_text, wrapped_lines } from "./docs.ts";
 import {
     type Definition,
     type Doc,
@@ -45,23 +46,23 @@ const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, string>> = {
  * @param model The model of the schema.
  * @returns The (unformatted) source of the types module.
  */
-export function typescriptTypes(model: Model): string {
+export function typescript_types(model: Model): string {
     const blocks = [GENERATED_HEADER];
-    if (model.indexDoc !== null) {
-        blocks.push(`${docComment(model.indexDoc, "")}export type Index = number;`);
+    if (model.index_doc !== null) {
+        blocks.push(`${doc_comment(model.index_doc, "")}export type Index = number;`);
     }
     if (model.tree !== null) {
-        blocks.push(docComment(model.tree.doc, "") + treeType(model.tree));
+        blocks.push(doc_comment(model.tree.doc, "") + tree_type(model.tree));
     }
     for (const definition of model.definitions.values()) {
-        blocks.push(docComment(definition.doc, "") + definitionType(definition));
+        blocks.push(doc_comment(definition.doc, "") + definition_type(definition));
     }
     return `${blocks.join("\n\n")}\n`;
 }
 
 // The TypeScript interface of the Tree (without its documentation).
-function treeType(tree: TreeDefinition): string {
-    const fields = TREE_FIELD_NAMES.map((name) => fieldLine(tree.fieldDocs[name], name, TREE_FIELD_TYPES[name]));
+function tree_type(tree: TreeDefinition): string {
+    const fields = TREE_FIELD_NAMES.map((name) => field_line(tree.field_docs[name], name, TREE_FIELD_TYPES[name]));
     return ["export interface Tree {", ...fields, "}"].join("\n");
 }
 
@@ -71,28 +72,29 @@ function quoted(value: string): string {
 }
 
 // The declaration of a field of an interface, with its documentation.
-function fieldLine(doc: Doc, name: string, type: string): string {
-    return `${docComment(doc, INDENT)}${INDENT}readonly ${name}: ${type};`;
+function field_line(doc: Doc, name: string, type: string): string {
+    return `${doc_comment(doc, INDENT)}${INDENT}readonly ${name}: ${type};`;
 }
 
 /**
- * The ajv checks of the graph kinds, as an ES module (`checkXGraph` for each `XGraph`), and its declarations.
+ * The ajv checks of the graph kinds, as an ES module (`check_x_graph` for each `XGraph`), and its declarations.
  *
- * @param inputsSchema The parsed JSON of the inputs schema.
+ * @param inputs_schema The parsed JSON of the inputs schema.
  * @param model The model of the schema files.
  * @returns The (unformatted) sources of the checks module and of its declarations.
  */
-export function typescriptChecks(inputsSchema: unknown, model: Model): { code: string; declarations: string } {
+export function typescript_checks(inputs_schema: unknown, model: Model): { code: string; declarations: string } {
     const ajv = new Ajv2020({ code: { source: true, esm: true }, strict: true, allErrors: true, discriminator: true });
-    ajv.addSchema(augmentedSchema(inputsSchema, model), SCHEMA_KEY);
+    ajv.addSchema(augmented_schema(inputs_schema, model), SCHEMA_KEY);
     const references = Object.fromEntries(
-        model.graphs.map((graph) => [checkName(graph.name), `${SCHEMA_KEY}#/$defs/${graph.name}`]),
+        model.graphs.map((graph) => [check_name(graph.name), `${SCHEMA_KEY}#/$defs/${graph.name}`]),
     );
     const declarations = [
         GENERATED_HEADER,
         "",
         "/** An error reported by a check. */",
         "export interface SchemaCheckError {",
+        `${INDENT}// eslint-disable-next-line @typescript-eslint/naming-convention -- ajv's name.`,
         `${INDENT}readonly instancePath: string;`,
         `${INDENT}readonly keyword: string;`,
         `${INDENT}readonly message?: string;`,
@@ -107,16 +109,16 @@ export function typescriptChecks(inputsSchema: unknown, model: Model): { code: s
         ...model.graphs.flatMap((graph) => [
             "",
             `/** Check a complete \`${graph.name}\` value. */`,
-            `export declare const ${checkName(graph.name)}: SchemaCheck;`,
+            `export declare const ${check_name(graph.name)}: SchemaCheck;`,
         ]),
         "",
     ].join("\n");
-    return { code: `${GENERATED_HEADER}\n${standaloneCode(ajv, references)}\n`, declarations };
+    return { code: `${GENERATED_HEADER}\n${standalone_code(ajv, references)}\n`, declarations };
 }
 
-// The name of the check of a graph kind.
-function checkName(graphName: string): string {
-    return `check${graphName}`;
+// The name of the check of a graph kind, e.g. `check_points_graph` for `PointsGraph`.
+function check_name(graph_name: string): string {
+    return `check_${graph_name.replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()}`;
 }
 
 // The keywords the checks keep as they are. The loader accepts no others, except for the annotations.
@@ -136,7 +138,7 @@ const CHECKED_KEYWORDS = [
 
 // A copy of a schema node without its annotations (`description` and `default`), which the checks don't need. The walk
 // follows the structure of the schema, so a property named `description` is kept.
-function withoutAnnotations(node: unknown): unknown {
+function without_annotations(node: unknown): unknown {
     if (typeof node !== "object" || node === null || Array.isArray(node)) {
         throw new Error(`internal error: a schema node isn't an object: ${JSON.stringify(node)}`); // UNTESTED
     }
@@ -153,17 +155,17 @@ function withoutAnnotations(node: unknown): unknown {
                     throw new Error(`internal error: ${keyword} isn't an object`); // UNTESTED
                 }
                 copy[keyword] = Object.fromEntries(
-                    Object.entries(value).map(([name, child]) => [name, withoutAnnotations(child)]),
+                    Object.entries(value).map(([name, child]) => [name, without_annotations(child)]),
                 );
                 break;
             case "items":
-                copy[keyword] = withoutAnnotations(value);
+                copy[keyword] = without_annotations(value);
                 break;
             case "oneOf":
                 if (!Array.isArray(value)) {
                     throw new Error("internal error: oneOf isn't an array"); // UNTESTED
                 }
-                copy[keyword] = value.map(withoutAnnotations);
+                copy[keyword] = value.map(without_annotations);
                 break;
             default:
                 if (!CHECKED_KEYWORDS.includes(keyword)) {
@@ -176,8 +178,8 @@ function withoutAnnotations(node: unknown): unknown {
 }
 
 // The copy of the inputs schema the checks are compiled from.
-function augmentedSchema(inputsSchema: unknown, model: Model): object {
-    const copy = withoutAnnotations(inputsSchema) as { $defs?: Record<string, Record<string, unknown> | undefined> };
+function augmented_schema(inputs_schema: unknown, model: Model): object {
+    const copy = without_annotations(inputs_schema) as { $defs?: Record<string, Record<string, unknown> | undefined> };
     for (const definition of model.definitions.values()) {
         if (definition.role !== "input") {
             continue;
@@ -197,7 +199,7 @@ function augmentedSchema(inputsSchema: unknown, model: Model): object {
                 raw.type = "object";
                 raw.discriminator = { propertyName: "kind" };
                 raw.required = ["kind"];
-                raw.properties = { kind: { enum: leafStructs(definition.name, model) } };
+                raw.properties = { kind: { enum: leaf_structs(definition.name, model) } };
                 break;
             case "enum":
             case "buffer":
@@ -210,23 +212,23 @@ function augmentedSchema(inputsSchema: unknown, model: Model): object {
 }
 
 // The names of the structs which are a struct, or the (direct or indirect) members of a union.
-function leafStructs(name: string, model: Model): string[] {
+function leaf_structs(name: string, model: Model): string[] {
     const definition = model.definitions.get(name);
     switch (definition?.kind) {
         case "struct":
             return [name];
         case "union":
-            return definition.members.flatMap((member) => leafStructs(member, model));
+            return definition.members.flatMap((member) => leaf_structs(member, model));
         default:
             throw new Error(`internal error: ${name} isn't a struct or a union`); // ONLY SEEMS TESTED
     }
 }
 
 // The TypeScript declaration of a definition (without its documentation).
-function definitionType(definition: Definition): string {
+function definition_type(definition: Definition): string {
     switch (definition.kind) {
         case "struct":
-            return structType(definition);
+            return struct_type(definition);
         case "union":
             return `export type ${definition.name} = ${definition.members.join(" | ")};`;
         case "enum":
@@ -234,9 +236,9 @@ function definitionType(definition: Definition): string {
         case "buffer":
             return [
                 `export interface ${definition.name} {`,
-                fieldLine(definition.fieldDocs.$buffer, "$buffer", "number"),
-                fieldLine(definition.fieldDocs.dtype, "dtype", quoted(definition.dtype)),
-                fieldLine(definition.fieldDocs.length, "length", "number"),
+                field_line(definition.field_docs.$buffer, "$buffer", "number"),
+                field_line(definition.field_docs.dtype, "dtype", quoted(definition.dtype)),
+                field_line(definition.field_docs.length, "length", "number"),
                 "}",
             ].join("\n");
         default:
@@ -245,21 +247,21 @@ function definitionType(definition: Definition): string {
 }
 
 // The TypeScript interface of a struct.
-function structType(definition: StructDefinition): string {
+function struct_type(definition: StructDefinition): string {
     const lines = [`export interface ${definition.name} {`];
     if (definition.parent !== null) {
-        const kindDoc: Doc = ["Identifies this member of ", { reference: definition.parent }, "."];
-        lines.push(fieldLine(kindDoc, "kind", quoted(definition.name)));
+        const kind_doc: Doc = ["Identifies this member of ", { reference: definition.parent }, "."];
+        lines.push(field_line(kind_doc, "kind", quoted(definition.name)));
     }
     for (const field of definition.fields) {
-        lines.push(fieldLine(field.doc, field.name, typeExpression(field.type)));
+        lines.push(field_line(field.doc, field.name, type_expression(field.type)));
     }
     lines.push("}");
     return lines.join("\n");
 }
 
 // The TypeScript type of a field type.
-function typeExpression(type: FieldType): string {
+function type_expression(type: FieldType): string {
     switch (type.kind) {
         case "scalar":
             return SCALAR_TYPES[type.scalar];
@@ -272,13 +274,13 @@ function typeExpression(type: FieldType): string {
         case "enum":
             return type.name;
         case "array": {
-            const element = typeExpression(type.element);
-            const isCompound = type.element.kind === "nullable" || type.element.kind === "array";
-            const array = `readonly ${isCompound ? `(${element})` : element}[]`;
+            const element = type_expression(type.element);
+            const is_compound = type.element.kind === "nullable" || type.element.kind === "array";
+            const array = `readonly ${is_compound ? `(${element})` : element}[]`;
             return type.buffer === null ? array : `${array} | ${type.buffer}`;
         }
         case "nullable":
-            return `${typeExpression(type.inner)} | null`;
+            return `${type_expression(type.inner)} | null`;
         default:
             return unreachable(type);
     }
@@ -286,51 +288,16 @@ function typeExpression(type: FieldType): string {
 
 // A TSDoc comment (ending with a newline) at some indentation. References become links, except for qualified function
 // names, which have no TypeScript target and become code.
-function docComment(doc: Doc, indent: string): string {
-    const text = doc
-        .map((part) => {
-            if (typeof part === "string") {
-                return part;
-            }
-            return part.reference.includes(".") ? `\`${part.reference}\`` : `{@link ${part.reference}}`;
-        })
-        .join("")
-        .replaceAll("*/", "*\\/");
-    const lines = wrappedLines(text, LINE_WIDTH - indent.length - 3);
+function doc_comment(doc: Doc, indent: string): string {
+    const text = doc_text(doc, (name) => (name.includes(".") ? `\`${name}\`` : `{@link ${name}}`)).replaceAll(
+        "*/",
+        "*\\/",
+    );
+    const lines = wrapped_lines(text, LINE_WIDTH - indent.length - 3);
     const [first] = lines;
     if (lines.length === 1 && first !== undefined && first.length <= LINE_WIDTH - indent.length - 7) {
         return `${indent}/** ${first} */\n`;
     }
     const body = lines.map((line) => (line.length === 0 ? `${indent} *` : `${indent} * ${line}`));
     return [`${indent}/**`, ...body, `${indent} */`, ""].join("\n");
-}
-
-// The lines of a markdown text, with the long lines wrapped at spaces to fit the width. Lines of fenced code blocks and
-// of tables are kept as they are. A wrapped list item continues aligned with its text.
-function wrappedLines(text: string, width: number): string[] {
-    const lines: string[] = [];
-    let isInFence = false;
-    for (const line of text.split("\n")) {
-        const trimmed = line.trimStart();
-        if (trimmed.startsWith("```")) {
-            isInFence = !isInFence;
-        }
-        if (isInFence || trimmed.startsWith("```") || trimmed.startsWith("|") || line.length <= width) {
-            lines.push(line);
-            continue;
-        }
-        const prefix = /^\s*(?:(?:[-*+]|\d+\.)\s+)?/.exec(line)?.[0] ?? "";
-        const continuation = " ".repeat(prefix.length);
-        let current = prefix;
-        for (const word of line.slice(prefix.length).split(/ +/)) {
-            if (current.length > prefix.length && current.length + 1 + word.length > width) {
-                lines.push(current);
-                current = continuation + word;
-            } else {
-                current = current.length > prefix.length ? `${current} ${word}` : current + word;
-            }
-        }
-        lines.push(current);
-    }
-    return lines;
 }

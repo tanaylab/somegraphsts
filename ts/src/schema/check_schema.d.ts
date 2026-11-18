@@ -2,6 +2,7 @@
 
 /** An error reported by a check. */
 export interface SchemaCheckError {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- ajv's name.
     readonly instancePath: string;
     readonly keyword: string;
     readonly message?: string;

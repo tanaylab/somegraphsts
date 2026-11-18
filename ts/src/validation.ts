@@ -15,6 +15,7 @@ export interface ValidationError {
 /** An error reported by a {@link SchemaCheck}. */
 export interface SchemaCheckError {
     /** The JSON pointer of the offending part of the value. */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- ajv's name.
     readonly instancePath: string;
     /** The schema keyword which failed. */
     readonly keyword: string;
@@ -31,6 +32,7 @@ export interface SchemaCheck {
 }
 
 /** The binary buffers sent with a value. Only their sizes matter here. */
+// eslint-disable-next-line @typescript-eslint/naming-convention -- the name of ArrayBuffer's (and its views') size.
 export type Buffers = readonly { readonly byteLength: number }[];
 
 // The size of an element of each supported buffer dtype.
@@ -42,30 +44,30 @@ const ARRAY_INDEX = /^(?:0|[1-9][0-9]*)$/;
  *
  * The buffer references are checked only if the value passes the schema check. Every buffer must be referenced.
  *
- * @param check The check of the expected kind of value (e.g. `checkPointsGraph`).
+ * @param check The check of the expected kind of value (e.g. `check_points_graph`).
  * @param value The value.
  * @param buffers The binary buffers sent with the value.
  * @param root The name of the value in error paths (e.g. `graph`).
- * @param indexBase The base of the indices in error paths.
+ * @param index_base The base of the indices in error paths.
  * @returns The problems with the value, if any.
  */
-export function validateValue(
+export function validate_value(
     check: SchemaCheck,
     value: unknown,
     buffers: Buffers,
     root: string,
-    indexBase: IndexBase,
+    index_base: IndexBase,
 ): ValidationError[] {
     if (!check(value)) {
         const errors = check.errors;
         if (errors === undefined || errors === null || errors.length === 0) {
             throw new Error("the schema check failed without reporting why");
         }
-        return condensedErrors(errors).map((error) => validationError(error, root, indexBase));
+        return condensed_errors(errors).map((error) => validation_error(error, root, index_base));
     }
     const problems: ValidationError[] = [];
     const referenced = new Set<number>();
-    collectBufferProblems(value, [], buffers, { root, indexBase, problems, referenced });
+    collect_buffer_problems(value, [], buffers, { root, index_base, problems, referenced });
     buffers.forEach((_buffer, index) => {
         if (!referenced.has(index)) {
             problems.push({ path: root, message: `the buffer ${String(index)} isn't referenced` });
@@ -78,36 +80,36 @@ export function validateValue(
 // alternative, and a type mismatch for each alternative which wasn't meant. If nothing else is wrong at or under the
 // `oneOf`, its type mismatches are merged into a single error. The noise of a union is the errors of the `kind` enum
 // and of the required `kind`, which always come with the discriminator's own error about the same `kind`.
-function condensedErrors(errors: readonly SchemaCheckError[]): SchemaCheckError[] {
-    const pathsOf = (keyword: string) =>
+function condensed_errors(errors: readonly SchemaCheckError[]): SchemaCheckError[] {
+    const paths_of = (keyword: string) =>
         new Set(errors.filter((error) => error.keyword === keyword).map((error) => error.instancePath));
-    const oneOfPaths = pathsOf("oneOf");
-    const discriminatorPaths = pathsOf("discriminator");
-    const isNoise = (error: SchemaCheckError) =>
+    const one_of_paths = paths_of("oneOf");
+    const discriminator_paths = paths_of("discriminator");
+    const is_noise = (error: SchemaCheckError) =>
         error.keyword === "oneOf" ||
-        (error.keyword === "type" && oneOfPaths.has(error.instancePath)) ||
+        (error.keyword === "type" && one_of_paths.has(error.instancePath)) ||
         (error.keyword === "enum" &&
             error.instancePath.endsWith("/kind") &&
-            discriminatorPaths.has(error.instancePath.slice(0, -"/kind".length))) ||
+            discriminator_paths.has(error.instancePath.slice(0, -"/kind".length))) ||
         (error.keyword === "required" &&
             error.params.missingProperty === "kind" &&
-            discriminatorPaths.has(error.instancePath));
+            discriminator_paths.has(error.instancePath));
     const condensed: SchemaCheckError[] = [];
     for (const error of errors) {
-        if (!isNoise(error)) {
+        if (!is_noise(error)) {
             condensed.push(error);
         } else if (error.keyword !== "oneOf") {
             continue; // A type mismatch of a `oneOf` alternative, or a duplicate of a discriminator error.
         } else {
             const path = error.instancePath;
-            const hasOtherErrors = errors.some(
+            const has_other_errors = errors.some(
                 (other) =>
-                    !isNoise(other) && (other.instancePath === path || other.instancePath.startsWith(`${path}/`)),
+                    !is_noise(other) && (other.instancePath === path || other.instancePath.startsWith(`${path}/`)),
             );
-            if (!hasOtherErrors) {
+            if (!has_other_errors) {
                 const types = errors
                     .filter((other) => other.keyword === "type" && other.instancePath === path)
-                    .map((other) => stringParameter(other, "type"));
+                    .map((other) => string_parameter(other, "type"));
                 condensed.push({
                     instancePath: path,
                     keyword: "type",
@@ -121,7 +123,7 @@ function condensedErrors(errors: readonly SchemaCheckError[]): SchemaCheckError[
 }
 
 // A string parameter of an error, which ajv always gives for its keyword.
-function stringParameter(error: SchemaCheckError, name: string): string {
+function string_parameter(error: SchemaCheckError, name: string): string {
     const value = error.params[name];
     if (typeof value !== "string") {
         throw new Error(`the ${error.keyword} error has no string ${name}: ${JSON.stringify(error)}`); // UNTESTED
@@ -130,7 +132,7 @@ function stringParameter(error: SchemaCheckError, name: string): string {
 }
 
 // The message ajv gives, which it always does unless told not to.
-function ajvMessage(error: SchemaCheckError): string {
+function ajv_message(error: SchemaCheckError): string {
     if (error.message === undefined) {
         throw new Error(`the ${error.keyword} error has no message: ${JSON.stringify(error)}`); // UNTESTED
     }
@@ -139,13 +141,13 @@ function ajvMessage(error: SchemaCheckError): string {
 
 // Convert an error of the schema check to the caller's terms. A missing or unknown field, or a bad kind, moves into the
 // path.
-function validationError(error: SchemaCheckError, root: string, indexBase: IndexBase): ValidationError {
-    const where = (...extra: string[]) => dottedPath(root, error.instancePath, extra, indexBase);
+function validation_error(error: SchemaCheckError, root: string, index_base: IndexBase): ValidationError {
+    const where = (...extra: string[]) => dotted_path(root, error.instancePath, extra, index_base);
     switch (error.keyword) {
         case "additionalProperties":
-            return { path: where(stringParameter(error, "additionalProperty")), message: "is not a field" };
+            return { path: where(string_parameter(error, "additionalProperty")), message: "is not a field" };
         case "required":
-            return { path: where(stringParameter(error, "missingProperty")), message: "is missing" };
+            return { path: where(string_parameter(error, "missingProperty")), message: "is missing" };
         case "discriminator":
             if (error.params.error === "mapping") {
                 return {
@@ -153,14 +155,14 @@ function validationError(error: SchemaCheckError, root: string, indexBase: Index
                     message: `is not a known kind: ${JSON.stringify(error.params.tagValue)}`,
                 };
             }
-            return { path: where("kind"), message: ajvMessage(error) };
+            return { path: where("kind"), message: ajv_message(error) };
         case "enum":
             return { path: where(), message: `must be one of: ${JSON.stringify(error.params.allowedValues)}` };
         case "const":
             return { path: where(), message: `must be ${JSON.stringify(error.params.allowedValue)}` };
         case "type":
         case "minimum":
-            return { path: where(), message: ajvMessage(error) };
+            return { path: where(), message: ajv_message(error) };
         default:
             throw new Error(`an unexpected schema check error: ${JSON.stringify(error)}`);
     }
@@ -168,53 +170,53 @@ function validationError(error: SchemaCheckError, root: string, indexBase: Index
 
 // A JSON pointer as a path in the caller's syntax: `root.field[index].field`, with consecutive indices as `[i, j]`.
 // Field names are identifiers, so a segment of digits is an array index.
-function dottedPath(root: string, instancePath: string, extra: readonly string[], indexBase: IndexBase): string {
-    if (instancePath !== "" && !instancePath.startsWith("/")) {
-        throw new Error(`not a JSON pointer: ${instancePath}`); // UNTESTED
+function dotted_path(root: string, instance_path: string, extra: readonly string[], index_base: IndexBase): string {
+    if (instance_path !== "" && !instance_path.startsWith("/")) {
+        throw new Error(`not a JSON pointer: ${instance_path}`); // UNTESTED
     }
-    const segments = instancePath === "" ? [] : instancePath.slice(1).split("/");
+    const segments = instance_path === "" ? [] : instance_path.slice(1).split("/");
     let path = root;
-    let isInIndices = false;
+    let is_in_indices = false;
     for (const segment of [
         ...segments.map((pointer) => pointer.replaceAll("~1", "/").replaceAll("~0", "~")),
         ...extra,
     ]) {
         if (ARRAY_INDEX.test(segment)) {
-            path += `${isInIndices ? ", " : "["}${String(Number(segment) + indexBase)}`;
-            isInIndices = true;
+            path += `${is_in_indices ? ", " : "["}${String(Number(segment) + index_base)}`;
+            is_in_indices = true;
         } else {
-            path += `${isInIndices ? "]" : ""}.${segment}`;
-            isInIndices = false;
+            path += `${is_in_indices ? "]" : ""}.${segment}`;
+            is_in_indices = false;
         }
     }
-    return isInIndices ? `${path}]` : path;
+    return is_in_indices ? `${path}]` : path;
 }
 
 // Where the problems with buffer references are collected.
 interface BufferContext {
     readonly root: string;
-    readonly indexBase: IndexBase;
+    readonly index_base: IndexBase;
     readonly problems: ValidationError[];
     readonly referenced: Set<number>;
 }
 
 // Collect the problems with the buffer references in a value which passed the schema check.
-function collectBufferProblems(value: unknown, segments: string[], buffers: Buffers, context: BufferContext): void {
+function collect_buffer_problems(value: unknown, segments: string[], buffers: Buffers, context: BufferContext): void {
     if (value === null || typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
         return;
     }
     if (Array.isArray(value)) {
         value.forEach((item: unknown, index) => {
-            collectBufferProblems(item, [...segments, String(index)], buffers, context);
+            collect_buffer_problems(item, [...segments, String(index)], buffers, context);
         });
         return;
     }
     if (typeof value === "object") {
         if ("$buffer" in value) {
-            checkBufferReference(value, segments, buffers, context);
+            check_buffer_reference(value, segments, buffers, context);
         } else {
             for (const [key, item] of Object.entries(value)) {
-                collectBufferProblems(item, [...segments, key], buffers, context);
+                collect_buffer_problems(item, [...segments, key], buffers, context);
             }
         }
         return;
@@ -223,13 +225,13 @@ function collectBufferProblems(value: unknown, segments: string[], buffers: Buff
 }
 
 // Check a buffer reference (whose shape passed the schema check) against the buffers.
-function checkBufferReference(reference: object, segments: string[], buffers: Buffers, context: BufferContext): void {
+function check_buffer_reference(reference: object, segments: string[], buffers: Buffers, context: BufferContext): void {
     const { $buffer: index, dtype, length } = reference as Readonly<Record<string, unknown>>;
-    const elementBytes = typeof dtype === "string" ? BUFFER_ELEMENT_BYTES.get(dtype) : undefined;
-    if (typeof index !== "number" || typeof length !== "number" || elementBytes === undefined) {
-        throw new Error(`a buffer reference passed the schema check: ${JSON.stringify(reference)}`); // UNTESTED
+    const element_bytes = typeof dtype === "string" ? BUFFER_ELEMENT_BYTES.get(dtype) : undefined;
+    if (typeof index !== "number" || typeof length !== "number" || element_bytes === undefined) {
+        throw new Error(`a bad buffer reference passed the schema check: ${JSON.stringify(reference)}`); // UNTESTED
     }
-    const path = dottedPath(context.root, "", segments, context.indexBase);
+    const path = dotted_path(context.root, "", segments, context.index_base);
     context.referenced.add(index);
     const buffer = buffers[index];
     if (buffer === undefined) {
@@ -239,13 +241,13 @@ function checkBufferReference(reference: object, segments: string[], buffers: Bu
         });
         return;
     }
-    const expectedBytes = length * elementBytes;
-    if (buffer.byteLength !== expectedBytes) {
+    const expected_bytes = length * element_bytes;
+    if (buffer.byteLength !== expected_bytes) {
         context.problems.push({
             path,
             message:
                 `the buffer ${String(index)} has ${String(buffer.byteLength)} bytes, ` +
-                `but ${String(length)} ${String(dtype)} elements need ${String(expectedBytes)}`,
+                `but ${String(length)} ${String(dtype)} elements need ${String(expected_bytes)}`,
         });
     }
 }

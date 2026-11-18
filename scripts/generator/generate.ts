@@ -6,12 +6,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { formatted } from "../typescript_tools.ts";
-import { typescriptChecks, typescriptTypes } from "./emit_typescript.ts";
-import { loadSchema, type SchemaFile } from "./load_schema.ts";
+import { JULIA_MODULE, julia_module } from "./emit_julia.ts";
+import { typescript_checks, typescript_types } from "./emit_typescript.ts";
+import { load_schema, type SchemaFile } from "./load_schema.ts";
 import type { Model } from "./model.ts";
 
 /** The languages the generator emits. */
-export const LANGUAGES = ["typescript"] as const;
+export const LANGUAGES = ["typescript", "julia"] as const;
 
 /** One of the {@link LANGUAGES}. */
 export type Language = (typeof LANGUAGES)[number];
@@ -22,20 +23,21 @@ export type Language = (typeof LANGUAGES)[number];
  * @param value The value to test.
  * @returns Whether it is a language name.
  */
-export function isLanguage(value: unknown): value is Language {
+export function is_language(value: unknown): value is Language {
     return LANGUAGES.some((language) => language === value);
 }
 
 // The generator of each language: the formatted content of each file, by its name. The table must cover every language.
 const GENERATORS: Readonly<Record<Language, (inputs: SchemaFile, model: Model) => Promise<Map<string, string>>>> = {
     typescript: async (inputs, model) => {
-        const checks = typescriptChecks(inputs.schema, model);
+        const checks = typescript_checks(inputs.schema, model);
         return new Map([
-            ["types.ts", await formatted(typescriptTypes(model), "types.ts")],
+            ["types.ts", await formatted(typescript_types(model), "types.ts")],
             ["check_schema.js", await formatted(checks.code, "check_schema.js")],
             ["check_schema.d.ts", await formatted(checks.declarations, "check_schema.d.ts")],
         ]);
     },
+    julia: (_inputs, model) => Promise.resolve(new Map([[`${JULIA_MODULE}.jl`, julia_module(model)]])),
 };
 
 /**
@@ -51,21 +53,21 @@ export async function generate(
     outputs: SchemaFile,
     language: Language,
 ): Promise<Map<string, string>> {
-    return GENERATORS[language](inputs, loadSchema(inputs, outputs));
+    return GENERATORS[language](inputs, load_schema(inputs, outputs));
 }
 
 // A schema file, read from its path.
-function readSchemaFile(path: string): SchemaFile {
+function read_schema_file(path: string): SchemaFile {
     return { name: basename(path), schema: JSON.parse(readFileSync(path, "utf8")) };
 }
 
 if (import.meta.main) {
-    const [inputsPath, outputsPath, language, outputDirectory, ...extra] = process.argv.slice(2);
+    const [inputs_path, outputs_path, language, output_directory, ...extra] = process.argv.slice(2);
     if (
-        inputsPath === undefined ||
-        outputsPath === undefined ||
-        !isLanguage(language) ||
-        outputDirectory === undefined ||
+        inputs_path === undefined ||
+        outputs_path === undefined ||
+        !is_language(language) ||
+        output_directory === undefined ||
         extra.length > 0
     ) {
         throw new Error(
@@ -73,9 +75,9 @@ if (import.meta.main) {
                 `<${LANGUAGES.join("|")}> <output directory>`,
         );
     }
-    const files = await generate(readSchemaFile(inputsPath), readSchemaFile(outputsPath), language);
-    mkdirSync(outputDirectory, { recursive: true });
+    const files = await generate(read_schema_file(inputs_path), read_schema_file(outputs_path), language);
+    mkdirSync(output_directory, { recursive: true });
     for (const [name, content] of files) {
-        writeFileSync(join(outputDirectory, name), content);
+        writeFileSync(join(output_directory, name), content);
     }
 }

@@ -88,11 +88,17 @@ export interface BufferDefinition {
     /** The element type of the buffer, e.g. `float32`. */
     readonly dtype: string;
     /** The documentation of the `$buffer`, `dtype` and `length` properties of a reference. */
-    readonly fieldDocs: Readonly<Record<"$buffer" | "dtype" | "length", Doc>>;
+    readonly field_docs: Readonly<Record<"$buffer" | "dtype" | "length", Doc>>;
 }
 
 /** A definition of the schema. */
 export type Definition = StructDefinition | UnionDefinition | EnumDefinition | BufferDefinition;
+
+/** The name of the special definition of an index (see {@link FieldType}). */
+export const INDEX_NAME = "Index";
+
+/** The name of the special definition of a tree (see {@link TreeDefinition}). */
+export const TREE_NAME = "Tree";
 
 /** The names of the fields of a {@link TreeDefinition}, in schema order. */
 export const TREE_FIELD_NAMES = ["lefts", "rights", "heights", "sizes", "order", "linkage"] as const;
@@ -108,7 +114,7 @@ export type TreeFieldName = (typeof TREE_FIELD_NAMES)[number];
  */
 export interface TreeDefinition {
     readonly doc: Doc;
-    readonly fieldDocs: Readonly<Record<TreeFieldName, Doc>>;
+    readonly field_docs: Readonly<Record<TreeFieldName, Doc>>;
 }
 
 /** A graph kind: a struct `XGraph` with the fields `data: XGraphData` and `configuration: XGraphConfiguration`. */
@@ -126,7 +132,7 @@ export interface Model {
      */
     readonly definitions: ReadonlyMap<string, Definition>;
     /** The documentation of the `Index` definition, if the schema has one. */
-    readonly indexDoc: Doc | null;
+    readonly index_doc: Doc | null;
     /** The `Tree` definition, if the schema has one. */
     readonly tree: TreeDefinition | null;
     /** The graph kinds, in schema order. They are always inputs. */

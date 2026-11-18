@@ -14,6 +14,9 @@ NPX = cd ts && npx --no-install
 # The TypeScript tools run from the root (with ts/'s configurations) for the scripts, which live outside ts/.
 TS_TOOLS = ts/node_modules/.bin
 NODE = node
+# Julia from juliaup, without the variables a conda environment may set for its own Julia.
+JULIA = env -u JULIA_PROJECT -u JULIA_DEPOT_PATH -u JULIA_LOAD_PATH PATH=$(HOME)/.juliaup/bin:$$PATH \
+    julia --startup-file=no --project=scripts/test/julia
 
 C_SOURCES = $(wildcard c/src/*.c)
 C_HEADERS = $(wildcard c/src/*.h)
@@ -31,7 +34,8 @@ SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/check_schema.js ts/src/schema/c
 GENERATED_TS = $(WASM_TS) $(SCHEMA_TS)
 WASM = dist/wasm/somegraphs.wasm
 BUNDLE = dist/js/somegraphs.js
-DIST = $(WASM) $(BUNDLE)
+JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
+DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA)
 # Spelled indirectly, so the check for leftover temporary code doesn't find its own name in this file.
 TODO = todo
 TODO_X = $(TODO)x
@@ -109,14 +113,20 @@ $(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) typescript ts/src/schema
 	@git add -A ts/src/schema
 
+# The Julia code of the schema, which the Julia package vendors.
+$(JULIA_SCHEMA): $(SCHEMAS) $(SCRIPTS)
+	$(NODE) scripts/generator/generate.ts $(SCHEMAS) julia $(dir $@)
+	@git add -A $(dir $@)
+
 $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
-# the TypeScript unit tests, the browser tests of the published bundle, and the tests of the scripts.
+# the TypeScript unit tests, the browser tests of the published bundle, the tests of the scripts, and the tests of the
+# generated Julia code.
 
 test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
-    build/.did.test-scripts
+    build/.did.test-scripts build/.did.test-julia
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -153,6 +163,11 @@ build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.co
 build/.did.test-scripts: $(SCRIPTS) | build
 	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts --src=scripts --all=false \
 	    node --test 'scripts/test/*.test.ts'
+	@touch $@
+
+build/.did.test-julia: $(SCRIPTS) $(JULIA_SCHEMA) | build
+	$(JULIA) -e 'import Pkg; Pkg.instantiate()'
+	$(JULIA) scripts/test/julia/runtests.jl
 	@touch $@
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).

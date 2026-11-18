@@ -1,6 +1,6 @@
-// The lint configuration: typescript-eslint's strict type-checked rules, and sorted imports.
+// The lint configuration: typescript-eslint's strict type-checked rules, sorted imports, and the naming conventions.
 import eslint from "@eslint/js";
-import simpleImportSort from "eslint-plugin-simple-import-sort";
+import simple_import_sort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -14,7 +14,7 @@ export default tseslint.config(
                 tsconfigRootDir: import.meta.dirname,
             },
         },
-        plugins: { "simple-import-sort": simpleImportSort },
+        plugins: { "simple-import-sort": simple_import_sort },
         rules: {
             "simple-import-sort/imports": "error",
             "simple-import-sort/exports": "error",
@@ -26,6 +26,18 @@ export default tseslint.config(
                         { from: "package", package: "node:test", name: ["describe", "it", "test"] },
                     ],
                 },
+            ],
+            // Names are snake_case, constants may be UPPER_CASE, and types are PascalCase. The keys of object literals
+            // aren't checked, since many are the options of external APIs. A declaration of an external name (e.g. a
+            // property of an ajv error) disables the rule on its line, saying why.
+            "@typescript-eslint/naming-convention": [
+                "error",
+                { selector: "default", format: ["snake_case"], leadingUnderscore: "allow" },
+                { selector: "variable", modifiers: ["const"], format: ["snake_case", "UPPER_CASE"] },
+                { selector: "typeLike", format: ["PascalCase"] },
+                { selector: "objectLiteralProperty", format: null },
+                { selector: ["typeProperty", "objectLiteralProperty"], modifiers: ["requiresQuotes"], format: null },
+                { selector: "import", format: null },
             ],
         },
     },

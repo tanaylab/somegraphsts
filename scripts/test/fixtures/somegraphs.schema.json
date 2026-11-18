@@ -73,7 +73,8 @@
             "required": ["kind"],
             "properties": {
                 "kind": { "const": "Square" },
-                "side": { "description": "The side.", "type": "number", "default": 1 }
+                "side": { "description": "The side.", "type": "number", "default": 1 },
+                "angle": { "description": "The rotation angle.", "type": "number", "default": 0 }
             }
         },
         "Triangle": {
@@ -83,8 +84,64 @@
             "required": ["kind"],
             "properties": { "kind": { "const": "Triangle" } }
         },
+        "Palette": {
+            "description": "The colors of the points: {AutomaticColors}, a {NamedPalette} or a {CategoricalPalette}.",
+            "oneOf": [
+                { "$ref": "#/$defs/AutomaticColors" },
+                { "$ref": "#/$defs/NamedPalette" },
+                { "$ref": "#/$defs/CategoricalPalette" }
+            ]
+        },
+        "AutomaticColors": {
+            "description": "Pick the colors automatically.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "const": "AutomaticColors" } }
+        },
+        "NamedPalette": {
+            "description": "A named palette, e.g. `Viridis`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "name"],
+            "properties": {
+                "kind": { "const": "NamedPalette" },
+                "name": { "description": "The name of the palette.", "type": "string" }
+            }
+        },
+        "CategoricalPalette": {
+            "description": "An explicit color for each category.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "CategoricalPalette" },
+                "keys": {
+                    "description": "The categories, in legend order.",
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "default": []
+                },
+                "colors": {
+                    "description": "The color of each category.",
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "default": []
+                }
+            }
+        },
+        "Size": {
+            "description": "A size in pixels.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["width", "height"],
+            "properties": {
+                "width": { "description": "The width.", "type": "integer" },
+                "height": { "description": "The height.", "type": "integer" }
+            }
+        },
         "Box": {
-            "description": "A box in data coordinates, used as {Circle} bounds (not like `Graph{D, C}`), see {SomeGraphs.draw!}. This sentence is long enough to need wrapping in the generated code, which fits 120 characters.\n\n  - A list item which is also long enough to need wrapping in the generated code, so it continues aligned with its text.\n  - A short item.\n\n| Field | Meaning, in a table row which is long, but stays as it is, since wrapping it would break the table |\n|---|---|\n\n```\nfenced code, which stays as it is, even when it is longer than the width of the generated documentation comments\n```\n\nA comment end */ in the text.",
+            "description": "A box in data coordinates, used as {Circle} bounds (not like `Graph{D, C}`), see {SomeGraphs.draw!}. This sentence is long enough to need wrapping in the generated code, which fits 120 characters.\n\n  - A list item which is also long enough to need wrapping in the generated code, so it continues aligned with its text.\n  - A short item.\n\n| Field | Meaning, in a table row which is long, but stays as it is, since wrapping it would break the table |\n|---|---|\n\n```\nfenced code, which stays as it is, even when it is longer than the width of the generated documentation comments\n```\n\nA comment end */ in the text, and a $dollar and a \\backslash.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -92,11 +149,21 @@
                 "x1": { "description": "The high x.", "type": "number", "default": 1 }
             }
         },
+        "AbstractGraphData": {
+            "description": "The data of any graph.",
+            "oneOf": [{ "$ref": "#/$defs/PointsGraphData" }]
+        },
+        "AbstractGraphConfiguration": {
+            "description": "The configuration of any graph.",
+            "oneOf": [{ "$ref": "#/$defs/PointsGraphConfiguration" }]
+        },
         "PointsGraphData": {
             "description": "The data of a {PointsGraph}.",
             "type": "object",
             "additionalProperties": false,
+            "required": ["kind"],
             "properties": {
+                "kind": { "const": "PointsGraphData" },
                 "xs": {
                     "description": "The x of each point.",
                     "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/Float32Buffer" }],
@@ -126,13 +193,13 @@
                     "description": "The order of the points.",
                     "type": "array",
                     "items": { "$ref": "#/$defs/Index" },
-                    "default": []
+                    "default": [0, 1]
                 },
                 "matrix": {
                     "description": "Some matrix.",
                     "type": "array",
                     "items": { "type": "array", "items": { "type": "number" } },
-                    "default": []
+                    "default": [[1, 2.5]]
                 },
                 "selection": {
                     "description": "The selected {Box}, if any.",
@@ -150,17 +217,29 @@
             "description": "How to draw a {PointsGraph}.",
             "type": "object",
             "additionalProperties": false,
+            "required": ["kind"],
             "properties": {
+                "kind": { "const": "PointsGraphConfiguration" },
                 "mode": { "description": "The mode.", "$ref": "#/$defs/Mode", "default": "fast" },
                 "shape": { "description": "The shape.", "$ref": "#/$defs/Shape", "default": { "kind": "Square" } },
+                "palette": {
+                    "description": "The palette.",
+                    "$ref": "#/$defs/Palette",
+                    "default": { "kind": "AutomaticColors" }
+                },
                 "box": { "description": "The box.", "$ref": "#/$defs/Box", "default": { "x1": 5 } },
+                "size": {
+                    "description": "The size of the graph.",
+                    "$ref": "#/$defs/Size",
+                    "default": { "width": 400, "height": 300 }
+                },
                 "width": {
                     "description": "The width in pixels, if fixed.",
                     "oneOf": [{ "type": "integer" }, { "type": "null" }],
                     "default": null
                 },
                 "is_shown": { "description": "Whether to show the points.", "type": "boolean", "default": true },
-                "title": { "description": "The title.", "type": "string", "default": "" }
+                "title": { "description": "The title.", "type": "string", "default": "Points of \"$x\"" }
             }
         },
         "Graph": { "description": "Any graph.", "oneOf": [{ "$ref": "#/$defs/PointsGraph" }] },
@@ -171,11 +250,15 @@
             "required": ["kind"],
             "properties": {
                 "kind": { "const": "PointsGraph" },
-                "data": { "description": "The data.", "$ref": "#/$defs/PointsGraphData", "default": {} },
+                "data": {
+                    "description": "The data.",
+                    "$ref": "#/$defs/PointsGraphData",
+                    "default": { "kind": "PointsGraphData" }
+                },
                 "configuration": {
                     "description": "The configuration.",
                     "$ref": "#/$defs/PointsGraphConfiguration",
-                    "default": {}
+                    "default": { "kind": "PointsGraphConfiguration" }
                 }
             }
         }

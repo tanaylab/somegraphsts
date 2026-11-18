@@ -5,15 +5,15 @@ import { readFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 
-const [rootArgument, portArgument, ...extra] = process.argv.slice(2);
-if (rootArgument === undefined || portArgument === undefined || extra.length > 0) {
+const [root_argument, port_argument, ...extra] = process.argv.slice(2);
+if (root_argument === undefined || port_argument === undefined || extra.length > 0) {
     throw new Error("usage: node scripts/serve.ts <root> <port>");
 }
-const port = Number(portArgument);
+const port = Number(port_argument);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(`invalid port: ${portArgument}`);
+    throw new Error(`invalid port: ${port_argument}`);
 }
-const root = resolve(rootArgument);
+const root = resolve(root_argument);
 
 const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
     [".html", "text/html"],
@@ -46,19 +46,19 @@ createServer((request, response) => {
         fail(response, 403, `outside of ${root}: ${path}`);
         return;
     }
-    const contentType = CONTENT_TYPES.get(extname(path));
-    if (contentType === undefined) {
+    const content_type = CONTENT_TYPES.get(extname(path));
+    if (content_type === undefined) {
         fail(response, 500, `no content type for: ${path}`);
         return;
     }
     readFile(path).then(
         (content) => {
-            response.writeHead(200, { "Content-Type": contentType });
+            response.writeHead(200, { "Content-Type": content_type });
             response.end(content);
         },
         (error: unknown) => {
-            const isMissing = error instanceof Error && "code" in error && error.code === "ENOENT";
-            fail(response, isMissing ? 404 : 500, `${path}: ${String(error)}`);
+            const is_missing = error instanceof Error && "code" in error && error.code === "ENOENT";
+            fail(response, is_missing ? 404 : 500, `${path}: ${String(error)}`);
         },
     );
 }).listen(port, "127.0.0.1");

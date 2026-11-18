@@ -15,24 +15,24 @@ const LINE_RECORD = /^(\d+),(\d+)(?:,.*)?$/;
 // `});`), or only a call of `unreachable`, and maybe a comment.
 const IMPLICITLY_UNTESTED = /^\s*(?:[}\])]+[;,]?|(?:return )?unreachable\(.*\);)\s*(?:\/\/.*)?$/;
 
-const lcovPaths = process.argv.slice(2);
-if (lcovPaths.length === 0) {
+const lcov_paths = process.argv.slice(2);
+if (lcov_paths.length === 0) {
     throw new Error("usage: node scripts/untested_lines.ts <coverage.lcov> ...");
 }
 
 const problems: string[] = [];
-let nTested = 0;
-let nUntested = 0;
+let n_tested = 0;
+let n_untested = 0;
 
-for (const lcovPath of lcovPaths) {
-    const text = readFileSync(lcovPath, "utf8");
+for (const lcov_path of lcov_paths) {
+    const text = readFileSync(lcov_path, "utf8");
     if (!text.endsWith("\n")) {
-        throw new Error(`${lcovPath}: no final newline`);
+        throw new Error(`${lcov_path}: no final newline`);
     }
     let source: { path: string; lines: string[] } | null = null;
-    let nSources = 0;
+    let n_sources = 0;
     for (const [index, record] of text.slice(0, -1).split("\n").entries()) {
-        const where = `${lcovPath}:${String(index + 1)}`;
+        const where = `${lcov_path}:${String(index + 1)}`;
         if (record === "end_of_record") {
             if (source === null) {
                 throw new Error(`${where}: end_of_record without a source`);
@@ -52,7 +52,7 @@ for (const lcovPath of lcovPaths) {
                     throw new Error(`${where}: a source without an end_of_record`);
                 }
                 source = { path: content, lines: readFileSync(content, "utf8").split("\n") };
-                nSources += 1;
+                n_sources += 1;
                 break;
             case "DA": {
                 if (source === null) {
@@ -61,11 +61,11 @@ for (const lcovPath of lcovPaths) {
                 const match = LINE_RECORD.exec(content);
                 const line = Number(match?.[1]);
                 const count = Number(match?.[2]);
-                const sourceLine = source.lines[line - 1];
-                if (match === null || line < 1 || sourceLine === undefined) {
+                const source_line = source.lines[line - 1];
+                if (match === null || line < 1 || source_line === undefined) {
                     throw new Error(`${where}: bad line record for ${source.path}: ${record}`);
                 }
-                checkLine(source.path, line, count > 0, sourceLine);
+                check_line(source.path, line, count > 0, source_line);
                 break;
             }
             default:
@@ -75,32 +75,32 @@ for (const lcovPath of lcovPaths) {
         }
     }
     if (source !== null) {
-        throw new Error(`${lcovPath}: the last source has no end_of_record`);
+        throw new Error(`${lcov_path}: the last source has no end_of_record`);
     }
-    if (nSources === 0) {
-        throw new Error(`${lcovPath}: covers no sources`);
+    if (n_sources === 0) {
+        throw new Error(`${lcov_path}: covers no sources`);
     }
 }
 
-console.log(`${String(nTested)} tested, ${String(nUntested)} untested`);
+console.log(`${String(n_tested)} tested, ${String(n_untested)} untested`);
 for (const problem of problems) {
     console.error(problem);
 }
 process.exitCode = problems.length === 0 ? 0 : 1;
 
 // Check one line against its marks.
-function checkLine(sourcePath: string, line: number, isCovered: boolean, sourceLine: string): void {
-    const isOnlySeeminglyTested = sourceLine.includes("ONLY SEEMS TESTED") || IMPLICITLY_UNTESTED.test(sourceLine);
-    const isMarkedUntested = !isOnlySeeminglyTested && sourceLine.includes("UNTESTED");
-    if (isCovered) {
-        nTested += 1;
-        if (isMarkedUntested) {
-            problems.push(`${sourcePath}:${String(line)}: marked UNTESTED but covered`);
+function check_line(source_path: string, line: number, is_covered: boolean, source_line: string): void {
+    const is_only_seemingly_tested = source_line.includes("ONLY SEEMS TESTED") || IMPLICITLY_UNTESTED.test(source_line);
+    const is_marked_untested = !is_only_seemingly_tested && source_line.includes("UNTESTED");
+    if (is_covered) {
+        n_tested += 1;
+        if (is_marked_untested) {
+            problems.push(`${source_path}:${String(line)}: marked UNTESTED but covered`);
         }
     } else {
-        nUntested += 1;
-        if (!isMarkedUntested && !isOnlySeeminglyTested) {
-            problems.push(`${sourcePath}:${String(line)}: not covered: ${sourceLine.trim()}`);
+        n_untested += 1;
+        if (!is_marked_untested && !is_only_seemingly_tested) {
+            problems.push(`${source_path}:${String(line)}: not covered: ${source_line.trim()}`);
         }
     }
 }

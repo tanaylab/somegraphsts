@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { loadSchema, SchemaError, type SchemaFile } from "../generator/load_schema.ts";
+import { load_schema, SchemaError, type SchemaFile } from "../generator/load_schema.ts";
 import type { Definition, StructDefinition } from "../generator/model.ts";
 
 type Json = Record<string, unknown>;
@@ -10,7 +10,7 @@ const DIALECT = "https://json-schema.org/draft/2020-12/schema";
 const INPUTS = "somegraphs.schema.json";
 const OUTPUTS = "somegraphs.outputs.schema.json";
 
-function inputsFile(schema: unknown): SchemaFile {
+function inputs_file(schema: unknown): SchemaFile {
     return { name: INPUTS, schema };
 }
 const NUMBER = { type: "number" };
@@ -29,8 +29,8 @@ function member(name: string, properties: Json): Json {
     return struct({ kind: { const: name }, ...properties }, { required: ["kind"] });
 }
 
-function field(type: Json, defaultValue: unknown): Json {
-    return { ...type, default: defaultValue, description: "A field." };
+function field(type: Json, default_value: unknown): Json {
+    return { ...type, default: default_value, description: "A field." };
 }
 
 function buffer(dtype: string): Json {
@@ -79,24 +79,24 @@ const BASE_DEFINITIONS: Json = {
     }),
 };
 
-function schemaWith(definitions: Json, root: Json = {}): Json {
+function schema_with(definitions: Json, root: Json = {}): Json {
     return { $schema: DIALECT, $defs: { ...BASE_DEFINITIONS, ...definitions }, ...root };
 }
 
-function boxWith(properties: Json, extra: Json = {}): Json {
+function box_with(properties: Json, extra: Json = {}): Json {
     return { Box: struct({ x0: field(NUMBER, 0), ...properties }, extra) };
 }
 
-function configurationWith(properties: Json): Json {
+function configuration_with(properties: Json): Json {
     return { PointsGraphConfiguration: struct(properties) };
 }
 
-function fieldOf(definition: Definition | undefined, name: string): unknown {
+function field_of(definition: Definition | undefined, name: string): unknown {
     return (definition as StructDefinition).fields.find((candidate) => candidate.name === name);
 }
 
-describe("loadSchema", () => {
-    const model = loadSchema(inputsFile(schemaWith({})));
+describe("load_schema", () => {
+    const model = load_schema(inputs_file(schema_with({})));
     const definitions = model.definitions;
 
     it("keeps the definitions in order, without the index", () => {
@@ -151,7 +151,7 @@ describe("loadSchema", () => {
             name: "Float32Buffer",
             doc: ["A buffer."],
             dtype: "float32",
-            fieldDocs: { $buffer: ["A counter."], dtype: ["The dtype."], length: ["A counter."] },
+            field_docs: { $buffer: ["A counter."], dtype: ["The dtype."], length: ["A counter."] },
         });
     });
 
@@ -159,7 +159,7 @@ describe("loadSchema", () => {
         const data = definitions.get("PointsGraphData") as StructDefinition;
         const number = { kind: "scalar", scalar: "number" };
         assert.deepEqual(
-            data.fields.map((dataField) => dataField.type),
+            data.fields.map((data_field) => data_field.type),
             [
                 { kind: "array", element: number, buffer: "Float32Buffer" },
                 { kind: "nullable", inner: { kind: "array", element: number, buffer: "Float32Buffer" } },
@@ -172,13 +172,13 @@ describe("loadSchema", () => {
             ],
         );
         const configuration = definitions.get("PointsGraphConfiguration");
-        assert.deepEqual(fieldOf(configuration, "mode"), {
+        assert.deepEqual(field_of(configuration, "mode"), {
             name: "mode",
             type: { kind: "enum", name: "Mode" },
             default: "fast",
             doc: ["A field."],
         });
-        assert.deepEqual(fieldOf(configuration, "shape"), {
+        assert.deepEqual(field_of(configuration, "shape"), {
             name: "shape",
             type: { kind: "union", name: "Shape" },
             default: { kind: "Square", side: 2 },
@@ -203,13 +203,13 @@ describe("loadSchema", () => {
     });
 
     it("keeps the documentation of the index", () => {
-        assert.deepEqual(model.indexDoc, ["A 0-based index."]);
+        assert.deepEqual(model.index_doc, ["A 0-based index."]);
     });
 
     it("has no index documentation without an index", () => {
-        const withoutIndex = Object.fromEntries(Object.entries(BASE_DEFINITIONS).filter(([name]) => name !== "Index"));
-        const schema = { $schema: DIALECT, $defs: { ...withoutIndex, PointsGraphData: struct({}) } };
-        assert.equal(loadSchema(inputsFile(schema)).indexDoc, null);
+        const without_index = Object.fromEntries(Object.entries(BASE_DEFINITIONS).filter(([name]) => name !== "Index"));
+        const schema = { $schema: DIALECT, $defs: { ...without_index, PointsGraphData: struct({}) } };
+        assert.equal(load_schema(inputs_file(schema)).index_doc, null);
     });
 
     it("has no tree without a tree", () => {
@@ -217,17 +217,19 @@ describe("loadSchema", () => {
     });
 
     it("loads a required input field without a default", () => {
-        const schema = schemaWith(boxWith({ x1: { ...NUMBER, description: "X." } }, { required: ["x1"] }));
-        assert.deepEqual(fieldOf(loadSchema(inputsFile(schema)).definitions.get("Box"), "x1"), {
-            name: "x1",
+        const schema = schema_with({
+            Size: struct({ width: { ...NUMBER, description: "W." } }, { required: ["width"] }),
+        });
+        assert.deepEqual(field_of(load_schema(inputs_file(schema)).definitions.get("Size"), "width"), {
+            name: "width",
             type: { kind: "scalar", scalar: "number" },
-            doc: ["X."],
+            doc: ["W."],
         });
     });
 });
 
 // The Tree definition, with some of its properties replaced.
-function treeDefinition(properties: Json = {}): Json {
+function tree_definition(properties: Json = {}): Json {
     const counters = { type: "array", items: { type: "integer", minimum: 0 }, description: "Nodes." };
     return {
         description: "A tree.",
@@ -250,20 +252,20 @@ function treeDefinition(properties: Json = {}): Json {
 const TREE = { lefts: [0, 3], rights: [1, 2], heights: [1, 2], sizes: [2, 3], order: [2, 0, 1], linkage: "ward" };
 
 // The inputs with a tree field (whose default is the given value) in the data of the points graph.
-function treeSchemaWith(treeDefault: unknown, definitions: Json = {}): Json {
-    return schemaWith({
-        Tree: treeDefinition(),
-        PointsGraphData: struct({ tree: field({ oneOf: [ref("Tree"), NULL] }, treeDefault) }),
+function tree_schema_with(tree_default: unknown, definitions: Json = {}): Json {
+    return schema_with({
+        Tree: tree_definition(),
+        PointsGraphData: struct({ tree: field({ oneOf: [ref("Tree"), NULL] }, tree_default) }),
         ...definitions,
     });
 }
 
-describe("loadSchema with a tree", () => {
+describe("load_schema with a tree", () => {
     it("loads the tree and its documentation", () => {
-        const model = loadSchema(inputsFile(treeSchemaWith(TREE)));
+        const model = load_schema(inputs_file(tree_schema_with(TREE)));
         assert.deepEqual(model.tree, {
             doc: ["A tree."],
-            fieldDocs: {
+            field_docs: {
                 lefts: ["Nodes."],
                 rights: ["Nodes."],
                 heights: ["Heights."],
@@ -272,7 +274,7 @@ describe("loadSchema with a tree", () => {
                 linkage: ["The linkage."],
             },
         });
-        assert.deepEqual(fieldOf(model.definitions.get("PointsGraphData"), "tree"), {
+        assert.deepEqual(field_of(model.definitions.get("PointsGraphData"), "tree"), {
             name: "tree",
             type: { kind: "nullable", inner: { kind: "tree" } },
             default: TREE,
@@ -282,7 +284,7 @@ describe("loadSchema with a tree", () => {
 
     it("accepts a tree of a single leaf", () => {
         const leaf = { lefts: [], rights: [], heights: [], sizes: [], order: [0], linkage: "ward" };
-        assert.notEqual(loadSchema(inputsFile(treeSchemaWith(leaf))).tree, null);
+        assert.notEqual(load_schema(inputs_file(tree_schema_with(leaf))).tree, null);
     });
 
     const TREE_DEFAULT = `${INPUTS}#/$defs/PointsGraphData/properties/tree/default`;
@@ -291,75 +293,82 @@ describe("loadSchema with a tree", () => {
             name: "a tree without the index",
             schema: {
                 $schema: DIALECT,
-                $defs: { Tree: treeDefinition() },
+                $defs: { Tree: tree_definition() },
             },
             path: `${INPUTS}#/$defs/Tree`,
         },
         {
             name: "a tree of another shape",
-            schema: treeSchemaWith(null, { Tree: treeDefinition({ linkage: NUMBER }) }),
+            schema: tree_schema_with(null, { Tree: tree_definition({ linkage: NUMBER }) }),
             path: `${INPUTS}#/$defs/Tree`,
         },
         {
             name: "a tree whose properties aren't an object",
-            schema: treeSchemaWith(null, { Tree: { ...treeDefinition(), properties: [] } }),
+            schema: tree_schema_with(null, { Tree: { ...tree_definition(), properties: [] } }),
             path: `${INPUTS}#/$defs/Tree`,
         },
         {
             name: "a tree with a property without a description",
-            schema: treeSchemaWith(null, { Tree: treeDefinition({ linkage: STRING }) }),
+            schema: tree_schema_with(null, { Tree: tree_definition({ linkage: STRING }) }),
             path: `${INPUTS}#/$defs/Tree/properties/linkage/description`,
         },
         {
             name: "a tree default with other fields",
-            schema: treeSchemaWith({ ...TREE, extra: 1 }),
+            schema: tree_schema_with({ ...TREE, extra: 1 }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default with a bad array",
-            schema: treeSchemaWith({ ...TREE, heights: ["high", 2] }),
+            schema: tree_schema_with({ ...TREE, heights: ["high", 2] }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default with arrays of different lengths",
-            schema: treeSchemaWith({ ...TREE, sizes: [2] }),
+            schema: tree_schema_with({ ...TREE, sizes: [2] }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default with too many leaves",
-            schema: treeSchemaWith({ ...TREE, order: [2, 0, 1, 3] }),
+            schema: tree_schema_with({ ...TREE, order: [2, 0, 1, 3] }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default of two leaves without a merge",
-            schema: treeSchemaWith({ lefts: [], rights: [], heights: [], sizes: [], order: [0, 1], linkage: "ward" }),
+            schema: tree_schema_with({
+                lefts: [],
+                rights: [],
+                heights: [],
+                sizes: [],
+                order: [0, 1],
+                linkage: "ward",
+            }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default whose order isn't a permutation",
-            schema: treeSchemaWith({ ...TREE, order: [2, 0, 0] }),
+            schema: tree_schema_with({ ...TREE, order: [2, 0, 0] }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default merging a later node",
-            schema: treeSchemaWith({ ...TREE, lefts: [4, 3] }),
+            schema: tree_schema_with({ ...TREE, lefts: [4, 3] }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default merging a node twice",
-            schema: treeSchemaWith({ ...TREE, lefts: [0, 0] }),
+            schema: tree_schema_with({ ...TREE, lefts: [0, 0] }),
             path: TREE_DEFAULT,
         },
         {
             name: "a tree default with a wrong size",
-            schema: treeSchemaWith({ ...TREE, sizes: [2, 4] }),
+            schema: tree_schema_with({ ...TREE, sizes: [2, 4] }),
             path: TREE_DEFAULT,
         },
     ];
     for (const { name, schema, path } of cases) {
         it(`rejects ${name}`, () => {
             assert.throws(
-                () => loadSchema(inputsFile(schema)),
+                () => load_schema(inputs_file(schema)),
                 (error: unknown) => error instanceof SchemaError && error.path === path,
             );
         });
@@ -367,7 +376,7 @@ describe("loadSchema with a tree", () => {
 });
 
 // The outputs, with some of their definitions replaced.
-function outputsWith(definitions: Json = {}): Json {
+function outputs_with(definitions: Json = {}): Json {
     const inputs = (name: string) => ({ $ref: `${INPUTS}#/$defs/${name}` });
     return {
         $schema: DIALECT,
@@ -397,12 +406,12 @@ function outputsWith(definitions: Json = {}): Json {
 }
 
 // Load the base inputs with some outputs.
-function loadOutputs(outputs: unknown): ReturnType<typeof loadSchema> {
-    return loadSchema(inputsFile(schemaWith({})), { name: OUTPUTS, schema: outputs });
+function load_outputs(outputs: unknown): ReturnType<typeof load_schema> {
+    return load_schema(inputs_file(schema_with({})), { name: OUTPUTS, schema: outputs });
 }
 
-describe("loadSchema with outputs", () => {
-    const model = loadOutputs(outputsWith());
+describe("load_schema with outputs", () => {
+    const model = load_outputs(outputs_with());
 
     it("puts the outputs after the inputs", () => {
         assert.deepEqual([...model.definitions.keys()].slice(-5), [
@@ -419,7 +428,7 @@ describe("loadSchema with outputs", () => {
     it("loads output fields without defaults, referring to the inputs", () => {
         const placement = model.definitions.get("Placement") as StructDefinition;
         assert.deepEqual(
-            placement.fields.map((placementField) => placementField.type),
+            placement.fields.map((placement_field) => placement_field.type),
             [
                 { kind: "array", element: { kind: "index" }, buffer: null },
                 { kind: "struct", name: "Box" },
@@ -428,7 +437,7 @@ describe("loadSchema with outputs", () => {
             ],
         );
         assert.equal(
-            placement.fields.every((placementField) => !("default" in placementField)),
+            placement.fields.every((placement_field) => !("default" in placement_field)),
             true,
         );
     });
@@ -438,66 +447,68 @@ describe("loadSchema with outputs", () => {
     });
 
     it("has no graph kinds in the outputs", () => {
-        const withGraph = outputsWith({ OtherGraph: struct({}, { required: [] }) });
-        assert.deepEqual(loadOutputs(withGraph).graphs, model.graphs);
+        const with_graph = outputs_with({ OtherGraph: struct({}, { required: [] }) });
+        assert.deepEqual(load_outputs(with_graph).graphs, model.graphs);
     });
 
     const PLACEMENT = `${OUTPUTS}#/$defs/Placement`;
     const cases: { name: string; schema: unknown; path: string }[] = [
         {
             name: "a name defined in both files",
-            schema: outputsWith({ Box: struct({}, { required: [] }) }),
+            schema: outputs_with({ Box: struct({}, { required: [] }) }),
             path: `${OUTPUTS}#/$defs/Box`,
         },
         {
             name: "a tree in the outputs",
-            schema: outputsWith({ Tree: treeDefinition() }),
+            schema: outputs_with({ Tree: tree_definition() }),
             path: `${OUTPUTS}#/$defs/Tree`,
         },
         {
             name: "a buffer in the outputs",
-            schema: outputsWith({ Float64Buffer: buffer("float64") }),
+            schema: outputs_with({ Float64Buffer: buffer("float64") }),
             path: `${OUTPUTS}#/$defs/Float64Buffer`,
         },
         {
             name: "an output field with a default",
-            schema: outputsWith({
+            schema: outputs_with({
                 Placement: struct({ order: { ...STRING, description: "O.", default: "" } }, { required: ["order"] }),
             }),
             path: `${PLACEMENT}/properties/order/default`,
         },
         {
             name: "an output struct without every property required",
-            schema: outputsWith({ Placement: struct({ order: { ...STRING, description: "O." } }, { required: [] }) }),
+            schema: outputs_with({ Placement: struct({ order: { ...STRING, description: "O." } }, { required: [] }) }),
             path: `${PLACEMENT}/required`,
         },
         {
             name: "an output struct without a required list",
-            schema: outputsWith({ Placement: struct({ order: { ...STRING, description: "O." } }) }),
+            schema: outputs_with({ Placement: struct({ order: { ...STRING, description: "O." } }) }),
             path: `${PLACEMENT}/required`,
         },
         {
             name: "an output struct requiring another property",
-            schema: outputsWith({
+            schema: outputs_with({
                 Placement: struct({ order: { ...STRING, description: "O." } }, { required: ["other"] }),
             }),
             path: `${PLACEMENT}/required`,
         },
         {
             name: "an output union with a member of the inputs",
-            schema: outputsWith({ Outcome: { description: "An outcome.", oneOf: [{ $ref: `${INPUTS}#/$defs/Box` }] } }),
+            schema: outputs_with({
+                Outcome: { description: "An outcome.", oneOf: [{ $ref: `${INPUTS}#/$defs/Box` }] },
+            }),
             path: `${OUTPUTS}#/$defs/Outcome/oneOf/0`,
         },
         {
             name: "an output referring to the inputs as a local definition",
-            schema: outputsWith({
+            schema: outputs_with({
                 Placement: struct({ bounds: { ...ref("Box"), description: "B." } }, { required: ["bounds"] }),
             }),
             path: `${PLACEMENT}/properties/bounds/$ref`,
         },
         {
             name: "an output referring to another file",
-            schema: outputsWith({
+            schema: outputs_with({
                 Placement: struct(
                     { bounds: { $ref: "other.schema.json#/$defs/Box", description: "B." } },
                     { required: ["bounds"] },
@@ -509,46 +520,46 @@ describe("loadSchema with outputs", () => {
     for (const { name, schema, path } of cases) {
         it(`rejects ${name}`, () => {
             assert.throws(
-                () => loadOutputs(schema),
+                () => load_outputs(schema),
                 (error: unknown) => error instanceof SchemaError && error.path === path,
             );
         });
     }
 
     it("rejects inputs referring to the outputs", () => {
-        const inputs = schemaWith(boxWith({ x0: field({ $ref: `${OUTPUTS}#/$defs/Status` }, "complete") }));
+        const inputs = schema_with(box_with({ x0: field({ $ref: `${OUTPUTS}#/$defs/Status` }, "complete") }));
         assert.throws(
-            () => loadSchema(inputsFile(inputs), { name: OUTPUTS, schema: outputsWith() }),
+            () => load_schema(inputs_file(inputs), { name: OUTPUTS, schema: outputs_with() }),
             (error: unknown) =>
                 error instanceof SchemaError && error.path === `${INPUTS}#/$defs/Box/properties/x0/$ref`,
         );
     });
 });
 
-describe("loadSchema rejects", () => {
+describe("load_schema rejects", () => {
     const BOX = "#/$defs/Box";
     const X0 = `${BOX}/properties/x0`;
     const CONFIGURATION = "#/$defs/PointsGraphConfiguration/properties";
     const cases: { name: string; schema: unknown; path: string }[] = [
         { name: "a schema which isn't an object", schema: [], path: "#" },
-        { name: "an unsupported root keyword", schema: schemaWith({}, { extra: 1 }), path: "#/extra" },
+        { name: "an unsupported root keyword", schema: schema_with({}, { extra: 1 }), path: "#/extra" },
         { name: "a missing $defs", schema: { $schema: DIALECT }, path: "#" },
-        { name: "another dialect", schema: schemaWith({}, { $schema: "draft-07" }), path: "#/$schema" },
-        { name: "$defs which isn't an object", schema: schemaWith({}, { $defs: [] }), path: "#/$defs" },
-        { name: "a definition which isn't an object", schema: schemaWith({ Bad: 1 }), path: "#/$defs/Bad" },
+        { name: "another dialect", schema: schema_with({}, { $schema: "draft-07" }), path: "#/$schema" },
+        { name: "$defs which isn't an object", schema: schema_with({}, { $defs: [] }), path: "#/$defs" },
+        { name: "a definition which isn't an object", schema: schema_with({ Bad: 1 }), path: "#/$defs/Bad" },
         {
             name: "an index which isn't a non-negative integer",
-            schema: schemaWith({ Index: { description: "An index.", type: "integer" } }),
+            schema: schema_with({ Index: { description: "An index.", type: "integer" } }),
             path: "#/$defs/Index",
         },
         {
             name: "a buffer of an unsupported dtype",
-            schema: schemaWith({ Float32Buffer: buffer("float64") }),
+            schema: schema_with({ Float32Buffer: buffer("float64") }),
             path: "#/$defs/Float32Buffer",
         },
         {
             name: "a buffer whose counters aren't objects",
-            schema: schemaWith({
+            schema: schema_with({
                 Float32Buffer: {
                     ...buffer("float32"),
                     properties: { $buffer: 0, dtype: { const: "float32" }, length: 0 },
@@ -558,262 +569,270 @@ describe("loadSchema rejects", () => {
         },
         {
             name: "an empty union",
-            schema: schemaWith({ Polygon: { description: "A polygon.", oneOf: [] } }),
+            schema: schema_with({ Polygon: { description: "A polygon.", oneOf: [] } }),
             path: "#/$defs/Polygon/oneOf",
         },
         {
             name: "a union member which is an enum",
-            schema: schemaWith({ Polygon: { description: "A polygon.", oneOf: [ref("Mode")] } }),
+            schema: schema_with({ Polygon: { description: "A polygon.", oneOf: [ref("Mode")] } }),
             path: "#/$defs/Polygon/oneOf/0",
         },
         {
             name: "a type in two unions",
-            schema: schemaWith({ Polygon: { description: "A polygon.", oneOf: [ref("Square"), ref("Circle")] } }),
+            schema: schema_with({ Polygon: { description: "A polygon.", oneOf: [ref("Square"), ref("Circle")] } }),
             path: "#/$defs/Polygon/oneOf/1",
         },
         {
             name: "a reference to a missing definition",
-            schema: schemaWith({ Polygon: { description: "A polygon.", oneOf: [ref("Missing")] } }),
+            schema: schema_with({ Polygon: { description: "A polygon.", oneOf: [ref("Missing")] } }),
             path: "#/$defs/Polygon/oneOf/0/$ref",
         },
         {
             name: "a union which is a member of itself",
-            schema: schemaWith({ Polygon: { description: "A polygon.", oneOf: [ref("Square"), ref("Shape")] } }),
+            schema: schema_with({ Polygon: { description: "A polygon.", oneOf: [ref("Square"), ref("Shape")] } }),
             path: "#/$defs/Shape",
         },
         {
             name: "a struct which isn't an object",
-            schema: schemaWith(boxWith({}, { type: "array" })),
+            schema: schema_with(box_with({}, { type: "array" })),
             path: BOX,
         },
         {
             name: "a struct with additional properties",
-            schema: schemaWith(boxWith({}, { additionalProperties: true })),
+            schema: schema_with(box_with({}, { additionalProperties: true })),
             path: `${BOX}/additionalProperties`,
         },
         {
             name: "a struct whose properties aren't an object",
-            schema: schemaWith(boxWith({}, { properties: 1 })),
+            schema: schema_with(box_with({}, { properties: 1 })),
             path: `${BOX}/properties`,
         },
         {
             name: "a union member which doesn't require its kind",
-            schema: schemaWith({ Circle: struct({ kind: { const: "Circle" } }) }),
+            schema: schema_with({ Circle: struct({ kind: { const: "Circle" } }) }),
             path: "#/$defs/Circle/required",
         },
         {
             name: "a union member with another kind",
-            schema: schemaWith({ Circle: member("Round", {}) }),
+            schema: schema_with({ Circle: member("Round", {}) }),
             path: "#/$defs/Circle/properties/kind",
         },
         {
             name: "a required field with a default",
-            schema: schemaWith(boxWith({}, { required: ["x0"] })),
+            schema: schema_with(box_with({}, { required: ["x0"] })),
             path: `${X0}/default`,
         },
         {
             name: "a required list which isn't an array of strings",
-            schema: schemaWith(boxWith({}, { required: "x0" })),
+            schema: schema_with(box_with({}, { required: "x0" })),
             path: `${BOX}/required`,
         },
         {
             name: "a required list with repeated names",
-            schema: schemaWith(boxWith({ x1: { ...NUMBER, description: "X." } }, { required: ["x1", "x1"] })),
+            schema: schema_with(box_with({ x1: { ...NUMBER, description: "X." } }, { required: ["x1", "x1"] })),
             path: `${BOX}/required`,
         },
         {
             name: "a required list naming no property",
-            schema: schemaWith(boxWith({}, { required: ["x9"] })),
+            schema: schema_with(box_with({}, { required: ["x9"] })),
             path: `${BOX}/required`,
         },
         {
+            name: "a partial default without a required field",
+            schema: schema_with({
+                ...box_with({ x1: { ...NUMBER, description: "X." } }, { required: ["x1"] }),
+                ...configuration_with({ box: field(ref("Box"), { x0: 1 }) }),
+            }),
+            path: `${CONFIGURATION}/box/default`,
+        },
+        {
             name: "a kind outside a union",
-            schema: schemaWith(boxWith({ kind: { const: "Box" } })),
+            schema: schema_with(box_with({ kind: { const: "Box" } })),
             path: `${BOX}/properties/kind`,
         },
         {
             name: "a field without a default",
-            schema: schemaWith(boxWith({ x0: { ...NUMBER, description: "A field." } })),
+            schema: schema_with(box_with({ x0: { ...NUMBER, description: "A field." } })),
             path: X0,
         },
         {
             name: "a field which isn't an object",
-            schema: schemaWith(boxWith({ x0: 5 })),
+            schema: schema_with(box_with({ x0: 5 })),
             path: X0,
         },
         {
             name: "a value constraint",
-            schema: schemaWith(boxWith({ x0: field({ ...NUMBER, minimum: 0 }, 0) })),
+            schema: schema_with(box_with({ x0: field({ ...NUMBER, minimum: 0 }, 0) })),
             path: `${X0}/minimum`,
         },
         {
             name: "a description of an array element",
-            schema: schemaWith(
-                boxWith({ x0: field({ type: "array", items: { ...NUMBER, description: "An x." } }, []) }),
+            schema: schema_with(
+                box_with({ x0: field({ type: "array", items: { ...NUMBER, description: "An x." } }, []) }),
             ),
             path: `${X0}/items/description`,
         },
         {
             name: "a oneOf with another keyword",
-            schema: schemaWith(boxWith({ x0: field({ ...BUFFERABLE, items: NUMBER }, []) })),
+            schema: schema_with(box_with({ x0: field({ ...BUFFERABLE, items: NUMBER }, []) })),
             path: `${X0}/items`,
         },
         {
             name: "an array without items",
-            schema: schemaWith(boxWith({ x0: field({ type: "array" }, []) })),
+            schema: schema_with(box_with({ x0: field({ type: "array" }, []) })),
             path: X0,
         },
         {
             name: "items of a scalar",
-            schema: schemaWith(boxWith({ x0: field({ ...NUMBER, items: NUMBER }, 0) })),
+            schema: schema_with(box_with({ x0: field({ ...NUMBER, items: NUMBER }, 0) })),
             path: `${X0}/items`,
         },
         {
             name: "a nullable type array",
-            schema: schemaWith(boxWith({ x0: field({ type: ["number", "null"] }, null) })),
+            schema: schema_with(box_with({ x0: field({ type: ["number", "null"] }, null) })),
             path: `${X0}/type`,
         },
         {
             name: "an unsupported type",
-            schema: schemaWith(boxWith({ x0: field({ type: "object" }, {}) })),
+            schema: schema_with(box_with({ x0: field({ type: "object" }, {}) })),
             path: `${X0}/type`,
         },
         {
             name: "a direct buffer reference",
-            schema: schemaWith(boxWith({ x0: field(ref("Float32Buffer"), {}) })),
+            schema: schema_with(box_with({ x0: field(ref("Float32Buffer"), {}) })),
             path: `${X0}/$ref`,
         },
         {
             name: "a oneOf which isn't an array",
-            schema: schemaWith(boxWith({ x0: field({ oneOf: {} }, 0) })),
+            schema: schema_with(box_with({ x0: field({ oneOf: {} }, 0) })),
             path: `${X0}/oneOf`,
         },
         {
             name: "a oneOf of a single type",
-            schema: schemaWith(boxWith({ x0: field({ oneOf: [NUMBER] }, 0) })),
+            schema: schema_with(box_with({ x0: field({ oneOf: [NUMBER] }, 0) })),
             path: `${X0}/oneOf`,
         },
         {
             name: "a oneOf of a choice of types",
-            schema: schemaWith(boxWith({ x0: field({ oneOf: [NUMBER, STRING] }, 0) })),
+            schema: schema_with(box_with({ x0: field({ oneOf: [NUMBER, STRING] }, 0) })),
             path: `${X0}/oneOf`,
         },
         {
             name: "a oneOf with two nulls",
-            schema: schemaWith(boxWith({ x0: field({ oneOf: [...BUFFERABLE.oneOf, NULL, NULL] }, null) })),
+            schema: schema_with(box_with({ x0: field({ oneOf: [...BUFFERABLE.oneOf, NULL, NULL] }, null) })),
             path: `${X0}/oneOf`,
         },
         {
             name: "a buffer of another element type than its array",
-            schema: schemaWith(
-                boxWith({ x0: field({ oneOf: [{ type: "array", items: STRING }, ref("Float32Buffer")] }, []) }),
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [{ type: "array", items: STRING }, ref("Float32Buffer")] }, []) }),
             ),
             path: `${X0}/oneOf/0`,
         },
         {
             name: "a field without a description",
-            schema: schemaWith(boxWith({ x0: { ...NUMBER, default: 0 } })),
+            schema: schema_with(box_with({ x0: { ...NUMBER, default: 0 } })),
             path: `${X0}/description`,
         },
         {
             name: "a reference to an unknown name",
-            schema: schemaWith(boxWith({}, { description: "Like {Nothing}." })),
+            schema: schema_with(box_with({}, { description: "Like {Nothing}." })),
             path: `${BOX}/description`,
         },
         {
             name: "an enum without values",
-            schema: schemaWith({ Mode: { description: "A mode.", type: "string", enum: [] } }),
+            schema: schema_with({ Mode: { description: "A mode.", type: "string", enum: [] } }),
             path: "#/$defs/Mode",
         },
         {
             name: "a default of the wrong scalar type",
-            schema: schemaWith(boxWith({ x0: field(NUMBER, "zero") })),
+            schema: schema_with(box_with({ x0: field(NUMBER, "zero") })),
             path: `${X0}/default`,
         },
         {
             name: "a negative index default",
-            schema: schemaWith(boxWith({ x0: field({ type: "array", items: ref("Index") }, [0, -1]) })),
+            schema: schema_with(box_with({ x0: field({ type: "array", items: ref("Index") }, [0, -1]) })),
             path: `${X0}/default/1`,
         },
         {
             name: "a default which isn't an enum value",
-            schema: schemaWith(configurationWith({ mode: field(ref("Mode"), "medium") })),
+            schema: schema_with(configuration_with({ mode: field(ref("Mode"), "medium") })),
             path: `${CONFIGURATION}/mode/default`,
         },
         {
             name: "an array default which isn't an array",
-            schema: schemaWith(boxWith({ x0: field({ oneOf: [{ type: "array", items: STRING }, NULL] }, "a") })),
+            schema: schema_with(box_with({ x0: field({ oneOf: [{ type: "array", items: STRING }, NULL] }, "a") })),
             path: `${X0}/default`,
         },
         {
             name: "a struct default which isn't an object",
-            schema: schemaWith(configurationWith({ box: field(ref("Box"), 1) })),
+            schema: schema_with(configuration_with({ box: field(ref("Box"), 1) })),
             path: `${CONFIGURATION}/box/default`,
         },
         {
             name: "a union member default without its kind",
-            schema: schemaWith(configurationWith({ circle: field(ref("Circle"), {}) })),
+            schema: schema_with(configuration_with({ circle: field(ref("Circle"), {}) })),
             path: `${CONFIGURATION}/circle/default`,
         },
         {
             name: "a partial default with an unknown field",
-            schema: schemaWith(configurationWith({ box: field(ref("Box"), { x2: 1 }) })),
+            schema: schema_with(configuration_with({ box: field(ref("Box"), { x2: 1 }) })),
             path: `${CONFIGURATION}/box/default/x2`,
         },
         {
             name: "a union default of a struct outside the union",
-            schema: schemaWith(configurationWith({ shape: field(ref("Shape"), { kind: "Box" }) })),
+            schema: schema_with(configuration_with({ shape: field(ref("Shape"), { kind: "Box" }) })),
             path: `${CONFIGURATION}/shape/default`,
         },
         {
             name: "a graph kind with other fields",
-            schema: schemaWith({ PointsGraph: struct({ data: field(ref("PointsGraphData"), {}) }) }),
+            schema: schema_with({ PointsGraph: struct({ data: field(ref("PointsGraphData"), {}) }) }),
             path: "#/$defs/PointsGraph/properties",
         },
         {
             name: "a definition name which isn't an identifier",
-            schema: schemaWith({ "my box": struct({}) }),
+            schema: schema_with({ "my box": struct({}) }),
             path: "#/$defs/my box",
         },
         {
             name: "a property name which isn't an identifier",
-            schema: schemaWith(boxWith({ $x: field(NUMBER, 0) })),
+            schema: schema_with(box_with({ $x: field(NUMBER, 0) })),
             path: `${BOX}/properties/$x`,
         },
         {
             name: "a definition of an unknown kind",
-            schema: schemaWith({ Name: { description: "A name.", type: "string" } }),
+            schema: schema_with({ Name: { description: "A name.", type: "string" } }),
             path: "#/$defs/Name",
         },
         {
             name: "a kind in the default of a struct outside a union",
-            schema: schemaWith(configurationWith({ box: field(ref("Box"), { kind: "Box" }) })),
+            schema: schema_with(configuration_with({ box: field(ref("Box"), { kind: "Box" }) })),
             path: `${CONFIGURATION}/box/default/kind`,
         },
         {
             name: "an enum with repeated values",
-            schema: schemaWith({ Mode: { description: "A mode.", type: "string", enum: ["fast", "fast"] } }),
+            schema: schema_with({ Mode: { description: "A mode.", type: "string", enum: ["fast", "fast"] } }),
             path: "#/$defs/Mode/enum",
         },
         {
             name: "a default which isn't a finite number",
-            schema: schemaWith(boxWith({ x0: field(NUMBER, Number.NaN) })),
+            schema: schema_with(box_with({ x0: field(NUMBER, Number.NaN) })),
             path: `${X0}/default`,
         },
         {
             name: "a default holding something which isn't JSON",
-            schema: schemaWith(boxWith({ x0: field({ type: "array", items: NUMBER }, [new Date(0)]) })),
+            schema: schema_with(box_with({ x0: field({ type: "array", items: NUMBER }, [new Date(0)]) })),
             path: `${X0}/default/0`,
         },
         {
             name: "a default holding an object which isn't JSON",
-            schema: schemaWith(configurationWith({ box: field(ref("Box"), { x0: new Date(0) }) })),
+            schema: schema_with(configuration_with({ box: field(ref("Box"), { x0: new Date(0) }) })),
             path: `${CONFIGURATION}/box/default/x0`,
         },
         {
             name: "a buffer alternative with another keyword",
-            schema: schemaWith(
-                boxWith({
+            schema: schema_with(
+                box_with({
                     x0: field(
                         {
                             oneOf: [
@@ -829,12 +848,14 @@ describe("loadSchema rejects", () => {
         },
         {
             name: "a buffer alternative whose reference isn't a string",
-            schema: schemaWith(boxWith({ x0: field({ oneOf: [{ type: "array", items: NUMBER }, { $ref: 7 }] }, []) })),
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [{ type: "array", items: NUMBER }, { $ref: 7 }] }, []) }),
+            ),
             path: `${X0}/oneOf`,
         },
         {
             name: "a buffer alternative referencing another definition",
-            schema: schemaWith(boxWith({ x0: field({ oneOf: [{ type: "array", items: NUMBER }, ref("Box")] }, []) })),
+            schema: schema_with(box_with({ x0: field({ oneOf: [{ type: "array", items: NUMBER }, ref("Box")] }, []) })),
             path: `${X0}/oneOf`,
         },
     ];
@@ -842,7 +863,7 @@ describe("loadSchema rejects", () => {
     for (const { name, schema, path } of cases) {
         it(name, () => {
             assert.throws(
-                () => loadSchema(inputsFile(schema)),
+                () => load_schema(inputs_file(schema)),
                 (error: unknown) =>
                     error instanceof SchemaError &&
                     error.path === `${INPUTS}${path}` &&

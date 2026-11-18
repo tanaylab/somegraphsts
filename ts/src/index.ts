@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-export { sumFloat32 } from "./numerics.ts";
+export { sum_float32 } from "./numerics.ts";
 
 /** The version of the SomeGraphs.js package. */
 export const VERSION = "0.1.0";

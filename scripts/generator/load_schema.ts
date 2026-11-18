@@ -31,12 +31,14 @@ import {
     type Field,
     type FieldType,
     type GraphKind,
+    INDEX_NAME,
     type JsonValue,
     type Model,
     type Role,
     type ScalarName,
     type StructDefinition,
     TREE_FIELD_NAMES,
+    TREE_NAME,
     type TreeDefinition,
 } from "./model.ts";
 import { unreachable } from "./unreachable.ts";
@@ -60,8 +62,6 @@ export interface SchemaFile {
 
 const SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema";
 const LOCAL_PREFIX = "#/$defs/";
-const INDEX_NAME = "Index";
-const TREE_NAME = "Tree";
 const SCALAR_NAMES: readonly ScalarName[] = ["boolean", "integer", "number", "string"];
 // The element type of the arrays which may be sent as a buffer of each supported `dtype`.
 const BUFFER_ELEMENTS: ReadonlyMap<string, ScalarName> = new Map([["float32", "number"]]);
@@ -117,11 +117,11 @@ type Classified =
 // What the loading of a definition needs to know about its file and about all the other definitions.
 interface Context {
     readonly source: Source;
-    readonly inputsFile: string;
+    readonly inputs_file: string;
     readonly names: ReadonlySet<string>;
     readonly kinds: ReadonlyMap<string, DefinitionKind>;
     readonly roles: ReadonlyMap<string, Role>;
-    readonly bufferElements: ReadonlyMap<string, ScalarName>;
+    readonly buffer_elements: ReadonlyMap<string, ScalarName>;
     readonly parents: ReadonlyMap<string, string>;
 }
 
@@ -133,75 +133,75 @@ interface Context {
  * @returns The model of the schema files.
  * @throws {SchemaError} If a schema file breaks any of the conventions.
  */
-export function loadSchema(inputs: SchemaFile, outputs: SchemaFile | null = null): Model {
-    const rawDefinitions = [
-        ...fileDefinitions(inputs, "input"),
-        ...(outputs === null ? [] : fileDefinitions(outputs, "output")),
+export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = null): Model {
+    const raw_definitions = [
+        ...file_definitions(inputs, "input"),
+        ...(outputs === null ? [] : file_definitions(outputs, "output")),
     ];
     const sources = new Map<string, Source>();
-    for (const { name, source } of rawDefinitions) {
-        const otherSource = sources.get(name);
-        if (otherSource !== undefined) {
-            throw new SchemaError(definitionPath(source, name), `already defined in ${otherSource.file}`);
+    for (const { name, source } of raw_definitions) {
+        const other_source = sources.get(name);
+        if (other_source !== undefined) {
+            throw new SchemaError(definition_path(source, name), `already defined in ${other_source.file}`);
         }
         sources.set(name, source);
     }
     const names: ReadonlySet<string> = new Set(sources.keys());
 
-    const classified = rawDefinitions.map(classify);
+    const classified = raw_definitions.map(classify);
     const kinds = new Map(classified.map(({ name, kind }) => [name, kind]));
     const roles = new Map(classified.map(({ name, source }) => [name, source.role]));
-    const bufferElements = new Map<string, ScalarName>();
+    const buffer_elements = new Map<string, ScalarName>();
     for (const item of classified) {
         if (item.kind === "buffer") {
-            bufferElements.set(item.name, item.element);
+            buffer_elements.set(item.name, item.element);
         }
         if (item.kind === "tree" && kinds.get(INDEX_NAME) !== "index") {
-            throw new SchemaError(definitionPath(item.source, item.name), `the ${TREE_NAME} needs the ${INDEX_NAME}`);
+            throw new SchemaError(definition_path(item.source, item.name), `the ${TREE_NAME} needs the ${INDEX_NAME}`);
         }
     }
 
     const parents = new Map<string, string>();
-    const contextOf = (source: Source): Context => ({
+    const context_of = (source: Source): Context => ({
         source,
-        inputsFile: inputs.name,
+        inputs_file: inputs.name,
         names,
         kinds,
         roles,
-        bufferElements,
+        buffer_elements,
         parents,
     });
     const members = new Map<string, readonly string[]>();
     for (const { name, raw, source, kind } of classified) {
         if (kind === "union") {
-            members.set(name, unionMembers(name, raw, contextOf(source), parents));
+            members.set(name, union_members(name, raw, context_of(source), parents));
         }
     }
-    checkNoUnionCycles(parents, sources);
+    check_no_union_cycles(parents, sources);
 
     const definitions = new Map<string, Definition>();
-    let indexDoc: Doc | null = null;
+    let index_doc: Doc | null = null;
     let tree: TreeDefinition | null = null;
     for (const item of classified) {
         const { name, raw, source } = item;
-        const context = contextOf(source);
-        const path = definitionPath(source, name);
-        const doc = parseDoc(raw.description, `${path}/description`, names);
+        const context = context_of(source);
+        const path = definition_path(source, name);
+        const doc = parse_doc(raw.description, `${path}/description`, names);
         const parent = parents.get(name) ?? null;
         switch (item.kind) {
             case "struct":
-                definitions.set(name, loadStruct(name, raw, path, doc, parent, context));
+                definitions.set(name, load_struct(name, raw, path, doc, parent, context));
                 break;
             case "union": {
-                const memberNames = members.get(name);
-                if (memberNames === undefined) {
+                const member_names = members.get(name);
+                if (member_names === undefined) {
                     throw new Error(`internal error: the members of the union ${name} weren't collected`); // UNTESTED
                 }
-                definitions.set(name, { kind: "union", role: source.role, name, doc, members: memberNames, parent });
+                definitions.set(name, { kind: "union", role: source.role, name, doc, members: member_names, parent });
                 break;
             }
             case "enum":
-                definitions.set(name, loadEnum(name, raw, path, doc, source.role));
+                definitions.set(name, load_enum(name, raw, path, doc, source.role));
                 break;
             case "buffer":
                 definitions.set(name, {
@@ -210,26 +210,26 @@ export function loadSchema(inputs: SchemaFile, outputs: SchemaFile | null = null
                     name,
                     doc,
                     dtype: item.dtype,
-                    fieldDocs: {
-                        $buffer: propertyDoc(raw, "$buffer", path, names),
-                        dtype: propertyDoc(raw, "dtype", path, names),
-                        length: propertyDoc(raw, "length", path, names),
+                    field_docs: {
+                        $buffer: property_doc(raw, "$buffer", path, names),
+                        dtype: property_doc(raw, "dtype", path, names),
+                        length: property_doc(raw, "length", path, names),
                     },
                 });
                 break;
             case "index":
-                indexDoc = doc;
+                index_doc = doc;
                 break;
             case "tree":
                 tree = {
                     doc,
-                    fieldDocs: {
-                        lefts: propertyDoc(raw, "lefts", path, names),
-                        rights: propertyDoc(raw, "rights", path, names),
-                        heights: propertyDoc(raw, "heights", path, names),
-                        sizes: propertyDoc(raw, "sizes", path, names),
-                        order: propertyDoc(raw, "order", path, names),
-                        linkage: propertyDoc(raw, "linkage", path, names),
+                    field_docs: {
+                        lefts: property_doc(raw, "lefts", path, names),
+                        rights: property_doc(raw, "rights", path, names),
+                        heights: property_doc(raw, "heights", path, names),
+                        sizes: property_doc(raw, "sizes", path, names),
+                        order: property_doc(raw, "order", path, names),
+                        linkage: property_doc(raw, "linkage", path, names),
                     },
                 };
                 break;
@@ -243,29 +243,34 @@ export function loadSchema(inputs: SchemaFile, outputs: SchemaFile | null = null
             for (const field of definition.fields) {
                 if ("default" in field) {
                     const source = { file: inputs.name, role: definition.role };
-                    const path = `${definitionPath(source, definition.name)}/properties/${field.name}/default`;
-                    checkValue(field.type, field.default, path, definitions);
+                    const path = `${definition_path(source, definition.name)}/properties/${field.name}/default`;
+                    check_value(field.type, field.default, path, definitions);
                 }
             }
         }
     }
 
-    return { definitions, indexDoc, tree, graphs: graphKinds(definitions, inputs.name) };
+    return { definitions, index_doc, tree, graphs: graph_kinds(definitions, inputs.name) };
 }
 
 // The JSON path of a definition.
-function definitionPath(source: Source, name: string): string {
+function definition_path(source: Source, name: string): string {
     return `${source.file}${LOCAL_PREFIX}${name}`;
 }
 
 // Whether a value is a JSON object (and not an array or null).
-function isObject(value: unknown): value is JsonObject {
+function is_object(value: unknown): value is JsonObject {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // Fail unless the value is an object with all the `required` keys. Its only other keys may be the `optional` ones.
-function checkKeys(value: unknown, path: string, required: readonly string[], optional: readonly string[]): JsonObject {
-    if (!isObject(value)) {
+function check_keys(
+    value: unknown,
+    path: string,
+    required: readonly string[],
+    optional: readonly string[],
+): JsonObject {
+    if (!is_object(value)) {
         throw new SchemaError(path, "expected an object");
     }
     for (const key of Object.keys(value)) {
@@ -282,16 +287,16 @@ function checkKeys(value: unknown, path: string, required: readonly string[], op
 }
 
 // The value without its `description` (if it is an object).
-function withoutDescription(value: unknown): unknown {
-    if (!isObject(value)) {
+function without_description(value: unknown): unknown {
+    if (!is_object(value)) {
         return value;
     }
     return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description"));
 }
 
 // The definitions of a schema file, after checking its root.
-function fileDefinitions(file: SchemaFile, role: Role): RawDefinition[] {
-    const root = checkKeys(
+function file_definitions(file: SchemaFile, role: Role): RawDefinition[] {
+    const root = check_keys(
         file.schema,
         `${file.name}#`,
         ["$schema", "$defs"],
@@ -300,7 +305,7 @@ function fileDefinitions(file: SchemaFile, role: Role): RawDefinition[] {
     if (root.$schema !== SCHEMA_DIALECT) {
         throw new SchemaError(`${file.name}#/$schema`, `expected "${SCHEMA_DIALECT}"`);
     }
-    if (!isObject(root.$defs)) {
+    if (!is_object(root.$defs)) {
         throw new SchemaError(`${file.name}#/$defs`, "expected an object");
     }
     const source = { file: file.name, role };
@@ -309,25 +314,25 @@ function fileDefinitions(file: SchemaFile, role: Role): RawDefinition[] {
 
 // Classify a definition by its shape.
 function classify({ name, raw, source }: RawDefinition): Classified {
-    const path = definitionPath(source, name);
+    const path = definition_path(source, name);
     if (!IDENTIFIER.test(name)) {
         throw new SchemaError(path, "a definition name must be an identifier");
     }
-    if (!isObject(raw)) {
+    if (!is_object(raw)) {
         throw new SchemaError(path, "expected an object");
     }
-    const isBuffer = raw.type === "object" && isObject(raw.properties) && "$buffer" in raw.properties;
-    if ((name === INDEX_NAME || name === TREE_NAME || isBuffer) && source.role !== "input") {
+    const is_buffer = raw.type === "object" && is_object(raw.properties) && "$buffer" in raw.properties;
+    if ((name === INDEX_NAME || name === TREE_NAME || is_buffer) && source.role !== "input") {
         throw new SchemaError(path, `only the inputs define the ${INDEX_NAME}, the ${TREE_NAME} and the buffers`);
     }
     if (name === INDEX_NAME) {
-        if (!isDeepStrictEqual(withoutDescription(raw), COUNTER)) {
+        if (!isDeepStrictEqual(without_description(raw), COUNTER)) {
             throw new SchemaError(path, 'expected {"type": "integer", "minimum": 0}');
         }
         return { name, raw, source, kind: "index" };
     }
     if (name === TREE_NAME) {
-        checkTreeShape(raw, path);
+        check_tree_shape(raw, path);
         return { name, raw, source, kind: "tree" };
     }
     if ("oneOf" in raw) {
@@ -336,8 +341,8 @@ function classify({ name, raw, source }: RawDefinition): Classified {
     if ("enum" in raw) {
         return { name, raw, source, kind: "enum" };
     }
-    if (isBuffer) {
-        return { name, raw, source, kind: "buffer", ...bufferShape(raw, path) };
+    if (is_buffer) {
+        return { name, raw, source, kind: "buffer", ...buffer_shape(raw, path) };
     }
     if (raw.type === "object") {
         return { name, raw, source, kind: "struct" };
@@ -346,21 +351,21 @@ function classify({ name, raw, source }: RawDefinition): Classified {
 }
 
 // The properties of a special definition, without their descriptions.
-function specialProperties(raw: JsonObject): unknown {
+function special_properties(raw: JsonObject): unknown {
     const properties = raw.properties;
-    if (!isObject(properties)) {
+    if (!is_object(properties)) {
         return properties;
     }
-    return Object.fromEntries(Object.entries(properties).map(([key, spec]) => [key, withoutDescription(spec)]));
+    return Object.fromEntries(Object.entries(properties).map(([key, spec]) => [key, without_description(spec)]));
 }
 
 // The dtype of a buffer definition, and the element type of the arrays its buffers may hold. Checks the whole shape of
 // the definition.
-function bufferShape(raw: JsonObject, path: string): { dtype: string; element: ScalarName } {
-    checkKeys(raw, path, ["description", "type", "additionalProperties", "required", "properties"], []);
-    const properties = specialProperties(raw);
-    const dtypeSpec = isObject(properties) ? properties.dtype : undefined;
-    const dtype = isObject(dtypeSpec) && typeof dtypeSpec.const === "string" ? dtypeSpec.const : undefined;
+function buffer_shape(raw: JsonObject, path: string): { dtype: string; element: ScalarName } {
+    check_keys(raw, path, ["description", "type", "additionalProperties", "required", "properties"], []);
+    const properties = special_properties(raw);
+    const dtype_spec = is_object(properties) ? properties.dtype : undefined;
+    const dtype = is_object(dtype_spec) && typeof dtype_spec.const === "string" ? dtype_spec.const : undefined;
     const element = dtype === undefined ? undefined : BUFFER_ELEMENTS.get(dtype);
     if (
         raw.additionalProperties !== false ||
@@ -375,13 +380,13 @@ function bufferShape(raw: JsonObject, path: string): { dtype: string; element: S
 }
 
 // Check the whole shape of the Tree definition.
-function checkTreeShape(raw: JsonObject, path: string): void {
-    checkKeys(raw, path, ["description", "type", "additionalProperties", "required", "properties"], []);
+function check_tree_shape(raw: JsonObject, path: string): void {
+    check_keys(raw, path, ["description", "type", "additionalProperties", "required", "properties"], []);
     if (
         raw.type !== "object" ||
         raw.additionalProperties !== false ||
         !isDeepStrictEqual(raw.required, [...TREE_FIELD_NAMES]) ||
-        !isDeepStrictEqual(specialProperties(raw), TREE_PROPERTIES)
+        !isDeepStrictEqual(special_properties(raw), TREE_PROPERTIES)
     ) {
         throw new SchemaError(
             path,
@@ -391,31 +396,35 @@ function checkTreeShape(raw: JsonObject, path: string): void {
 }
 
 // The documentation of a property of a special definition (whose shape was already checked).
-function propertyDoc(raw: JsonObject, property: string, path: string, names: ReadonlySet<string>): Doc {
+function property_doc(raw: JsonObject, property: string, path: string, names: ReadonlySet<string>): Doc {
     const properties = raw.properties;
-    const spec = isObject(properties) ? properties[property] : undefined;
-    return parseDoc(isObject(spec) ? spec.description : undefined, `${path}/properties/${property}/description`, names);
+    const spec = is_object(properties) ? properties[property] : undefined;
+    return parse_doc(
+        is_object(spec) ? spec.description : undefined,
+        `${path}/properties/${property}/description`,
+        names,
+    );
 }
 
 // The members of a union, recording the union as the parent of each of them.
-function unionMembers(name: string, raw: unknown, context: Context, parents: Map<string, string>): string[] {
-    const path = definitionPath(context.source, name);
-    const spec = checkKeys(raw, path, ["description", "oneOf"], []);
+function union_members(name: string, raw: unknown, context: Context, parents: Map<string, string>): string[] {
+    const path = definition_path(context.source, name);
+    const spec = check_keys(raw, path, ["description", "oneOf"], []);
     if (!Array.isArray(spec.oneOf) || spec.oneOf.length === 0) {
         throw new SchemaError(`${path}/oneOf`, "expected a non-empty array");
     }
     return spec.oneOf.map((alternative: unknown, index) => {
-        const alternativePath = `${path}/oneOf/${String(index)}`;
-        const { name: member, kind } = referencedDefinition(alternative, alternativePath, context);
+        const alternative_path = `${path}/oneOf/${String(index)}`;
+        const { name: member, kind } = referenced_definition(alternative, alternative_path, context);
         if (kind !== "struct" && kind !== "union") {
-            throw new SchemaError(alternativePath, "a union member must be a struct or a union");
+            throw new SchemaError(alternative_path, "a union member must be a struct or a union");
         }
         if (context.roles.get(member) !== context.source.role) {
-            throw new SchemaError(alternativePath, "a union member must be defined in the same file");
+            throw new SchemaError(alternative_path, "a union member must be defined in the same file");
         }
-        const otherParent = parents.get(member);
-        if (otherParent !== undefined) {
-            throw new SchemaError(alternativePath, `${member} is already a member of ${otherParent}`);
+        const other_parent = parents.get(member);
+        if (other_parent !== undefined) {
+            throw new SchemaError(alternative_path, `${member} is already a member of ${other_parent}`);
         }
         parents.set(member, name);
         return member;
@@ -423,18 +432,18 @@ function unionMembers(name: string, raw: unknown, context: Context, parents: Map
 }
 
 // The name of the definition a `$ref` refers to, or null if it refers to nothing this file may refer to.
-function resolvedReference(reference: unknown, context: Context): string | null {
+function resolved_reference(reference: unknown, context: Context): string | null {
     if (typeof reference !== "string") {
         return null;
     }
-    const inputsPrefix = `${context.inputsFile}${LOCAL_PREFIX}`;
+    const inputs_prefix = `${context.inputs_file}${LOCAL_PREFIX}`;
     let name: string;
     let role: Role;
     if (reference.startsWith(LOCAL_PREFIX)) {
         name = reference.slice(LOCAL_PREFIX.length);
         role = context.source.role;
-    } else if (context.source.role === "output" && reference.startsWith(inputsPrefix)) {
-        name = reference.slice(inputsPrefix.length);
+    } else if (context.source.role === "output" && reference.startsWith(inputs_prefix)) {
+        name = reference.slice(inputs_prefix.length);
         role = "input";
     } else {
         return null;
@@ -443,8 +452,8 @@ function resolvedReference(reference: unknown, context: Context): string | null 
 }
 
 // The name and kind of the definition referenced by an object holding only a `$ref`.
-function referencedDefinition(value: unknown, path: string, context: Context): { name: string; kind: DefinitionKind } {
-    const name = resolvedReference(checkKeys(value, path, ["$ref"], []).$ref, context);
+function referenced_definition(value: unknown, path: string, context: Context): { name: string; kind: DefinitionKind } {
+    const name = resolved_reference(check_keys(value, path, ["$ref"], []).$ref, context);
     const kind = name === null ? undefined : context.kinds.get(name);
     if (name === null || kind === undefined) {
         throw new SchemaError(
@@ -456,7 +465,7 @@ function referencedDefinition(value: unknown, path: string, context: Context): {
 }
 
 // Fail if a union is (directly or indirectly) a member of itself.
-function checkNoUnionCycles(parents: ReadonlyMap<string, string>, sources: ReadonlyMap<string, Source>): void {
+function check_no_union_cycles(parents: ReadonlyMap<string, string>, sources: ReadonlyMap<string, Source>): void {
     for (const name of parents.keys()) {
         const seen = new Set([name]);
         for (let parent = parents.get(name); parent !== undefined; parent = parents.get(parent)) {
@@ -465,7 +474,7 @@ function checkNoUnionCycles(parents: ReadonlyMap<string, string>, sources: Reado
                 if (source === undefined) {
                     throw new Error(`internal error: no source for ${parent}`); // UNTESTED
                 }
-                throw new SchemaError(definitionPath(source, parent), "a union is a member of itself");
+                throw new SchemaError(definition_path(source, parent), "a union is a member of itself");
             }
             seen.add(parent);
         }
@@ -473,7 +482,7 @@ function checkNoUnionCycles(parents: ReadonlyMap<string, string>, sources: Reado
 }
 
 // Load a struct definition.
-function loadStruct(
+function load_struct(
     name: string,
     raw: unknown,
     path: string,
@@ -482,23 +491,23 @@ function loadStruct(
     context: Context,
 ): StructDefinition {
     // Its classification already checked its type is "object".
-    const spec = checkKeys(raw, path, ["description", "type", "additionalProperties", "properties"], ["required"]);
+    const spec = check_keys(raw, path, ["description", "type", "additionalProperties", "properties"], ["required"]);
     if (spec.additionalProperties !== false) {
         throw new SchemaError(`${path}/additionalProperties`, "expected false");
     }
-    if (!isObject(spec.properties)) {
+    if (!is_object(spec.properties)) {
         throw new SchemaError(`${path}/properties`, "expected an object");
     }
-    const isTagged = parent !== null;
-    if (isTagged && !isDeepStrictEqual(spec.properties.kind, { const: name })) {
+    const is_tagged = parent !== null;
+    if (is_tagged && !isDeepStrictEqual(spec.properties.kind, { const: name })) {
         throw new SchemaError(`${path}/properties/kind`, `expected {"const": "${name}"} for a member of a union`);
     }
-    if (!isTagged && "kind" in spec.properties) {
+    if (!is_tagged && "kind" in spec.properties) {
         throw new SchemaError(`${path}/properties/kind`, "only a member of a union has a kind");
     }
-    const propertyNames = Object.keys(spec.properties);
-    const required = requiredNames(spec, path, propertyNames);
-    if (isTagged && !required.includes("kind")) {
+    const property_names = Object.keys(spec.properties);
+    const required = required_names(spec, path, property_names);
+    if (is_tagged && !required.includes("kind")) {
         throw new SchemaError(`${path}/required`, "a member of a union requires its kind");
     }
     const role = context.source.role;
@@ -506,7 +515,7 @@ function loadStruct(
         case "input":
             break;
         case "output":
-            if (required.length !== propertyNames.length) {
+            if (required.length !== property_names.length) {
                 throw new SchemaError(`${path}/required`, "in the outputs, every property is required");
             }
             break;
@@ -515,24 +524,30 @@ function loadStruct(
     }
 
     const fields = Object.entries(spec.properties)
-        .filter(([fieldName]) => fieldName !== "kind")
-        .map(([fieldName, fieldSpec]) =>
-            loadField(fieldName, fieldSpec, `${path}/properties/${fieldName}`, required.includes(fieldName), context),
+        .filter(([field_name]) => field_name !== "kind")
+        .map(([field_name, field_spec]) =>
+            load_field(
+                field_name,
+                field_spec,
+                `${path}/properties/${field_name}`,
+                required.includes(field_name),
+                context,
+            ),
         );
     return { kind: "struct", role, name, doc, fields, parent };
 }
 
 // The names of the required properties of a struct, checking they are distinct names of its properties.
-function requiredNames(spec: JsonObject, path: string, propertyNames: readonly string[]): readonly string[] {
+function required_names(spec: JsonObject, path: string, property_names: readonly string[]): readonly string[] {
     if (!("required" in spec)) {
         return [];
     }
     const required: unknown = spec.required;
     if (
         !Array.isArray(required) ||
-        !required.every(isString) ||
+        !required.every(is_string) ||
         new Set(required).size !== required.length ||
-        !required.every((requiredName) => propertyNames.includes(requiredName))
+        !required.every((required_name) => property_names.includes(required_name))
     ) {
         throw new SchemaError(`${path}/required`, "expected distinct names of properties");
     }
@@ -540,35 +555,35 @@ function requiredNames(spec: JsonObject, path: string, propertyNames: readonly s
 }
 
 // Load a field of a struct. A field either has a default or is required, but not both.
-function loadField(name: string, spec: unknown, path: string, isRequired: boolean, context: Context): Field {
+function load_field(name: string, spec: unknown, path: string, is_required: boolean, context: Context): Field {
     if (!IDENTIFIER.test(name)) {
         throw new SchemaError(path, "a property name must be an identifier");
     }
-    if (!isObject(spec)) {
+    if (!is_object(spec)) {
         throw new SchemaError(path, "expected an object");
     }
-    const doc = parseDoc(spec.description, `${path}/description`, context.names);
-    const hasDefault = "default" in spec;
-    if (hasDefault && isRequired) {
+    const doc = parse_doc(spec.description, `${path}/description`, context.names);
+    const has_default = "default" in spec;
+    if (has_default && is_required) {
         throw new SchemaError(`${path}/default`, "a required property has no default");
     }
-    if (!hasDefault && !isRequired) {
+    if (!has_default && !is_required) {
         throw new SchemaError(path, 'expected a "default", or the property in "required"');
     }
-    if (hasDefault) {
+    if (has_default) {
         return {
             name,
-            type: parseType(spec, path, context, ["description", "default"]),
-            default: jsonValue(spec.default, `${path}/default`),
+            type: parse_type(spec, path, context, ["description", "default"]),
+            default: json_value(spec.default, `${path}/default`),
             doc,
         };
     }
-    return { name, type: parseType(spec, path, context, ["description"]), doc };
+    return { name, type: parse_type(spec, path, context, ["description"]), doc };
 }
 
 // The value itself, after checking it is plain JSON: null, a boolean, a finite number, a string, or an array or a plain
 // object of such values.
-function jsonValue(value: unknown, path: string): JsonValue {
+function json_value(value: unknown, path: string): JsonValue {
     if (value === null || typeof value === "boolean" || typeof value === "string") {
         return value;
     }
@@ -576,24 +591,26 @@ function jsonValue(value: unknown, path: string): JsonValue {
         return value;
     }
     if (Array.isArray(value)) {
-        return value.map((element: unknown, index) => jsonValue(element, `${path}/${String(index)}`));
+        return value.map((element: unknown, index) => json_value(element, `${path}/${String(index)}`));
     }
-    if (isObject(value) && Object.getPrototypeOf(value) === Object.prototype) {
-        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, jsonValue(item, `${path}/${key}`)]));
+    if (is_object(value) && Object.getPrototypeOf(value) === Object.prototype) {
+        return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [key, json_value(item, `${path}/${key}`)]),
+        );
     }
     throw new SchemaError(path, "expected a JSON value");
 }
 
 // Whether a value is a string.
-function isString(value: unknown): value is string {
+function is_string(value: unknown): value is string {
     return typeof value === "string";
 }
 
 // Load an enum definition.
-function loadEnum(name: string, raw: unknown, path: string, doc: Doc, role: Role): EnumDefinition {
-    const spec = checkKeys(raw, path, ["description", "type", "enum"], []);
+function load_enum(name: string, raw: unknown, path: string, doc: Doc, role: Role): EnumDefinition {
+    const spec = check_keys(raw, path, ["description", "type", "enum"], []);
     const values: unknown = spec.enum;
-    if (spec.type !== "string" || !Array.isArray(values) || values.length === 0 || !values.every(isString)) {
+    if (spec.type !== "string" || !Array.isArray(values) || values.length === 0 || !values.every(is_string)) {
         throw new SchemaError(path, 'expected {"type": "string", "enum": [...]} of strings');
     }
     if (new Set(values).size !== values.length) {
@@ -603,22 +620,22 @@ function loadEnum(name: string, raw: unknown, path: string, doc: Doc, role: Role
 }
 
 // Parse a type (of a property, an array element, or a `oneOf` alternative). Besides the type itself, the spec may only
-// have the `extraKeys`.
-function parseType(spec: unknown, path: string, context: Context, extraKeys: readonly string[]): FieldType {
-    if (isObject(spec) && "$ref" in spec) {
-        checkKeys(spec, path, ["$ref"], extraKeys);
-        return referenceType(spec, path, context);
+// have the `extra_keys`.
+function parse_type(spec: unknown, path: string, context: Context, extra_keys: readonly string[]): FieldType {
+    if (is_object(spec) && "$ref" in spec) {
+        check_keys(spec, path, ["$ref"], extra_keys);
+        return reference_type(spec, path, context);
     }
-    if (isObject(spec) && "oneOf" in spec) {
-        checkKeys(spec, path, ["oneOf"], extraKeys);
-        return oneOfType(spec.oneOf, `${path}/oneOf`, context);
+    if (is_object(spec) && "oneOf" in spec) {
+        check_keys(spec, path, ["oneOf"], extra_keys);
+        return one_of_type(spec.oneOf, `${path}/oneOf`, context);
     }
-    const typed = checkKeys(spec, path, ["type"], [...extraKeys, "items"]);
+    const typed = check_keys(spec, path, ["type"], [...extra_keys, "items"]);
     if (typed.type === "array") {
         if (!("items" in typed)) {
             throw new SchemaError(path, 'missing "items"');
         }
-        return { kind: "array", element: parseType(typed.items, `${path}/items`, context, []), buffer: null };
+        return { kind: "array", element: parse_type(typed.items, `${path}/items`, context, []), buffer: null };
     }
     if ("items" in typed) {
         throw new SchemaError(`${path}/items`, "unsupported keyword");
@@ -634,8 +651,8 @@ function parseType(spec: unknown, path: string, context: Context, extraKeys: rea
 }
 
 // The type referenced by a `$ref`.
-function referenceType(spec: JsonObject, path: string, context: Context): FieldType {
-    const { name, kind } = referencedDefinition({ $ref: spec.$ref }, path, context);
+function reference_type(spec: JsonObject, path: string, context: Context): FieldType {
+    const { name, kind } = referenced_definition({ $ref: spec.$ref }, path, context);
     switch (kind) {
         case "index":
             return { kind: "index" };
@@ -653,90 +670,93 @@ function referenceType(spec: JsonObject, path: string, context: Context): FieldT
 }
 
 // The type of a property's `oneOf`: nullable, an array which may be sent as a buffer, or both.
-function oneOfType(alternatives: unknown, path: string, context: Context): FieldType {
+function one_of_type(alternatives: unknown, path: string, context: Context): FieldType {
     if (!Array.isArray(alternatives)) {
         throw new SchemaError(path, "expected an array");
     }
-    const isNull = (alternative: unknown) => isDeepStrictEqual(alternative, { type: "null" });
-    const nNulls = alternatives.filter(isNull).length;
+    const is_null = (alternative: unknown) => isDeepStrictEqual(alternative, { type: "null" });
+    const n_nulls = alternatives.filter(is_null).length;
     const [first, second, ...rest] = alternatives
         .map((alternative: unknown, index) => ({ alternative, path: `${path}/${String(index)}` }))
-        .filter(({ alternative }) => !isNull(alternative));
-    const buffer = second === undefined ? null : referencedBuffer(second.alternative, context);
+        .filter(({ alternative }) => !is_null(alternative));
+    const buffer = second === undefined ? null : referenced_buffer(second.alternative, context);
     let type: FieldType;
-    if (first !== undefined && buffer !== null && rest.length === 0 && nNulls <= 1) {
-        type = bufferableArrayType(first, buffer, context);
-    } else if (first !== undefined && second === undefined && nNulls === 1) {
-        type = parseType(first.alternative, first.path, context, []);
+    if (first !== undefined && buffer !== null && rest.length === 0 && n_nulls <= 1) {
+        type = bufferable_array_type(first, buffer, context);
+    } else if (first !== undefined && second === undefined && n_nulls === 1) {
+        type = parse_type(first.alternative, first.path, context, []);
     } else {
         throw new SchemaError(
             path,
             'expected a nullable type, or an array and a buffer, or both; a choice of types is a union in "$defs"',
         );
     }
-    return nNulls === 1 ? { kind: "nullable", inner: type } : type;
+    return n_nulls === 1 ? { kind: "nullable", inner: type } : type;
 }
 
 // The name and element type of the buffer definition a `oneOf` alternative references, or null if the alternative
 // isn't exactly a reference to a buffer definition.
-function referencedBuffer(alternative: unknown, context: Context): { name: string; element: ScalarName } | null {
-    if (!isObject(alternative) || !isDeepStrictEqual(Object.keys(alternative), ["$ref"])) {
+function referenced_buffer(alternative: unknown, context: Context): { name: string; element: ScalarName } | null {
+    if (!is_object(alternative) || !isDeepStrictEqual(Object.keys(alternative), ["$ref"])) {
         return null;
     }
-    const name = resolvedReference(alternative.$ref, context);
-    const element = name === null ? undefined : context.bufferElements.get(name);
+    const name = resolved_reference(alternative.$ref, context);
+    const element = name === null ? undefined : context.buffer_elements.get(name);
     return name === null || element === undefined ? null : { name, element };
 }
 
 // The type of an array which may also be sent as a buffer: an inline array, then a buffer reference.
-function bufferableArrayType(
+function bufferable_array_type(
     array: { alternative: unknown; path: string },
     buffer: { name: string; element: ScalarName },
     context: Context,
 ): FieldType {
-    const arrayType = parseType(array.alternative, array.path, context, []);
+    const array_type = parse_type(array.alternative, array.path, context, []);
     if (
-        arrayType.kind !== "array" ||
-        !isDeepStrictEqual(arrayType.element, { kind: "scalar", scalar: buffer.element })
+        array_type.kind !== "array" ||
+        !isDeepStrictEqual(array_type.element, { kind: "scalar", scalar: buffer.element })
     ) {
         throw new SchemaError(array.path, `expected an array of ${buffer.element}s, to match ${buffer.name}`);
     }
-    return { kind: "array", element: arrayType.element, buffer: buffer.name };
+    return { kind: "array", element: array_type.element, buffer: buffer.name };
 }
 
 // Parse a description into its parts, checking its `{Name}` references (outside code spans).
-function parseDoc(text: unknown, path: string, names: ReadonlySet<string>): Doc {
+function parse_doc(text: unknown, path: string, names: ReadonlySet<string>): Doc {
     if (typeof text !== "string" || text.length === 0) {
         throw new SchemaError(path, "expected a description");
     }
     const parts: DocPart[] = [];
     let offset = 0;
     for (const code of text.matchAll(CODE_SPAN)) {
-        addReferences(parts, text.slice(offset, code.index), path, names);
-        addText(parts, code[0]);
+        add_references(parts, text.slice(offset, code.index), path, names);
+        add_text(parts, code[0]);
         offset = code.index + code[0].length;
     }
-    addReferences(parts, text.slice(offset), path, names);
+    add_references(parts, text.slice(offset), path, names);
     return parts;
 }
 
 // Append the parts of a text outside code spans, which may contain `{Name}` references.
-function addReferences(parts: DocPart[], text: string, path: string, names: ReadonlySet<string>): void {
+function add_references(parts: DocPart[], text: string, path: string, names: ReadonlySet<string>): void {
     let offset = 0;
     for (const match of text.matchAll(REFERENCE)) {
-        const reference = match[1] ?? "";
+        const reference = match[1];
+        if (reference === undefined) {
+            throw new Error("internal error: a reference without its name"); // UNTESTED
+        }
         if (!reference.includes(".") && !names.has(reference)) {
             throw new SchemaError(path, `unknown reference {${reference}}`);
         }
-        addText(parts, text.slice(offset, match.index));
+        add_text(parts, text.slice(offset, match.index));
         parts.push({ reference });
         offset = match.index + match[0].length;
     }
-    addText(parts, text.slice(offset));
+    add_text(parts, text.slice(offset));
 }
 
 // Append plain text, merging it into a preceding plain text part.
-function addText(parts: DocPart[], text: string): void {
+function add_text(parts: DocPart[], text: string): void {
     const last = parts.at(-1);
     if (typeof last === "string") {
         parts[parts.length - 1] = last + text;
@@ -746,28 +766,33 @@ function addText(parts: DocPart[], text: string): void {
 }
 
 // Fail unless a (default) value fits a type. A struct value may be partial.
-function checkValue(type: FieldType, value: unknown, path: string, definitions: ReadonlyMap<string, Definition>): void {
+function check_value(
+    type: FieldType,
+    value: unknown,
+    path: string,
+    definitions: ReadonlyMap<string, Definition>,
+): void {
     switch (type.kind) {
         case "scalar":
-            if (!isScalar(type.scalar, value)) {
+            if (!is_scalar(type.scalar, value)) {
                 throw new SchemaError(path, `expected a ${type.scalar}`);
             }
             return;
         case "index":
-            if (!isNonNegativeInteger(value)) {
+            if (!is_non_negative_integer(value)) {
                 throw new SchemaError(path, "expected a non-negative integer");
             }
             return;
         case "tree": {
-            const problem = treeProblem(value);
+            const problem = tree_problem(value);
             if (problem !== null) {
                 throw new SchemaError(path, problem);
             }
             return;
         }
         case "enum": {
-            const definition = definitionOfKind(definitions, type.name, "enum");
-            if (!definition.values.some((enumValue) => enumValue === value)) {
+            const definition = definition_of_kind(definitions, type.name, "enum");
+            if (!definition.values.some((enum_value) => enum_value === value)) {
                 throw new SchemaError(path, `expected one of ${definition.values.join(", ")}`);
             }
             return;
@@ -777,19 +802,19 @@ function checkValue(type: FieldType, value: unknown, path: string, definitions: 
                 throw new SchemaError(path, "expected an array");
             }
             value.forEach((element: unknown, index) => {
-                checkValue(type.element, element, `${path}/${String(index)}`, definitions);
+                check_value(type.element, element, `${path}/${String(index)}`, definitions);
             });
             return;
         case "nullable":
             if (value !== null) {
-                checkValue(type.inner, value, path, definitions);
+                check_value(type.inner, value, path, definitions);
             }
             return;
         case "struct":
-            checkStructValue(definitionOfKind(definitions, type.name, "struct"), value, path, definitions);
+            check_struct_value(definition_of_kind(definitions, type.name, "struct"), value, path, definitions);
             return;
         case "union":
-            checkUnionValue(type.name, value, path, definitions);
+            check_union_value(type.name, value, path, definitions);
             return;
         default:
             unreachable(type);
@@ -797,7 +822,7 @@ function checkValue(type: FieldType, value: unknown, path: string, definitions: 
 }
 
 // Whether a value is of a scalar type.
-function isScalar(scalar: ScalarName, value: unknown): boolean {
+function is_scalar(scalar: ScalarName, value: unknown): boolean {
     switch (scalar) {
         case "boolean":
             return typeof value === "boolean";
@@ -813,39 +838,39 @@ function isScalar(scalar: ScalarName, value: unknown): boolean {
 }
 
 // Whether a value is a non-negative integer.
-function isNonNegativeInteger(value: unknown): value is number {
+function is_non_negative_integer(value: unknown): value is number {
     return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
 // Whether a value is an array of non-negative integers.
-function isCounters(value: unknown): value is number[] {
-    return Array.isArray(value) && value.every(isNonNegativeInteger);
+function is_counters(value: unknown): value is number[] {
+    return Array.isArray(value) && value.every(is_non_negative_integer);
 }
 
 // Why a value isn't a valid tree, or null if it is. In a valid tree, each merge joins two earlier nodes which no other
 // merge joins, its size is the number of leaves under it, and the order is a permutation of the leaves.
-function treeProblem(value: unknown): string | null {
-    if (!isObject(value) || !isDeepStrictEqual(Object.keys(value).sort(), [...TREE_FIELD_NAMES].sort())) {
+function tree_problem(value: unknown): string | null {
+    if (!is_object(value) || !isDeepStrictEqual(Object.keys(value).sort(), [...TREE_FIELD_NAMES].sort())) {
         return `expected a tree with exactly the fields ${TREE_FIELD_NAMES.join(", ")}`;
     }
     const { lefts, rights, heights, sizes, order, linkage } = value;
     if (
-        !isCounters(lefts) ||
-        !isCounters(rights) ||
-        !isCounters(sizes) ||
-        !isCounters(order) ||
+        !is_counters(lefts) ||
+        !is_counters(rights) ||
+        !is_counters(sizes) ||
+        !is_counters(order) ||
         !Array.isArray(heights) ||
         !heights.every((height) => typeof height === "number") ||
         typeof linkage !== "string"
     ) {
         return "expected arrays of non-negative integers, numbers for the heights, and a string for the linkage";
     }
-    const nMerges = lefts.length;
-    if (rights.length !== nMerges || heights.length !== nMerges || sizes.length !== nMerges) {
+    const n_merges = lefts.length;
+    if (rights.length !== n_merges || heights.length !== n_merges || sizes.length !== n_merges) {
         return "expected as many lefts, rights, heights and sizes";
     }
-    const nLeaves = order.length;
-    if (nMerges === 0 ? nLeaves > 1 : nLeaves !== nMerges + 1) {
+    const n_leaves = order.length;
+    if (n_merges === 0 ? n_leaves > 1 : n_leaves !== n_merges + 1) {
         return "expected one more leaf in the order than merges";
     }
     if (
@@ -856,7 +881,7 @@ function treeProblem(value: unknown): string | null {
     ) {
         return "expected the order to be a permutation of the leaves";
     }
-    const isJoined = new Set<number>();
+    const is_joined = new Set<number>();
     for (const [merge, left] of lefts.entries()) {
         const right = rights[merge];
         const size = sizes[merge];
@@ -864,12 +889,12 @@ function treeProblem(value: unknown): string | null {
             throw new Error("internal error: the tree arrays have different lengths"); // UNTESTED
         }
         for (const node of [left, right]) {
-            if (node >= nLeaves + merge || isJoined.has(node)) {
+            if (node >= n_leaves + merge || is_joined.has(node)) {
                 return `expected merge ${String(merge)} to join two earlier nodes which no other merge joins`;
             }
-            isJoined.add(node);
+            is_joined.add(node);
         }
-        if (size !== nodeSize(left, nLeaves, sizes) + nodeSize(right, nLeaves, sizes)) {
+        if (size !== node_size(left, n_leaves, sizes) + node_size(right, n_leaves, sizes)) {
             return `expected the size of merge ${String(merge)} to be the number of leaves under it`;
         }
     }
@@ -877,75 +902,81 @@ function treeProblem(value: unknown): string | null {
 }
 
 // The number of leaves under a node of a tree whose merges before the node are already checked.
-function nodeSize(node: number, nLeaves: number, sizes: readonly number[]): number {
-    if (node < nLeaves) {
+function node_size(node: number, n_leaves: number, sizes: readonly number[]): number {
+    if (node < n_leaves) {
         return 1;
     }
-    const size = sizes[node - nLeaves];
+    const size = sizes[node - n_leaves];
     if (size === undefined) {
         throw new Error(`internal error: the tree node ${String(node)} has no size`); // UNTESTED
     }
     return size;
 }
 
-// Fail unless a value is a (possibly partial) value of a struct. A member of a union must give its kind.
-function checkStructValue(
+// Fail unless a value is a (possibly partial) value of a struct. It must give every required field, and a member of a
+// union must give its kind.
+function check_struct_value(
     definition: StructDefinition,
     value: unknown,
     path: string,
     definitions: ReadonlyMap<string, Definition>,
 ): void {
-    if (!isObject(value)) {
+    if (!is_object(value)) {
         throw new SchemaError(path, `expected a (partial) ${definition.name}`);
     }
-    const isTagged = definition.parent !== null;
-    if (isTagged && value.kind !== definition.name) {
+    const is_tagged = definition.parent !== null;
+    if (is_tagged && value.kind !== definition.name) {
         throw new SchemaError(path, `expected "kind": "${definition.name}"`);
     }
+    for (const field of definition.fields) {
+        if (!("default" in field) && !(field.name in value)) {
+            throw new SchemaError(path, `expected the required field ${field.name} of ${definition.name}`);
+        }
+    }
     for (const [key, item] of Object.entries(value)) {
-        const itemPath = `${path}/${key}`;
+        const item_path = `${path}/${key}`;
         if (key === "kind") {
-            if (!isTagged) {
-                throw new SchemaError(itemPath, `${definition.name} isn't a member of a union, so it has no kind`);
+            if (!is_tagged) {
+                throw new SchemaError(item_path, `${definition.name} isn't a member of a union, so it has no kind`);
             }
             continue;
         }
         const field = definition.fields.find((candidate) => candidate.name === key);
         if (field === undefined) {
-            throw new SchemaError(itemPath, `${definition.name} has no such field`);
+            throw new SchemaError(item_path, `${definition.name} has no such field`);
         }
-        checkValue(field.type, item, itemPath, definitions);
+        check_value(field.type, item, item_path, definitions);
     }
 }
 
 // Fail unless a value is a (possibly partial) value of a struct which is a member of a union (possibly indirectly).
-function checkUnionValue(
+function check_union_value(
     union: string,
     value: unknown,
     path: string,
     definitions: ReadonlyMap<string, Definition>,
 ): void {
-    const kind = isObject(value) ? value.kind : undefined;
+    const kind = is_object(value) ? value.kind : undefined;
     const definition = typeof kind === "string" ? definitions.get(kind) : undefined;
-    if (definition?.kind !== "struct" || !isInUnion(definition, union, definitions)) {
+    if (definition?.kind !== "struct" || !is_in_union(definition, union, definitions)) {
         throw new SchemaError(path, `expected a "kind" naming a struct in ${union}`);
     }
-    checkStructValue(definition, value, path, definitions);
+    check_struct_value(definition, value, path, definitions);
 }
 
 // Whether a struct is a member of a union, directly or through nested unions.
-function isInUnion(struct: StructDefinition, union: string, definitions: ReadonlyMap<string, Definition>): boolean {
+function is_in_union(struct: StructDefinition, union: string, definitions: ReadonlyMap<string, Definition>): boolean {
     for (let ancestor = struct.parent; ancestor !== null;) {
         if (ancestor === union) {
             return true;
         }
-        ancestor = definitionOfKind(definitions, ancestor, "union").parent;
+        ancestor = definition_of_kind(definitions, ancestor, "union").parent;
     }
     return false;
 }
 
 // The definition of a name, which the model guarantees is of some kind.
-function definitionOfKind<Kind extends Definition["kind"]>(
+function definition_of_kind<Kind extends Definition["kind"]>(
     definitions: ReadonlyMap<string, Definition>,
     name: string,
     kind: Kind,
@@ -959,7 +990,7 @@ function definitionOfKind<Kind extends Definition["kind"]>(
 
 // The graph kinds: the structs of the inputs named `XGraph`, which must have exactly the fields `data: XGraphData` and
 // `configuration: XGraphConfiguration`.
-function graphKinds(definitions: ReadonlyMap<string, Definition>, inputsFile: string): GraphKind[] {
+function graph_kinds(definitions: ReadonlyMap<string, Definition>, inputs_file: string): GraphKind[] {
     const graphs: GraphKind[] = [];
     for (const definition of definitions.values()) {
         if (definition.kind === "struct" && definition.role === "input" && definition.name.endsWith("Graph")) {
@@ -971,7 +1002,7 @@ function graphKinds(definitions: ReadonlyMap<string, Definition>, inputsFile: st
             const actual = definition.fields.map((field) => ({ name: field.name, type: field.type }));
             if (!isDeepStrictEqual(actual, expected)) {
                 throw new SchemaError(
-                    `${definitionPath({ file: inputsFile, role: "input" }, name)}/properties`,
+                    `${definition_path({ file: inputs_file, role: "input" }, name)}/properties`,
                     `a graph kind has exactly the fields data: ${name}Data and configuration: ${name}Configuration`,
                 );
             }

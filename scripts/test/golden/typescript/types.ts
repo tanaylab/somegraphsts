@@ -52,12 +52,49 @@ export interface Square {
     readonly kind: "Square";
     /** The side. */
     readonly side: number;
+    /** The rotation angle. */
+    readonly angle: number;
 }
 
 /** A triangle. */
 export interface Triangle {
     /** Identifies this member of {@link Polygon}. */
     readonly kind: "Triangle";
+}
+
+/** The colors of the points: {@link AutomaticColors}, a {@link NamedPalette} or a {@link CategoricalPalette}. */
+export type Palette = AutomaticColors | NamedPalette | CategoricalPalette;
+
+/** Pick the colors automatically. */
+export interface AutomaticColors {
+    /** Identifies this member of {@link Palette}. */
+    readonly kind: "AutomaticColors";
+}
+
+/** A named palette, e.g. `Viridis`. */
+export interface NamedPalette {
+    /** Identifies this member of {@link Palette}. */
+    readonly kind: "NamedPalette";
+    /** The name of the palette. */
+    readonly name: string;
+}
+
+/** An explicit color for each category. */
+export interface CategoricalPalette {
+    /** Identifies this member of {@link Palette}. */
+    readonly kind: "CategoricalPalette";
+    /** The categories, in legend order. */
+    readonly keys: readonly string[];
+    /** The color of each category. */
+    readonly colors: readonly string[];
+}
+
+/** A size in pixels. */
+export interface Size {
+    /** The width. */
+    readonly width: number;
+    /** The height. */
+    readonly height: number;
 }
 
 /**
@@ -75,7 +112,7 @@ export interface Triangle {
  * fenced code, which stays as it is, even when it is longer than the width of the generated documentation comments
  * ```
  *
- * A comment end *\/ in the text.
+ * A comment end *\/ in the text, and a $dollar and a \backslash.
  */
 export interface Box {
     /** The low x. */
@@ -84,8 +121,16 @@ export interface Box {
     readonly x1: number;
 }
 
+/** The data of any graph. */
+export type AbstractGraphData = PointsGraphData;
+
+/** The configuration of any graph. */
+export type AbstractGraphConfiguration = PointsGraphConfiguration;
+
 /** The data of a {@link PointsGraph}. */
 export interface PointsGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    readonly kind: "PointsGraphData";
     /** The x of each point. */
     readonly xs: readonly number[] | Float32Buffer;
     /** The size of each point, if any. */
@@ -106,12 +151,18 @@ export interface PointsGraphData {
 
 /** How to draw a {@link PointsGraph}. */
 export interface PointsGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    readonly kind: "PointsGraphConfiguration";
     /** The mode. */
     readonly mode: Mode;
     /** The shape. */
     readonly shape: Shape;
+    /** The palette. */
+    readonly palette: Palette;
     /** The box. */
     readonly box: Box;
+    /** The size of the graph. */
+    readonly size: Size;
     /** The width in pixels, if fixed. */
     readonly width: number | null;
     /** Whether to show the points. */
