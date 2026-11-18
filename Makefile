@@ -101,9 +101,10 @@ $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
-# the TypeScript unit tests, and the browser tests of the published bundle.
+# the TypeScript unit tests, the browser tests of the published bundle, and the tests of the scripts.
 
-test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser
+test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
+    build/.did.test-scripts
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -137,6 +138,11 @@ build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.co
 	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test
 	@touch $@
 
+build/.did.test-scripts: $(SCRIPTS) | build
+	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts --src=scripts --all=false \
+	    node --test 'scripts/test/*.test.ts'
+	@touch $@
+
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 
 coverage: build/.did.coverage
@@ -152,10 +158,11 @@ build/coverage/c.lcov: build/native/test_sum_coverage
 	llvm-cov export -format=lcov -instr-profile=build/coverage/test_sum.profdata build/native/test_sum_coverage \
 	    $(C_SOURCES) > $@
 
-# Each lcov file names its sources relative to where its tests ran: ts/ for c8, the root for llvm-cov.
-build/.did.coverage: build/.did.test-ts build/coverage/c.lcov scripts/untested_lines.ts
+# Each lcov file names its sources relative to where its tests ran: ts/ for the TypeScript sources, the root for the C
+# sources and for the scripts.
+build/.did.coverage: build/.did.test-ts build/.did.test-scripts build/coverage/c.lcov scripts/untested_lines.ts
 	cd ts && $(NODE) ../scripts/untested_lines.ts ../build/coverage/ts/lcov.info
-	$(NODE) scripts/untested_lines.ts build/coverage/c.lcov
+	$(NODE) scripts/untested_lines.ts build/coverage/c.lcov build/coverage/scripts/lcov.info
 	@touch $@
 
 # Documentation: TypeDoc for the TypeScript API, Doxygen for the C API. Both fail on any warning.
