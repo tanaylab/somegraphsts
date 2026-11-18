@@ -1,0 +1,57 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$defs": {
+        "Status": { "description": "How the drawing went.", "type": "string", "enum": ["complete", "partial"] },
+        "Placement": {
+            "description": "Where the points of a {PointsGraph} were put.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["order", "tree", "bounds", "mode", "scales", "status"],
+            "properties": {
+                "order": {
+                    "description": "The order of the points.",
+                    "type": "array",
+                    "items": { "$ref": "somegraphs.schema.json#/$defs/Index" }
+                },
+                "tree": {
+                    "description": "The tree of the points, if any.",
+                    "oneOf": [{ "$ref": "somegraphs.schema.json#/$defs/Tree" }, { "type": "null" }]
+                },
+                "bounds": { "description": "The bounds of the points.", "$ref": "somegraphs.schema.json#/$defs/Box" },
+                "mode": { "description": "The mode used.", "$ref": "somegraphs.schema.json#/$defs/Mode" },
+                "scales": {
+                    "description": "The scale of each point.",
+                    "oneOf": [
+                        { "type": "array", "items": { "type": "number" } },
+                        { "$ref": "somegraphs.schema.json#/$defs/Float32Buffer" }
+                    ]
+                },
+                "status": { "description": "How the drawing went.", "$ref": "#/$defs/Status" }
+            }
+        },
+        "Outcome": {
+            "description": "The outcome of drawing: {Drawn} or {Failed}.",
+            "oneOf": [{ "$ref": "#/$defs/Drawn" }, { "$ref": "#/$defs/Failed" }]
+        },
+        "Drawn": {
+            "description": "A drawn graph.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "placement"],
+            "properties": {
+                "kind": { "const": "Drawn" },
+                "placement": { "description": "Where the points were put.", "$ref": "#/$defs/Placement" }
+            }
+        },
+        "Failed": {
+            "description": "A graph which failed to draw.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "message"],
+            "properties": {
+                "kind": { "const": "Failed" },
+                "message": { "description": "Why it failed.", "type": "string" }
+            }
+        }
+    }
+}

@@ -7,14 +7,22 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key:
 export type ScalarName = "boolean" | "integer" | "number" | "string";
 
 /**
+ * Whether a definition is in the inputs schema (the values the wrappers fill) or in the outputs schema (the results of
+ * drawing).
+ */
+export type Role = "input" | "output";
+
+/**
  * The type of a field, or of the elements of an array.
  *
  * A `struct`, `union` or `enum` type names its definition in {@link Model.definitions}. An `index` is a 0-based index
- * on the wire, which Julia and R shift by 1. An `array` with a `buffer` may also be sent as that binary buffer.
+ * on the wire, which Julia and R shift by 1. A `tree` is a {@link TreeDefinition}, which each language converts with
+ * its own code. An `array` with a `buffer` may also be sent as that binary buffer.
  */
 export type FieldType =
     | { readonly kind: "scalar"; readonly scalar: ScalarName }
     | { readonly kind: "index" }
+    | { readonly kind: "tree" }
     | { readonly kind: "struct"; readonly name: string }
     | { readonly kind: "union"; readonly name: string }
     | { readonly kind: "enum"; readonly name: string }
@@ -31,14 +39,18 @@ export type Doc = readonly DocPart[];
 export interface Field {
     readonly name: string;
     readonly type: FieldType;
-    /** The default as written in the schema. For a struct or union type, it may be a partial object. */
-    readonly default: JsonValue;
+    /**
+     * The default as written in the schema, which every field of an input struct has, and no field of an output struct
+     * has. For a struct or union type, it may be a partial object.
+     */
+    readonly default?: JsonValue;
     readonly doc: Doc;
 }
 
 /** A struct. It has a `kind` tag on the wire exactly when it has a parent union. */
 export interface StructDefinition {
     readonly kind: "struct";
+    readonly role: Role;
     readonly name: string;
     readonly doc: Doc;
     readonly fields: readonly Field[];
@@ -49,6 +61,7 @@ export interface StructDefinition {
 /** A union of structs and other unions. Each union is an abstract type in the generated code. */
 export interface UnionDefinition {
     readonly kind: "union";
+    readonly role: Role;
     readonly name: string;
     readonly doc: Doc;
     /** The direct members, in schema order. */
@@ -60,22 +73,43 @@ export interface UnionDefinition {
 /** An enumeration of strings. */
 export interface EnumDefinition {
     readonly kind: "enum";
+    readonly role: Role;
     readonly name: string;
     readonly doc: Doc;
     readonly values: readonly string[];
 }
 
-/** A reference to a binary buffer holding the elements of a numeric array. */
+/** A reference to a binary buffer holding the elements of a numeric array. Buffers are always inputs. */
 export interface BufferDefinition {
     readonly kind: "buffer";
+    readonly role: "input";
     readonly name: string;
     readonly doc: Doc;
     /** The element type of the buffer, e.g. `float32`. */
     readonly dtype: string;
+    /** The documentation of the `$buffer`, `dtype` and `length` properties of a reference. */
+    readonly fieldDocs: Readonly<Record<"$buffer" | "dtype" | "length", Doc>>;
 }
 
 /** A definition of the schema. */
 export type Definition = StructDefinition | UnionDefinition | EnumDefinition | BufferDefinition;
+
+/** The names of the fields of a {@link TreeDefinition}, in schema order. */
+export const TREE_FIELD_NAMES = ["lefts", "rights", "heights", "sizes", "order", "linkage"] as const;
+
+/** The name of a field of a {@link TreeDefinition}. */
+export type TreeFieldName = (typeof TREE_FIELD_NAMES)[number];
+
+/**
+ * The `Tree` definition: a hierarchical clustering, in the layout of SciPy's linkage. A leaf `i` is the node `i`, and
+ * the merge `k` is the node `n_leaves + k`, all 0-based. Each merge has a `lefts` and a `rights` node, a height, and a
+ * number of leaves under it (its size). The `order` holds the leaves in the dendrogram's order, and `linkage` names the
+ * linkage method. Trees are always inputs, which outputs may use.
+ */
+export interface TreeDefinition {
+    readonly doc: Doc;
+    readonly fieldDocs: Readonly<Record<TreeFieldName, Doc>>;
+}
 
 /** A graph kind: a struct `XGraph` with the fields `data: XGraphData` and `configuration: XGraphConfiguration`. */
 export interface GraphKind {
@@ -84,12 +118,17 @@ export interface GraphKind {
     readonly configuration: string;
 }
 
-/** The whole schema. */
+/** Both schema files. */
 export interface Model {
-    /** Every definition, in schema order. The `Index` definition isn't included (see {@link FieldType}). */
+    /**
+     * Every definition, in schema order: those of the inputs, then those of the outputs. The `Index` and the `Tree`
+     * definitions aren't included (see {@link FieldType}).
+     */
     readonly definitions: ReadonlyMap<string, Definition>;
     /** The documentation of the `Index` definition, if the schema has one. */
     readonly indexDoc: Doc | null;
-    /** The graph kinds, in schema order. */
+    /** The `Tree` definition, if the schema has one. */
+    readonly tree: TreeDefinition | null;
+    /** The graph kinds, in schema order. They are always inputs. */
     readonly graphs: readonly GraphKind[];
 }

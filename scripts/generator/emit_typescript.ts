@@ -1,10 +1,21 @@
-// Emit the TypeScript code of the schema: the types of the values on the wire, and an ajv check of each graph kind.
+// Emit the TypeScript code of the schema: the types of the values on the wire (inputs and outputs), and an ajv check of
+// each graph kind.
 //
 // Values on the wire are complete, so the checks require every field. The checks are compiled from an augmented copy of
-// the schema: each union gets ajv's `discriminator` on `kind` (with a `kind` enum of its leaf structs, which nested
-// unions need), so a bad value of a union gives a single error.
+// the inputs schema: each union gets ajv's `discriminator` on `kind` (with a `kind` enum of its leaf structs, which
+// nested unions need), so a bad value of a union gives a single error.
 import { Ajv2020, standaloneCode } from "../typescript_tools.ts";
-import type { Definition, Doc, FieldType, Model, ScalarName, StructDefinition } from "./model.ts";
+import {
+    type Definition,
+    type Doc,
+    type FieldType,
+    type Model,
+    type ScalarName,
+    type StructDefinition,
+    TREE_FIELD_NAMES,
+    type TreeDefinition,
+    type TreeFieldName,
+} from "./model.ts";
 import { unreachable } from "./unreachable.ts";
 
 /** The first line of every generated file. */
@@ -19,9 +30,17 @@ const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     number: "number",
     string: "string",
 };
+const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, string>> = {
+    lefts: "readonly number[]",
+    rights: "readonly number[]",
+    heights: "readonly number[]",
+    sizes: "readonly number[]",
+    order: "readonly Index[]",
+    linkage: "string",
+};
 
 /**
- * The TypeScript types of the values on the wire.
+ * The TypeScript types of the values on the wire, of the inputs and of the outputs.
  *
  * @param model The model of the schema.
  * @returns The (unformatted) source of the types module.
@@ -31,22 +50,41 @@ export function typescriptTypes(model: Model): string {
     if (model.indexDoc !== null) {
         blocks.push(`${docComment(model.indexDoc, "")}export type Index = number;`);
     }
+    if (model.tree !== null) {
+        blocks.push(docComment(model.tree.doc, "") + treeType(model.tree));
+    }
     for (const definition of model.definitions.values()) {
         blocks.push(docComment(definition.doc, "") + definitionType(definition));
     }
     return `${blocks.join("\n\n")}\n`;
 }
 
+// The TypeScript interface of the Tree (without its documentation).
+function treeType(tree: TreeDefinition): string {
+    const fields = TREE_FIELD_NAMES.map((name) => fieldLine(tree.fieldDocs[name], name, TREE_FIELD_TYPES[name]));
+    return ["export interface Tree {", ...fields, "}"].join("\n");
+}
+
+// A string as a TypeScript string literal.
+function quoted(value: string): string {
+    return JSON.stringify(value);
+}
+
+// The declaration of a field of an interface, with its documentation.
+function fieldLine(doc: Doc, name: string, type: string): string {
+    return `${docComment(doc, INDENT)}${INDENT}readonly ${name}: ${type};`;
+}
+
 /**
  * The ajv checks of the graph kinds, as an ES module (`checkXGraph` for each `XGraph`), and its declarations.
  *
- * @param schema The parsed JSON of the schema.
- * @param model The model of the schema.
+ * @param inputsSchema The parsed JSON of the inputs schema.
+ * @param model The model of the schema files.
  * @returns The (unformatted) sources of the checks module and of its declarations.
  */
-export function typescriptChecks(schema: unknown, model: Model): { code: string; declarations: string } {
+export function typescriptChecks(inputsSchema: unknown, model: Model): { code: string; declarations: string } {
     const ajv = new Ajv2020({ code: { source: true, esm: true }, strict: true, allErrors: true, discriminator: true });
-    ajv.addSchema(augmentedSchema(schema, model), SCHEMA_KEY);
+    ajv.addSchema(augmentedSchema(inputsSchema, model), SCHEMA_KEY);
     const references = Object.fromEntries(
         model.graphs.map((graph) => [checkName(graph.name), `${SCHEMA_KEY}#/$defs/${graph.name}`]),
     );
@@ -137,10 +175,13 @@ function withoutAnnotations(node: unknown): unknown {
     return copy;
 }
 
-// The copy of the schema the checks are compiled from.
-function augmentedSchema(schema: unknown, model: Model): object {
-    const copy = withoutAnnotations(schema) as { $defs?: Record<string, Record<string, unknown> | undefined> };
+// The copy of the inputs schema the checks are compiled from.
+function augmentedSchema(inputsSchema: unknown, model: Model): object {
+    const copy = withoutAnnotations(inputsSchema) as { $defs?: Record<string, Record<string, unknown> | undefined> };
     for (const definition of model.definitions.values()) {
+        if (definition.role !== "input") {
+            continue;
+        }
         const raw = copy.$defs?.[definition.name];
         if (raw === undefined) {
             throw new Error(`internal error: the schema has no definition of ${definition.name}`); // UNTESTED
@@ -189,16 +230,13 @@ function definitionType(definition: Definition): string {
         case "union":
             return `export type ${definition.name} = ${definition.members.join(" | ")};`;
         case "enum":
-            return `export type ${definition.name} = ${definition.values.map((value) => JSON.stringify(value)).join(" | ")};`;
+            return `export type ${definition.name} = ${definition.values.map(quoted).join(" | ")};`;
         case "buffer":
             return [
                 `export interface ${definition.name} {`,
-                `${INDENT}/** The index of the binary buffer holding the elements. */`,
-                `${INDENT}readonly $buffer: number;`,
-                `${INDENT}/** The type of the elements. */`,
-                `${INDENT}readonly dtype: ${JSON.stringify(definition.dtype)};`,
-                `${INDENT}/** The number of elements. */`,
-                `${INDENT}readonly length: number;`,
+                fieldLine(definition.fieldDocs.$buffer, "$buffer", "number"),
+                fieldLine(definition.fieldDocs.dtype, "dtype", quoted(definition.dtype)),
+                fieldLine(definition.fieldDocs.length, "length", "number"),
                 "}",
             ].join("\n");
         default:
@@ -211,10 +249,10 @@ function structType(definition: StructDefinition): string {
     const lines = [`export interface ${definition.name} {`];
     if (definition.parent !== null) {
         const kindDoc: Doc = ["Identifies this member of ", { reference: definition.parent }, "."];
-        lines.push(`${docComment(kindDoc, INDENT)}${INDENT}readonly kind: ${JSON.stringify(definition.name)};`);
+        lines.push(fieldLine(kindDoc, "kind", quoted(definition.name)));
     }
     for (const field of definition.fields) {
-        lines.push(`${docComment(field.doc, INDENT)}${INDENT}readonly ${field.name}: ${typeExpression(field.type)};`);
+        lines.push(fieldLine(field.doc, field.name, typeExpression(field.type)));
     }
     lines.push("}");
     return lines.join("\n");
@@ -227,6 +265,8 @@ function typeExpression(type: FieldType): string {
             return SCALAR_TYPES[type.scalar];
         case "index":
             return "Index";
+        case "tree":
+            return "Tree";
         case "struct":
         case "union":
         case "enum":

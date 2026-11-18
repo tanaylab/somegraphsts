@@ -17,6 +17,7 @@ const DATA: Json = {
         [3, 4],
     ],
     selection: null,
+    tree: null,
 };
 
 const CONFIGURATION: Json = {
@@ -61,6 +62,23 @@ describe("validateValue", () => {
     it("accepts a buffer reference in a nullable array", () => {
         const sizes = { $buffer: 1, dtype: "float32", length: 2 };
         assert.deepEqual(problemsOf(graphWith({ sizes }), [new Float32Array(2), new Float32Array(2)]), []);
+    });
+
+    it("accepts a tree", () => {
+        const tree = {
+            lefts: [0, 3],
+            rights: [1, 2],
+            heights: [1, 2],
+            sizes: [2, 3],
+            order: [2, 0, 1],
+            linkage: "ward",
+        };
+        assert.deepEqual(problemsOf(graphWith({ tree })), []);
+    });
+
+    it("rejects a tree with a merge of less than 2 leaves", () => {
+        const tree = { lefts: [0], rights: [1], heights: [1], sizes: [1], order: [0, 1], linkage: "ward" };
+        assert.deepEqual(problemsOf(graphWith({ tree })), ["graph.data.tree.sizes[0]: must be >= 2"]);
     });
 
     it("rejects a value which isn't an object", () => {

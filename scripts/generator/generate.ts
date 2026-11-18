@@ -1,12 +1,13 @@
-// Generate the code of one language from the schema, formatted, into a directory.
+// Generate the code of one language from the schema files (the inputs and the outputs), formatted, into a directory.
+// The outputs file refers to the inputs file by its file name, so the two files are in the same directory.
 //
-// Usage: node scripts/generator/generate.ts <schema.json> <language> <output directory>
+// Usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> <language> <output directory>
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { formatted } from "../typescript_tools.ts";
 import { typescriptChecks, typescriptTypes } from "./emit_typescript.ts";
-import { loadSchema } from "./load_schema.ts";
+import { loadSchema, type SchemaFile } from "./load_schema.ts";
 import type { Model } from "./model.ts";
 
 /** The languages the generator emits. */
@@ -26,9 +27,9 @@ export function isLanguage(value: unknown): value is Language {
 }
 
 // The generator of each language: the formatted content of each file, by its name. The table must cover every language.
-const GENERATORS: Readonly<Record<Language, (schema: unknown, model: Model) => Promise<Map<string, string>>>> = {
-    typescript: async (schema, model) => {
-        const checks = typescriptChecks(schema, model);
+const GENERATORS: Readonly<Record<Language, (inputs: SchemaFile, model: Model) => Promise<Map<string, string>>>> = {
+    typescript: async (inputs, model) => {
+        const checks = typescriptChecks(inputs.schema, model);
         return new Map([
             ["types.ts", await formatted(typescriptTypes(model), "types.ts")],
             ["check_schema.js", await formatted(checks.code, "check_schema.js")],
@@ -38,24 +39,41 @@ const GENERATORS: Readonly<Record<Language, (schema: unknown, model: Model) => P
 };
 
 /**
- * Generate the files of one language from the schema.
+ * Generate the files of one language from the schema files.
  *
- * @param schema The parsed JSON of the schema.
+ * @param inputs The inputs schema file.
+ * @param outputs The outputs schema file.
  * @param language The language to generate.
  * @returns The formatted content of each file, by its name.
  */
-export async function generate(schema: unknown, language: Language): Promise<Map<string, string>> {
-    return GENERATORS[language](schema, loadSchema(schema));
+export async function generate(
+    inputs: SchemaFile,
+    outputs: SchemaFile,
+    language: Language,
+): Promise<Map<string, string>> {
+    return GENERATORS[language](inputs, loadSchema(inputs, outputs));
+}
+
+// A schema file, read from its path.
+function readSchemaFile(path: string): SchemaFile {
+    return { name: basename(path), schema: JSON.parse(readFileSync(path, "utf8")) };
 }
 
 if (import.meta.main) {
-    const [schemaPath, language, outputDirectory, ...extra] = process.argv.slice(2);
-    if (schemaPath === undefined || !isLanguage(language) || outputDirectory === undefined || extra.length > 0) {
+    const [inputsPath, outputsPath, language, outputDirectory, ...extra] = process.argv.slice(2);
+    if (
+        inputsPath === undefined ||
+        outputsPath === undefined ||
+        !isLanguage(language) ||
+        outputDirectory === undefined ||
+        extra.length > 0
+    ) {
         throw new Error(
-            `usage: node scripts/generator/generate.ts <schema.json> <${LANGUAGES.join("|")}> <output directory>`,
+            "usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> " +
+                `<${LANGUAGES.join("|")}> <output directory>`,
         );
     }
-    const files = await generate(JSON.parse(readFileSync(schemaPath, "utf8")), language);
+    const files = await generate(readSchemaFile(inputsPath), readSchemaFile(outputsPath), language);
     mkdirSync(outputDirectory, { recursive: true });
     for (const [name, content] of files) {
         writeFileSync(join(outputDirectory, name), content);

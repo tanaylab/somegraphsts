@@ -3,9 +3,25 @@
 /** A 0-based index. */
 export type Index = number;
 
+/** A hierarchical clustering of the points. */
+export interface Tree {
+    /** The left node of each merge. */
+    readonly lefts: readonly number[];
+    /** The right node of each merge. */
+    readonly rights: readonly number[];
+    /** The height of each merge. */
+    readonly heights: readonly number[];
+    /** The number of leaves under each merge. */
+    readonly sizes: readonly number[];
+    /** The leaves in the order of the dendrogram. */
+    readonly order: readonly Index[];
+    /** The name of the linkage method. */
+    readonly linkage: string;
+}
+
 /** A reference to a binary buffer of little-endian Float32 values. */
 export interface Float32Buffer {
-    /** The index of the binary buffer holding the elements. */
+    /** The index of the buffer. */
     readonly $buffer: number;
     /** The type of the elements. */
     readonly dtype: "float32";
@@ -84,6 +100,8 @@ export interface PointsGraphData {
     readonly matrix: readonly (readonly number[])[];
     /** The selected {@link Box}, if any. */
     readonly selection: Box | null;
+    /** The {@link Tree} of the points, if any. */
+    readonly tree: Tree | null;
 }
 
 /** How to draw a {@link PointsGraph}. */
@@ -113,4 +131,42 @@ export interface PointsGraph {
     readonly data: PointsGraphData;
     /** The configuration. */
     readonly configuration: PointsGraphConfiguration;
+}
+
+/** How the drawing went. */
+export type Status = "complete" | "partial";
+
+/** Where the points of a {@link PointsGraph} were put. */
+export interface Placement {
+    /** The order of the points. */
+    readonly order: readonly Index[];
+    /** The tree of the points, if any. */
+    readonly tree: Tree | null;
+    /** The bounds of the points. */
+    readonly bounds: Box;
+    /** The mode used. */
+    readonly mode: Mode;
+    /** The scale of each point. */
+    readonly scales: readonly number[] | Float32Buffer;
+    /** How the drawing went. */
+    readonly status: Status;
+}
+
+/** The outcome of drawing: {@link Drawn} or {@link Failed}. */
+export type Outcome = Drawn | Failed;
+
+/** A drawn graph. */
+export interface Drawn {
+    /** Identifies this member of {@link Outcome}. */
+    readonly kind: "Drawn";
+    /** Where the points were put. */
+    readonly placement: Placement;
+}
+
+/** A graph which failed to draw. */
+export interface Failed {
+    /** Identifies this member of {@link Outcome}. */
+    readonly kind: "Failed";
+    /** Why it failed. */
+    readonly message: string;
 }

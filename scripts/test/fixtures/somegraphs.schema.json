@@ -13,6 +13,40 @@
                 "length": { "description": "The number of elements.", "type": "integer", "minimum": 0 }
             }
         },
+        "Tree": {
+            "description": "A hierarchical clustering of the points.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lefts", "rights", "heights", "sizes", "order", "linkage"],
+            "properties": {
+                "lefts": {
+                    "description": "The left node of each merge.",
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 0 }
+                },
+                "rights": {
+                    "description": "The right node of each merge.",
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 0 }
+                },
+                "heights": {
+                    "description": "The height of each merge.",
+                    "type": "array",
+                    "items": { "type": "number" }
+                },
+                "sizes": {
+                    "description": "The number of leaves under each merge.",
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 2 }
+                },
+                "order": {
+                    "description": "The leaves in the order of the dendrogram.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/Index" }
+                },
+                "linkage": { "description": "The name of the linkage method.", "type": "string" }
+            }
+        },
         "Mode": { "description": "How to draw the points.", "type": "string", "enum": ["fast", "slow"] },
         "Shape": {
             "description": "The shape of the points: a {Circle} or a {Polygon}.",
@@ -103,6 +137,11 @@
                 "selection": {
                     "description": "The selected {Box}, if any.",
                     "oneOf": [{ "$ref": "#/$defs/Box" }, { "type": "null" }],
+                    "default": null
+                },
+                "tree": {
+                    "description": "The {Tree} of the points, if any.",
+                    "oneOf": [{ "$ref": "#/$defs/Tree" }, { "type": "null" }],
                     "default": null
                 }
             }
