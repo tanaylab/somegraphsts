@@ -21,7 +21,8 @@ found() {
     return "$status"
 }
 
-FILES=$(git ls-files)
+# The tracked files, and the new ones which aren't ignored (so a file is checked before it is staged).
+FILES=$(git ls-files --cached --others --exclude-standard)
 STATUS=0
 while IFS= read -r FILE; do
     if [[ ! "$FILE" =~ $SOURCES ]] || [[ "$FILE" =~ $GENERATED ]]; then

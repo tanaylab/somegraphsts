@@ -35,16 +35,16 @@ export interface PixelSize {
     readonly height: number;
 }
 
-/** The margins of a figure, in pixels. */
-export interface Margins {
-    /** The left margin. */
+/** A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner. */
+export interface PixelRectangle {
+    /** The left edge. */
     readonly left: number;
-    /** The right margin, which includes the side panel of the legends and color scales. */
-    readonly right: number;
-    /** The top margin. */
+    /** The top edge. */
     readonly top: number;
-    /** The bottom margin. */
-    readonly bottom: number;
+    /** The width. */
+    readonly width: number;
+    /** The height. */
+    readonly height: number;
 }
 
 /**
@@ -52,17 +52,21 @@ export interface Margins {
  * margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).
  */
 export interface GraphSizes {
-    /** The final margins. */
-    readonly margins: Margins;
     /** The size of the whole figure. */
     readonly figure: PixelSize;
-    /** The size of the plot's area, which the margins leave in the figure. */
-    readonly plot: PixelSize;
     /**
-     * The size of the data area, which is the plot's area less what the graph spends beside it on annotations and
-     * dendrograms. It includes the gaps between groups of entries or between sub-graphs.
+     * The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The
+     * right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
+     * and the bottom margin the rest of its height.
      */
-    readonly data: PixelSize;
+    readonly plot: PixelRectangle;
+    /**
+     * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
+     * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
+     * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
+     * `graph_to_html`).
+     */
+    readonly data: PixelRectangle;
     /** The size of the net data area, which is the data area less these gaps. */
     readonly net_data: PixelSize;
     /**

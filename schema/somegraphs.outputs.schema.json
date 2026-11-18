@@ -3,39 +3,35 @@
     "title": "SomeGraphs outputs",
     "description": "The results of drawing a graph.",
     "$defs": {
-        "Margins": {
-            "description": "The margins of a figure, in pixels.",
+        "PixelRectangle": {
+            "description": "A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.",
             "type": "object",
             "additionalProperties": false,
-            "required": ["left", "right", "top", "bottom"],
+            "required": ["left", "top", "width", "height"],
             "properties": {
-                "left": { "description": "The left margin.", "type": "integer" },
-                "right": {
-                    "description": "The right margin, which includes the side panel of the legends and color scales.",
-                    "type": "integer"
-                },
-                "top": { "description": "The top margin.", "type": "integer" },
-                "bottom": { "description": "The bottom margin.", "type": "integer" }
+                "left": { "description": "The left edge.", "type": "integer" },
+                "top": { "description": "The top edge.", "type": "integer" },
+                "width": { "description": "The width.", "type": "integer" },
+                "height": { "description": "The height.", "type": "integer" }
             }
         },
         "GraphSizes": {
             "description": "The sizes of the figure of a graph, in pixels, as its last figure was laid out. Along each axis the figure holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).",
             "type": "object",
             "additionalProperties": false,
-            "required": ["margins", "figure", "plot", "data", "net_data", "minimal"],
+            "required": ["figure", "plot", "data", "net_data", "minimal"],
             "properties": {
-                "margins": { "description": "The final margins.", "$ref": "#/$defs/Margins" },
                 "figure": {
                     "description": "The size of the whole figure.",
                     "$ref": "somegraphs.schema.json#/$defs/PixelSize"
                 },
                 "plot": {
-                    "description": "The size of the plot's area, which the margins leave in the figure.",
-                    "$ref": "somegraphs.schema.json#/$defs/PixelSize"
+                    "description": "The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width, and the bottom margin the rest of its height.",
+                    "$ref": "#/$defs/PixelRectangle"
                 },
                 "data": {
-                    "description": "The size of the data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It includes the gaps between groups of entries or between sub-graphs.",
-                    "$ref": "somegraphs.schema.json#/$defs/PixelSize"
+                    "description": "The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and `graph_to_html`).",
+                    "$ref": "#/$defs/PixelRectangle"
                 },
                 "net_data": {
                     "description": "The size of the net data area, which is the data area less these gaps.",

@@ -7,7 +7,7 @@ module SomeGraphsSchema
 
 export GraphSizes
 export HeatmapGraphPlacement
-export Margins
+export PixelRectangle
 export PixelSize
 export SidePlacement
 
@@ -33,33 +33,32 @@ A width and a height, in whole pixels, which are 1/96 of an inch.
 end
 
 """
-    @kwdef mutable struct Margins
+    @kwdef mutable struct PixelRectangle
         left::Integer
-        right::Integer
         top::Integer
-        bottom::Integer
+        width::Integer
+        height::Integer
     end
 
-The margins of a figure, in pixels.
+A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.
 
-  - `left`: The left margin.
-  - `right`: The right margin, which includes the side panel of the legends and color scales.
-  - `top`: The top margin.
-  - `bottom`: The bottom margin.
+  - `left`: The left edge.
+  - `top`: The top edge.
+  - `width`: The width.
+  - `height`: The height.
 """
-@kwdef mutable struct Margins
+@kwdef mutable struct PixelRectangle
     left::Integer
-    right::Integer
     top::Integer
-    bottom::Integer
+    width::Integer
+    height::Integer
 end
 
 """
     @kwdef mutable struct GraphSizes
-        margins::Margins
         figure::PixelSize
-        plot::PixelSize
-        data::PixelSize
+        plot::PixelRectangle
+        data::PixelRectangle
         net_data::PixelSize
         minimal::PixelSize
     end
@@ -67,20 +66,22 @@ end
 The sizes of the figure of a graph, in pixels, as its last figure was laid out. Along each axis the figure holds the
 margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).
 
-  - `margins`: The final margins.
   - `figure`: The size of the whole figure.
-  - `plot`: The size of the plot's area, which the margins leave in the figure.
-  - `data`: The size of the data area, which is the plot's area less what the graph spends beside it on annotations and
-    dendrograms. It includes the gaps between groups of entries or between sub-graphs.
+  - `plot`: The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins.
+    The right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
+    and the bottom margin the rest of its height.
+  - `data`: The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms.
+    It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
+    mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
+    `graph_to_html`).
   - `net_data`: The size of the net data area, which is the data area less these gaps.
   - `minimal`: The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of
     the `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
 """
 @kwdef mutable struct GraphSizes
-    margins::Margins
     figure::PixelSize
-    plot::PixelSize
-    data::PixelSize
+    plot::PixelRectangle
+    data::PixelRectangle
     net_data::PixelSize
     minimal::PixelSize
 end
@@ -125,19 +126,12 @@ function Base.convert(::Type{PixelSize}, value::Tuple{Any, Any})::PixelSize
     return PixelSize(; width = value[1], height = value[2])
 end
 
-function Base.convert(::Type{Margins}, value::Tuple{Any, Any, Any, Any})::Margins
-    return Margins(; left = value[1], right = value[2], top = value[3], bottom = value[4])
+function Base.convert(::Type{PixelRectangle}, value::Tuple{Any, Any, Any, Any})::PixelRectangle
+    return PixelRectangle(; left = value[1], top = value[2], width = value[3], height = value[4])
 end
 
-function Base.convert(::Type{GraphSizes}, value::Tuple{Any, Any, Any, Any, Any, Any})::GraphSizes
-    return GraphSizes(;
-        margins = value[1],
-        figure = value[2],
-        plot = value[3],
-        data = value[4],
-        net_data = value[5],
-        minimal = value[6],
-    )
+function Base.convert(::Type{GraphSizes}, value::Tuple{Any, Any, Any, Any, Any})::GraphSizes
+    return GraphSizes(; figure = value[1], plot = value[2], data = value[3], net_data = value[4], minimal = value[5])
 end
 
 function Base.convert(::Type{SidePlacement}, value::Tuple{Any, Any})::SidePlacement

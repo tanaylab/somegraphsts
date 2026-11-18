@@ -99,7 +99,7 @@ type Declaration =
     | { readonly kind: "struct"; readonly definition: StructDefinition }
     | { readonly kind: "graph"; readonly graph: GraphKind; readonly definition: StructDefinition };
 
-// A `Base.convert` method of a shorthand rule: from a `value` of the `argument` type to the `target` type, by calling the
+// A `Base.convert` method of a shorthand rule: from a `value` of the `argument` type to the `target` type. It calls the
 // keyword constructor of the `result` struct with the `fields`.
 interface Conversion {
     readonly target: string;
@@ -601,7 +601,8 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
             const kind = is_json_object(value) ? value.kind : undefined;
             const leaf = leaf_structs(type.name, model).find((candidate) => candidate.name === kind);
             if (leaf === undefined) {
-                throw new Error(`internal error: no member of ${type.name} has the kind ${JSON.stringify(kind)}`); // UNTESTED
+                const kind_text = JSON.stringify(kind); // UNTESTED
+                throw new Error(`internal error: no member of ${type.name} has the kind ${kind_text}`); // UNTESTED
             }
             return struct_value(leaf, value, model);
         }
