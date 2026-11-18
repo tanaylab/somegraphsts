@@ -28,7 +28,11 @@ Non-goals are:
 
   - `ts/` holds the TypeScript sources, their tests, and the browser tests.
 
-  - `scripts/` holds the development tools, and their tests.
+  - `schema/` holds the JSON Schema of the graphs: `somegraphs.schema.json` for the inputs (the values the wrappers
+    fill), and `somegraphs.outputs.schema.json` for the outputs (the results of drawing). The code of every language is
+    generated from them.
+
+  - `scripts/` holds the development tools, and their tests. The generator is in `scripts/generator/`.
 
   - `dist/` holds the published outputs, with one directory per language. `dist/wasm/` holds the WebAssembly module.
     `dist/js/` holds the JavaScript bundle (with the WebAssembly module embedded). `dist/julia/`, `dist/python/` and

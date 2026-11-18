@@ -9,8 +9,8 @@
 // - A reference is to a definition of the same file (`#/$defs/Name`). The outputs may also refer to a definition of
 //   the inputs (`<inputs file name>#/$defs/Name`). The inputs never refer to the outputs.
 // - A struct is an object with `additionalProperties: false`. A struct has a `kind` (its own name, as a `const`)
-//   exactly when it is a member of a union. In the inputs, every property except `kind` has a default, and only `kind`
-//   is required. In the outputs, no property has a default, and every property is required.
+//   exactly when it is a member of a union. The `kind` is required. Every other property either has a default or is
+//   required, but not both. In the outputs, every property is required.
 // - A union is a named `oneOf` of references to structs and other unions of the same file. A type is a member of at
 //   most one union.
 // - An enum is a named `enum` of strings.
@@ -241,9 +241,11 @@ export function loadSchema(inputs: SchemaFile, outputs: SchemaFile | null = null
     for (const definition of definitions.values()) {
         if (definition.kind === "struct" && definition.role === "input") {
             for (const field of definition.fields) {
-                const source = { file: inputs.name, role: definition.role };
-                const path = `${definitionPath(source, definition.name)}/properties/${field.name}/default`;
-                checkValue(field.type, field.default, path, definitions);
+                if ("default" in field) {
+                    const source = { file: inputs.name, role: definition.role };
+                    const path = `${definitionPath(source, definition.name)}/properties/${field.name}/default`;
+                    checkValue(field.type, field.default, path, definitions);
+                }
             }
         }
     }
@@ -494,40 +496,51 @@ function loadStruct(
     if (!isTagged && "kind" in spec.properties) {
         throw new SchemaError(`${path}/properties/kind`, "only a member of a union has a kind");
     }
+    const propertyNames = Object.keys(spec.properties);
+    const required = requiredNames(spec, path, propertyNames);
+    if (isTagged && !required.includes("kind")) {
+        throw new SchemaError(`${path}/required`, "a member of a union requires its kind");
+    }
     const role = context.source.role;
     switch (role) {
         case "input":
-            if (isTagged ? !isDeepStrictEqual(spec.required, ["kind"]) : "required" in spec) {
-                throw new SchemaError(
-                    `${path}/required`,
-                    "in the inputs, only the kind of a member of a union is required",
-                );
-            }
             break;
-        case "output": {
-            const propertyNames = Object.keys(spec.properties);
-            const required: unknown = spec.required;
-            if (
-                !Array.isArray(required) ||
-                required.length !== propertyNames.length ||
-                !propertyNames.every((propertyName) => required.includes(propertyName))
-            ) {
+        case "output":
+            if (required.length !== propertyNames.length) {
                 throw new SchemaError(`${path}/required`, "in the outputs, every property is required");
             }
             break;
-        }
         default:
             unreachable(role);
     }
 
     const fields = Object.entries(spec.properties)
         .filter(([fieldName]) => fieldName !== "kind")
-        .map(([fieldName, fieldSpec]) => loadField(fieldName, fieldSpec, `${path}/properties/${fieldName}`, context));
+        .map(([fieldName, fieldSpec]) =>
+            loadField(fieldName, fieldSpec, `${path}/properties/${fieldName}`, required.includes(fieldName), context),
+        );
     return { kind: "struct", role, name, doc, fields, parent };
 }
 
-// Load a field of a struct. A field of the inputs has a default. A field of the outputs has none.
-function loadField(name: string, spec: unknown, path: string, context: Context): Field {
+// The names of the required properties of a struct, checking they are distinct names of its properties.
+function requiredNames(spec: JsonObject, path: string, propertyNames: readonly string[]): readonly string[] {
+    if (!("required" in spec)) {
+        return [];
+    }
+    const required: unknown = spec.required;
+    if (
+        !Array.isArray(required) ||
+        !required.every(isString) ||
+        new Set(required).size !== required.length ||
+        !required.every((requiredName) => propertyNames.includes(requiredName))
+    ) {
+        throw new SchemaError(`${path}/required`, "expected distinct names of properties");
+    }
+    return required;
+}
+
+// Load a field of a struct. A field either has a default or is required, but not both.
+function loadField(name: string, spec: unknown, path: string, isRequired: boolean, context: Context): Field {
     if (!IDENTIFIER.test(name)) {
         throw new SchemaError(path, "a property name must be an identifier");
     }
@@ -535,26 +548,22 @@ function loadField(name: string, spec: unknown, path: string, context: Context):
         throw new SchemaError(path, "expected an object");
     }
     const doc = parseDoc(spec.description, `${path}/description`, context.names);
-    const role = context.source.role;
-    switch (role) {
-        case "input":
-            if (!("default" in spec)) {
-                throw new SchemaError(path, 'expected a "default"');
-            }
-            return {
-                name,
-                type: parseType(spec, path, context, ["description", "default"]),
-                default: jsonValue(spec.default, `${path}/default`),
-                doc,
-            };
-        case "output":
-            if ("default" in spec) {
-                throw new SchemaError(`${path}/default`, "a field of the outputs has no default");
-            }
-            return { name, type: parseType(spec, path, context, ["description"]), doc };
-        default:
-            return unreachable(role);
+    const hasDefault = "default" in spec;
+    if (hasDefault && isRequired) {
+        throw new SchemaError(`${path}/default`, "a required property has no default");
     }
+    if (!hasDefault && !isRequired) {
+        throw new SchemaError(path, 'expected a "default", or the property in "required"');
+    }
+    if (hasDefault) {
+        return {
+            name,
+            type: parseType(spec, path, context, ["description", "default"]),
+            default: jsonValue(spec.default, `${path}/default`),
+            doc,
+        };
+    }
+    return { name, type: parseType(spec, path, context, ["description"]), doc };
 }
 
 // The value itself, after checking it is plain JSON: null, a boolean, a finite number, a string, or an array or a plain

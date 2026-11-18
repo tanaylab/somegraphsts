@@ -40,8 +40,8 @@ export interface Field {
     readonly name: string;
     readonly type: FieldType;
     /**
-     * The default as written in the schema, which every field of an input struct has, and no field of an output struct
-     * has. For a struct or union type, it may be a partial object.
+     * The default as written in the schema, which every field has unless it is required (which every field of an output
+     * struct is). For a struct or union type, it may be a partial object.
      */
     readonly default?: JsonValue;
     readonly doc: Doc;

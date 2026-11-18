@@ -25,7 +25,10 @@ C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS)
 TS_SOURCES = $(wildcard ts/src/*.ts) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
 SCRIPTS = $(shell find scripts -type f)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
-GENERATED_TS = ts/src/generated/somegraphs_wasm.ts
+SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json
+WASM_TS = ts/src/generated/somegraphs_wasm.ts
+SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
+GENERATED_TS = $(WASM_TS) $(SCHEMA_TS)
 WASM = dist/wasm/somegraphs.wasm
 BUNDLE = dist/js/somegraphs.js
 DIST = $(WASM) $(BUNDLE)
@@ -43,7 +46,7 @@ pc: ci staged
 
 format: build/.did.format-ts build/.did.format-c
 
-build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) | build
+build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(SCHEMA_TS) | build
 	$(NPX) prettier --check .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --check scripts
 	@touch $@
@@ -61,7 +64,7 @@ reformat:
 
 text: build/.did.text
 
-build/.did.text: $(TS_SOURCES) $(SCRIPTS) $(C_ALL) | build
+build/.did.text: $(TS_SOURCES) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | build
 	scripts/check_text.sh
 	@touch $@
 
@@ -97,9 +100,14 @@ build: $(DIST)
 $(WASM): $(C_SOURCES) $(C_HEADERS)
 	clang --target=wasm32 -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--strip-all $(C_WARNINGS) -o $@ $(C_SOURCES)
 
-$(GENERATED_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
+$(WASM_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
 	@mkdir -p $(dir $@)
 	$(NODE) scripts/embed_wasm.ts $< $@
+
+# The TypeScript code of the schema is committed, like the docs.
+$(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
+	$(NODE) scripts/generator/generate.ts $(SCHEMAS) typescript ts/src/schema
+	@git add -A ts/src/schema
 
 $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@

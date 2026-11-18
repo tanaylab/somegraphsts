@@ -1,0 +1,59 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "SomeGraphs inputs",
+    "description": "The values the wrappers fill to describe a graph.",
+    "$defs": {
+        "Index": {
+            "description": "An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R wrappers convert them to and from 1-based.",
+            "type": "integer",
+            "minimum": 0
+        },
+        "Tree": {
+            "description": "A hierarchical clustering of some entries, in the layout of SciPy's linkage. The leaf `i` is the node `i`, and the merge `k` is the node `n_leaves + k`. Each merge joins two earlier nodes, which no other merge joins. The Julia wrapper converts it to and from a `Clustering.Hclust`, the Python wrapper to and from a SciPy linkage matrix, and the R wrapper to and from an `hclust`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lefts", "rights", "heights", "sizes", "order", "linkage"],
+            "properties": {
+                "lefts": {
+                    "description": "The first node each merge joins.",
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 0 }
+                },
+                "rights": {
+                    "description": "The second node each merge joins.",
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 0 }
+                },
+                "heights": {
+                    "description": "The height of each merge (the distance between the nodes it joins).",
+                    "type": "array",
+                    "items": { "type": "number" }
+                },
+                "sizes": {
+                    "description": "The number of leaves under each merge.",
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 2 }
+                },
+                "order": {
+                    "description": "The leaves, in the order of the dendrogram.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/Index" }
+                },
+                "linkage": {
+                    "description": "The name of the linkage method which built the tree (e.g. `ward`).",
+                    "type": "string"
+                }
+            }
+        },
+        "PixelSize": {
+            "description": "A width and a height, in whole pixels, which are 1/96 of an inch.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["width", "height"],
+            "properties": {
+                "width": { "description": "The width.", "type": "integer" },
+                "height": { "description": "The height.", "type": "integer" }
+            }
+        }
+    }
+}

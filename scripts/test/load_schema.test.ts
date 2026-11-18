@@ -215,6 +215,15 @@ describe("loadSchema", () => {
     it("has no tree without a tree", () => {
         assert.equal(model.tree, null);
     });
+
+    it("loads a required input field without a default", () => {
+        const schema = schemaWith(boxWith({ x1: { ...NUMBER, description: "X." } }, { required: ["x1"] }));
+        assert.deepEqual(fieldOf(loadSchema(inputsFile(schema)).definitions.get("Box"), "x1"), {
+            name: "x1",
+            type: { kind: "scalar", scalar: "number" },
+            doc: ["X."],
+        });
+    });
 });
 
 // The Tree definition, with some of its properties replaced.
@@ -598,8 +607,23 @@ describe("loadSchema rejects", () => {
             path: "#/$defs/Circle/properties/kind",
         },
         {
-            name: "a struct with required fields",
+            name: "a required field with a default",
             schema: schemaWith(boxWith({}, { required: ["x0"] })),
+            path: `${X0}/default`,
+        },
+        {
+            name: "a required list which isn't an array of strings",
+            schema: schemaWith(boxWith({}, { required: "x0" })),
+            path: `${BOX}/required`,
+        },
+        {
+            name: "a required list with repeated names",
+            schema: schemaWith(boxWith({ x1: { ...NUMBER, description: "X." } }, { required: ["x1", "x1"] })),
+            path: `${BOX}/required`,
+        },
+        {
+            name: "a required list naming no property",
+            schema: schemaWith(boxWith({}, { required: ["x9"] })),
             path: `${BOX}/required`,
         },
         {
