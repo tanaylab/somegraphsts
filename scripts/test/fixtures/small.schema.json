@@ -1,0 +1,144 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$defs": {
+        "Index": { "description": "A 0-based index.", "type": "integer", "minimum": 0 },
+        "Float32Buffer": {
+            "description": "A reference to a binary buffer of little-endian Float32 values.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["$buffer", "dtype", "length"],
+            "properties": {
+                "$buffer": { "description": "The index of the buffer.", "type": "integer", "minimum": 0 },
+                "dtype": { "description": "The type of the elements.", "const": "float32" },
+                "length": { "description": "The number of elements.", "type": "integer", "minimum": 0 }
+            }
+        },
+        "Mode": { "description": "How to draw the points.", "type": "string", "enum": ["fast", "slow"] },
+        "Shape": {
+            "description": "The shape of the points: a {Circle} or a {Polygon}.",
+            "oneOf": [{ "$ref": "#/$defs/Circle" }, { "$ref": "#/$defs/Polygon" }]
+        },
+        "Polygon": {
+            "description": "A polygonal shape.",
+            "oneOf": [{ "$ref": "#/$defs/Square" }, { "$ref": "#/$defs/Triangle" }]
+        },
+        "Circle": {
+            "description": "A circle.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "Circle" },
+                "radius": { "description": "The radius.", "type": "number", "default": 1 }
+            }
+        },
+        "Square": {
+            "description": "A square.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "Square" },
+                "side": { "description": "The side.", "type": "number", "default": 1 }
+            }
+        },
+        "Triangle": {
+            "description": "A triangle.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "const": "Triangle" } }
+        },
+        "Box": {
+            "description": "A box in data coordinates, used as {Circle} bounds (not like `Graph{D, C}`), see {SomeGraphs.draw!}. This sentence is long enough to need wrapping in the generated code, which fits 120 characters.\n\n  - A list item which is also long enough to need wrapping in the generated code, so it continues aligned with its text.\n  - A short item.\n\n| Field | Meaning, in a table row which is long, but stays as it is, since wrapping it would break the table |\n|---|---|\n\n```\nfenced code, which stays as it is, even when it is longer than the width of the generated documentation comments\n```\n\nA comment end */ in the text.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "x0": { "description": "The low x.", "type": "number", "default": 0 },
+                "x1": { "description": "The high x.", "type": "number", "default": 1 }
+            }
+        },
+        "PointsGraphData": {
+            "description": "The data of a {PointsGraph}.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "xs": {
+                    "description": "The x of each point.",
+                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/Float32Buffer" }],
+                    "default": []
+                },
+                "sizes": {
+                    "description": "The size of each point, if any.",
+                    "oneOf": [
+                        { "type": "array", "items": { "type": "number" } },
+                        { "$ref": "#/$defs/Float32Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
+                "names": {
+                    "description": "The name of each point, if any.",
+                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }],
+                    "default": null
+                },
+                "labels": {
+                    "description": "The label of each point (or null for none).",
+                    "type": "array",
+                    "items": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+                    "default": []
+                },
+                "order": {
+                    "description": "The order of the points.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/Index" },
+                    "default": []
+                },
+                "matrix": {
+                    "description": "Some matrix.",
+                    "type": "array",
+                    "items": { "type": "array", "items": { "type": "number" } },
+                    "default": []
+                },
+                "selection": {
+                    "description": "The selected {Box}, if any.",
+                    "oneOf": [{ "$ref": "#/$defs/Box" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "PointsGraphConfiguration": {
+            "description": "How to draw a {PointsGraph}.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "mode": { "description": "The mode.", "$ref": "#/$defs/Mode", "default": "fast" },
+                "shape": { "description": "The shape.", "$ref": "#/$defs/Shape", "default": { "kind": "Square" } },
+                "box": { "description": "The box.", "$ref": "#/$defs/Box", "default": { "x1": 5 } },
+                "width": {
+                    "description": "The width in pixels, if fixed.",
+                    "oneOf": [{ "type": "integer" }, { "type": "null" }],
+                    "default": null
+                },
+                "is_shown": { "description": "Whether to show the points.", "type": "boolean", "default": true },
+                "title": { "description": "The title.", "type": "string", "default": "" }
+            }
+        },
+        "Graph": { "description": "Any graph.", "oneOf": [{ "$ref": "#/$defs/PointsGraph" }] },
+        "PointsGraph": {
+            "description": "A graph of points.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "PointsGraph" },
+                "data": { "description": "The data.", "$ref": "#/$defs/PointsGraphData", "default": {} },
+                "configuration": {
+                    "description": "The configuration.",
+                    "$ref": "#/$defs/PointsGraphConfiguration",
+                    "default": {}
+                }
+            }
+        }
+    }
+}

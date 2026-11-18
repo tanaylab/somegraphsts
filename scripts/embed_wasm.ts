@@ -3,19 +3,12 @@
 //
 // Usage: node scripts/embed_wasm.ts <input.wasm> <output.ts>
 import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename } from "node:path";
 
-// Prettier is a development dependency of ../ts.
-const typescriptRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "ts");
-const prettier = createRequire(join(typescriptRoot, "package.json"))("prettier") as {
-    format(source: string, options: object): Promise<string>;
-    resolveConfig(path: string): Promise<object | null>;
-};
+import { formatted } from "./typescript_tools.ts";
 
-const [inputPath, outputPath] = process.argv.slice(2);
-if (inputPath === undefined || outputPath === undefined) {
+const [inputPath, outputPath, ...extra] = process.argv.slice(2);
+if (inputPath === undefined || outputPath === undefined || extra.length > 0) {
     throw new Error("usage: node scripts/embed_wasm.ts <input.wasm> <output.ts>");
 }
 
@@ -27,5 +20,4 @@ const source = [
     `export const SOMEGRAPHS_WASM_BASE64 = ${JSON.stringify(base64)};`,
     "",
 ].join("\n");
-const options = (await prettier.resolveConfig(outputPath)) ?? {};
-writeFileSync(outputPath, await prettier.format(source, { ...options, filepath: outputPath }));
+writeFileSync(outputPath, await formatted(source, basename(outputPath)));

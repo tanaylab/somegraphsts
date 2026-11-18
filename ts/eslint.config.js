@@ -29,5 +29,6 @@ export default tseslint.config(
             ],
         },
     },
-    { ignores: ["eslint.config.js", "node_modules", "coverage"] },
+    // The schema checks are code which ajv generated.
+    { ignores: ["eslint.config.js", "node_modules", "coverage", "**/check_schema.js"] },
 );

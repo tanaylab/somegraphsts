@@ -190,6 +190,16 @@ describe("loadSchema", () => {
             { name: "PointsGraph", data: "PointsGraphData", configuration: "PointsGraphConfiguration" },
         ]);
     });
+
+    it("keeps the documentation of the index", () => {
+        assert.deepEqual(model.indexDoc, ["A 0-based index."]);
+    });
+
+    it("has no index documentation without an index", () => {
+        const withoutIndex = Object.fromEntries(Object.entries(BASE_DEFINITIONS).filter(([name]) => name !== "Index"));
+        const schema = { $schema: DIALECT, $defs: { ...withoutIndex, PointsGraphData: struct({}) } };
+        assert.equal(loadSchema(schema).indexDoc, null);
+    });
 });
 
 describe("loadSchema rejects", () => {
@@ -251,7 +261,7 @@ describe("loadSchema rejects", () => {
         {
             name: "a struct which isn't an object",
             schema: schemaWith(boxWith({}, { type: "array" })),
-            path: `${BOX}/type`,
+            path: BOX,
         },
         {
             name: "a struct with additional properties",
@@ -416,6 +426,73 @@ describe("loadSchema rejects", () => {
             name: "a graph kind with other fields",
             schema: schemaWith({ PointsGraph: struct({ data: field(ref("PointsGraphData"), {}) }) }),
             path: "#/$defs/PointsGraph/properties",
+        },
+        {
+            name: "a definition name which isn't an identifier",
+            schema: schemaWith({ "my box": struct({}) }),
+            path: "#/$defs/my box",
+        },
+        {
+            name: "a property name which isn't an identifier",
+            schema: schemaWith(boxWith({ $x: field(NUMBER, 0) })),
+            path: `${BOX}/properties/$x`,
+        },
+        {
+            name: "a definition of an unknown kind",
+            schema: schemaWith({ Name: { description: "A name.", type: "string" } }),
+            path: "#/$defs/Name",
+        },
+        {
+            name: "a kind in the default of a struct outside a union",
+            schema: schemaWith(configurationWith({ box: field(ref("Box"), { kind: "Box" }) })),
+            path: `${CONFIGURATION}/box/default/kind`,
+        },
+        {
+            name: "an enum with repeated values",
+            schema: schemaWith({ Mode: { description: "A mode.", type: "string", enum: ["fast", "fast"] } }),
+            path: "#/$defs/Mode/enum",
+        },
+        {
+            name: "a default which isn't a finite number",
+            schema: schemaWith(boxWith({ x0: field(NUMBER, Number.NaN) })),
+            path: `${X0}/default`,
+        },
+        {
+            name: "a default holding something which isn't JSON",
+            schema: schemaWith(boxWith({ x0: field({ type: "array", items: NUMBER }, [new Date(0)]) })),
+            path: `${X0}/default/0`,
+        },
+        {
+            name: "a default holding an object which isn't JSON",
+            schema: schemaWith(configurationWith({ box: field(ref("Box"), { x0: new Date(0) }) })),
+            path: `${CONFIGURATION}/box/default/x0`,
+        },
+        {
+            name: "a buffer alternative with another keyword",
+            schema: schemaWith(
+                boxWith({
+                    x0: field(
+                        {
+                            oneOf: [
+                                { type: "array", items: NUMBER },
+                                { ...ref("Float32Buffer"), title: "x" },
+                            ],
+                        },
+                        [],
+                    ),
+                }),
+            ),
+            path: `${X0}/oneOf`,
+        },
+        {
+            name: "a buffer alternative whose reference isn't a string",
+            schema: schemaWith(boxWith({ x0: field({ oneOf: [{ type: "array", items: NUMBER }, { $ref: 7 }] }, []) })),
+            path: `${X0}/oneOf`,
+        },
+        {
+            name: "a buffer alternative referencing another definition",
+            schema: schemaWith(boxWith({ x0: field({ oneOf: [{ type: "array", items: NUMBER }, ref("Box")] }, []) })),
+            path: `${X0}/oneOf`,
         },
     ];
 

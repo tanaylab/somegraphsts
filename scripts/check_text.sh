@@ -1,29 +1,50 @@
 #!/bin/bash
 # Check the plain text of every tracked source file: no trailing spaces, no tabs, a final newline, and at most 120
-# characters per line. Generated and vendored files (package-lock.json, dist/, docs/) are not checked.
-set -e -o pipefail
+# characters per line. Generated and vendored files (package-lock.json, dist/, docs/) are not checked. Schema files are
+# exempt from the line length: a JSON string can't be split across lines, and each description is one string.
+set -e -u -o pipefail
 
 SOURCES='\.(ts|js|c|h|sh|json|yml|md|html)$|(^|/)(Makefile|Doxyfile|\.clang-format|\.clang-tidy)$'
 GENERATED='(^|/)package-lock\.json$|^dist/|^docs/'
-FILES=$(git ls-files | grep -E "$SOURCES" | grep -v -E "$GENERATED")
+SCHEMAS='\.schema\.json$'
+LONG_LINES='length($0) > 120 { print FILENAME ":" FNR ": " length($0) " characters"; found = 1 } END { exit !found }'
+
+# Run a search which exits like grep: 0 if it found something, 1 if it didn't, and more on an error. Succeed exactly
+# when it found something. Abort the whole check on an error.
+found() {
+    local status=0
+    "$@" || status=$?
+    if [ "$status" -gt 1 ]; then
+        echo "failed with status $status: $*" >&2
+        exit "$status"
+    fi
+    return "$status"
+}
+
+FILES=$(git ls-files)
 STATUS=0
-for FILE in $FILES; do
-    if grep -n -E ' +$' "$FILE" | sed "s|^|$FILE:|" | grep .; then
+while IFS= read -r FILE; do
+    if [[ ! "$FILE" =~ $SOURCES ]] || [[ "$FILE" =~ $GENERATED ]]; then
+        continue
+    fi
+    if found grep -H -n -E ' +$' "$FILE"; then
         echo "trailing spaces in $FILE" >&2
         STATUS=1
     fi
-    if [ "${FILE##*/}" != "Makefile" ] && grep -n -P '\t' "$FILE" | sed "s|^|$FILE:|" | grep .; then
+    if [ "${FILE##*/}" != "Makefile" ] && found grep -H -n -P '\t' "$FILE"; then
         echo "tabs in $FILE" >&2
         STATUS=1
     fi
-    if [ -s "$FILE" ] && [ -n "$(tail -c 1 "$FILE")" ]; then
-        echo "no final newline in $FILE" >&2
-        STATUS=1
+    if [ -s "$FILE" ]; then
+        LAST_CHARACTER=$(tail -c 1 "$FILE")
+        if [ -n "$LAST_CHARACTER" ]; then
+            echo "no final newline in $FILE" >&2
+            STATUS=1
+        fi
     fi
-    LONG_LINES='length($0) > 120 { print file ":" NR ": " length($0) " characters"; found = 1 } END { exit !found }'
-    if awk -v file="$FILE" "$LONG_LINES" "$FILE"; then
+    if [[ ! "$FILE" =~ $SCHEMAS ]] && found awk "$LONG_LINES" "$FILE"; then
         echo "lines longer than 120 characters in $FILE" >&2
         STATUS=1
     fi
-done
+done <<< "$FILES"
 exit $STATUS

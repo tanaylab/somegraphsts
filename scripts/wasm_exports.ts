@@ -3,8 +3,8 @@
 // Usage: node scripts/wasm_exports.ts <module.wasm>
 import { readFileSync } from "node:fs";
 
-const [wasmPath] = process.argv.slice(2);
-if (wasmPath === undefined) {
+const [wasmPath, ...extra] = process.argv.slice(2);
+if (wasmPath === undefined || extra.length > 0) {
     throw new Error("usage: node scripts/wasm_exports.ts <module.wasm>");
 }
 

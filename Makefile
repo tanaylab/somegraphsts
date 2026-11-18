@@ -1,6 +1,10 @@
 # The development gate of SomeGraphs.js: the TypeScript and C equivalents of the Julia (JuliaPackageTools) and Python
 # gates. `make -j ci` checks everything; `make reformat` reformats the sources; `make pc` also checks all is staged.
 
+# Every recipe fails on the first failing command, including inside pipelines, and on unset variables.
+SHELL := bash
+.SHELLFLAGS := -e -u -o pipefail -c
+
 CONDA_ENV ?= $(HOME)/anaconda3/envs/somegraphs-js
 export PATH := $(CONDA_ENV)/bin:$(PATH)
 # Requests to the local test server must never go through a proxy which the environment may name for other addresses.
@@ -19,7 +23,7 @@ C_ALL = $(C_SOURCES) $(C_HEADERS) $(C_TESTS) $(C_TEST_HEADERS)
 C_WARNINGS = -Wall -Wextra -Werror -Wdocumentation
 C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS)
 TS_SOURCES = $(wildcard ts/src/*.ts) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
-SCRIPTS = $(wildcard scripts/*) $(wildcard scripts/*/*)
+SCRIPTS = $(shell find scripts -type f)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
 GENERATED_TS = ts/src/generated/somegraphs_wasm.ts
 WASM = dist/wasm/somegraphs.wasm
@@ -93,7 +97,7 @@ build: $(DIST)
 $(WASM): $(C_SOURCES) $(C_HEADERS)
 	clang --target=wasm32 -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--strip-all $(C_WARNINGS) -o $@ $(C_SOURCES)
 
-$(GENERATED_TS): $(WASM) scripts/embed_wasm.ts
+$(GENERATED_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
 	@mkdir -p $(dir $@)
 	$(NODE) scripts/embed_wasm.ts $< $@
 
@@ -129,7 +133,7 @@ build/.did.determinism: build/native/test_sum $(GENERATED_TS) ts/test/determinis
 	diff build/determinism.native.txt build/determinism.wasm.txt
 	@touch $@
 
-build/.did.test-ts: $(TS_SOURCES) $(GENERATED_TS) | build
+build/.did.test-ts: $(TS_SOURCES) $(SCRIPTS) $(GENERATED_TS) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --src=src --all=false \
 	    node --test 'test/*.test.ts'
 	@touch $@
@@ -193,12 +197,17 @@ build/.did.pack: $(BUNDLE) dist/js/package.json | build
 
 # Nothing must be left marked as temporary, and everything must be staged for the commit.
 
+# Like grep, git grep exits with 1 when it finds nothing, and with more on an error.
 $(TODO_X):
-	@if git grep -i -n "$(TODO_X)" -- ':!docs'; then exit 1; fi
+	@status=0; git grep -i -n "$(TODO_X)" -- ':!docs' || status=$$?; \
+	if [ $$status -eq 0 ]; then echo "temporary code is left" >&2; exit 1; fi; \
+	if [ $$status -ne 1 ]; then exit $$status; fi
 
 staged:
 	@git add -A docs dist
-	@if git status --porcelain | grep -E '^(.[^ ]|\?\?)'; then echo "not everything is staged" >&2; exit 1; fi
+	@changes=$$(git status --porcelain); status=0; grep -E '^(.[^ ]|\?\?)' <<< "$$changes" || status=$$?; \
+	if [ $$status -eq 0 ]; then echo "not everything is staged" >&2; exit 1; fi; \
+	if [ $$status -ne 1 ]; then exit $$status; fi
 
 build:
 	@mkdir -p build

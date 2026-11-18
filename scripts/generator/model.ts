@@ -1,4 +1,4 @@
-// The intermediate model of the schema. The loader (load_schema.ts) builds it, and every language emitter works from it.
+// The intermediate model of the schema. The loader (load_schema.ts) builds it. Every language emitter works from it.
 
 /** A JSON value, as written in the schema. Defaults are kept in this form. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -88,6 +88,8 @@ export interface GraphKind {
 export interface Model {
     /** Every definition, in schema order. The `Index` definition isn't included (see {@link FieldType}). */
     readonly definitions: ReadonlyMap<string, Definition>;
+    /** The documentation of the `Index` definition, if the schema has one. */
+    readonly indexDoc: Doc | null;
     /** The graph kinds, in schema order. */
     readonly graphs: readonly GraphKind[];
 }
