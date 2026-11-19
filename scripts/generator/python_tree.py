@@ -5,14 +5,20 @@ class Tree:
 
     __slots__ = ("linkage_matrix", "order", "linkage")
 
-    #: The SciPy linkage matrix: a row per merge, with its two nodes, its height, and its number of leaves.
     linkage_matrix: npt.NDArray[np.float64]
+    """
+    The SciPy linkage matrix: a row per merge, with its two nodes, its height, and its number of leaves.
+    """
 
-    #: The leaves, in the order of the dendrogram.
     order: list[int]
+    """
+    The leaves, in the order of the dendrogram.
+    """
 
-    #: The name of the linkage method.
     linkage: str
+    """
+    The name of the linkage method.
+    """
 
     def __init__(self, *, linkage_matrix: npt.ArrayLike, order: Sequence[int], linkage: str) -> None:
         matrix = np.asarray(linkage_matrix, dtype=np.float64)

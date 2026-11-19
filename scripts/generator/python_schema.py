@@ -19,16 +19,16 @@ class SchemaStruct:
 
     __slots__: tuple[str, ...] = ()
 
-    #: The names of the fields, in schema order.
+    # The names of the fields, in schema order.
     _FIELD_NAMES: ClassVar[tuple[str, ...]] = ()
 
-    #: The check of each plain field (that isn't a property), by its name.
+    # The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
-    #: The tag of a union member on the wire (its name), or ``None`` for a struct which isn't a union member.
+    # The tag of a union member on the wire (its name), or `None` for a struct which isn't a union member.
     _KIND: ClassVar[str | None] = None
 
-    #: The name of each field, with how to write it to the wire and read it back, in schema order.
+    # The name of each field, with how to write it to the wire and read it back, in schema order.
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
     def __init__(self) -> None:

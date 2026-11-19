@@ -74,16 +74,16 @@ class SchemaStruct:
 
     __slots__: tuple[str, ...] = ()
 
-    #: The names of the fields, in schema order.
+    # The names of the fields, in schema order.
     _FIELD_NAMES: ClassVar[tuple[str, ...]] = ()
 
-    #: The check of each plain field (that isn't a property), by its name.
+    # The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
-    #: The tag of a union member on the wire (its name), or ``None`` for a struct which isn't a union member.
+    # The tag of a union member on the wire (its name), or `None` for a struct which isn't a union member.
     _KIND: ClassVar[str | None] = None
 
-    #: The name of each field, with how to write it to the wire and read it back, in schema order.
+    # The name of each field, with how to write it to the wire and read it back, in schema order.
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
     def __init__(self) -> None:
@@ -500,14 +500,20 @@ class Tree:
 
     __slots__ = ("linkage_matrix", "order", "linkage")
 
-    #: The SciPy linkage matrix: a row per merge, with its two nodes, its height, and its number of leaves.
     linkage_matrix: npt.NDArray[np.float64]
+    """
+    The SciPy linkage matrix: a row per merge, with its two nodes, its height, and its number of leaves.
+    """
 
-    #: The leaves, in the order of the dendrogram.
     order: list[int]
+    """
+    The leaves, in the order of the dendrogram.
+    """
 
-    #: The name of the linkage method.
     linkage: str
+    """
+    The name of the linkage method.
+    """
 
     def __init__(self, *, linkage_matrix: npt.ArrayLike, order: Sequence[int], linkage: str) -> None:
         matrix = np.asarray(linkage_matrix, dtype=np.float64)
@@ -716,11 +722,13 @@ class Circle(Shape):
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("radius", _write_float, _read_float),)
 
-    #: The radius.
     radius: float
+    """
+    The radius.
+    """
 
     def __init__(self, *, radius: float = 1) -> None:
-        self.radius = radius
+        setattr(self, "radius", radius)
 
 
 class Square(Polygon):
@@ -744,15 +752,19 @@ class Square(Polygon):
         ("angle", _write_float, _read_float),
     )
 
-    #: The side.
     side: float
+    """
+    The side.
+    """
 
-    #: The rotation angle.
     angle: float
+    """
+    The rotation angle.
+    """
 
     def __init__(self, *, side: float = 1, angle: float = 0) -> None:
-        self.side = side
-        self.angle = angle
+        setattr(self, "side", side)
+        setattr(self, "angle", angle)
 
 
 class Triangle(Polygon):
@@ -810,11 +822,13 @@ class NamedPalette(Palette):
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("name", _write_str, _read_str),)
 
-    #: The name of the palette.
     name: str
+    """
+    The name of the palette.
+    """
 
     def __init__(self, *, name: str) -> None:
-        self.name = name
+        setattr(self, "name", name)
 
 
 class CategoricalPalette(Palette):
@@ -838,15 +852,19 @@ class CategoricalPalette(Palette):
         ("colors", _write_sequence(_write_str), _read_sequence(_read_str)),
     )
 
-    #: The categories, in legend order.
     keys: Sequence[str]
+    """
+    The categories, in legend order.
+    """
 
-    #: The color of each category.
     colors: Sequence[str]
+    """
+    The color of each category.
+    """
 
     def __init__(self, *, keys: Sequence[str] = (), colors: Sequence[str] = ()) -> None:
-        self.keys = keys
-        self.colors = colors
+        setattr(self, "keys", keys)
+        setattr(self, "colors", colors)
 
 
 class Size(SchemaStruct):
@@ -868,15 +886,19 @@ class Size(SchemaStruct):
         ("height", _write_int, _read_int),
     )
 
-    #: The width.
     width: int
+    """
+    The width.
+    """
 
-    #: The height.
     height: int
+    """
+    The height.
+    """
 
     def __init__(self, *, width: int, height: int) -> None:
-        self.width = width
-        self.height = height
+        setattr(self, "width", width)
+        setattr(self, "height", height)
 
 
 class Box(SchemaStruct):
@@ -912,15 +934,19 @@ class Box(SchemaStruct):
         ("x1", _write_float, _read_float),
     )
 
-    #: The low x.
     x0: float
+    """
+    The low x.
+    """
 
-    #: The high x.
     x1: float
+    """
+    The high x.
+    """
 
     def __init__(self, *, x0: float = 0, x1: float = 1) -> None:
-        self.x0 = x0
-        self.x1 = x1
+        setattr(self, "x0", x0)
+        setattr(self, "x1", x1)
 
 
 class PointsGraphData(AbstractGraphData):
@@ -953,20 +979,30 @@ class PointsGraphData(AbstractGraphData):
         ("tree", _write_maybe(_write_tree), _read_maybe(_read_tree)),
     )
 
-    #: The name of each point, if any.
     names: Sequence[str] | None
+    """
+    The name of each point, if any.
+    """
 
-    #: The label of each point (or null for none).
     labels: Sequence[str | None]
+    """
+    The label of each point (or null for none).
+    """
 
-    #: The order of the points.
     order: Sequence[int]
+    """
+    The order of the points.
+    """
 
-    #: Some matrix.
     matrix: Sequence[Sequence[float]]
+    """
+    Some matrix.
+    """
 
-    #: The :py:obj:`Tree` of the points, if any.
     tree: Tree | None
+    """
+    The :py:obj:`Tree` of the points, if any.
+    """
 
     def __init__(
         self,
@@ -980,14 +1016,14 @@ class PointsGraphData(AbstractGraphData):
         selection: Box | tuple[Any, ...] | None = None,
         tree: Tree | None = None,
     ) -> None:
-        self.xs = xs
-        self.sizes = sizes
-        self.names = names
-        self.labels = labels
-        self.order = order
-        self.matrix = matrix
-        self.selection = selection
-        self.tree = tree
+        setattr(self, "xs", xs)
+        setattr(self, "sizes", sizes)
+        setattr(self, "names", names)
+        setattr(self, "labels", labels)
+        setattr(self, "order", order)
+        setattr(self, "matrix", matrix)
+        setattr(self, "selection", selection)
+        setattr(self, "tree", tree)
 
     @property
     def xs(self) -> npt.NDArray[np.float64]:
@@ -998,6 +1034,9 @@ class PointsGraphData(AbstractGraphData):
 
     @xs.setter
     def xs(self, value: npt.ArrayLike) -> None:
+        """
+        The x of each point.
+        """
         self._xs = _to_floats(value, "PointsGraphData.xs")
 
     @property
@@ -1009,6 +1048,9 @@ class PointsGraphData(AbstractGraphData):
 
     @sizes.setter
     def sizes(self, value: npt.ArrayLike | None) -> None:
+        """
+        The size of each point, if any.
+        """
         self._sizes = None if value is None else _to_floats(value, "PointsGraphData.sizes")
 
     @property
@@ -1020,6 +1062,9 @@ class PointsGraphData(AbstractGraphData):
 
     @selection.setter
     def selection(self, value: Box | tuple[Any, ...] | None) -> None:
+        """
+        The selected :py:obj:`Box`, if any.
+        """
         self._selection = None if value is None else _to_struct(value, "PointsGraphData.selection", Box)
 
 
@@ -1052,17 +1097,25 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         ("title", _write_str, _read_str),
     )
 
-    #: The mode.
     mode: Mode
+    """
+    The mode.
+    """
 
-    #: The width in pixels, if fixed.
     width: int | None
+    """
+    The width in pixels, if fixed.
+    """
 
-    #: Whether to show the points.
     is_shown: bool
+    """
+    Whether to show the points.
+    """
 
-    #: The title.
     title: str
+    """
+    The title.
+    """
 
     def __init__(
         self,
@@ -1076,14 +1129,14 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         is_shown: bool = True,
         title: str = 'Points of "$x"',
     ) -> None:
-        self.mode = mode
-        self.shape = Square() if isinstance(shape, EllipsisType) else shape
-        self.palette = AutomaticColors() if isinstance(palette, EllipsisType) else palette
-        self.box = Box(x1=5) if isinstance(box, EllipsisType) else box
-        self.size = Size(width=400, height=300) if isinstance(size, EllipsisType) else size
-        self.width = width
-        self.is_shown = is_shown
-        self.title = title
+        setattr(self, "mode", mode)
+        setattr(self, "shape", Square() if isinstance(shape, EllipsisType) else shape)
+        setattr(self, "palette", AutomaticColors() if isinstance(palette, EllipsisType) else palette)
+        setattr(self, "box", Box(x1=5) if isinstance(box, EllipsisType) else box)
+        setattr(self, "size", Size(width=400, height=300) if isinstance(size, EllipsisType) else size)
+        setattr(self, "width", width)
+        setattr(self, "is_shown", is_shown)
+        setattr(self, "title", title)
 
     @property
     def shape(self) -> Shape:
@@ -1094,6 +1147,9 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
     @shape.setter
     def shape(self, value: Shape | float) -> None:
+        """
+        The shape.
+        """
         self._shape = _to_union(value, "PointsGraphConfiguration.shape", Shape, ((_is_float, Circle, "radius"),), None)
 
     @property
@@ -1105,6 +1161,9 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
     @palette.setter
     def palette(self, value: Palette | str | dict[Any, Any] | Sequence[tuple[Any, Any]]) -> None:
+        """
+        The palette.
+        """
         self._palette = _to_union(
             value,
             "PointsGraphConfiguration.palette",
@@ -1122,6 +1181,9 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
     @box.setter
     def box(self, value: Box | tuple[Any, ...]) -> None:
+        """
+        The box.
+        """
         self._box = _to_struct(value, "PointsGraphConfiguration.box", Box)
 
     @property
@@ -1133,6 +1195,9 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
     @size.setter
     def size(self, value: Size | tuple[Any, ...]) -> None:
+        """
+        The size of the graph.
+        """
         self._size = _to_struct(value, "PointsGraphConfiguration.size", Size)
 
 
@@ -1160,8 +1225,12 @@ class PointsGraph(Graph):
         data: PointsGraphData | tuple[Any, ...] | EllipsisType = ...,
         configuration: PointsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        self.data = PointsGraphData() if isinstance(data, EllipsisType) else data
-        self.configuration = PointsGraphConfiguration() if isinstance(configuration, EllipsisType) else configuration
+        setattr(self, "data", PointsGraphData() if isinstance(data, EllipsisType) else data)
+        setattr(
+            self,
+            "configuration",
+            PointsGraphConfiguration() if isinstance(configuration, EllipsisType) else configuration,
+        )
 
     @property
     def data(self) -> PointsGraphData:
@@ -1172,6 +1241,9 @@ class PointsGraph(Graph):
 
     @data.setter
     def data(self, value: PointsGraphData | tuple[Any, ...]) -> None:
+        """
+        The data.
+        """
         self._data = _to_struct(value, "PointsGraph.data", PointsGraphData)
 
     @property
@@ -1183,6 +1255,9 @@ class PointsGraph(Graph):
 
     @configuration.setter
     def configuration(self, value: PointsGraphConfiguration | tuple[Any, ...]) -> None:
+        """
+        The configuration.
+        """
         self._configuration = _to_struct(value, "PointsGraph.configuration", PointsGraphConfiguration)
 
 
@@ -1211,17 +1286,25 @@ class Placement(SchemaStruct):
         ("status", _write_enum(Status), _read_enum(Status)),
     )
 
-    #: The order of the points.
     order: Sequence[int]
+    """
+    The order of the points.
+    """
 
-    #: The tree of the points, if any.
     tree: Tree | None
+    """
+    The tree of the points, if any.
+    """
 
-    #: The mode used.
     mode: Mode
+    """
+    The mode used.
+    """
 
-    #: How the drawing went.
     status: Status
+    """
+    How the drawing went.
+    """
 
     def __init__(
         self,
@@ -1233,12 +1316,12 @@ class Placement(SchemaStruct):
         scales: npt.ArrayLike,
         status: Status,
     ) -> None:
-        self.order = order
-        self.tree = tree
-        self.bounds = bounds
-        self.mode = mode
-        self.scales = scales
-        self.status = status
+        setattr(self, "order", order)
+        setattr(self, "tree", tree)
+        setattr(self, "bounds", bounds)
+        setattr(self, "mode", mode)
+        setattr(self, "scales", scales)
+        setattr(self, "status", status)
 
     @property
     def bounds(self) -> Box:
@@ -1249,6 +1332,9 @@ class Placement(SchemaStruct):
 
     @bounds.setter
     def bounds(self, value: Box | tuple[Any, ...]) -> None:
+        """
+        The bounds of the points.
+        """
         self._bounds = _to_struct(value, "Placement.bounds", Box)
 
     @property
@@ -1260,6 +1346,9 @@ class Placement(SchemaStruct):
 
     @scales.setter
     def scales(self, value: npt.ArrayLike) -> None:
+        """
+        The scale of each point.
+        """
         self._scales = _to_floats(value, "Placement.scales")
 
 
@@ -1281,7 +1370,7 @@ class Drawn(Outcome):
     )
 
     def __init__(self, *, placement: Placement | tuple[Any, ...]) -> None:
-        self.placement = placement
+        setattr(self, "placement", placement)
 
     @property
     def placement(self) -> Placement:
@@ -1292,6 +1381,9 @@ class Drawn(Outcome):
 
     @placement.setter
     def placement(self, value: Placement | tuple[Any, ...]) -> None:
+        """
+        Where the points were put.
+        """
         self._placement = _to_struct(value, "Drawn.placement", Placement)
 
 
@@ -1312,11 +1404,13 @@ class Failed(Outcome):
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("message", _write_str, _read_str),)
 
-    #: Why it failed.
     message: str
+    """
+    Why it failed.
+    """
 
     def __init__(self, *, message: str) -> None:
-        self.message = message
+        setattr(self, "message", message)
 
 
 _UNION_MEMBERS[Shape] = {"Circle": Circle, "Square": Square, "Triangle": Triangle}

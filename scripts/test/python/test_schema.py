@@ -15,6 +15,7 @@ from typing import Any
 from typing import TypeVar
 from typing import cast
 
+import jedi  # type: ignore[import-untyped]
 import numpy as np
 import pytest
 import somegraphs_schema as schema
@@ -179,6 +180,28 @@ def test_slots() -> None:
     configuration = schema.PointsGraphConfiguration()
     with pytest.raises(AttributeError):
         configuration.titel = "T"
+
+
+# The public completions jedi (as IPython and Jupyter use it) offers at the end of some code, with their docs.
+def _completions(code: str) -> dict[str, str]:
+    lines = code.split("\n")
+    script = jedi.Script(code, project=jedi.Project(Path(schema.__file__).parent))
+    return {
+        completion.name_with_symbols: completion.docstring()
+        for completion in script.complete(len(lines), len(lines[-1]))
+        if not completion.name.startswith("_")
+    }
+
+
+def test_completion() -> None:
+    prefix = "import somegraphs_schema as schema\ngraph = schema.PointsGraph()\n"
+    configuration = _completions(prefix + "graph.configuration.")
+    assert sorted(configuration) == sorted(schema.PointsGraphConfiguration._FIELD_NAMES)
+    assert configuration["title"] == "The title."
+    assert configuration["palette"] == "The palette."
+    assert sorted(_completions(prefix + "graph.data.selection.")) == ["x0", "x1"]
+    assert not _completions(prefix + "graph.configuration.palette.")
+    assert list(_completions(prefix + "schema.PointsGraphConfiguration(pa")) == ["palette="]
 
 
 def test_equality() -> None:

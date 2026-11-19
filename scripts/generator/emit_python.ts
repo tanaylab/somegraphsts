@@ -326,13 +326,6 @@ function docstring(lines: readonly string[], indent: string): string {
     return `${indent}"""\n${body}\n${indent}"""`;
 }
 
-// The `#:` comment lines documenting an attribute.
-function attribute_comment(doc: Doc): string[] {
-    return wrapped_lines(python_doc_text(doc), LINE_WIDTH - INDENT.length - 3).map((line) =>
-        line.length === 0 ? `${INDENT}#:` : `${INDENT}#: ${line}`,
-    );
-}
-
 // The `Tree` class and its wire helpers, with the schema's documentation of the tree.
 function tree_code(tree: TreeDefinition): string {
     if (!TREE_CODE.includes(TREE_DOC_MARKER)) {
@@ -418,7 +411,12 @@ function struct_class(definition: StructDefinition, base: string, model: Model):
         `${INDENT})`,
     ];
     for (const field of plain) {
-        lines.push("", ...attribute_comment(field.doc), `${INDENT}${field.name}: ${stored_type(field.type)}`);
+        // An attribute docstring (after the annotation) reaches jedi and Sphinx. A `#:` comment reaches only Sphinx.
+        lines.push(
+            "",
+            `${INDENT}${field.name}: ${stored_type(field.type)}`,
+            docstring([python_doc_text(field.doc)], INDENT),
+        );
     }
     const parameters = fields.map((field) => parameter(field, model));
     const assignments = fields.map((field) => assignment(field, model));
@@ -438,6 +436,8 @@ function struct_class(definition: StructDefinition, base: string, model: Model):
             "",
             `${INDENT}@${field.name}.setter`,
             `${INDENT}def ${field.name}(self, value: ${input_type(field.type, model)}) -> None:`,
+            // jedi (IPython's completion) takes the doc of a property from its setter, and `help` from its getter.
+            docstring([python_doc_text(field.doc)], `${INDENT}${INDENT}`),
             `${INDENT}${INDENT}self._${field.name} = ${convert_expression(field.type, "value", path, model)}`,
         );
     }
@@ -456,14 +456,16 @@ function parameter(field: Field, model: Model): string {
     return `${field.name}: ${type} = ${python_value(field.type, field.default, model)}`;
 }
 
-// The `__init__` assignment of a field.
+// The `__init__` assignment of a field, through `setattr`. Otherwise jedi (IPython's completion) would take the field
+// from the assignment, rather than from the class: a property's type would include the shorthands of its parameter,
+// and a plain field would lose its docstring.
 function assignment(field: Field, model: Model): string {
+    let value = field.name;
     if ("default" in field && needs_ellipsis_default(field)) {
-        const value = python_value(field.type, field.default, model);
-        const choice = `${value} if isinstance(${field.name}, EllipsisType) else ${field.name}`;
-        return `${INDENT}${INDENT}self.${field.name} = ${choice}`;
+        const default_value = python_value(field.type, field.default, model);
+        value = `${default_value} if isinstance(${field.name}, EllipsisType) else ${field.name}`;
     }
-    return `${INDENT}${INDENT}self.${field.name} = ${field.name}`;
+    return `${INDENT}${INDENT}setattr(self, "${field.name}", ${value})`;
 }
 
 // The Python type a field holds (and returns).

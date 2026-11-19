@@ -55,16 +55,16 @@ class SchemaStruct:
 
     __slots__: tuple[str, ...] = ()
 
-    #: The names of the fields, in schema order.
+    # The names of the fields, in schema order.
     _FIELD_NAMES: ClassVar[tuple[str, ...]] = ()
 
-    #: The check of each plain field (that isn't a property), by its name.
+    # The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
-    #: The tag of a union member on the wire (its name), or ``None`` for a struct which isn't a union member.
+    # The tag of a union member on the wire (its name), or `None` for a struct which isn't a union member.
     _KIND: ClassVar[str | None] = None
 
-    #: The name of each field, with how to write it to the wire and read it back, in schema order.
+    # The name of each field, with how to write it to the wire and read it back, in schema order.
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
     def __init__(self) -> None:
@@ -484,14 +484,20 @@ class Tree:
 
     __slots__ = ("linkage_matrix", "order", "linkage")
 
-    #: The SciPy linkage matrix: a row per merge, with its two nodes, its height, and its number of leaves.
     linkage_matrix: npt.NDArray[np.float64]
+    """
+    The SciPy linkage matrix: a row per merge, with its two nodes, its height, and its number of leaves.
+    """
 
-    #: The leaves, in the order of the dendrogram.
     order: list[int]
+    """
+    The leaves, in the order of the dendrogram.
+    """
 
-    #: The name of the linkage method.
     linkage: str
+    """
+    The name of the linkage method.
+    """
 
     def __init__(self, *, linkage_matrix: npt.ArrayLike, order: Sequence[int], linkage: str) -> None:
         matrix = np.asarray(linkage_matrix, dtype=np.float64)
@@ -628,15 +634,19 @@ class PixelSize(SchemaStruct):
         ("height", _write_int, _read_int),
     )
 
-    #: The width.
     width: int
+    """
+    The width.
+    """
 
-    #: The height.
     height: int
+    """
+    The height.
+    """
 
     def __init__(self, *, width: int, height: int) -> None:
-        self.width = width
-        self.height = height
+        setattr(self, "width", width)
+        setattr(self, "height", height)
 
 
 class PixelRectangle(SchemaStruct):
@@ -662,23 +672,31 @@ class PixelRectangle(SchemaStruct):
         ("height", _write_int, _read_int),
     )
 
-    #: The left edge.
     left: int
+    """
+    The left edge.
+    """
 
-    #: The top edge.
     top: int
+    """
+    The top edge.
+    """
 
-    #: The width.
     width: int
+    """
+    The width.
+    """
 
-    #: The height.
     height: int
+    """
+    The height.
+    """
 
     def __init__(self, *, left: int, top: int, width: int, height: int) -> None:
-        self.left = left
-        self.top = top
-        self.width = width
-        self.height = height
+        setattr(self, "left", left)
+        setattr(self, "top", top)
+        setattr(self, "width", width)
+        setattr(self, "height", height)
 
 
 class GraphSizes(SchemaStruct):
@@ -711,11 +729,11 @@ class GraphSizes(SchemaStruct):
         net_data: PixelSize | tuple[Any, ...],
         minimal: PixelSize | tuple[Any, ...],
     ) -> None:
-        self.figure = figure
-        self.plot = plot
-        self.data = data
-        self.net_data = net_data
-        self.minimal = minimal
+        setattr(self, "figure", figure)
+        setattr(self, "plot", plot)
+        setattr(self, "data", data)
+        setattr(self, "net_data", net_data)
+        setattr(self, "minimal", minimal)
 
     @property
     def figure(self) -> PixelSize:
@@ -726,6 +744,9 @@ class GraphSizes(SchemaStruct):
 
     @figure.setter
     def figure(self, value: PixelSize | tuple[Any, ...]) -> None:
+        """
+        The size of the whole figure.
+        """
         self._figure = _to_struct(value, "GraphSizes.figure", PixelSize)
 
     @property
@@ -739,6 +760,11 @@ class GraphSizes(SchemaStruct):
 
     @plot.setter
     def plot(self, value: PixelRectangle | tuple[Any, ...]) -> None:
+        """
+        The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The
+        right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
+        and the bottom margin the rest of its height.
+        """
         self._plot = _to_struct(value, "GraphSizes.plot", PixelRectangle)
 
     @property
@@ -753,6 +779,12 @@ class GraphSizes(SchemaStruct):
 
     @data.setter
     def data(self, value: PixelRectangle | tuple[Any, ...]) -> None:
+        """
+        The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
+        includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
+        mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
+        `graph_to_html`).
+        """
         self._data = _to_struct(value, "GraphSizes.data", PixelRectangle)
 
     @property
@@ -764,6 +796,9 @@ class GraphSizes(SchemaStruct):
 
     @net_data.setter
     def net_data(self, value: PixelSize | tuple[Any, ...]) -> None:
+        """
+        The size of the net data area, which is the data area less these gaps.
+        """
         self._net_data = _to_struct(value, "GraphSizes.net_data", PixelSize)
 
     @property
@@ -776,6 +811,10 @@ class GraphSizes(SchemaStruct):
 
     @minimal.setter
     def minimal(self, value: PixelSize | tuple[Any, ...]) -> None:
+        """
+        The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
+        `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
+        """
         self._minimal = _to_struct(value, "GraphSizes.minimal", PixelSize)
 
 
@@ -800,16 +839,20 @@ class SidePlacement(SchemaStruct):
         ("hclust", _write_maybe(_write_tree), _read_maybe(_read_tree)),
     )
 
-    #: The order of the entries of the data, that is, the index of the original entry shown at each position. This is
-    #: always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
     order: Sequence[int]
+    """
+    The order of the entries of the data, that is, the index of the original entry shown at each position. This is
+    always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
+    """
 
-    #: The tree of the entries, or null if no tree was needed (see the `TreeSource`).
     hclust: Tree | None
+    """
+    The tree of the entries, or null if no tree was needed (see the `TreeSource`).
+    """
 
     def __init__(self, *, order: Sequence[int], hclust: Tree | None) -> None:
-        self.order = order
-        self.hclust = hclust
+        setattr(self, "order", order)
+        setattr(self, "hclust", hclust)
 
 
 class HeatmapGraphPlacement(SchemaStruct):
@@ -830,8 +873,8 @@ class HeatmapGraphPlacement(SchemaStruct):
     )
 
     def __init__(self, *, rows: SidePlacement | tuple[Any, ...], columns: SidePlacement | tuple[Any, ...]) -> None:
-        self.rows = rows
-        self.columns = columns
+        setattr(self, "rows", rows)
+        setattr(self, "columns", columns)
 
     @property
     def rows(self) -> SidePlacement:
@@ -842,6 +885,9 @@ class HeatmapGraphPlacement(SchemaStruct):
 
     @rows.setter
     def rows(self, value: SidePlacement | tuple[Any, ...]) -> None:
+        """
+        The placement of the rows.
+        """
         self._rows = _to_struct(value, "HeatmapGraphPlacement.rows", SidePlacement)
 
     @property
@@ -853,4 +899,7 @@ class HeatmapGraphPlacement(SchemaStruct):
 
     @columns.setter
     def columns(self, value: SidePlacement | tuple[Any, ...]) -> None:
+        """
+        The placement of the columns.
+        """
         self._columns = _to_struct(value, "HeatmapGraphPlacement.columns", SidePlacement)

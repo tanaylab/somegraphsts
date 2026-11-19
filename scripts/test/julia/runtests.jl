@@ -4,6 +4,7 @@ import Clustering
 using JSON
 using NamedArrays
 using OrderedCollections
+using REPL
 using Test
 
 include(joinpath(@__DIR__, "..", "golden", "julia", "SomeGraphsSchema.jl"))
@@ -116,6 +117,20 @@ end
         @test placement.status == partial
         @test_throws UndefKeywordError Placement(; order = [1])
         @test convert(Outcome, "oops") isa Failed
+    end
+
+    @testset "completion" begin
+        # The completions the REPL offers at the end of a line, of the globals of `Main`.
+        function completions(line::AbstractString)::Vector{String}
+            found, _, _ = REPL.REPLCompletions.completions(line, lastindex(line), Main)
+            return sort!([REPL.REPLCompletions.completion_text(completion) for completion in found])
+        end
+        global completed_graph = PointsGraph()
+        field_names = sort!([string(name) for name in fieldnames(PointsGraphConfiguration)])
+        @test completions("completed_graph.configuration.") == field_names
+        @test completions("completed_graph.configuration.box.") == ["x0", "x1"]
+        @test isempty(completions("completed_graph.configuration.palette."))
+        @test completions("PointsGraphConfiguration(; pa") == ["palette="]
     end
 
     @testset "wire" begin
