@@ -8,12 +8,81 @@ using REPL
 using SomeGraphsSchema
 using Test
 
-# The canonical wire cases, which every language reads and writes back unchanged.
+# The canonical wire cases of every language.
 const ROUND_TRIP_DIRECTORY = joinpath(realpath(@__DIR__), "..", "round_trip")
 
 # Parse JSON text into mutable dictionaries and vectors, as the tests modify them.
 function parsed(json)::Any
     return JSON.parse(JSON.json(json); dicttype = Dict{String, Any})
+end
+
+# A canonical case (or the list of the invalid cases), from its file.
+function read_case(path::AbstractString)::Any
+    return parsed(JSON.parse(read(path, String)))
+end
+
+# The valid cases, which every language reads and writes back unchanged.
+const VALID_CASES = [
+    path for path in sort(readdir(ROUND_TRIP_DIRECTORY; join = true)) if
+    endswith(path, ".json") && basename(path) != "invalid.json"
+]
+
+# The invalid cases, which every language fails to read with the same message, at the same path.
+const INVALID_CASES = read_case(joinpath(ROUND_TRIP_DIRECTORY, "invalid.json"))
+
+# The float32 buffers of a canonical case.
+function case_buffers(buffers::AbstractVector)::Vector{Vector{UInt8}}
+    return Vector{UInt8}[
+        collect(reinterpret(UInt8, htol.(Float32[Float32(value) for value in values]))) for values in buffers
+    ]
+end
+
+# A path of a canonical case (keys, and 0-based indices) as Julia writes it, starting with `value`.
+function julia_path(path::AbstractVector)::String
+    text = "value"
+    for part in path
+        if part isa AbstractString
+            text = "$(text).$(part)"
+        elseif endswith(text, "]")
+            text = "$(chop(text)), $(part + 1)]"
+        else
+            text = "$(text)[$(part + 1)]"
+        end
+    end
+    return text
+end
+
+# The name of the type, the value and the buffers of an invalid case: its base case's value with its patches, or its
+# own value, and its own buffers (as float32 values or as bytes), or its base case's.
+function invalid_case(case::AbstractDict)::Tuple{String, Any, Vector{Vector{UInt8}}}
+    if haskey(case, "base")
+        base = read_case(joinpath(ROUND_TRIP_DIRECTORY, case["base"]))
+        type_name = base["type"]
+        value = base["value"]
+        buffers = case_buffers(base["buffers"])
+    else
+        type_name = case["type"]
+        value = case["value"]
+        buffers = Vector{UInt8}[]
+    end
+    for patch in get(case, "patches", [])
+        path = haskey(patch, "set") ? patch["set"] : patch["remove"]
+        container = value
+        for key in path[1:(end - 1)]
+            container = container[key]
+        end
+        if haskey(patch, "set")
+            container[path[end]] = patch["to"]
+        else
+            delete!(container, path[end])
+        end
+    end
+    if haskey(case, "byte_buffers")
+        buffers = Vector{UInt8}[UInt8[byte for byte in bytes] for bytes in case["byte_buffers"]]
+    elseif haskey(case, "buffers")
+        buffers = case_buffers(case["buffers"])
+    end
+    return (type_name, value, buffers)
 end
 
 # Send a value through the wire (as JSON text) and back.
@@ -142,48 +211,6 @@ end
     end
 
     @testset "wire" begin
-        @testset "graph" begin
-            graph = PointsGraph(;
-                data = PointsGraphData(;
-                    xs = [1.5, 2.5],
-                    names = ["a", "b"],
-                    labels = ["x", nothing],
-                    order = [2, 1],
-                    matrix = [[1.0, 2.0], [3.0, 4.0]],
-                    selection = Box(; x0 = 1, x1 = 2),
-                ),
-                configuration = PointsGraphConfiguration(;
-                    mode = slow,
-                    shape = Circle(; radius = 2),
-                    palette = ["A" => "red"],
-                    width = 600,
-                ),
-            )
-            json, buffers = to_wire(graph)
-            @test json["kind"] == "PointsGraph"
-            @test json["data"]["kind"] == "PointsGraphData"
-            @test json["data"]["order"] == [1, 0]
-            @test json["data"]["xs"] == Dict("\$buffer" => 0, "dtype" => "float32", "length" => 2)
-            @test reinterpret(Float32, buffers[1]) == Float32[1.5, 2.5]
-            @test json["data"]["sizes"] === nothing
-            @test json["configuration"]["shape"] == Dict("kind" => "Circle", "radius" => 2.0)
-            @test json["configuration"]["mode"] == "slow"
-            back = round_trip(PointsGraph, graph)
-            @test back isa PointsGraph
-            @test back.data.xs == [1.5, 2.5]
-            @test back.data.sizes === nothing
-            @test back.data.order == [2, 1]
-            @test back.data.labels == ["x", nothing]
-            @test back.data.matrix == [[1.0, 2.0], [3.0, 4.0]]
-            @test back.data.selection.x1 == 2
-            @test back.configuration.mode == slow
-            @test back.configuration.shape isa Circle
-            @test back.configuration.shape.radius == 2
-            @test back.configuration.palette.keys == ["A"]
-            @test back.configuration.width == 600
-            @test round_trip(Graph, graph) isa PointsGraph
-        end
-
         @testset "tree" begin
             hclust = Clustering.hclust([0.0 1.0 4.0; 1.0 0.0 2.0; 4.0 2.0 0.0]; linkage = :average)
             data = PointsGraphData(; tree = hclust)
@@ -196,22 +223,6 @@ end
             @test back.heights == hclust.heights
             @test back.order == hclust.order
             @test back.linkage == hclust.linkage
-        end
-
-        @testset "outputs" begin
-            placement = Placement(;
-                order = [3, 1, 2],
-                tree = nothing,
-                bounds = Box(),
-                mode = fast,
-                scales = [0.5],
-                status = partial,
-            )
-            back = round_trip(Placement, placement)
-            @test back.order == [3, 1, 2]
-            @test back.status == partial
-            @test back.scales == [0.5]
-            @test round_trip(Outcome, Failed(; message = "oops")).message == "oops"
         end
 
         @testset "failures to write" begin
@@ -228,152 +239,47 @@ end
             )
         end
 
-        @testset "failures to read" begin
-            wire, buffers = to_wire(PointsGraph())
-            json = parsed(wire)
-            # Read a modified copy of the graph's JSON, with the graph's buffers.
-            function read_modified(modify::Function, read_buffers = buffers)::Any
-                modified = deepcopy(json)
-                modify(modified)
-                return from_wire(PointsGraph, modified, read_buffers; name = "graph")
-            end
-            @test_throws "graph.configuration.shape.kind: is not a kind of Shape: \"Hexagon\"" read_modified(
-                modified -> modified["configuration"]["shape"]["kind"] = "Hexagon",
-            )
-            @test_throws "graph.data.names: is missing" read_modified(modified -> delete!(modified["data"], "names"))
-            @test_throws "graph.data.sise: is not a field" read_modified(modified -> modified["data"]["sise"] = 1)
-            @test_throws "graph.configuration.title: expected a string" read_modified(
-                modified -> modified["configuration"]["title"] = 3,
-            )
-            @test_throws "graph.configuration.mode: is not a Mode: \"medium\"" read_modified(
-                modified -> modified["configuration"]["mode"] = "medium",
-            )
-            @test_throws "graph.kind: expected \"PointsGraph\"" read_modified(
-                modified -> modified["kind"] = "BarsGraph",
-            )
-            @test_throws "graph.data.order[2]: expected a (0-based) index" read_modified(
-                modified -> modified["data"]["order"] = [0, -1],
-            )
-            @test_throws "graph.data.matrix[1, 2]: expected a number" read_modified(
-                modified -> modified["data"]["matrix"] = [[1, "x"]],
-            )
-            @test_throws "graph.data.tree.order: expected a permutation of the leaves" read_modified(
-                modified ->
-                    modified["data"]["tree"] = Dict{String, Any}(
-                        "lefts" => [0, 3],
-                        "rights" => [1, 2],
-                        "heights" => [1.0, 2.0],
-                        "sizes" => [2, 3],
-                        "order" => [0, 0, 1],
-                        "linkage" => "ward",
-                    ),
-            )
-            @test_throws "graph.data.xs: refers to the buffer 0, but there are only 0" read_modified(
-                modified -> nothing,
-                Vector{UInt8}[],
-            )
-            @test_throws "graph.data.xs: the buffer 0 has 2 bytes, but 0 float32 elements need 0" read_modified(
-                modified -> nothing,
-                [UInt8[1, 2]],
-            )
-            @test_throws "graph: the buffer 1 isn't referenced" read_modified(
-                modified -> nothing,
-                [buffers..., UInt8[]],
-            )
-            @test_throws "value: expected an object" from_wire(Box, 5)
-            @test_throws "value: expected an object" from_wire(Outcome, 5)
-            @test_throws "graph.configuration.is_shown: expected a boolean" read_modified(
-                modified -> modified["configuration"]["is_shown"] = 1,
-            )
-            @test_throws "graph.configuration.width: expected an integer" read_modified(
-                modified -> modified["configuration"]["width"] = 1.5,
-            )
-            @test_throws "graph.data.names: expected an array" read_modified(modified -> modified["data"]["names"] = 5)
-            @test_throws "graph.data.xs.dtype: expected \"float32\"" read_modified(
-                modified -> modified["data"]["xs"]["dtype"] = "float64",
-            )
-            @test_throws "graph.configuration.palette.kind: is not a kind of Palette: \"Mauve\"" read_modified(
-                modified -> modified["configuration"]["palette"]["kind"] = "Mauve",
-            )
-            @test_throws "value.kind: is not a kind of Graph: \"BarsGraph\"" from_wire(
-                Graph,
-                Dict{String, Any}("kind" => "BarsGraph"),
-            )
-            @test_throws "value.kind: is not a kind of Outcome: \"Lost\"" from_wire(
-                Outcome,
-                Dict{String, Any}("kind" => "Lost"),
-            )
-            # A tree of one merge, with some of its parts replaced.
-            function tree_json(replacements::Pair...)::Dict{String, Any}
-                return Dict{String, Any}(
-                    "lefts" => [0],
-                    "rights" => [1],
-                    "heights" => [1.0],
-                    "sizes" => [2],
-                    "order" => [0, 1],
-                    "linkage" => "ward",
-                    replacements...,
-                )
-            end
-            @test_throws "graph.data.tree: expected as many lefts, rights, heights and sizes" read_modified(
-                modified -> modified["data"]["tree"] = tree_json("rights" => Int[]),
-            )
-            @test_throws "graph.data.tree: expected one more leaf in the order than merges" read_modified(
-                modified -> modified["data"]["tree"] = tree_json("order" => [0, 1, 2]),
-            )
-            @test_throws "graph.data.tree.sizes: expected the size of merge 1 to be the number of leaves under it" read_modified(
-                modified -> modified["data"]["tree"] = tree_json("sizes" => [3]),
-            )
-        end
-
         @testset "inline arrays" begin
             json, _ = to_wire(PointsGraphData())
             json = parsed(json)
             json["xs"] = [1, 2.5]
             @test from_wire(PointsGraphData, json).xs == [1.0, 2.5]
         end
-
-        @testset "unions" begin
-            configuration = PointsGraphConfiguration(; shape = Triangle(), palette = "Blues")
-            back = round_trip(PointsGraphConfiguration, configuration)
-            @test back.shape isa Triangle
-            @test back.palette isa NamedPalette
-            @test back.palette.name == "Blues"
-            json, _ = to_wire(Square(; side = 2))
-            @test from_wire(Polygon, parsed(json)).side == 2
-            json, _ = to_wire(Triangle())
-            @test from_wire(Polygon, parsed(json)) isa Triangle
-            @test_throws "value.kind: is not a kind of Polygon: \"Circle\"" from_wire(
-                Polygon,
-                Dict{String, Any}("kind" => "Circle"),
-            )
-            @test_throws "value.kind: is not a kind of AbstractGraphData: \"Box\"" from_wire(
-                AbstractGraphData,
-                Dict{String, Any}("kind" => "Box"),
-            )
-            @test_throws "value.kind: is not a kind of AbstractGraphConfiguration: \"Box\"" from_wire(
-                AbstractGraphConfiguration,
-                Dict{String, Any}("kind" => "Box"),
-            )
-            json, buffers = to_wire(PointsGraphData())
-            @test from_wire(AbstractGraphData, parsed(json), buffers) isa PointsGraphData
-            json, _ = to_wire(PointsGraphConfiguration())
-            @test from_wire(AbstractGraphConfiguration, parsed(json)) isa PointsGraphConfiguration
-        end
     end
 
     @testset "round trip" begin
-        for path in sort(readdir(ROUND_TRIP_DIRECTORY; join = true))
+        for path in VALID_CASES
             @testset "$(basename(path))" begin
-                case = parsed(JSON.parse(read(path, String)))
-                buffers = Vector{UInt8}[
-                    collect(reinterpret(UInt8, htol.(Float32[Float32(value) for value in values]))) for
-                    values in case["buffers"]
-                ]
-                value = from_wire(getfield(SomeGraphsSchema, Symbol(case["type"])), case["value"], buffers)
-                json, written_buffers = to_wire(value)
+                case = read_case(path)
+                type = getfield(SomeGraphsSchema, Symbol(case["type"]))
+                buffers = case_buffers(case["buffers"])
+                json, written_buffers = to_wire(from_wire(type, case["value"], buffers))
                 @test parsed(json) == case["value"]
                 @test written_buffers == buffers
+                if get(case, "is_default", false)
+                    json, written_buffers = to_wire(type())
+                    @test parsed(json) == case["value"]
+                    @test written_buffers == buffers
+                end
+            end
+        end
+    end
+
+    @testset "invalid" begin
+        for case in INVALID_CASES
+            @testset "$(case["name"])" begin
+                type_name, value, buffers = invalid_case(case)
+                type = getfield(SomeGraphsSchema, Symbol(type_name))
+                message =
+                    replace(case["error"]["message"], r"\{(\d+)\}" => text -> string(parse(Int, text[2:(end - 1)]) + 1))
+                exception = try
+                    from_wire(type, value, buffers)
+                    nothing
+                catch caught
+                    caught
+                end
+                @test exception isa ArgumentError
+                @test exception.msg == "$(julia_path(case["error"]["path"])): $(message)"
             end
         end
     end

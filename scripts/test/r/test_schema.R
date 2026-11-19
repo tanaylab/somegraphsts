@@ -199,38 +199,7 @@ parsed <- function(json) {
     jsonlite::fromJSON(json, simplifyVector = FALSE)
 }
 
-test_that("wire graph", {
-    graph <- PointsGraph(
-        data = PointsGraphData(
-            xs = c(1.5, 2.5),
-            names = c("a", "b"),
-            labels = c("x", NA),
-            order = c(2, 1),
-            matrix = list(c(1, 2), c(3, 4)),
-            selection = c(1, 2)
-        ),
-        configuration = PointsGraphConfiguration(mode = "slow", shape = 2, palette = c(A = "red"), width = 600)
-    )
-    wire <- to_wire(graph)
-    json <- parsed(wire$json)
-    expect_identical(json$kind, "PointsGraph")
-    expect_identical(json$data$kind, "PointsGraphData")
-    expect_identical(json$data$order, list(1L, 0L))
-    expect_identical(json$data$labels, list("x", NULL))
-    expect_identical(json$data$xs, list(`$buffer` = 0L, dtype = "float32", length = 2L))
-    expect_identical(readBin(wire$buffers[[1]], "double", n = 2, size = 4, endian = "little"), c(1.5, 2.5))
-    expect_true("sizes" %in% names(json$data))
-    expect_null(json$data$sizes)
-    expect_identical(json$configuration$shape, list(kind = "Circle", radius = 2L))
-    expect_identical(json$configuration$mode, "slow")
-    expect_identical(json$configuration$palette$keys, list("A"))
-    expect_identical(round_trip("PointsGraph", graph), graph)
-    expect_identical(round_trip("Graph", graph), graph)
-})
-
-test_that("wire numbers", {
-    expect_identical(round_trip("Box", Box(x0 = 0.1 + 0.2, x1 = 1e-300))$x0, 0.1 + 0.2)
-    expect_identical(round_trip("Box", Box(x0 = 0.1 + 0.2, x1 = 1e-300))$x1, 1e-300)
+test_that("wire inline arrays", {
     json <- parsed(to_wire(PointsGraphData())$json)
     json$xs <- list(1, 2.5)
     text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
@@ -254,19 +223,6 @@ test_that("wire tree", {
         class = "hclust"
     )
     expect_identical(round_trip("PointsGraphData", PointsGraphData(tree = leaf))$tree$order, 1L)
-})
-
-test_that("wire outputs", {
-    placement <- Placement(
-        order = c(3, 1, 2),
-        tree = NULL,
-        bounds = Box(),
-        mode = "fast",
-        scales = 0.5,
-        status = "partial"
-    )
-    expect_identical(round_trip("Placement", placement), placement)
-    expect_identical(round_trip("Outcome", Failed(message = "oops")), Failed(message = "oops"))
 })
 
 # A tree from its merges and order.
@@ -297,111 +253,8 @@ test_that("wire failures to write", {
     expect_failure_message(to_wire(5), "value: expected a struct of the schema, got numeric: 5")
 })
 
+# The failures to read which only R's API has.
 test_that("wire failures to read", {
-    wire <- to_wire(PointsGraph())
-    # Read a modified copy of the graph's JSON, with the graph's buffers.
-    read_modified <- function(modify, buffers = wire$buffers) {
-        json <- modify(parsed(wire$json))
-        text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
-        from_wire("PointsGraph", text, buffers, name = "graph")
-    }
-    expect_failure_message(
-        read_modified(function(json) {
-            json$configuration$shape$kind <- "Hexagon"
-            json
-        }),
-        "graph$configuration$shape$kind: is not a kind of Shape: \"Hexagon\""
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$data$names <- NULL
-            json
-        }),
-        "graph$data$names: is missing"
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$data$sise <- 1
-            json
-        }),
-        "graph$data$sise: is not a field"
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$configuration$title <- 3
-            json
-        }),
-        "graph$configuration$title: expected a string"
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$configuration$mode <- "medium"
-            json
-        }),
-        "graph$configuration$mode: is not a Mode: \"medium\""
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$kind <- "BarsGraph"
-            json
-        }),
-        "graph$kind: expected \"PointsGraph\""
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$data$order <- list(0, -1)
-            json
-        }),
-        "graph$data$order[2]: expected a (0-based) index"
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$data$order <- list(TRUE)
-            json
-        }),
-        "graph$data$order[1]: expected an integer"
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$data$matrix <- list(list(1, "x"))
-            json
-        }),
-        "graph$data$matrix[1, 2]: expected a number"
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$data$tree <- list(
-                lefts = list(0, 3),
-                rights = list(1, 2),
-                heights = list(1, 2),
-                sizes = list(2, 3),
-                order = list(0, 0, 1),
-                linkage = "ward"
-            )
-            json
-        }),
-        "graph$data$tree$order: expected a permutation of the leaves"
-    )
-    expect_failure_message(
-        read_modified(function(json) {
-            json$data$xs$dtype <- "float64"
-            json
-        }),
-        "graph$data$xs$dtype: expected \"float32\""
-    )
-    expect_failure_message(
-        read_modified(identity, list()),
-        "graph$data$xs: refers to the buffer 0, but there are only 0"
-    )
-    expect_failure_message(
-        read_modified(identity, list(as.raw(1:2))),
-        "graph$data$xs: the buffer 0 has 2 bytes, but 0 float32 elements need 0"
-    )
-    expect_failure_message(
-        read_modified(identity, c(wire$buffers, list(raw(0)))),
-        "graph: the buffer 1 isn't referenced"
-    )
-    expect_failure_message(from_wire("Box", "5"), "value: expected an object")
     expect_failure_message(
         from_wire("Nope", "{}"),
         "from_wire: expected the name of a type of the schema, got character: Nope"
@@ -410,31 +263,108 @@ test_that("wire failures to read", {
         from_wire("Box", "{}", list(1)),
         "from_wire: expected a list of raw vectors, got list of length 1"
     )
+    expect_failure_message(from_wire("Box", 5), "from_wire: expected JSON text, got numeric: 5")
 })
 
-# The canonical wire cases, which every language reads and writes back unchanged.
+# The canonical wire cases of every language.
+round_trip_directory <- file.path("..", "round_trip")
+
+# A canonical case (or the list of the invalid cases), from its file.
+read_case <- function(name) {
+    parsed(paste(readLines(file.path(round_trip_directory, name), warn = FALSE), collapse = "\n"))
+}
+
+# The float32 buffers of a canonical case.
+case_buffers <- function(buffers) {
+    lapply(buffers, function(values) writeBin(as.double(unlist(values)), raw(), size = 4, endian = "little"))
+}
+
+# JSON text of a parsed canonical value.
+case_json <- function(value) {
+    as.character(jsonlite::toJSON(value, auto_unbox = TRUE, null = "null", digits = I(17)))
+}
+
+# The valid cases, which every language reads and writes back unchanged.
 test_that("round trip", {
-    for (path in sort(list.files(file.path("..", "round_trip"), pattern = "\\.json$", full.names = TRUE))) {
-        case <- parsed(paste(readLines(path, warn = FALSE), collapse = "\n"))
-        buffers <- lapply(case$buffers, function(values) {
-            writeBin(as.double(unlist(values)), raw(), size = 4, endian = "little")
-        })
-        json <- as.character(jsonlite::toJSON(case$value, auto_unbox = TRUE, null = "null", digits = I(17)))
-        wire <- to_wire(from_wire(case$type, json, buffers))
-        expect_equal(parsed(wire$json), case$value, tolerance = 0, info = basename(path))
-        expect_identical(wire$buffers, buffers, info = basename(path))
+    names <- sort(setdiff(list.files(round_trip_directory, pattern = "\\.json$"), "invalid.json"))
+    for (name in names) {
+        case <- read_case(name)
+        buffers <- case_buffers(case$buffers)
+        wire <- to_wire(from_wire(case$type, case_json(case$value), buffers))
+        expect_equal(parsed(wire$json), case$value, tolerance = 0, info = name)
+        expect_identical(wire$buffers, buffers, info = name)
+        if (isTRUE(case$is_default)) {
+            wire <- to_wire(do.call(get(case$type, mode = "function"), list()))
+            expect_equal(parsed(wire$json), case$value, tolerance = 0, info = name)
+            expect_identical(wire$buffers, buffers, info = name)
+        }
+    }
+})
+
+# A path of a canonical case (keys, and 0-based indices) as R writes it, starting with `value`.
+r_path <- function(path) {
+    text <- "value"
+    for (part in path) {
+        if (is.character(part)) {
+            text <- paste0(text, "$", part)
+        } else if (endsWith(text, "]")) {
+            text <- paste0(substr(text, 1, nchar(text) - 1), ", ", part + 1, "]")
+        } else {
+            text <- paste0(text, "[", part + 1, "]")
+        }
+    }
+    text
+}
+
+# A parsed JSON value with the value at a path set (or removed, if `is_removed`).
+patched <- function(value, path, new_value, is_removed) {
+    key <- path[[1]]
+    if (length(path) > 1) {
+        value[[key]] <- patched(value[[key]], path[-1], new_value, is_removed)
+    } else if (is_removed) {
+        value[[key]] <- NULL
+    } else {
+        value[key] <- list(new_value)
+    }
+    value
+}
+
+# The invalid cases, which every language fails to read with the same message, at the same path.
+test_that("invalid", {
+    for (case in read_case("invalid.json")) {
+        if (is.null(case$base)) {
+            type_name <- case$type
+            value <- case$value
+            buffers <- list()
+        } else {
+            base <- read_case(case$base)
+            type_name <- base$type
+            value <- base$value
+            buffers <- case_buffers(base$buffers)
+        }
+        for (patch in case$patches) {
+            is_removed <- is.null(patch$set)
+            value <- patched(value, if (is_removed) patch$remove else patch$set, patch$to, is_removed)
+        }
+        if (!is.null(case$byte_buffers)) {
+            buffers <- lapply(case$byte_buffers, function(bytes) as.raw(unlist(bytes)))
+        } else if (!is.null(case[["buffers"]])) {
+            buffers <- case_buffers(case[["buffers"]])
+        }
+        message <- case$error$message
+        for (index in regmatches(message, gregexpr("\\{[0-9]+\\}", message))[[1]]) {
+            message <- sub(index, as.integer(gsub("[{}]", "", index)) + 1, message, fixed = TRUE)
+        }
+        expect_failure_message(
+            from_wire(type_name, case_json(value), buffers),
+            paste0(r_path(case$error$path), ": ", message)
+        )
     }
 })
 
 test_that("more failures", {
     expect_s3_class(Triangle(), c("Triangle", "Polygon", "Shape", "SchemaStruct"), exact = TRUE)
     expect_failure_message(Circle(radius = "a"), "Circle$radius: expected a number, got character: a")
-    expect_failure_message(from_wire("Box", 5), "from_wire: expected JSON text, got numeric: 5")
-    expect_failure_message(from_wire("Outcome", "5"), "value: expected an object")
-    expect_failure_message(
-        from_wire("Outcome", "{\"kind\": \"Lost\"}"),
-        "value$kind: is not a kind of Outcome: \"Lost\""
-    )
     expect_failure_message(
         to_wire(PointsGraphData(matrix = list(c(1, Inf)))),
         "value$matrix[1, 2]: is not finite: Inf"
@@ -453,47 +383,6 @@ test_that("more failures", {
     expect_failure_message(
         to_wire(PointsGraphData(tree = tree(matrix(c(-1, -2), ncol = 2), 1:2, 5))),
         "value$tree$method: expected a string"
-    )
-})
-
-test_that("more failures to read", {
-    wire <- to_wire(PointsGraph())
-    read_modified <- function(modify) {
-        json <- modify(parsed(wire$json))
-        text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
-        from_wire("PointsGraph", text, wire$buffers, name = "graph")
-    }
-    tree <- list(lefts = list(0), rights = list(1), heights = list(1), sizes = list(2), order = list(0, 1))
-    with_tree <- function(changes) {
-        function(json) {
-            changed <- tree
-            changed[names(changes)] <- changes
-            json$data$tree <- c(changed, linkage = "ward")
-            json
-        }
-    }
-    expect_failure_message(
-        read_modified(function(json) {
-            json$configuration$is_shown <- 1
-            json
-        }),
-        "graph$configuration$is_shown: expected a boolean"
-    )
-    expect_failure_message(
-        read_modified(with_tree(list(lefts = 5))),
-        "graph$data$tree$lefts: expected an array"
-    )
-    expect_failure_message(
-        read_modified(with_tree(list(rights = list()))),
-        "graph$data$tree: expected as many lefts, rights, heights and sizes"
-    )
-    expect_failure_message(
-        read_modified(with_tree(list(order = list(0, 1, 2)))),
-        "graph$data$tree: expected one more leaf in the order than merges"
-    )
-    expect_failure_message(
-        read_modified(with_tree(list(sizes = list(3)))),
-        "graph$data$tree$sizes: expected the size of merge 1 to be the number of leaves under it"
     )
 })
 

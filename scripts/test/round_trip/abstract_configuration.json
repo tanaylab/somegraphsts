@@ -1,0 +1,15 @@
+{
+    "type": "AbstractGraphConfiguration",
+    "value": {
+        "kind": "PointsGraphConfiguration",
+        "mode": "fast",
+        "shape": { "kind": "Triangle" },
+        "palette": { "kind": "NamedPalette", "name": "Blues" },
+        "box": { "x0": 0, "x1": 5 },
+        "size": { "width": 400, "height": 300 },
+        "width": null,
+        "is_shown": true,
+        "title": "T"
+    },
+    "buffers": []
+}

@@ -8,8 +8,6 @@ in the ``PYTHONPATH``), and that the module of the real schema (in dist/python) 
 import importlib.util
 import json
 import re
-from collections.abc import Callable
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 from typing import TypeVar
@@ -23,8 +21,14 @@ from scipy.cluster import hierarchy  # type: ignore[import-untyped]
 
 _REAL_SCHEMA = Path(__file__).parents[3] / "dist" / "python" / "somegraphs_schema.py"
 
-# The canonical wire cases, which every language reads and writes back unchanged.
+# The canonical wire cases of every language.
 _ROUND_TRIP = Path(__file__).parents[1] / "round_trip"
+
+# The valid cases, which every language reads and writes back unchanged.
+_VALID_CASES = sorted(path for path in _ROUND_TRIP.glob("*.json") if path.name != "invalid.json")
+
+# The invalid cases, which every language fails to read with the same message, at the same path.
+_INVALID_CASES = json.loads((_ROUND_TRIP / "invalid.json").read_text())
 
 Struct = TypeVar("Struct", bound=schema.SchemaStruct)
 
@@ -266,33 +270,6 @@ def _round_trip(struct_type: type[Struct], value: schema.SchemaStruct) -> Struct
     return schema.from_wire(struct_type, json.loads(json.dumps(wire)), buffers)
 
 
-def test_wire_graph() -> None:
-    graph = schema.PointsGraph(
-        data=schema.PointsGraphData(
-            xs=[1.5, 2.5],
-            names=["a", "b"],
-            labels=["x", None],
-            order=[1, 0],
-            matrix=[[1.0, 2.0], [3.0, 4.0]],
-            selection=(1, 2),
-        ),
-        configuration=schema.PointsGraphConfiguration(
-            mode=schema.Mode.slow, shape=2, palette=[("A", "red")], width=600
-        ),
-    )
-    wire, buffers = schema.to_wire(graph)
-    assert wire["kind"] == "PointsGraph"
-    assert wire["data"]["kind"] == "PointsGraphData"
-    assert wire["data"]["order"] == [1, 0]
-    assert wire["data"]["xs"] == {"$buffer": 0, "dtype": "float32", "length": 2}
-    assert np.frombuffer(buffers[0], dtype="<f4").tolist() == [1.5, 2.5]
-    assert wire["data"]["sizes"] is None
-    assert wire["configuration"]["shape"] == {"kind": "Circle", "radius": 2.0}
-    assert wire["configuration"]["mode"] == "slow"
-    assert _round_trip(schema.PointsGraph, graph) == graph
-    assert _round_trip(schema.Graph, graph) == graph
-
-
 def test_wire_inline_array() -> None:
     wire, _ = schema.to_wire(schema.PointsGraphData())
     wire["xs"] = [1, 2.5]
@@ -311,19 +288,6 @@ def test_wire_tree() -> None:
     assert _round_trip(schema.PointsGraphData, data) == data
     empty = schema.PointsGraphData(tree=schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[], linkage="ward"))
     assert _round_trip(schema.PointsGraphData, empty) == empty
-
-
-def test_wire_outputs() -> None:
-    placement = schema.Placement(
-        order=[2, 0, 1],
-        tree=None,
-        bounds=schema.Box(),
-        mode=schema.Mode.fast,
-        scales=[0.5],
-        status=schema.Status.partial,
-    )
-    assert _round_trip(schema.Placement, placement) == placement
-    assert _round_trip(schema.Outcome, schema.Failed(message="oops")) == schema.Failed(message="oops")
 
 
 # A points data with a tree of a linkage matrix and an order.
@@ -379,90 +343,85 @@ def test_wire_write_failures() -> None:
         schema.to_wire(data)
 
 
+# The failures to read which only Python's JSON can produce, or which only Python's API has.
 def test_wire_read_failures() -> None:
-    wire, buffers = schema.to_wire(schema.PointsGraph())
-    bad_tree = {
-        "lefts": [0, 3],
-        "rights": [1, 2],
-        "heights": [1.0, 2.0],
-        "sizes": [2, 3],
-        "order": [0, 0, 1],
-        "linkage": "ward",
-    }
-    cases: list[tuple[Callable[[Any], Any], Sequence[bytes], str]] = [
-        (
-            lambda graph: graph["configuration"]["shape"].update(kind="Hexagon"),
-            buffers,
-            'graph.configuration.shape.kind: is not a kind of Shape: "Hexagon"',
-        ),
-        (lambda graph: graph["data"].pop("names"), buffers, "graph.data.names: is missing"),
-        (lambda graph: graph["data"].update(sise=1), buffers, "graph.data.sise: is not a field"),
-        (lambda graph: graph["configuration"].update(title=3), buffers, "graph.configuration.title: expected a string"),
-        (
-            lambda graph: graph["configuration"].update(mode="medium"),
-            buffers,
-            'graph.configuration.mode: is not a Mode: "medium"',
-        ),
-        (lambda graph: graph.update(kind="BarsGraph"), buffers, 'graph.kind: expected "PointsGraph"'),
-        (lambda graph: graph["data"].update(order=[0, -1]), buffers, "graph.data.order[1]: expected a (0-based) index"),
-        (lambda graph: graph["data"].update(order=[True]), buffers, "graph.data.order[0]: expected an integer"),
-        (lambda graph: graph["data"].update(matrix=[[1, "x"]]), buffers, "graph.data.matrix[0, 1]: expected a number"),
-        (
-            lambda graph: graph["data"].update(matrix=[[float("inf")]]),
-            buffers,
-            "graph.data.matrix[0, 0]: is not finite: inf",
-        ),
-        (
-            lambda graph: graph["data"].update(tree=bad_tree),
-            buffers,
-            "graph.data.tree.order: expected a permutation of the leaves",
-        ),
-        (
-            lambda graph: graph["data"]["xs"].update(dtype="float64"),
-            buffers,
-            'graph.data.xs.dtype: expected "float32"',
-        ),
-        (lambda graph: None, [], "graph.data.xs: refers to the buffer 0, but there are only 0"),
-        (lambda graph: None, [b"\x01\x02"], "graph.data.xs: the buffer 0 has 2 bytes, but 0 float32 elements need 0"),
-        (lambda graph: None, [*buffers, b""], "graph: the buffer 1 isn't referenced"),
-        (
-            lambda graph: graph["configuration"].update(is_shown=1),
-            buffers,
-            "graph.configuration.is_shown: expected a boolean",
-        ),
-        (lambda graph: graph["data"].update(names=5), buffers, "graph.data.names: expected an array"),
-        (
-            lambda graph: graph["data"].update(tree={**bad_tree, "rights": [1]}),
-            buffers,
-            "graph.data.tree: expected as many lefts, rights, heights and sizes",
-        ),
-        (
-            lambda graph: graph["data"].update(tree={**bad_tree, "order": [0, 1]}),
-            buffers,
-            "graph.data.tree: expected one more leaf in the order than merges",
-        ),
-    ]
-    for modify, read_buffers, message in cases:
-        modified = json.loads(json.dumps(wire))
-        modify(modified)
-        with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
-            schema.from_wire(schema.PointsGraph, modified, read_buffers, name="graph")
-    with pytest.raises(ValueError, match="^value: expected an object$"):
-        schema.from_wire(schema.Box, 5)
-    with pytest.raises(ValueError, match="^value: expected an object$"):
-        schema.from_wire(schema.Outcome, 5)
+    wire, buffers = schema.to_wire(schema.PointsGraphData())
+    wire["matrix"] = [[float("inf")]]
+    with pytest.raises(ValueError, match=r"^value\.matrix\[0, 0\]: is not finite: inf$"):
+        schema.from_wire(schema.PointsGraphData, wire, buffers)
     with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
         schema.from_wire(int, {})  # type: ignore[type-var]
 
 
-@pytest.mark.parametrize("case_path", sorted(_ROUND_TRIP.glob("*.json")), ids=lambda path: path.stem)
+# The float32 buffers of a canonical case.
+def _case_buffers(buffers: list[list[float]]) -> list[bytes]:
+    return [np.asarray(values, dtype="<f4").tobytes() for values in buffers]
+
+
+@pytest.mark.parametrize("case_path", _VALID_CASES, ids=lambda path: path.stem)
 def test_round_trip(case_path: Path) -> None:
     case = json.loads(case_path.read_text())
-    buffers = [np.asarray(values, dtype="<f4").tobytes() for values in case["buffers"]]
-    value = schema.from_wire(getattr(schema, case["type"]), case["value"], buffers)
-    wire, written_buffers = schema.to_wire(value)
+    struct_type = getattr(schema, case["type"])
+    buffers = _case_buffers(case["buffers"])
+    wire, written_buffers = schema.to_wire(schema.from_wire(struct_type, case["value"], buffers))
     assert json.loads(json.dumps(wire)) == case["value"]
     assert written_buffers == buffers
+    if case.get("is_default", False):
+        wire, written_buffers = schema.to_wire(struct_type())
+        assert json.loads(json.dumps(wire)) == case["value"]
+        assert written_buffers == buffers
+
+
+# A path of a canonical case (keys, and 0-based indices) as Python writes it, starting with `value`.
+def _python_path(path: list[str | int]) -> str:
+    text = "value"
+    for part in path:
+        if isinstance(part, str):
+            text = f"{text}.{part}"
+        elif text.endswith("]"):
+            text = f"{text[:-1]}, {part}]"
+        else:
+            text = f"{text}[{part}]"
+    return text
+
+
+# The value of an invalid case: its base case's value with its patches, or its own value.
+def _invalid_value(case: dict[str, Any]) -> Any:
+    if "base" not in case:
+        return case["value"]
+    value = json.loads((_ROUND_TRIP / case["base"]).read_text())["value"]
+    for patch in case.get("patches", []):
+        if "set" in patch:
+            path, new_value = patch["set"], patch["to"]
+        else:
+            path, new_value = patch["remove"], None
+        container = value
+        for part in path[:-1]:
+            container = container[part]
+        if "set" in patch:
+            container[path[-1]] = new_value
+        else:
+            del container[path[-1]]
+    return value
+
+
+# The buffers of an invalid case: its own (as float32 values or as bytes), or its base case's.
+def _invalid_buffers(case: dict[str, Any]) -> list[bytes]:
+    if "byte_buffers" in case:
+        return [bytes(values) for values in case["byte_buffers"]]
+    if "buffers" in case:
+        return _case_buffers(case["buffers"])
+    return _case_buffers(json.loads((_ROUND_TRIP / case["base"]).read_text())["buffers"])
+
+
+@pytest.mark.parametrize("case", _INVALID_CASES, ids=lambda case: str(case["name"]))
+def test_invalid(case: dict[str, Any]) -> None:
+    type_name = case["type"] if "type" in case else json.loads((_ROUND_TRIP / case["base"]).read_text())["type"]
+    struct_type = getattr(schema, type_name)
+    message = re.sub(r"\{(\d+)\}", lambda match: match[1], case["error"]["message"])
+    expected = f"{_python_path(case['error']['path'])}: {message}"
+    with pytest.raises(ValueError, match=f"^{re.escape(expected)}$"):
+        schema.from_wire(struct_type, _invalid_value(case), _invalid_buffers(case))
 
 
 def test_real_schema_loads() -> None:

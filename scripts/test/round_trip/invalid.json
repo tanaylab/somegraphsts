@@ -1,0 +1,242 @@
+[
+    {
+        "name": "an unknown kind of a union member",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "shape", "kind"], "to": "Hexagon" }],
+        "error": { "path": ["configuration", "shape", "kind"], "message": "is not a kind of Shape: \"Hexagon\"" }
+    },
+    {
+        "name": "an unknown kind of a union with a map member",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "palette", "kind"], "to": "Mauve" }],
+        "error": { "path": ["configuration", "palette", "kind"], "message": "is not a kind of Palette: \"Mauve\"" }
+    },
+    {
+        "name": "a missing field",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "remove": ["data", "names"] }],
+        "error": { "path": ["data", "names"], "message": "is missing" }
+    },
+    {
+        "name": "an unknown field",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "sise"], "to": 1 }],
+        "error": { "path": ["data", "sise"], "message": "is not a field" }
+    },
+    {
+        "name": "a number for a string",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "title"], "to": 3 }],
+        "error": { "path": ["configuration", "title"], "message": "expected a string" }
+    },
+    {
+        "name": "a number for a boolean",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "is_shown"], "to": 1 }],
+        "error": { "path": ["configuration", "is_shown"], "message": "expected a boolean" }
+    },
+    {
+        "name": "a fraction for an integer",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "width"], "to": 1.5 }],
+        "error": { "path": ["configuration", "width"], "message": "expected an integer" }
+    },
+    {
+        "name": "an unknown enum value",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "mode"], "to": "medium" }],
+        "error": { "path": ["configuration", "mode"], "message": "is not a Mode: \"medium\"" }
+    },
+    {
+        "name": "the wrong kind of a struct",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["kind"], "to": "BarsGraph" }],
+        "error": { "path": ["kind"], "message": "expected \"PointsGraph\"" }
+    },
+    {
+        "name": "a negative index",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "order"], "to": [0, -1] }],
+        "error": { "path": ["data", "order", 1], "message": "expected a (0-based) index" }
+    },
+    {
+        "name": "a boolean for an index",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "order"], "to": [true] }],
+        "error": { "path": ["data", "order", 0], "message": "expected an integer" }
+    },
+    {
+        "name": "a string in a nested array of numbers",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": [[1, "x"]] }],
+        "error": { "path": ["data", "matrix", 0, 1], "message": "expected a number" }
+    },
+    {
+        "name": "a number for an array",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "names"], "to": 5 }],
+        "error": { "path": ["data", "names"], "message": "expected an array" }
+    },
+    {
+        "name": "a buffer of the wrong dtype",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "xs", "dtype"], "to": "float64" }],
+        "error": { "path": ["data", "xs", "dtype"], "message": "expected \"float32\"" }
+    },
+    {
+        "name": "a missing buffer",
+        "base": "points_graph_defaults.json",
+        "buffers": [],
+        "error": { "path": ["data", "xs"], "message": "refers to the buffer 0, but there are only 0" }
+    },
+    {
+        "name": "a buffer of the wrong size",
+        "base": "points_graph_defaults.json",
+        "byte_buffers": [[1, 2]],
+        "error": {
+            "path": ["data", "xs"],
+            "message": "the buffer 0 has 2 bytes, but 0 float32 elements need 0"
+        }
+    },
+    {
+        "name": "a buffer which isn't referenced",
+        "base": "points_graph_defaults.json",
+        "buffers": [[], []],
+        "error": { "path": [], "message": "the buffer 1 isn't referenced" }
+    },
+    {
+        "name": "a tree whose order isn't a permutation",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["data", "tree"],
+                "to": {
+                    "lefts": [0, 3],
+                    "rights": [1, 2],
+                    "heights": [1, 2],
+                    "sizes": [2, 3],
+                    "order": [0, 0, 1],
+                    "linkage": "ward"
+                }
+            }
+        ],
+        "error": { "path": ["data", "tree", "order"], "message": "expected a permutation of the leaves" }
+    },
+    {
+        "name": "a tree with fewer rights than lefts",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["data", "tree"],
+                "to": { "lefts": [0], "rights": [], "heights": [1], "sizes": [2], "order": [0, 1], "linkage": "ward" }
+            }
+        ],
+        "error": { "path": ["data", "tree"], "message": "expected as many lefts, rights, heights and sizes" }
+    },
+    {
+        "name": "a tree with too many leaves",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["data", "tree"],
+                "to": {
+                    "lefts": [0],
+                    "rights": [1],
+                    "heights": [1],
+                    "sizes": [2],
+                    "order": [0, 1, 2],
+                    "linkage": "ward"
+                }
+            }
+        ],
+        "error": { "path": ["data", "tree"], "message": "expected one more leaf in the order than merges" }
+    },
+    {
+        "name": "a tree which joins a node twice",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["data", "tree"],
+                "to": { "lefts": [0], "rights": [0], "heights": [1], "sizes": [2], "order": [0, 1], "linkage": "ward" }
+            }
+        ],
+        "error": {
+            "path": ["data", "tree"],
+            "message": "expected merge {0} to join two earlier nodes which no other merge joins"
+        }
+    },
+    {
+        "name": "a tree with a wrong size",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["data", "tree"],
+                "to": { "lefts": [0], "rights": [1], "heights": [1], "sizes": [3], "order": [0, 1], "linkage": "ward" }
+            }
+        ],
+        "error": {
+            "path": ["data", "tree", "sizes"],
+            "message": "expected the size of merge {0} to be the number of leaves under it"
+        }
+    },
+    {
+        "name": "a tree whose lefts aren't an array",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["data", "tree"],
+                "to": { "lefts": 5, "rights": [1], "heights": [1], "sizes": [2], "order": [0, 1], "linkage": "ward" }
+            }
+        ],
+        "error": { "path": ["data", "tree", "lefts"], "message": "expected an array" }
+    },
+    {
+        "name": "a struct which isn't an object",
+        "type": "Box",
+        "value": 5,
+        "buffers": [],
+        "error": { "path": [], "message": "expected an object" }
+    },
+    {
+        "name": "a union which isn't an object",
+        "type": "Outcome",
+        "value": 5,
+        "buffers": [],
+        "error": { "path": [], "message": "expected an object" }
+    },
+    {
+        "name": "an unknown kind of a union",
+        "type": "Outcome",
+        "value": { "kind": "Lost" },
+        "buffers": [],
+        "error": { "path": ["kind"], "message": "is not a kind of Outcome: \"Lost\"" }
+    },
+    {
+        "name": "an unknown kind of the graph union",
+        "type": "Graph",
+        "value": { "kind": "BarsGraph" },
+        "buffers": [],
+        "error": { "path": ["kind"], "message": "is not a kind of Graph: \"BarsGraph\"" }
+    },
+    {
+        "name": "a kind of another union",
+        "type": "Polygon",
+        "value": { "kind": "Circle" },
+        "buffers": [],
+        "error": { "path": ["kind"], "message": "is not a kind of Polygon: \"Circle\"" }
+    },
+    {
+        "name": "an unknown kind of the data union",
+        "type": "AbstractGraphData",
+        "value": { "kind": "Box" },
+        "buffers": [],
+        "error": { "path": ["kind"], "message": "is not a kind of AbstractGraphData: \"Box\"" }
+    },
+    {
+        "name": "an unknown kind of the configuration union",
+        "type": "AbstractGraphConfiguration",
+        "value": { "kind": "Box" },
+        "buffers": [],
+        "error": { "path": ["kind"], "message": "is not a kind of AbstractGraphConfiguration: \"Box\"" }
+    }
+]

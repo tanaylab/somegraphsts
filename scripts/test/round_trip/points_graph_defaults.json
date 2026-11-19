@@ -1,5 +1,6 @@
 {
     "type": "PointsGraph",
+    "is_default": true,
     "value": {
         "kind": "PointsGraph",
         "data": {

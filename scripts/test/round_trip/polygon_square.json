@@ -1,0 +1,5 @@
+{
+    "type": "Polygon",
+    "value": { "kind": "Square", "side": 2, "angle": 45 },
+    "buffers": []
+}
