@@ -7,12 +7,14 @@ The types of the graphs and of the results of drawing them, generated from the S
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from collections.abc import Sequence
 from enum import Enum
 from types import EllipsisType
 from typing import Any
 from typing import ClassVar
+from typing import TypeAlias
 from typing import TypeVar
 from typing import cast
 
@@ -46,11 +48,20 @@ __all__ = [
     "Status",
     "Tree",
     "Triangle",
+    "from_wire",
+    "to_wire",
 ]
 
 
 Value = TypeVar("Value")
 Struct = TypeVar("Struct", bound="SchemaStruct")
+Enumerated = TypeVar("Enumerated", bound="SchemaEnum")
+
+# Write a value to the wire, given the buffers so far and its path.
+_Writer: TypeAlias = Callable[[Any, list[bytes], str], Any]
+
+# Read a value from the wire, given the reader of the buffers and its path.
+_Reader: TypeAlias = Callable[[Any, "_WireReader", str], Any]
 
 
 class SchemaStruct:
@@ -68,6 +79,12 @@ class SchemaStruct:
 
     #: The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    #: The tag of a union member on the wire (its name), or ``None`` for a struct which isn't a union member.
+    _KIND: ClassVar[str | None] = None
+
+    #: The name of each field, with how to write it to the wire and read it back, in schema order.
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
     def __init__(self) -> None:
         raise TypeError(f"{type(self).__name__} is abstract: construct one of its members")
@@ -166,11 +183,22 @@ def _check_instance(value_type: type[Value]) -> Callable[[Any, str], Value]:
     return check
 
 
+def _is_sequence(value: Any) -> bool:
+    return isinstance(value, (Sequence, np.ndarray)) and not isinstance(value, (str, bytes))
+
+
+# The path of an element of a sequence. Consecutive indices share the brackets, as in `matrix[0, 1]`.
+def _element_path(path: str, index: int) -> str:
+    if path.endswith("]"):
+        return f"{path[:-1]}, {index}]"
+    return f"{path}[{index}]"
+
+
 def _check_sequence(check_element: Callable[[Any, str], Value]) -> Callable[[Any, str], list[Value]]:
     def check(value: Any, path: str) -> list[Value]:
-        if isinstance(value, (str, bytes)) or not isinstance(value, (Sequence, np.ndarray)):
+        if not _is_sequence(value):
             raise _type_error(path, "a sequence", value)
-        return [check_element(element, f"{path}[{index}]") for index, element in enumerate(value)]
+        return [check_element(element, _element_path(path, index)) for index, element in enumerate(value)]
 
     return check
 
@@ -186,11 +214,11 @@ def _to_floats(value: Any, path: str) -> npt.NDArray[np.float64]:
     if isinstance(value, np.ndarray):
         if value.ndim != 1 or not (np.issubdtype(value.dtype, np.integer) or np.issubdtype(value.dtype, np.floating)):
             raise _type_error(path, "a 1-dimensional array of numbers", value)
-    elif isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+    elif not _is_sequence(value):
         raise _type_error(path, "a sequence of floats", value)
     else:
         for index, element in enumerate(value):
-            _check_float(element, f"{path}[{index}]")
+            _check_float(element, _element_path(path, index))
     return np.asarray(value, dtype=np.float64)
 
 
@@ -220,16 +248,249 @@ def _to_union(
         member_type, keys_name, values_name = pairs_member
         if isinstance(value, dict):
             return cast(Struct, member_type(**{keys_name: list(value.keys()), values_name: list(value.values())}))
-        if (
-            isinstance(value, Sequence)
-            and not isinstance(value, (str, bytes))
-            and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value)
-        ):
+        if _is_sequence(value) and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value):
             return cast(
                 Struct,
                 member_type(**{keys_name: [pair[0] for pair in value], values_name: [pair[1] for pair in value]}),
             )
     raise _type_error(path, f"a {union_type.__name__} (or one of its shorthands)", value)
+
+
+# The leaves of each union, by their `kind`.
+_UNION_MEMBERS: dict[type[SchemaStruct], dict[str, type[SchemaStruct]]] = {}
+
+
+def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], list[bytes]]:
+    """
+    Convert a value of a type of the schema to its wire form: JSON-able data (to give to ``json.dumps``), and the binary
+    buffers it refers to. Each numeric array which may be a buffer is a buffer of little-endian float32 values. Raises
+    a ``ValueError`` naming the path (starting with the ``name``) of a value which can't be on the wire, such as a
+    non-finite number or an invalid tree, and a ``TypeError`` for a value of the wrong type.
+    """
+    buffers: list[bytes] = []
+    return _write_struct(SchemaStruct)(value, buffers, name), buffers
+
+
+def from_wire(
+    struct_type: type[Struct],
+    json: Any,
+    buffers: Sequence[bytes | bytearray | memoryview] = (),
+    name: str = "value",
+) -> Struct:
+    """
+    Build a value of a ``struct_type`` of the schema from its wire form: parsed JSON (e.g. by ``json.loads``), and the
+    binary buffers it refers to. Raises a ``ValueError`` naming the path (starting with the ``name``) of anything which
+    doesn't fit the type, and if a buffer isn't referenced.
+    """
+    if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
+        raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
+    reader = _WireReader(buffers)
+    read = _read_union(struct_type) if struct_type in _UNION_MEMBERS else _read_struct(struct_type)
+    value = read(json, reader, name)
+    for index, is_referenced in enumerate(reader.is_referenced):
+        if not is_referenced:
+            raise _wire_error(name, f"the buffer {index} isn't referenced")
+    return value
+
+
+# The binary buffers of a value being read from the wire, and which of them it referenced.
+class _WireReader:
+    __slots__ = ("buffers", "is_referenced")
+
+    def __init__(self, buffers: Sequence[bytes | bytearray | memoryview]) -> None:
+        self.buffers = [memoryview(buffer) for buffer in buffers]
+        self.is_referenced = [False] * len(self.buffers)
+
+
+def _wire_error(path: str, message: str) -> ValueError:
+    return ValueError(f"{path}: {message}")
+
+
+# A writer which only checks the value.
+def _write_checked(check: Callable[[Any, str], Any]) -> _Writer:
+    def write(value: Any, _buffers: list[bytes], path: str) -> Any:
+        return check(value, path)
+
+    return write
+
+
+_write_bool = _write_checked(_check_bool)
+_write_int = _write_checked(_check_int)
+_write_str = _write_checked(_check_str)
+_write_index = _write_checked(_check_index)
+
+
+def _write_float(value: Any, _buffers: list[bytes], path: str) -> float:
+    number = _check_float(value, path)
+    if not math.isfinite(number):
+        raise _wire_error(path, f"is not finite: {number}")
+    return number
+
+
+def _write_enum(enum_type: type[SchemaEnum]) -> _Writer:
+    def write(value: Any, _buffers: list[bytes], path: str) -> Any:
+        return _check_instance(enum_type)(value, path).value
+
+    return write
+
+
+def _write_struct(struct_type: type[SchemaStruct]) -> _Writer:
+    def write(value: Any, buffers: list[bytes], path: str) -> dict[str, Any]:
+        struct = _check_instance(struct_type)(value, path)
+        json: dict[str, Any] = {} if struct._KIND is None else {"kind": struct._KIND}
+        for name, write_field, _ in struct._WIRE:
+            json[name] = write_field(getattr(struct, name), buffers, f"{path}.{name}")
+        return json
+
+    return write
+
+
+def _write_sequence(write_element: _Writer) -> _Writer:
+    def write(value: Any, buffers: list[bytes], path: str) -> list[Any]:
+        if not _is_sequence(value):
+            raise _type_error(path, "a sequence", value)
+        return [write_element(element, buffers, _element_path(path, index)) for index, element in enumerate(value)]
+
+    return write
+
+
+def _write_maybe(write_value: _Writer) -> _Writer:
+    def write(value: Any, buffers: list[bytes], path: str) -> Any:
+        return None if value is None else write_value(value, buffers, path)
+
+    return write
+
+
+def _write_buffer(value: Any, buffers: list[bytes], path: str) -> dict[str, Any]:
+    array = _to_floats(value, path)
+    buffers.append(array.astype("<f4").tobytes())
+    return {"$buffer": len(buffers) - 1, "dtype": "float32", "length": len(array)}
+
+
+# Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
+def _read_object(json: Any, path: str, names: Sequence[str], kind: str | None) -> dict[str, Any]:
+    if not isinstance(json, dict):
+        raise _wire_error(path, "expected an object")
+    for key in json:
+        if key not in names and not (kind is not None and key == "kind"):
+            raise _wire_error(f"{path}.{key}", "is not a field")
+    for name in names:
+        if name not in json:
+            raise _wire_error(f"{path}.{name}", "is missing")
+    if kind is not None and json.get("kind") != kind:
+        raise _wire_error(f"{path}.kind", f'expected "{kind}"')
+    return json
+
+
+def _read_bool(json: Any, _reader: _WireReader, path: str) -> bool:
+    if not isinstance(json, bool):
+        raise _wire_error(path, "expected a boolean")
+    return json
+
+
+def _read_int(json: Any, _reader: _WireReader, path: str) -> int:
+    if not isinstance(json, int) or isinstance(json, bool):
+        raise _wire_error(path, "expected an integer")
+    return json
+
+
+def _read_float(json: Any, _reader: _WireReader, path: str) -> float:
+    if not isinstance(json, (int, float)) or isinstance(json, bool):
+        raise _wire_error(path, "expected a number")
+    if not math.isfinite(json):
+        raise _wire_error(path, f"is not finite: {json}")
+    return float(json)
+
+
+def _read_str(json: Any, _reader: _WireReader, path: str) -> str:
+    if not isinstance(json, str):
+        raise _wire_error(path, "expected a string")
+    return json
+
+
+def _read_index(json: Any, reader: _WireReader, path: str) -> int:
+    index = _read_int(json, reader, path)
+    if index < 0:
+        raise _wire_error(path, "expected a (0-based) index")
+    return index
+
+
+def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str], Enumerated]:
+    def read(json: Any, reader: _WireReader, path: str) -> Enumerated:
+        text = _read_str(json, reader, path)
+        for value in enum_type:
+            if value.value == text:
+                return value
+        raise _wire_error(path, f'is not a {enum_type.__name__}: "{text}"')
+
+    return read
+
+
+def _read_struct(struct_type: type[Struct]) -> Callable[[Any, _WireReader, str], Struct]:
+    def read(json: Any, reader: _WireReader, path: str) -> Struct:
+        _read_object(json, path, struct_type._FIELD_NAMES, struct_type._KIND)
+        fields = {name: read_field(json[name], reader, f"{path}.{name}") for name, _, read_field in struct_type._WIRE}
+        return struct_type(**fields)
+
+    return read
+
+
+def _read_union(union_type: type[Struct]) -> Callable[[Any, _WireReader, str], Struct]:
+    def read(json: Any, reader: _WireReader, path: str) -> Struct:
+        if not isinstance(json, dict):
+            raise _wire_error(path, "expected an object")
+        kind = _read_str(json.get("kind"), reader, f"{path}.kind")
+        member = _UNION_MEMBERS[union_type].get(kind)
+        if member is None:
+            raise _wire_error(f"{path}.kind", f'is not a kind of {union_type.__name__}: "{kind}"')
+        return cast(Struct, _read_struct(member)(json, reader, path))
+
+    return read
+
+
+def _read_sequence(
+    read_element: Callable[[Any, _WireReader, str], Value],
+) -> Callable[[Any, _WireReader, str], list[Value]]:
+    def read(json: Any, reader: _WireReader, path: str) -> list[Value]:
+        if not isinstance(json, list):
+            raise _wire_error(path, "expected an array")
+        return [read_element(element, reader, _element_path(path, index)) for index, element in enumerate(json)]
+
+    return read
+
+
+def _read_maybe(
+    read_value: Callable[[Any, _WireReader, str], Value],
+) -> Callable[[Any, _WireReader, str], Value | None]:
+    def read(json: Any, reader: _WireReader, path: str) -> Value | None:
+        return None if json is None else read_value(json, reader, path)
+
+    return read
+
+
+# A numeric array, given either inline or as a reference to a binary buffer.
+def _read_bufferable(json: Any, reader: _WireReader, path: str) -> npt.NDArray[np.float64]:
+    if isinstance(json, dict):
+        return _read_buffer(json, reader, path)
+    return np.asarray(_read_sequence(_read_float)(json, reader, path), dtype=np.float64)
+
+
+def _read_buffer(json: Any, reader: _WireReader, path: str) -> npt.NDArray[np.float64]:
+    _read_object(json, path, ("$buffer", "dtype", "length"), None)
+    index = _read_int(json["$buffer"], reader, f"{path}.$buffer")
+    dtype = _read_str(json["dtype"], reader, f"{path}.dtype")
+    n_values = _read_int(json["length"], reader, f"{path}.length")
+    if dtype != "float32":
+        raise _wire_error(f"{path}.dtype", 'expected "float32"')
+    if index < 0 or index >= len(reader.buffers):
+        raise _wire_error(path, f"refers to the buffer {index}, but there are only {len(reader.buffers)}")
+    buffer = reader.buffers[index]
+    if n_values < 0 or buffer.nbytes != 4 * n_values:
+        raise _wire_error(
+            path, f"the buffer {index} has {buffer.nbytes} bytes, but {n_values} float32 elements need {4 * n_values}"
+        )
+    reader.is_referenced[index] = True
+    return np.frombuffer(buffer, dtype="<f4").astype(np.float64)
 
 
 class Tree:
@@ -241,19 +502,22 @@ class Tree:
 
     #: The SciPy linkage matrix: a row per merge, with its two nodes, its height, and its number of leaves.
     linkage_matrix: npt.NDArray[np.float64]
+
     #: The leaves, in the order of the dendrogram.
     order: list[int]
+
     #: The name of the linkage method.
     linkage: str
 
     def __init__(self, *, linkage_matrix: npt.ArrayLike, order: Sequence[int], linkage: str) -> None:
         matrix = np.asarray(linkage_matrix, dtype=np.float64)
-        if matrix.ndim != 2 or matrix.shape[1] != 4 or len(order) != matrix.shape[0] + 1:
+        leaves = _check_sequence(_check_index)(order, "Tree.order")
+        if matrix.ndim != 2 or matrix.shape[1] != 4 or not _is_tree_size(matrix.shape[0], len(leaves)):
             raise TypeError(
-                f"Tree: expected an (n - 1) x 4 linkage matrix and n leaves, got {matrix.shape} and {len(order)}"
+                f"Tree: expected an (n - 1) x 4 linkage matrix and n leaves, got {matrix.shape} and {len(leaves)}"
             )
         self.linkage_matrix = matrix
-        self.order = _check_sequence(_check_index)(order, "Tree.order")
+        self.order = leaves
         self.linkage = _check_str(linkage, "Tree.linkage")
 
     @classmethod
@@ -280,6 +544,85 @@ class Tree:
 
     def __repr__(self) -> str:
         return f"Tree(linkage_matrix={self.linkage_matrix!r}, order={self.order!r}, linkage={self.linkage!r})"
+
+
+# Whether a tree may have these numbers of merges and leaves. A tree without merges has at most one leaf.
+def _is_tree_size(n_merges: int, n_leaves: int) -> bool:
+    return n_leaves <= 1 if n_merges == 0 else n_leaves == n_merges + 1
+
+
+# Fail unless a tree in SciPy's linkage layout is valid: each merge joins two earlier nodes which no other merge joins,
+# its size is the number of leaves under it, and the order is a permutation of the leaves.
+def _check_tree(
+    lefts: Sequence[int],
+    rights: Sequence[int],
+    heights: Sequence[float],
+    sizes: Sequence[int],
+    order: Sequence[int],
+    path: str,
+) -> None:
+    n_merges = len(lefts)
+    if len(rights) != n_merges or len(heights) != n_merges or len(sizes) != n_merges:
+        raise _wire_error(path, "expected as many lefts, rights, heights and sizes")
+    n_leaves = len(order)
+    if not _is_tree_size(n_merges, n_leaves):
+        raise _wire_error(path, "expected one more leaf in the order than merges")
+    if sorted(order) != list(range(n_leaves)):
+        raise _wire_error(f"{path}.order", "expected a permutation of the leaves")
+    is_joined = [False] * (n_leaves + n_merges)
+    for merge in range(n_merges):
+        n_merged_leaves = 0
+        for node in (lefts[merge], rights[merge]):
+            if node < 0 or node >= n_leaves + merge or is_joined[node]:
+                raise _wire_error(path, f"expected merge {merge} to join two earlier nodes which no other merge joins")
+            is_joined[node] = True
+            n_merged_leaves += 1 if node < n_leaves else sizes[node - n_leaves]
+        if sizes[merge] != n_merged_leaves:
+            raise _wire_error(
+                f"{path}.sizes", f"expected the size of merge {merge} to be the number of leaves under it"
+            )
+
+
+def _write_tree(value: Any, buffers: list[bytes], path: str) -> dict[str, Any]:
+    if not isinstance(value, Tree):
+        raise _type_error(path, "a Tree", value)
+    matrix_path = f"{path}.linkage_matrix"
+    matrix = np.asarray(value.linkage_matrix, dtype=np.float64)
+    if matrix.ndim != 2 or matrix.shape[1] != 4:
+        raise _wire_error(matrix_path, f"expected an (n - 1) x 4 matrix, got {matrix.shape}")
+    counts = matrix[:, [0, 1, 3]]
+    if not np.all(np.isfinite(counts)) or not np.array_equal(counts, np.round(counts)):
+        raise _wire_error(matrix_path, "expected whole numbers of nodes and of leaves")
+    heights = [
+        _write_float(height, buffers, _element_path(_element_path(matrix_path, merge), 2))
+        for merge, height in enumerate(matrix[:, 2])
+    ]
+    lefts = [int(node) for node in matrix[:, 0]]
+    rights = [int(node) for node in matrix[:, 1]]
+    sizes = [int(size) for size in matrix[:, 3]]
+    order = _check_sequence(_check_index)(value.order, f"{path}.order")
+    _check_tree(lefts, rights, heights, sizes, order, path)
+    return {
+        "lefts": lefts,
+        "rights": rights,
+        "heights": heights,
+        "sizes": sizes,
+        "order": order,
+        "linkage": _check_str(value.linkage, f"{path}.linkage"),
+    }
+
+
+def _read_tree(json: Any, reader: _WireReader, path: str) -> Tree:
+    _read_object(json, path, ("lefts", "rights", "heights", "sizes", "order", "linkage"), None)
+    lefts = _read_sequence(_read_int)(json["lefts"], reader, f"{path}.lefts")
+    rights = _read_sequence(_read_int)(json["rights"], reader, f"{path}.rights")
+    heights = _read_sequence(_read_float)(json["heights"], reader, f"{path}.heights")
+    sizes = _read_sequence(_read_int)(json["sizes"], reader, f"{path}.sizes")
+    order = _read_sequence(_read_index)(json["order"], reader, f"{path}.order")
+    linkage = _read_str(json["linkage"], reader, f"{path}.linkage")
+    _check_tree(lefts, rights, heights, sizes, order, path)
+    matrix = np.column_stack((lefts, rights, heights, sizes)).astype(np.float64)
+    return Tree(linkage_matrix=matrix, order=order, linkage=linkage)
 
 
 class Mode(SchemaEnum):
@@ -369,6 +712,10 @@ class Circle(Shape):
         "radius": _check_float,
     }
 
+    _KIND = "Circle"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("radius", _write_float, _read_float),)
+
     #: The radius.
     radius: float
 
@@ -389,6 +736,13 @@ class Square(Polygon):
         "side": _check_float,
         "angle": _check_float,
     }
+
+    _KIND = "Square"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("side", _write_float, _read_float),
+        ("angle", _write_float, _read_float),
+    )
 
     #: The side.
     side: float
@@ -412,6 +766,10 @@ class Triangle(Polygon):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
+    _KIND = "Triangle"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
+
     def __init__(self) -> None:
         pass
 
@@ -426,6 +784,10 @@ class AutomaticColors(Palette):
     _FIELD_NAMES = ()
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "AutomaticColors"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
     def __init__(self) -> None:
         pass
@@ -443,6 +805,10 @@ class NamedPalette(Palette):
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_str,
     }
+
+    _KIND = "NamedPalette"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("name", _write_str, _read_str),)
 
     #: The name of the palette.
     name: str
@@ -464,6 +830,13 @@ class CategoricalPalette(Palette):
         "keys": _check_sequence(_check_str),
         "colors": _check_sequence(_check_str),
     }
+
+    _KIND = "CategoricalPalette"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("keys", _write_sequence(_write_str), _read_sequence(_read_str)),
+        ("colors", _write_sequence(_write_str), _read_sequence(_read_str)),
+    )
 
     #: The categories, in legend order.
     keys: Sequence[str]
@@ -489,6 +862,11 @@ class Size(SchemaStruct):
         "width": _check_int,
         "height": _check_int,
     }
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("width", _write_int, _read_int),
+        ("height", _write_int, _read_int),
+    )
 
     #: The width.
     width: int
@@ -529,6 +907,11 @@ class Box(SchemaStruct):
         "x1": _check_float,
     }
 
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("x0", _write_float, _read_float),
+        ("x1", _write_float, _read_float),
+    )
+
     #: The low x.
     x0: float
 
@@ -556,6 +939,19 @@ class PointsGraphData(AbstractGraphData):
         "matrix": _check_sequence(_check_sequence(_check_float)),
         "tree": _check_maybe(_check_instance(Tree)),
     }
+
+    _KIND = "PointsGraphData"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("xs", _write_buffer, _read_bufferable),
+        ("sizes", _write_maybe(_write_buffer), _read_maybe(_read_bufferable)),
+        ("names", _write_maybe(_write_sequence(_write_str)), _read_maybe(_read_sequence(_read_str))),
+        ("labels", _write_sequence(_write_maybe(_write_str)), _read_sequence(_read_maybe(_read_str))),
+        ("order", _write_sequence(_write_index), _read_sequence(_read_index)),
+        ("matrix", _write_sequence(_write_sequence(_write_float)), _read_sequence(_read_sequence(_read_float))),
+        ("selection", _write_maybe(_write_struct(Box)), _read_maybe(_read_struct(Box))),
+        ("tree", _write_maybe(_write_tree), _read_maybe(_read_tree)),
+    )
 
     #: The name of each point, if any.
     names: Sequence[str] | None
@@ -642,6 +1038,19 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         "is_shown": _check_bool,
         "title": _check_str,
     }
+
+    _KIND = "PointsGraphConfiguration"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("mode", _write_enum(Mode), _read_enum(Mode)),
+        ("shape", _write_struct(Shape), _read_union(Shape)),
+        ("palette", _write_struct(Palette), _read_union(Palette)),
+        ("box", _write_struct(Box), _read_struct(Box)),
+        ("size", _write_struct(Size), _read_struct(Size)),
+        ("width", _write_maybe(_write_int), _read_maybe(_read_int)),
+        ("is_shown", _write_bool, _read_bool),
+        ("title", _write_str, _read_str),
+    )
 
     #: The mode.
     mode: Mode
@@ -738,6 +1147,13 @@ class PointsGraph(Graph):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
+    _KIND = "PointsGraph"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("data", _write_struct(PointsGraphData), _read_struct(PointsGraphData)),
+        ("configuration", _write_struct(PointsGraphConfiguration), _read_struct(PointsGraphConfiguration)),
+    )
+
     def __init__(
         self,
         *,
@@ -785,6 +1201,15 @@ class Placement(SchemaStruct):
         "mode": _check_instance(Mode),
         "status": _check_instance(Status),
     }
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("order", _write_sequence(_write_index), _read_sequence(_read_index)),
+        ("tree", _write_maybe(_write_tree), _read_maybe(_read_tree)),
+        ("bounds", _write_struct(Box), _read_struct(Box)),
+        ("mode", _write_enum(Mode), _read_enum(Mode)),
+        ("scales", _write_buffer, _read_bufferable),
+        ("status", _write_enum(Status), _read_enum(Status)),
+    )
 
     #: The order of the points.
     order: Sequence[int]
@@ -849,6 +1274,12 @@ class Drawn(Outcome):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
+    _KIND = "Drawn"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("placement", _write_struct(Placement), _read_struct(Placement)),
+    )
+
     def __init__(self, *, placement: Placement | tuple[Any, ...]) -> None:
         self.placement = placement
 
@@ -877,8 +1308,25 @@ class Failed(Outcome):
         "message": _check_str,
     }
 
+    _KIND = "Failed"
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("message", _write_str, _read_str),)
+
     #: Why it failed.
     message: str
 
     def __init__(self, *, message: str) -> None:
         self.message = message
+
+
+_UNION_MEMBERS[Shape] = {"Circle": Circle, "Square": Square, "Triangle": Triangle}
+_UNION_MEMBERS[Polygon] = {"Square": Square, "Triangle": Triangle}
+_UNION_MEMBERS[Palette] = {
+    "AutomaticColors": AutomaticColors,
+    "NamedPalette": NamedPalette,
+    "CategoricalPalette": CategoricalPalette,
+}
+_UNION_MEMBERS[AbstractGraphData] = {"PointsGraphData": PointsGraphData}
+_UNION_MEMBERS[AbstractGraphConfiguration] = {"PointsGraphConfiguration": PointsGraphConfiguration}
+_UNION_MEMBERS[Graph] = {"PointsGraph": PointsGraph}
+_UNION_MEMBERS[Outcome] = {"Drawn": Drawn, "Failed": Failed}

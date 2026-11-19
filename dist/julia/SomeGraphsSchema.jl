@@ -242,25 +242,49 @@ end
 
 function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
     n_leaves = length(hclust.order)
-    n_merges = size(hclust.merges, 1)
-    size_per_merge = Vector{Int}(undef, n_merges)
-    for merge in 1:n_merges
-        size_per_merge[merge] = sum(
-            node < 0 ? 1 : size_per_merge[node] for node in (hclust.merges[merge, 1], hclust.merges[merge, 2])
-        )
+    lefts = [wire_node(node, n_leaves) for node in hclust.merges[:, 1]]
+    rights = [wire_node(node, n_leaves) for node in hclust.merges[:, 2]]
+    sizes = Int[]
+    for (left, right) in zip(lefts, rights)
+        push!(sizes, wire_node_size(left, sizes, n_leaves) + wire_node_size(right, sizes, n_leaves))
     end
-    wire_node = node -> node < 0 ? -node - 1 : n_leaves + node - 1
     heights = [
         write_number(height, element_path("$(path).heights", index)) for (index, height) in enumerate(hclust.heights)
     ]
+    order = hclust.order .- 1
+    check_tree(lefts, rights, heights, sizes, order, path)
     return Dict{String, Any}(
-        "lefts" => wire_node.(hclust.merges[:, 1]),
-        "rights" => wire_node.(hclust.merges[:, 2]),
+        "lefts" => lefts,
+        "rights" => rights,
         "heights" => heights,
-        "sizes" => size_per_merge,
-        "order" => hclust.order .- 1,
+        "sizes" => sizes,
+        "order" => order,
         "linkage" => String(hclust.linkage),
     )
+end
+
+# The wire node of an `Hclust` node: the leaf `-i` is `i - 1`, and the merge `i` is `n_leaves + i - 1`. A node which is
+# neither is `-1`, which the tree check rejects.
+function wire_node(node::Integer, n_leaves::Integer)::Int
+    if -n_leaves <= node <= -1
+        return -node - 1
+    elseif node >= 1
+        return n_leaves + node - 1
+    else
+        return -1
+    end
+end
+
+# The number of leaves under a wire node, given the sizes of the merges so far. A node which isn't a leaf or an earlier
+# merge has none, and the tree check rejects it.
+function wire_node_size(node::Integer, sizes::AbstractVector{<:Integer}, n_leaves::Integer)::Int
+    if 0 <= node < n_leaves
+        return 1
+    elseif n_leaves <= node < n_leaves + length(sizes)
+        return sizes[node - n_leaves + 1]
+    else
+        return 0
+    end
 end
 
 # Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
@@ -377,8 +401,6 @@ function read_buffer(json, reader::WireReader, path::AbstractString)::Vector{Flo
     return ltoh.(collect(reinterpret(Float32, Vector{UInt8}(bytes))))
 end
 
-# A tree in SciPy's linkage layout, checked: each merge joins two earlier nodes which no other merge joins, its size is
-# the number of leaves under it, and the order is a permutation of the leaves.
 function read_tree(json, path::AbstractString)::Hclust
     names = ("lefts", "rights", "heights", "sizes", "order", "linkage")
     read_object(json, path, names, nothing)
@@ -388,6 +410,24 @@ function read_tree(json, path::AbstractString)::Hclust
     sizes = read_vector(Int, read_integer, json["sizes"], "$(path).sizes")
     order = read_vector(Int, read_index, json["order"], "$(path).order")
     linkage = read_string(json["linkage"], "$(path).linkage")
+    check_tree(lefts, rights, heights, sizes, order .- 1, path)
+    n_leaves = length(order)
+    hclust_node = node -> node < n_leaves ? -(node + 1) : node - n_leaves + 1
+    merges = hcat(hclust_node.(lefts), hclust_node.(rights))
+    return Hclust(merges, heights, order, Symbol(linkage))
+end
+
+# Fail unless a tree in SciPy's linkage layout (with 0-based nodes and leaves) is valid: each merge joins two earlier
+# nodes which no other merge joins, its size is the number of leaves under it, and the order is a permutation of the
+# leaves.
+function check_tree(
+    lefts::AbstractVector{<:Integer},
+    rights::AbstractVector{<:Integer},
+    heights::AbstractVector{<:Real},
+    sizes::AbstractVector{<:Integer},
+    order::AbstractVector{<:Integer},
+    path::AbstractString,
+)::Nothing
     n_merges = length(lefts)
     if length(rights) != n_merges || length(heights) != n_merges || length(sizes) != n_merges
         wire_error(path, "expected as many lefts, rights, heights and sizes")
@@ -396,26 +436,24 @@ function read_tree(json, path::AbstractString)::Hclust
     if n_merges == 0 ? n_leaves > 1 : n_leaves != n_merges + 1
         wire_error(path, "expected one more leaf in the order than merges")
     end
-    if sort(order) != 1:n_leaves
+    if sort(order) != 0:(n_leaves - 1)
         wire_error("$(path).order", "expected a permutation of the leaves")
     end
     is_joined = fill(false, n_leaves + n_merges)
-    merges = Matrix{Int}(undef, n_merges, 2)
     for merge in 1:n_merges
         n_merged_leaves = 0
-        for (column, node) in enumerate((lefts[merge], rights[merge]))
+        for node in (lefts[merge], rights[merge])
             if node < 0 || node >= n_leaves + merge - 1 || is_joined[node + 1]
                 wire_error(path, "expected merge $(merge) to join two earlier nodes which no other merge joins")
             end
             is_joined[node + 1] = true
-            merges[merge, column] = node < n_leaves ? -(node + 1) : node - n_leaves + 1
             n_merged_leaves += node < n_leaves ? 1 : sizes[node - n_leaves + 1]
         end
         if sizes[merge] != n_merged_leaves
             wire_error("$(path).sizes", "expected the size of merge $(merge) to be the number of leaves under it")
         end
     end
-    return Hclust(merges, heights, order, Symbol(linkage))
+    return nothing
 end
 
 function write_struct(value::PixelSize, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}

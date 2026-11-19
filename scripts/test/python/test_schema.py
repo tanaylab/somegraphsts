@@ -6,7 +6,14 @@ in the ``PYTHONPATH``), and that the module of the real schema (in dist/python) 
 # pylint: disable=missing-function-docstring
 
 import importlib.util
+import json
+import re
+from collections.abc import Callable
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
+from typing import TypeVar
+from typing import cast
 
 import numpy as np
 import pytest
@@ -14,6 +21,8 @@ import somegraphs_schema as schema
 from scipy.cluster import hierarchy  # type: ignore[import-untyped]
 
 _REAL_SCHEMA = Path(__file__).parents[3] / "dist" / "python" / "somegraphs_schema.py"
+
+Struct = TypeVar("Struct", bound=schema.SchemaStruct)
 
 
 def test_defaults() -> None:
@@ -148,7 +157,7 @@ def test_type_errors() -> None:
         data.order = [0, -1]
     with pytest.raises(TypeError, match=r"^PointsGraphData\.order: expected a sequence, got str"):
         data.order = "01"  # type: ignore[assignment]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix\[0\]\[1\]: expected a float"):
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix\[0, 1\]: expected a float"):
         data.matrix = [[1, "2"]]  # type: ignore[list-item]
     with pytest.raises(TypeError, match=r"^PointsGraphData\.tree: expected a Tree"):
         data.tree = 1  # type: ignore[assignment]
@@ -200,6 +209,12 @@ def test_tree() -> None:
         schema.Tree(linkage_matrix=linkage_matrix, order=[0, 1], linkage="ward")
     with pytest.raises(TypeError, match=r"^Tree\.order\[0\]: expected a \(0-based\) index"):
         schema.Tree(linkage_matrix=linkage_matrix, order=[-1, 0, 1], linkage="ward")
+    with pytest.raises(TypeError, match=r"^Tree\.order: expected a sequence, got int"):
+        schema.Tree(linkage_matrix=linkage_matrix, order=3, linkage="ward")  # type: ignore[arg-type]
+    assert schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[], linkage="ward").order == []
+    assert schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[0], linkage="ward").order == [0]
+    with pytest.raises(TypeError, match=r"^Tree: expected an \(n - 1\) x 4 linkage matrix and n leaves"):
+        schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[0, 1], linkage="ward")
 
 
 def test_outputs() -> None:
@@ -218,6 +233,173 @@ def test_outputs() -> None:
     assert schema.Failed(message="oops").message == "oops"
     with pytest.raises(TypeError, match="tree"):
         schema.Placement(order=[0])  # type: ignore[call-arg]
+
+
+def _round_trip(struct_type: type[Struct], value: schema.SchemaStruct) -> Struct:
+    wire, buffers = schema.to_wire(value)
+    return schema.from_wire(struct_type, json.loads(json.dumps(wire)), buffers)
+
+
+def test_wire_graph() -> None:
+    graph = schema.PointsGraph(
+        data=schema.PointsGraphData(
+            xs=[1.5, 2.5],
+            names=["a", "b"],
+            labels=["x", None],
+            order=[1, 0],
+            matrix=[[1.0, 2.0], [3.0, 4.0]],
+            selection=(1, 2),
+        ),
+        configuration=schema.PointsGraphConfiguration(
+            mode=schema.Mode.slow, shape=2, palette=[("A", "red")], width=600
+        ),
+    )
+    wire, buffers = schema.to_wire(graph)
+    assert wire["kind"] == "PointsGraph"
+    assert wire["data"]["kind"] == "PointsGraphData"
+    assert wire["data"]["order"] == [1, 0]
+    assert wire["data"]["xs"] == {"$buffer": 0, "dtype": "float32", "length": 2}
+    assert np.frombuffer(buffers[0], dtype="<f4").tolist() == [1.5, 2.5]
+    assert wire["data"]["sizes"] is None
+    assert wire["configuration"]["shape"] == {"kind": "Circle", "radius": 2.0}
+    assert wire["configuration"]["mode"] == "slow"
+    assert _round_trip(schema.PointsGraph, graph) == graph
+    assert _round_trip(schema.Graph, graph) == graph
+
+
+def test_wire_inline_array() -> None:
+    wire, _ = schema.to_wire(schema.PointsGraphData())
+    wire["xs"] = [1, 2.5]
+    data = schema.from_wire(schema.PointsGraphData, wire)
+    assert data.xs.dtype == np.float64
+    assert data.xs.tolist() == [1.0, 2.5]
+
+
+def test_wire_tree() -> None:
+    linkage_matrix = hierarchy.linkage([[0.0], [10.0], [1.0]], "average")
+    data = schema.PointsGraphData(tree=schema.Tree.from_scipy(linkage_matrix, "average"))
+    wire, _ = schema.to_wire(data)
+    assert len(wire["tree"]["lefts"]) == 2
+    assert wire["tree"]["sizes"] == [2, 3]
+    assert wire["tree"]["linkage"] == "average"
+    assert _round_trip(schema.PointsGraphData, data) == data
+    empty = schema.PointsGraphData(tree=schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[], linkage="ward"))
+    assert _round_trip(schema.PointsGraphData, empty) == empty
+
+
+def test_wire_outputs() -> None:
+    placement = schema.Placement(
+        order=[2, 0, 1],
+        tree=None,
+        bounds=schema.Box(),
+        mode=schema.Mode.fast,
+        scales=[0.5],
+        status=schema.Status.partial,
+    )
+    assert _round_trip(schema.Placement, placement) == placement
+    assert _round_trip(schema.Outcome, schema.Failed(message="oops")) == schema.Failed(message="oops")
+
+
+# A points data with a tree of a linkage matrix and an order.
+def _tree_data(linkage_matrix: list[list[float]], order: list[int]) -> schema.PointsGraphData:
+    return schema.PointsGraphData(tree=schema.Tree(linkage_matrix=linkage_matrix, order=order, linkage="ward"))
+
+
+def test_wire_write_failures() -> None:
+    nan = float("nan")
+    cases: list[tuple[schema.SchemaStruct, str]] = [
+        (schema.Box(x0=nan), "value.x0: is not finite: nan"),
+        (
+            _tree_data([[0, 0, 1, 2]], [0, 1]),
+            "value.tree: expected merge 0 to join two earlier nodes which no other merge joins",
+        ),
+        (
+            _tree_data([[0, 3, 1, 2], [1, 2, 2, 3]], [0, 1, 2]),
+            "value.tree: expected merge 0 to join two earlier nodes which no other merge joins",
+        ),
+        (
+            _tree_data([[0, 1, 1, 3]], [0, 1]),
+            "value.tree.sizes: expected the size of merge 0 to be the number of leaves under it",
+        ),
+        (_tree_data([[0, 1, 1, 2]], [0, 0]), "value.tree.order: expected a permutation of the leaves"),
+        (
+            _tree_data([[0.5, 1, 1, 2]], [0, 1]),
+            "value.tree.linkage_matrix: expected whole numbers of nodes and of leaves",
+        ),
+        (_tree_data([[0, 1, nan, 2]], [0, 1]), "value.tree.linkage_matrix[0, 2]: is not finite: nan"),
+    ]
+    for value, message in cases:
+        with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+            schema.to_wire(value)
+    data = _tree_data([[0, 1, 1, 2]], [0, 1])
+    assert data.tree is not None
+    data.tree.linkage_matrix = np.zeros((1, 3))
+    with pytest.raises(ValueError, match=re.escape("value.tree.linkage_matrix: expected an (n - 1) x 4 matrix")):
+        schema.to_wire(data)
+    data = schema.PointsGraphData()
+    cast(list[Any], data.labels).append(3)
+    with pytest.raises(TypeError, match=r"^value\.labels\[0\]: expected a str, got int"):
+        schema.to_wire(data)
+    with pytest.raises(TypeError, match=r"^value: expected a SchemaStruct, got int"):
+        schema.to_wire(5)  # type: ignore[arg-type]
+
+
+def test_wire_read_failures() -> None:
+    wire, buffers = schema.to_wire(schema.PointsGraph())
+    bad_tree = {
+        "lefts": [0, 3],
+        "rights": [1, 2],
+        "heights": [1.0, 2.0],
+        "sizes": [2, 3],
+        "order": [0, 0, 1],
+        "linkage": "ward",
+    }
+    cases: list[tuple[Callable[[Any], Any], Sequence[bytes], str]] = [
+        (
+            lambda graph: graph["configuration"]["shape"].update(kind="Hexagon"),
+            buffers,
+            'graph.configuration.shape.kind: is not a kind of Shape: "Hexagon"',
+        ),
+        (lambda graph: graph["data"].pop("names"), buffers, "graph.data.names: is missing"),
+        (lambda graph: graph["data"].update(sise=1), buffers, "graph.data.sise: is not a field"),
+        (lambda graph: graph["configuration"].update(title=3), buffers, "graph.configuration.title: expected a string"),
+        (
+            lambda graph: graph["configuration"].update(mode="medium"),
+            buffers,
+            'graph.configuration.mode: is not a Mode: "medium"',
+        ),
+        (lambda graph: graph.update(kind="BarsGraph"), buffers, 'graph.kind: expected "PointsGraph"'),
+        (lambda graph: graph["data"].update(order=[0, -1]), buffers, "graph.data.order[1]: expected a (0-based) index"),
+        (lambda graph: graph["data"].update(order=[True]), buffers, "graph.data.order[0]: expected an integer"),
+        (lambda graph: graph["data"].update(matrix=[[1, "x"]]), buffers, "graph.data.matrix[0, 1]: expected a number"),
+        (
+            lambda graph: graph["data"].update(matrix=[[float("inf")]]),
+            buffers,
+            "graph.data.matrix[0, 0]: is not finite: inf",
+        ),
+        (
+            lambda graph: graph["data"].update(tree=bad_tree),
+            buffers,
+            "graph.data.tree.order: expected a permutation of the leaves",
+        ),
+        (
+            lambda graph: graph["data"]["xs"].update(dtype="float64"),
+            buffers,
+            'graph.data.xs.dtype: expected "float32"',
+        ),
+        (lambda graph: None, [], "graph.data.xs: refers to the buffer 0, but there are only 0"),
+        (lambda graph: None, [b"\x01\x02"], "graph.data.xs: the buffer 0 has 2 bytes, but 0 float32 elements need 0"),
+        (lambda graph: None, [*buffers, b""], "graph: the buffer 1 isn't referenced"),
+    ]
+    for modify, read_buffers, message in cases:
+        modified = json.loads(json.dumps(wire))
+        modify(modified)
+        with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+            schema.from_wire(schema.PointsGraph, modified, read_buffers, name="graph")
+    with pytest.raises(ValueError, match="^value: expected an object$"):
+        schema.from_wire(schema.Box, 5)
+    with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
+        schema.from_wire(int, {})  # type: ignore[type-var]
 
 
 def test_real_schema_loads() -> None:

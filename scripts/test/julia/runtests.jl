@@ -194,6 +194,15 @@ end
         @testset "failures to write" begin
             @test_throws "value.x0: is not finite: NaN" to_wire(Box(; x0 = NaN))
             @test_throws "value.order[1]: is not a (1-based) index: 0" to_wire(PointsGraphData(; order = [0]))
+            @test_throws "value.tree: expected merge 1 to join two earlier nodes which no other merge joins" to_wire(
+                PointsGraphData(; tree = Clustering.Hclust([-1 -1], [1.0], [1, 2], :ward)),
+            )
+            @test_throws "value.tree: expected merge 1 to join two earlier nodes which no other merge joins" to_wire(
+                PointsGraphData(; tree = Clustering.Hclust([-1 0], [1.0], [1, 2], :ward)),
+            )
+            @test_throws "value.tree.order: expected a permutation of the leaves" to_wire(
+                PointsGraphData(; tree = Clustering.Hclust([-1 -2], [1.0], [1, 1], :ward)),
+            )
         end
 
         @testset "failures to read" begin
