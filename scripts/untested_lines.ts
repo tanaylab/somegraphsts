@@ -1,8 +1,8 @@
-// Check the lcov coverage of the tests (from c8 for TypeScript, from llvm-cov for C). Every line which isn't covered
-// must be marked with an `UNTESTED` comment, and every line marked `UNTESTED` must indeed not be covered. A line marked
-// `ONLY SEEMS TESTED` may be either (coverage tools misreport some lines). So may a line of only closing brackets, or
-// of only a call of `unreachable`. Each lcov file must cover some source. Any record this doesn't understand is an
-// error.
+// Check the lcov coverage of the tests (from c8 for TypeScript, from llvm-cov for C, and from coverage.py for Python).
+// Every line which isn't covered must be marked with an `UNTESTED` comment, and every line marked `UNTESTED` must
+// indeed not be covered. A line marked `ONLY SEEMS TESTED` may be either (coverage tools misreport some lines). So may
+// a line of only closing brackets, or of only a call of `unreachable`. Each lcov file must cover some source. Any
+// record this doesn't understand is an error.
 //
 // Usage: node scripts/untested_lines.ts <coverage.lcov> ...
 import { readFileSync } from "node:fs";

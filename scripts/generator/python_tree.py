@@ -37,7 +37,8 @@ class Tree:
         A tree from a SciPy linkage matrix (e.g. from ``scipy.cluster.hierarchy.linkage``), and the name of its linkage
         method. The order of the leaves is the order of the dendrogram.
         """
-        from scipy.cluster import hierarchy  # type: ignore[import-untyped]
+        # Imported here, so only this method needs SciPy.
+        from scipy.cluster import hierarchy  # type: ignore[import-untyped]  # pylint: disable=import-outside-toplevel
 
         matrix = np.asarray(linkage_matrix, dtype=np.float64)
         order = [int(leaf) for leaf in hierarchy.leaves_list(matrix)]
@@ -65,6 +66,7 @@ def _is_tree_size(n_merges: int, n_leaves: int) -> bool:
 # Fail unless a tree in SciPy's linkage layout is valid: each merge joins two earlier nodes which no other merge joins,
 # its size is the number of leaves under it, and the order is a permutation of the leaves.
 def _check_tree(
+    *,
     lefts: Sequence[int],
     rights: Sequence[int],
     heights: Sequence[float],
@@ -112,7 +114,7 @@ def _write_tree(value: Any, buffers: list[bytes], path: str) -> dict[str, Any]:
     rights = [int(node) for node in matrix[:, 1]]
     sizes = [int(size) for size in matrix[:, 3]]
     order = _check_sequence(_check_index)(value.order, f"{path}.order")
-    _check_tree(lefts, rights, heights, sizes, order, path)
+    _check_tree(lefts=lefts, rights=rights, heights=heights, sizes=sizes, order=order, path=path)
     return {
         "lefts": lefts,
         "rights": rights,
@@ -131,6 +133,6 @@ def _read_tree(json: Any, reader: _WireReader, path: str) -> Tree:
     sizes = _read_sequence(_read_int)(json["sizes"], reader, f"{path}.sizes")
     order = _read_sequence(_read_index)(json["order"], reader, f"{path}.order")
     linkage = _read_str(json["linkage"], reader, f"{path}.linkage")
-    _check_tree(lefts, rights, heights, sizes, order, path)
+    _check_tree(lefts=lefts, rights=rights, heights=heights, sizes=sizes, order=order, path=path)
     matrix = np.column_stack((lefts, rights, heights, sizes)).astype(np.float64)
     return Tree(linkage_matrix=matrix, order=order, linkage=linkage)

@@ -57,6 +57,9 @@ PYTHON_ENV = PYTHONPATH=$(PYTHON_GOLDEN) MYPYPATH=$(PYTHON_GOLDEN) PYTHONDONTWRI
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
 MYPY = mypy --strict --python-version 3.11 --cache-dir build/mypy
+# The pylint settings of somegraphspy.
+PYLINT = pylint --good-names=X --disable=fixme,protected-access,wrong-import-position,no-name-in-module,bare-except \
+    --disable=too-many-arguments,too-many-locals,too-many-public-methods,too-few-public-methods,line-too-long
 # Spelled indirectly, so the check for leftover temporary code doesn't find its own name in this file.
 TODO = todo
 TODO_X = $(TODO)x
@@ -127,6 +130,8 @@ build/.did.lint-c: $(C_ALL) c/.clang-tidy | build
 
 build/.did.lint-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	flake8 --max-line-length 120 $(PYTHON_TESTS) $(PYTHON_GOLDEN) $(PYTHON_SCHEMA)
+	$(PYTHON_ENV) $(PYLINT) $(PYTHON_TESTS) $(PYTHON_GOLDEN)
+	$(PYLINT) $(PYTHON_SCHEMA)
 	@touch $@
 
 build/.did.lint-r: $(SCRIPTS) $(R_SCHEMA) .lintr | build
@@ -247,8 +252,11 @@ build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl $(SCRIPTS) | 
 	$(MAKE) -j1 -C $(GOLDEN_PACKAGE) lint floss jet aqua untested_lines
 	@touch $@
 
+# The coverage of the golden module, whose data file is kept out of the sources.
 build/.did.test-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
-	$(PYTHON_ENV) pytest -p no:cacheprovider --quiet $(PYTHON_TESTS)
+	@mkdir -p build/coverage
+	$(PYTHON_ENV) COVERAGE_FILE=build/coverage/python.data pytest -p no:cacheprovider --quiet \
+	    --cov=somegraphs_schema --cov-report=lcov:build/coverage/python.lcov $(PYTHON_TESTS)
 	@touch $@
 
 build/.did.test-r: $(SCRIPTS) $(R_SCHEMA) | build
@@ -271,10 +279,11 @@ build/coverage/c.lcov: build/native/test_sum_coverage
 	    $(C_SOURCES) > $@
 
 # Each lcov file names its sources relative to where its tests ran: ts/ for the TypeScript sources, the root for the C
-# sources and for the scripts.
-build/.did.coverage: build/.did.test-ts build/.did.test-scripts build/coverage/c.lcov scripts/untested_lines.ts
+# sources, the scripts and the golden Python module.
+build/.did.coverage: build/.did.test-ts build/.did.test-scripts build/.did.test-python build/coverage/c.lcov \
+    scripts/untested_lines.ts
 	cd ts && $(NODE) ../scripts/untested_lines.ts ../build/coverage/ts/lcov.info
-	$(NODE) scripts/untested_lines.ts build/coverage/c.lcov build/coverage/scripts/lcov.info
+	$(NODE) scripts/untested_lines.ts build/coverage/c.lcov build/coverage/scripts/lcov.info build/coverage/python.lcov
 	@touch $@
 
 # Documentation: TypeDoc for the TypeScript API, Doxygen for the C API. Both fail on any warning.

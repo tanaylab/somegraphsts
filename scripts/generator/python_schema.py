@@ -31,8 +31,13 @@ class SchemaStruct:
     # The name of each field, with how to write it to the wire and read it back, in schema order.
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
-    def __init__(self) -> None:
-        raise TypeError(f"{type(self).__name__} is abstract: construct one of its members")
+    # Whether this is a union (or this base class), which can't be constructed. Each struct sets it to `False`.
+    _IS_ABSTRACT: ClassVar[bool] = True
+
+    def __new__(cls, *_arguments: Any, **_keyword_arguments: Any) -> Self:
+        if cls._IS_ABSTRACT:
+            raise TypeError(f"{cls.__name__} is abstract: construct one of its members")
+        return super().__new__(cls)
 
     def __setattr__(self, name: str, value: Any) -> None:
         check = type(self)._CHECKS.get(name)

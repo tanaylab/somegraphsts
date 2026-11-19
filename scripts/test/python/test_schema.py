@@ -61,10 +61,10 @@ def test_defaults_are_not_shared() -> None:
 
 def test_required_fields() -> None:
     with pytest.raises(TypeError, match="height"):
-        schema.Size(width=1)  # type: ignore[call-arg]
+        schema.Size(width=1)  # type: ignore[call-arg]  # pylint: disable=missing-kwoa
     assert schema.Size(width=1, height=2).height == 2
     with pytest.raises(TypeError, match="name"):
-        schema.NamedPalette()  # type: ignore[call-arg]
+        schema.NamedPalette()  # type: ignore[call-arg]  # pylint: disable=missing-kwoa
 
 
 def test_abstract_types() -> None:
@@ -128,9 +128,9 @@ def test_float_arrays() -> None:
 
 def test_conversions() -> None:
     configuration = schema.PointsGraphConfiguration(width=np.int64(10))  # type: ignore[arg-type]
-    assert type(configuration.width) is int
+    assert isinstance(configuration.width, int)
     assert schema.Circle(radius=2).radius == 2.0
-    assert type(schema.Circle(radius=2).radius) is float
+    assert isinstance(schema.Circle(radius=2).radius, float)
     data = schema.PointsGraphData(order=(1, 0), labels=["a", None])
     assert data.order == [1, 0]
     assert data.labels == ["a", None]
@@ -258,7 +258,7 @@ def test_outputs() -> None:
     assert schema.Drawn(placement=placement).placement is placement
     assert schema.Failed(message="oops").message == "oops"
     with pytest.raises(TypeError, match="tree"):
-        schema.Placement(order=[0])  # type: ignore[call-arg]
+        schema.Placement(order=[0])  # type: ignore[call-arg]  # pylint: disable=missing-kwoa
 
 
 def _round_trip(struct_type: type[Struct], value: schema.SchemaStruct) -> Struct:
@@ -368,6 +368,15 @@ def test_wire_write_failures() -> None:
         schema.to_wire(data)
     with pytest.raises(TypeError, match=r"^value: expected a SchemaStruct, got int"):
         schema.to_wire(5)  # type: ignore[arg-type]
+    # Values which only get into a struct around its checks, which `to_wire` still catches.
+    data = schema.PointsGraphData()
+    object.__setattr__(data, "labels", 5)
+    with pytest.raises(TypeError, match=r"^value\.labels: expected a sequence, got int"):
+        schema.to_wire(data)
+    data = schema.PointsGraphData()
+    object.__setattr__(data, "tree", 5)
+    with pytest.raises(TypeError, match=r"^value\.tree: expected a Tree, got int"):
+        schema.to_wire(data)
 
 
 def test_wire_read_failures() -> None:
@@ -416,6 +425,22 @@ def test_wire_read_failures() -> None:
         (lambda graph: None, [], "graph.data.xs: refers to the buffer 0, but there are only 0"),
         (lambda graph: None, [b"\x01\x02"], "graph.data.xs: the buffer 0 has 2 bytes, but 0 float32 elements need 0"),
         (lambda graph: None, [*buffers, b""], "graph: the buffer 1 isn't referenced"),
+        (
+            lambda graph: graph["configuration"].update(is_shown=1),
+            buffers,
+            "graph.configuration.is_shown: expected a boolean",
+        ),
+        (lambda graph: graph["data"].update(names=5), buffers, "graph.data.names: expected an array"),
+        (
+            lambda graph: graph["data"].update(tree={**bad_tree, "rights": [1]}),
+            buffers,
+            "graph.data.tree: expected as many lefts, rights, heights and sizes",
+        ),
+        (
+            lambda graph: graph["data"].update(tree={**bad_tree, "order": [0, 1]}),
+            buffers,
+            "graph.data.tree: expected one more leaf in the order than merges",
+        ),
     ]
     for modify, read_buffers, message in cases:
         modified = json.loads(json.dumps(wire))
@@ -424,6 +449,8 @@ def test_wire_read_failures() -> None:
             schema.from_wire(schema.PointsGraph, modified, read_buffers, name="graph")
     with pytest.raises(ValueError, match="^value: expected an object$"):
         schema.from_wire(schema.Box, 5)
+    with pytest.raises(ValueError, match="^value: expected an object$"):
+        schema.from_wire(schema.Outcome, 5)
     with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
         schema.from_wire(int, {})  # type: ignore[type-var]
 

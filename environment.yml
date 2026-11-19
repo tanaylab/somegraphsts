@@ -26,6 +26,8 @@ dependencies:
   - flake8
   - mypy
   - jedi
+  - pylint
+  - pytest-cov
   - r-base=4.4
   - r-jsonlite
   - r-testthat
