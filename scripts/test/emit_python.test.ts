@@ -75,7 +75,7 @@ describe("python_module rejects", () => {
             message: /a string shorthand of Palette matches Named and Other/,
         },
         {
-            name: "two members of a union with two array fields",
+            name: "two members of a union with two array fields, the first of strings",
             definitions: {
                 Palette: union("First", "Second"),
                 First: member("First", {
@@ -83,7 +83,7 @@ describe("python_module rejects", () => {
                     colors: field({ type: "array", items: STRING }, []),
                 }),
                 Second: member("Second", {
-                    values: field({ type: "array", items: NUMBER }, []),
+                    names: field({ type: "array", items: STRING }, []),
                     colors: field({ type: "array", items: STRING }, []),
                 }),
                 Holder: struct({ palette: field(ref("Palette"), { kind: "First" }) }),

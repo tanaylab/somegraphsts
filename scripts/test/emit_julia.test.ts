@@ -8,6 +8,7 @@ import {
     graph_kind,
     INDEX,
     inputs_file,
+    INTEGER,
     type Json,
     member,
     NUMBER,
@@ -175,7 +176,7 @@ describe("julia_module rejects", () => {
             message: /a string shorthand of Palette matches Named and Other/,
         },
         {
-            name: "two members of a union with two array fields",
+            name: "two members of a union with two array fields, the first of strings",
             definitions: {
                 Palette: union("First", "Second"),
                 First: member("First", {
@@ -183,11 +184,26 @@ describe("julia_module rejects", () => {
                     colors: field({ type: "array", items: STRING }, []),
                 }),
                 Second: member("Second", {
-                    values: field({ type: "array", items: NUMBER }, []),
+                    names: field({ type: "array", items: STRING }, []),
                     colors: field({ type: "array", items: STRING }, []),
                 }),
             },
             message: /a map shorthand of Palette matches First and Second/,
+        },
+        {
+            name: "two members of a union with two array fields, the first of numbers",
+            definitions: {
+                Palette: union("First", "Second"),
+                First: member("First", {
+                    values: field({ type: "array", items: NUMBER }, []),
+                    colors: field({ type: "array", items: STRING }, []),
+                }),
+                Second: member("Second", {
+                    values: field({ type: "array", items: INTEGER }, []),
+                    colors: field({ type: "array", items: STRING }, []),
+                }),
+            },
+            message: /a pairs shorthand of Palette matches First and Second/,
         },
     ];
     for (const { name, definitions, message } of cases) {

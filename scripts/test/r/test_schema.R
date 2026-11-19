@@ -63,6 +63,8 @@ test_that("shorthands", {
     expect_identical(configuration$palette, CategoricalPalette(keys = "C", colors = "green"))
     configuration$palette <- c(D = "pink")
     expect_identical(configuration$palette, CategoricalPalette(keys = "D", colors = "pink"))
+    configuration$palette <- ContinuousPalette(values = c(0, 1.5), colors = c("white", "red"))
+    expect_s3_class(configuration$palette, "ContinuousPalette")
     configuration$shape <- 3
     expect_identical(configuration$shape, Circle(radius = 3))
     configuration$box <- c(2, 4)

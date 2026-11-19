@@ -27,7 +27,7 @@ import {
     type UnionDefinition,
 } from "./model.ts";
 import { leaf_structs, struct_named, struct_order } from "./order.ts";
-import { union_shorthands } from "./shorthands.ts";
+import { type PairsShorthand, union_shorthands } from "./shorthands.ts";
 import { unreachable } from "./unreachable.ts";
 
 /** The name of the generated Julia module. */
@@ -801,8 +801,9 @@ function struct_value(definition: StructDefinition, value: JsonValue | undefined
 }
 
 // The `Base.convert` methods of the shorthand rules: wrapping a scalar in the one member of a union with a single field
-// of its type; an ordered map or a vector of pairs into the one member of a union with exactly two array fields; and a
-// tuple into a struct, by its fields in order. A rule which matches more than one member of a union fails.
+// of its type; an ordered map into the one member of a union with exactly two array fields, the first of strings; a
+// vector of pairs into the one such member whose first array is of numbers; and a tuple into a struct, by its fields in
+// order. A rule which matches more than one member of a union fails.
 function shorthand_conversions(model: Model, layout: GraphLayout | null): Conversion[] {
     const conversions: Conversion[] = [];
     for (const definition of model.definitions.values()) {
@@ -828,7 +829,7 @@ function shorthand_conversions(model: Model, layout: GraphLayout | null): Conver
 
 // The conversions of the shorthand rules of a union.
 function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
-    const { scalars, pairs } = union_shorthands(model, union, "Julia");
+    const { scalars, map, pairs } = union_shorthands(model, union, "Julia");
     const conversions: Conversion[] = scalars.map(({ scalar, member, field }) => ({
         target: union.name,
         argument: SCALAR_TYPES[scalar],
@@ -836,26 +837,30 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
         statements: [],
         fields: [`${field.name} = value`],
     }));
-    if (pairs !== null) {
-        const { member, keys, values } = pairs;
-        const conversion = (
-            argument: string,
-            statements: readonly string[],
-            keys_value: string,
-            values_value: string,
-        ): Conversion => ({
-            target: union.name,
-            argument,
-            result: member.name,
-            statements,
-            fields: [`${keys.name} = ${keys_value}`, `${values.name} = ${values_value}`],
-        });
+    const conversion = (
+        { member, keys, values }: PairsShorthand,
+        argument: string,
+        statements: readonly string[],
+        keys_value: string,
+        values_value: string,
+    ): Conversion => ({
+        target: union.name,
+        argument,
+        result: member.name,
+        statements,
+        fields: [`${keys.name} = ${keys_value}`, `${values.name} = ${values_value}`],
+    });
+    if (map !== null) {
         // StaticLint doesn't know the `names` method which NamedArrays adds to `Base`.
         const names_statement = "names_of_keys = collect(Base.names(value, 1))  # NOLINT";
         conversions.push(
-            conversion("OrderedDict", [], "collect(Base.keys(value))", "collect(Base.values(value))"),
-            conversion("NamedVector", [names_statement], "names_of_keys", "collect(value.array)"),
-            conversion("AbstractVector{<:Union{Pair, Tuple{Any, Any}}}", [], "first.(value)", "last.(value)"),
+            conversion(map, "OrderedDict", [], "collect(Base.keys(value))", "collect(Base.values(value))"),
+            conversion(map, "NamedVector", [names_statement], "names_of_keys", "collect(value.array)"),
+        );
+    }
+    if (pairs !== null) {
+        conversions.push(
+            conversion(pairs, "AbstractVector{<:Union{Pair, Tuple{Any, Any}}}", [], "first.(value)", "last.(value)"),
         );
     }
     return conversions;

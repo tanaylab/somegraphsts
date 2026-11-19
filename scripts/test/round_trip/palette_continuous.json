@@ -1,0 +1,5 @@
+{
+    "type": "Palette",
+    "value": { "kind": "ContinuousPalette", "values": [0, 0.5, 1], "colors": ["white", "yellow", "red"] },
+    "buffers": []
+}

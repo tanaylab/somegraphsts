@@ -85,10 +85,11 @@
             "properties": { "kind": { "const": "Triangle" } }
         },
         "Palette": {
-            "description": "The colors of the points: {AutomaticColors}, a {NamedPalette} or a {CategoricalPalette}.",
+            "description": "The colors of the points: {AutomaticColors}, a {NamedPalette}, a {ContinuousPalette} or a {CategoricalPalette}.",
             "oneOf": [
                 { "$ref": "#/$defs/AutomaticColors" },
                 { "$ref": "#/$defs/NamedPalette" },
+                { "$ref": "#/$defs/ContinuousPalette" },
                 { "$ref": "#/$defs/CategoricalPalette" }
             ]
         },
@@ -107,6 +108,27 @@
             "properties": {
                 "kind": { "const": "NamedPalette" },
                 "name": { "description": "The name of the palette.", "type": "string" }
+            }
+        },
+        "ContinuousPalette": {
+            "description": "An explicit color for each value.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "ContinuousPalette" },
+                "values": {
+                    "description": "The values, in increasing order.",
+                    "type": "array",
+                    "items": { "type": "number" },
+                    "default": []
+                },
+                "colors": {
+                    "description": "The color of each value.",
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "default": []
+                }
             }
         },
         "CategoricalPalette": {

@@ -31,7 +31,7 @@ import {
     type UnionDefinition,
 } from "./model.ts";
 import { leaf_structs, struct_named, struct_order, union_named } from "./order.ts";
-import { union_shorthands } from "./shorthands.ts";
+import { type PairsShorthand, union_shorthands } from "./shorthands.ts";
 import { unreachable } from "./unreachable.ts";
 
 /** The name of the generated Python module (and its file, with `.py`). */
@@ -507,11 +507,12 @@ function input_type(type: FieldType, model: Model): string {
         case "struct":
             return `${type.name} | tuple[Any, ...]`;
         case "union": {
-            const { scalars, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
+            const { scalars, map, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
             return [
                 type.name,
                 ...scalars.map(({ scalar }) => SCALAR_TYPES[scalar]),
-                ...(pairs === null ? [] : ["dict[Any, Any]", "Sequence[tuple[Any, Any]]"]),
+                ...(map === null ? [] : ["dict[Any, Any]"]),
+                ...(pairs === null ? [] : ["Sequence[tuple[Any, Any]]"]),
             ].join(" | ");
         }
         case "array":
@@ -603,15 +604,20 @@ function convert_expression(type: FieldType, value: string, path: string, model:
         case "struct":
             return `_to_struct(${value}, ${path}, ${type.name})`;
         case "union": {
-            const { scalars, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
+            const { scalars, map, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
             const scalar_items = scalars.map(
                 ({ scalar, member, field }) => `(${SCALAR_PREDICATES[scalar]}, ${member.name}, "${field.name}")`,
             );
             const scalars_text =
                 scalar_items.length === 1 ? `(${String(scalar_items[0])},)` : `(${scalar_items.join(", ")})`;
-            const pairs_text =
-                pairs === null ? "None" : `(${pairs.member.name}, "${pairs.keys.name}", "${pairs.values.name}")`;
-            return `_to_union(${value}, ${path}, ${type.name}, ${scalars_text}, ${pairs_text})`;
+            const pairs_text = (shorthand: PairsShorthand | null): string =>
+                shorthand === null
+                    ? "None"
+                    : `(${shorthand.member.name}, "${shorthand.keys.name}", "${shorthand.values.name}")`;
+            return (
+                `_to_union(${value}, ${path}, ${type.name}, ${scalars_text}, map_member=${pairs_text(map)}, ` +
+                `pairs_member=${pairs_text(pairs)})`
+            );
         }
         case "array":
             return `_to_floats(${value}, ${path})`;

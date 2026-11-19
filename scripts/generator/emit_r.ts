@@ -462,9 +462,9 @@ function enum_values(name: string, model: Model): string {
     return `c(${definition.values.map((value) => JSON.stringify(value)).join(", ")})`;
 }
 
-// The check of a union field, which converts its shorthands.
+// The check of a union field, which converts its shorthands. R has no pairs, so it has no pairs shorthand.
 function union_check(union: UnionDefinition, model: Model): RExpression {
-    const { scalars, pairs } = union_shorthands(model, union, "R");
+    const { scalars, map } = union_shorthands(model, union, "R");
     const scalar_members = scalars.map(({ scalar, member, field }) =>
         r_call("list", [
             `is_scalar = ${SCALAR_PREDICATES[scalar]}`,
@@ -472,17 +472,17 @@ function union_check(union: UnionDefinition, model: Model): RExpression {
             `field = "${field.name}"`,
         ]),
     );
-    const pairs_member =
-        pairs === null
+    const map_member =
+        map === null
             ? "NULL"
             : r_call("list", [
-                  `member = "${pairs.member.name}"`,
-                  `keys = "${pairs.keys.name}"`,
-                  `values = "${pairs.values.name}"`,
+                  `member = "${map.member.name}"`,
+                  `keys = "${map.keys.name}"`,
+                  `values = "${map.values.name}"`,
               ]);
     return {
         call: ".to_union",
-        arguments: [`"${union.name}"`, { call: "list", arguments: scalar_members }, pairs_member],
+        arguments: [`"${union.name}"`, { call: "list", arguments: scalar_members }, map_member],
     };
 }
 

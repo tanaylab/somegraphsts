@@ -104,8 +104,8 @@ def test_shorthands() -> None:
     assert configuration.palette == schema.NamedPalette(name="Blues")
     configuration.palette = {"A": "red", "B": "blue"}
     assert configuration.palette == schema.CategoricalPalette(keys=["A", "B"], colors=["red", "blue"])
-    configuration.palette = [("C", "green")]
-    assert configuration.palette == schema.CategoricalPalette(keys=["C"], colors=["green"])
+    configuration.palette = [(0, "white"), (1.5, "red")]
+    assert configuration.palette == schema.ContinuousPalette(values=[0, 1.5], colors=["white", "red"])
     configuration.shape = 3
     assert configuration.shape == schema.Circle(radius=3)
     configuration.box = (2, 4)
@@ -160,6 +160,8 @@ def test_type_errors() -> None:
         configuration.box = (1, 2, 3)
     with pytest.raises(TypeError, match=r"^CategoricalPalette\.colors\[0\]: expected a str"):
         configuration.palette = {"A": 1}
+    with pytest.raises(TypeError, match=r"^ContinuousPalette\.values\[0\]: expected a "):
+        configuration.palette = [("A", "red")]
     data = schema.PointsGraphData()
     with pytest.raises(TypeError, match=r"^PointsGraphData\.order\[1\]: expected a \(0-based\) index, got int: -1$"):
         data.order = [0, -1]

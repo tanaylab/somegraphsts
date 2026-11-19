@@ -225,6 +225,8 @@ def _to_union(
     path: str,
     union_type: type[Struct],
     scalar_members: Sequence[tuple[Callable[[Any], bool], type[SchemaStruct], str]],
+    *,
+    map_member: tuple[type[SchemaStruct], str, str] | None,
     pairs_member: tuple[type[SchemaStruct], str, str] | None,
 ) -> Struct:
     if isinstance(value, union_type):
@@ -232,15 +234,19 @@ def _to_union(
     for is_scalar, member_type, field_name in scalar_members:
         if is_scalar(value):
             return cast(Struct, member_type(**{field_name: value}))
-    if pairs_member is not None:
+    if map_member is not None and isinstance(value, dict):
+        member_type, keys_name, values_name = map_member
+        return cast(Struct, member_type(**{keys_name: list(value.keys()), values_name: list(value.values())}))
+    if (
+        pairs_member is not None
+        and _is_sequence(value)
+        and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value)
+    ):
         member_type, keys_name, values_name = pairs_member
-        if isinstance(value, dict):
-            return cast(Struct, member_type(**{keys_name: list(value.keys()), values_name: list(value.values())}))
-        if _is_sequence(value) and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value):
-            return cast(
-                Struct,
-                member_type(**{keys_name: [pair[0] for pair in value], values_name: [pair[1] for pair in value]}),
-            )
+        return cast(
+            Struct,
+            member_type(**{keys_name: [pair[0] for pair in value], values_name: [pair[1] for pair in value]}),
+        )
     raise _type_error(path, f"a {union_type.__name__} (or one of its shorthands)", value)
 
 

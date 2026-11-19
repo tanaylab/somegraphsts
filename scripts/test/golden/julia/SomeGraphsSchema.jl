@@ -11,6 +11,7 @@ export AutomaticColors
 export Box
 export CategoricalPalette
 export Circle
+export ContinuousPalette
 export Drawn
 export Failed
 export Graph
@@ -59,7 +60,8 @@ abstract type Polygon <: Shape end
 """
     abstract type Palette end
 
-The colors of the points: [`AutomaticColors`](@ref), a [`NamedPalette`](@ref) or a [`CategoricalPalette`](@ref).
+The colors of the points: [`AutomaticColors`](@ref), a [`NamedPalette`](@ref), a [`ContinuousPalette`](@ref) or a
+[`CategoricalPalette`](@ref).
 """
 abstract type Palette end
 
@@ -169,6 +171,22 @@ A named palette, e.g. `Viridis`.
 """
 @kwdef mutable struct NamedPalette <: Palette
     name::AbstractString
+end
+
+"""
+    @kwdef mutable struct ContinuousPalette <: Palette
+        values::AbstractVector{<:Real} = Float64[]
+        colors::AbstractVector{<:AbstractString} = String[]
+    end
+
+An explicit color for each value.
+
+  - `values`: The values, in increasing order.
+  - `colors`: The color of each value.
+"""
+@kwdef mutable struct ContinuousPalette <: Palette
+    values::AbstractVector{<:Real} = Float64[]
+    colors::AbstractVector{<:AbstractString} = String[]
 end
 
 """
@@ -385,8 +403,8 @@ function Base.convert(::Type{Palette}, value::NamedVector)::CategoricalPalette
     return CategoricalPalette(; keys = names_of_keys, colors = collect(value.array))
 end
 
-function Base.convert(::Type{Palette}, value::AbstractVector{<:Union{Pair, Tuple{Any, Any}}})::CategoricalPalette
-    return CategoricalPalette(; keys = first.(value), colors = last.(value))
+function Base.convert(::Type{Palette}, value::AbstractVector{<:Union{Pair, Tuple{Any, Any}}})::ContinuousPalette
+    return ContinuousPalette(; values = first.(value), colors = last.(value))
 end
 
 function Base.convert(::Type{Outcome}, value::AbstractString)::Failed
@@ -403,6 +421,10 @@ end
 
 function Base.convert(::Type{NamedPalette}, value::Tuple{Any})::NamedPalette
     return NamedPalette(; name = value[1])
+end
+
+function Base.convert(::Type{ContinuousPalette}, value::Tuple{Any, Any})::ContinuousPalette
+    return ContinuousPalette(; values = value[1], colors = value[2])
 end
 
 function Base.convert(::Type{CategoricalPalette}, value::Tuple{Any, Any})::CategoricalPalette
@@ -844,6 +866,8 @@ function read_struct(::Type{Palette}, json, reader::WireReader, path::AbstractSt
         return read_struct(AutomaticColors, json, reader, path)
     elseif kind == "NamedPalette"
         return read_struct(NamedPalette, json, reader, path)
+    elseif kind == "ContinuousPalette"
+        return read_struct(ContinuousPalette, json, reader, path)
     elseif kind == "CategoricalPalette"
         return read_struct(CategoricalPalette, json, reader, path)
     else
@@ -867,6 +891,38 @@ end
 function read_struct(::Type{NamedPalette}, json, ::WireReader, path::AbstractString)::NamedPalette
     read_object(json, path, ("name",), "NamedPalette")
     return NamedPalette(; name = read_string(json["name"], "$(path).name"))
+end
+
+function write_struct(value::ContinuousPalette, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "ContinuousPalette",
+        "values" => Float64[
+            write_number(element_0, element_path("$(path).values", index_0)) for
+            (index_0, element_0) in enumerate(value.values)
+        ],
+        "colors" => String[
+            write_string(element_0, element_path("$(path).colors", index_0)) for
+            (index_0, element_0) in enumerate(value.colors)
+        ],
+    )
+end
+
+function read_struct(::Type{ContinuousPalette}, json, ::WireReader, path::AbstractString)::ContinuousPalette
+    read_object(json, path, ("values", "colors"), "ContinuousPalette")
+    return ContinuousPalette(;
+        values = read_vector(
+            Float64,
+            (element_0, path_0) -> read_number(element_0, path_0),
+            json["values"],
+            "$(path).values",
+        ),
+        colors = read_vector(
+            String,
+            (element_0, path_0) -> read_string(element_0, path_0),
+            json["colors"],
+            "$(path).colors",
+        ),
+    )
 end
 
 function write_struct(value::CategoricalPalette, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}

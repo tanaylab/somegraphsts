@@ -12,7 +12,7 @@ export interface ScalarShorthand {
     readonly field: Field;
 }
 
-/** The member of a union with exactly two array fields, which a map (or a list of pairs) stands for. */
+/** A member of a union with exactly two array fields, which a map or a list of pairs stands for. */
 export interface PairsShorthand {
     readonly member: StructDefinition;
     readonly keys: Field;
@@ -23,13 +23,16 @@ export interface PairsShorthand {
 export interface UnionShorthands {
     /** The scalar shorthands, in the order of {@link SCALAR_NAMES}. */
     readonly scalars: readonly ScalarShorthand[];
-    /** The pairs shorthand, if any. */
+    /** The member a map stands for, if any. */
+    readonly map: PairsShorthand | null;
+    /** The member a list of pairs stands for, if any. */
     readonly pairs: PairsShorthand | null;
 }
 
 /**
- * The shorthands of a union: each scalar type matching a member with a single field of that type, and a map matching
- * the member with exactly two array fields.
+ * The shorthands of a union. A scalar matches the member with a single field of its type. A map matches the member
+ * with exactly two array fields, the first of strings. A list of pairs matches the member with exactly two array
+ * fields, the first of numbers.
  *
  * @param model The model of the schema files.
  * @param union The union.
@@ -59,16 +62,35 @@ export function union_shorthands(model: Model, union: UnionDefinition, language:
             scalars.push(shorthand);
         }
     }
-    const pairs = leaves.flatMap((member) => {
+    return {
+        scalars,
+        map: pairs_shorthand(leaves, ["string"], "map", union, language),
+        pairs: pairs_shorthand(leaves, ["integer", "number"], "pairs", union, language),
+    };
+}
+
+// The one member of a union with exactly two array fields, whose first array is of one of the `key_scalars`, if any.
+function pairs_shorthand(
+    leaves: readonly StructDefinition[],
+    key_scalars: readonly ScalarName[],
+    shorthand_name: string,
+    union: UnionDefinition,
+    language: string,
+): PairsShorthand | null {
+    const matching = leaves.flatMap((member) => {
         const [keys, values, ...rest] = member.fields;
-        return keys?.type.kind === "array" && values?.type.kind === "array" && rest.length === 0
+        return keys?.type.kind === "array" &&
+            keys.type.element.kind === "scalar" &&
+            key_scalars.includes(keys.type.element.scalar) &&
+            values?.type.kind === "array" &&
+            rest.length === 0
             ? [{ member, keys, values }]
             : [];
     });
-    const [pair, ...other_pairs] = pairs;
-    if (other_pairs.length > 0) {
-        const names = pairs.map(({ member }) => member.name).join(" and ");
-        throw new Error(`cannot generate ${language}: a map shorthand of ${union.name} matches ${names}`);
+    const [shorthand, ...others] = matching;
+    if (others.length > 0) {
+        const names = matching.map(({ member }) => member.name).join(" and ");
+        throw new Error(`cannot generate ${language}: a ${shorthand_name} shorthand of ${union.name} matches ${names}`);
     }
-    return { scalars, pairs: pair ?? null };
+    return shorthand ?? null;
 }

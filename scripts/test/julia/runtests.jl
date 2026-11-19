@@ -142,12 +142,16 @@ end
         configuration = PointsGraphConfiguration(; palette = "Blues")
         @test configuration.palette isa NamedPalette
         @test configuration.palette.name == "Blues"
-        configuration.palette = ["A" => "red", "B" => "blue"]
+        configuration.palette = [0 => "white", 1.5 => "red"]
+        @test configuration.palette isa ContinuousPalette
+        @test configuration.palette.values == [0, 1.5]
+        @test configuration.palette.colors == ["white", "red"]
+        configuration.palette = [(2, "blue")]
+        @test configuration.palette.values == [2]
+        configuration.palette = OrderedDict("A" => "red", "B" => "blue")
         @test configuration.palette isa CategoricalPalette
         @test configuration.palette.keys == ["A", "B"]
         @test configuration.palette.colors == ["red", "blue"]
-        configuration.palette = [("A", "red")]
-        @test configuration.palette.keys == ["A"]
         configuration.palette = OrderedDict("C" => "green")
         @test configuration.palette.keys == ["C"]
         configuration.palette = NamedArray(["pink"], (["D"],))
@@ -165,6 +169,7 @@ end
         data.selection = (1, 2)
         @test data.selection isa Box
         @test_throws MethodError configuration.palette = Dict("A" => "red")
+        @test_throws MethodError configuration.palette = ["A" => "red"]
         @test_throws MethodError configuration.box = (1, 2, 3)
         @test_throws MethodError configuration.shape = "round"
     end
@@ -174,6 +179,7 @@ end
         @test convert(Square, (2, 30)).angle == 30
         @test convert(NamedPalette, ("Reds",)).name == "Reds"
         @test convert(CategoricalPalette, (["A"], ["red"])).colors == ["red"]
+        @test convert(ContinuousPalette, ([0], ["red"])).values == [0]
         data = convert(PointsGraphData, ([1.0], nothing, nothing, [nothing], [1], [[1.0]], nothing, nothing))
         @test data.order == [1]
         configuration = convert(

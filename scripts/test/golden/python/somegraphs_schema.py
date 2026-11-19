@@ -30,6 +30,7 @@ __all__ = [
     "Box",
     "CategoricalPalette",
     "Circle",
+    "ContinuousPalette",
     "Drawn",
     "Failed",
     "Graph",
@@ -244,6 +245,8 @@ def _to_union(
     path: str,
     union_type: type[Struct],
     scalar_members: Sequence[tuple[Callable[[Any], bool], type[SchemaStruct], str]],
+    *,
+    map_member: tuple[type[SchemaStruct], str, str] | None,
     pairs_member: tuple[type[SchemaStruct], str, str] | None,
 ) -> Struct:
     if isinstance(value, union_type):
@@ -251,15 +254,19 @@ def _to_union(
     for is_scalar, member_type, field_name in scalar_members:
         if is_scalar(value):
             return cast(Struct, member_type(**{field_name: value}))
-    if pairs_member is not None:
+    if map_member is not None and isinstance(value, dict):
+        member_type, keys_name, values_name = map_member
+        return cast(Struct, member_type(**{keys_name: list(value.keys()), values_name: list(value.values())}))
+    if (
+        pairs_member is not None
+        and _is_sequence(value)
+        and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value)
+    ):
         member_type, keys_name, values_name = pairs_member
-        if isinstance(value, dict):
-            return cast(Struct, member_type(**{keys_name: list(value.keys()), values_name: list(value.values())}))
-        if _is_sequence(value) and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value):
-            return cast(
-                Struct,
-                member_type(**{keys_name: [pair[0] for pair in value], values_name: [pair[1] for pair in value]}),
-            )
+        return cast(
+            Struct,
+            member_type(**{keys_name: [pair[0] for pair in value], values_name: [pair[1] for pair in value]}),
+        )
     raise _type_error(path, f"a {union_type.__name__} (or one of its shorthands)", value)
 
 
@@ -681,7 +688,8 @@ class Polygon(Shape):
 
 class Palette(SchemaStruct):
     """
-    The colors of the points: :py:obj:`AutomaticColors`, a :py:obj:`NamedPalette` or a :py:obj:`CategoricalPalette`.
+    The colors of the points: :py:obj:`AutomaticColors`, a :py:obj:`NamedPalette`, a :py:obj:`ContinuousPalette` or a
+    :py:obj:`CategoricalPalette`.
     """
 
     __slots__ = ()
@@ -853,6 +861,44 @@ class NamedPalette(Palette):
 
     def __init__(self, *, name: str) -> None:
         setattr(self, "name", name)
+
+
+class ContinuousPalette(Palette):
+    """
+    An explicit color for each value.
+    """
+
+    __slots__ = ("values", "colors")
+
+    _FIELD_NAMES = ("values", "colors")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "values": _check_sequence(_check_float),
+        "colors": _check_sequence(_check_str),
+    }
+
+    _KIND = "ContinuousPalette"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values", _write_sequence(_write_float), _read_sequence(_read_float)),
+        ("colors", _write_sequence(_write_str), _read_sequence(_read_str)),
+    )
+
+    values: Sequence[float]
+    """
+    The values, in increasing order.
+    """
+
+    colors: Sequence[str]
+    """
+    The color of each value.
+    """
+
+    def __init__(self, *, values: Sequence[float] = (), colors: Sequence[str] = ()) -> None:
+        setattr(self, "values", values)
+        setattr(self, "colors", colors)
 
 
 class CategoricalPalette(Palette):
@@ -1184,7 +1230,14 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         """
         The shape.
         """
-        self._shape = _to_union(value, "PointsGraphConfiguration.shape", Shape, ((_is_float, Circle, "radius"),), None)
+        self._shape = _to_union(
+            value,
+            "PointsGraphConfiguration.shape",
+            Shape,
+            ((_is_float, Circle, "radius"),),
+            map_member=None,
+            pairs_member=None,
+        )
 
     @property
     def palette(self) -> Palette:
@@ -1203,7 +1256,8 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
             "PointsGraphConfiguration.palette",
             Palette,
             ((_is_str, NamedPalette, "name"),),
-            (CategoricalPalette, "keys", "colors"),
+            map_member=(CategoricalPalette, "keys", "colors"),
+            pairs_member=(ContinuousPalette, "values", "colors"),
         )
 
     @property
@@ -1460,6 +1514,7 @@ _UNION_MEMBERS[Polygon] = {"Square": Square, "Triangle": Triangle}
 _UNION_MEMBERS[Palette] = {
     "AutomaticColors": AutomaticColors,
     "NamedPalette": NamedPalette,
+    "ContinuousPalette": ContinuousPalette,
     "CategoricalPalette": CategoricalPalette,
 }
 _UNION_MEMBERS[AbstractGraphData] = {"PointsGraphData": PointsGraphData}

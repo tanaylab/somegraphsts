@@ -3,6 +3,9 @@
 /** A JSON object of a schema. */
 export type Json = Record<string, unknown>;
 
+/** An integer type. */
+export const INTEGER = { type: "integer" };
+
 /** A number type. */
 export const NUMBER = { type: "number" };
 

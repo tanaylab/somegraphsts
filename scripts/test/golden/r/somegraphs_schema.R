@@ -261,22 +261,22 @@
 
 # The check of a union field, which also accepts its shorthands. Each of the `scalar_members` is a list of a predicate
 # of a scalar (`is_scalar`), the union member it stands for (`member`), and that member's field (`field`). The
-# `pairs_member` (if not `NULL`) is a list of the union member a named vector or list stands for (`member`), and its
+# `map_member` (if not `NULL`) is a list of the union member a named vector or list stands for (`member`), and its
 # fields of the names (`keys`) and of the elements (`values`).
-.to_union <- function(union_name, scalar_members, pairs_member) {
+.to_union <- function(union_name, scalar_members, map_member) {
     function(value, path) { # ONLY SEEMS TESTED
         if (inherits(value, union_name)) { # ONLY SEEMS TESTED
             return(value) # ONLY SEEMS TESTED
         }
         # A named vector (even of one element, like `c(A = "red")`) is a map, never a scalar.
-        if (!is.null(pairs_member) && .is_named(value)) { # ONLY SEEMS TESTED
+        if (!is.null(map_member) && .is_named(value)) { # ONLY SEEMS TESTED
             values <- unname(value) # ONLY SEEMS TESTED
             if (is.list(values) && all(vapply(values, .is_scalar, logical(1)))) { # ONLY SEEMS TESTED
                 values <- unlist(values) # ONLY SEEMS TESTED
             }
-            field_names <- c(pairs_member$keys, pairs_member$values) # ONLY SEEMS TESTED
+            field_names <- c(map_member$keys, map_member$values) # ONLY SEEMS TESTED
             arguments <- stats::setNames(list(names(value), values), field_names) # ONLY SEEMS TESTED
-            return(do.call(get(pairs_member$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
+            return(do.call(get(map_member$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
         }
         for (shorthand in scalar_members) { # ONLY SEEMS TESTED
             if (shorthand$is_scalar(value)) { # ONLY SEEMS TESTED
@@ -767,15 +767,16 @@ Triangle <- function() {
 
 .struct_wire$Triangle <- list(kind = "Triangle", fields = list())
 
-#' The colors of the points: \link{AutomaticColors}, a \link{NamedPalette} or a \link{CategoricalPalette}.
+#' The colors of the points: \link{AutomaticColors}, a \link{NamedPalette}, a \link{ContinuousPalette} or a
+#' \link{CategoricalPalette}.
 #'
 #' This is a union, which has no constructor. Its members are \link{AutomaticColors}, \link{NamedPalette},
-#' \link{CategoricalPalette}.
+#' \link{ContinuousPalette}, \link{CategoricalPalette}.
 #'
 #' @name Palette
 NULL
 
-.union_members$Palette <- c("AutomaticColors", "NamedPalette", "CategoricalPalette")
+.union_members$Palette <- c("AutomaticColors", "NamedPalette", "ContinuousPalette", "CategoricalPalette")
 
 #' Pick the colors automatically.
 #'
@@ -803,6 +804,26 @@ NamedPalette <- function(name) {
 .struct_wire$NamedPalette <- list(
     kind = "NamedPalette",
     fields = list(name = list(write = .write_value, read = .read_str))
+)
+
+#' An explicit color for each value.
+#'
+#' @param values The values, in increasing order.
+#' @param colors The color of each value.
+#' @return A new \code{ContinuousPalette}.
+#' @export
+ContinuousPalette <- function(values = numeric(0), colors = character(0)) {
+    .new_struct(c("ContinuousPalette", "Palette", "SchemaStruct"), list(values = values, colors = colors))
+}
+
+.struct_fields$ContinuousPalette <- list(values = .check_doubles(FALSE), colors = .check_strings(FALSE))
+
+.struct_wire$ContinuousPalette <- list(
+    kind = "ContinuousPalette",
+    fields = list(
+        values = list(write = .write_numbers, read = .read_vector(.read_number, double(1))),
+        colors = list(write = .write_values, read = .read_vector(.read_str, character(1)))
+    )
 )
 
 #' An explicit color for each category.

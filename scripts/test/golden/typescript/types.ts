@@ -62,8 +62,11 @@ export interface Triangle {
     readonly kind: "Triangle";
 }
 
-/** The colors of the points: {@link AutomaticColors}, a {@link NamedPalette} or a {@link CategoricalPalette}. */
-export type Palette = AutomaticColors | NamedPalette | CategoricalPalette;
+/**
+ * The colors of the points: {@link AutomaticColors}, a {@link NamedPalette}, a {@link ContinuousPalette} or a {@link
+ * CategoricalPalette}.
+ */
+export type Palette = AutomaticColors | NamedPalette | ContinuousPalette | CategoricalPalette;
 
 /** Pick the colors automatically. */
 export interface AutomaticColors {
@@ -77,6 +80,16 @@ export interface NamedPalette {
     readonly kind: "NamedPalette";
     /** The name of the palette. */
     readonly name: string;
+}
+
+/** An explicit color for each value. */
+export interface ContinuousPalette {
+    /** Identifies this member of {@link Palette}. */
+    readonly kind: "ContinuousPalette";
+    /** The values, in increasing order. */
+    readonly values: readonly number[];
+    /** The color of each value. */
+    readonly colors: readonly string[];
 }
 
 /** An explicit color for each category. */

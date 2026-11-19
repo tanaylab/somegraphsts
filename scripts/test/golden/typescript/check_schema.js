@@ -1762,7 +1762,7 @@ const schema40 = {
     },
 };
 const schema41 = { type: "string", enum: ["fast", "slow"] };
-const schema52 = {
+const schema53 = {
     type: "object",
     additionalProperties: false,
     required: ["width", "height"],
@@ -2334,12 +2334,13 @@ const schema47 = {
     oneOf: [
         { $ref: "#/$defs/AutomaticColors" },
         { $ref: "#/$defs/NamedPalette" },
+        { $ref: "#/$defs/ContinuousPalette" },
         { $ref: "#/$defs/CategoricalPalette" },
     ],
     type: "object",
     discriminator: { propertyName: "kind" },
     required: ["kind"],
-    properties: { kind: { enum: ["AutomaticColors", "NamedPalette", "CategoricalPalette"] } },
+    properties: { kind: { enum: ["AutomaticColors", "NamedPalette", "ContinuousPalette", "CategoricalPalette"] } },
 };
 const schema48 = {
     type: "object",
@@ -2354,6 +2355,16 @@ const schema49 = {
     properties: { kind: { const: "NamedPalette" }, name: { type: "string" } },
 };
 const schema50 = {
+    type: "object",
+    additionalProperties: false,
+    required: ["kind", "values", "colors"],
+    properties: {
+        kind: { const: "ContinuousPalette" },
+        values: { type: "array", items: { type: "number" } },
+        colors: { type: "array", items: { type: "string" } },
+    },
+};
+const schema51 = {
     type: "object",
     additionalProperties: false,
     required: ["kind", "keys", "colors"],
@@ -2394,7 +2405,12 @@ function validate32(
         }
         if (data.kind !== undefined) {
             let data0 = data.kind;
-            if (!(data0 === "AutomaticColors" || data0 === "NamedPalette" || data0 === "CategoricalPalette")) {
+            if (!(
+                data0 === "AutomaticColors" ||
+                data0 === "NamedPalette" ||
+                data0 === "ContinuousPalette" ||
+                data0 === "CategoricalPalette"
+            )) {
                 const err1 = {
                     instancePath: instancePath + "/kind",
                     schemaPath: "#/properties/kind/enum",
@@ -2580,12 +2596,12 @@ function validate32(
                 if (props0 !== true) {
                     props0 = true;
                 }
-            } else if (tag0 === "CategoricalPalette") {
+            } else if (tag0 === "ContinuousPalette") {
                 if (data && typeof data == "object" && !Array.isArray(data)) {
                     if (data.kind === undefined) {
                         const err12 = {
                             instancePath,
-                            schemaPath: "#/$defs/CategoricalPalette/required",
+                            schemaPath: "#/$defs/ContinuousPalette/required",
                             keyword: "required",
                             params: { missingProperty: "kind" },
                             message: "must have required property '" + "kind" + "'",
@@ -2597,13 +2613,13 @@ function validate32(
                         }
                         errors++;
                     }
-                    if (data.keys === undefined) {
+                    if (data.values === undefined) {
                         const err13 = {
                             instancePath,
-                            schemaPath: "#/$defs/CategoricalPalette/required",
+                            schemaPath: "#/$defs/ContinuousPalette/required",
                             keyword: "required",
-                            params: { missingProperty: "keys" },
-                            message: "must have required property '" + "keys" + "'",
+                            params: { missingProperty: "values" },
+                            message: "must have required property '" + "values" + "'",
                         };
                         if (vErrors === null) {
                             vErrors = [err13];
@@ -2615,7 +2631,7 @@ function validate32(
                     if (data.colors === undefined) {
                         const err14 = {
                             instancePath,
-                            schemaPath: "#/$defs/CategoricalPalette/required",
+                            schemaPath: "#/$defs/ContinuousPalette/required",
                             keyword: "required",
                             params: { missingProperty: "colors" },
                             message: "must have required property '" + "colors" + "'",
@@ -2628,10 +2644,10 @@ function validate32(
                         errors++;
                     }
                     for (const key2 in data) {
-                        if (!(key2 === "kind" || key2 === "keys" || key2 === "colors")) {
+                        if (!(key2 === "kind" || key2 === "values" || key2 === "colors")) {
                             const err15 = {
                                 instancePath,
-                                schemaPath: "#/$defs/CategoricalPalette/additionalProperties",
+                                schemaPath: "#/$defs/ContinuousPalette/additionalProperties",
                                 keyword: "additionalProperties",
                                 params: { additionalProperty: key2 },
                                 message: "must NOT have additional properties",
@@ -2645,12 +2661,12 @@ function validate32(
                         }
                     }
                     if (data.kind !== undefined) {
-                        if ("CategoricalPalette" !== data.kind) {
+                        if ("ContinuousPalette" !== data.kind) {
                             const err16 = {
                                 instancePath: instancePath + "/kind",
-                                schemaPath: "#/$defs/CategoricalPalette/properties/kind/const",
+                                schemaPath: "#/$defs/ContinuousPalette/properties/kind/const",
                                 keyword: "const",
-                                params: { allowedValue: "CategoricalPalette" },
+                                params: { allowedValue: "ContinuousPalette" },
                                 message: "must be equal to constant",
                             };
                             if (vErrors === null) {
@@ -2661,18 +2677,19 @@ function validate32(
                             errors++;
                         }
                     }
-                    if (data.keys !== undefined) {
-                        let data5 = data.keys;
+                    if (data.values !== undefined) {
+                        let data5 = data.values;
                         if (Array.isArray(data5)) {
                             const len0 = data5.length;
                             for (let i0 = 0; i0 < len0; i0++) {
-                                if (typeof data5[i0] !== "string") {
+                                let data6 = data5[i0];
+                                if (!(typeof data6 == "number" && isFinite(data6))) {
                                     const err17 = {
-                                        instancePath: instancePath + "/keys/" + i0,
-                                        schemaPath: "#/$defs/CategoricalPalette/properties/keys/items/type",
+                                        instancePath: instancePath + "/values/" + i0,
+                                        schemaPath: "#/$defs/ContinuousPalette/properties/values/items/type",
                                         keyword: "type",
-                                        params: { type: "string" },
-                                        message: "must be string",
+                                        params: { type: "number" },
+                                        message: "must be number",
                                     };
                                     if (vErrors === null) {
                                         vErrors = [err17];
@@ -2684,8 +2701,8 @@ function validate32(
                             }
                         } else {
                             const err18 = {
-                                instancePath: instancePath + "/keys",
-                                schemaPath: "#/$defs/CategoricalPalette/properties/keys/type",
+                                instancePath: instancePath + "/values",
+                                schemaPath: "#/$defs/ContinuousPalette/properties/values/type",
                                 keyword: "type",
                                 params: { type: "array" },
                                 message: "must be array",
@@ -2706,7 +2723,7 @@ function validate32(
                                 if (typeof data7[i1] !== "string") {
                                     const err19 = {
                                         instancePath: instancePath + "/colors/" + i1,
-                                        schemaPath: "#/$defs/CategoricalPalette/properties/colors/items/type",
+                                        schemaPath: "#/$defs/ContinuousPalette/properties/colors/items/type",
                                         keyword: "type",
                                         params: { type: "string" },
                                         message: "must be string",
@@ -2722,7 +2739,7 @@ function validate32(
                         } else {
                             const err20 = {
                                 instancePath: instancePath + "/colors",
-                                schemaPath: "#/$defs/CategoricalPalette/properties/colors/type",
+                                schemaPath: "#/$defs/ContinuousPalette/properties/colors/type",
                                 keyword: "type",
                                 params: { type: "array" },
                                 message: "must be array",
@@ -2738,7 +2755,7 @@ function validate32(
                 } else {
                     const err21 = {
                         instancePath,
-                        schemaPath: "#/$defs/CategoricalPalette/type",
+                        schemaPath: "#/$defs/ContinuousPalette/type",
                         keyword: "type",
                         params: { type: "object" },
                         message: "must be object",
@@ -2753,8 +2770,181 @@ function validate32(
                 if (props0 !== true) {
                     props0 = true;
                 }
+            } else if (tag0 === "CategoricalPalette") {
+                if (data && typeof data == "object" && !Array.isArray(data)) {
+                    if (data.kind === undefined) {
+                        const err22 = {
+                            instancePath,
+                            schemaPath: "#/$defs/CategoricalPalette/required",
+                            keyword: "required",
+                            params: { missingProperty: "kind" },
+                            message: "must have required property '" + "kind" + "'",
+                        };
+                        if (vErrors === null) {
+                            vErrors = [err22];
+                        } else {
+                            vErrors.push(err22);
+                        }
+                        errors++;
+                    }
+                    if (data.keys === undefined) {
+                        const err23 = {
+                            instancePath,
+                            schemaPath: "#/$defs/CategoricalPalette/required",
+                            keyword: "required",
+                            params: { missingProperty: "keys" },
+                            message: "must have required property '" + "keys" + "'",
+                        };
+                        if (vErrors === null) {
+                            vErrors = [err23];
+                        } else {
+                            vErrors.push(err23);
+                        }
+                        errors++;
+                    }
+                    if (data.colors === undefined) {
+                        const err24 = {
+                            instancePath,
+                            schemaPath: "#/$defs/CategoricalPalette/required",
+                            keyword: "required",
+                            params: { missingProperty: "colors" },
+                            message: "must have required property '" + "colors" + "'",
+                        };
+                        if (vErrors === null) {
+                            vErrors = [err24];
+                        } else {
+                            vErrors.push(err24);
+                        }
+                        errors++;
+                    }
+                    for (const key3 in data) {
+                        if (!(key3 === "kind" || key3 === "keys" || key3 === "colors")) {
+                            const err25 = {
+                                instancePath,
+                                schemaPath: "#/$defs/CategoricalPalette/additionalProperties",
+                                keyword: "additionalProperties",
+                                params: { additionalProperty: key3 },
+                                message: "must NOT have additional properties",
+                            };
+                            if (vErrors === null) {
+                                vErrors = [err25];
+                            } else {
+                                vErrors.push(err25);
+                            }
+                            errors++;
+                        }
+                    }
+                    if (data.kind !== undefined) {
+                        if ("CategoricalPalette" !== data.kind) {
+                            const err26 = {
+                                instancePath: instancePath + "/kind",
+                                schemaPath: "#/$defs/CategoricalPalette/properties/kind/const",
+                                keyword: "const",
+                                params: { allowedValue: "CategoricalPalette" },
+                                message: "must be equal to constant",
+                            };
+                            if (vErrors === null) {
+                                vErrors = [err26];
+                            } else {
+                                vErrors.push(err26);
+                            }
+                            errors++;
+                        }
+                    }
+                    if (data.keys !== undefined) {
+                        let data10 = data.keys;
+                        if (Array.isArray(data10)) {
+                            const len2 = data10.length;
+                            for (let i2 = 0; i2 < len2; i2++) {
+                                if (typeof data10[i2] !== "string") {
+                                    const err27 = {
+                                        instancePath: instancePath + "/keys/" + i2,
+                                        schemaPath: "#/$defs/CategoricalPalette/properties/keys/items/type",
+                                        keyword: "type",
+                                        params: { type: "string" },
+                                        message: "must be string",
+                                    };
+                                    if (vErrors === null) {
+                                        vErrors = [err27];
+                                    } else {
+                                        vErrors.push(err27);
+                                    }
+                                    errors++;
+                                }
+                            }
+                        } else {
+                            const err28 = {
+                                instancePath: instancePath + "/keys",
+                                schemaPath: "#/$defs/CategoricalPalette/properties/keys/type",
+                                keyword: "type",
+                                params: { type: "array" },
+                                message: "must be array",
+                            };
+                            if (vErrors === null) {
+                                vErrors = [err28];
+                            } else {
+                                vErrors.push(err28);
+                            }
+                            errors++;
+                        }
+                    }
+                    if (data.colors !== undefined) {
+                        let data12 = data.colors;
+                        if (Array.isArray(data12)) {
+                            const len3 = data12.length;
+                            for (let i3 = 0; i3 < len3; i3++) {
+                                if (typeof data12[i3] !== "string") {
+                                    const err29 = {
+                                        instancePath: instancePath + "/colors/" + i3,
+                                        schemaPath: "#/$defs/CategoricalPalette/properties/colors/items/type",
+                                        keyword: "type",
+                                        params: { type: "string" },
+                                        message: "must be string",
+                                    };
+                                    if (vErrors === null) {
+                                        vErrors = [err29];
+                                    } else {
+                                        vErrors.push(err29);
+                                    }
+                                    errors++;
+                                }
+                            }
+                        } else {
+                            const err30 = {
+                                instancePath: instancePath + "/colors",
+                                schemaPath: "#/$defs/CategoricalPalette/properties/colors/type",
+                                keyword: "type",
+                                params: { type: "array" },
+                                message: "must be array",
+                            };
+                            if (vErrors === null) {
+                                vErrors = [err30];
+                            } else {
+                                vErrors.push(err30);
+                            }
+                            errors++;
+                        }
+                    }
+                } else {
+                    const err31 = {
+                        instancePath,
+                        schemaPath: "#/$defs/CategoricalPalette/type",
+                        keyword: "type",
+                        params: { type: "object" },
+                        message: "must be object",
+                    };
+                    if (vErrors === null) {
+                        vErrors = [err31];
+                    } else {
+                        vErrors.push(err31);
+                    }
+                    errors++;
+                }
+                if (props0 !== true) {
+                    props0 = true;
+                }
             } else {
-                const err22 = {
+                const err32 = {
                     instancePath,
                     schemaPath: "#/discriminator",
                     keyword: "discriminator",
@@ -2762,14 +2952,14 @@ function validate32(
                     message: 'value of tag "kind" must be in oneOf',
                 };
                 if (vErrors === null) {
-                    vErrors = [err22];
+                    vErrors = [err32];
                 } else {
-                    vErrors.push(err22);
+                    vErrors.push(err32);
                 }
                 errors++;
             }
         } else {
-            const err23 = {
+            const err33 = {
                 instancePath,
                 schemaPath: "#/discriminator",
                 keyword: "discriminator",
@@ -2777,14 +2967,14 @@ function validate32(
                 message: 'tag "kind" must be string',
             };
             if (vErrors === null) {
-                vErrors = [err23];
+                vErrors = [err33];
             } else {
-                vErrors.push(err23);
+                vErrors.push(err33);
             }
             errors++;
         }
     } else {
-        const err24 = {
+        const err34 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -2792,9 +2982,9 @@ function validate32(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err24];
+            vErrors = [err34];
         } else {
-            vErrors.push(err24);
+            vErrors.push(err34);
         }
         errors++;
     }
