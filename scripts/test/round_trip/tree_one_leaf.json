@@ -1,0 +1,15 @@
+{
+    "type": "PointsGraphData",
+    "value": {
+        "kind": "PointsGraphData",
+        "xs": { "$buffer": 0, "dtype": "float32", "length": 0 },
+        "sizes": null,
+        "names": null,
+        "labels": [],
+        "order": [],
+        "matrix": [],
+        "selection": null,
+        "tree": { "lefts": [], "rights": [], "heights": [], "sizes": [], "order": [0], "linkage": "single" }
+    },
+    "buffers": [[]]
+}

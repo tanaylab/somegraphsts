@@ -1,0 +1,5 @@
+{
+    "type": "Outcome",
+    "value": { "kind": "Failed", "message": "graph.data.xs: expected a number" },
+    "buffers": []
+}

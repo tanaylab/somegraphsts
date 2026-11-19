@@ -410,6 +410,20 @@ test_that("wire failures to read", {
     )
 })
 
+# The canonical wire cases, which every language reads and writes back unchanged.
+test_that("round trip", {
+    for (path in sort(list.files(file.path("..", "round_trip"), pattern = "\\.json$", full.names = TRUE))) {
+        case <- parsed(paste(readLines(path, warn = FALSE), collapse = "\n"))
+        buffers <- lapply(case$buffers, function(values) {
+            writeBin(as.double(unlist(values)), raw(), size = 4, endian = "little")
+        })
+        json <- as.character(jsonlite::toJSON(case$value, auto_unbox = TRUE, null = "null", digits = I(17)))
+        wire <- to_wire(from_wire(case$type, json, buffers))
+        expect_equal(parsed(wire$json), case$value, tolerance = 0, info = basename(path))
+        expect_identical(wire$buffers, buffers, info = basename(path))
+    }
+})
+
 test_that("the real schema loads", {
     real <- new.env()
     sys.source(file.path("..", "..", "..", "dist", "r", "somegraphs_schema.R"), envir = real)

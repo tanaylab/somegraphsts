@@ -23,6 +23,9 @@ from scipy.cluster import hierarchy  # type: ignore[import-untyped]
 
 _REAL_SCHEMA = Path(__file__).parents[3] / "dist" / "python" / "somegraphs_schema.py"
 
+# The canonical wire cases, which every language reads and writes back unchanged.
+_ROUND_TRIP = Path(__file__).parents[1] / "round_trip"
+
 Struct = TypeVar("Struct", bound=schema.SchemaStruct)
 
 
@@ -423,6 +426,16 @@ def test_wire_read_failures() -> None:
         schema.from_wire(schema.Box, 5)
     with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
         schema.from_wire(int, {})  # type: ignore[type-var]
+
+
+@pytest.mark.parametrize("case_path", sorted(_ROUND_TRIP.glob("*.json")), ids=lambda path: path.stem)
+def test_round_trip(case_path: Path) -> None:
+    case = json.loads(case_path.read_text())
+    buffers = [np.asarray(values, dtype="<f4").tobytes() for values in case["buffers"]]
+    value = schema.from_wire(getattr(schema, case["type"]), case["value"], buffers)
+    wire, written_buffers = schema.to_wire(value)
+    assert json.loads(json.dumps(wire)) == case["value"]
+    assert written_buffers == buffers
 
 
 def test_real_schema_loads() -> None:

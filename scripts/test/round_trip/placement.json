@@ -1,0 +1,12 @@
+{
+    "type": "Placement",
+    "value": {
+        "order": [2, 0, 1],
+        "tree": null,
+        "bounds": { "x0": -0.5, "x1": 0.5 },
+        "mode": "fast",
+        "scales": { "$buffer": 0, "dtype": "float32", "length": 2 },
+        "status": "partial"
+    },
+    "buffers": [[0.5, 4]]
+}

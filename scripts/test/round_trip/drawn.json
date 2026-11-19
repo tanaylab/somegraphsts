@@ -1,0 +1,22 @@
+{
+    "type": "Outcome",
+    "value": {
+        "kind": "Drawn",
+        "placement": {
+            "order": [1, 0],
+            "tree": {
+                "lefts": [0],
+                "rights": [1],
+                "heights": [0.25],
+                "sizes": [2],
+                "order": [1, 0],
+                "linkage": "ward"
+            },
+            "bounds": { "x0": 0, "x1": 1 },
+            "mode": "slow",
+            "scales": { "$buffer": 0, "dtype": "float32", "length": 1 },
+            "status": "complete"
+        }
+    },
+    "buffers": [[1]]
+}

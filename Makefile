@@ -199,8 +199,11 @@ build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.co
 	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test
 	@touch $@
 
+# Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the
+# generated goldens. Giving c8 an exclude replaces its defaults, so those which matter are repeated.
 build/.did.test-scripts: $(SCRIPTS) | build
 	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts --src=scripts --all=false \
+	    --include 'scripts/**' --exclude '**/*.test.ts' --exclude '**/*.d.ts' --exclude 'scripts/test/golden/**' \
 	    node --test 'scripts/test/*.test.ts'
 	@touch $@
 

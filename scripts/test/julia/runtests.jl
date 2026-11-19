@@ -273,6 +273,23 @@ end
         end
     end
 
+    # The canonical wire cases, which every language reads and writes back unchanged.
+    @testset "round trip" begin
+        for path in sort(readdir(joinpath(@__DIR__, "..", "round_trip"); join = true))
+            @testset "$(basename(path))" begin
+                case = parsed(JSON.parse(read(path, String)))
+                buffers = Vector{UInt8}[
+                    collect(reinterpret(UInt8, htol.(Float32[Float32(value) for value in values]))) for
+                    values in case["buffers"]
+                ]
+                value = from_wire(getfield(SomeGraphsSchema, Symbol(case["type"])), case["value"], buffers)
+                json, written_buffers = to_wire(value)
+                @test parsed(json) == case["value"]
+                @test written_buffers == buffers
+            end
+        end
+    end
+
     @testset "real schema" begin
         @test RealSchema.SomeGraphsSchema.PixelSize(; width = 1, height = 2).height == 2
     end
