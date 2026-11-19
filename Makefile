@@ -54,6 +54,15 @@ R_GOLDEN = scripts/test/golden/r
 PYTHON_TESTS = scripts/test/python
 PYTHON_GOLDEN = scripts/test/golden/python
 PYTHON_ENV = PYTHONPATH=$(PYTHON_GOLDEN) MYPYPATH=$(PYTHON_GOLDEN) PYTHONDONTWRITEBYTECODE=1
+# The generated modules are compared with snapshots of the types of the reference packages (see `make reference`).
+# Each snapshot is read from the sources of a sibling repository, which the gate never reads.
+SOMEGRAPHS_JL = ../SomeGraphs.jl
+SOMEGRAPHSPY = ../somegraphspy
+REFERENCE = scripts/test/reference
+REFERENCE_ENV = build/.did.reference-env
+READ_JULIA = julia --project=scripts/reference scripts/reference/read_julia.jl
+READ_PYTHON = PYTHONDONTWRITEBYTECODE=1 python scripts/reference/read_python.py
+PYTHON_SCRIPTS = scripts/reference/read_python.py
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
 MYPY = mypy --strict --python-version 3.11 --cache-dir build/mypy
@@ -64,7 +73,8 @@ PYLINT = pylint --good-names=X --disable=fixme,protected-access,wrong-import-pos
 TODO = todo
 TODO_X = $(TODO)x
 
-.PHONY: ci pc reformat format text lint typecheck analyze build test coverage docs exports pack $(TODO_X) staged clean
+.PHONY: ci pc reformat format text lint typecheck analyze build test coverage docs exports pack $(TODO_X) staged clean \
+    reference
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -84,13 +94,14 @@ build/.did.format-c: $(C_ALL) c/.clang-format | build
 	@touch $@
 
 build/.did.format-python: $(SCRIPTS) | build
-	$(ISORT) --check-only $(PYTHON_TESTS)
-	$(BLACK) --check $(PYTHON_TESTS)
+	$(ISORT) --check-only $(PYTHON_TESTS) $(PYTHON_SCRIPTS)
+	$(BLACK) --check $(PYTHON_TESTS) $(PYTHON_SCRIPTS)
 	@touch $@
 
-# The generated Julia code is formatted by the generator, and the tests by `make reformat`. This checks both.
+# The generated Julia code is formatted by the generator, and the tests and scripts by `make reformat`. This checks all.
 build/.did.format-julia: $(JULIA_SCHEMA) $(SCRIPTS) $(wildcard julia/test/*) $(JULIA_FORMAT_ENV) | build
-	scripts/check_julia_format.sh $(dir $(JULIA_SCHEMA)) julia/test $(JULIA_TESTS) $(dir $(JULIA_GOLDEN))
+	scripts/check_julia_format.sh $(dir $(JULIA_SCHEMA)) julia/test $(JULIA_TESTS) $(dir $(JULIA_GOLDEN)) \
+	    scripts/reference
 	@touch $@
 
 # The environment of JuliaFormatter, resolved once, so the parallel runs of the formatter never write it.
@@ -102,10 +113,11 @@ reformat: $(JULIA_FORMAT_ENV)
 	$(NPX) prettier --write .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --write scripts
 	clang-format --style=file:c/.clang-format -i $(C_ALL)
-	$(ISORT) $(PYTHON_TESTS)
-	$(BLACK) $(PYTHON_TESTS)
+	$(ISORT) $(PYTHON_TESTS) $(PYTHON_SCRIPTS)
+	$(BLACK) $(PYTHON_TESTS) $(PYTHON_SCRIPTS)
 	scripts/format_julia.sh julia/test
 	scripts/format_julia.sh $(JULIA_TESTS)
+	scripts/format_julia.sh scripts/reference
 
 # Plain text checks of every tracked source file.
 
@@ -129,9 +141,9 @@ build/.did.lint-c: $(C_ALL) c/.clang-tidy | build
 	@touch $@
 
 build/.did.lint-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
-	flake8 --max-line-length 120 $(PYTHON_TESTS) $(PYTHON_GOLDEN) $(PYTHON_SCHEMA)
+	flake8 --max-line-length 120 $(PYTHON_TESTS) $(PYTHON_GOLDEN) $(PYTHON_SCHEMA) $(PYTHON_SCRIPTS)
 	$(PYTHON_ENV) $(PYLINT) $(PYTHON_TESTS) $(PYTHON_GOLDEN)
-	$(PYLINT) $(PYTHON_SCHEMA)
+	$(PYLINT) $(PYTHON_SCHEMA) $(PYTHON_SCRIPTS)
 	@touch $@
 
 build/.did.lint-r: $(SCRIPTS) $(R_SCHEMA) .lintr | build
@@ -148,7 +160,7 @@ build/.did.typecheck: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | b
 # The tests import the golden module, so this checks it too. The real module has the same name, so it is checked alone.
 build/.did.typecheck-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	$(PYTHON_ENV) $(MYPY) $(PYTHON_TESTS)
-	$(MYPY) $(PYTHON_SCHEMA)
+	$(MYPY) $(PYTHON_SCHEMA) $(PYTHON_SCRIPTS)
 	@touch $@
 
 analyze: build/.did.analyze
@@ -189,10 +201,12 @@ $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
 # the TypeScript unit tests, the browser tests of the published bundle, the tests of the scripts, and the tests of the
-# generated Julia, Python and R code. The Julia packages also run their toolchain's checks.
+# generated Julia, Python and R code. The Julia packages also run their toolchain's checks. The generated Julia and
+# Python types are compared with those of the reference packages.
 
 test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
-    build/.did.test-scripts build/.did.julia-package build/.did.julia-golden build/.did.test-python build/.did.test-r
+    build/.did.test-scripts build/.did.julia-package build/.did.julia-golden build/.did.test-python build/.did.test-r \
+    build/.did.reference
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -264,6 +278,37 @@ build/.did.test-r: $(SCRIPTS) $(R_SCHEMA) | build
 	@mkdir -p build/coverage
 	Rscript scripts/test_r.R $(R_GOLDEN)/somegraphs_schema.R $(R_TESTS)/test_schema.R build/coverage/r.lcov
 	@touch $@
+
+# The environment of the Julia reader, resolved once, like that of JuliaFormatter.
+$(REFERENCE_ENV): scripts/reference/Project.toml | build
+	julia --project=scripts/reference -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'
+	@touch $@
+
+build/reference/julia.json: $(JULIA_SCHEMA) $(SCRIPTS) $(REFERENCE_ENV) | build
+	@mkdir -p $(dir $@)
+	$(READ_JULIA) $(JULIA_SCHEMA) > $@
+
+build/reference/python.json: $(PYTHON_SCHEMA) $(SCRIPTS) | build
+	@mkdir -p $(dir $@)
+	$(READ_PYTHON) $(PYTHON_SCHEMA) > $@
+
+build/.did.reference: build/reference/julia.json build/reference/python.json $(SCRIPTS)
+	$(NODE) scripts/reference/compare.ts julia $(REFERENCE)/somegraphs_jl.json build/reference/julia.json \
+	    $(REFERENCE)/differences.json
+	$(NODE) scripts/reference/compare.ts python $(REFERENCE)/somegraphspy.json build/reference/python.json \
+	    $(REFERENCE)/differences.json
+	@touch $@
+
+# Snapshot the types of the reference packages, with the commits they are read from. Their sources must be committed.
+reference: $(REFERENCE_ENV)
+	test -z "$$(git -C $(SOMEGRAPHS_JL) status --porcelain -- src)"
+	test -z "$$(git -C $(SOMEGRAPHSPY) status --porcelain -- somegraphspy)"
+	{ printf '{ "commit": "%s", "definitions": ' "$$(git -C $(SOMEGRAPHS_JL) rev-parse HEAD)"; \
+	    $(READ_JULIA) $(SOMEGRAPHS_JL)/src/*.jl; printf '}\n'; } > $(REFERENCE)/somegraphs_jl.json
+	{ printf '{ "commit": "%s", "definitions": ' "$$(git -C $(SOMEGRAPHSPY) rev-parse HEAD)"; \
+	    $(READ_PYTHON) $(SOMEGRAPHSPY)/somegraphspy/*.py; printf '}\n'; } > $(REFERENCE)/somegraphspy.json
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --write $(REFERENCE)/somegraphs_jl.json \
+	    $(REFERENCE)/somegraphspy.json
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 

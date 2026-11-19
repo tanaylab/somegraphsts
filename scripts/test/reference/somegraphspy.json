@@ -1,0 +1,1946 @@
+{
+    "commit": "f880b48e00127bfce57be9b612d18d1f2abfd3dd",
+    "definitions": {
+        "enums": {
+            "DistributionStyle": [
+                "CurveDistribution",
+                "ViolinDistribution",
+                "BoxDistribution",
+                "BoxOutliersDistribution",
+                "CurveBoxDistribution",
+                "ViolinBoxDistribution",
+                "HistogramDistribution",
+                "CumulativeDistribution"
+            ],
+            "HeatmapLinkage": [
+                "SingleLinkage",
+                "AverageLinkage",
+                "CompleteLinkage",
+                "WardLinkage",
+                "WardPreSquaredLinkage"
+            ],
+            "HeatmapOrigin": ["HeatmapTopLeft", "HeatmapTopRight", "HeatmapBottomLeft", "HeatmapBottomRight"],
+            "JlEnum": [],
+            "LineStyle": ["SolidLine", "DashLine", "DotLine", "DashDotLine"],
+            "LogBase": ["Log10Base", "Log2Base"],
+            "OrderSource": [
+                "GivenTreeOrder",
+                "OptimalTreeReorder",
+                "RCompatibleTreeReorder",
+                "GivenOrder",
+                "EntryOrder",
+                "SlantedOrder",
+                "SlantedPreSquaredOrder",
+                "SameOrder"
+            ],
+            "Stacking": ["StackValues", "StackFractions"],
+            "TreeSource": ["GivenTree", "ClusteredTree", "OrderTree", "SameTree"],
+            "ValuesOrientation": ["HorizontalValues", "VerticalValues"]
+        },
+        "structs": {
+            "AbstractGraphConfiguration": [
+                {
+                    "default": null,
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                }
+            ],
+            "AbstractGraphData": [
+                {
+                    "default": null,
+                    "name": "figure_title",
+                    "type": "str | None"
+                }
+            ],
+            "AnnotationData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "values",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "ColorsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "is_shown",
+                    "type": "bool"
+                }
+            ],
+            "AnnotationSize": [
+                {
+                    "default": "DEFAULT",
+                    "name": "size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "gap",
+                    "type": "int"
+                }
+            ],
+            "ArrangementData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "hclust",
+                    "type": "LinkageMatrix | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "groups",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "subgroups",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "order_by",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "arrange_by",
+                    "type": "NumbersMatrix | None"
+                }
+            ],
+            "AutomaticColors": [],
+            "AxisConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "scale",
+                    "type": "ScaleConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "expand_fraction",
+                    "type": "float"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "show_ticks",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "ticks_angle",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "show_grid",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "grid_color",
+                    "type": "str"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                }
+            ],
+            "AxisConfigurationFields": [
+                {
+                    "default": null,
+                    "name": "axis",
+                    "type": "AxisConfiguration"
+                }
+            ],
+            "BandConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "offset",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "line",
+                    "type": "LineConfiguration"
+                }
+            ],
+            "BandsConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "low",
+                    "type": "BandConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "middle",
+                    "type": "BandConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "high",
+                    "type": "BandConfiguration"
+                }
+            ],
+            "BandsData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "low_offset",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "middle_offset",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "high_offset",
+                    "type": "float | None"
+                }
+            ],
+            "BarsConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "gap",
+                    "type": "float"
+                }
+            ],
+            "BarsGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "BarsGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "BarsGraphConfiguration"
+                }
+            ],
+            "BarsGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bar_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "values_orientation",
+                    "type": "ValuesOrientation"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "ColorsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bars",
+                    "type": "BarsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations",
+                    "type": "AnnotationSize"
+                }
+            ],
+            "BarsGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "values",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bars",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations",
+                    "type": "Sequence[AnnotationData]"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations_order",
+                    "type": "IntegersVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_bands",
+                    "type": "BandsData"
+                }
+            ],
+            "BordersData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "sizes",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "mask",
+                    "type": "BoolsVector | None"
+                }
+            ],
+            "ColorsConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "palette",
+                    "type": "Palette | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "fixed",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "scale",
+                    "type": "ScaleConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "legend",
+                    "type": "LegendConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                }
+            ],
+            "ColorsConfigurationFields": [
+                {
+                    "default": null,
+                    "name": "scale",
+                    "type": "ScaleConfiguration"
+                },
+                {
+                    "default": null,
+                    "name": "colors",
+                    "type": "ColorsConfiguration"
+                }
+            ],
+            "DistributionConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "values_orientation",
+                    "type": "ValuesOrientation"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "style",
+                    "type": "DistributionStyle"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "line",
+                    "type": "LineConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "normalize",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "cumulative_descending",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_title",
+                    "type": "str | None"
+                }
+            ],
+            "DistributionData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "values",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "name",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "hover",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "is_shown",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "color",
+                    "type": "str | None"
+                }
+            ],
+            "DistributionGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "DistributionGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "DistributionGraphConfiguration"
+                }
+            ],
+            "DistributionGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "distribution",
+                    "type": "DistributionConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "density_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "cumulative_bands",
+                    "type": "BandsConfiguration"
+                }
+            ],
+            "DistributionGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "distribution",
+                    "type": "DistributionData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "cumulative_bands",
+                    "type": "BandsData"
+                }
+            ],
+            "DistributionsGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "DistributionsGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "DistributionsGraphConfiguration"
+                }
+            ],
+            "DistributionsGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "distribution",
+                    "type": "DistributionConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "density_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "series_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "sub_graphs",
+                    "type": "SubGraphsConfiguration"
+                }
+            ],
+            "DistributionsGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "distributions",
+                    "type": "Sequence[DistributionData]"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "order",
+                    "type": "IntegersVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "density_axis_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "series_axis_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_bands",
+                    "type": "BandsData"
+                }
+            ],
+            "EdgesData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "points",
+                    "type": "EdgesVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "sizes",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "styles",
+                    "type": "Sequence[LineStyle] | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "entities",
+                    "type": "VectorEntitiesData"
+                }
+            ],
+            "EntriesConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "ColorsConfiguration"
+                }
+            ],
+            "FigureConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "margins",
+                    "type": "MarginsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "size",
+                    "type": "GenericSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "data_size",
+                    "type": "GenericSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "minimal_net_data_size",
+                    "type": "GenericSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "background_color",
+                    "type": "str"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "paper_color",
+                    "type": "str"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "legends_gap",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "final_sizes",
+                    "type": "GraphSizes | None"
+                }
+            ],
+            "GenericSize": [
+                {
+                    "default": null,
+                    "name": "width",
+                    "type": "Any"
+                },
+                {
+                    "default": null,
+                    "name": "height",
+                    "type": "Any"
+                }
+            ],
+            "Graph": [
+                {
+                    "default": null,
+                    "name": "data",
+                    "type": "AbstractGraphData"
+                },
+                {
+                    "default": null,
+                    "name": "configuration",
+                    "type": "AbstractGraphConfiguration"
+                },
+                {
+                    "default": null,
+                    "name": "json",
+                    "type": "str"
+                },
+                {
+                    "default": null,
+                    "name": "scripted_json",
+                    "type": "str"
+                },
+                {
+                    "default": null,
+                    "name": "svg",
+                    "type": "SvgImage"
+                },
+                {
+                    "default": null,
+                    "name": "png",
+                    "type": "PngImage"
+                },
+                {
+                    "default": null,
+                    "name": "html",
+                    "type": "HtmlText"
+                },
+                {
+                    "default": null,
+                    "name": "standalone_html",
+                    "type": "HtmlText"
+                },
+                {
+                    "default": null,
+                    "name": "sizes",
+                    "type": "GraphSizes"
+                },
+                {
+                    "default": null,
+                    "name": "fig",
+                    "type": "Figure"
+                }
+            ],
+            "GraphSizes": [
+                {
+                    "default": null,
+                    "name": "figure",
+                    "type": "GenericSize"
+                },
+                {
+                    "default": null,
+                    "name": "plot",
+                    "type": "PixelRectangle"
+                },
+                {
+                    "default": null,
+                    "name": "data",
+                    "type": "PixelRectangle"
+                },
+                {
+                    "default": null,
+                    "name": "net_data",
+                    "type": "GenericSize"
+                },
+                {
+                    "default": null,
+                    "name": "minimal",
+                    "type": "GenericSize"
+                }
+            ],
+            "HeatmapGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "HeatmapGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "HeatmapGraphConfiguration"
+                }
+            ],
+            "HeatmapGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "entries",
+                    "type": "EntriesConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "rows",
+                    "type": "HeatmapSideConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "columns",
+                    "type": "HeatmapSideConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "origin",
+                    "type": "HeatmapOrigin"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "final_placement",
+                    "type": "HeatmapGraphPlacement | None"
+                }
+            ],
+            "HeatmapGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "entries",
+                    "type": "MatrixValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "cells",
+                    "type": "MatrixEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "rows",
+                    "type": "HeatmapSideData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "columns",
+                    "type": "HeatmapSideData"
+                }
+            ],
+            "HeatmapGraphPlacement": [
+                {
+                    "default": null,
+                    "name": "rows",
+                    "type": "SidePlacement"
+                },
+                {
+                    "default": null,
+                    "name": "columns",
+                    "type": "SidePlacement"
+                }
+            ],
+            "HeatmapSide": [
+                {
+                    "default": null,
+                    "name": "graph",
+                    "type": "Graph"
+                },
+                {
+                    "default": null,
+                    "name": "is_rows",
+                    "type": "bool"
+                }
+            ],
+            "HeatmapSideConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "show_ticks",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "ticks_angle",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations",
+                    "type": "AnnotationSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "tree_source",
+                    "type": "TreeSource | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "order_source",
+                    "type": "OrderSource | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "linkage",
+                    "type": "HeatmapLinkage | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "metric",
+                    "type": "Any | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "include_hidden",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "groups_gap",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "subgroups_gap",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "dendogram_size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "dendogram_line",
+                    "type": "LineConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "max_entries_per_pixel",
+                    "type": "int"
+                }
+            ],
+            "HeatmapSideData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "entities",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "arrangement",
+                    "type": "ArrangementData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations",
+                    "type": "Sequence[AnnotationData]"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations_order",
+                    "type": "IntegersVector | None"
+                }
+            ],
+            "HtmlText": [],
+            "JlObject": [
+                {
+                    "default": null,
+                    "name": "jl_obj",
+                    "type": "Any"
+                }
+            ],
+            "LegendConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "show",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "width",
+                    "type": "int | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "height",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "column",
+                    "type": "int | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "order",
+                    "type": "float | None"
+                }
+            ],
+            "LineConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "width",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "style",
+                    "type": "LineStyle | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "is_filled",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "color",
+                    "type": "str | None"
+                }
+            ],
+            "LineData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "x",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "y",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "name",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "hover",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "is_shown",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "color",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "width",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "style",
+                    "type": "LineStyle | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_size",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_color",
+                    "type": "str | None"
+                }
+            ],
+            "LineGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "LineGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "LineGraphConfiguration"
+                }
+            ],
+            "LineGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "x_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "y_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "same_scale",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "line",
+                    "type": "LineConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "show_points",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_size",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_color",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "vertical_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "horizontal_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "diagonal_bands",
+                    "type": "BandsConfiguration"
+                }
+            ],
+            "LineGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "x",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "y",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "vertical_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "horizontal_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "diagonal_bands",
+                    "type": "BandsData"
+                }
+            ],
+            "LinesGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "LinesGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "LinesGraphConfiguration"
+                }
+            ],
+            "LinesGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "x_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "y_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "same_scale",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "line",
+                    "type": "LineConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "show_points",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_size",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_color",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "vertical_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "horizontal_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "diagonal_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "legend",
+                    "type": "LegendConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "stacking",
+                    "type": "Stacking | None"
+                }
+            ],
+            "LinesGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "lines",
+                    "type": "Sequence[LineData]"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "order",
+                    "type": "IntegersVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "vertical_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "horizontal_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "diagonal_bands",
+                    "type": "BandsData"
+                }
+            ],
+            "MarginsConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "left",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bottom",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "right",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "top",
+                    "type": "int"
+                }
+            ],
+            "MatrixConfigurationFields": [
+                {
+                    "default": null,
+                    "name": "scale",
+                    "type": "ScaleConfiguration"
+                },
+                {
+                    "default": null,
+                    "name": "colors",
+                    "type": "ColorsConfiguration"
+                }
+            ],
+            "MatrixDataFields": [
+                {
+                    "default": null,
+                    "name": "values",
+                    "type": "MatrixValuesData"
+                },
+                {
+                    "default": null,
+                    "name": "entities",
+                    "type": "MatrixEntitiesData"
+                },
+                {
+                    "default": null,
+                    "name": "rows_entities",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": null,
+                    "name": "columns_entities",
+                    "type": "VectorEntitiesData"
+                }
+            ],
+            "MatrixEntitiesData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "hover_lines",
+                    "type": "list[MatrixHoverLine]"
+                }
+            ],
+            "MatrixFields": [
+                {
+                    "default": null,
+                    "name": "data",
+                    "type": "MatrixDataFields"
+                },
+                {
+                    "default": null,
+                    "name": "configuration",
+                    "type": "MatrixConfigurationFields"
+                }
+            ],
+            "MatrixHoverValues": [
+                {
+                    "default": null,
+                    "name": "values",
+                    "type": "NumbersMatrix | StringsMatrix"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "hover_format",
+                    "type": "HoverFormat | None"
+                }
+            ],
+            "MatrixValuesData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "matrix",
+                    "type": "NumbersMatrix | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                }
+            ],
+            "MaybePixelSize": [
+                {
+                    "default": "None",
+                    "name": "width",
+                    "type": "int | None"
+                },
+                {
+                    "default": "None",
+                    "name": "height",
+                    "type": "int | None"
+                }
+            ],
+            "PartFields": [
+                {
+                    "default": null,
+                    "name": "graph",
+                    "type": "Any"
+                },
+                {
+                    "default": null,
+                    "name": "index",
+                    "type": "int"
+                },
+                {
+                    "default": null,
+                    "name": "data",
+                    "type": "Any"
+                },
+                {
+                    "default": null,
+                    "name": "entities",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": null,
+                    "name": "values",
+                    "type": "AxisVectorFields"
+                },
+                {
+                    "default": null,
+                    "name": "x",
+                    "type": "AxisVectorFields"
+                },
+                {
+                    "default": null,
+                    "name": "y",
+                    "type": "AxisVectorFields"
+                }
+            ],
+            "PixelRectangle": [
+                {
+                    "default": null,
+                    "name": "left",
+                    "type": "int"
+                },
+                {
+                    "default": null,
+                    "name": "top",
+                    "type": "int"
+                },
+                {
+                    "default": null,
+                    "name": "width",
+                    "type": "int"
+                },
+                {
+                    "default": null,
+                    "name": "height",
+                    "type": "int"
+                }
+            ],
+            "PixelSize": [
+                {
+                    "default": null,
+                    "name": "width",
+                    "type": "int"
+                },
+                {
+                    "default": null,
+                    "name": "height",
+                    "type": "int"
+                }
+            ],
+            "PngImage": [],
+            "PointsData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "sizes",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "entities",
+                    "type": "VectorEntitiesData"
+                }
+            ],
+            "PointsGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "PointsGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "PointsGraphConfiguration"
+                }
+            ],
+            "PointsGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "x_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "y_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "same_scale",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points",
+                    "type": "ScattersConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "borders",
+                    "type": "ScattersConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "edges",
+                    "type": "ScattersConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "edges_style",
+                    "type": "LineStyle"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "edges_over_points",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "vertical_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "horizontal_bands",
+                    "type": "BandsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "diagonal_bands",
+                    "type": "BandsConfiguration"
+                }
+            ],
+            "PointsGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "x",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "y",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "points",
+                    "type": "PointsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "borders",
+                    "type": "BordersData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "edges",
+                    "type": "EdgesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "vertical_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "horizontal_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "diagonal_bands",
+                    "type": "BandsData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "selection",
+                    "type": "SelectionData"
+                }
+            ],
+            "ScaleConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "minimum",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "maximum",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "include_hidden",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "log_base",
+                    "type": "LogBase | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "log_regularization",
+                    "type": "float"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "percent",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "ticks_digits",
+                    "type": "int | None"
+                }
+            ],
+            "ScattersConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "colors",
+                    "type": "ColorsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "sizes",
+                    "type": "SizesConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "outline_width",
+                    "type": "float"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "outline_color",
+                    "type": "str"
+                }
+            ],
+            "SelectionData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "box",
+                    "type": "SelectionBox | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "polygon",
+                    "type": "SelectionPolygon | None"
+                }
+            ],
+            "SeriesBarsGraph": [
+                {
+                    "default": "DEFAULT",
+                    "name": "data",
+                    "type": "SeriesBarsGraphData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "configuration",
+                    "type": "SeriesBarsGraphConfiguration"
+                }
+            ],
+            "SeriesBarsGraphConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure",
+                    "type": "FigureConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "value_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bar_axis",
+                    "type": "AxisConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "values_orientation",
+                    "type": "ValuesOrientation"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bars",
+                    "type": "BarsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations",
+                    "type": "AnnotationSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "sub_graphs",
+                    "type": "SubGraphsConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "stacking",
+                    "type": "Stacking | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "mirrored",
+                    "type": "bool"
+                }
+            ],
+            "SeriesBarsGraphData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "figure_title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "series",
+                    "type": "Sequence[SeriesData]"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "order",
+                    "type": "IntegersVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bars",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations",
+                    "type": "Sequence[AnnotationData]"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations_order",
+                    "type": "IntegersVector | None"
+                }
+            ],
+            "SeriesData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "values",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "bars",
+                    "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "name",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "hover",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "is_shown",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "color",
+                    "type": "str | None"
+                }
+            ],
+            "SidePlacement": [
+                {
+                    "default": null,
+                    "name": "order",
+                    "type": "IntegersVector"
+                },
+                {
+                    "default": null,
+                    "name": "hclust",
+                    "type": "LinkageMatrix | None"
+                }
+            ],
+            "SizesConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "fixed",
+                    "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "scale",
+                    "type": "ScaleConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "smallest",
+                    "type": "float"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "span",
+                    "type": "float"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "legend",
+                    "type": "LegendConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                }
+            ],
+            "SizesConfigurationFields": [
+                {
+                    "default": null,
+                    "name": "scale",
+                    "type": "ScaleConfiguration"
+                },
+                {
+                    "default": null,
+                    "name": "sizes",
+                    "type": "SizesConfiguration"
+                }
+            ],
+            "SubGraphsConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "separate",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "gap",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "minimal_size",
+                    "type": "int"
+                }
+            ],
+            "SvgImage": [],
+            "Validated": [],
+            "VectorDataFields": [
+                {
+                    "default": null,
+                    "name": "values",
+                    "type": "VectorValuesData"
+                },
+                {
+                    "default": null,
+                    "name": "entities",
+                    "type": "VectorEntitiesData"
+                }
+            ],
+            "VectorEntitiesData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "names",
+                    "type": "StringsVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "hover_lines",
+                    "type": "list[VectorHoverLine]"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "mask",
+                    "type": "BoolsVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "order",
+                    "type": "IntegersVector | None"
+                }
+            ],
+            "VectorFields": [
+                {
+                    "default": null,
+                    "name": "data",
+                    "type": "VectorDataFields"
+                },
+                {
+                    "default": null,
+                    "name": "configuration",
+                    "type": "AxisConfigurationFields | ColorsConfigurationFields | SizesConfigurationFields"
+                }
+            ],
+            "VectorHoverValues": [
+                {
+                    "default": null,
+                    "name": "values",
+                    "type": "NumbersVector | StringsVector"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "hover_format",
+                    "type": "HoverFormat | None"
+                }
+            ],
+            "VectorValuesData": [
+                {
+                    "default": "DEFAULT",
+                    "name": "vector",
+                    "type": "NumbersVector | StringsVector | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title",
+                    "type": "str | None"
+                }
+            ]
+        }
+    }
+}

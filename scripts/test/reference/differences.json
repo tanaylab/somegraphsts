@@ -1,0 +1,113 @@
+[
+    {
+        "language": "julia",
+        "name": "PixelRectangle",
+        "field": "left",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "PixelRectangle",
+        "field": "top",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "PixelRectangle",
+        "field": "width",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "PixelRectangle",
+        "field": "height",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "PixelSize",
+        "aspect": "only ours",
+        "reason": "In SomeGraphs.jl, PixelSize is an alias of GenericSize{Int}. The reader doesn't see it as a struct."
+    },
+    {
+        "language": "julia",
+        "name": "WireReader",
+        "aspect": "only ours",
+        "reason": "It holds the state of reading from the wire."
+    },
+    {
+        "language": "python",
+        "name": "GraphSizes",
+        "field": "figure",
+        "aspect": "type",
+        "reference": "GenericSize",
+        "ours": "PixelSize",
+        "reason": "somegraphspy types every size read from Julia as GenericSize."
+    },
+    {
+        "language": "python",
+        "name": "GraphSizes",
+        "field": "net_data",
+        "aspect": "type",
+        "reference": "GenericSize",
+        "ours": "PixelSize",
+        "reason": "somegraphspy types every size read from Julia as GenericSize."
+    },
+    {
+        "language": "python",
+        "name": "GraphSizes",
+        "field": "minimal",
+        "aspect": "type",
+        "reference": "GenericSize",
+        "ours": "PixelSize",
+        "reason": "somegraphspy types every size read from Julia as GenericSize."
+    },
+    {
+        "language": "python",
+        "name": "SidePlacement",
+        "field": "order",
+        "aspect": "type",
+        "reference": "IntegersVector",
+        "ours": "Sequence[int]",
+        "reason": "somegraphspy also accepts a numpy array for a vector."
+    },
+    {
+        "language": "python",
+        "name": "SidePlacement",
+        "field": "hclust",
+        "aspect": "type",
+        "reference": "LinkageMatrix | None",
+        "ours": "Tree | None",
+        "reason": "somegraphspy gives a tree as a SciPy linkage matrix. The schema gives it as a Tree."
+    },
+    {
+        "language": "python",
+        "name": "SchemaStruct",
+        "aspect": "only ours",
+        "reason": "It is the base class of the structs."
+    },
+    {
+        "language": "python",
+        "name": "Tree",
+        "aspect": "only ours",
+        "reason": "somegraphspy has no class for a tree."
+    },
+    {
+        "language": "python",
+        "name": "SchemaEnum",
+        "aspect": "only ours",
+        "reason": "It is the base class of the enums."
+    }
+]
