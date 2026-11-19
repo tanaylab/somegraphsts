@@ -13,7 +13,9 @@ export SidePlacement
 export from_wire
 export to_wire
 
-import Clustering.Hclust
+import Clustering.Hclust  # NOLINT
+import NamedArrays.NamedVector  # NOLINT
+import OrderedCollections.OrderedDict  # NOLINT
 
 # Either a value of the type `T`, or `nothing`.
 const Maybe = Union{T, Nothing} where {T}
@@ -192,7 +194,7 @@ end
 
 # Fail with the path of the problem.
 function wire_error(path::AbstractString, message::AbstractString)::Union{}
-    throw(ArgumentError("$(path): $(message)"))
+    return throw(ArgumentError("$(path): $(message)"))
 end
 
 # The path of an element of a vector. Consecutive indices share the brackets, as in `matrix[1, 2]`.
@@ -242,13 +244,13 @@ end
 
 function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
     n_leaves = length(hclust.order)
-    lefts = [wire_node(node, n_leaves) for node in hclust.merges[:, 1]]
-    rights = [wire_node(node, n_leaves) for node in hclust.merges[:, 2]]
+    lefts = Int[wire_node(node, n_leaves) for node in hclust.merges[:, 1]]
+    rights = Int[wire_node(node, n_leaves) for node in hclust.merges[:, 2]]
     sizes = Int[]
     for (left, right) in zip(lefts, rights)
         push!(sizes, wire_node_size(left, sizes, n_leaves) + wire_node_size(right, sizes, n_leaves))
     end
-    heights = [
+    heights = Float64[
         write_number(height, element_path("$(path).heights", index)) for (index, height) in enumerate(hclust.heights)
     ]
     order = hclust.order .- 1
@@ -362,12 +364,12 @@ function read_enum(type::Type{<:Enum}, json, path::AbstractString)
     return wire_error(path, "is not a $(type): $(repr(text))")
 end
 
-# A vector of elements of the `element_type`, each read by `read_element(element_json, element_path)`.
-function read_vector(element_type::Type, read_element::Function, json, path::AbstractString)::Vector
+# A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
+function read_vector(::Type{T}, read_element::Function, json, path::AbstractString)::Vector{T} where {T}
     if !(json isa AbstractVector)
         wire_error(path, "expected an array")
     end
-    return element_type[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
+    return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
 end
 
 # A numeric vector, given either inline or as a reference to a binary buffer.
@@ -456,14 +458,14 @@ function check_tree(
     return nothing
 end
 
-function write_struct(value::PixelSize, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::PixelSize, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "width" => write_integer(value.width, "$(path).width"),
         "height" => write_integer(value.height, "$(path).height"),
     )
 end
 
-function read_struct(::Type{PixelSize}, json, reader::WireReader, path::AbstractString)::PixelSize
+function read_struct(::Type{PixelSize}, json, ::WireReader, path::AbstractString)::PixelSize
     read_object(json, path, ("width", "height"), nothing)
     return PixelSize(;
         width = read_integer(json["width"], "$(path).width"),
@@ -471,7 +473,7 @@ function read_struct(::Type{PixelSize}, json, reader::WireReader, path::Abstract
     )
 end
 
-function write_struct(value::PixelRectangle, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::PixelRectangle, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "left" => write_integer(value.left, "$(path).left"),
         "top" => write_integer(value.top, "$(path).top"),
@@ -480,7 +482,7 @@ function write_struct(value::PixelRectangle, buffers::Vector{Vector{UInt8}}, pat
     )
 end
 
-function read_struct(::Type{PixelRectangle}, json, reader::WireReader, path::AbstractString)::PixelRectangle
+function read_struct(::Type{PixelRectangle}, json, ::WireReader, path::AbstractString)::PixelRectangle
     read_object(json, path, ("left", "top", "width", "height"), nothing)
     return PixelRectangle(;
         left = read_integer(json["left"], "$(path).left"),
@@ -511,14 +513,21 @@ function read_struct(::Type{GraphSizes}, json, reader::WireReader, path::Abstrac
     )
 end
 
-function write_struct(value::SidePlacement, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::SidePlacement, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
-        "order" => [write_index(element_0, element_path("$(path).order", index_0)) for (index_0, element_0) in enumerate(value.order)],
-        "hclust" => (value.hclust === nothing ? nothing : write_tree(value.hclust, "$(path).hclust")),
+        "order" => Int[
+            write_index(element_0, element_path("$(path).order", index_0)) for
+            (index_0, element_0) in enumerate(value.order)
+        ],
+        "hclust" => (
+            let maybe_0 = value.hclust
+                maybe_0 === nothing ? nothing : write_tree(maybe_0, "$(path).hclust")
+            end
+        ),
     )
 end
 
-function read_struct(::Type{SidePlacement}, json, reader::WireReader, path::AbstractString)::SidePlacement
+function read_struct(::Type{SidePlacement}, json, ::WireReader, path::AbstractString)::SidePlacement
     read_object(json, path, ("order", "hclust"), nothing)
     return SidePlacement(;
         order = read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), json["order"], "$(path).order"),

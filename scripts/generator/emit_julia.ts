@@ -88,6 +88,13 @@ const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     number: "Real",
     string: "AbstractString",
 };
+// The types the wire helpers (`write_boolean` etc.) write scalars as.
+const WIRE_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
+    boolean: "Bool",
+    integer: "Int",
+    number: "Float64",
+    string: "String",
+};
 // The concrete types of the elements of literal vectors.
 const CONCRETE_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     boolean: "Bool",
@@ -110,12 +117,13 @@ type Declaration =
     | { readonly kind: "struct"; readonly definition: StructDefinition }
     | { readonly kind: "graph"; readonly graph: GraphKind; readonly definition: StructDefinition };
 
-// A `Base.convert` method of a shorthand rule: from a `value` of the `argument` type to the `target` type. It calls the
-// keyword constructor of the `result` struct with the `fields`.
+// A `Base.convert` method of a shorthand rule: from a `value` of the `argument` type to the `target` type. It runs the
+// `statements`, then calls the keyword constructor of the `result` struct with the `fields`.
 interface Conversion {
     readonly target: string;
     readonly argument: string;
     readonly result: string;
+    readonly statements: readonly string[];
     readonly fields: readonly string[];
 }
 
@@ -131,7 +139,6 @@ export function julia_module(model: Model): string {
     check_names(model, layout);
     const declarations = declaration_order(model, layout);
     const conversions = shorthand_conversions(model, layout);
-    const uses_maps = conversions.some((conversion) => conversion.argument === "OrderedDict");
 
     const blocks = [
         HEADER,
@@ -145,10 +152,13 @@ export function julia_module(model: Model): string {
             .map((name) => `export ${name}`)
             .join("\n"),
     ];
+    // Always the same imports, so the package of every schema has the same dependencies. StaticLint wrongly reports
+    // each as redefining a constant, as it does in SomeGraphs.jl.
     blocks.push(
         [
-            "import Clustering.Hclust",
-            ...(uses_maps ? ["import NamedArrays.NamedVector", "import OrderedCollections.OrderedDict"] : []),
+            "import Clustering.Hclust  # NOLINT",
+            "import NamedArrays.NamedVector  # NOLINT",
+            "import OrderedCollections.OrderedDict  # NOLINT",
         ].join("\n"),
     );
     blocks.push("# Either a value of the type `T`, or `nothing`.\nconst Maybe = Union{T, Nothing} where {T}");
@@ -181,6 +191,7 @@ export function julia_module(model: Model): string {
         blocks.push(
             [
                 julia_call("", "function Base.convert", false, signature, `::${conversion.result}`),
+                ...conversion.statements.map((statement) => INDENT + statement),
                 julia_call(INDENT, `return ${conversion.result}`, true, conversion.fields, ""),
                 "end",
             ].join("\n"),
@@ -384,7 +395,14 @@ function struct_wire_methods(definition: StructDefinition): string[] {
             return `${JSON.stringify(field.name)} => ${value}`;
         }),
     ];
-    const write_signature = [`value::${name}`, "buffers::Vector{Vector{UInt8}}", "path::AbstractString"];
+    // A parameter which no field uses is left unnamed.
+    const is_any_field = fields.length > 0;
+    const is_buffers_used = fields.some((field) => uses_buffers(field.type));
+    const write_signature = [
+        `${is_any_field ? "value" : ""}::${name}`,
+        `${is_buffers_used ? "buffers" : ""}::Vector{Vector{UInt8}}`,
+        `${is_any_field ? "path" : ""}::AbstractString`,
+    ];
     const write_method = [
         julia_call("", "function write_struct", false, write_signature, "::Dict{String, Any}"),
         julia_call(INDENT, "return Dict{String, Any}", false, write_items, ""),
@@ -396,7 +414,12 @@ function struct_wire_methods(definition: StructDefinition): string[] {
         const json = `json[${JSON.stringify(field.name)}]`;
         return `${field.name} = ${read_expression(field.type, json, field_path(field), 0)}`;
     });
-    const read_signature = [`::Type{${name}}`, "json", "reader::WireReader", "path::AbstractString"];
+    const read_signature = [
+        `::Type{${name}}`,
+        "json",
+        `${is_buffers_used ? "reader" : ""}::WireReader`,
+        "path::AbstractString",
+    ];
     const read_method = [
         julia_call("", "function read_struct", false, read_signature, `::${name}`),
         `${INDENT}read_object(json, path, ${names_tuple}, ${kind === null ? "nothing" : JSON.stringify(kind)})`,
@@ -404,6 +427,27 @@ function struct_wire_methods(definition: StructDefinition): string[] {
         "end",
     ].join("\n");
     return [write_method, read_method];
+}
+
+// Whether writing (or reading) a field type passes the buffers (or their reader) on: a struct, a union, or an array
+// which may be a buffer, also inside arrays and nullables.
+function uses_buffers(type: FieldType): boolean {
+    switch (type.kind) {
+        case "struct":
+        case "union":
+            return true;
+        case "array":
+            return type.buffer !== null || uses_buffers(type.element);
+        case "nullable":
+            return uses_buffers(type.inner);
+        case "scalar":
+        case "index":
+        case "tree":
+        case "enum":
+            return false;
+        default:
+            return unreachable(type);
+    }
 }
 
 // The `read_struct` method of a union, which reads the member its `kind` names.
@@ -446,10 +490,37 @@ function write_expression(type: FieldType, value: string, path: string, depth: n
             const element = `element_${String(depth)}`;
             const index = `index_${String(depth)}`;
             const element_value = write_expression(type.element, element, `element_path(${path}, ${index})`, depth + 1);
-            return `[${element_value} for (${index}, ${element}) in enumerate(${value})]`;
+            return `${wire_type(type.element)}[${element_value} for (${index}, ${element}) in enumerate(${value})]`;
         }
+        case "nullable": {
+            // Bound once, so the compiler knows it isn't `nothing` in the second branch (which it can't know of a field
+            // read twice).
+            const maybe = `maybe_${String(depth)}`;
+            const inner_value = write_expression(type.inner, maybe, path, depth);
+            return `(let ${maybe} = ${value}; ${maybe} === nothing ? nothing : ${inner_value} end)`;
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The Julia type of the wire form of a field type, which is the element type of an array of them.
+function wire_type(type: FieldType): string {
+    switch (type.kind) {
+        case "scalar":
+            return WIRE_SCALAR_TYPES[type.scalar];
+        case "index":
+            return "Int";
+        case "enum":
+            return "String";
+        case "tree":
+        case "struct":
+        case "union":
+            return "Dict{String, Any}";
+        case "array":
+            return type.buffer === null ? `Vector{${wire_type(type.element)}}` : "Dict{String, Any}";
         case "nullable":
-            return `(${value} === nothing ? nothing : ${write_expression(type.inner, value, path, depth)})`;
+            return `Union{Nothing, ${wire_type(type.inner)}}`;
         default:
             return unreachable(type);
     }
@@ -517,8 +588,17 @@ function graph_kind_declaration(graph: GraphKind, definition: StructDefinition, 
         "default" in field ? `${field.name} = ${julia_value(field.type, field.default, model)}` : field.name,
     );
     const field_names = definition.fields.map((field) => field.name);
+    // StaticLint wrongly reports a method of the alias as redefining it.
+    const [signature_start, ...signature_rest] = julia_call(
+        "",
+        `function ${graph.name}`,
+        true,
+        parameters,
+        `::${graph.name}`,
+    ).split("\n");
     const constructor = [
-        julia_call("", `function ${graph.name}`, true, parameters, `::${graph.name}`),
+        `${String(signature_start)}  # NOLINT`,
+        ...signature_rest,
         julia_call(INDENT, `return ${graph.name}`, false, field_names, ""),
         "end",
     ];
@@ -738,6 +818,7 @@ function shorthand_conversions(model: Model, layout: GraphLayout | null): Conver
                 target: definition.name,
                 argument: `Tuple{${element_types}}`,
                 result: definition.name,
+                statements: [],
                 fields: definition.fields.map((field, index) => `${field.name} = value[${String(index + 1)}]`),
             });
         }
@@ -752,20 +833,29 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
         target: union.name,
         argument: SCALAR_TYPES[scalar],
         result: member.name,
+        statements: [],
         fields: [`${field.name} = value`],
     }));
     if (pairs !== null) {
         const { member, keys, values } = pairs;
-        const conversion = (argument: string, keys_value: string, values_value: string): Conversion => ({
+        const conversion = (
+            argument: string,
+            statements: readonly string[],
+            keys_value: string,
+            values_value: string,
+        ): Conversion => ({
             target: union.name,
             argument,
             result: member.name,
+            statements,
             fields: [`${keys.name} = ${keys_value}`, `${values.name} = ${values_value}`],
         });
+        // StaticLint doesn't know the `names` method which NamedArrays adds to `Base`.
+        const names_statement = "names_of_keys = collect(Base.names(value, 1))  # NOLINT";
         conversions.push(
-            conversion("OrderedDict", "collect(Base.keys(value))", "collect(Base.values(value))"),
-            conversion("NamedVector", "collect(Base.names(value, 1))", "collect(value.array)"),
-            conversion("AbstractVector{<:Union{Pair, Tuple{Any, Any}}}", "first.(value)", "last.(value)"),
+            conversion("OrderedDict", [], "collect(Base.keys(value))", "collect(Base.values(value))"),
+            conversion("NamedVector", [names_statement], "names_of_keys", "collect(value.array)"),
+            conversion("AbstractVector{<:Union{Pair, Tuple{Any, Any}}}", [], "first.(value)", "last.(value)"),
         );
     }
     return conversions;

@@ -3,5 +3,11 @@ ts/node_modules/
 ts/src/generated/
 ts/test-results/
 ts/playwright-report/
+julia/deps/.did.*
+julia/deps/*_env/Manifest.toml
+julia/tracefile.info
+Manifest.toml
+*.jl.*.cov
+*.jl.cov
 .*.swp
 .DS_Store

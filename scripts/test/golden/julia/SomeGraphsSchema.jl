@@ -35,9 +35,9 @@ export partial
 export slow
 export to_wire
 
-import Clustering.Hclust
-import NamedArrays.NamedVector
-import OrderedCollections.OrderedDict
+import Clustering.Hclust  # NOLINT
+import NamedArrays.NamedVector  # NOLINT
+import OrderedCollections.OrderedDict  # NOLINT
 
 # Either a value of the type `T`, or `nothing`.
 const Maybe = Union{T, Nothing} where {T}
@@ -148,8 +148,7 @@ end
 
 A triangle.
 """
-@kwdef mutable struct Triangle <: Polygon
-end
+@kwdef mutable struct Triangle <: Polygon end
 
 """
     @kwdef mutable struct AutomaticColors <: Palette
@@ -157,8 +156,7 @@ end
 
 Pick the colors automatically.
 """
-@kwdef mutable struct AutomaticColors <: Palette
-end
+@kwdef mutable struct AutomaticColors <: Palette end
 
 """
     @kwdef mutable struct NamedPalette <: Palette
@@ -218,7 +216,7 @@ This sentence is long enough to need wrapping in the generated code, which fits 
   - A short item.
 
 | Field | Meaning, in a table row which is long, but stays as it is, since wrapping it would break the table |
-|---|---|
+|:----- |:-------------------------------------------------------------------------------------------------- |
 
 ```
 fenced code, which stays as it is, even when it is longer than the width of the generated documentation comments
@@ -312,7 +310,7 @@ A graph of points.
 """
 const PointsGraph = Graph{PointsGraphData, PointsGraphConfiguration}
 
-function PointsGraph(; data = PointsGraphData(), configuration = PointsGraphConfiguration())::PointsGraph
+function PointsGraph(; data = PointsGraphData(), configuration = PointsGraphConfiguration())::PointsGraph  # NOLINT
     return PointsGraph(data, configuration)
 end
 
@@ -383,7 +381,8 @@ function Base.convert(::Type{Palette}, value::OrderedDict)::CategoricalPalette
 end
 
 function Base.convert(::Type{Palette}, value::NamedVector)::CategoricalPalette
-    return CategoricalPalette(; keys = collect(Base.names(value, 1)), colors = collect(value.array))
+    names_of_keys = collect(Base.names(value, 1))  # NOLINT
+    return CategoricalPalette(; keys = names_of_keys, colors = collect(value.array))
 end
 
 function Base.convert(::Type{Palette}, value::AbstractVector{<:Union{Pair, Tuple{Any, Any}}})::CategoricalPalette
@@ -514,7 +513,7 @@ end
 
 # Fail with the path of the problem.
 function wire_error(path::AbstractString, message::AbstractString)::Union{}
-    throw(ArgumentError("$(path): $(message)"))
+    return throw(ArgumentError("$(path): $(message)"))
 end
 
 # The path of an element of a vector. Consecutive indices share the brackets, as in `matrix[1, 2]`.
@@ -564,13 +563,13 @@ end
 
 function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
     n_leaves = length(hclust.order)
-    lefts = [wire_node(node, n_leaves) for node in hclust.merges[:, 1]]
-    rights = [wire_node(node, n_leaves) for node in hclust.merges[:, 2]]
+    lefts = Int[wire_node(node, n_leaves) for node in hclust.merges[:, 1]]
+    rights = Int[wire_node(node, n_leaves) for node in hclust.merges[:, 2]]
     sizes = Int[]
     for (left, right) in zip(lefts, rights)
         push!(sizes, wire_node_size(left, sizes, n_leaves) + wire_node_size(right, sizes, n_leaves))
     end
-    heights = [
+    heights = Float64[
         write_number(height, element_path("$(path).heights", index)) for (index, height) in enumerate(hclust.heights)
     ]
     order = hclust.order .- 1
@@ -684,12 +683,12 @@ function read_enum(type::Type{<:Enum}, json, path::AbstractString)
     return wire_error(path, "is not a $(type): $(repr(text))")
 end
 
-# A vector of elements of the `element_type`, each read by `read_element(element_json, element_path)`.
-function read_vector(element_type::Type, read_element::Function, json, path::AbstractString)::Vector
+# A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
+function read_vector(::Type{T}, read_element::Function, json, path::AbstractString)::Vector{T} where {T}
     if !(json isa AbstractVector)
         wire_error(path, "expected an array")
     end
-    return element_type[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
+    return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
 end
 
 # A numeric vector, given either inline or as a reference to a binary buffer.
@@ -802,16 +801,16 @@ function read_struct(::Type{Polygon}, json, reader::WireReader, path::AbstractSt
     end
 end
 
-function write_struct(value::Circle, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::Circle, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("kind" => "Circle", "radius" => write_number(value.radius, "$(path).radius"))
 end
 
-function read_struct(::Type{Circle}, json, reader::WireReader, path::AbstractString)::Circle
+function read_struct(::Type{Circle}, json, ::WireReader, path::AbstractString)::Circle
     read_object(json, path, ("radius",), "Circle")
     return Circle(; radius = read_number(json["radius"], "$(path).radius"))
 end
 
-function write_struct(value::Square, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::Square, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "Square",
         "side" => write_number(value.side, "$(path).side"),
@@ -819,7 +818,7 @@ function write_struct(value::Square, buffers::Vector{Vector{UInt8}}, path::Abstr
     )
 end
 
-function read_struct(::Type{Square}, json, reader::WireReader, path::AbstractString)::Square
+function read_struct(::Type{Square}, json, ::WireReader, path::AbstractString)::Square
     read_object(json, path, ("side", "angle"), "Square")
     return Square(;
         side = read_number(json["side"], "$(path).side"),
@@ -827,11 +826,11 @@ function read_struct(::Type{Square}, json, reader::WireReader, path::AbstractStr
     )
 end
 
-function write_struct(value::Triangle, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(::Triangle, ::Vector{Vector{UInt8}}, ::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("kind" => "Triangle")
 end
 
-function read_struct(::Type{Triangle}, json, reader::WireReader, path::AbstractString)::Triangle
+function read_struct(::Type{Triangle}, json, ::WireReader, path::AbstractString)::Triangle
     read_object(json, path, (), "Triangle")
     return Triangle()
 end
@@ -849,52 +848,59 @@ function read_struct(::Type{Palette}, json, reader::WireReader, path::AbstractSt
     end
 end
 
-function write_struct(value::AutomaticColors, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(::AutomaticColors, ::Vector{Vector{UInt8}}, ::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("kind" => "AutomaticColors")
 end
 
-function read_struct(::Type{AutomaticColors}, json, reader::WireReader, path::AbstractString)::AutomaticColors
+function read_struct(::Type{AutomaticColors}, json, ::WireReader, path::AbstractString)::AutomaticColors
     read_object(json, path, (), "AutomaticColors")
     return AutomaticColors()
 end
 
-function write_struct(value::NamedPalette, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::NamedPalette, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("kind" => "NamedPalette", "name" => write_string(value.name, "$(path).name"))
 end
 
-function read_struct(::Type{NamedPalette}, json, reader::WireReader, path::AbstractString)::NamedPalette
+function read_struct(::Type{NamedPalette}, json, ::WireReader, path::AbstractString)::NamedPalette
     read_object(json, path, ("name",), "NamedPalette")
     return NamedPalette(; name = read_string(json["name"], "$(path).name"))
 end
 
-function write_struct(
-    value::CategoricalPalette,
-    buffers::Vector{Vector{UInt8}},
-    path::AbstractString,
-)::Dict{String, Any}
+function write_struct(value::CategoricalPalette, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "CategoricalPalette",
-        "keys" => [write_string(element_0, element_path("$(path).keys", index_0)) for (index_0, element_0) in enumerate(value.keys)],
-        "colors" => [write_string(element_0, element_path("$(path).colors", index_0)) for (index_0, element_0) in enumerate(value.colors)],
+        "keys" => String[
+            write_string(element_0, element_path("$(path).keys", index_0)) for
+            (index_0, element_0) in enumerate(value.keys)
+        ],
+        "colors" => String[
+            write_string(element_0, element_path("$(path).colors", index_0)) for
+            (index_0, element_0) in enumerate(value.colors)
+        ],
     )
 end
 
-function read_struct(::Type{CategoricalPalette}, json, reader::WireReader, path::AbstractString)::CategoricalPalette
+function read_struct(::Type{CategoricalPalette}, json, ::WireReader, path::AbstractString)::CategoricalPalette
     read_object(json, path, ("keys", "colors"), "CategoricalPalette")
     return CategoricalPalette(;
         keys = read_vector(String, (element_0, path_0) -> read_string(element_0, path_0), json["keys"], "$(path).keys"),
-        colors = read_vector(String, (element_0, path_0) -> read_string(element_0, path_0), json["colors"], "$(path).colors"),
+        colors = read_vector(
+            String,
+            (element_0, path_0) -> read_string(element_0, path_0),
+            json["colors"],
+            "$(path).colors",
+        ),
     )
 end
 
-function write_struct(value::Size, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::Size, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "width" => write_integer(value.width, "$(path).width"),
         "height" => write_integer(value.height, "$(path).height"),
     )
 end
 
-function read_struct(::Type{Size}, json, reader::WireReader, path::AbstractString)::Size
+function read_struct(::Type{Size}, json, ::WireReader, path::AbstractString)::Size
     read_object(json, path, ("width", "height"), nothing)
     return Size(;
         width = read_integer(json["width"], "$(path).width"),
@@ -902,11 +908,11 @@ function read_struct(::Type{Size}, json, reader::WireReader, path::AbstractStrin
     )
 end
 
-function write_struct(value::Box, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::Box, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("x0" => write_number(value.x0, "$(path).x0"), "x1" => write_number(value.x1, "$(path).x1"))
 end
 
-function read_struct(::Type{Box}, json, reader::WireReader, path::AbstractString)::Box
+function read_struct(::Type{Box}, json, ::WireReader, path::AbstractString)::Box
     read_object(json, path, ("x0", "x1"), nothing)
     return Box(; x0 = read_number(json["x0"], "$(path).x0"), x1 = read_number(json["x1"], "$(path).x1"))
 end
@@ -938,26 +944,92 @@ function write_struct(value::PointsGraphData, buffers::Vector{Vector{UInt8}}, pa
     return Dict{String, Any}(
         "kind" => "PointsGraphData",
         "xs" => write_buffer(value.xs, buffers, "$(path).xs"),
-        "sizes" => (value.sizes === nothing ? nothing : write_buffer(value.sizes, buffers, "$(path).sizes")),
-        "names" => (value.names === nothing ? nothing : [write_string(element_0, element_path("$(path).names", index_0)) for (index_0, element_0) in enumerate(value.names)]),
-        "labels" => [(element_0 === nothing ? nothing : write_string(element_0, element_path("$(path).labels", index_0))) for (index_0, element_0) in enumerate(value.labels)],
-        "order" => [write_index(element_0, element_path("$(path).order", index_0)) for (index_0, element_0) in enumerate(value.order)],
-        "matrix" => [[write_number(element_1, element_path(element_path("$(path).matrix", index_0), index_1)) for (index_1, element_1) in enumerate(element_0)] for (index_0, element_0) in enumerate(value.matrix)],
-        "selection" => (value.selection === nothing ? nothing : write_struct(value.selection, buffers, "$(path).selection")),
-        "tree" => (value.tree === nothing ? nothing : write_tree(value.tree, "$(path).tree")),
+        "sizes" => (
+            let maybe_0 = value.sizes
+                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).sizes")
+            end
+        ),
+        "names" => (
+            let maybe_0 = value.names
+                if maybe_0 === nothing
+                    nothing
+                else
+                    String[
+                        write_string(element_0, element_path("$(path).names", index_0)) for
+                        (index_0, element_0) in enumerate(maybe_0)
+                    ]
+                end
+            end
+        ),
+        "labels" => Union{Nothing, String}[
+            (
+                let maybe_1 = element_0
+                    maybe_1 === nothing ? nothing : write_string(maybe_1, element_path("$(path).labels", index_0))
+                end
+            ) for (index_0, element_0) in enumerate(value.labels)
+        ],
+        "order" => Int[
+            write_index(element_0, element_path("$(path).order", index_0)) for
+            (index_0, element_0) in enumerate(value.order)
+        ],
+        "matrix" => Vector{Float64}[
+            Float64[
+                write_number(element_1, element_path(element_path("$(path).matrix", index_0), index_1)) for
+                (index_1, element_1) in enumerate(element_0)
+            ] for (index_0, element_0) in enumerate(value.matrix)
+        ],
+        "selection" => (
+            let maybe_0 = value.selection
+                maybe_0 === nothing ? nothing : write_struct(maybe_0, buffers, "$(path).selection")
+            end
+        ),
+        "tree" => (
+            let maybe_0 = value.tree
+                maybe_0 === nothing ? nothing : write_tree(maybe_0, "$(path).tree")
+            end
+        ),
     )
 end
 
 function read_struct(::Type{PointsGraphData}, json, reader::WireReader, path::AbstractString)::PointsGraphData
-    read_object(json, path, ("xs", "sizes", "names", "labels", "order", "matrix", "selection", "tree"), "PointsGraphData")
+    read_object(
+        json,
+        path,
+        ("xs", "sizes", "names", "labels", "order", "matrix", "selection", "tree"),
+        "PointsGraphData",
+    )
     return PointsGraphData(;
         xs = read_bufferable(json["xs"], reader, "$(path).xs"),
         sizes = (json["sizes"] === nothing ? nothing : read_bufferable(json["sizes"], reader, "$(path).sizes")),
-        names = (json["names"] === nothing ? nothing : read_vector(String, (element_0, path_0) -> read_string(element_0, path_0), json["names"], "$(path).names")),
-        labels = read_vector(Union{Nothing, String}, (element_0, path_0) -> (element_0 === nothing ? nothing : read_string(element_0, path_0)), json["labels"], "$(path).labels"),
+        names = (
+            if json["names"] === nothing
+                nothing
+            else
+                read_vector(
+                    String,
+                    (element_0, path_0) -> read_string(element_0, path_0),
+                    json["names"],
+                    "$(path).names",
+                )
+            end
+        ),
+        labels = read_vector(
+            Union{Nothing, String},
+            (element_0, path_0) -> (element_0 === nothing ? nothing : read_string(element_0, path_0)),
+            json["labels"],
+            "$(path).labels",
+        ),
         order = read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), json["order"], "$(path).order"),
-        matrix = read_vector(Vector{Float64}, (element_0, path_0) -> read_vector(Float64, (element_1, path_1) -> read_number(element_1, path_1), element_0, path_0), json["matrix"], "$(path).matrix"),
-        selection = (json["selection"] === nothing ? nothing : read_struct(Box, json["selection"], reader, "$(path).selection")),
+        matrix = read_vector(
+            Vector{Float64},
+            (element_0, path_0) ->
+                read_vector(Float64, (element_1, path_1) -> read_number(element_1, path_1), element_0, path_0),
+            json["matrix"],
+            "$(path).matrix",
+        ),
+        selection = (
+            json["selection"] === nothing ? nothing : read_struct(Box, json["selection"], reader, "$(path).selection")
+        ),
         tree = (json["tree"] === nothing ? nothing : read_tree(json["tree"], "$(path).tree")),
     )
 end
@@ -974,7 +1046,11 @@ function write_struct(
         "palette" => write_struct(value.palette, buffers, "$(path).palette"),
         "box" => write_struct(value.box, buffers, "$(path).box"),
         "size" => write_struct(value.size, buffers, "$(path).size"),
-        "width" => (value.width === nothing ? nothing : write_integer(value.width, "$(path).width")),
+        "width" => (
+            let maybe_0 = value.width
+                maybe_0 === nothing ? nothing : write_integer(maybe_0, "$(path).width")
+            end
+        ),
         "is_shown" => write_boolean(value.is_shown, "$(path).is_shown"),
         "title" => write_string(value.title, "$(path).title"),
     )
@@ -986,7 +1062,12 @@ function read_struct(
     reader::WireReader,
     path::AbstractString,
 )::PointsGraphConfiguration
-    read_object(json, path, ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title"), "PointsGraphConfiguration")
+    read_object(
+        json,
+        path,
+        ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title"),
+        "PointsGraphConfiguration",
+    )
     return PointsGraphConfiguration(;
         mode = read_enum(Mode, json["mode"], "$(path).mode"),
         shape = read_struct(Shape, json["shape"], reader, "$(path).shape"),
@@ -1026,8 +1107,15 @@ end
 
 function write_struct(value::Placement, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
-        "order" => [write_index(element_0, element_path("$(path).order", index_0)) for (index_0, element_0) in enumerate(value.order)],
-        "tree" => (value.tree === nothing ? nothing : write_tree(value.tree, "$(path).tree")),
+        "order" => Int[
+            write_index(element_0, element_path("$(path).order", index_0)) for
+            (index_0, element_0) in enumerate(value.order)
+        ],
+        "tree" => (
+            let maybe_0 = value.tree
+                maybe_0 === nothing ? nothing : write_tree(maybe_0, "$(path).tree")
+            end
+        ),
         "bounds" => write_struct(value.bounds, buffers, "$(path).bounds"),
         "mode" => string(value.mode),
         "scales" => write_buffer(value.scales, buffers, "$(path).scales"),
@@ -1070,11 +1158,11 @@ function read_struct(::Type{Drawn}, json, reader::WireReader, path::AbstractStri
     return Drawn(; placement = read_struct(Placement, json["placement"], reader, "$(path).placement"))
 end
 
-function write_struct(value::Failed, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::Failed, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("kind" => "Failed", "message" => write_string(value.message, "$(path).message"))
 end
 
-function read_struct(::Type{Failed}, json, reader::WireReader, path::AbstractString)::Failed
+function read_struct(::Type{Failed}, json, ::WireReader, path::AbstractString)::Failed
     read_object(json, path, ("message",), "Failed")
     return Failed(; message = read_string(json["message"], "$(path).message"))
 end

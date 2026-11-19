@@ -38,6 +38,9 @@ Non-goals are:
     `dist/js/` holds the JavaScript bundle (with the WebAssembly module embedded). `dist/julia/`, `dist/python/` and
     `dist/r/` hold the generated code of the language wrappers. Consumers only ever use this directory.
 
+  - `julia/` is a Julia package whose source is a link to the generated Julia code in `dist/julia/`. Its `deps/` holds
+    the toolchain shared by the Julia packages, which checks the code as it checks every package.
+
   - `docs/` holds the generated documentation of the TypeScript API and of the C API.
 
 ## Development

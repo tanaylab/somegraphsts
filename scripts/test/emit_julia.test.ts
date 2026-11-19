@@ -29,9 +29,11 @@ describe("julia_module emits", () => {
         Tree: TREE,
         Box: struct({ x0: field(NUMBER, 0) }, { description: "A box at an {Index}." }),
         ...graph_kind("Points"),
+        Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] },
         PointsGraphConfiguration: member("PointsGraphConfiguration", {
             boxes: field({ type: "array", items: ref("Box") }, [{ x0: 1 }]),
             trees: field({ type: "array", items: ref("Tree") }, []),
+            modes: field({ type: "array", items: ref("Mode") }, []),
         }),
         Data: union("PointsGraphData"),
         Configuration: union("PointsGraphConfiguration"),
@@ -48,6 +50,10 @@ describe("julia_module emits", () => {
     it("writes literal vectors of structs and of trees", () => {
         assert.match(julia, /boxes::AbstractVector\{<:Box\} = Box\[Box\(; x0 = 1\)\]/);
         assert.match(julia, /trees::AbstractVector\{<:Hclust\} = Hclust\[\]/);
+    });
+
+    it("writes the elements of a vector of enum values as strings", () => {
+        assert.match(julia, /String\[string\(element_0\) for \(index_0, element_0\) in enumerate\(value\.modes\)\]/);
     });
 });
 

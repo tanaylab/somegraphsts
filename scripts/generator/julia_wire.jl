@@ -96,13 +96,13 @@ end
 
 function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
     n_leaves = length(hclust.order)
-    lefts = [wire_node(node, n_leaves) for node in hclust.merges[:, 1]]
-    rights = [wire_node(node, n_leaves) for node in hclust.merges[:, 2]]
+    lefts = Int[wire_node(node, n_leaves) for node in hclust.merges[:, 1]]
+    rights = Int[wire_node(node, n_leaves) for node in hclust.merges[:, 2]]
     sizes = Int[]
     for (left, right) in zip(lefts, rights)
         push!(sizes, wire_node_size(left, sizes, n_leaves) + wire_node_size(right, sizes, n_leaves))
     end
-    heights = [
+    heights = Float64[
         write_number(height, element_path("$(path).heights", index)) for (index, height) in enumerate(hclust.heights)
     ]
     order = hclust.order .- 1
@@ -216,12 +216,12 @@ function read_enum(type::Type{<:Enum}, json, path::AbstractString)
     return wire_error(path, "is not a $(type): $(repr(text))")
 end
 
-# A vector of elements of the `element_type`, each read by `read_element(element_json, element_path)`.
-function read_vector(element_type::Type, read_element::Function, json, path::AbstractString)::Vector
+# A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
+function read_vector(::Type{T}, read_element::Function, json, path::AbstractString)::Vector{T} where {T}
     if !(json isa AbstractVector)
         wire_error(path, "expected an array")
     end
-    return element_type[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
+    return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
 end
 
 # A numeric vector, given either inline or as a reference to a binary buffer.

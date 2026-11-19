@@ -6,7 +6,10 @@ SHELL := bash
 .SHELLFLAGS := -e -u -o pipefail -c
 
 CONDA_ENV ?= $(HOME)/anaconda3/envs/somegraphs-js
-export PATH := $(CONDA_ENV)/bin:$(PATH)
+# Julia is from juliaup, without the variables a conda environment may set for its own Julia. This holds for every
+# Julia, including those which the generator and the Julia packages' scripts run.
+export PATH := $(CONDA_ENV)/bin:$(HOME)/.juliaup/bin:$(PATH)
+unexport JULIA_PROJECT JULIA_DEPOT_PATH JULIA_LOAD_PATH
 # Requests to the local test server must never go through a proxy which the environment may name for other addresses.
 export no_proxy := $(no_proxy),127.0.0.1,localhost
 export NO_PROXY := $(no_proxy)
@@ -14,9 +17,6 @@ NPX = cd ts && npx --no-install
 # The TypeScript tools run from the root (with ts/'s configurations) for the scripts, which live outside ts/.
 TS_TOOLS = ts/node_modules/.bin
 NODE = node
-# Julia from juliaup, without the variables a conda environment may set for its own Julia.
-JULIA = env -u JULIA_PROJECT -u JULIA_DEPOT_PATH -u JULIA_LOAD_PATH PATH=$(HOME)/.juliaup/bin:$$PATH \
-    julia --startup-file=no --project=scripts/test/julia
 
 C_SOURCES = $(wildcard c/src/*.c)
 C_HEADERS = $(wildcard c/src/*.h)
@@ -26,7 +26,8 @@ C_ALL = $(C_SOURCES) $(C_HEADERS) $(C_TESTS) $(C_TEST_HEADERS)
 C_WARNINGS = -Wall -Wextra -Werror -Wdocumentation
 C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS)
 TS_SOURCES = $(wildcard ts/src/*.ts) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
-SCRIPTS = $(shell find scripts -type f)
+# The tracked scripts and the untracked ones which aren't ignored (so not e.g. the coverage files of the Julia tests).
+SCRIPTS = $(shell git ls-files --cached --others --exclude-standard scripts)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
 SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
@@ -38,6 +39,14 @@ JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
 DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+# julia/ is the Julia package of the real schema's module (its source is a link to the module in dist/), with the Julia
+# packages' toolchain in julia/deps. The golden module of the fixture schema is checked as a package under build/,
+# whose tests are the tests of the generated code.
+JULIA_TOOLS = $(wildcard julia/deps/*.*)
+JULIA_TESTS = scripts/test/julia
+JULIA_GOLDEN = scripts/test/golden/julia/SomeGraphsSchema.jl
+GOLDEN_PACKAGE = build/julia_golden
+JULIA_FORMAT_ENV = build/.did.julia-format-env
 # The R tests source the golden file of the fixture schema.
 R_TESTS = scripts/test/r
 R_GOLDEN = scripts/test/golden/r
@@ -60,7 +69,7 @@ pc: ci staged
 
 # Formatting.
 
-format: build/.did.format-ts build/.did.format-c build/.did.format-python
+format: build/.did.format-ts build/.did.format-c build/.did.format-python build/.did.format-julia
 
 build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(SCHEMA_TS) | build
 	$(NPX) prettier --check .
@@ -76,12 +85,24 @@ build/.did.format-python: $(SCRIPTS) | build
 	$(BLACK) --check $(PYTHON_TESTS)
 	@touch $@
 
-reformat:
+# The generated Julia code is formatted by the generator, and the tests by `make reformat`. This checks both.
+build/.did.format-julia: $(JULIA_SCHEMA) $(SCRIPTS) $(wildcard julia/test/*) $(JULIA_FORMAT_ENV) | build
+	scripts/check_julia_format.sh $(dir $(JULIA_SCHEMA)) julia/test $(JULIA_TESTS) $(dir $(JULIA_GOLDEN))
+	@touch $@
+
+# The environment of JuliaFormatter, resolved once, so the parallel runs of the formatter never write it.
+$(JULIA_FORMAT_ENV): julia/deps/format_env/Project.toml | build
+	julia --project=julia/deps/format_env -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'
+	@touch $@
+
+reformat: $(JULIA_FORMAT_ENV)
 	$(NPX) prettier --write .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --write scripts
 	clang-format --style=file:c/.clang-format -i $(C_ALL)
 	$(ISORT) $(PYTHON_TESTS)
 	$(BLACK) $(PYTHON_TESTS)
+	scripts/format_julia.sh julia/test
+	scripts/format_julia.sh $(JULIA_TESTS)
 
 # Plain text checks of every tracked source file.
 
@@ -145,8 +166,8 @@ $(WASM_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
 $(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) typescript ts/src/schema
 
-# The Julia code of the schema, which the Julia package vendors.
-$(JULIA_SCHEMA): $(SCHEMAS) $(SCRIPTS)
+# The Julia code of the schema, which SomeGraphs.jl vendors.
+$(JULIA_SCHEMA): $(SCHEMAS) $(SCRIPTS) $(JULIA_FORMAT_ENV)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) julia $(dir $@)
 
 # The Python code of the schema, which the Python package vendors.
@@ -162,10 +183,10 @@ $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
 # the TypeScript unit tests, the browser tests of the published bundle, the tests of the scripts, and the tests of the
-# generated Julia, Python and R code.
+# generated Julia, Python and R code. The Julia packages also run their toolchain's checks.
 
 test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
-    build/.did.test-scripts build/.did.test-julia build/.did.test-python build/.did.test-r
+    build/.did.test-scripts build/.did.julia-package build/.did.julia-golden build/.did.test-python build/.did.test-r
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -201,15 +222,29 @@ build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.co
 
 # Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the
 # generated goldens. Giving c8 an exclude replaces its defaults, so those which matter are repeated.
-build/.did.test-scripts: $(SCRIPTS) | build
+build/.did.test-scripts: $(SCRIPTS) $(JULIA_FORMAT_ENV) | build
 	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts --src=scripts --all=false \
 	    --include 'scripts/**' --exclude '**/*.test.ts' --exclude '**/*.d.ts' --exclude 'scripts/test/golden/**' \
 	    node --test 'scripts/test/*.test.ts'
 	@touch $@
 
-build/.did.test-julia: $(SCRIPTS) $(JULIA_SCHEMA) | build
-	$(JULIA) -e 'import Pkg; Pkg.instantiate()'
-	$(JULIA) scripts/test/julia/runtests.jl
+# Each package runs its checks one at a time, since each of them resolves the package's project.
+build/.did.julia-package: $(JULIA_SCHEMA) julia/Project.toml julia/Makefile $(wildcard julia/test/*) $(JULIA_TOOLS) \
+    | build
+	$(MAKE) -j1 -C julia check_tools lint floss jet aqua test
+	@touch $@
+
+$(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl: $(JULIA_GOLDEN) julia/Project.toml julia/Makefile $(JULIA_TOOLS) | build
+	rm -rf $(GOLDEN_PACKAGE)
+	mkdir -p $(dir $@)
+	cp julia/Project.toml julia/Makefile $(GOLDEN_PACKAGE)/
+	cp -r julia/deps $(GOLDEN_PACKAGE)/deps
+	rm -f $(GOLDEN_PACKAGE)/deps/.did.*
+	ln -s $(abspath $(JULIA_TESTS)) $(GOLDEN_PACKAGE)/test
+	cp $(JULIA_GOLDEN) $@
+
+build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl $(SCRIPTS) | build
+	$(MAKE) -j1 -C $(GOLDEN_PACKAGE) lint floss jet aqua untested_lines
 	@touch $@
 
 build/.did.test-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
@@ -270,13 +305,13 @@ build/.did.pack: $(BUNDLE) dist/js/package.json | build
 
 # Like grep, git grep exits with 1 when it finds nothing, and with more on an error.
 $(TODO_X):
-	@status=0; git grep -i -n "$(TODO_X)" -- ':!docs' || status=$$?; \
+	@status=0; git grep -i -n "$(TODO_X)" -- ':!docs' ':!julia/deps' || status=$$?; \
 	if [ $$status -eq 0 ]; then echo "temporary code is left" >&2; exit 1; fi; \
 	if [ $$status -ne 1 ]; then exit $$status; fi
 
 # The generated outputs which are committed are staged here, after everything is built. Parallel `git add`s would race.
 staged: ci
-	@git add -A docs dist ts/src/schema
+	@git add -A docs dist ts/src/schema julia/src
 	@changes=$$(git status --porcelain); status=0; grep -E '^(.[^ ]|\?\?)' <<< "$$changes" || status=$$?; \
 	if [ $$status -eq 0 ]; then echo "not everything is staged" >&2; exit 1; fi; \
 	if [ $$status -ne 1 ]; then exit $$status; fi

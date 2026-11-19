@@ -1,19 +1,15 @@
-# Tests of the generated Julia code: the golden module of the fixture schema (in scripts/test/golden/julia), and that
-# the module of the real schema (in dist/julia) loads.
+# Tests of the golden module of the fixture schema (in scripts/test/golden/julia). They run as the tests of a package
+# under build/ whose source is a copy of the golden module, and whose `test` is a link to this directory.
 import Clustering
 using JSON
 using NamedArrays
 using OrderedCollections
 using REPL
+using SomeGraphsSchema
 using Test
 
-include(joinpath(@__DIR__, "..", "golden", "julia", "SomeGraphsSchema.jl"))
-using .SomeGraphsSchema
-
-# The module of the real schema has the same name, so it is loaded inside another module.
-module RealSchema
-include(joinpath(@__DIR__, "..", "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
-end
+# The canonical wire cases, which every language reads and writes back unchanged.
+const ROUND_TRIP_DIRECTORY = joinpath(realpath(@__DIR__), "..", "round_trip")
 
 # Parse JSON text into mutable dictionaries and vectors, as the tests modify them.
 function parsed(json)::Any
@@ -104,15 +100,27 @@ end
         @test_throws MethodError configuration.shape = "round"
     end
 
-    @testset "outputs" begin
-        placement = Placement(;
-            order = [1],
-            tree = nothing,
-            bounds = Box(),
-            mode = slow,
-            scales = [1.0],
-            status = complete,
+    @testset "tuples" begin
+        @test convert(Circle, (2,)).radius == 2
+        @test convert(Square, (2, 30)).angle == 30
+        @test convert(NamedPalette, ("Reds",)).name == "Reds"
+        @test convert(CategoricalPalette, (["A"], ["red"])).colors == ["red"]
+        data = convert(PointsGraphData, ([1.0], nothing, nothing, [nothing], [1], [[1.0]], nothing, nothing))
+        @test data.order == [1]
+        configuration = convert(
+            PointsGraphConfiguration,
+            (fast, Circle(), AutomaticColors(), Box(), Size(; width = 1, height = 1), nothing, true, "T"),
         )
+        @test configuration.title == "T"
+        placement = convert(Placement, ([1], nothing, Box(), slow, [1.0], complete))
+        @test placement.status == complete
+        @test convert(Drawn, (placement,)).placement === placement
+        @test convert(Failed, ("oops",)).message == "oops"
+    end
+
+    @testset "outputs" begin
+        placement =
+            Placement(; order = [1], tree = nothing, bounds = Box(), mode = slow, scales = [1.0], status = complete)
         placement.status = partial
         @test placement.status == partial
         @test_throws UndefKeywordError Placement(; order = [1])
@@ -240,7 +248,9 @@ end
             @test_throws "graph.configuration.mode: is not a Mode: \"medium\"" read_modified(
                 modified -> modified["configuration"]["mode"] = "medium",
             )
-            @test_throws "graph.kind: expected \"PointsGraph\"" read_modified(modified -> modified["kind"] = "BarsGraph")
+            @test_throws "graph.kind: expected \"PointsGraph\"" read_modified(
+                modified -> modified["kind"] = "BarsGraph",
+            )
             @test_throws "graph.data.order[2]: expected a (0-based) index" read_modified(
                 modified -> modified["data"]["order"] = [0, -1],
             )
@@ -248,14 +258,15 @@ end
                 modified -> modified["data"]["matrix"] = [[1, "x"]],
             )
             @test_throws "graph.data.tree.order: expected a permutation of the leaves" read_modified(
-                modified -> modified["data"]["tree"] = Dict{String, Any}(
-                    "lefts" => [0, 3],
-                    "rights" => [1, 2],
-                    "heights" => [1.0, 2.0],
-                    "sizes" => [2, 3],
-                    "order" => [0, 0, 1],
-                    "linkage" => "ward",
-                ),
+                modified ->
+                    modified["data"]["tree"] = Dict{String, Any}(
+                        "lefts" => [0, 3],
+                        "rights" => [1, 2],
+                        "heights" => [1.0, 2.0],
+                        "sizes" => [2, 3],
+                        "order" => [0, 0, 1],
+                        "linkage" => "ward",
+                    ),
             )
             @test_throws "graph.data.xs: refers to the buffer 0, but there are only 0" read_modified(
                 modified -> nothing,
@@ -270,12 +281,89 @@ end
                 [buffers..., UInt8[]],
             )
             @test_throws "value: expected an object" from_wire(Box, 5)
+            @test_throws "value: expected an object" from_wire(Outcome, 5)
+            @test_throws "graph.configuration.is_shown: expected a boolean" read_modified(
+                modified -> modified["configuration"]["is_shown"] = 1,
+            )
+            @test_throws "graph.configuration.width: expected an integer" read_modified(
+                modified -> modified["configuration"]["width"] = 1.5,
+            )
+            @test_throws "graph.data.names: expected an array" read_modified(modified -> modified["data"]["names"] = 5)
+            @test_throws "graph.data.xs.dtype: expected \"float32\"" read_modified(
+                modified -> modified["data"]["xs"]["dtype"] = "float64",
+            )
+            @test_throws "graph.configuration.palette.kind: is not a kind of Palette: \"Mauve\"" read_modified(
+                modified -> modified["configuration"]["palette"]["kind"] = "Mauve",
+            )
+            @test_throws "value.kind: is not a kind of Graph: \"BarsGraph\"" from_wire(
+                Graph,
+                Dict{String, Any}("kind" => "BarsGraph"),
+            )
+            @test_throws "value.kind: is not a kind of Outcome: \"Lost\"" from_wire(
+                Outcome,
+                Dict{String, Any}("kind" => "Lost"),
+            )
+            # A tree of one merge, with some of its parts replaced.
+            function tree_json(replacements::Pair...)::Dict{String, Any}
+                return Dict{String, Any}(
+                    "lefts" => [0],
+                    "rights" => [1],
+                    "heights" => [1.0],
+                    "sizes" => [2],
+                    "order" => [0, 1],
+                    "linkage" => "ward",
+                    replacements...,
+                )
+            end
+            @test_throws "graph.data.tree: expected as many lefts, rights, heights and sizes" read_modified(
+                modified -> modified["data"]["tree"] = tree_json("rights" => Int[]),
+            )
+            @test_throws "graph.data.tree: expected one more leaf in the order than merges" read_modified(
+                modified -> modified["data"]["tree"] = tree_json("order" => [0, 1, 2]),
+            )
+            @test_throws "graph.data.tree.sizes: expected the size of merge 1 to be the number of leaves under it" read_modified(
+                modified -> modified["data"]["tree"] = tree_json("sizes" => [3]),
+            )
+        end
+
+        @testset "inline arrays" begin
+            json, _ = to_wire(PointsGraphData())
+            json = parsed(json)
+            json["xs"] = [1, 2.5]
+            @test from_wire(PointsGraphData, json).xs == [1.0, 2.5]
+        end
+
+        @testset "unions" begin
+            configuration = PointsGraphConfiguration(; shape = Triangle(), palette = "Blues")
+            back = round_trip(PointsGraphConfiguration, configuration)
+            @test back.shape isa Triangle
+            @test back.palette isa NamedPalette
+            @test back.palette.name == "Blues"
+            json, _ = to_wire(Square(; side = 2))
+            @test from_wire(Polygon, parsed(json)).side == 2
+            json, _ = to_wire(Triangle())
+            @test from_wire(Polygon, parsed(json)) isa Triangle
+            @test_throws "value.kind: is not a kind of Polygon: \"Circle\"" from_wire(
+                Polygon,
+                Dict{String, Any}("kind" => "Circle"),
+            )
+            @test_throws "value.kind: is not a kind of AbstractGraphData: \"Box\"" from_wire(
+                AbstractGraphData,
+                Dict{String, Any}("kind" => "Box"),
+            )
+            @test_throws "value.kind: is not a kind of AbstractGraphConfiguration: \"Box\"" from_wire(
+                AbstractGraphConfiguration,
+                Dict{String, Any}("kind" => "Box"),
+            )
+            json, buffers = to_wire(PointsGraphData())
+            @test from_wire(AbstractGraphData, parsed(json), buffers) isa PointsGraphData
+            json, _ = to_wire(PointsGraphConfiguration())
+            @test from_wire(AbstractGraphConfiguration, parsed(json)) isa PointsGraphConfiguration
         end
     end
 
-    # The canonical wire cases, which every language reads and writes back unchanged.
     @testset "round trip" begin
-        for path in sort(readdir(joinpath(@__DIR__, "..", "round_trip"); join = true))
+        for path in sort(readdir(ROUND_TRIP_DIRECTORY; join = true))
             @testset "$(basename(path))" begin
                 case = parsed(JSON.parse(read(path, String)))
                 buffers = Vector{UInt8}[
@@ -288,9 +376,5 @@ end
                 @test written_buffers == buffers
             end
         end
-    end
-
-    @testset "real schema" begin
-        @test RealSchema.SomeGraphsSchema.PixelSize(; width = 1, height = 2).height == 2
     end
 end

@@ -3,7 +3,8 @@
 //
 // Usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> <language> <output directory>
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import { formatted } from "../typescript_tools.ts";
@@ -16,6 +17,9 @@ import type { Model } from "./model.ts";
 
 /** The languages the generator emits. */
 export const LANGUAGES = ["typescript", "julia", "python", "r"] as const;
+
+// The script which formats Julia code, from julia/deps/format_env (which must be instantiated).
+const FORMAT_JULIA = join(import.meta.dirname, "..", "format_julia.sh");
 
 /** One of the {@link LANGUAGES}. */
 export type Language = (typeof LANGUAGES)[number];
@@ -40,7 +44,8 @@ const GENERATORS: Readonly<Record<Language, (inputs: SchemaFile, model: Model) =
             ["check_schema.d.ts", await formatted(checks.declarations, "check_schema.d.ts")],
         ]);
     },
-    julia: (_inputs, model) => Promise.resolve(new Map([[`${JULIA_MODULE}.jl`, julia_module(model)]])),
+    julia: (_inputs, model) =>
+        Promise.resolve(new Map([[`${JULIA_MODULE}.jl`, formatted_julia(julia_module(model), `${JULIA_MODULE}.jl`)]])),
     python: (_inputs, model) =>
         Promise.resolve(new Map([[`${PYTHON_MODULE}.py`, formatted_python(python_module(model))]])),
     r: (_inputs, model) => Promise.resolve(new Map([[`${R_MODULE}.R`, r_module(model)]])),
@@ -50,6 +55,27 @@ const GENERATORS: Readonly<Record<Language, (inputs: SchemaFile, model: Model) =
 function formatted_python(source: string): string {
     const sorted = run_tool("isort", ["--line-length", "120", "--force-single-line-imports", "--quiet", "-"], source);
     return run_tool("black", ["--quiet", "--line-length", "120", "--target-version", "py311", "-"], sorted);
+}
+
+// Format Julia code as the format script of the Julia packages does, in a scratch directory (since it formats every
+// file of a directory in place).
+function formatted_julia(source: string, name: string): string {
+    const directory = mkdtempSync(join(tmpdir(), "format-julia-"));
+    try {
+        const path = join(directory, name);
+        writeFileSync(path, source);
+        const result = spawnSync(FORMAT_JULIA, [directory], { encoding: "utf8" });
+        if (result.error !== undefined) {
+            throw new Error(`cannot run ${FORMAT_JULIA}: ${result.error.message}`); // UNTESTED
+        }
+        if (result.status !== 0) {
+            const status = String(result.status); // UNTESTED
+            throw new Error(`${FORMAT_JULIA} failed with status ${status}: ${result.stderr}`); // UNTESTED
+        }
+        return readFileSync(path, "utf8");
+    } finally {
+        rmSync(directory, { recursive: true });
+    }
 }
 
 // Run a tool which filters its standard input to its standard output. Fail loudly if it fails.
