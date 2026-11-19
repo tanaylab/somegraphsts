@@ -1,3 +1,6 @@
+# The lines marked ONLY SEEMS TESTED are in closures which a factory makes while the file is sourced. covr never counts
+# these lines, though the tests run them.
+
 # The checks of the fields of each struct, by the name of the struct. Each is a named list of a function per field,
 # which takes the value and its path, and returns the value as the struct holds it (or fails).
 .struct_fields <- list()
@@ -144,11 +147,12 @@
 
 # The check of an enum, whose value is one of the `values`.
 .check_enum <- function(values) {
-    function(value, path) {
-        if (!.is_string_scalar(value) || !(value %in% values)) {
-            .type_fail(path, paste0("one of ", paste0("\"", values, "\"", collapse = ", ")), value)
+    expected <- paste0("one of ", paste0("\"", values, "\"", collapse = ", ")) # ONLY SEEMS TESTED
+    function(value, path) { # ONLY SEEMS TESTED
+        if (!.is_string_scalar(value) || !(value %in% values)) { # ONLY SEEMS TESTED
+            .type_fail(path, expected, value) # ONLY SEEMS TESTED
         }
-        unname(value)
+        unname(value) # ONLY SEEMS TESTED
     }
 }
 
@@ -164,8 +168,8 @@
 
 # The check of a value which may be `NULL`.
 .check_maybe <- function(check_value) {
-    function(value, path) {
-        if (is.null(value)) NULL else check_value(value, path)
+    function(value, path) { # ONLY SEEMS TESTED
+        if (is.null(value)) NULL else check_value(value, path) # ONLY SEEMS TESTED
     }
 }
 
@@ -174,20 +178,22 @@
 # `NA` element is null, which only a vector of nullable elements may hold. An all-`NA` logical vector (such as
 # `c(NA, NA)`) is accepted as any type.
 .check_vector <- function(vector_type, what, is_type, is_valid, convert) {
-    function(is_nullable) {
-        function(value, path) {
-            if (!is.atomic(value) || !is.null(dim(value)) || is.null(value)) {
-                .type_fail(path, paste0("a ", vector_type, " vector"), value)
+    function(is_nullable) { # ONLY SEEMS TESTED
+        function(value, path) { # ONLY SEEMS TESTED
+            if (!is.atomic(value) || !is.null(dim(value)) || is.null(value)) { # ONLY SEEMS TESTED
+                .type_fail(path, paste0("a ", vector_type, " vector"), value) # ONLY SEEMS TESTED
             }
-            is_missing <- is.na(value)
-            if (!is_type(value) && !(is.logical(value) && all(is_missing))) {
-                .type_fail(path, paste0("a ", vector_type, " vector"), value)
+            is_missing <- is.na(value) # ONLY SEEMS TESTED
+            if (!is_type(value) && !(is.logical(value) && all(is_missing))) { # ONLY SEEMS TESTED
+                .type_fail(path, paste0("a ", vector_type, " vector"), value) # ONLY SEEMS TESTED
             }
-            invalid <- which(if (is_nullable) !is_missing & !is_valid(value) else is_missing | !is_valid(value))
-            if (length(invalid) > 0) {
-                .type_fail(.element_path(path, invalid[1]), what, value[[invalid[1]]])
+            is_invalid <- !is_valid(value) # ONLY SEEMS TESTED
+            is_invalid <- if (is_nullable) is_invalid & !is_missing else is_invalid | is_missing # ONLY SEEMS TESTED
+            invalid <- which(is_invalid) # ONLY SEEMS TESTED
+            if (length(invalid) > 0) { # ONLY SEEMS TESTED
+                .type_fail(.element_path(path, invalid[1]), what, value[[invalid[1]]]) # ONLY SEEMS TESTED
             }
-            convert(unname(value))
+            convert(unname(value)) # ONLY SEEMS TESTED
         }
     }
 }
@@ -215,11 +221,12 @@
 
 # The check of a list, each of whose elements is checked by `check_element`.
 .check_list <- function(check_element) {
-    function(value, path) {
-        if (!is.list(value) || is.object(value)) {
-            .type_fail(path, "a list", value)
+    function(value, path) { # ONLY SEEMS TESTED
+        if (!is.list(value) || is.object(value)) { # ONLY SEEMS TESTED
+            .type_fail(path, "a list", value) # ONLY SEEMS TESTED
         }
-        lapply(seq_along(value), function(index) check_element(value[[index]], .element_path(path, index)))
+        check_one <- function(index) check_element(value[[index]], .element_path(path, index)) # ONLY SEEMS TESTED
+        lapply(seq_along(value), check_one) # ONLY SEEMS TESTED
     }
 }
 
@@ -244,7 +251,9 @@
         if (.is_unnamed(value) && length(value) == n_fields) {
             return(do.call(get(struct_name, mode = "function"), as.list(value)))
         }
-        .type_fail(path, paste0("a ", struct_name, " (or an unnamed vector of its ", n_fields, " fields)"), value)
+        shorthand <- paste0(" (or an unnamed vector of its ", n_fields, " fields)") # ONLY SEEMS TESTED
+        expected <- paste0("a ", struct_name, shorthand) # ONLY SEEMS TESTED
+        .type_fail(path, expected, value) # ONLY SEEMS TESTED
     }
 }
 
@@ -253,25 +262,26 @@
 # `pairs_member` (if not `NULL`) is a list of the union member a named vector or list stands for (`member`), and its
 # fields of the names (`keys`) and of the elements (`values`).
 .to_union <- function(union_name, scalar_members, pairs_member) {
-    function(value, path) {
-        if (inherits(value, union_name)) {
-            return(value)
+    function(value, path) { # ONLY SEEMS TESTED
+        if (inherits(value, union_name)) { # ONLY SEEMS TESTED
+            return(value) # ONLY SEEMS TESTED
         }
         # A named vector (even of one element, like `c(A = "red")`) is a map, never a scalar.
-        if (!is.null(pairs_member) && .is_named(value)) {
-            values <- unname(value)
-            if (is.list(values) && all(vapply(values, .is_scalar, logical(1)))) {
-                values <- unlist(values)
+        if (!is.null(pairs_member) && .is_named(value)) { # ONLY SEEMS TESTED
+            values <- unname(value) # ONLY SEEMS TESTED
+            if (is.list(values) && all(vapply(values, .is_scalar, logical(1)))) { # ONLY SEEMS TESTED
+                values <- unlist(values) # ONLY SEEMS TESTED
             }
-            arguments <- stats::setNames(list(names(value), values), c(pairs_member$keys, pairs_member$values))
-            return(do.call(get(pairs_member$member, mode = "function"), arguments))
+            field_names <- c(pairs_member$keys, pairs_member$values) # ONLY SEEMS TESTED
+            arguments <- stats::setNames(list(names(value), values), field_names) # ONLY SEEMS TESTED
+            return(do.call(get(pairs_member$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
         }
-        for (shorthand in scalar_members) {
-            if (shorthand$is_scalar(value)) {
-                arguments <- stats::setNames(list(value), shorthand$field)
-                return(do.call(get(shorthand$member, mode = "function"), arguments))
+        for (shorthand in scalar_members) { # ONLY SEEMS TESTED
+            if (shorthand$is_scalar(value)) { # ONLY SEEMS TESTED
+                arguments <- stats::setNames(list(value), shorthand$field) # ONLY SEEMS TESTED
+                return(do.call(get(shorthand$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
             }
         }
-        .type_fail(path, paste0("a ", union_name, " (or one of its shorthands)"), value)
+        .type_fail(path, paste0("a ", union_name, " (or one of its shorthands)"), value) # ONLY SEEMS TESTED
     }
 }

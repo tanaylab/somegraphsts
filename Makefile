@@ -135,7 +135,8 @@ build/.did.lint-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	@touch $@
 
 build/.did.lint-r: $(SCRIPTS) $(R_SCHEMA) .lintr | build
-	Rscript scripts/lint_r.R scripts/lint_r.R $(wildcard $(R_TESTS)/*.R) $(wildcard $(R_GOLDEN)/*.R) $(R_SCHEMA)
+	Rscript scripts/lint_r.R scripts/lint_r.R scripts/test_r.R $(wildcard $(R_TESTS)/*.R) $(wildcard $(R_GOLDEN)/*.R) \
+	    $(R_SCHEMA)
 	@touch $@
 
 typecheck: build/.did.typecheck build/.did.typecheck-python
@@ -260,7 +261,8 @@ build/.did.test-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	@touch $@
 
 build/.did.test-r: $(SCRIPTS) $(R_SCHEMA) | build
-	Rscript -e 'testthat::test_file("$(R_TESTS)/test_schema.R", stop_on_failure = TRUE)'
+	@mkdir -p build/coverage
+	Rscript scripts/test_r.R $(R_GOLDEN)/somegraphs_schema.R $(R_TESTS)/test_schema.R build/coverage/r.lcov
 	@touch $@
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
@@ -279,11 +281,12 @@ build/coverage/c.lcov: build/native/test_sum_coverage
 	    $(C_SOURCES) > $@
 
 # Each lcov file names its sources relative to where its tests ran: ts/ for the TypeScript sources, the root for the C
-# sources, the scripts and the golden Python module.
-build/.did.coverage: build/.did.test-ts build/.did.test-scripts build/.did.test-python build/coverage/c.lcov \
-    scripts/untested_lines.ts
+# sources, the scripts and the golden Python and R modules.
+build/.did.coverage: build/.did.test-ts build/.did.test-scripts build/.did.test-python build/.did.test-r \
+    build/coverage/c.lcov scripts/untested_lines.ts
 	cd ts && $(NODE) ../scripts/untested_lines.ts ../build/coverage/ts/lcov.info
-	$(NODE) scripts/untested_lines.ts build/coverage/c.lcov build/coverage/scripts/lcov.info build/coverage/python.lcov
+	$(NODE) scripts/untested_lines.ts build/coverage/c.lcov build/coverage/scripts/lcov.info \
+	    build/coverage/python.lcov build/coverage/r.lcov
 	@touch $@
 
 # Documentation: TypeDoc for the TypeScript API, Doxygen for the C API. Both fail on any warning.

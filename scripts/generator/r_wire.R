@@ -1,3 +1,6 @@
+# The lines marked ONLY SEEMS TESTED are in closures which a factory makes while the file is sourced. covr never counts
+# these lines, though the tests run them.
+
 # How to write each struct to the wire and read it back, by the name of the struct: its `kind` (or `NULL` for a struct
 # which isn't a union member), and a `write` and a `read` function per field.
 .struct_wire <- list()
@@ -112,14 +115,17 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 .write_list <- function(write_element) {
-    function(value, writer, path) {
-        lapply(seq_along(value), function(index) write_element(value[[index]], writer, .element_path(path, index)))
+    function(value, writer, path) { # ONLY SEEMS TESTED
+        write_one <- function(index) { # ONLY SEEMS TESTED
+            write_element(value[[index]], writer, .element_path(path, index)) # ONLY SEEMS TESTED
+        }
+        lapply(seq_along(value), write_one) # ONLY SEEMS TESTED
     }
 }
 
 .write_maybe <- function(write_value) {
-    function(value, writer, path) {
-        if (is.null(value)) NULL else write_value(value, writer, path)
+    function(value, writer, path) { # ONLY SEEMS TESTED
+        if (is.null(value)) NULL else write_value(value, writer, path) # ONLY SEEMS TESTED
     }
 }
 
@@ -283,12 +289,12 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 .read_enum <- function(enum_name, values) {
-    function(json, reader, path) {
-        text <- .read_str(json, reader, path)
-        if (!(text %in% values)) {
-            .fail(path, paste0("is not a ", enum_name, ": \"", text, "\""))
+    function(json, reader, path) { # ONLY SEEMS TESTED
+        text <- .read_str(json, reader, path) # ONLY SEEMS TESTED
+        if (!(text %in% values)) { # ONLY SEEMS TESTED
+            .fail(path, paste0("is not a ", enum_name, ": \"", text, "\"")) # ONLY SEEMS TESTED
         }
-        text
+        text # ONLY SEEMS TESTED
     }
 }
 
@@ -318,11 +324,12 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 
 # A JSON array, read as a list, each of whose elements is read by `read_element`.
 .read_list <- function(read_element) {
-    function(json, reader, path) {
-        if (!is.list(json) || !is.null(names(json))) {
-            .fail(path, "expected an array")
+    function(json, reader, path) { # ONLY SEEMS TESTED
+        if (!is.list(json) || !is.null(names(json))) { # ONLY SEEMS TESTED
+            .fail(path, "expected an array") # ONLY SEEMS TESTED
         }
-        lapply(seq_along(json), function(index) read_element(json[[index]], reader, .element_path(path, index)))
+        read_one <- function(index) read_element(json[[index]], reader, .element_path(path, index)) # ONLY SEEMS TESTED
+        lapply(seq_along(json), read_one) # ONLY SEEMS TESTED
     }
 }
 
@@ -342,8 +349,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 .read_maybe <- function(read_value) {
-    function(json, reader, path) {
-        if (is.null(json)) NULL else read_value(json, reader, path)
+    function(json, reader, path) { # ONLY SEEMS TESTED
+        if (is.null(json)) NULL else read_value(json, reader, path) # ONLY SEEMS TESTED
     }
 }
 

@@ -1,6 +1,6 @@
 # Tests of the generated R code: the golden file of the fixture schema (in scripts/test/golden/r), and that the file of
-# the real schema (in dist/r) loads. testthat runs them in the directory of this file.
-source(file.path("..", "golden", "r", "somegraphs_schema.R"))
+# the real schema (in dist/r) loads. scripts/test_r.R runs them in the directory of this file, after it sources the
+# golden file (so it can measure its coverage).
 
 # The completions R offers for a line of input (as a console or RStudio would), of the objects in the global
 # environment.
@@ -174,9 +174,11 @@ test_that("value semantics", {
     expect_identical(graph$configuration$title, "Points of \"$x\"")
 })
 
+# Completion sees the global environment, as in a session where the code is loaded (here it may be sourced elsewhere).
 test_that("completion", {
     assign("completed_configuration", PointsGraphConfiguration(), envir = globalenv())
-    on.exit(rm("completed_configuration", envir = globalenv()))
+    assign("PointsGraphConfiguration", PointsGraphConfiguration, envir = globalenv())
+    on.exit(rm("completed_configuration", "PointsGraphConfiguration", envir = globalenv()))
     expect_identical(
         completions("completed_configuration$"),
         sort(paste0("completed_configuration$", names(PointsGraphConfiguration())))
@@ -422,6 +424,85 @@ test_that("round trip", {
         expect_equal(parsed(wire$json), case$value, tolerance = 0, info = basename(path))
         expect_identical(wire$buffers, buffers, info = basename(path))
     }
+})
+
+test_that("more failures", {
+    expect_s3_class(Triangle(), c("Triangle", "Polygon", "Shape", "SchemaStruct"), exact = TRUE)
+    expect_failure_message(Circle(radius = "a"), "Circle$radius: expected a number, got character: a")
+    expect_failure_message(from_wire("Box", 5), "from_wire: expected JSON text, got numeric: 5")
+    expect_failure_message(from_wire("Outcome", "5"), "value: expected an object")
+    expect_failure_message(
+        from_wire("Outcome", "{\"kind\": \"Lost\"}"),
+        "value$kind: is not a kind of Outcome: \"Lost\""
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(matrix = list(c(1, Inf)))),
+        "value$matrix[1, 2]: is not finite: Inf"
+    )
+    tree <- function(merge, order, method) {
+        structure(list(merge = merge, height = 1, order = order, method = method), class = "hclust")
+    }
+    expect_failure_message(
+        to_wire(PointsGraphData(tree = tree(matrix(c(0.5, 1), ncol = 2), 1:2, "ward"))),
+        "value$tree$merge: expected a matrix of 2 columns of whole numbers"
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(tree = tree(matrix(c(-1, -2), ncol = 2), c(1.5, 2), "ward"))),
+        "value$tree$order: expected whole numbers"
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(tree = tree(matrix(c(-1, -2), ncol = 2), 1:2, 5))),
+        "value$tree$method: expected a string"
+    )
+})
+
+test_that("more failures to read", {
+    wire <- to_wire(PointsGraph())
+    read_modified <- function(modify) {
+        json <- modify(parsed(wire$json))
+        text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
+        from_wire("PointsGraph", text, wire$buffers, name = "graph")
+    }
+    tree <- list(lefts = list(0), rights = list(1), heights = list(1), sizes = list(2), order = list(0, 1))
+    with_tree <- function(changes) {
+        function(json) {
+            changed <- tree
+            changed[names(changes)] <- changes
+            json$data$tree <- c(changed, linkage = "ward")
+            json
+        }
+    }
+    expect_failure_message(
+        read_modified(function(json) {
+            json$configuration$is_shown <- 1
+            json
+        }),
+        "graph$configuration$is_shown: expected a boolean"
+    )
+    expect_failure_message(
+        read_modified(with_tree(list(lefts = 5))),
+        "graph$data$tree$lefts: expected an array"
+    )
+    expect_failure_message(
+        read_modified(with_tree(list(rights = list()))),
+        "graph$data$tree: expected as many lefts, rights, heights and sizes"
+    )
+    expect_failure_message(
+        read_modified(with_tree(list(order = list(0, 1, 2)))),
+        "graph$data$tree: expected one more leaf in the order than merges"
+    )
+    expect_failure_message(
+        read_modified(with_tree(list(sizes = list(3)))),
+        "graph$data$tree$sizes: expected the size of merge 1 to be the number of leaves under it"
+    )
+})
+
+# The helpers which no field of the fixture schema uses.
+test_that("unused helpers", {
+    expect_identical(.check_index(2, "path"), 2L)
+    expect_failure_message(.check_index(0, "path"), "path: expected a (1-based) index, got numeric: 0")
+    expect_identical(.write_index(3L, NULL, "path"), 2L)
+    expect_identical(.check_enums(c("a", "b"))(FALSE)("a", "path"), "a")
 })
 
 test_that("the real schema loads", {

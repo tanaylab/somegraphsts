@@ -32,3 +32,4 @@ dependencies:
   - r-jsonlite
   - r-testthat
   - r-lintr
+  - r-covr
