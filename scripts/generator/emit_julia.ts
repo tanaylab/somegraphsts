@@ -26,6 +26,7 @@ import {
     TREE_NAME,
     type UnionDefinition,
 } from "./model.ts";
+import { leaf_structs, struct_named, struct_order } from "./order.ts";
 import { unreachable } from "./unreachable.ts";
 
 /** The name of the generated Julia module. */
@@ -364,53 +365,10 @@ function union_order(model: Model, layout: GraphLayout | null): UnionDefinition[
 // can't declare (a cycle through a union is fine, since the abstract types come first).
 function declaration_order(model: Model, layout: GraphLayout | null): Declaration[] {
     const graphs = new Map((layout?.kinds ?? []).map((graph) => [graph.name, graph]));
-    const ordered: Declaration[] = [];
-    const done = new Set<string>();
-    const visiting = new Set<string>();
-    const visit = (definition: StructDefinition) => {
-        if (done.has(definition.name)) {
-            return;
-        }
-        if (visiting.has(definition.name)) {
-            throw new Error(`cannot generate Julia: the struct ${definition.name} contains itself`);
-        }
-        visiting.add(definition.name);
-        for (const field of definition.fields) {
-            for (const name of used_structs(field.type)) {
-                visit(struct_named(model, name));
-            }
-        }
-        visiting.delete(definition.name);
-        done.add(definition.name);
+    return struct_order(model, "Julia").map((definition) => {
         const graph = graphs.get(definition.name);
-        ordered.push(graph === undefined ? { kind: "struct", definition } : { kind: "graph", graph, definition });
-    };
-    for (const definition of model.definitions.values()) {
-        if (definition.kind === "struct") {
-            visit(definition);
-        }
-    }
-    return ordered;
-}
-
-// The names of the structs a field type holds directly (not through a union).
-function used_structs(type: FieldType): string[] {
-    switch (type.kind) {
-        case "struct":
-            return [type.name];
-        case "array":
-            return used_structs(type.element);
-        case "nullable":
-            return used_structs(type.inner);
-        case "scalar":
-        case "index":
-        case "tree":
-        case "union":
-        case "enum":
-            return [];
-        default:
-            return unreachable(type);
-    }
+        return graph === undefined ? { kind: "struct", definition } : { kind: "graph", graph, definition };
+    });
 }
 
 // The `write_struct` and `read_struct` methods of a struct (or of the alias of a graph kind).
@@ -450,7 +408,7 @@ function struct_wire_methods(definition: StructDefinition): string[] {
 // The `read_struct` method of a union, which reads the member its `kind` names.
 function union_read_method(union: UnionDefinition, model: Model): string {
     const signature = [`::Type{${union.name}}`, "json", "reader::WireReader", "path::AbstractString"];
-    const branches = leaf_structs(union.name, model).flatMap((leaf, index) => [
+    const branches = leaf_structs(model, union.name).flatMap((leaf, index) => [
         `${INDENT}${index === 0 ? "if" : "elseif"} kind == ${JSON.stringify(leaf.name)}`,
         `${INDENT}${INDENT}return read_struct(${leaf.name}, json, reader, path)`,
     ]);
@@ -525,28 +483,6 @@ function read_expression(type: FieldType, json: string, path: string, depth: num
             return `(${json} === nothing ? nothing : ${read_expression(type.inner, json, path, depth)})`;
         default:
             return unreachable(type);
-    }
-}
-
-// The struct definition of a name, which the model guarantees exists.
-function struct_named(model: Model, name: string): StructDefinition {
-    const definition = model.definitions.get(name);
-    if (definition?.kind !== "struct") {
-        throw new Error(`internal error: ${name} isn't a struct`); // UNTESTED
-    }
-    return definition;
-}
-
-// The structs which are a struct, or the (direct or indirect) members of a union.
-function leaf_structs(name: string, model: Model): StructDefinition[] {
-    const definition = model.definitions.get(name);
-    switch (definition?.kind) {
-        case "struct":
-            return [definition];
-        case "union":
-            return definition.members.flatMap((member) => leaf_structs(member, model));
-        default:
-            throw new Error(`internal error: ${name} isn't a struct or a union`); // ONLY SEEMS TESTED
     }
 }
 
@@ -716,7 +652,7 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
             return struct_value(struct_named(model, type.name), value, model);
         case "union": {
             const kind = is_json_object(value) ? value.kind : undefined;
-            const leaf = leaf_structs(type.name, model).find((candidate) => candidate.name === kind);
+            const leaf = leaf_structs(model, type.name).find((candidate) => candidate.name === kind);
             if (leaf === undefined) {
                 const kind_text = JSON.stringify(kind); // UNTESTED
                 throw new Error(`internal error: no member of ${type.name} has the kind ${kind_text}`); // UNTESTED
@@ -810,7 +746,7 @@ function shorthand_conversions(model: Model, layout: GraphLayout | null): Conver
 
 // The conversions of the shorthand rules of a union.
 function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
-    const leaves = leaf_structs(union.name, model);
+    const leaves = leaf_structs(model, union.name);
     const conversions: Conversion[] = [];
     const scalar_leaves = new Map<ScalarName, StructDefinition[]>();
     for (const leaf of leaves) {

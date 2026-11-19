@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { python_module } from "../generator/emit_python.ts";
+import { load_schema } from "../generator/load_schema.ts";
+import {
+    field,
+    graph_kind,
+    INDEX,
+    inputs_file,
+    type Json,
+    member,
+    NUMBER,
+    ref,
+    STRING,
+    struct,
+    TREE,
+    union,
+} from "./schema_builders.ts";
+
+// The Python module of the inputs schema with these definitions.
+function python_of(definitions: Json): string {
+    return python_module(load_schema(inputs_file(definitions)));
+}
+
+describe("python_module emits", () => {
+    const python = python_of({
+        Index: INDEX,
+        Box: struct({ x0: field(NUMBER, 0) }, { description: "A box at an {Index}." }),
+        ...graph_kind("Points"),
+        Data: union("PointsGraphData"),
+        Configuration: union("PointsGraphConfiguration"),
+    });
+
+    it("a Graph base class when the schema has no union of the graph kinds", () => {
+        assert.match(python, /^class Graph\(SchemaStruct\):$/m);
+        assert.match(python, /^class PointsGraph\(Graph\):$/m);
+    });
+
+    it("an index documented as an int", () => {
+        assert.match(python, /A box at an ``int``\./);
+    });
+});
+
+describe("python_module rejects", () => {
+    const cases: { name: string; definitions: Json; message: RegExp }[] = [
+        {
+            name: "a definition named Graph which isn't a union",
+            definitions: { Graph: { description: "A graph.", type: "string", enum: ["points"] } },
+            message: /the definition Graph has the name of the module's own/,
+        },
+        {
+            name: "a definition taking a name of the module",
+            definitions: { SchemaStruct: struct({}) },
+            message: /the definition SchemaStruct has the name of the module's own/,
+        },
+        {
+            name: "a field named by a keyword",
+            definitions: { Box: struct({ lambda: field(NUMBER, 0) }) },
+            message: /the field Box\.lambda isn't a Python identifier/,
+        },
+        {
+            name: "an enum value which isn't an identifier",
+            definitions: { Mode: { description: "A mode.", type: "string", enum: ["very fast"] } },
+            message: /the value very fast of the enum Mode isn't a Python identifier/,
+        },
+        {
+            name: "two members of a union with a single string field",
+            definitions: {
+                Palette: union("Named", "Other"),
+                Named: member("Named", { name: field(STRING, "") }),
+                Other: member("Other", { other: field(STRING, "") }),
+                Holder: struct({ palette: field(ref("Palette"), { kind: "Named" }) }),
+            },
+            message: /a string shorthand of Palette matches Named and Other/,
+        },
+        {
+            name: "two members of a union with two array fields",
+            definitions: {
+                Palette: union("First", "Second"),
+                First: member("First", {
+                    keys: field({ type: "array", items: STRING }, []),
+                    colors: field({ type: "array", items: STRING }, []),
+                }),
+                Second: member("Second", {
+                    values: field({ type: "array", items: NUMBER }, []),
+                    colors: field({ type: "array", items: STRING }, []),
+                }),
+                Holder: struct({ palette: field(ref("Palette"), { kind: "First" }) }),
+            },
+            message: /a map shorthand of Palette matches First and Second/,
+        },
+        {
+            name: "a tree default which isn't null",
+            definitions: {
+                Index: INDEX,
+                Tree: TREE,
+                Box: struct({
+                    tree: field(ref("Tree"), {
+                        lefts: [],
+                        rights: [],
+                        heights: [],
+                        sizes: [],
+                        order: [0],
+                        linkage: "ward",
+                    }),
+                }),
+            },
+            message: /a tree default must be null/,
+        },
+    ];
+    for (const { name, definitions, message } of cases) {
+        it(name, () => {
+            assert.throws(() => python_of(definitions), message);
+        });
+    }
+});

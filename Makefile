@@ -35,7 +35,15 @@ GENERATED_TS = $(WASM_TS) $(SCHEMA_TS)
 WASM = dist/wasm/somegraphs.wasm
 BUNDLE = dist/js/somegraphs.js
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
-DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA)
+PYTHON_SCHEMA = dist/python/somegraphs_schema.py
+DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA) $(PYTHON_SCHEMA)
+# The Python tests import the golden module of the fixture schema. No Python tool writes caches into the sources.
+PYTHON_TESTS = scripts/test/python
+PYTHON_GOLDEN = scripts/test/golden/python
+PYTHON_ENV = PYTHONPATH=$(PYTHON_GOLDEN) MYPYPATH=$(PYTHON_GOLDEN) PYTHONDONTWRITEBYTECODE=1
+ISORT = isort --line-length 120 --force-single-line-imports
+BLACK = black --line-length 120 --target-version py311
+MYPY = mypy --strict --python-version 3.11 --cache-dir build/mypy
 # Spelled indirectly, so the check for leftover temporary code doesn't find its own name in this file.
 TODO = todo
 TODO_X = $(TODO)x
@@ -48,7 +56,7 @@ pc: ci staged
 
 # Formatting.
 
-format: build/.did.format-ts build/.did.format-c
+format: build/.did.format-ts build/.did.format-c build/.did.format-python
 
 build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(SCHEMA_TS) | build
 	$(NPX) prettier --check .
@@ -59,10 +67,17 @@ build/.did.format-c: $(C_ALL) c/.clang-format | build
 	clang-format --style=file:c/.clang-format --dry-run --Werror $(C_ALL)
 	@touch $@
 
+build/.did.format-python: $(SCRIPTS) | build
+	$(ISORT) --check-only $(PYTHON_TESTS)
+	$(BLACK) --check $(PYTHON_TESTS)
+	@touch $@
+
 reformat:
 	$(NPX) prettier --write .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --write scripts
 	clang-format --style=file:c/.clang-format -i $(C_ALL)
+	$(ISORT) $(PYTHON_TESTS)
+	$(BLACK) $(PYTHON_TESTS)
 
 # Plain text checks of every tracked source file.
 
@@ -74,7 +89,7 @@ build/.did.text: $(TS_SOURCES) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | bui
 
 # Lint and static analysis.
 
-lint: build/.did.lint-ts build/.did.lint-c
+lint: build/.did.lint-ts build/.did.lint-c build/.did.lint-python
 
 build/.did.lint-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) eslint --max-warnings 0 src test browser_tests playwright.config.ts
@@ -85,10 +100,20 @@ build/.did.lint-c: $(C_ALL) c/.clang-tidy | build
 	clang-tidy --config-file=c/.clang-tidy --quiet $(C_SOURCES) $(C_TESTS) -- $(C_NATIVE)
 	@touch $@
 
-typecheck: build/.did.typecheck
+build/.did.lint-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
+	flake8 --max-line-length 120 $(PYTHON_TESTS) $(PYTHON_GOLDEN) $(PYTHON_SCHEMA)
+	@touch $@
+
+typecheck: build/.did.typecheck build/.did.typecheck-python
 
 build/.did.typecheck: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) tsc --noEmit
+	@touch $@
+
+# The tests import the golden module, so this checks it too. The real module has the same name, so it is checked alone.
+build/.did.typecheck-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
+	$(PYTHON_ENV) $(MYPY) $(PYTHON_TESTS)
+	$(MYPY) $(PYTHON_SCHEMA)
 	@touch $@
 
 analyze: build/.did.analyze
@@ -111,22 +136,24 @@ $(WASM_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
 # The TypeScript code of the schema is committed, like the docs.
 $(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) typescript ts/src/schema
-	@git add -A ts/src/schema
 
 # The Julia code of the schema, which the Julia package vendors.
 $(JULIA_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) julia $(dir $@)
-	@git add -A $(dir $@)
+
+# The Python code of the schema, which the Python package vendors.
+$(PYTHON_SCHEMA): $(SCHEMAS) $(SCRIPTS)
+	$(NODE) scripts/generator/generate.ts $(SCHEMAS) python $(dir $@)
 
 $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
 # the TypeScript unit tests, the browser tests of the published bundle, the tests of the scripts, and the tests of the
-# generated Julia code.
+# generated Julia and Python code.
 
 test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
-    build/.did.test-scripts build/.did.test-julia
+    build/.did.test-scripts build/.did.test-julia build/.did.test-python
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -170,6 +197,10 @@ build/.did.test-julia: $(SCRIPTS) $(JULIA_SCHEMA) | build
 	$(JULIA) scripts/test/julia/runtests.jl
 	@touch $@
 
+build/.did.test-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
+	$(PYTHON_ENV) pytest -p no:cacheprovider --quiet $(PYTHON_TESTS)
+	@touch $@
+
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 
 coverage: build/.did.coverage
@@ -199,7 +230,6 @@ docs: build/.did.docs
 build/.did.docs: $(TS_SOURCES) ts/typedoc.json $(GENERATED_TS) $(C_HEADERS) c/Doxyfile | build
 	$(NPX) typedoc
 	doxygen c/Doxyfile
-	@git add -A docs
 	@touch $@
 
 # Package checks: the exports of the WebAssembly module, and the contents of the published package.
@@ -215,7 +245,6 @@ pack: build/.did.pack
 # The npm package is dist/js: the bundle (with the WebAssembly module embedded) and its package.json.
 build/.did.pack: $(BUNDLE) dist/js/package.json | build
 	cd dist/js && npm pack --dry-run 2>&1 | grep -E 'somegraphs\.js$$' | wc -l | grep -qx 1
-	@git add -A dist
 	@touch $@
 
 # Nothing must be left marked as temporary, and everything must be staged for the commit.
@@ -226,8 +255,9 @@ $(TODO_X):
 	if [ $$status -eq 0 ]; then echo "temporary code is left" >&2; exit 1; fi; \
 	if [ $$status -ne 1 ]; then exit $$status; fi
 
-staged:
-	@git add -A docs dist
+# The generated outputs which are committed are staged here, after everything is built. Parallel `git add`s would race.
+staged: ci
+	@git add -A docs dist ts/src/schema
 	@changes=$$(git status --porcelain); status=0; grep -E '^(.[^ ]|\?\?)' <<< "$$changes" || status=$$?; \
 	if [ $$status -eq 0 ]; then echo "not everything is staged" >&2; exit 1; fi; \
 	if [ $$status -ne 1 ]; then exit $$status; fi

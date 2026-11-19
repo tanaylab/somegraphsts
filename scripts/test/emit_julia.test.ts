@@ -3,68 +3,30 @@ import { describe, it } from "node:test";
 
 import { julia_module } from "../generator/emit_julia.ts";
 import { load_schema } from "../generator/load_schema.ts";
-
-type Json = Record<string, unknown>;
-
-const NUMBER = { type: "number" };
-const STRING = { type: "string" };
-
-function ref(name: string): Json {
-    return { $ref: `#/$defs/${name}` };
-}
-
-function struct(properties: Json, extra: Json = {}): Json {
-    return { description: "A struct.", type: "object", additionalProperties: false, properties, ...extra };
-}
-
-function member(name: string, properties: Json = {}): Json {
-    return struct({ kind: { const: name }, ...properties }, { required: ["kind"] });
-}
-
-function field(type: Json, default_value: unknown): Json {
-    return { ...type, default: default_value, description: "A field." };
-}
-
-function union(...members: string[]): Json {
-    return { description: "A union.", oneOf: members.map(ref) };
-}
-
-// A graph kind `{name}Graph`, with its data and configuration (which are members of `data_union` and
-// `configuration_union`).
-function graph_kind(name: string): Json {
-    return {
-        [`${name}Graph`]: struct({
-            data: field(ref(`${name}GraphData`), { kind: `${name}GraphData` }),
-            configuration: field(ref(`${name}GraphConfiguration`), { kind: `${name}GraphConfiguration` }),
-        }),
-        [`${name}GraphData`]: member(`${name}GraphData`),
-        [`${name}GraphConfiguration`]: member(`${name}GraphConfiguration`),
-    };
-}
+import {
+    field,
+    graph_kind,
+    INDEX,
+    inputs_file,
+    type Json,
+    member,
+    NUMBER,
+    ref,
+    STRING,
+    struct,
+    TREE,
+    union,
+} from "./schema_builders.ts";
 
 // The Julia module of the inputs schema with these definitions.
 function julia_of(definitions: Json): string {
-    const schema = { $schema: "https://json-schema.org/draft/2020-12/schema", $defs: definitions };
-    return julia_module(load_schema({ name: "somegraphs.schema.json", schema }));
+    return julia_module(load_schema(inputs_file(definitions)));
 }
 
 describe("julia_module emits", () => {
     const julia = julia_of({
-        Index: { description: "An index.", type: "integer", minimum: 0 },
-        Tree: {
-            description: "A tree.",
-            type: "object",
-            additionalProperties: false,
-            required: ["lefts", "rights", "heights", "sizes", "order", "linkage"],
-            properties: {
-                lefts: { type: "array", items: { type: "integer", minimum: 0 }, description: "Nodes." },
-                rights: { type: "array", items: { type: "integer", minimum: 0 }, description: "Nodes." },
-                heights: { type: "array", items: NUMBER, description: "Heights." },
-                sizes: { type: "array", items: { type: "integer", minimum: 2 }, description: "Sizes." },
-                order: { type: "array", items: ref("Index"), description: "The order." },
-                linkage: { type: "string", description: "The linkage." },
-            },
-        },
+        Index: INDEX,
+        Tree: TREE,
         Box: struct({ x0: field(NUMBER, 0) }, { description: "A box at an {Index}." }),
         ...graph_kind("Points"),
         PointsGraphConfiguration: member("PointsGraphConfiguration", {
@@ -229,29 +191,9 @@ describe("julia_module rejects", () => {
     }
 
     it("a tree default which isn't null", () => {
-        const counters = { type: "array", items: { type: "integer", minimum: 0 }, description: "Nodes." };
-        const tree = {
-            description: "A tree.",
-            type: "object",
-            additionalProperties: false,
-            required: ["lefts", "rights", "heights", "sizes", "order", "linkage"],
-            properties: {
-                lefts: counters,
-                rights: counters,
-                heights: { type: "array", items: NUMBER, description: "Heights." },
-                sizes: { type: "array", items: { type: "integer", minimum: 2 }, description: "Sizes." },
-                order: { type: "array", items: ref("Index"), description: "The order." },
-                linkage: { type: "string", description: "The linkage." },
-            },
-        };
         const leaf = { lefts: [], rights: [], heights: [], sizes: [], order: [0], linkage: "ward" };
         assert.throws(
-            () =>
-                julia_of({
-                    Index: { description: "An index.", type: "integer", minimum: 0 },
-                    Tree: tree,
-                    Box: struct({ tree: field(ref("Tree"), leaf) }),
-                }),
+            () => julia_of({ Index: INDEX, Tree: TREE, Box: struct({ tree: field(ref("Tree"), leaf) }) }),
             /a tree default must be null/,
         );
     });

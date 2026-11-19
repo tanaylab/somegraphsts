@@ -2,17 +2,19 @@
 // The outputs file refers to the inputs file by its file name, so the two files are in the same directory.
 //
 // Usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> <language> <output directory>
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { formatted } from "../typescript_tools.ts";
 import { JULIA_MODULE, julia_module } from "./emit_julia.ts";
+import { PYTHON_MODULE, python_module } from "./emit_python.ts";
 import { typescript_checks, typescript_types } from "./emit_typescript.ts";
 import { load_schema, type SchemaFile } from "./load_schema.ts";
 import type { Model } from "./model.ts";
 
 /** The languages the generator emits. */
-export const LANGUAGES = ["typescript", "julia"] as const;
+export const LANGUAGES = ["typescript", "julia", "python"] as const;
 
 /** One of the {@link LANGUAGES}. */
 export type Language = (typeof LANGUAGES)[number];
@@ -38,7 +40,27 @@ const GENERATORS: Readonly<Record<Language, (inputs: SchemaFile, model: Model) =
         ]);
     },
     julia: (_inputs, model) => Promise.resolve(new Map([[`${JULIA_MODULE}.jl`, julia_module(model)]])),
+    python: (_inputs, model) =>
+        Promise.resolve(new Map([[`${PYTHON_MODULE}.py`, formatted_python(python_module(model))]])),
 };
+
+// Format Python code with isort and black, as somegraphspy does. The tools come from the conda environment in the PATH.
+function formatted_python(source: string): string {
+    const sorted = run_tool("isort", ["--line-length", "120", "--force-single-line-imports", "--quiet", "-"], source);
+    return run_tool("black", ["--quiet", "--line-length", "120", "--target-version", "py311", "-"], sorted);
+}
+
+// Run a tool which filters its standard input to its standard output. Fail loudly if it fails.
+function run_tool(command: string, parameters: readonly string[], input: string): string {
+    const result = spawnSync(command, parameters, { input, encoding: "utf8" });
+    if (result.error !== undefined) {
+        throw new Error(`cannot run ${command}: ${result.error.message}`); // UNTESTED
+    }
+    if (result.status !== 0) {
+        throw new Error(`${command} failed with status ${String(result.status)}: ${result.stderr}`); // UNTESTED
+    }
+    return result.stdout;
+}
 
 /**
  * Generate the files of one language from the schema files.

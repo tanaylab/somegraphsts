@@ -1,6 +1,6 @@
 # The conda environment for developing SomeGraphs.js: Node for the TypeScript tooling, clang/LLVM for the C code (both
-# the WASM and the native test builds), SIMDe for compiling WASM SIMD intrinsics natively, Doxygen for the C docs, and
-# the libraries the headless browser of the tests needs.
+# the WASM and the native test builds), SIMDe for compiling WASM SIMD intrinsics natively, Doxygen for the C docs, the
+# libraries the headless browser of the tests needs, and Python with its tools for the generated Python code.
 name: somegraphs-js
 channels:
   - conda-forge
@@ -16,3 +16,12 @@ dependencies:
   - make
   - at-spi2-atk
   - libgbm
+  # The oldest Python the generated code supports (as somegraphspy), so the tests run on it.
+  - python=3.11
+  - numpy
+  - scipy
+  - pytest
+  - black
+  - isort
+  - flake8
+  - mypy

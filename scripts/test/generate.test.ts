@@ -45,6 +45,7 @@ describe("generate", () => {
     it("knows its languages", () => {
         assert.equal(is_language("typescript"), true);
         assert.equal(is_language("julia"), true);
+        assert.equal(is_language("python"), true);
         assert.equal(is_language("cobol"), false);
         assert.equal(is_language(undefined), false);
     });
