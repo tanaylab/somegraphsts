@@ -36,7 +36,11 @@ WASM = dist/wasm/somegraphs.wasm
 BUNDLE = dist/js/somegraphs.js
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
-DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA) $(PYTHON_SCHEMA)
+R_SCHEMA = dist/r/somegraphs_schema.R
+DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+# The R tests source the golden file of the fixture schema.
+R_TESTS = scripts/test/r
+R_GOLDEN = scripts/test/golden/r
 # The Python tests import the golden module of the fixture schema. No Python tool writes caches into the sources.
 PYTHON_TESTS = scripts/test/python
 PYTHON_GOLDEN = scripts/test/golden/python
@@ -89,7 +93,7 @@ build/.did.text: $(TS_SOURCES) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | bui
 
 # Lint and static analysis.
 
-lint: build/.did.lint-ts build/.did.lint-c build/.did.lint-python
+lint: build/.did.lint-ts build/.did.lint-c build/.did.lint-python build/.did.lint-r
 
 build/.did.lint-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) eslint --max-warnings 0 src test browser_tests playwright.config.ts
@@ -102,6 +106,10 @@ build/.did.lint-c: $(C_ALL) c/.clang-tidy | build
 
 build/.did.lint-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	flake8 --max-line-length 120 $(PYTHON_TESTS) $(PYTHON_GOLDEN) $(PYTHON_SCHEMA)
+	@touch $@
+
+build/.did.lint-r: $(SCRIPTS) $(R_SCHEMA) .lintr | build
+	Rscript scripts/lint_r.R scripts/lint_r.R $(wildcard $(R_TESTS)/*.R) $(wildcard $(R_GOLDEN)/*.R) $(R_SCHEMA)
 	@touch $@
 
 typecheck: build/.did.typecheck build/.did.typecheck-python
@@ -145,15 +153,19 @@ $(JULIA_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 $(PYTHON_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) python $(dir $@)
 
+# The R code of the schema, which the R package vendors.
+$(R_SCHEMA): $(SCHEMAS) $(SCRIPTS)
+	$(NODE) scripts/generator/generate.ts $(SCHEMAS) r $(dir $@)
+
 $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
 # the TypeScript unit tests, the browser tests of the published bundle, the tests of the scripts, and the tests of the
-# generated Julia and Python code.
+# generated Julia, Python and R code.
 
 test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
-    build/.did.test-scripts build/.did.test-julia build/.did.test-python
+    build/.did.test-scripts build/.did.test-julia build/.did.test-python build/.did.test-r
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -199,6 +211,10 @@ build/.did.test-julia: $(SCRIPTS) $(JULIA_SCHEMA) | build
 
 build/.did.test-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	$(PYTHON_ENV) pytest -p no:cacheprovider --quiet $(PYTHON_TESTS)
+	@touch $@
+
+build/.did.test-r: $(SCRIPTS) $(R_SCHEMA) | build
+	Rscript -e 'testthat::test_file("$(R_TESTS)/test_schema.R", stop_on_failure = TRUE)'
 	@touch $@
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).

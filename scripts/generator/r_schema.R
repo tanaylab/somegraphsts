@@ -1,0 +1,276 @@
+# The checks of the fields of each struct, by the name of the struct. Each is a named list of a function per field,
+# which takes the value and its path, and returns the value as the struct holds it (or fails).
+.struct_fields <- list()
+
+#' Set a field of a struct of the schema.
+#'
+#' The value is checked, and a shorthand is converted. This fails, naming the field, if \code{name} isn't a field of
+#' the struct, or if the value has the wrong type. A union has no constructor, so it can't be built.
+#'
+#' @param x The struct.
+#' @param name The name of the field.
+#' @param value The new value of the field.
+#' @return The struct, with the new value of the field.
+#' @export
+`$<-.SchemaStruct` <- function(x, name, value) {
+    .set_field(x, name, value)
+}
+
+#' @rdname cash-set-.SchemaStruct
+#' @param i The name of the field.
+#' @export
+`[[<-.SchemaStruct` <- function(x, i, value) {
+    .set_field(x, i, value)
+}
+
+#' @rdname cash-set-.SchemaStruct
+#' @export
+`[<-.SchemaStruct` <- function(x, i, value) {
+    stop(class(x)[1], ": set one field at a time, with $", call. = FALSE)
+}
+
+# Set a field of a struct, after checking and converting its value. A `NULL` value is kept, rather than dropping the
+# field as a plain list would.
+.set_field <- function(x, name, value) {
+    struct_name <- class(x)[1]
+    checks <- .struct_fields[[struct_name]]
+    if (!is.character(name) || length(name) != 1 || !(name %in% names(checks))) {
+        .fail(paste0(struct_name, "$", paste(name, collapse = ", ")), "is not a field")
+    }
+    path <- paste0(struct_name, "$", name)
+    value <- checks[[name]](value, path)
+    classes <- class(x)
+    x <- unclass(x)
+    x[name] <- list(value)
+    class(x) <- classes
+    x
+}
+
+# A new struct, with the classes of its struct, its unions and `SchemaStruct`, and each field set to its value.
+.new_struct <- function(classes, values) {
+    struct <- structure(list(), class = classes)
+    for (name in names(values)) {
+        struct <- .set_field(struct, name, values[[name]])
+    }
+    struct
+}
+
+.fail <- function(path, message) {
+    stop(paste0(path, ": ", message), call. = FALSE)
+}
+
+.type_fail <- function(path, expected, value) {
+    .fail(path, paste0("expected ", expected, ", got ", .describe(value)))
+}
+
+# A short description of a value, for an error.
+.describe <- function(value) {
+    if (is.null(value)) {
+        "NULL"
+    } else if (is.atomic(value) && length(value) == 1) {
+        paste0(class(value)[1], ": ", format(value))
+    } else {
+        paste0(class(value)[1], " of length ", length(value))
+    }
+}
+
+# The path of an element of a vector or a list. Consecutive indices share the brackets, as in `matrix[1, 2]`.
+.element_path <- function(path, index) {
+    if (endsWith(path, "]")) {
+        paste0(substr(path, 1, nchar(path) - 1), ", ", index, "]")
+    } else {
+        paste0(path, "[", index, "]")
+    }
+}
+
+.is_scalar <- function(value) {
+    is.atomic(value) && is.null(dim(value)) && length(value) == 1 && !is.na(value)
+}
+
+.is_whole <- function(values) {
+    is.finite(values) & values == round(values) & abs(values) <= .Machine$integer.max
+}
+
+.is_logical_scalar <- function(value) {
+    is.logical(value) && .is_scalar(value)
+}
+
+.is_integer_scalar <- function(value) {
+    is.numeric(value) && .is_scalar(value) && .is_whole(value)
+}
+
+.is_number_scalar <- function(value) {
+    is.numeric(value) && .is_scalar(value)
+}
+
+.is_string_scalar <- function(value) {
+    is.character(value) && .is_scalar(value)
+}
+
+.check_bool <- function(value, path) {
+    if (!.is_logical_scalar(value)) {
+        .type_fail(path, "a logical", value)
+    }
+    unname(value)
+}
+
+.check_int <- function(value, path) {
+    if (!.is_integer_scalar(value)) {
+        .type_fail(path, "an integer", value)
+    }
+    as.integer(value)
+}
+
+.check_float <- function(value, path) {
+    if (!.is_number_scalar(value)) {
+        .type_fail(path, "a number", value)
+    }
+    as.double(value)
+}
+
+.check_str <- function(value, path) {
+    if (!.is_string_scalar(value)) {
+        .type_fail(path, "a string", value)
+    }
+    unname(value)
+}
+
+.check_index <- function(value, path) {
+    if (!.is_integer_scalar(value) || value < 1) {
+        .type_fail(path, "a (1-based) index", value)
+    }
+    as.integer(value)
+}
+
+# The check of an enum, whose value is one of the `values`.
+.check_enum <- function(values) {
+    function(value, path) {
+        if (!.is_string_scalar(value) || !(value %in% values)) {
+            .type_fail(path, paste0("one of ", paste0("\"", values, "\"", collapse = ", ")), value)
+        }
+        unname(value)
+    }
+}
+
+# The check of a value which inherits a class.
+.check_instance <- function(class_name) {
+    function(value, path) {
+        if (!inherits(value, class_name)) {
+            .type_fail(path, paste0("a ", class_name), value)
+        }
+        value
+    }
+}
+
+# The check of a value which may be `NULL`.
+.check_maybe <- function(check_value) {
+    function(value, path) {
+        if (is.null(value)) NULL else check_value(value, path)
+    }
+}
+
+# The maker of checks of atomic vectors, whose type is `vector_type` and whose elements are each a `what`. The
+# vector's type is `is_type`, each of its elements is `is_valid`, and the vector is held as `convert` returns it. An
+# `NA` element is null, which only a vector of nullable elements may hold. An all-`NA` logical vector (such as
+# `c(NA, NA)`) is accepted as any type.
+.check_vector <- function(vector_type, what, is_type, is_valid, convert) {
+    function(is_nullable) {
+        function(value, path) {
+            if (!is.atomic(value) || !is.null(dim(value)) || is.null(value)) {
+                .type_fail(path, paste0("a ", vector_type, " vector"), value)
+            }
+            is_missing <- is.na(value)
+            if (!is_type(value) && !(is.logical(value) && all(is_missing))) {
+                .type_fail(path, paste0("a ", vector_type, " vector"), value)
+            }
+            invalid <- which(if (is_nullable) !is_missing & !is_valid(value) else is_missing | !is_valid(value))
+            if (length(invalid) > 0) {
+                .type_fail(.element_path(path, invalid[1]), what, value[[invalid[1]]])
+            }
+            convert(unname(value))
+        }
+    }
+}
+
+# Each of the values is valid.
+.is_any <- function(values) {
+    rep(TRUE, length(values))
+}
+
+.is_index <- function(values) {
+    .is_whole(values) & values >= 1
+}
+
+.check_logicals <- .check_vector("logical", "a logical", is.logical, .is_any, as.logical)
+.check_integers <- .check_vector("numeric", "an integer", is.numeric, .is_whole, as.integer)
+.check_doubles <- .check_vector("numeric", "a number", is.numeric, .is_any, as.double)
+.check_strings <- .check_vector("character", "a string", is.character, .is_any, as.character)
+.check_indices <- .check_vector("numeric", "a (1-based) index", is.numeric, .is_index, as.integer)
+
+# The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
+.check_enums <- function(values) {
+    what <- paste0("one of ", paste0("\"", values, "\"", collapse = ", "))
+    .check_vector("character", what, is.character, function(elements) elements %in% values, as.character)
+}
+
+# The check of a list, each of whose elements is checked by `check_element`.
+.check_list <- function(check_element) {
+    function(value, path) {
+        if (!is.list(value) || is.object(value)) {
+            .type_fail(path, "a list", value)
+        }
+        lapply(seq_along(value), function(index) check_element(value[[index]], .element_path(path, index)))
+    }
+}
+
+# Whether a value is an unnamed vector or list (which isn't a struct).
+.is_unnamed <- function(value) {
+    (is.atomic(value) || (is.list(value) && !is.object(value))) && is.null(dim(value)) && is.null(names(value))
+}
+
+# Whether a value is a vector or list (which isn't a struct) with a name for each element.
+.is_named <- function(value) {
+    (is.atomic(value) || (is.list(value) && !is.object(value))) && is.null(dim(value)) &&
+        !is.null(names(value)) && all(names(value) != "")
+}
+
+# The check of a struct field, which also accepts an unnamed vector or list of the struct's field values, in order.
+.to_struct <- function(struct_name) {
+    function(value, path) {
+        if (inherits(value, struct_name)) {
+            return(value)
+        }
+        n_fields <- length(.struct_fields[[struct_name]])
+        if (.is_unnamed(value) && length(value) == n_fields) {
+            return(do.call(get(struct_name, mode = "function"), as.list(value)))
+        }
+        .type_fail(path, paste0("a ", struct_name, " (or an unnamed vector of its ", n_fields, " fields)"), value)
+    }
+}
+
+# The check of a union field, which also accepts its shorthands. Each of the `scalar_members` is a list of a predicate
+# of a scalar (`is_scalar`), the union member it stands for (`member`), and that member's field (`field`). The
+# `pairs_member` (if not `NULL`) is a list of the union member a named vector or list stands for (`member`), and its
+# fields of the names (`keys`) and of the elements (`values`).
+.to_union <- function(union_name, scalar_members, pairs_member) {
+    function(value, path) {
+        if (inherits(value, union_name)) {
+            return(value)
+        }
+        for (shorthand in scalar_members) {
+            if (shorthand$is_scalar(value)) {
+                arguments <- stats::setNames(list(value), shorthand$field)
+                return(do.call(get(shorthand$member, mode = "function"), arguments))
+            }
+        }
+        if (!is.null(pairs_member) && .is_named(value)) {
+            values <- unname(value)
+            if (is.list(values) && all(vapply(values, .is_scalar, logical(1)))) {
+                values <- unlist(values)
+            }
+            arguments <- stats::setNames(list(names(value), values), c(pairs_member$keys, pairs_member$values))
+            return(do.call(get(pairs_member$member, mode = "function"), arguments))
+        }
+        .type_fail(path, paste0("a ", union_name, " (or one of its shorthands)"), value)
+    }
+}

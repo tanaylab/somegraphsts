@@ -31,6 +31,7 @@ import {
     type UnionDefinition,
 } from "./model.ts";
 import { leaf_structs, struct_named, struct_order, union_named } from "./order.ts";
+import { union_shorthands } from "./shorthands.ts";
 import { unreachable } from "./unreachable.ts";
 
 /** The name of the generated Python module (and its file, with `.py`). */
@@ -129,13 +130,13 @@ const SCALAR_READERS: Readonly<Record<ScalarName, string>> = {
     number: "_read_float",
     string: "_read_str",
 };
-// The predicates of the scalar shorthands of a union, in the order they are tried (an int is also a float).
-const SCALAR_PREDICATES: readonly (readonly [ScalarName, string])[] = [
-    ["boolean", "_is_bool"],
-    ["integer", "_is_int"],
-    ["number", "_is_float"],
-    ["string", "_is_str"],
-];
+// The predicates of the scalar shorthands of a union.
+const SCALAR_PREDICATES: Readonly<Record<ScalarName, string>> = {
+    boolean: "_is_bool",
+    integer: "_is_int",
+    number: "_is_float",
+    string: "_is_str",
+};
 
 /**
  * The Python module of the schema (before isort and black format it).
@@ -493,10 +494,10 @@ function input_type(type: FieldType, model: Model): string {
         case "struct":
             return `${type.name} | tuple[Any, ...]`;
         case "union": {
-            const { scalars, pairs } = union_shorthands(model, union_named(model, type.name));
+            const { scalars, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
             return [
                 type.name,
-                ...scalars.map(([scalar]) => SCALAR_TYPES[scalar]),
+                ...scalars.map(({ scalar }) => SCALAR_TYPES[scalar]),
                 ...(pairs === null ? [] : ["dict[Any, Any]", "Sequence[tuple[Any, Any]]"]),
             ].join(" | ");
         }
@@ -589,11 +590,14 @@ function convert_expression(type: FieldType, value: string, path: string, model:
         case "struct":
             return `_to_struct(${value}, ${path}, ${type.name})`;
         case "union": {
-            const { scalars, pairs } = union_shorthands(model, union_named(model, type.name));
-            const scalar_items = scalars.map(([, predicate, member, field]) => `(${predicate}, ${member}, "${field}")`);
+            const { scalars, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
+            const scalar_items = scalars.map(
+                ({ scalar, member, field }) => `(${SCALAR_PREDICATES[scalar]}, ${member.name}, "${field.name}")`,
+            );
             const scalars_text =
                 scalar_items.length === 1 ? `(${String(scalar_items[0])},)` : `(${scalar_items.join(", ")})`;
-            const pairs_text = pairs === null ? "None" : `(${pairs.member}, "${pairs.keys}", "${pairs.values}")`;
+            const pairs_text =
+                pairs === null ? "None" : `(${pairs.member.name}, "${pairs.keys.name}", "${pairs.values.name}")`;
             return `_to_union(${value}, ${path}, ${type.name}, ${scalars_text}, ${pairs_text})`;
         }
         case "array":
@@ -608,50 +612,6 @@ function convert_expression(type: FieldType, value: string, path: string, model:
         default:
             return unreachable(type);
     }
-}
-
-// The shorthands of a union: the members with a single scalar field (each scalar kind matching one member), and the one
-// member with exactly two array fields. A shorthand which matches more than one member fails.
-function union_shorthands(
-    model: Model,
-    union: UnionDefinition,
-): {
-    scalars: [ScalarName, string, string, string][];
-    pairs: { member: string; keys: string; values: string } | null;
-} {
-    const leaves = leaf_structs(model, union.name);
-    const scalars: [ScalarName, string, string, string][] = [];
-    for (const [scalar, predicate] of SCALAR_PREDICATES) {
-        const matching = leaves.filter((leaf) => {
-            const [field, ...rest] = leaf.fields;
-            return (
-                field !== undefined && rest.length === 0 && field.type.kind === "scalar" && field.type.scalar === scalar
-            );
-        });
-        const [leaf, ...others] = matching;
-        if (others.length > 0) {
-            const names = matching.map((member) => member.name).join(" and ");
-            throw new Error(`cannot generate Python: a ${scalar} shorthand of ${union.name} matches ${names}`);
-        }
-        const field = leaf?.fields[0];
-        if (leaf !== undefined && field !== undefined) {
-            scalars.push([scalar, predicate, leaf.name, field.name]);
-        }
-    }
-    const pair_leaves = leaves.filter(
-        (leaf) => leaf.fields.length === 2 && leaf.fields.every((field) => field.type.kind === "array"),
-    );
-    const [pair_leaf, ...other_pair_leaves] = pair_leaves;
-    if (other_pair_leaves.length > 0) {
-        const names = pair_leaves.map((member) => member.name).join(" and ");
-        throw new Error(`cannot generate Python: a map shorthand of ${union.name} matches ${names}`);
-    }
-    const [keys, values] = pair_leaf?.fields ?? [];
-    const pairs =
-        pair_leaf === undefined || keys === undefined || values === undefined
-            ? null
-            : { member: pair_leaf.name, keys: keys.name, values: values.name };
-    return { scalars, pairs };
 }
 
 // A Python expression for a (default) value of a field type. Sequences are tuples (immutable defaults), and a struct or

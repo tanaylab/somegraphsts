@@ -27,6 +27,7 @@ import {
     type UnionDefinition,
 } from "./model.ts";
 import { leaf_structs, struct_named, struct_order } from "./order.ts";
+import { union_shorthands } from "./shorthands.ts";
 import { unreachable } from "./unreachable.ts";
 
 /** The name of the generated Julia module. */
@@ -746,52 +747,19 @@ function shorthand_conversions(model: Model, layout: GraphLayout | null): Conver
 
 // The conversions of the shorthand rules of a union.
 function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
-    const leaves = leaf_structs(model, union.name);
-    const conversions: Conversion[] = [];
-    const scalar_leaves = new Map<ScalarName, StructDefinition[]>();
-    for (const leaf of leaves) {
-        const [field, ...rest] = leaf.fields;
-        if (field !== undefined && rest.length === 0 && field.type.kind === "scalar") {
-            scalar_leaves.set(field.type.scalar, [...(scalar_leaves.get(field.type.scalar) ?? []), leaf]);
-        }
-    }
-    for (const [scalar, matching] of scalar_leaves) {
-        const [leaf, ...others] = matching;
-        if (leaf === undefined) {
-            throw new Error("internal error: an empty group of members"); // UNTESTED
-        }
-        if (others.length > 0) {
-            const names = [leaf, ...others].map((member) => member.name).join(" and ");
-            throw new Error(`cannot generate Julia: a ${scalar} shorthand of ${union.name} matches ${names}`);
-        }
-        const [field] = leaf.fields;
-        if (field === undefined) {
-            throw new Error(`internal error: ${leaf.name} has no field`); // UNTESTED
-        }
-        conversions.push({
-            target: union.name,
-            argument: SCALAR_TYPES[scalar],
-            result: leaf.name,
-            fields: [`${field.name} = value`],
-        });
-    }
-    const pair_leaves = leaves.filter(
-        (leaf) => leaf.fields.length === 2 && leaf.fields.every((field) => field.type.kind === "array"),
-    );
-    const [pair_leaf, ...other_pair_leaves] = pair_leaves;
-    if (pair_leaf !== undefined) {
-        if (other_pair_leaves.length > 0) {
-            const names = pair_leaves.map((member) => member.name).join(" and ");
-            throw new Error(`cannot generate Julia: a map shorthand of ${union.name} matches ${names}`);
-        }
-        const [keys, values] = pair_leaf.fields;
-        if (keys === undefined || values === undefined) {
-            throw new Error(`internal error: ${pair_leaf.name} hasn't two fields`); // UNTESTED
-        }
+    const { scalars, pairs } = union_shorthands(model, union, "Julia");
+    const conversions: Conversion[] = scalars.map(({ scalar, member, field }) => ({
+        target: union.name,
+        argument: SCALAR_TYPES[scalar],
+        result: member.name,
+        fields: [`${field.name} = value`],
+    }));
+    if (pairs !== null) {
+        const { member, keys, values } = pairs;
         const conversion = (argument: string, keys_value: string, values_value: string): Conversion => ({
             target: union.name,
             argument,
-            result: pair_leaf.name,
+            result: member.name,
             fields: [`${keys.name} = ${keys_value}`, `${values.name} = ${values_value}`],
         });
         conversions.push(

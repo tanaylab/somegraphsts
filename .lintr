@@ -1,0 +1,6 @@
+linters: linters_with_defaults(
+    line_length_linter(120L),
+    indentation_linter(4L),
+    object_name_linter(c("snake_case", "CamelCase"))
+  )
+encoding: "UTF-8"

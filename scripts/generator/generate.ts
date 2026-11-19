@@ -9,12 +9,13 @@ import { basename, join } from "node:path";
 import { formatted } from "../typescript_tools.ts";
 import { JULIA_MODULE, julia_module } from "./emit_julia.ts";
 import { PYTHON_MODULE, python_module } from "./emit_python.ts";
+import { R_MODULE, r_module } from "./emit_r.ts";
 import { typescript_checks, typescript_types } from "./emit_typescript.ts";
 import { load_schema, type SchemaFile } from "./load_schema.ts";
 import type { Model } from "./model.ts";
 
 /** The languages the generator emits. */
-export const LANGUAGES = ["typescript", "julia", "python"] as const;
+export const LANGUAGES = ["typescript", "julia", "python", "r"] as const;
 
 /** One of the {@link LANGUAGES}. */
 export type Language = (typeof LANGUAGES)[number];
@@ -42,6 +43,7 @@ const GENERATORS: Readonly<Record<Language, (inputs: SchemaFile, model: Model) =
     julia: (_inputs, model) => Promise.resolve(new Map([[`${JULIA_MODULE}.jl`, julia_module(model)]])),
     python: (_inputs, model) =>
         Promise.resolve(new Map([[`${PYTHON_MODULE}.py`, formatted_python(python_module(model))]])),
+    r: (_inputs, model) => Promise.resolve(new Map([[`${R_MODULE}.R`, r_module(model)]])),
 };
 
 // Format Python code with isort and black, as somegraphspy does. The tools come from the conda environment in the PATH.
