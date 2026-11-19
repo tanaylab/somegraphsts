@@ -257,12 +257,7 @@
         if (inherits(value, union_name)) {
             return(value)
         }
-        for (shorthand in scalar_members) {
-            if (shorthand$is_scalar(value)) {
-                arguments <- stats::setNames(list(value), shorthand$field)
-                return(do.call(get(shorthand$member, mode = "function"), arguments))
-            }
-        }
+        # A named vector (even of one element, like `c(A = "red")`) is a map, never a scalar.
         if (!is.null(pairs_member) && .is_named(value)) {
             values <- unname(value)
             if (is.list(values) && all(vapply(values, .is_scalar, logical(1)))) {
@@ -270,6 +265,12 @@
             }
             arguments <- stats::setNames(list(names(value), values), c(pairs_member$keys, pairs_member$values))
             return(do.call(get(pairs_member$member, mode = "function"), arguments))
+        }
+        for (shorthand in scalar_members) {
+            if (shorthand$is_scalar(value)) {
+                arguments <- stats::setNames(list(value), shorthand$field)
+                return(do.call(get(shorthand$member, mode = "function"), arguments))
+            }
         }
         .type_fail(path, paste0("a ", union_name, " (or one of its shorthands)"), value)
     }

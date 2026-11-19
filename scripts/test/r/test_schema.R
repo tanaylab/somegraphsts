@@ -61,6 +61,8 @@ test_that("shorthands", {
     expect_identical(configuration$palette, CategoricalPalette(keys = c("A", "B"), colors = c("red", "blue")))
     configuration$palette <- list(C = "green")
     expect_identical(configuration$palette, CategoricalPalette(keys = "C", colors = "green"))
+    configuration$palette <- c(D = "pink")
+    expect_identical(configuration$palette, CategoricalPalette(keys = "D", colors = "pink"))
     configuration$shape <- 3
     expect_identical(configuration$shape, Circle(radius = 3))
     configuration$box <- c(2, 4)
@@ -180,6 +182,232 @@ test_that("completion", {
         sort(paste0("completed_configuration$", names(PointsGraphConfiguration())))
     )
     expect_identical(grep("=$", completions("PointsGraphConfiguration(pa"), value = TRUE), "palette=")
+})
+
+# Send a value through the wire (as JSON text and raw buffers) and back. lintr can't see the functions `source` defines.
+# nolint start: object_usage_linter.
+round_trip <- function(type_name, value) {
+    wire <- to_wire(value)
+    from_wire(type_name, wire$json, wire$buffers)
+}
+# nolint end
+
+# Parse JSON text into lists, as the tests inspect and modify them.
+parsed <- function(json) {
+    jsonlite::fromJSON(json, simplifyVector = FALSE)
+}
+
+test_that("wire graph", {
+    graph <- PointsGraph(
+        data = PointsGraphData(
+            xs = c(1.5, 2.5),
+            names = c("a", "b"),
+            labels = c("x", NA),
+            order = c(2, 1),
+            matrix = list(c(1, 2), c(3, 4)),
+            selection = c(1, 2)
+        ),
+        configuration = PointsGraphConfiguration(mode = "slow", shape = 2, palette = c(A = "red"), width = 600)
+    )
+    wire <- to_wire(graph)
+    json <- parsed(wire$json)
+    expect_identical(json$kind, "PointsGraph")
+    expect_identical(json$data$kind, "PointsGraphData")
+    expect_identical(json$data$order, list(1L, 0L))
+    expect_identical(json$data$labels, list("x", NULL))
+    expect_identical(json$data$xs, list(`$buffer` = 0L, dtype = "float32", length = 2L))
+    expect_identical(readBin(wire$buffers[[1]], "double", n = 2, size = 4, endian = "little"), c(1.5, 2.5))
+    expect_true("sizes" %in% names(json$data))
+    expect_null(json$data$sizes)
+    expect_identical(json$configuration$shape, list(kind = "Circle", radius = 2L))
+    expect_identical(json$configuration$mode, "slow")
+    expect_identical(json$configuration$palette$keys, list("A"))
+    expect_identical(round_trip("PointsGraph", graph), graph)
+    expect_identical(round_trip("Graph", graph), graph)
+})
+
+test_that("wire numbers", {
+    expect_identical(round_trip("Box", Box(x0 = 0.1 + 0.2, x1 = 1e-300))$x0, 0.1 + 0.2)
+    expect_identical(round_trip("Box", Box(x0 = 0.1 + 0.2, x1 = 1e-300))$x1, 1e-300)
+    json <- parsed(to_wire(PointsGraphData())$json)
+    json$xs <- list(1, 2.5)
+    text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
+    expect_identical(from_wire("PointsGraphData", text)$xs, c(1, 2.5))
+})
+
+test_that("wire tree", {
+    tree <- stats::hclust(stats::dist(c(0, 10, 1)), method = "average")
+    data <- PointsGraphData(tree = tree)
+    json <- parsed(to_wire(data)$json)
+    expect_identical(length(json$tree$lefts), 2L)
+    expect_identical(json$tree$sizes, list(2L, 3L))
+    expect_identical(json$tree$linkage, "average")
+    back <- round_trip("PointsGraphData", data)$tree
+    expect_identical(back$merge, tree$merge)
+    expect_identical(back$height, tree$height)
+    expect_identical(back$order, tree$order)
+    expect_identical(back$method, tree$method)
+    leaf <- structure(
+        list(merge = matrix(integer(0), ncol = 2), height = numeric(0), order = 1L, method = "ward"),
+        class = "hclust"
+    )
+    expect_identical(round_trip("PointsGraphData", PointsGraphData(tree = leaf))$tree$order, 1L)
+})
+
+test_that("wire outputs", {
+    placement <- Placement(
+        order = c(3, 1, 2),
+        tree = NULL,
+        bounds = Box(),
+        mode = "fast",
+        scales = 0.5,
+        status = "partial"
+    )
+    expect_identical(round_trip("Placement", placement), placement)
+    expect_identical(round_trip("Outcome", Failed(message = "oops")), Failed(message = "oops"))
+})
+
+# A tree from its merges and order.
+bad_tree <- function(merge, order) {
+    structure(
+        list(merge = matrix(merge, ncol = 2), height = rep(1, length(merge) / 2), order = order, method = "ward"),
+        class = "hclust"
+    )
+}
+
+test_that("wire failures to write", {
+    expect_failure_message(to_wire(Box(x0 = Inf)), "value$x0: is not finite: Inf")
+    expect_failure_message(
+        to_wire(PointsGraphData(tree = bad_tree(c(-1L, -1L), 1:2))),
+        "value$tree: expected merge 1 to join two earlier nodes which no other merge joins"
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(tree = bad_tree(c(-1L, 0L), 1:2))),
+        "value$tree: expected merge 1 to join two earlier nodes which no other merge joins"
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(tree = bad_tree(c(-1L, -2L), c(1L, 1L)))),
+        "value$tree$order: expected a permutation of the leaves"
+    )
+    data <- PointsGraphData()
+    bypassed <- structure(within(unclass(data), order <- 0L), class = class(data))
+    expect_failure_message(to_wire(bypassed), "value$order[1]: expected a (1-based) index, got integer: 0")
+    expect_failure_message(to_wire(5), "value: expected a struct of the schema, got numeric: 5")
+})
+
+test_that("wire failures to read", {
+    wire <- to_wire(PointsGraph())
+    # Read a modified copy of the graph's JSON, with the graph's buffers.
+    read_modified <- function(modify, buffers = wire$buffers) {
+        json <- modify(parsed(wire$json))
+        text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
+        from_wire("PointsGraph", text, buffers, name = "graph")
+    }
+    expect_failure_message(
+        read_modified(function(json) {
+            json$configuration$shape$kind <- "Hexagon"
+            json
+        }),
+        "graph$configuration$shape$kind: is not a kind of Shape: \"Hexagon\""
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$data$names <- NULL
+            json
+        }),
+        "graph$data$names: is missing"
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$data$sise <- 1
+            json
+        }),
+        "graph$data$sise: is not a field"
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$configuration$title <- 3
+            json
+        }),
+        "graph$configuration$title: expected a string"
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$configuration$mode <- "medium"
+            json
+        }),
+        "graph$configuration$mode: is not a Mode: \"medium\""
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$kind <- "BarsGraph"
+            json
+        }),
+        "graph$kind: expected \"PointsGraph\""
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$data$order <- list(0, -1)
+            json
+        }),
+        "graph$data$order[2]: expected a (0-based) index"
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$data$order <- list(TRUE)
+            json
+        }),
+        "graph$data$order[1]: expected an integer"
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$data$matrix <- list(list(1, "x"))
+            json
+        }),
+        "graph$data$matrix[1, 2]: expected a number"
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$data$tree <- list(
+                lefts = list(0, 3),
+                rights = list(1, 2),
+                heights = list(1, 2),
+                sizes = list(2, 3),
+                order = list(0, 0, 1),
+                linkage = "ward"
+            )
+            json
+        }),
+        "graph$data$tree$order: expected a permutation of the leaves"
+    )
+    expect_failure_message(
+        read_modified(function(json) {
+            json$data$xs$dtype <- "float64"
+            json
+        }),
+        "graph$data$xs$dtype: expected \"float32\""
+    )
+    expect_failure_message(
+        read_modified(identity, list()),
+        "graph$data$xs: refers to the buffer 0, but there are only 0"
+    )
+    expect_failure_message(
+        read_modified(identity, list(as.raw(1:2))),
+        "graph$data$xs: the buffer 0 has 2 bytes, but 0 float32 elements need 0"
+    )
+    expect_failure_message(
+        read_modified(identity, c(wire$buffers, list(raw(0)))),
+        "graph: the buffer 1 isn't referenced"
+    )
+    expect_failure_message(from_wire("Box", "5"), "value: expected an object")
+    expect_failure_message(
+        from_wire("Nope", "{}"),
+        "from_wire: expected the name of a type of the schema, got character: Nope"
+    )
+    expect_failure_message(
+        from_wire("Box", "{}", list(1)),
+        "from_wire: expected a list of raw vectors, got list of length 1"
+    )
 })
 
 test_that("the real schema loads", {
