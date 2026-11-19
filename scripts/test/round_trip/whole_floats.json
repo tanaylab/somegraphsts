@@ -1,0 +1,12 @@
+{
+    "type": "Placement",
+    "value": {
+        "order": [1.0, 0],
+        "tree": { "lefts": [0.0], "rights": [1], "heights": [1], "sizes": [2.0], "order": [1, 0], "linkage": "ward" },
+        "bounds": { "x0": 0, "x1": 1 },
+        "mode": "fast",
+        "scales": { "$buffer": 0.0, "dtype": "float32", "length": 1.0 },
+        "status": "complete"
+    },
+    "buffers": [[1]]
+}

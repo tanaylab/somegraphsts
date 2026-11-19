@@ -336,7 +336,10 @@ def _read_bool(json: Any, _reader: _WireReader, path: str) -> bool:
     return json
 
 
+# As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
 def _read_int(json: Any, _reader: _WireReader, path: str) -> int:
+    if isinstance(json, float) and math.isfinite(json) and json.is_integer():
+        return int(json)
     if not isinstance(json, int) or isinstance(json, bool):
         raise _wire_error(path, "expected an integer")
     return json

@@ -644,8 +644,11 @@ function read_boolean(json, path::AbstractString)::Bool
     return json
 end
 
+# As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
 function read_integer(json, path::AbstractString)::Int
-    if !(json isa Integer) || json isa Bool
+    if json isa AbstractFloat && isinteger(json) && -(2.0^63) <= json < 2.0^63
+        return Int(json)
+    elseif !(json isa Integer) || json isa Bool
         wire_error(path, "expected an integer")
     end
     return json
