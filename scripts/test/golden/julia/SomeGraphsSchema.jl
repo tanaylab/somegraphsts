@@ -34,12 +34,15 @@ export complete
 export fast
 export from_wire
 export partial
+export precompile_wire
 export slow
 export to_wire
 
 import Clustering.Hclust  # NOLINT
+import JSON
 import NamedArrays.NamedVector  # NOLINT
 import OrderedCollections.OrderedDict  # NOLINT
+import PrecompileTools
 
 # Either a value of the type `T`, or `nothing`.
 const Maybe = Union{T, Nothing} where {T}
@@ -123,7 +126,7 @@ end
 
 """
     @kwdef mutable struct Circle <: Shape
-        radius::Real = 1
+        radius::Float32 = 1
     end
 
 A circle.
@@ -131,13 +134,24 @@ A circle.
   - `radius`: The radius.
 """
 @kwdef mutable struct Circle <: Shape
-    radius::Real = 1
+    radius::Float32 = 1
+
+    function Circle(radius)
+        return new(checked_number(radius, "Circle.radius"))
+    end
+end
+
+function Base.setproperty!(value::Circle, name::Symbol, field_value)
+    if name === :radius
+        return setfield!(value, :radius, checked_number(field_value, "Circle.radius"))
+    end
+    return setfield!(value, name, convert(fieldtype(Circle, name), field_value))
 end
 
 """
     @kwdef mutable struct Square <: Polygon
-        side::Real = 1
-        angle::Real = 0
+        side::Float32 = 1
+        angle::Float32 = 0
     end
 
 A square.
@@ -146,8 +160,22 @@ A square.
   - `angle`: The rotation angle.
 """
 @kwdef mutable struct Square <: Polygon
-    side::Real = 1
-    angle::Real = 0
+    side::Float32 = 1
+    angle::Float32 = 0
+
+    function Square(side, angle)
+        return new(checked_number(side, "Square.side"), checked_number(angle, "Square.angle"))
+    end
+end
+
+function Base.setproperty!(value::Square, name::Symbol, field_value)
+    if name === :side
+        return setfield!(value, :side, checked_number(field_value, "Square.side"))
+    end
+    if name === :angle
+        return setfield!(value, :angle, checked_number(field_value, "Square.angle"))
+    end
+    return setfield!(value, name, convert(fieldtype(Square, name), field_value))
 end
 
 """
@@ -168,7 +196,7 @@ Pick the colors automatically.
 
 """
     @kwdef mutable struct NamedPalette <: Palette
-        name::AbstractString
+        name::String
     end
 
 A named palette, e.g. `Viridis`.
@@ -176,7 +204,7 @@ A named palette, e.g. `Viridis`.
   - `name`: The name of the palette.
 """
 @kwdef mutable struct NamedPalette <: Palette
-    name::AbstractString
+    name::String
 end
 
 """
@@ -213,8 +241,8 @@ end
 
 """
     @kwdef mutable struct Size
-        width::Integer
-        height::Integer
+        width::Int
+        height::Int
     end
 
 A size in pixels.
@@ -223,14 +251,28 @@ A size in pixels.
   - `height`: The height.
 """
 @kwdef mutable struct Size
-    width::Integer
-    height::Integer
+    width::Int
+    height::Int
+
+    function Size(width, height)
+        return new(checked_integer(width, "Size.width"), checked_integer(height, "Size.height"))
+    end
+end
+
+function Base.setproperty!(value::Size, name::Symbol, field_value)
+    if name === :width
+        return setfield!(value, :width, checked_integer(field_value, "Size.width"))
+    end
+    if name === :height
+        return setfield!(value, :height, checked_integer(field_value, "Size.height"))
+    end
+    return setfield!(value, name, convert(fieldtype(Size, name), field_value))
 end
 
 """
     @kwdef mutable struct Box
-        x0::Real = 0
-        x1::Real = 1
+        x0::Float32 = 0
+        x1::Float32 = 1
     end
 
 A box in data coordinates, used as [`Circle`](@ref) bounds (not like `Graph{D, C}`), see [`SomeGraphs.draw!`](@ref).
@@ -252,8 +294,22 @@ A comment end */ in the text, and a \$dollar and a \\backslash.
   - `x1`: The high x.
 """
 @kwdef mutable struct Box
-    x0::Real = 0
-    x1::Real = 1
+    x0::Float32 = 0
+    x1::Float32 = 1
+
+    function Box(x0, x1)
+        return new(checked_number(x0, "Box.x0"), checked_number(x1, "Box.x1"))
+    end
+end
+
+function Base.setproperty!(value::Box, name::Symbol, field_value)
+    if name === :x0
+        return setfield!(value, :x0, checked_number(field_value, "Box.x0"))
+    end
+    if name === :x1
+        return setfield!(value, :x1, checked_number(field_value, "Box.x1"))
+    end
+    return setfield!(value, name, convert(fieldtype(Box, name), field_value))
 end
 
 """
@@ -265,6 +321,7 @@ end
         names::Maybe{AbstractVector{<:AbstractString}} = nothing
         labels::AbstractVector{<:Maybe{AbstractString}} = Union{Nothing, String}[]
         order::AbstractVector{<:Integer} = Int32[1, 2]
+        highlighted::Maybe{Int} = nothing
         matrix::AbstractVector{<:AbstractVector{<:Real}} = Vector{Float64}[Float64[1, 2.5]]
         selection::Maybe{Box} = nothing
         tree::Maybe{Hclust} = nothing
@@ -279,6 +336,7 @@ The data of a [`PointsGraph`](@ref).
   - `names`: The name of each point, or `nothing` for none.
   - `labels`: The label of each point (or null for none).
   - `order`: The order of the points.
+  - `highlighted`: The index of the highlighted point, if any.
   - `matrix`: Some matrix.
   - `selection`: The selected [`Box`](@ref), if any.
   - `tree`: The `Hclust` of the points, if any.
@@ -291,9 +349,37 @@ The data of a [`PointsGraph`](@ref).
     names::Maybe{AbstractVector{<:AbstractString}} = nothing
     labels::AbstractVector{<:Maybe{AbstractString}} = Union{Nothing, String}[]
     order::AbstractVector{<:Integer} = Int32[1, 2]
+    highlighted::Maybe{Int} = nothing
     matrix::AbstractVector{<:AbstractVector{<:Real}} = Vector{Float64}[Float64[1, 2.5]]
     selection::Maybe{Box} = nothing
     tree::Maybe{Hclust} = nothing
+
+    function PointsGraphData(xs, sizes, counts, mask, names, labels, order, highlighted, matrix, selection, tree)
+        return new(
+            xs,
+            sizes,
+            counts,
+            mask,
+            names,
+            labels,
+            order,
+            (highlighted === nothing ? nothing : checked_integer(highlighted, "PointsGraphData.highlighted")),
+            matrix,
+            selection,
+            tree,
+        )
+    end
+end
+
+function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
+    if name === :highlighted
+        return setfield!(
+            value,
+            :highlighted,
+            (field_value === nothing ? nothing : checked_integer(field_value, "PointsGraphData.highlighted")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(PointsGraphData, name), field_value))
 end
 
 """
@@ -303,9 +389,9 @@ end
         palette::Palette = AutomaticColors()
         box::Box = Box(; x1 = 5)
         size::Size = Size(; width = 400, height = 300)
-        width::Maybe{Integer} = nothing
+        width::Maybe{Int} = nothing
         is_shown::Bool = true
-        title::AbstractString = "Points of \\"\\\$x\\""
+        title::String = "Points of \\"\\\$x\\""
     end
 
 How to draw a [`PointsGraph`](@ref).
@@ -325,9 +411,33 @@ How to draw a [`PointsGraph`](@ref).
     palette::Palette = AutomaticColors()
     box::Box = Box(; x1 = 5)
     size::Size = Size(; width = 400, height = 300)
-    width::Maybe{Integer} = nothing
+    width::Maybe{Int} = nothing
     is_shown::Bool = true
-    title::AbstractString = "Points of \"\$x\""
+    title::String = "Points of \"\$x\""
+
+    function PointsGraphConfiguration(mode, shape, palette, box, size, width, is_shown, title)
+        return new(
+            mode,
+            shape,
+            palette,
+            box,
+            size,
+            (width === nothing ? nothing : checked_integer(width, "PointsGraphConfiguration.width")),
+            is_shown,
+            title,
+        )
+    end
+end
+
+function Base.setproperty!(value::PointsGraphConfiguration, name::Symbol, field_value)
+    if name === :width
+        return setfield!(
+            value,
+            :width,
+            (field_value === nothing ? nothing : checked_integer(field_value, "PointsGraphConfiguration.width")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(PointsGraphConfiguration, name), field_value))
 end
 
 """
@@ -387,7 +497,7 @@ end
 
 """
     @kwdef mutable struct Failed <: Outcome
-        message::AbstractString
+        message::String
     end
 
 A graph which failed to draw.
@@ -395,7 +505,7 @@ A graph which failed to draw.
   - `message`: Why it failed.
 """
 @kwdef mutable struct Failed <: Outcome
-    message::AbstractString
+    message::String
 end
 
 function Base.convert(::Type{Shape}, value::Real)::Circle
@@ -453,7 +563,7 @@ end
 
 function Base.convert(
     ::Type{PointsGraphData},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::PointsGraphData
     return PointsGraphData(;
         xs = value[1],
@@ -463,9 +573,10 @@ function Base.convert(
         names = value[5],
         labels = value[6],
         order = value[7],
-        matrix = value[8],
-        selection = value[9],
-        tree = value[10],
+        highlighted = value[8],
+        matrix = value[9],
+        selection = value[10],
+        tree = value[11],
     )
 end
 
@@ -505,70 +616,87 @@ function Base.convert(::Type{Failed}, value::Tuple{Any})::Failed
 end
 
 """
-    to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
+    to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
 
-Convert a value of a type of the schema to its wire form: JSON-able data (to give to `JSON.json`), and the binary
-buffers it refers to. The data is the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and
-trees become the SciPy linkage layout.
+Convert a value of a type of the schema to its wire form: JSON text, and the binary buffers it refers to. The text is
+the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and trees become the SciPy linkage
+layout.
 
 Every non-empty vector of numbers, integers, indices, booleans or strings is written as a buffer, and an empty one
-inline (as an empty JSON array). A vector whose element type is
-one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it.
-Any other vector is converted to the default dtype of its field: `Float32` for numbers, `Int32` for integers and
-indices.
+inline (as an empty JSON array). A vector whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8`
+to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it. Any other vector is converted to the default dtype of its
+field: `Float32` for numbers, `Int32` for integers and indices.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
 a non-finite number, or a value which doesn't fit in the default dtype.
 """
-function to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
+function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
     buffers = Vector{UInt8}[]
-    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, name))
-    return (message, buffers)
+    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, String(name)))
+    return (Core.invokelatest(JSON.json, message)::String, buffers)
 end
 
 """
     from_wire(
         type::Type,
-        json,
+        text::AbstractString,
         buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
         name::AbstractString = "value",
     )
 
-Build a value of a `type` of the schema from its wire form: parsed JSON (e.g. by `JSON.parse`) of the message
+Build a value of a `type` of the schema from its wire form: the JSON text of the message
 `{"version": SCHEMA_VERSION, "value": ...}`, and the binary buffers it refers to. Indices become 1-based, and trees
 become `Hclust`.
 
 A vector sent as a buffer keeps the buffer's dtype. A vector sent inline (as a JSON array) gets the default dtype of its
-field: `Float32` for numbers, `Int32` for integers and indices.
+field: `Float32` for numbers, `Int32` for integers and indices. A number field is a `Float32`.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
 message is of another version of the schema, and if a buffer isn't referenced.
 """
 function from_wire(
-    type::Type,
-    json,
+    type::Type{T},
+    text::AbstractString,
     buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
     name::AbstractString = "value",
-)
-    if !(json isa AbstractDict) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
-        wire_error(name, "expected {version, value}")
+)::T where {T}
+    path = String(name)
+    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})  # NOLINT
+    if !(json isa Dict{String, Any}) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
+        wire_error(path, "expected {version, value}")
     end
-    if json["version"] != SCHEMA_VERSION
-        wire_error(name, "has the schema version $(repr(json["version"])), not $(repr(SCHEMA_VERSION))")
+    version = json["version"]
+    if !(version isa String && version == SCHEMA_VERSION)
+        wire_error(path, "has the schema version $(json_text(version)), not $(repr(SCHEMA_VERSION))")
     end
     reader = WireReader(buffers, fill(false, length(buffers)))
-    value = read_struct(type, json["value"], reader, name)
+    value = read_struct(type, json["value"], reader, path)
     for (index, is_referenced) in enumerate(reader.is_referenced)
         if !is_referenced
-            wire_error(name, "the buffer $(index - 1) isn't referenced")
+            wire_error(path, "the buffer $(index - 1) isn't referenced")
         end
     end
     return value
 end
 
+"""
+    precompile_wire(values...)::Nothing
+
+Convert each of the `values` to the wire and back (by [`to_wire`](@ref) and [`from_wire`](@ref)), to compile the code
+of their types. A package which uses this module calls it in its precompile workload, with values holding the types it
+actually uses (e.g. a `PyArray` in a vector field).
+"""
+function precompile_wire(values...)::Nothing
+    for value in values
+        text, buffers = to_wire(value)
+        from_wire(typeof(value), text, buffers)
+    end
+    return nothing
+end
+
 # The binary buffers of a value being read from the wire, and which of them it referenced.
-struct WireReader
-    buffers::AbstractVector{<:AbstractVector{UInt8}}
+struct WireReader{B <: AbstractVector{<:AbstractVector{UInt8}}}
+    buffers::B
     is_referenced::Vector{Bool}
 end
 
@@ -586,12 +714,35 @@ function element_path(path::AbstractString, index::Integer)::String
     end
 end
 
+# A parsed JSON value as JSON text, for an error message.
+function json_text(@nospecialize(json))::String
+    if json isa String
+        return repr(json)
+    elseif json isa Int64 || json isa Float64 || json isa Bool || json isa BigInt
+        return string(json)
+    elseif json === nothing
+        return "null"
+    elseif json isa Vector{Any}
+        return "an array"
+    else
+        return "an object"
+    end
+end
+
 function write_boolean(value::Bool, ::AbstractString)::Bool
     return value
 end
 
 function write_integer(value::Integer, ::AbstractString)::Int
     return Int(value)
+end
+
+# A number of a field, which JSON writes as the shortest decimal which reads back as the same `Float32`.
+function write_number(value::Float32, path::AbstractString)::Float32
+    if !isfinite(value)
+        wire_error(path, "is not finite: $(value)")
+    end
+    return value
 end
 
 function write_number(value::Real, path::AbstractString)::Float64
@@ -613,6 +764,11 @@ function write_index(value::Integer, path::AbstractString)::Int
     return Int(value) - 1
 end
 
+# The elements of a vector which may not be a buffer, each written by `write_element(element, element_path)`.
+function write_vector(::Type{T}, write_element::F, values::AbstractVector, path::AbstractString)::Vector{T} where {T, F}
+    return T[write_element(value, element_path(path, index)) for (index, value) in enumerate(values)]
+end
+
 # The element types of the buffers of each dtype (except for strings).
 const DTYPE_TYPES = Dict{String, DataType}(
     "float32" => Float32,
@@ -628,15 +784,15 @@ const DTYPE_TYPES = Dict{String, DataType}(
     "bool" => Bool,
 )
 
-const INTEGER_DTYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+const INTEGER_DTYPES = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
 
 # The dtypes of the buffers of the elements of each kind, and the name of these elements in errors.
-const ELEMENT_DTYPES = Dict{Symbol, Tuple{Vararg{String}}}(
-    :number => ("float32", "float64", INTEGER_DTYPES...),
+const ELEMENT_DTYPES = Dict{Symbol, Vector{String}}(
+    :number => ["float32", "float64", INTEGER_DTYPES...],
     :integer => INTEGER_DTYPES,
     :index => INTEGER_DTYPES,
-    :boolean => ("bool",),
-    :string => ("string",),
+    :boolean => ["bool"],
+    :string => ["string"],
 )
 
 const ELEMENT_NAMES = Dict{Symbol, String}(
@@ -647,7 +803,8 @@ const ELEMENT_NAMES = Dict{Symbol, String}(
     :string => "strings",
 )
 
-# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline.
+# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline. A vector
+# whose element type isn't a dtype of its `element` kind is converted to the default dtype.
 function write_buffer(
     values::AbstractVector,
     buffers::Vector{Vector{UInt8}},
@@ -657,32 +814,45 @@ function write_buffer(
     if isempty(values)
         return Any[]
     elseif element == :string
-        dtype = "string"
-        bytes = string_bytes(values, path)
-    else
-        typed = element == :index ? wire_indices(values, path) : typed_values(values, path, element)
-        dtype = buffer_dtype_of(eltype(typed))::String
-        bytes = Vector{UInt8}(undef, sizeof(eltype(typed)) * length(typed))
-        reinterpret(eltype(typed), bytes) .= htol.(typed)
-    end
-    push!(buffers, bytes)
-    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => length(values))
-end
-
-# The values, if their element type is a dtype of the `element` kind, or else converted to its default dtype.
-function typed_values(values::AbstractVector, path::AbstractString, element::Symbol)::AbstractVector
-    if buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
-        return values
+        return pushed_buffer!(buffers, "string", string_bytes(values, path), length(values))
+    elseif element == :index
+        return write_typed(wire_indices(values, path), buffers)
+    elseif buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
+        return write_typed(values, buffers)
     elseif element == :number
-        return Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+        return write_typed(
+            Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            buffers,
+        )
     else
         @assert element == :integer  # A vector of booleans always has the `bool` dtype.
-        return Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+        return write_typed(
+            Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            buffers,
+        )
     end
+end
+
+# Write a vector, whose element type is a buffer dtype, as a buffer of little-endian values.
+function write_typed(values::AbstractVector{T}, buffers::Vector{Vector{UInt8}})::Dict{String, Any} where {T}
+    bytes = Vector{UInt8}(undef, sizeof(T) * length(values))
+    reinterpret(T, bytes) .= htol.(values)
+    return pushed_buffer!(buffers, buffer_dtype_of(T)::String, bytes, length(values))
+end
+
+# Add the `bytes` of a buffer to the `buffers`, returning its reference.
+function pushed_buffer!(
+    buffers::Vector{Vector{UInt8}},
+    dtype::String,
+    bytes::Vector{UInt8},
+    n_values::Int,
+)::Dict{String, Any}
+    push!(buffers, bytes)
+    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => n_values)
 end
 
 # The 0-based indices of 1-based ones, in their own element type, if it is a dtype of integers, or else as `Int32`.
-function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)::AbstractVector{<:Integer}
+function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)
     for (index, value) in enumerate(values)
         if value < 1
             wire_error(element_path(path, index), "is not a (1-based) index: $(value)")
@@ -722,6 +892,24 @@ function fitted_int32(value::Integer, path::AbstractString)::Int32
     return Int32(value)
 end
 
+# The largest magnitude of an integer field. Every language holds it, including R, whose integers are 32 bits but don't
+# hold `typemin(Int32)`.
+const MAX_FIELD_INTEGER = 2^31 - 1
+
+# The value of an integer field, which fails unless its magnitude is at most `MAX_FIELD_INTEGER`.
+function checked_integer(value, path::AbstractString)::Int
+    integer = convert(Int, value)::Int
+    if !(-MAX_FIELD_INTEGER <= integer <= MAX_FIELD_INTEGER)
+        wire_error(path, "does not fit in an int32")
+    end
+    return integer
+end
+
+# The value of a number field, which may round it, but fails if it overflows a `Float32`.
+function checked_number(value, path::AbstractString)::Float32
+    return fitted_float32(convert(Real, value)::Real, path)
+end
+
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL.
 function string_bytes(values::AbstractVector{<:AbstractString}, path::AbstractString)::Vector{UInt8}
     bytes = IOBuffer()
@@ -747,7 +935,8 @@ function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
         push!(sizes, wire_node_size(left, sizes, n_leaves) + wire_node_size(right, sizes, n_leaves))
     end
     heights = Float64[
-        write_number(height, element_path("$(path).heights", index)) for (index, height) in enumerate(hclust.heights)
+        write_number(Float64(height), element_path("$(path).heights", index)) for
+        (index, height) in enumerate(hclust.heights)
     ]
     order = hclust.order .- 1
     check_tree(lefts, rights, heights, sizes, order, path)
@@ -785,9 +974,14 @@ function wire_node_size(node::Integer, sizes::AbstractVector{<:Integer}, n_leave
     end
 end
 
-# Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
-function read_object(json, path::AbstractString, names::Tuple, kind::Union{Nothing, AbstractString})::AbstractDict
-    if !(json isa AbstractDict)
+# The JSON object, after checking it has exactly the `names` (and the `kind`, if given).
+function read_object(
+    @nospecialize(json),
+    path::AbstractString,
+    names::Tuple{Vararg{String}},
+    kind::Maybe{String},
+)::Dict{String, Any}
+    if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     for key in keys(json)
@@ -800,21 +994,24 @@ function read_object(json, path::AbstractString, names::Tuple, kind::Union{Nothi
             wire_error("$(path).$(name)", "is missing")
         end
     end
-    if kind !== nothing && get(json, "kind", nothing) != kind
-        wire_error("$(path).kind", "expected $(repr(kind))")
+    if kind !== nothing
+        json_kind = get(json, "kind", nothing)
+        if !(json_kind isa String && json_kind == kind)
+            wire_error("$(path).kind", "expected $(repr(kind))")
+        end
     end
     return json
 end
 
 # The `kind` of an object of a union.
-function read_kind(json, path::AbstractString)::String
-    if !(json isa AbstractDict)
+function read_kind(@nospecialize(json), path::AbstractString)::String
+    if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     return read_string(get(json, "kind", nothing), "$(path).kind")
 end
 
-function read_boolean(json, path::AbstractString)::Bool
+function read_boolean(@nospecialize(json), path::AbstractString)::Bool
     if !(json isa Bool)
         wire_error(path, "expected a boolean")
     end
@@ -822,30 +1019,38 @@ function read_boolean(json, path::AbstractString)::Bool
 end
 
 # As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
-function read_integer(json, path::AbstractString)::Int
-    if json isa AbstractFloat && isinteger(json) && -(2.0^63) <= json < 2.0^63
+function read_integer(@nospecialize(json), path::AbstractString)::Int
+    if json isa Int64
+        return json
+    elseif json isa Float64 && isinteger(json) && -(2.0^63) <= json < 2.0^63
         return Int(json)
-    elseif !(json isa Integer) || json isa Bool
+    elseif json isa BigInt
+        wire_error(path, "does not fit in an int64")
+    else
         wire_error(path, "expected an integer")
     end
-    return json
 end
 
-function read_number(json, path::AbstractString)::Float64
-    if !(json isa Real) || json isa Bool
+function read_number(@nospecialize(json), path::AbstractString)::Float64
+    if json isa Float64
+        return json
+    elseif json isa Int64
+        return Float64(json)
+    elseif json isa BigInt
+        return Float64(json)
+    else
         wire_error(path, "expected a number")
     end
-    return json
 end
 
-function read_string(json, path::AbstractString)::String
-    if !(json isa AbstractString)
+function read_string(@nospecialize(json), path::AbstractString)::String
+    if !(json isa String)
         wire_error(path, "expected a string")
     end
     return json
 end
 
-function read_index(json, path::AbstractString)::Int
+function read_index(@nospecialize(json), path::AbstractString)::Int
     index = read_integer(json, path)
     if index < 0
         wire_error(path, "expected a (0-based) index")
@@ -853,19 +1058,19 @@ function read_index(json, path::AbstractString)::Int
     return index + 1
 end
 
-function read_enum(type::Type{<:Enum}, json, path::AbstractString)
+function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E where {E <: Enum}
     text = read_string(json, path)
-    for value in instances(type)
+    for value in instances(E)
         if string(value) == text
             return value
         end
     end
-    return wire_error(path, "is not a $(type): $(repr(text))")
+    return wire_error(path, "is not a $(E): $(repr(text))")
 end
 
 # A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
-function read_vector(::Type{T}, read_element::Function, json, path::AbstractString)::Vector{T} where {T}
-    if !(json isa AbstractVector)
+function read_vector(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Vector{T} where {T, F}
+    if !(json isa Vector{Any})
         wire_error(path, "expected an array")
     end
     return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
@@ -873,8 +1078,8 @@ end
 
 # A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
 # vector gets the default dtype of its elements.
-function read_bufferable(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
-    if json isa AbstractDict
+function read_bufferable(@nospecialize(json), reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
+    if json isa Dict{String, Any}
         return read_buffer(json, reader, path, element)
     elseif element == :number
         return read_vector(Float32, read_float32, json, path)
@@ -890,23 +1095,33 @@ function read_bufferable(json, reader::WireReader, path::AbstractString, element
     end
 end
 
-function read_float32(json, path::AbstractString)::Float32
+function read_float32(@nospecialize(json), path::AbstractString)::Float32
     return fitted_float32(read_number(json, path), path)
 end
 
-function read_int32(json, path::AbstractString)::Int32
+function read_int32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_integer(json, path), path)
 end
 
-function read_index32(json, path::AbstractString)::Int32
+function read_index32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_index(json, path), path)
 end
 
-function read_buffer(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
-    read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
-    index = read_integer(json["\$buffer"], "$(path).\$buffer")
-    dtype = read_string(json["dtype"], "$(path).dtype")
-    n_values = read_integer(json["length"], "$(path).length")
+# An integer field, whose magnitude is at most `MAX_FIELD_INTEGER`.
+function read_field_integer(@nospecialize(json), path::AbstractString)::Int
+    return checked_integer(read_integer(json, path), path)
+end
+
+# An index field, whose (1-based) value is at most `MAX_FIELD_INTEGER`.
+function read_field_index(@nospecialize(json), path::AbstractString)::Int
+    return checked_integer(read_index(json, path), path)
+end
+
+function read_buffer(@nospecialize(json), reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
+    object = read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
+    index = read_integer(object["\$buffer"], "$(path).\$buffer")
+    dtype = read_string(object["dtype"], "$(path).dtype")
+    n_values = read_integer(object["length"], "$(path).length")
     if !(dtype in ELEMENT_DTYPES[element])
         wire_error("$(path).dtype", "is not a dtype of $(ELEMENT_NAMES[element]): $(repr(dtype))")
     end
@@ -918,43 +1133,50 @@ function read_buffer(json, reader::WireReader, path::AbstractString, element::Sy
     if dtype == "string"
         return read_strings(bytes, index, n_values, path)
     end
-    type = DTYPE_TYPES[dtype]
-    if n_values < 0 || length(bytes) != sizeof(type) * n_values
+    return Core.invokelatest(read_typed, DTYPE_TYPES[dtype], bytes, index, n_values, path, element)::AbstractVector
+end
+
+# The values of a buffer of the element type `T`.
+function read_typed(
+    ::Type{T},
+    bytes::AbstractVector{UInt8},
+    index::Int,
+    n_values::Int,
+    path::AbstractString,
+    element::Symbol,
+)::Vector{T} where {T}
+    if n_values < 0 || length(bytes) != sizeof(T) * n_values
+        dtype = buffer_dtype_of(T)::String
         wire_error(
             path,
             "the buffer $(index) has $(length(bytes)) bytes, " *
-            "but $(n_values) $(dtype) elements need $(sizeof(type) * n_values)",
+            "but $(n_values) $(dtype) elements need $(sizeof(T) * n_values)",
         )
     end
-    if type === Bool
+    if T === Bool
         for (position, byte) in enumerate(bytes)
             if byte > 1
                 wire_error(element_path(path, position), "expected a bool byte (0 or 1): $(byte)")
             end
         end
-        return Bool[byte == 1 for byte in bytes]
+        return T[byte == 1 for byte in bytes]
     end
-    values = ltoh.(collect(reinterpret(type, Vector{UInt8}(bytes))))
+    values = ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes))))
     if element == :index
         for (position, value) in enumerate(values)
             if value < 0
                 wire_error(element_path(path, position), "expected a (0-based) index")
-            elseif value == typemax(type)
-                wire_error(element_path(path, position), "does not fit in a 1-based $(dtype) index")
+            elseif value == typemax(T)
+                wire_error(element_path(path, position), "does not fit in a 1-based $(buffer_dtype_of(T)) index")
             end
         end
-        values .+= one(type)
+        values .+= one(T)
     end
     return values
 end
 
 # The strings of a buffer: each in UTF-8, followed by a NUL.
-function read_strings(
-    bytes::AbstractVector{UInt8},
-    index::Integer,
-    n_values::Integer,
-    path::AbstractString,
-)::Vector{String}
+function read_strings(bytes::AbstractVector{UInt8}, index::Int, n_values::Int, path::AbstractString)::Vector{String}
     if !isempty(bytes) && bytes[end] != 0
         wire_error(path, "the buffer $(index) doesn't end with a NUL")
     end
@@ -969,15 +1191,15 @@ function read_strings(
     return String[String(part) for part in split(text, '\0')[1:(end - 1)]]
 end
 
-function read_tree(json, path::AbstractString)::Hclust
+function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
     names = ("lefts", "rights", "heights", "sizes", "order", "linkage")
-    read_object(json, path, names, nothing)
-    lefts = read_vector(Int, read_integer, json["lefts"], "$(path).lefts")
-    rights = read_vector(Int, read_integer, json["rights"], "$(path).rights")
-    heights = read_vector(Float64, read_number, json["heights"], "$(path).heights")
-    sizes = read_vector(Int, read_integer, json["sizes"], "$(path).sizes")
-    order = read_vector(Int, read_index, json["order"], "$(path).order")
-    linkage = read_string(json["linkage"], "$(path).linkage")
+    object = read_object(json, path, names, nothing)
+    lefts = read_vector(Int, read_integer, object["lefts"], "$(path).lefts")
+    rights = read_vector(Int, read_integer, object["rights"], "$(path).rights")
+    heights = read_vector(Float64, read_number, object["heights"], "$(path).heights")
+    sizes = read_vector(Int, read_integer, object["sizes"], "$(path).sizes")
+    order = read_vector(Int, read_index, object["order"], "$(path).order")
+    linkage = read_string(object["linkage"], "$(path).linkage")
     check_tree(lefts, rights, heights, sizes, order .- 1, path)
     n_leaves = length(order)
     hclust_node = node -> node < n_leaves ? -(node + 1) : node - n_leaves + 1
@@ -1024,7 +1246,7 @@ function check_tree(
     return nothing
 end
 
-function read_struct(::Type{Shape}, json, reader::WireReader, path::AbstractString)::Shape
+function read_struct(::Type{Shape}, @nospecialize(json), reader::WireReader, path::AbstractString)::Shape
     kind = read_kind(json, path)
     if kind == "Circle"
         return read_struct(Circle, json, reader, path)
@@ -1037,7 +1259,7 @@ function read_struct(::Type{Shape}, json, reader::WireReader, path::AbstractStri
     end
 end
 
-function read_struct(::Type{Polygon}, json, reader::WireReader, path::AbstractString)::Polygon
+function read_struct(::Type{Polygon}, @nospecialize(json), reader::WireReader, path::AbstractString)::Polygon
     kind = read_kind(json, path)
     if kind == "Square"
         return read_struct(Square, json, reader, path)
@@ -1052,9 +1274,9 @@ function write_struct(value::Circle, ::Vector{Vector{UInt8}}, path::AbstractStri
     return Dict{String, Any}("kind" => "Circle", "radius" => write_number(value.radius, "$(path).radius"))
 end
 
-function read_struct(::Type{Circle}, json, ::WireReader, path::AbstractString)::Circle
-    read_object(json, path, ("radius",), "Circle")
-    return Circle(; radius = read_number(json["radius"], "$(path).radius"))
+function read_struct(::Type{Circle}, @nospecialize(json), ::WireReader, path::AbstractString)::Circle
+    object = read_object(json, path, ("radius",), "Circle")
+    return Circle(read_float32(object["radius"], "$(path).radius"))
 end
 
 function write_struct(value::Square, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
@@ -1065,24 +1287,21 @@ function write_struct(value::Square, ::Vector{Vector{UInt8}}, path::AbstractStri
     )
 end
 
-function read_struct(::Type{Square}, json, ::WireReader, path::AbstractString)::Square
-    read_object(json, path, ("side", "angle"), "Square")
-    return Square(;
-        side = read_number(json["side"], "$(path).side"),
-        angle = read_number(json["angle"], "$(path).angle"),
-    )
+function read_struct(::Type{Square}, @nospecialize(json), ::WireReader, path::AbstractString)::Square
+    object = read_object(json, path, ("side", "angle"), "Square")
+    return Square(read_float32(object["side"], "$(path).side"), read_float32(object["angle"], "$(path).angle"))
 end
 
 function write_struct(::Triangle, ::Vector{Vector{UInt8}}, ::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("kind" => "Triangle")
 end
 
-function read_struct(::Type{Triangle}, json, ::WireReader, path::AbstractString)::Triangle
+function read_struct(::Type{Triangle}, @nospecialize(json), ::WireReader, path::AbstractString)::Triangle
     read_object(json, path, (), "Triangle")
     return Triangle()
 end
 
-function read_struct(::Type{Palette}, json, reader::WireReader, path::AbstractString)::Palette
+function read_struct(::Type{Palette}, @nospecialize(json), reader::WireReader, path::AbstractString)::Palette
     kind = read_kind(json, path)
     if kind == "AutomaticColors"
         return read_struct(AutomaticColors, json, reader, path)
@@ -1101,7 +1320,7 @@ function write_struct(::AutomaticColors, ::Vector{Vector{UInt8}}, ::AbstractStri
     return Dict{String, Any}("kind" => "AutomaticColors")
 end
 
-function read_struct(::Type{AutomaticColors}, json, ::WireReader, path::AbstractString)::AutomaticColors
+function read_struct(::Type{AutomaticColors}, @nospecialize(json), ::WireReader, path::AbstractString)::AutomaticColors
     read_object(json, path, (), "AutomaticColors")
     return AutomaticColors()
 end
@@ -1110,25 +1329,43 @@ function write_struct(value::NamedPalette, ::Vector{Vector{UInt8}}, path::Abstra
     return Dict{String, Any}("kind" => "NamedPalette", "name" => write_string(value.name, "$(path).name"))
 end
 
-function read_struct(::Type{NamedPalette}, json, ::WireReader, path::AbstractString)::NamedPalette
-    read_object(json, path, ("name",), "NamedPalette")
-    return NamedPalette(; name = read_string(json["name"], "$(path).name"))
+function read_struct(::Type{NamedPalette}, @nospecialize(json), ::WireReader, path::AbstractString)::NamedPalette
+    object = read_object(json, path, ("name",), "NamedPalette")
+    return NamedPalette(read_string(object["name"], "$(path).name"))
 end
 
 function write_struct(value::ContinuousPalette, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "ContinuousPalette",
-        "values" => write_buffer(value.values, buffers, "$(path).values", :number),
-        "colors" => write_buffer(value.colors, buffers, "$(path).colors", :string),
+        "values" => Core.invokelatest(
+            write_buffer,
+            value.values,
+            buffers,
+            "$(path).values",
+            :number,
+        )::Union{Dict{String, Any}, Vector{Any}},
+        "colors" => Core.invokelatest(
+            write_buffer,
+            value.colors,
+            buffers,
+            "$(path).colors",
+            :string,
+        )::Union{Dict{String, Any}, Vector{Any}},
     )
 end
 
-function read_struct(::Type{ContinuousPalette}, json, reader::WireReader, path::AbstractString)::ContinuousPalette
-    read_object(json, path, ("values", "colors"), "ContinuousPalette")
-    return ContinuousPalette(;
-        values = read_bufferable(json["values"], reader, "$(path).values", :number),
-        colors = read_bufferable(json["colors"], reader, "$(path).colors", :string),
-    )
+function read_struct(
+    ::Type{ContinuousPalette},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::ContinuousPalette
+    object = read_object(json, path, ("values", "colors"), "ContinuousPalette")
+    return Core.invokelatest(
+        ContinuousPalette,
+        read_bufferable(object["values"], reader, "$(path).values", :number),
+        read_bufferable(object["colors"], reader, "$(path).colors", :string),
+    )::ContinuousPalette
 end
 
 function write_struct(
@@ -1138,17 +1375,35 @@ function write_struct(
 )::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "CategoricalPalette",
-        "keys" => write_buffer(value.keys, buffers, "$(path).keys", :string),
-        "colors" => write_buffer(value.colors, buffers, "$(path).colors", :string),
+        "keys" => Core.invokelatest(
+            write_buffer,
+            value.keys,
+            buffers,
+            "$(path).keys",
+            :string,
+        )::Union{Dict{String, Any}, Vector{Any}},
+        "colors" => Core.invokelatest(
+            write_buffer,
+            value.colors,
+            buffers,
+            "$(path).colors",
+            :string,
+        )::Union{Dict{String, Any}, Vector{Any}},
     )
 end
 
-function read_struct(::Type{CategoricalPalette}, json, reader::WireReader, path::AbstractString)::CategoricalPalette
-    read_object(json, path, ("keys", "colors"), "CategoricalPalette")
-    return CategoricalPalette(;
-        keys = read_bufferable(json["keys"], reader, "$(path).keys", :string),
-        colors = read_bufferable(json["colors"], reader, "$(path).colors", :string),
-    )
+function read_struct(
+    ::Type{CategoricalPalette},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::CategoricalPalette
+    object = read_object(json, path, ("keys", "colors"), "CategoricalPalette")
+    return Core.invokelatest(
+        CategoricalPalette,
+        read_bufferable(object["keys"], reader, "$(path).keys", :string),
+        read_bufferable(object["colors"], reader, "$(path).colors", :string),
+    )::CategoricalPalette
 end
 
 function write_struct(value::Size, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
@@ -1158,11 +1413,11 @@ function write_struct(value::Size, ::Vector{Vector{UInt8}}, path::AbstractString
     )
 end
 
-function read_struct(::Type{Size}, json, ::WireReader, path::AbstractString)::Size
-    read_object(json, path, ("width", "height"), nothing)
-    return Size(;
-        width = read_integer(json["width"], "$(path).width"),
-        height = read_integer(json["height"], "$(path).height"),
+function read_struct(::Type{Size}, @nospecialize(json), ::WireReader, path::AbstractString)::Size
+    object = read_object(json, path, ("width", "height"), nothing)
+    return Size(
+        read_field_integer(object["width"], "$(path).width"),
+        read_field_integer(object["height"], "$(path).height"),
     )
 end
 
@@ -1170,12 +1425,17 @@ function write_struct(value::Box, ::Vector{Vector{UInt8}}, path::AbstractString)
     return Dict{String, Any}("x0" => write_number(value.x0, "$(path).x0"), "x1" => write_number(value.x1, "$(path).x1"))
 end
 
-function read_struct(::Type{Box}, json, ::WireReader, path::AbstractString)::Box
-    read_object(json, path, ("x0", "x1"), nothing)
-    return Box(; x0 = read_number(json["x0"], "$(path).x0"), x1 = read_number(json["x1"], "$(path).x1"))
+function read_struct(::Type{Box}, @nospecialize(json), ::WireReader, path::AbstractString)::Box
+    object = read_object(json, path, ("x0", "x1"), nothing)
+    return Box(read_float32(object["x0"], "$(path).x0"), read_float32(object["x1"], "$(path).x1"))
 end
 
-function read_struct(::Type{AbstractGraphData}, json, reader::WireReader, path::AbstractString)::AbstractGraphData
+function read_struct(
+    ::Type{AbstractGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::AbstractGraphData
     kind = read_kind(json, path)
     if kind == "PointsGraphData"
         return read_struct(PointsGraphData, json, reader, path)
@@ -1186,7 +1446,7 @@ end
 
 function read_struct(
     ::Type{AbstractGraphConfiguration},
-    json,
+    @nospecialize(json),
     reader::WireReader,
     path::AbstractString,
 )::AbstractGraphConfiguration
@@ -1201,37 +1461,96 @@ end
 function write_struct(value::PointsGraphData, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "PointsGraphData",
-        "xs" => write_buffer(value.xs, buffers, "$(path).xs", :number),
+        "xs" => Core.invokelatest(
+            write_buffer,
+            value.xs,
+            buffers,
+            "$(path).xs",
+            :number,
+        )::Union{Dict{String, Any}, Vector{Any}},
         "sizes" => (
             let maybe_0 = value.sizes
-                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).sizes", :number)
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_buffer,
+                        maybe_0,
+                        buffers,
+                        "$(path).sizes",
+                        :number,
+                    )::Union{Dict{String, Any}, Vector{Any}}
+                end
             end
         ),
-        "counts" => write_buffer(value.counts, buffers, "$(path).counts", :integer),
+        "counts" => Core.invokelatest(
+            write_buffer,
+            value.counts,
+            buffers,
+            "$(path).counts",
+            :integer,
+        )::Union{Dict{String, Any}, Vector{Any}},
         "mask" => (
             let maybe_0 = value.mask
-                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).mask", :boolean)
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_buffer,
+                        maybe_0,
+                        buffers,
+                        "$(path).mask",
+                        :boolean,
+                    )::Union{Dict{String, Any}, Vector{Any}}
+                end
             end
         ),
         "names" => (
             let maybe_0 = value.names
-                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).names", :string)
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_buffer,
+                        maybe_0,
+                        buffers,
+                        "$(path).names",
+                        :string,
+                    )::Union{Dict{String, Any}, Vector{Any}}
+                end
             end
         ),
-        "labels" => Union{Nothing, String}[
-            (
+        "labels" => Core.invokelatest(
+            write_vector,
+            Union{Nothing, String},
+            (element_0, path_0) -> (
                 let maybe_1 = element_0
-                    maybe_1 === nothing ? nothing : write_string(maybe_1, element_path("$(path).labels", index_0))
+                    maybe_1 === nothing ? nothing : write_string(maybe_1, path_0)
                 end
-            ) for (index_0, element_0) in enumerate(value.labels)
-        ],
-        "order" => write_buffer(value.order, buffers, "$(path).order", :index),
-        "matrix" => Vector{Float64}[
-            Float64[
-                write_number(element_1, element_path(element_path("$(path).matrix", index_0), index_1)) for
-                (index_1, element_1) in enumerate(element_0)
-            ] for (index_0, element_0) in enumerate(value.matrix)
-        ],
+            ),
+            value.labels,
+            "$(path).labels",
+        )::Vector{Union{Nothing, String}},
+        "order" => Core.invokelatest(
+            write_buffer,
+            value.order,
+            buffers,
+            "$(path).order",
+            :index,
+        )::Union{Dict{String, Any}, Vector{Any}},
+        "highlighted" => (
+            let maybe_0 = value.highlighted
+                maybe_0 === nothing ? nothing : write_index(maybe_0, "$(path).highlighted")
+            end
+        ),
+        "matrix" => Core.invokelatest(
+            write_vector,
+            Vector{Float64},
+            (element_0, path_0) ->
+                write_vector(Float64, (element_1, path_1) -> write_number(element_1, path_1), element_0, path_0),
+            value.matrix,
+            "$(path).matrix",
+        )::Vector{Vector{Float64}},
         "selection" => (
             let maybe_0 = value.selection
                 maybe_0 === nothing ? nothing : write_struct(maybe_0, buffers, "$(path).selection")
@@ -1239,48 +1558,59 @@ function write_struct(value::PointsGraphData, buffers::Vector{Vector{UInt8}}, pa
         ),
         "tree" => (
             let maybe_0 = value.tree
-                maybe_0 === nothing ? nothing : write_tree(maybe_0, "$(path).tree")
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_tree, maybe_0, "$(path).tree")::Dict{String, Any}
+                end
             end
         ),
     )
 end
 
-function read_struct(::Type{PointsGraphData}, json, reader::WireReader, path::AbstractString)::PointsGraphData
-    read_object(
+function read_struct(
+    ::Type{PointsGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::PointsGraphData
+    object = read_object(
         json,
         path,
-        ("xs", "sizes", "counts", "mask", "names", "labels", "order", "matrix", "selection", "tree"),
+        ("xs", "sizes", "counts", "mask", "names", "labels", "order", "highlighted", "matrix", "selection", "tree"),
         "PointsGraphData",
     )
-    return PointsGraphData(;
-        xs = read_bufferable(json["xs"], reader, "$(path).xs", :number),
-        sizes = (
-            json["sizes"] === nothing ? nothing : read_bufferable(json["sizes"], reader, "$(path).sizes", :number)
-        ),
-        counts = read_bufferable(json["counts"], reader, "$(path).counts", :integer),
-        mask = (json["mask"] === nothing ? nothing : read_bufferable(json["mask"], reader, "$(path).mask", :boolean)),
-        names = (
-            json["names"] === nothing ? nothing : read_bufferable(json["names"], reader, "$(path).names", :string)
-        ),
-        labels = read_vector(
+    return Core.invokelatest(
+        PointsGraphData,
+        read_bufferable(object["xs"], reader, "$(path).xs", :number),
+        (object["sizes"] === nothing ? nothing : read_bufferable(object["sizes"], reader, "$(path).sizes", :number)),
+        read_bufferable(object["counts"], reader, "$(path).counts", :integer),
+        (object["mask"] === nothing ? nothing : read_bufferable(object["mask"], reader, "$(path).mask", :boolean)),
+        (object["names"] === nothing ? nothing : read_bufferable(object["names"], reader, "$(path).names", :string)),
+        read_vector(
             Union{Nothing, String},
             (element_0, path_0) -> (element_0 === nothing ? nothing : read_string(element_0, path_0)),
-            json["labels"],
+            object["labels"],
             "$(path).labels",
         ),
-        order = read_bufferable(json["order"], reader, "$(path).order", :index),
-        matrix = read_vector(
+        read_bufferable(object["order"], reader, "$(path).order", :index),
+        (object["highlighted"] === nothing ? nothing : read_field_index(object["highlighted"], "$(path).highlighted")),
+        read_vector(
             Vector{Float64},
             (element_0, path_0) ->
                 read_vector(Float64, (element_1, path_1) -> read_number(element_1, path_1), element_0, path_0),
-            json["matrix"],
+            object["matrix"],
             "$(path).matrix",
         ),
-        selection = (
-            json["selection"] === nothing ? nothing : read_struct(Box, json["selection"], reader, "$(path).selection")
+        (
+            if object["selection"] === nothing
+                nothing
+            else
+                read_struct(Box, object["selection"], reader, "$(path).selection")
+            end
         ),
-        tree = (json["tree"] === nothing ? nothing : read_tree(json["tree"], "$(path).tree")),
-    )
+        (object["tree"] === nothing ? nothing : read_tree(object["tree"], "$(path).tree")),
+    )::PointsGraphData
 end
 
 function write_struct(
@@ -1291,8 +1621,8 @@ function write_struct(
     return Dict{String, Any}(
         "kind" => "PointsGraphConfiguration",
         "mode" => string(value.mode),
-        "shape" => write_struct(value.shape, buffers, "$(path).shape"),
-        "palette" => write_struct(value.palette, buffers, "$(path).palette"),
+        "shape" => Core.invokelatest(write_struct, value.shape, buffers, "$(path).shape")::Dict{String, Any},
+        "palette" => Core.invokelatest(write_struct, value.palette, buffers, "$(path).palette")::Dict{String, Any},
         "box" => write_struct(value.box, buffers, "$(path).box"),
         "size" => write_struct(value.size, buffers, "$(path).size"),
         "width" => (
@@ -1307,29 +1637,29 @@ end
 
 function read_struct(
     ::Type{PointsGraphConfiguration},
-    json,
+    @nospecialize(json),
     reader::WireReader,
     path::AbstractString,
 )::PointsGraphConfiguration
-    read_object(
+    object = read_object(
         json,
         path,
         ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title"),
         "PointsGraphConfiguration",
     )
-    return PointsGraphConfiguration(;
-        mode = read_enum(Mode, json["mode"], "$(path).mode"),
-        shape = read_struct(Shape, json["shape"], reader, "$(path).shape"),
-        palette = read_struct(Palette, json["palette"], reader, "$(path).palette"),
-        box = read_struct(Box, json["box"], reader, "$(path).box"),
-        size = read_struct(Size, json["size"], reader, "$(path).size"),
-        width = (json["width"] === nothing ? nothing : read_integer(json["width"], "$(path).width")),
-        is_shown = read_boolean(json["is_shown"], "$(path).is_shown"),
-        title = read_string(json["title"], "$(path).title"),
+    return PointsGraphConfiguration(
+        read_enum(Mode, object["mode"], "$(path).mode"),
+        read_struct(Shape, object["shape"], reader, "$(path).shape"),
+        read_struct(Palette, object["palette"], reader, "$(path).palette"),
+        read_struct(Box, object["box"], reader, "$(path).box"),
+        read_struct(Size, object["size"], reader, "$(path).size"),
+        (object["width"] === nothing ? nothing : read_field_integer(object["width"], "$(path).width")),
+        read_boolean(object["is_shown"], "$(path).is_shown"),
+        read_string(object["title"], "$(path).title"),
     )
 end
 
-function read_struct(::Type{Graph}, json, reader::WireReader, path::AbstractString)::Graph
+function read_struct(::Type{Graph}, @nospecialize(json), reader::WireReader, path::AbstractString)::Graph
     kind = read_kind(json, path)
     if kind == "PointsGraph"
         return read_struct(PointsGraph, json, reader, path)
@@ -1346,45 +1676,59 @@ function write_struct(value::PointsGraph, buffers::Vector{Vector{UInt8}}, path::
     )
 end
 
-function read_struct(::Type{PointsGraph}, json, reader::WireReader, path::AbstractString)::PointsGraph
-    read_object(json, path, ("data", "configuration"), "PointsGraph")
-    return PointsGraph(;
-        data = read_struct(PointsGraphData, json["data"], reader, "$(path).data"),
-        configuration = read_struct(PointsGraphConfiguration, json["configuration"], reader, "$(path).configuration"),
+function read_struct(::Type{PointsGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::PointsGraph
+    object = read_object(json, path, ("data", "configuration"), "PointsGraph")
+    return PointsGraph(
+        read_struct(PointsGraphData, object["data"], reader, "$(path).data"),
+        read_struct(PointsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
 end
 
 function write_struct(value::Placement, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
-        "order" => Int[
-            write_index(element_0, element_path("$(path).order", index_0)) for
-            (index_0, element_0) in enumerate(value.order)
-        ],
+        "order" => Core.invokelatest(
+            write_vector,
+            Int,
+            (element_0, path_0) -> write_index(element_0, path_0),
+            value.order,
+            "$(path).order",
+        )::Vector{Int},
         "tree" => (
             let maybe_0 = value.tree
-                maybe_0 === nothing ? nothing : write_tree(maybe_0, "$(path).tree")
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_tree, maybe_0, "$(path).tree")::Dict{String, Any}
+                end
             end
         ),
         "bounds" => write_struct(value.bounds, buffers, "$(path).bounds"),
         "mode" => string(value.mode),
-        "scales" => write_buffer(value.scales, buffers, "$(path).scales", :number),
+        "scales" => Core.invokelatest(
+            write_buffer,
+            value.scales,
+            buffers,
+            "$(path).scales",
+            :number,
+        )::Union{Dict{String, Any}, Vector{Any}},
         "status" => string(value.status),
     )
 end
 
-function read_struct(::Type{Placement}, json, reader::WireReader, path::AbstractString)::Placement
-    read_object(json, path, ("order", "tree", "bounds", "mode", "scales", "status"), nothing)
-    return Placement(;
-        order = read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), json["order"], "$(path).order"),
-        tree = (json["tree"] === nothing ? nothing : read_tree(json["tree"], "$(path).tree")),
-        bounds = read_struct(Box, json["bounds"], reader, "$(path).bounds"),
-        mode = read_enum(Mode, json["mode"], "$(path).mode"),
-        scales = read_bufferable(json["scales"], reader, "$(path).scales", :number),
-        status = read_enum(Status, json["status"], "$(path).status"),
-    )
+function read_struct(::Type{Placement}, @nospecialize(json), reader::WireReader, path::AbstractString)::Placement
+    object = read_object(json, path, ("order", "tree", "bounds", "mode", "scales", "status"), nothing)
+    return Core.invokelatest(
+        Placement,
+        read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), object["order"], "$(path).order"),
+        (object["tree"] === nothing ? nothing : read_tree(object["tree"], "$(path).tree")),
+        read_struct(Box, object["bounds"], reader, "$(path).bounds"),
+        read_enum(Mode, object["mode"], "$(path).mode"),
+        read_bufferable(object["scales"], reader, "$(path).scales", :number),
+        read_enum(Status, object["status"], "$(path).status"),
+    )::Placement
 end
 
-function read_struct(::Type{Outcome}, json, reader::WireReader, path::AbstractString)::Outcome
+function read_struct(::Type{Outcome}, @nospecialize(json), reader::WireReader, path::AbstractString)::Outcome
     kind = read_kind(json, path)
     if kind == "Drawn"
         return read_struct(Drawn, json, reader, path)
@@ -1402,18 +1746,34 @@ function write_struct(value::Drawn, buffers::Vector{Vector{UInt8}}, path::Abstra
     )
 end
 
-function read_struct(::Type{Drawn}, json, reader::WireReader, path::AbstractString)::Drawn
-    read_object(json, path, ("placement",), "Drawn")
-    return Drawn(; placement = read_struct(Placement, json["placement"], reader, "$(path).placement"))
+function read_struct(::Type{Drawn}, @nospecialize(json), reader::WireReader, path::AbstractString)::Drawn
+    object = read_object(json, path, ("placement",), "Drawn")
+    return Drawn(read_struct(Placement, object["placement"], reader, "$(path).placement"))
 end
 
 function write_struct(value::Failed, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}("kind" => "Failed", "message" => write_string(value.message, "$(path).message"))
 end
 
-function read_struct(::Type{Failed}, json, ::WireReader, path::AbstractString)::Failed
-    read_object(json, path, ("message",), "Failed")
-    return Failed(; message = read_string(json["message"], "$(path).message"))
+function read_struct(::Type{Failed}, @nospecialize(json), ::WireReader, path::AbstractString)::Failed
+    object = read_object(json, path, ("message",), "Failed")
+    return Failed(read_string(object["message"], "$(path).message"))
+end
+
+PrecompileTools.@compile_workload begin
+    precompile_wire(PointsGraph())
+    buffers = Vector{UInt8}[]
+    for (values, element) in (
+        (Float32[1], :number),
+        (Int32[1], :integer),
+        (Int32[1], :index),
+        (Bool[true], :boolean),
+        (String["a"], :string),
+    )
+        reference = write_buffer(values, buffers, "value", element)
+        reader = WireReader(buffers, fill(false, length(buffers)))
+        read_bufferable(reference, reader, "value", element)
+    end
 end
 
 end

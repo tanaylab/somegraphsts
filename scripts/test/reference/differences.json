@@ -1,42 +1,6 @@
 [
     {
         "language": "julia",
-        "name": "PixelRectangle",
-        "field": "left",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
-        "name": "PixelRectangle",
-        "field": "top",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
-        "name": "PixelRectangle",
-        "field": "width",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
-        "name": "PixelRectangle",
-        "field": "height",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
         "name": "PixelSize",
         "aspect": "only ours",
         "reason": "In SomeGraphs.jl, PixelSize is an alias of GenericSize{Int}. The reader doesn't see it as a struct."
@@ -52,51 +16,6 @@
         "name": "MaybePixelSize",
         "aspect": "only ours",
         "reason": "In SomeGraphs.jl, MaybePixelSize is an alias. The reader doesn't see it as a struct."
-    },
-    {
-        "language": "julia",
-        "name": "MarginsConfiguration",
-        "field": "left",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
-        "name": "MarginsConfiguration",
-        "field": "bottom",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
-        "name": "MarginsConfiguration",
-        "field": "right",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
-        "name": "MarginsConfiguration",
-        "field": "top",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
-    },
-    {
-        "language": "julia",
-        "name": "FigureConfiguration",
-        "field": "legends_gap",
-        "aspect": "type",
-        "reference": "Int",
-        "ours": "Integer",
-        "reason": "The generator declares every integer field as Integer."
     },
     {
         "language": "julia",
@@ -119,7 +38,7 @@
         "name": "ColorsConfiguration",
         "field": "palette",
         "aspect": "type",
-        "reference": "Maybe{Union{AbstractString, ContinuousColors, CategoricalColors, AutomaticColors}}",
+        "reference": "Maybe{Union{String, ContinuousColors, CategoricalColors, AutomaticColors}}",
         "ours": "Maybe{Palette}",
         "reason": "The schema has a Palette union, with a struct for each kind of palette."
     },

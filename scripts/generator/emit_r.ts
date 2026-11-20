@@ -82,10 +82,12 @@ const SCALAR_PREDICATES: Readonly<Record<ScalarName, string>> = {
     number: ".is_number_scalar",
     string: ".is_string_scalar",
 };
+// The readers of scalar fields. A number field must fit in a float32, but an element of an array of numbers is read by
+// `.read_number`.
 const SCALAR_READERS: Readonly<Record<ScalarName, string>> = {
     boolean: ".read_bool",
     integer: ".read_int",
-    number: ".read_number",
+    number: ".read_float",
     string: ".read_str",
 };
 // The missing value and the prototype of an element, of the vector of each scalar type.
@@ -472,7 +474,10 @@ function read_expression(type: FieldType, model: Model): RExpression {
                     arguments: [read_expression(type.element, model)],
                 };
             }
-            const read_element = read_expression(element, model);
+            const read_element =
+                element.kind === "scalar" && element.scalar === "number"
+                    ? ".read_number"
+                    : read_expression(element, model);
             const read_nullable_element =
                 type.element.kind === "nullable"
                     ? {

@@ -250,6 +250,11 @@
                     ],
                     "default": [0, 1]
                 },
+                "highlighted": {
+                    "description": "The index of the highlighted point, if any.",
+                    "oneOf": [{ "$ref": "#/$defs/Index" }, { "type": "null" }],
+                    "default": null
+                },
                 "matrix": {
                     "description": "Some matrix.",
                     "type": "array",

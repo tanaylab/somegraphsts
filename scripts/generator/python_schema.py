@@ -111,6 +111,50 @@ def _check_float(value: Any, path: str) -> float:
     return float(value)
 
 
+# The smallest magnitude which a float32 rounds to infinity.
+_FLOAT32_LIMIT = 2.0**128 - 2.0**103
+
+
+# Fail unless a (finite) float fits in a float32. It isn't rounded to one.
+def _check_float32_range(number: float, path: str) -> float:
+    if math.isfinite(number) and abs(number) >= _FLOAT32_LIMIT:
+        raise _wire_error(path, "does not fit in a float32")
+    return number
+
+
+# The float of a field which holds a single float.
+def _check_scalar_float(value: Any, path: str) -> float:
+    return _check_float32_range(_check_float(value, path), path)
+
+
+# The largest magnitude of an integer of R (whose integers are int32s, except for -2**31, which is its `NA`).
+_R_INTEGER_LIMIT = 2**31 - 1
+
+
+# Fail unless an int is an integer of R.
+def _check_int32_range(number: int, path: str) -> int:
+    if abs(number) > _R_INTEGER_LIMIT:
+        raise _wire_error(path, "does not fit in an int32")
+    return number
+
+
+# The int of a field which holds a single int.
+def _check_scalar_int(value: Any, path: str) -> int:
+    return _check_int32_range(_check_int(value, path), path)
+
+
+# Fail unless a (0-based) index is an index of R. R's indices are 1-based, so it must be below the limit.
+def _check_index_range(index: int, path: str) -> int:
+    if index >= _R_INTEGER_LIMIT:
+        raise _wire_error(path, "does not fit in an int32")
+    return index
+
+
+# The index of a field which holds a single index.
+def _check_scalar_index(value: Any, path: str) -> int:
+    return _check_index_range(_check_index(value, path), path)
+
+
 def _check_str(value: Any, path: str) -> str:
     if not _is_str(value):
         raise _type_error(path, "a str", value)
@@ -475,6 +519,16 @@ def _read_float(json: Any, _reader: _WireReader, path: str) -> float:
     return float(json)
 
 
+# The float of a field which holds a single float.
+def _read_scalar_float(json: Any, reader: _WireReader, path: str) -> float:
+    return _check_float32_range(_read_float(json, reader, path), path)
+
+
+# The int of a field which holds a single int.
+def _read_scalar_int(json: Any, reader: _WireReader, path: str) -> int:
+    return _check_int32_range(_read_int(json, reader, path), path)
+
+
 def _read_str(json: Any, _reader: _WireReader, path: str) -> str:
     if not isinstance(json, str):
         raise _wire_error(path, "expected a string")
@@ -486,6 +540,11 @@ def _read_index(json: Any, reader: _WireReader, path: str) -> int:
     if index < 0:
         raise _wire_error(path, "expected a (0-based) index")
     return index
+
+
+# The index of a field which holds a single index.
+def _read_scalar_index(json: Any, reader: _WireReader, path: str) -> int:
+    return _check_index_range(_read_index(json, reader, path), path)
 
 
 def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str], Enumerated]:

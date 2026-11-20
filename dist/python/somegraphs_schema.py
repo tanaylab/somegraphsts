@@ -177,6 +177,50 @@ def _check_float(value: Any, path: str) -> float:
     return float(value)
 
 
+# The smallest magnitude which a float32 rounds to infinity.
+_FLOAT32_LIMIT = 2.0**128 - 2.0**103
+
+
+# Fail unless a (finite) float fits in a float32. It isn't rounded to one.
+def _check_float32_range(number: float, path: str) -> float:
+    if math.isfinite(number) and abs(number) >= _FLOAT32_LIMIT:
+        raise _wire_error(path, "does not fit in a float32")
+    return number
+
+
+# The float of a field which holds a single float.
+def _check_scalar_float(value: Any, path: str) -> float:
+    return _check_float32_range(_check_float(value, path), path)
+
+
+# The largest magnitude of an integer of R (whose integers are int32s, except for -2**31, which is its `NA`).
+_R_INTEGER_LIMIT = 2**31 - 1
+
+
+# Fail unless an int is an integer of R.
+def _check_int32_range(number: int, path: str) -> int:
+    if abs(number) > _R_INTEGER_LIMIT:
+        raise _wire_error(path, "does not fit in an int32")
+    return number
+
+
+# The int of a field which holds a single int.
+def _check_scalar_int(value: Any, path: str) -> int:
+    return _check_int32_range(_check_int(value, path), path)
+
+
+# Fail unless a (0-based) index is an index of R. R's indices are 1-based, so it must be below the limit.
+def _check_index_range(index: int, path: str) -> int:
+    if index >= _R_INTEGER_LIMIT:
+        raise _wire_error(path, "does not fit in an int32")
+    return index
+
+
+# The index of a field which holds a single index.
+def _check_scalar_index(value: Any, path: str) -> int:
+    return _check_index_range(_check_index(value, path), path)
+
+
 def _check_str(value: Any, path: str) -> str:
     if not _is_str(value):
         raise _type_error(path, "a str", value)
@@ -541,6 +585,16 @@ def _read_float(json: Any, _reader: _WireReader, path: str) -> float:
     return float(json)
 
 
+# The float of a field which holds a single float.
+def _read_scalar_float(json: Any, reader: _WireReader, path: str) -> float:
+    return _check_float32_range(_read_float(json, reader, path), path)
+
+
+# The int of a field which holds a single int.
+def _read_scalar_int(json: Any, reader: _WireReader, path: str) -> int:
+    return _check_int32_range(_read_int(json, reader, path), path)
+
+
 def _read_str(json: Any, _reader: _WireReader, path: str) -> str:
     if not isinstance(json, str):
         raise _wire_error(path, "expected a string")
@@ -552,6 +606,11 @@ def _read_index(json: Any, reader: _WireReader, path: str) -> int:
     if index < 0:
         raise _wire_error(path, "expected a (0-based) index")
     return index
+
+
+# The index of a field which holds a single index.
+def _read_scalar_index(json: Any, reader: _WireReader, path: str) -> int:
+    return _check_index_range(_read_index(json, reader, path), path)
 
 
 def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str], Enumerated]:
@@ -897,15 +956,15 @@ class PixelSize(SchemaStruct):
     _FIELD_NAMES = ("width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "width": _check_int,
-        "height": _check_int,
+        "width": _check_scalar_int,
+        "height": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("width", _write_int, _read_int),
-        ("height", _write_int, _read_int),
+        ("width", _write_int, _read_scalar_int),
+        ("height", _write_int, _read_scalar_int),
     )
 
     width: int
@@ -934,15 +993,15 @@ class MaybePixelSize(SchemaStruct):
     _FIELD_NAMES = ("width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "width": _check_maybe(_check_int),
-        "height": _check_maybe(_check_int),
+        "width": _check_maybe(_check_scalar_int),
+        "height": _check_maybe(_check_scalar_int),
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("width", _write_maybe(_write_int), _read_maybe(_read_int)),
-        ("height", _write_maybe(_write_int), _read_maybe(_read_int)),
+        ("width", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
+        ("height", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
     )
 
     width: int | None
@@ -973,19 +1032,19 @@ class MarginsConfiguration(SchemaStruct):
     _FIELD_NAMES = ("left", "bottom", "right", "top")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "left": _check_int,
-        "bottom": _check_int,
-        "right": _check_int,
-        "top": _check_int,
+        "left": _check_scalar_int,
+        "bottom": _check_scalar_int,
+        "right": _check_scalar_int,
+        "top": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("left", _write_int, _read_int),
-        ("bottom", _write_int, _read_int),
-        ("right", _write_int, _read_int),
-        ("top", _write_int, _read_int),
+        ("left", _write_int, _read_scalar_int),
+        ("bottom", _write_int, _read_scalar_int),
+        ("right", _write_int, _read_scalar_int),
+        ("top", _write_int, _read_scalar_int),
     )
 
     left: int
@@ -1067,7 +1126,7 @@ class FigureConfiguration(SchemaStruct):
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "background_color": _check_str,
         "paper_color": _check_str,
-        "legends_gap": _check_int,
+        "legends_gap": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
@@ -1079,7 +1138,7 @@ class FigureConfiguration(SchemaStruct):
         ("minimal_net_data_size", _write_struct(PixelSize), _read_struct(PixelSize)),
         ("background_color", _write_str, _read_str),
         ("paper_color", _write_str, _read_str),
-        ("legends_gap", _write_int, _read_int),
+        ("legends_gap", _write_int, _read_scalar_int),
     )
 
     background_color: str
@@ -1211,25 +1270,25 @@ class ScaleConfiguration(SchemaStruct):
     _FIELD_NAMES = ("minimum", "maximum", "include_hidden", "log_base", "log_regularization", "percent", "ticks_digits")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "minimum": _check_maybe(_check_float),
-        "maximum": _check_maybe(_check_float),
+        "minimum": _check_maybe(_check_scalar_float),
+        "maximum": _check_maybe(_check_scalar_float),
         "include_hidden": _check_bool,
         "log_base": _check_maybe(_check_instance(LogBase)),
-        "log_regularization": _check_float,
+        "log_regularization": _check_scalar_float,
         "percent": _check_bool,
-        "ticks_digits": _check_maybe(_check_int),
+        "ticks_digits": _check_maybe(_check_scalar_int),
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("minimum", _write_maybe(_write_float), _read_maybe(_read_float)),
-        ("maximum", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("minimum", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("maximum", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("include_hidden", _write_bool, _read_bool),
         ("log_base", _write_maybe(_write_enum(LogBase)), _read_maybe(_read_enum(LogBase))),
-        ("log_regularization", _write_float, _read_float),
+        ("log_regularization", _write_float, _read_scalar_float),
         ("percent", _write_bool, _read_bool),
-        ("ticks_digits", _write_maybe(_write_int), _read_maybe(_read_int)),
+        ("ticks_digits", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
     )
 
     minimum: float | None
@@ -1314,9 +1373,9 @@ class AxisConfiguration(SchemaStruct):
     _FIELD_NAMES = ("scale", "expand_fraction", "show_ticks", "ticks_angle", "show_grid", "grid_color", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "expand_fraction": _check_float,
+        "expand_fraction": _check_scalar_float,
         "show_ticks": _check_bool,
-        "ticks_angle": _check_maybe(_check_float),
+        "ticks_angle": _check_maybe(_check_scalar_float),
         "show_grid": _check_bool,
         "grid_color": _check_str,
         "title": _check_maybe(_check_str),
@@ -1326,9 +1385,9 @@ class AxisConfiguration(SchemaStruct):
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("scale", _write_struct(ScaleConfiguration), _read_struct(ScaleConfiguration)),
-        ("expand_fraction", _write_float, _read_float),
+        ("expand_fraction", _write_float, _read_scalar_float),
         ("show_ticks", _write_bool, _read_bool),
-        ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("show_grid", _write_bool, _read_bool),
         ("grid_color", _write_str, _read_str),
         ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
@@ -1414,7 +1473,7 @@ class LineConfiguration(SchemaStruct):
     _FIELD_NAMES = ("width", "style", "is_filled", "color")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "width": _check_maybe(_check_float),
+        "width": _check_maybe(_check_scalar_float),
         "style": _check_maybe(_check_instance(LineStyle)),
         "is_filled": _check_bool,
         "color": _check_maybe(_check_str),
@@ -1423,7 +1482,7 @@ class LineConfiguration(SchemaStruct):
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("width", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("width", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("style", _write_maybe(_write_enum(LineStyle)), _read_maybe(_read_enum(LineStyle))),
         ("is_filled", _write_bool, _read_bool),
         ("color", _write_maybe(_write_str), _read_maybe(_read_str)),
@@ -1479,13 +1538,13 @@ class BandConfiguration(SchemaStruct):
     _FIELD_NAMES = ("offset", "line")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "offset": _check_maybe(_check_float),
+        "offset": _check_maybe(_check_scalar_float),
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("offset", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("offset", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("line", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
     )
 
@@ -1616,17 +1675,17 @@ class BandsData(SchemaStruct):
     _FIELD_NAMES = ("low_offset", "middle_offset", "high_offset")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "low_offset": _check_maybe(_check_float),
-        "middle_offset": _check_maybe(_check_float),
-        "high_offset": _check_maybe(_check_float),
+        "low_offset": _check_maybe(_check_scalar_float),
+        "middle_offset": _check_maybe(_check_scalar_float),
+        "high_offset": _check_maybe(_check_scalar_float),
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("low_offset", _write_maybe(_write_float), _read_maybe(_read_float)),
-        ("middle_offset", _write_maybe(_write_float), _read_maybe(_read_float)),
-        ("high_offset", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("low_offset", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("middle_offset", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("high_offset", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
     )
 
     low_offset: float | None
@@ -1859,20 +1918,20 @@ class LegendConfiguration(SchemaStruct):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "show": _check_bool,
-        "width": _check_maybe(_check_int),
-        "height": _check_maybe(_check_float),
-        "column": _check_maybe(_check_int),
-        "order": _check_maybe(_check_float),
+        "width": _check_maybe(_check_scalar_int),
+        "height": _check_maybe(_check_scalar_float),
+        "column": _check_maybe(_check_scalar_int),
+        "order": _check_maybe(_check_scalar_float),
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("show", _write_bool, _read_bool),
-        ("width", _write_maybe(_write_int), _read_maybe(_read_int)),
-        ("height", _write_maybe(_write_float), _read_maybe(_read_float)),
-        ("column", _write_maybe(_write_int), _read_maybe(_read_int)),
-        ("order", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("width", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
+        ("height", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("column", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
+        ("order", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
     )
 
     show: bool
@@ -1941,19 +2000,19 @@ class SizesConfiguration(SchemaStruct):
     _FIELD_NAMES = ("fixed", "scale", "smallest", "span", "legend", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "fixed": _check_maybe(_check_float),
-        "smallest": _check_float,
-        "span": _check_float,
+        "fixed": _check_maybe(_check_scalar_float),
+        "smallest": _check_scalar_float,
+        "span": _check_scalar_float,
         "title": _check_maybe(_check_str),
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("fixed", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("fixed", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("scale", _write_struct(ScaleConfiguration), _read_struct(ScaleConfiguration)),
-        ("smallest", _write_float, _read_float),
-        ("span", _write_float, _read_float),
+        ("smallest", _write_float, _read_scalar_float),
+        ("span", _write_float, _read_scalar_float),
         ("legend", _write_struct(LegendConfiguration), _read_struct(LegendConfiguration)),
         ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
     )
@@ -2184,15 +2243,15 @@ class AnnotationSize(SchemaStruct):
     _FIELD_NAMES = ("size", "gap")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "size": _check_int,
-        "gap": _check_int,
+        "size": _check_scalar_int,
+        "gap": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("size", _write_int, _read_int),
-        ("gap", _write_int, _read_int),
+        ("size", _write_int, _read_scalar_int),
+        ("gap", _write_int, _read_scalar_int),
     )
 
     size: int
@@ -2220,19 +2279,19 @@ class PixelRectangle(SchemaStruct):
     _FIELD_NAMES = ("left", "top", "width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "left": _check_int,
-        "top": _check_int,
-        "width": _check_int,
-        "height": _check_int,
+        "left": _check_scalar_int,
+        "top": _check_scalar_int,
+        "width": _check_scalar_int,
+        "height": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("left", _write_int, _read_int),
-        ("top", _write_int, _read_int),
-        ("width", _write_int, _read_int),
-        ("height", _write_int, _read_int),
+        ("left", _write_int, _read_scalar_int),
+        ("top", _write_int, _read_scalar_int),
+        ("width", _write_int, _read_scalar_int),
+        ("height", _write_int, _read_scalar_int),
     )
 
     left: int

@@ -9,6 +9,7 @@
         "names": null,
         "labels": [],
         "order": [],
+        "highlighted": null,
         "matrix": [],
         "selection": null,
         "tree": { "lefts": [], "rights": [], "heights": [], "sizes": [], "order": [0], "linkage": "single" }

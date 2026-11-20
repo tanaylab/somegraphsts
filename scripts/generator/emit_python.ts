@@ -137,6 +137,19 @@ const SCALAR_READERS: Readonly<Record<ScalarName, string>> = {
     number: "_read_float",
     string: "_read_str",
 };
+// The kind of a field which holds a single number, integer or index (or null).
+type SingleKind = "number" | "integer" | "index";
+// The check and the reader of a field which holds a single number, integer or index (see `single_kind`).
+const SINGLE_CHECKS: Readonly<Record<SingleKind, string>> = {
+    number: "_check_scalar_float",
+    integer: "_check_scalar_int",
+    index: "_check_scalar_index",
+};
+const SINGLE_READERS: Readonly<Record<SingleKind, string>> = {
+    number: "_read_scalar_float",
+    integer: "_read_scalar_int",
+    index: "_read_scalar_index",
+};
 // The elements of an array of each scalar type which may be sent as a buffer (an array of indices is `_INDICES`).
 const SCALAR_ELEMENTS: Readonly<Record<ScalarName, string>> = {
     boolean: "_BOOLEANS",
@@ -432,7 +445,7 @@ function struct_class(definition: StructDefinition, base: string, model: Model):
         `${INDENT}_FIELD_NAMES = ${names_text}`,
         "",
         `${INDENT}_CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {`,
-        ...plain.map((field) => `${INDENT}${INDENT}"${field.name}": ${check_expression(field.type)},`),
+        ...plain.map((field) => `${INDENT}${INDENT}"${field.name}": ${field_check_expression(field.type)},`),
         `${INDENT}}`,
         ...(definition.parent === null ? [] : ["", `${INDENT}_KIND = "${name}"`]),
         "",
@@ -441,7 +454,7 @@ function struct_class(definition: StructDefinition, base: string, model: Model):
         `${INDENT}_WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (`,
         ...fields.map((field) => {
             const write = write_expression(field.type);
-            return `${INDENT}${INDENT}("${field.name}", ${write}, ${read_expression(field.type)}),`;
+            return `${INDENT}${INDENT}("${field.name}", ${write}, ${field_read_expression(field.type)}),`;
         }),
         `${INDENT})`,
     ];
@@ -572,7 +585,38 @@ function input_type(type: FieldType, model: Model): string {
     }
 }
 
+// The kind of a field which holds a single number, integer or index (or null), or null if it holds anything else. A
+// single number must fit in a float32, and a single integer or index must be an integer of R.
+function single_kind(type: FieldType): SingleKind | null {
+    const value_type = type.kind === "nullable" ? type.inner : type;
+    if (value_type.kind === "index") {
+        return "index";
+    }
+    if (value_type.kind === "scalar" && (value_type.scalar === "number" || value_type.scalar === "integer")) {
+        return value_type.scalar;
+    }
+    return null;
+}
+
 // The Python expression of the check of a plain field (evaluated when its class is created).
+function field_check_expression(type: FieldType): string {
+    const kind = single_kind(type);
+    if (kind === null) {
+        return check_expression(type);
+    }
+    return type.kind === "nullable" ? `_check_maybe(${SINGLE_CHECKS[kind]})` : SINGLE_CHECKS[kind];
+}
+
+// The Python expression of the reader of a field from the wire.
+function field_read_expression(type: FieldType): string {
+    const kind = single_kind(type);
+    if (kind === null) {
+        return read_expression(type);
+    }
+    return type.kind === "nullable" ? `_read_maybe(${SINGLE_READERS[kind]})` : SINGLE_READERS[kind];
+}
+
+// The Python expression of the check of a field type (evaluated when its class is created).
 function check_expression(type: FieldType): string {
     switch (type.kind) {
         case "scalar":

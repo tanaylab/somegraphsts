@@ -205,8 +205,8 @@ $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 # Python types are compared with those of the reference packages.
 
 test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
-    build/.did.test-scripts build/.did.julia-package build/.did.julia-golden build/.did.test-python build/.did.test-r \
-    build/.did.reference
+    build/.did.test-scripts build/.did.julia-package build/.did.julia-golden build/.did.julia-golden-json-021 \
+    build/.did.test-python build/.did.test-r build/.did.reference
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -265,6 +265,19 @@ $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl: $(JULIA_GOLDEN) julia/Project.toml ju
 
 build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl $(SCRIPTS) | build
 	$(MAKE) -j1 -C $(GOLDEN_PACKAGE) lint floss jet aqua untested_lines
+	@touch $@
+
+# The tests of the golden module again, with the old JSON.jl (0.21), which its compat also allows. They run in their own
+# environment, a copy of the tests' one whose compat allows only the old JSON.jl. It runs after the golden package's
+# checks, which resolve the same package.
+JSON_021_ENV = build/julia_golden_json_021
+build/.did.julia-golden-json-021: build/.did.julia-golden | build
+	rm -rf $(JSON_021_ENV)
+	mkdir -p $(JSON_021_ENV)
+	sed 's/^JSON = "0.21, 1"$$/JSON = "0.21"/' $(JULIA_TESTS)/Project.toml > $(JSON_021_ENV)/Project.toml
+	julia --project=$(JSON_021_ENV) -e 'using Pkg; Pkg.develop(; path = "$(GOLDEN_PACKAGE)"); Pkg.instantiate()'
+	julia --project=$(JSON_021_ENV) -e 'using JSON; @assert pkgversion(JSON) < v"1"'
+	julia --project=$(JSON_021_ENV) $(JULIA_TESTS)/runtests.jl
 	@touch $@
 
 # The coverage of the golden module, whose data file is kept out of the sources.

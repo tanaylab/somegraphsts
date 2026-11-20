@@ -173,6 +173,8 @@ export interface PointsGraphData {
     readonly labels: readonly (string | null)[];
     /** The order of the points. */
     readonly order: readonly Index[] | VectorBuffer;
+    /** The index of the highlighted point, if any. */
+    readonly highlighted: Index | null;
     /** Some matrix. */
     readonly matrix: readonly (readonly number[])[];
     /** The selected {@link Box}, if any. */

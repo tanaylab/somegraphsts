@@ -100,8 +100,9 @@
     is.logical(value) && .is_scalar(value)
 }
 
+# Whether a value is a whole number (even one beyond R's integer range).
 .is_integer_scalar <- function(value) {
-    is.numeric(value) && .is_scalar(value) && .is_whole(value)
+    is.numeric(value) && .is_scalar(value) && .is_whole_number(value)
 }
 
 .is_number_scalar <- function(value) {
@@ -123,14 +124,31 @@
     if (!.is_integer_scalar(value)) {
         .type_fail(path, "an integer", value)
     }
+    if (!.is_in_integer_range(value)) {
+        .type_fail(path, "an integer within R's integer range", value)
+    }
     as.integer(value)
+}
+
+# Whether each of the values is in the range of R's integers (which excludes -2^31, R's `NA_integer_`).
+.is_in_integer_range <- function(values) {
+    abs(values) <= .Machine$integer.max
 }
 
 .check_float <- function(value, path) {
     if (!.is_number_scalar(value)) {
         .type_fail(path, "a number", value)
     }
+    if (!.is_in_float32_range(value)) {
+        .type_fail(path, "a number which fits in a float32", value)
+    }
     as.double(value)
+}
+
+# Whether each of the values isn't too large for a float32, which would round it to an infinity. Infinities and NaNs
+# aren't checked here.
+.is_in_float32_range <- function(values) {
+    !is.finite(values) | abs(values) < 2^128 - 2^103
 }
 
 .check_str <- function(value, path) {
@@ -143,6 +161,9 @@
 .check_index <- function(value, path) {
     if (!.is_integer_scalar(value) || value < 1) {
         .type_fail(path, "a (1-based) index", value)
+    }
+    if (!.is_in_integer_range(value)) {
+        .type_fail(path, "a (1-based) index within R's integer range", value)
     }
     as.integer(value)
 }
@@ -698,8 +719,11 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 .read_int <- function(json, reader, path) {
-    if (!is.numeric(json) || length(json) != 1 || !.is_whole(json)) {
+    if (!is.numeric(json) || length(json) != 1 || !.is_whole_number(json)) {
         .fail(path, "expected an integer")
+    }
+    if (!.is_in_integer_range(json)) {
+        .fail(path, "does not fit in an int32")
     }
     as.integer(json)
 }
@@ -709,6 +733,15 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         .fail(path, "expected a number")
     }
     as.double(json)
+}
+
+# The value of a number field (not an element of an array), which must fit in a float32.
+.read_float <- function(json, reader, path) {
+    number <- .read_number(json, reader, path)
+    if (!.is_in_float32_range(number)) {
+        .fail(path, "does not fit in a float32")
+    }
+    number
 }
 
 .read_str <- function(json, reader, path) {
@@ -722,6 +755,9 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     index <- .read_int(json, reader, path)
     if (index < 0) {
         .fail(path, "expected a (0-based) index")
+    }
+    if (index == .Machine$integer.max) {
+        .fail(path, "does not fit in an int32")
     }
     index + 1L
 }
@@ -1235,14 +1271,14 @@ ScaleConfiguration <- function(
 .struct_wire$ScaleConfiguration <- list(
     kind = NULL,
     fields = list(
-        minimum = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
-        maximum = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        minimum = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        maximum = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         include_hidden = list(write = .write_value, read = .read_bool),
         log_base = list(
             write = .write_maybe(.write_value),
             read = .read_maybe(.read_enum("LogBase", c("Log10Base", "Log2Base")))
         ),
-        log_regularization = list(write = .write_number, read = .read_number),
+        log_regularization = list(write = .write_number, read = .read_float),
         percent = list(write = .write_value, read = .read_bool),
         ticks_digits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int))
     )
@@ -1312,9 +1348,9 @@ AxisConfiguration <- function(
     kind = NULL,
     fields = list(
         scale = list(write = .write_struct, read = .read_struct("ScaleConfiguration")),
-        expand_fraction = list(write = .write_number, read = .read_number),
+        expand_fraction = list(write = .write_number, read = .read_float),
         show_ticks = list(write = .write_value, read = .read_bool),
-        ticks_angle = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        ticks_angle = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         show_grid = list(write = .write_value, read = .read_bool),
         grid_color = list(write = .write_value, read = .read_str),
         title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
@@ -1364,7 +1400,7 @@ LineConfiguration <- function(width = NULL, style = "SolidLine", is_filled = FAL
 .struct_wire$LineConfiguration <- list(
     kind = NULL,
     fields = list(
-        width = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        width = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         style = list(
             write = .write_maybe(.write_value),
             read = .read_maybe(.read_enum("LineStyle", c("SolidLine", "DashLine", "DotLine", "DashDotLine")))
@@ -1395,7 +1431,7 @@ BandConfiguration <- function(offset = NULL, line = LineConfiguration()) {
 .struct_wire$BandConfiguration <- list(
     kind = NULL,
     fields = list(
-        offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         line = list(write = .write_struct, read = .read_struct("LineConfiguration"))
     )
 )
@@ -1455,9 +1491,9 @@ BandsData <- function(low_offset = NULL, middle_offset = NULL, high_offset = NUL
 .struct_wire$BandsData <- list(
     kind = NULL,
     fields = list(
-        low_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
-        middle_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
-        high_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number))
+        low_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        middle_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        high_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float))
     )
 )
 
@@ -1610,9 +1646,9 @@ LegendConfiguration <- function(show = FALSE, width = NULL, height = NULL, colum
     fields = list(
         show = list(write = .write_value, read = .read_bool),
         width = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
-        height = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        height = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         column = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
-        order = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number))
+        order = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float))
     )
 )
 
@@ -1667,10 +1703,10 @@ SizesConfiguration <- function(
 .struct_wire$SizesConfiguration <- list(
     kind = NULL,
     fields = list(
-        fixed = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        fixed = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         scale = list(write = .write_struct, read = .read_struct("ScaleConfiguration")),
-        smallest = list(write = .write_number, read = .read_number),
-        span = list(write = .write_number, read = .read_number),
+        smallest = list(write = .write_number, read = .read_float),
+        span = list(write = .write_number, read = .read_float),
         legend = list(write = .write_struct, read = .read_struct("LegendConfiguration")),
         title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
     )

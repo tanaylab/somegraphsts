@@ -46,6 +46,20 @@ describe("python_module emits", () => {
     it("the version of the schema", () => {
         assert.match(python, /^SCHEMA_VERSION = "1\.0"$/m);
     });
+
+    it("the range checks of the fields which hold a single number or index", () => {
+        const single = python_of({
+            Index: INDEX,
+            Box: struct({
+                ratio: field({ oneOf: [NUMBER, { type: "null" }] }, null),
+                at: field(ref("Index"), 0),
+            }),
+        });
+        assert.match(single, /"ratio": _check_maybe\(_check_scalar_float\),/);
+        assert.match(single, /\("ratio", _write_maybe\(_write_float\), _read_maybe\(_read_scalar_float\)\),/);
+        assert.match(single, /"at": _check_scalar_index,/);
+        assert.match(single, /\("at", _write_index, _read_scalar_index\),/);
+    });
 });
 
 describe("python_module rejects", () => {

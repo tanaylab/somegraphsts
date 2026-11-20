@@ -44,11 +44,14 @@ export Stacking
 export ValuesOrientation
 export VerticalValues
 export from_wire
+export precompile_wire
 export to_wire
 
 import Clustering.Hclust  # NOLINT
+import JSON
 import NamedArrays.NamedVector  # NOLINT
 import OrderedCollections.OrderedDict  # NOLINT
+import PrecompileTools
 
 # Either a value of the type `T`, or `nothing`.
 const Maybe = Union{T, Nothing} where {T}
@@ -117,8 +120,8 @@ If stacking elements, how to do so:
 
 """
     @kwdef mutable struct PixelSize
-        width::Integer
-        height::Integer
+        width::Int
+        height::Int
     end
 
 A width and a height, in whole pixels, which are 1/96 of an inch.
@@ -127,14 +130,28 @@ A width and a height, in whole pixels, which are 1/96 of an inch.
   - `height`: The height.
 """
 @kwdef mutable struct PixelSize
-    width::Integer
-    height::Integer
+    width::Int
+    height::Int
+
+    function PixelSize(width, height)
+        return new(checked_integer(width, "PixelSize.width"), checked_integer(height, "PixelSize.height"))
+    end
+end
+
+function Base.setproperty!(value::PixelSize, name::Symbol, field_value)
+    if name === :width
+        return setfield!(value, :width, checked_integer(field_value, "PixelSize.width"))
+    end
+    if name === :height
+        return setfield!(value, :height, checked_integer(field_value, "PixelSize.height"))
+    end
+    return setfield!(value, name, convert(fieldtype(PixelSize, name), field_value))
 end
 
 """
     @kwdef mutable struct MaybePixelSize
-        width::Maybe{Integer} = nothing
-        height::Maybe{Integer} = nothing
+        width::Maybe{Int} = nothing
+        height::Maybe{Int} = nothing
     end
 
 A width and a height in whole pixels, which are 1/96 of an inch. Either or both may be given. A dimension which is
@@ -144,16 +161,41 @@ A width and a height in whole pixels, which are 1/96 of an inch. Either or both 
   - `height`: The height, if given.
 """
 @kwdef mutable struct MaybePixelSize
-    width::Maybe{Integer} = nothing
-    height::Maybe{Integer} = nothing
+    width::Maybe{Int} = nothing
+    height::Maybe{Int} = nothing
+
+    function MaybePixelSize(width, height)
+        return new(
+            (width === nothing ? nothing : checked_integer(width, "MaybePixelSize.width")),
+            (height === nothing ? nothing : checked_integer(height, "MaybePixelSize.height")),
+        )
+    end
+end
+
+function Base.setproperty!(value::MaybePixelSize, name::Symbol, field_value)
+    if name === :width
+        return setfield!(
+            value,
+            :width,
+            (field_value === nothing ? nothing : checked_integer(field_value, "MaybePixelSize.width")),
+        )
+    end
+    if name === :height
+        return setfield!(
+            value,
+            :height,
+            (field_value === nothing ? nothing : checked_integer(field_value, "MaybePixelSize.height")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(MaybePixelSize, name), field_value))
 end
 
 """
     @kwdef mutable struct MarginsConfiguration
-        left::Integer = 10
-        bottom::Integer = 10
-        right::Integer = 10
-        top::Integer = 10
+        left::Int = 10
+        bottom::Int = 10
+        right::Int = 10
+        top::Int = 10
     end
 
 Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what lies
@@ -167,10 +209,35 @@ labels Plotly may draw. If an estimate falls short and something is clipped, inc
   - `top`: The top margin.
 """
 @kwdef mutable struct MarginsConfiguration
-    left::Integer = 10
-    bottom::Integer = 10
-    right::Integer = 10
-    top::Integer = 10
+    left::Int = 10
+    bottom::Int = 10
+    right::Int = 10
+    top::Int = 10
+
+    function MarginsConfiguration(left, bottom, right, top)
+        return new(
+            checked_integer(left, "MarginsConfiguration.left"),
+            checked_integer(bottom, "MarginsConfiguration.bottom"),
+            checked_integer(right, "MarginsConfiguration.right"),
+            checked_integer(top, "MarginsConfiguration.top"),
+        )
+    end
+end
+
+function Base.setproperty!(value::MarginsConfiguration, name::Symbol, field_value)
+    if name === :left
+        return setfield!(value, :left, checked_integer(field_value, "MarginsConfiguration.left"))
+    end
+    if name === :bottom
+        return setfield!(value, :bottom, checked_integer(field_value, "MarginsConfiguration.bottom"))
+    end
+    if name === :right
+        return setfield!(value, :right, checked_integer(field_value, "MarginsConfiguration.right"))
+    end
+    if name === :top
+        return setfield!(value, :top, checked_integer(field_value, "MarginsConfiguration.top"))
+    end
+    return setfield!(value, name, convert(fieldtype(MarginsConfiguration, name), field_value))
 end
 
 """
@@ -179,9 +246,9 @@ end
         size::MaybePixelSize = MaybePixelSize()
         data_size::MaybePixelSize = MaybePixelSize()
         minimal_net_data_size::PixelSize = PixelSize(; width = 100, height = 100)
-        background_color::AbstractString = "white"
-        paper_color::AbstractString = "white"
-        legends_gap::Integer = 10
+        background_color::String = "white"
+        paper_color::String = "white"
+        legends_gap::Int = 10
     end
 
 Generic configuration that applies to the whole figure. Each complete `AbstractGraphConfiguration` contains a `figure`
@@ -224,20 +291,47 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     size::MaybePixelSize = MaybePixelSize()
     data_size::MaybePixelSize = MaybePixelSize()
     minimal_net_data_size::PixelSize = PixelSize(; width = 100, height = 100)
-    background_color::AbstractString = "white"
-    paper_color::AbstractString = "white"
-    legends_gap::Integer = 10
+    background_color::String = "white"
+    paper_color::String = "white"
+    legends_gap::Int = 10
+
+    function FigureConfiguration(
+        margins,
+        size,
+        data_size,
+        minimal_net_data_size,
+        background_color,
+        paper_color,
+        legends_gap,
+    )
+        return new(
+            margins,
+            size,
+            data_size,
+            minimal_net_data_size,
+            background_color,
+            paper_color,
+            checked_integer(legends_gap, "FigureConfiguration.legends_gap"),
+        )
+    end
+end
+
+function Base.setproperty!(value::FigureConfiguration, name::Symbol, field_value)
+    if name === :legends_gap
+        return setfield!(value, :legends_gap, checked_integer(field_value, "FigureConfiguration.legends_gap"))
+    end
+    return setfield!(value, name, convert(fieldtype(FigureConfiguration, name), field_value))
 end
 
 """
     @kwdef mutable struct ScaleConfiguration
-        minimum::Maybe{Real} = nothing
-        maximum::Maybe{Real} = nothing
+        minimum::Maybe{Float32} = nothing
+        maximum::Maybe{Float32} = nothing
         include_hidden::Bool = true
         log_base::Maybe{LogBase} = nothing
-        log_regularization::Real = 0
+        log_regularization::Float32 = 0
         percent::Bool = false
-        ticks_digits::Maybe{Integer} = nothing
+        ticks_digits::Maybe{Int} = nothing
     end
 
 How to map data values to the range they are shown in. This is the numeric half of an [`AxisConfiguration`](@ref), and
@@ -271,24 +365,68 @@ to control log scale and/or percent scaling without changing anything else.
     on a log2 scale, of the exponents).
 """
 @kwdef mutable struct ScaleConfiguration
-    minimum::Maybe{Real} = nothing
-    maximum::Maybe{Real} = nothing
+    minimum::Maybe{Float32} = nothing
+    maximum::Maybe{Float32} = nothing
     include_hidden::Bool = true
     log_base::Maybe{LogBase} = nothing
-    log_regularization::Real = 0
+    log_regularization::Float32 = 0
     percent::Bool = false
-    ticks_digits::Maybe{Integer} = nothing
+    ticks_digits::Maybe{Int} = nothing
+
+    function ScaleConfiguration(minimum, maximum, include_hidden, log_base, log_regularization, percent, ticks_digits)
+        return new(
+            (minimum === nothing ? nothing : checked_number(minimum, "ScaleConfiguration.minimum")),
+            (maximum === nothing ? nothing : checked_number(maximum, "ScaleConfiguration.maximum")),
+            include_hidden,
+            log_base,
+            checked_number(log_regularization, "ScaleConfiguration.log_regularization"),
+            percent,
+            (ticks_digits === nothing ? nothing : checked_integer(ticks_digits, "ScaleConfiguration.ticks_digits")),
+        )
+    end
+end
+
+function Base.setproperty!(value::ScaleConfiguration, name::Symbol, field_value)
+    if name === :minimum
+        return setfield!(
+            value,
+            :minimum,
+            (field_value === nothing ? nothing : checked_number(field_value, "ScaleConfiguration.minimum")),
+        )
+    end
+    if name === :maximum
+        return setfield!(
+            value,
+            :maximum,
+            (field_value === nothing ? nothing : checked_number(field_value, "ScaleConfiguration.maximum")),
+        )
+    end
+    if name === :log_regularization
+        return setfield!(
+            value,
+            :log_regularization,
+            checked_number(field_value, "ScaleConfiguration.log_regularization"),
+        )
+    end
+    if name === :ticks_digits
+        return setfield!(
+            value,
+            :ticks_digits,
+            (field_value === nothing ? nothing : checked_integer(field_value, "ScaleConfiguration.ticks_digits")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(ScaleConfiguration, name), field_value))
 end
 
 """
     @kwdef mutable struct AxisConfiguration
         scale::ScaleConfiguration = ScaleConfiguration()
-        expand_fraction::Real = 0
+        expand_fraction::Float32 = 0
         show_ticks::Bool = true
-        ticks_angle::Maybe{Real} = nothing
+        ticks_angle::Maybe{Float32} = nothing
         show_grid::Bool = true
-        grid_color::AbstractString = "lightgrey"
-        title::Maybe{AbstractString} = nothing
+        grid_color::String = "lightgrey"
+        title::Maybe{String} = nothing
     end
 
 Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown in
@@ -318,20 +456,46 @@ set, so you can override this in the data.
 """
 @kwdef mutable struct AxisConfiguration
     scale::ScaleConfiguration = ScaleConfiguration()
-    expand_fraction::Real = 0
+    expand_fraction::Float32 = 0
     show_ticks::Bool = true
-    ticks_angle::Maybe{Real} = nothing
+    ticks_angle::Maybe{Float32} = nothing
     show_grid::Bool = true
-    grid_color::AbstractString = "lightgrey"
-    title::Maybe{AbstractString} = nothing
+    grid_color::String = "lightgrey"
+    title::Maybe{String} = nothing
+
+    function AxisConfiguration(scale, expand_fraction, show_ticks, ticks_angle, show_grid, grid_color, title)
+        return new(
+            scale,
+            checked_number(expand_fraction, "AxisConfiguration.expand_fraction"),
+            show_ticks,
+            (ticks_angle === nothing ? nothing : checked_number(ticks_angle, "AxisConfiguration.ticks_angle")),
+            show_grid,
+            grid_color,
+            title,
+        )
+    end
+end
+
+function Base.setproperty!(value::AxisConfiguration, name::Symbol, field_value)
+    if name === :expand_fraction
+        return setfield!(value, :expand_fraction, checked_number(field_value, "AxisConfiguration.expand_fraction"))
+    end
+    if name === :ticks_angle
+        return setfield!(
+            value,
+            :ticks_angle,
+            (field_value === nothing ? nothing : checked_number(field_value, "AxisConfiguration.ticks_angle")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(AxisConfiguration, name), field_value))
 end
 
 """
     @kwdef mutable struct LineConfiguration
-        width::Maybe{Real} = nothing
+        width::Maybe{Float32} = nothing
         style::Maybe{LineStyle} = SolidLine
         is_filled::Bool = false
-        color::Maybe{AbstractString} = nothing
+        color::Maybe{String} = nothing
     end
 
 Configure a line in a graph.
@@ -348,15 +512,35 @@ By default, the `color` is chosen automatically.
   - `color`: The color of the line.
 """
 @kwdef mutable struct LineConfiguration
-    width::Maybe{Real} = nothing
+    width::Maybe{Float32} = nothing
     style::Maybe{LineStyle} = SolidLine
     is_filled::Bool = false
-    color::Maybe{AbstractString} = nothing
+    color::Maybe{String} = nothing
+
+    function LineConfiguration(width, style, is_filled, color)
+        return new(
+            (width === nothing ? nothing : checked_number(width, "LineConfiguration.width")),
+            style,
+            is_filled,
+            color,
+        )
+    end
+end
+
+function Base.setproperty!(value::LineConfiguration, name::Symbol, field_value)
+    if name === :width
+        return setfield!(
+            value,
+            :width,
+            (field_value === nothing ? nothing : checked_number(field_value, "LineConfiguration.width")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(LineConfiguration, name), field_value))
 end
 
 """
     @kwdef mutable struct BandConfiguration
-        offset::Maybe{Real} = nothing
+        offset::Maybe{Float32} = nothing
         line::LineConfiguration = LineConfiguration()
     end
 
@@ -372,8 +556,23 @@ this offset is not specified.
   - `line`: How to draw the boundary line of the band.
 """
 @kwdef mutable struct BandConfiguration
-    offset::Maybe{Real} = nothing
+    offset::Maybe{Float32} = nothing
     line::LineConfiguration = LineConfiguration()
+
+    function BandConfiguration(offset, line)
+        return new((offset === nothing ? nothing : checked_number(offset, "BandConfiguration.offset")), line)
+    end
+end
+
+function Base.setproperty!(value::BandConfiguration, name::Symbol, field_value)
+    if name === :offset
+        return setfield!(
+            value,
+            :offset,
+            (field_value === nothing ? nothing : checked_number(field_value, "BandConfiguration.offset")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(BandConfiguration, name), field_value))
 end
 
 """
@@ -399,9 +598,9 @@ end
 
 """
     @kwdef mutable struct BandsData
-        low_offset::Maybe{Real} = nothing
-        middle_offset::Maybe{Real} = nothing
-        high_offset::Maybe{Real} = nothing
+        low_offset::Maybe{Float32} = nothing
+        middle_offset::Maybe{Float32} = nothing
+        high_offset::Maybe{Float32} = nothing
     end
 
 Specify data for bands.
@@ -411,9 +610,42 @@ Specify data for bands.
   - `high_offset`: The offset of the band separating the high region.
 """
 @kwdef mutable struct BandsData
-    low_offset::Maybe{Real} = nothing
-    middle_offset::Maybe{Real} = nothing
-    high_offset::Maybe{Real} = nothing
+    low_offset::Maybe{Float32} = nothing
+    middle_offset::Maybe{Float32} = nothing
+    high_offset::Maybe{Float32} = nothing
+
+    function BandsData(low_offset, middle_offset, high_offset)
+        return new(
+            (low_offset === nothing ? nothing : checked_number(low_offset, "BandsData.low_offset")),
+            (middle_offset === nothing ? nothing : checked_number(middle_offset, "BandsData.middle_offset")),
+            (high_offset === nothing ? nothing : checked_number(high_offset, "BandsData.high_offset")),
+        )
+    end
+end
+
+function Base.setproperty!(value::BandsData, name::Symbol, field_value)
+    if name === :low_offset
+        return setfield!(
+            value,
+            :low_offset,
+            (field_value === nothing ? nothing : checked_number(field_value, "BandsData.low_offset")),
+        )
+    end
+    if name === :middle_offset
+        return setfield!(
+            value,
+            :middle_offset,
+            (field_value === nothing ? nothing : checked_number(field_value, "BandsData.middle_offset")),
+        )
+    end
+    if name === :high_offset
+        return setfield!(
+            value,
+            :high_offset,
+            (field_value === nothing ? nothing : checked_number(field_value, "BandsData.high_offset")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(BandsData, name), field_value))
 end
 
 """
@@ -429,7 +661,7 @@ the colors at all.
 
 """
     @kwdef mutable struct NamedPalette <: Palette
-        name::AbstractString
+        name::String
     end
 
 A named color scale. The builtin color scales are from [Plotly](https://plotly.com/python/builtin-colorscales/), both
@@ -463,7 +695,7 @@ The suffixes use `1e-6` as a color difference "too small to matter". Don't use f
   - `name`: The name of the color scale, with its suffixes (if any).
 """
 @kwdef mutable struct NamedPalette <: Palette
-    name::AbstractString
+    name::String
 end
 
 """
@@ -503,10 +735,10 @@ end
 """
     @kwdef mutable struct LegendConfiguration
         show::Bool = false
-        width::Maybe{Integer} = nothing
-        height::Maybe{Real} = nothing
-        column::Maybe{Integer} = nothing
-        order::Maybe{Real} = nothing
+        width::Maybe{Int} = nothing
+        height::Maybe{Float32} = nothing
+        column::Maybe{Int} = nothing
+        order::Maybe{Float32} = nothing
     end
 
 Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other fields
@@ -529,20 +761,62 @@ scales.
 """
 @kwdef mutable struct LegendConfiguration
     show::Bool = false
-    width::Maybe{Integer} = nothing
-    height::Maybe{Real} = nothing
-    column::Maybe{Integer} = nothing
-    order::Maybe{Real} = nothing
+    width::Maybe{Int} = nothing
+    height::Maybe{Float32} = nothing
+    column::Maybe{Int} = nothing
+    order::Maybe{Float32} = nothing
+
+    function LegendConfiguration(show, width, height, column, order)
+        return new(
+            show,
+            (width === nothing ? nothing : checked_integer(width, "LegendConfiguration.width")),
+            (height === nothing ? nothing : checked_number(height, "LegendConfiguration.height")),
+            (column === nothing ? nothing : checked_integer(column, "LegendConfiguration.column")),
+            (order === nothing ? nothing : checked_number(order, "LegendConfiguration.order")),
+        )
+    end
+end
+
+function Base.setproperty!(value::LegendConfiguration, name::Symbol, field_value)
+    if name === :width
+        return setfield!(
+            value,
+            :width,
+            (field_value === nothing ? nothing : checked_integer(field_value, "LegendConfiguration.width")),
+        )
+    end
+    if name === :height
+        return setfield!(
+            value,
+            :height,
+            (field_value === nothing ? nothing : checked_number(field_value, "LegendConfiguration.height")),
+        )
+    end
+    if name === :column
+        return setfield!(
+            value,
+            :column,
+            (field_value === nothing ? nothing : checked_integer(field_value, "LegendConfiguration.column")),
+        )
+    end
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            (field_value === nothing ? nothing : checked_number(field_value, "LegendConfiguration.order")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(LegendConfiguration, name), field_value))
 end
 
 """
     @kwdef mutable struct SizesConfiguration
-        fixed::Maybe{Real} = nothing
+        fixed::Maybe{Float32} = nothing
         scale::ScaleConfiguration = ScaleConfiguration()
-        smallest::Real = 6
-        span::Real = 12
+        smallest::Float32 = 6
+        span::Float32 = 12
         legend::LegendConfiguration = LegendConfiguration()
-        title::Maybe{AbstractString} = nothing
+        title::Maybe{String} = nothing
     end
 
 Configure how to map sizes data to a size in pixels (1/96th of an inch). If `fixed` is specified, it is the size to be
@@ -569,21 +843,49 @@ the data set, so you can override this in the data.
   - `title`: The title to use when showing the legend.
 """
 @kwdef mutable struct SizesConfiguration
-    fixed::Maybe{Real} = nothing
+    fixed::Maybe{Float32} = nothing
     scale::ScaleConfiguration = ScaleConfiguration()
-    smallest::Real = 6
-    span::Real = 12
+    smallest::Float32 = 6
+    span::Float32 = 12
     legend::LegendConfiguration = LegendConfiguration()
-    title::Maybe{AbstractString} = nothing
+    title::Maybe{String} = nothing
+
+    function SizesConfiguration(fixed, scale, smallest, span, legend, title)
+        return new(
+            (fixed === nothing ? nothing : checked_number(fixed, "SizesConfiguration.fixed")),
+            scale,
+            checked_number(smallest, "SizesConfiguration.smallest"),
+            checked_number(span, "SizesConfiguration.span"),
+            legend,
+            title,
+        )
+    end
+end
+
+function Base.setproperty!(value::SizesConfiguration, name::Symbol, field_value)
+    if name === :fixed
+        return setfield!(
+            value,
+            :fixed,
+            (field_value === nothing ? nothing : checked_number(field_value, "SizesConfiguration.fixed")),
+        )
+    end
+    if name === :smallest
+        return setfield!(value, :smallest, checked_number(field_value, "SizesConfiguration.smallest"))
+    end
+    if name === :span
+        return setfield!(value, :span, checked_number(field_value, "SizesConfiguration.span"))
+    end
+    return setfield!(value, name, convert(fieldtype(SizesConfiguration, name), field_value))
 end
 
 """
     @kwdef mutable struct ColorsConfiguration
         palette::Maybe{Palette} = nothing
-        fixed::Maybe{AbstractString} = nothing
+        fixed::Maybe{String} = nothing
         scale::ScaleConfiguration = ScaleConfiguration()
         legend::LegendConfiguration = LegendConfiguration()
-        title::Maybe{AbstractString} = nothing
+        title::Maybe{String} = nothing
     end
 
 Configure how to color some data. Supported combinations of configuration and data are:
@@ -641,16 +943,16 @@ title depends on the data set, so you can override this in the data.
 """
 @kwdef mutable struct ColorsConfiguration
     palette::Maybe{Palette} = nothing
-    fixed::Maybe{AbstractString} = nothing
+    fixed::Maybe{String} = nothing
     scale::ScaleConfiguration = ScaleConfiguration()
     legend::LegendConfiguration = LegendConfiguration()
-    title::Maybe{AbstractString} = nothing
+    title::Maybe{String} = nothing
 end
 
 """
     @kwdef mutable struct AnnotationSize
-        size::Integer = 16
-        gap::Integer = 2
+        size::Int = 16
+        gap::Int = 2
     end
 
 Specify the sizes of annotations shown to the side of an axis, with a gap between each other and the graph itself, in
@@ -661,16 +963,30 @@ the gap is a hairline, so the annotations read as one block.
   - `gap`: The gap between annotations, in pixels.
 """
 @kwdef mutable struct AnnotationSize
-    size::Integer = 16
-    gap::Integer = 2
+    size::Int = 16
+    gap::Int = 2
+
+    function AnnotationSize(size, gap)
+        return new(checked_integer(size, "AnnotationSize.size"), checked_integer(gap, "AnnotationSize.gap"))
+    end
+end
+
+function Base.setproperty!(value::AnnotationSize, name::Symbol, field_value)
+    if name === :size
+        return setfield!(value, :size, checked_integer(field_value, "AnnotationSize.size"))
+    end
+    if name === :gap
+        return setfield!(value, :gap, checked_integer(field_value, "AnnotationSize.gap"))
+    end
+    return setfield!(value, name, convert(fieldtype(AnnotationSize, name), field_value))
 end
 
 """
     @kwdef mutable struct PixelRectangle
-        left::Integer
-        top::Integer
-        width::Integer
-        height::Integer
+        left::Int
+        top::Int
+        width::Int
+        height::Int
     end
 
 A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.
@@ -681,10 +997,35 @@ A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from
   - `height`: The height.
 """
 @kwdef mutable struct PixelRectangle
-    left::Integer
-    top::Integer
-    width::Integer
-    height::Integer
+    left::Int
+    top::Int
+    width::Int
+    height::Int
+
+    function PixelRectangle(left, top, width, height)
+        return new(
+            checked_integer(left, "PixelRectangle.left"),
+            checked_integer(top, "PixelRectangle.top"),
+            checked_integer(width, "PixelRectangle.width"),
+            checked_integer(height, "PixelRectangle.height"),
+        )
+    end
+end
+
+function Base.setproperty!(value::PixelRectangle, name::Symbol, field_value)
+    if name === :left
+        return setfield!(value, :left, checked_integer(field_value, "PixelRectangle.left"))
+    end
+    if name === :top
+        return setfield!(value, :top, checked_integer(field_value, "PixelRectangle.top"))
+    end
+    if name === :width
+        return setfield!(value, :width, checked_integer(field_value, "PixelRectangle.width"))
+    end
+    if name === :height
+        return setfield!(value, :height, checked_integer(field_value, "PixelRectangle.height"))
+    end
+    return setfield!(value, name, convert(fieldtype(PixelRectangle, name), field_value))
 end
 
 """
@@ -900,70 +1241,87 @@ function Base.convert(::Type{HeatmapGraphPlacement}, value::Tuple{Any, Any})::He
 end
 
 """
-    to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
+    to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
 
-Convert a value of a type of the schema to its wire form: JSON-able data (to give to `JSON.json`), and the binary
-buffers it refers to. The data is the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and
-trees become the SciPy linkage layout.
+Convert a value of a type of the schema to its wire form: JSON text, and the binary buffers it refers to. The text is
+the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and trees become the SciPy linkage
+layout.
 
 Every non-empty vector of numbers, integers, indices, booleans or strings is written as a buffer, and an empty one
-inline (as an empty JSON array). A vector whose element type is
-one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it.
-Any other vector is converted to the default dtype of its field: `Float32` for numbers, `Int32` for integers and
-indices.
+inline (as an empty JSON array). A vector whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8`
+to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it. Any other vector is converted to the default dtype of its
+field: `Float32` for numbers, `Int32` for integers and indices.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
 a non-finite number, or a value which doesn't fit in the default dtype.
 """
-function to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
+function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
     buffers = Vector{UInt8}[]
-    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, name))
-    return (message, buffers)
+    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, String(name)))
+    return (Core.invokelatest(JSON.json, message)::String, buffers)
 end
 
 """
     from_wire(
         type::Type,
-        json,
+        text::AbstractString,
         buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
         name::AbstractString = "value",
     )
 
-Build a value of a `type` of the schema from its wire form: parsed JSON (e.g. by `JSON.parse`) of the message
+Build a value of a `type` of the schema from its wire form: the JSON text of the message
 `{"version": SCHEMA_VERSION, "value": ...}`, and the binary buffers it refers to. Indices become 1-based, and trees
 become `Hclust`.
 
 A vector sent as a buffer keeps the buffer's dtype. A vector sent inline (as a JSON array) gets the default dtype of its
-field: `Float32` for numbers, `Int32` for integers and indices.
+field: `Float32` for numbers, `Int32` for integers and indices. A number field is a `Float32`.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
 message is of another version of the schema, and if a buffer isn't referenced.
 """
 function from_wire(
-    type::Type,
-    json,
+    type::Type{T},
+    text::AbstractString,
     buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
     name::AbstractString = "value",
-)
-    if !(json isa AbstractDict) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
-        wire_error(name, "expected {version, value}")
+)::T where {T}
+    path = String(name)
+    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})  # NOLINT
+    if !(json isa Dict{String, Any}) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
+        wire_error(path, "expected {version, value}")
     end
-    if json["version"] != SCHEMA_VERSION
-        wire_error(name, "has the schema version $(repr(json["version"])), not $(repr(SCHEMA_VERSION))")
+    version = json["version"]
+    if !(version isa String && version == SCHEMA_VERSION)
+        wire_error(path, "has the schema version $(json_text(version)), not $(repr(SCHEMA_VERSION))")
     end
     reader = WireReader(buffers, fill(false, length(buffers)))
-    value = read_struct(type, json["value"], reader, name)
+    value = read_struct(type, json["value"], reader, path)
     for (index, is_referenced) in enumerate(reader.is_referenced)
         if !is_referenced
-            wire_error(name, "the buffer $(index - 1) isn't referenced")
+            wire_error(path, "the buffer $(index - 1) isn't referenced")
         end
     end
     return value
 end
 
+"""
+    precompile_wire(values...)::Nothing
+
+Convert each of the `values` to the wire and back (by [`to_wire`](@ref) and [`from_wire`](@ref)), to compile the code
+of their types. A package which uses this module calls it in its precompile workload, with values holding the types it
+actually uses (e.g. a `PyArray` in a vector field).
+"""
+function precompile_wire(values...)::Nothing
+    for value in values
+        text, buffers = to_wire(value)
+        from_wire(typeof(value), text, buffers)
+    end
+    return nothing
+end
+
 # The binary buffers of a value being read from the wire, and which of them it referenced.
-struct WireReader
-    buffers::AbstractVector{<:AbstractVector{UInt8}}
+struct WireReader{B <: AbstractVector{<:AbstractVector{UInt8}}}
+    buffers::B
     is_referenced::Vector{Bool}
 end
 
@@ -981,12 +1339,35 @@ function element_path(path::AbstractString, index::Integer)::String
     end
 end
 
+# A parsed JSON value as JSON text, for an error message.
+function json_text(@nospecialize(json))::String
+    if json isa String
+        return repr(json)
+    elseif json isa Int64 || json isa Float64 || json isa Bool || json isa BigInt
+        return string(json)
+    elseif json === nothing
+        return "null"
+    elseif json isa Vector{Any}
+        return "an array"
+    else
+        return "an object"
+    end
+end
+
 function write_boolean(value::Bool, ::AbstractString)::Bool
     return value
 end
 
 function write_integer(value::Integer, ::AbstractString)::Int
     return Int(value)
+end
+
+# A number of a field, which JSON writes as the shortest decimal which reads back as the same `Float32`.
+function write_number(value::Float32, path::AbstractString)::Float32
+    if !isfinite(value)
+        wire_error(path, "is not finite: $(value)")
+    end
+    return value
 end
 
 function write_number(value::Real, path::AbstractString)::Float64
@@ -1008,6 +1389,11 @@ function write_index(value::Integer, path::AbstractString)::Int
     return Int(value) - 1
 end
 
+# The elements of a vector which may not be a buffer, each written by `write_element(element, element_path)`.
+function write_vector(::Type{T}, write_element::F, values::AbstractVector, path::AbstractString)::Vector{T} where {T, F}
+    return T[write_element(value, element_path(path, index)) for (index, value) in enumerate(values)]
+end
+
 # The element types of the buffers of each dtype (except for strings).
 const DTYPE_TYPES = Dict{String, DataType}(
     "float32" => Float32,
@@ -1023,15 +1409,15 @@ const DTYPE_TYPES = Dict{String, DataType}(
     "bool" => Bool,
 )
 
-const INTEGER_DTYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+const INTEGER_DTYPES = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
 
 # The dtypes of the buffers of the elements of each kind, and the name of these elements in errors.
-const ELEMENT_DTYPES = Dict{Symbol, Tuple{Vararg{String}}}(
-    :number => ("float32", "float64", INTEGER_DTYPES...),
+const ELEMENT_DTYPES = Dict{Symbol, Vector{String}}(
+    :number => ["float32", "float64", INTEGER_DTYPES...],
     :integer => INTEGER_DTYPES,
     :index => INTEGER_DTYPES,
-    :boolean => ("bool",),
-    :string => ("string",),
+    :boolean => ["bool"],
+    :string => ["string"],
 )
 
 const ELEMENT_NAMES = Dict{Symbol, String}(
@@ -1042,7 +1428,8 @@ const ELEMENT_NAMES = Dict{Symbol, String}(
     :string => "strings",
 )
 
-# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline.
+# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline. A vector
+# whose element type isn't a dtype of its `element` kind is converted to the default dtype.
 function write_buffer(
     values::AbstractVector,
     buffers::Vector{Vector{UInt8}},
@@ -1052,32 +1439,45 @@ function write_buffer(
     if isempty(values)
         return Any[]
     elseif element == :string
-        dtype = "string"
-        bytes = string_bytes(values, path)
-    else
-        typed = element == :index ? wire_indices(values, path) : typed_values(values, path, element)
-        dtype = buffer_dtype_of(eltype(typed))::String
-        bytes = Vector{UInt8}(undef, sizeof(eltype(typed)) * length(typed))
-        reinterpret(eltype(typed), bytes) .= htol.(typed)
-    end
-    push!(buffers, bytes)
-    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => length(values))
-end
-
-# The values, if their element type is a dtype of the `element` kind, or else converted to its default dtype.
-function typed_values(values::AbstractVector, path::AbstractString, element::Symbol)::AbstractVector
-    if buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
-        return values
+        return pushed_buffer!(buffers, "string", string_bytes(values, path), length(values))
+    elseif element == :index
+        return write_typed(wire_indices(values, path), buffers)
+    elseif buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
+        return write_typed(values, buffers)
     elseif element == :number
-        return Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+        return write_typed(
+            Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            buffers,
+        )
     else
         @assert element == :integer  # A vector of booleans always has the `bool` dtype.
-        return Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+        return write_typed(
+            Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            buffers,
+        )
     end
+end
+
+# Write a vector, whose element type is a buffer dtype, as a buffer of little-endian values.
+function write_typed(values::AbstractVector{T}, buffers::Vector{Vector{UInt8}})::Dict{String, Any} where {T}
+    bytes = Vector{UInt8}(undef, sizeof(T) * length(values))
+    reinterpret(T, bytes) .= htol.(values)
+    return pushed_buffer!(buffers, buffer_dtype_of(T)::String, bytes, length(values))
+end
+
+# Add the `bytes` of a buffer to the `buffers`, returning its reference.
+function pushed_buffer!(
+    buffers::Vector{Vector{UInt8}},
+    dtype::String,
+    bytes::Vector{UInt8},
+    n_values::Int,
+)::Dict{String, Any}
+    push!(buffers, bytes)
+    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => n_values)
 end
 
 # The 0-based indices of 1-based ones, in their own element type, if it is a dtype of integers, or else as `Int32`.
-function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)::AbstractVector{<:Integer}
+function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)
     for (index, value) in enumerate(values)
         if value < 1
             wire_error(element_path(path, index), "is not a (1-based) index: $(value)")
@@ -1117,6 +1517,24 @@ function fitted_int32(value::Integer, path::AbstractString)::Int32
     return Int32(value)
 end
 
+# The largest magnitude of an integer field. Every language holds it, including R, whose integers are 32 bits but don't
+# hold `typemin(Int32)`.
+const MAX_FIELD_INTEGER = 2^31 - 1
+
+# The value of an integer field, which fails unless its magnitude is at most `MAX_FIELD_INTEGER`.
+function checked_integer(value, path::AbstractString)::Int
+    integer = convert(Int, value)::Int
+    if !(-MAX_FIELD_INTEGER <= integer <= MAX_FIELD_INTEGER)
+        wire_error(path, "does not fit in an int32")
+    end
+    return integer
+end
+
+# The value of a number field, which may round it, but fails if it overflows a `Float32`.
+function checked_number(value, path::AbstractString)::Float32
+    return fitted_float32(convert(Real, value)::Real, path)
+end
+
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL.
 function string_bytes(values::AbstractVector{<:AbstractString}, path::AbstractString)::Vector{UInt8}
     bytes = IOBuffer()
@@ -1142,7 +1560,8 @@ function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
         push!(sizes, wire_node_size(left, sizes, n_leaves) + wire_node_size(right, sizes, n_leaves))
     end
     heights = Float64[
-        write_number(height, element_path("$(path).heights", index)) for (index, height) in enumerate(hclust.heights)
+        write_number(Float64(height), element_path("$(path).heights", index)) for
+        (index, height) in enumerate(hclust.heights)
     ]
     order = hclust.order .- 1
     check_tree(lefts, rights, heights, sizes, order, path)
@@ -1180,9 +1599,14 @@ function wire_node_size(node::Integer, sizes::AbstractVector{<:Integer}, n_leave
     end
 end
 
-# Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
-function read_object(json, path::AbstractString, names::Tuple, kind::Union{Nothing, AbstractString})::AbstractDict
-    if !(json isa AbstractDict)
+# The JSON object, after checking it has exactly the `names` (and the `kind`, if given).
+function read_object(
+    @nospecialize(json),
+    path::AbstractString,
+    names::Tuple{Vararg{String}},
+    kind::Maybe{String},
+)::Dict{String, Any}
+    if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     for key in keys(json)
@@ -1195,21 +1619,24 @@ function read_object(json, path::AbstractString, names::Tuple, kind::Union{Nothi
             wire_error("$(path).$(name)", "is missing")
         end
     end
-    if kind !== nothing && get(json, "kind", nothing) != kind
-        wire_error("$(path).kind", "expected $(repr(kind))")
+    if kind !== nothing
+        json_kind = get(json, "kind", nothing)
+        if !(json_kind isa String && json_kind == kind)
+            wire_error("$(path).kind", "expected $(repr(kind))")
+        end
     end
     return json
 end
 
 # The `kind` of an object of a union.
-function read_kind(json, path::AbstractString)::String
-    if !(json isa AbstractDict)
+function read_kind(@nospecialize(json), path::AbstractString)::String
+    if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     return read_string(get(json, "kind", nothing), "$(path).kind")
 end
 
-function read_boolean(json, path::AbstractString)::Bool
+function read_boolean(@nospecialize(json), path::AbstractString)::Bool
     if !(json isa Bool)
         wire_error(path, "expected a boolean")
     end
@@ -1217,30 +1644,38 @@ function read_boolean(json, path::AbstractString)::Bool
 end
 
 # As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
-function read_integer(json, path::AbstractString)::Int
-    if json isa AbstractFloat && isinteger(json) && -(2.0^63) <= json < 2.0^63
+function read_integer(@nospecialize(json), path::AbstractString)::Int
+    if json isa Int64
+        return json
+    elseif json isa Float64 && isinteger(json) && -(2.0^63) <= json < 2.0^63
         return Int(json)
-    elseif !(json isa Integer) || json isa Bool
+    elseif json isa BigInt
+        wire_error(path, "does not fit in an int64")
+    else
         wire_error(path, "expected an integer")
     end
-    return json
 end
 
-function read_number(json, path::AbstractString)::Float64
-    if !(json isa Real) || json isa Bool
+function read_number(@nospecialize(json), path::AbstractString)::Float64
+    if json isa Float64
+        return json
+    elseif json isa Int64
+        return Float64(json)
+    elseif json isa BigInt
+        return Float64(json)
+    else
         wire_error(path, "expected a number")
     end
-    return json
 end
 
-function read_string(json, path::AbstractString)::String
-    if !(json isa AbstractString)
+function read_string(@nospecialize(json), path::AbstractString)::String
+    if !(json isa String)
         wire_error(path, "expected a string")
     end
     return json
 end
 
-function read_index(json, path::AbstractString)::Int
+function read_index(@nospecialize(json), path::AbstractString)::Int
     index = read_integer(json, path)
     if index < 0
         wire_error(path, "expected a (0-based) index")
@@ -1248,19 +1683,19 @@ function read_index(json, path::AbstractString)::Int
     return index + 1
 end
 
-function read_enum(type::Type{<:Enum}, json, path::AbstractString)
+function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E where {E <: Enum}
     text = read_string(json, path)
-    for value in instances(type)
+    for value in instances(E)
         if string(value) == text
             return value
         end
     end
-    return wire_error(path, "is not a $(type): $(repr(text))")
+    return wire_error(path, "is not a $(E): $(repr(text))")
 end
 
 # A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
-function read_vector(::Type{T}, read_element::Function, json, path::AbstractString)::Vector{T} where {T}
-    if !(json isa AbstractVector)
+function read_vector(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Vector{T} where {T, F}
+    if !(json isa Vector{Any})
         wire_error(path, "expected an array")
     end
     return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
@@ -1268,8 +1703,8 @@ end
 
 # A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
 # vector gets the default dtype of its elements.
-function read_bufferable(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
-    if json isa AbstractDict
+function read_bufferable(@nospecialize(json), reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
+    if json isa Dict{String, Any}
         return read_buffer(json, reader, path, element)
     elseif element == :number
         return read_vector(Float32, read_float32, json, path)
@@ -1285,23 +1720,33 @@ function read_bufferable(json, reader::WireReader, path::AbstractString, element
     end
 end
 
-function read_float32(json, path::AbstractString)::Float32
+function read_float32(@nospecialize(json), path::AbstractString)::Float32
     return fitted_float32(read_number(json, path), path)
 end
 
-function read_int32(json, path::AbstractString)::Int32
+function read_int32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_integer(json, path), path)
 end
 
-function read_index32(json, path::AbstractString)::Int32
+function read_index32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_index(json, path), path)
 end
 
-function read_buffer(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
-    read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
-    index = read_integer(json["\$buffer"], "$(path).\$buffer")
-    dtype = read_string(json["dtype"], "$(path).dtype")
-    n_values = read_integer(json["length"], "$(path).length")
+# An integer field, whose magnitude is at most `MAX_FIELD_INTEGER`.
+function read_field_integer(@nospecialize(json), path::AbstractString)::Int
+    return checked_integer(read_integer(json, path), path)
+end
+
+# An index field, whose (1-based) value is at most `MAX_FIELD_INTEGER`.
+function read_field_index(@nospecialize(json), path::AbstractString)::Int
+    return checked_integer(read_index(json, path), path)
+end
+
+function read_buffer(@nospecialize(json), reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
+    object = read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
+    index = read_integer(object["\$buffer"], "$(path).\$buffer")
+    dtype = read_string(object["dtype"], "$(path).dtype")
+    n_values = read_integer(object["length"], "$(path).length")
     if !(dtype in ELEMENT_DTYPES[element])
         wire_error("$(path).dtype", "is not a dtype of $(ELEMENT_NAMES[element]): $(repr(dtype))")
     end
@@ -1313,43 +1758,50 @@ function read_buffer(json, reader::WireReader, path::AbstractString, element::Sy
     if dtype == "string"
         return read_strings(bytes, index, n_values, path)
     end
-    type = DTYPE_TYPES[dtype]
-    if n_values < 0 || length(bytes) != sizeof(type) * n_values
+    return Core.invokelatest(read_typed, DTYPE_TYPES[dtype], bytes, index, n_values, path, element)::AbstractVector
+end
+
+# The values of a buffer of the element type `T`.
+function read_typed(
+    ::Type{T},
+    bytes::AbstractVector{UInt8},
+    index::Int,
+    n_values::Int,
+    path::AbstractString,
+    element::Symbol,
+)::Vector{T} where {T}
+    if n_values < 0 || length(bytes) != sizeof(T) * n_values
+        dtype = buffer_dtype_of(T)::String
         wire_error(
             path,
             "the buffer $(index) has $(length(bytes)) bytes, " *
-            "but $(n_values) $(dtype) elements need $(sizeof(type) * n_values)",
+            "but $(n_values) $(dtype) elements need $(sizeof(T) * n_values)",
         )
     end
-    if type === Bool
+    if T === Bool
         for (position, byte) in enumerate(bytes)
             if byte > 1
                 wire_error(element_path(path, position), "expected a bool byte (0 or 1): $(byte)")
             end
         end
-        return Bool[byte == 1 for byte in bytes]
+        return T[byte == 1 for byte in bytes]
     end
-    values = ltoh.(collect(reinterpret(type, Vector{UInt8}(bytes))))
+    values = ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes))))
     if element == :index
         for (position, value) in enumerate(values)
             if value < 0
                 wire_error(element_path(path, position), "expected a (0-based) index")
-            elseif value == typemax(type)
-                wire_error(element_path(path, position), "does not fit in a 1-based $(dtype) index")
+            elseif value == typemax(T)
+                wire_error(element_path(path, position), "does not fit in a 1-based $(buffer_dtype_of(T)) index")
             end
         end
-        values .+= one(type)
+        values .+= one(T)
     end
     return values
 end
 
 # The strings of a buffer: each in UTF-8, followed by a NUL.
-function read_strings(
-    bytes::AbstractVector{UInt8},
-    index::Integer,
-    n_values::Integer,
-    path::AbstractString,
-)::Vector{String}
+function read_strings(bytes::AbstractVector{UInt8}, index::Int, n_values::Int, path::AbstractString)::Vector{String}
     if !isempty(bytes) && bytes[end] != 0
         wire_error(path, "the buffer $(index) doesn't end with a NUL")
     end
@@ -1364,15 +1816,15 @@ function read_strings(
     return String[String(part) for part in split(text, '\0')[1:(end - 1)]]
 end
 
-function read_tree(json, path::AbstractString)::Hclust
+function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
     names = ("lefts", "rights", "heights", "sizes", "order", "linkage")
-    read_object(json, path, names, nothing)
-    lefts = read_vector(Int, read_integer, json["lefts"], "$(path).lefts")
-    rights = read_vector(Int, read_integer, json["rights"], "$(path).rights")
-    heights = read_vector(Float64, read_number, json["heights"], "$(path).heights")
-    sizes = read_vector(Int, read_integer, json["sizes"], "$(path).sizes")
-    order = read_vector(Int, read_index, json["order"], "$(path).order")
-    linkage = read_string(json["linkage"], "$(path).linkage")
+    object = read_object(json, path, names, nothing)
+    lefts = read_vector(Int, read_integer, object["lefts"], "$(path).lefts")
+    rights = read_vector(Int, read_integer, object["rights"], "$(path).rights")
+    heights = read_vector(Float64, read_number, object["heights"], "$(path).heights")
+    sizes = read_vector(Int, read_integer, object["sizes"], "$(path).sizes")
+    order = read_vector(Int, read_index, object["order"], "$(path).order")
+    linkage = read_string(object["linkage"], "$(path).linkage")
     check_tree(lefts, rights, heights, sizes, order .- 1, path)
     n_leaves = length(order)
     hclust_node = node -> node < n_leaves ? -(node + 1) : node - n_leaves + 1
@@ -1426,11 +1878,11 @@ function write_struct(value::PixelSize, ::Vector{Vector{UInt8}}, path::AbstractS
     )
 end
 
-function read_struct(::Type{PixelSize}, json, ::WireReader, path::AbstractString)::PixelSize
-    read_object(json, path, ("width", "height"), nothing)
-    return PixelSize(;
-        width = read_integer(json["width"], "$(path).width"),
-        height = read_integer(json["height"], "$(path).height"),
+function read_struct(::Type{PixelSize}, @nospecialize(json), ::WireReader, path::AbstractString)::PixelSize
+    object = read_object(json, path, ("width", "height"), nothing)
+    return PixelSize(
+        read_field_integer(object["width"], "$(path).width"),
+        read_field_integer(object["height"], "$(path).height"),
     )
 end
 
@@ -1449,11 +1901,11 @@ function write_struct(value::MaybePixelSize, ::Vector{Vector{UInt8}}, path::Abst
     )
 end
 
-function read_struct(::Type{MaybePixelSize}, json, ::WireReader, path::AbstractString)::MaybePixelSize
-    read_object(json, path, ("width", "height"), nothing)
-    return MaybePixelSize(;
-        width = (json["width"] === nothing ? nothing : read_integer(json["width"], "$(path).width")),
-        height = (json["height"] === nothing ? nothing : read_integer(json["height"], "$(path).height")),
+function read_struct(::Type{MaybePixelSize}, @nospecialize(json), ::WireReader, path::AbstractString)::MaybePixelSize
+    object = read_object(json, path, ("width", "height"), nothing)
+    return MaybePixelSize(
+        (object["width"] === nothing ? nothing : read_field_integer(object["width"], "$(path).width")),
+        (object["height"] === nothing ? nothing : read_field_integer(object["height"], "$(path).height")),
     )
 end
 
@@ -1466,13 +1918,18 @@ function write_struct(value::MarginsConfiguration, ::Vector{Vector{UInt8}}, path
     )
 end
 
-function read_struct(::Type{MarginsConfiguration}, json, ::WireReader, path::AbstractString)::MarginsConfiguration
-    read_object(json, path, ("left", "bottom", "right", "top"), nothing)
-    return MarginsConfiguration(;
-        left = read_integer(json["left"], "$(path).left"),
-        bottom = read_integer(json["bottom"], "$(path).bottom"),
-        right = read_integer(json["right"], "$(path).right"),
-        top = read_integer(json["top"], "$(path).top"),
+function read_struct(
+    ::Type{MarginsConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::MarginsConfiguration
+    object = read_object(json, path, ("left", "bottom", "right", "top"), nothing)
+    return MarginsConfiguration(
+        read_field_integer(object["left"], "$(path).left"),
+        read_field_integer(object["bottom"], "$(path).bottom"),
+        read_field_integer(object["right"], "$(path).right"),
+        read_field_integer(object["top"], "$(path).top"),
     )
 end
 
@@ -1492,26 +1949,26 @@ function write_struct(
     )
 end
 
-function read_struct(::Type{FigureConfiguration}, json, reader::WireReader, path::AbstractString)::FigureConfiguration
-    read_object(
+function read_struct(
+    ::Type{FigureConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::FigureConfiguration
+    object = read_object(
         json,
         path,
         ("margins", "size", "data_size", "minimal_net_data_size", "background_color", "paper_color", "legends_gap"),
         nothing,
     )
-    return FigureConfiguration(;
-        margins = read_struct(MarginsConfiguration, json["margins"], reader, "$(path).margins"),
-        size = read_struct(MaybePixelSize, json["size"], reader, "$(path).size"),
-        data_size = read_struct(MaybePixelSize, json["data_size"], reader, "$(path).data_size"),
-        minimal_net_data_size = read_struct(
-            PixelSize,
-            json["minimal_net_data_size"],
-            reader,
-            "$(path).minimal_net_data_size",
-        ),
-        background_color = read_string(json["background_color"], "$(path).background_color"),
-        paper_color = read_string(json["paper_color"], "$(path).paper_color"),
-        legends_gap = read_integer(json["legends_gap"], "$(path).legends_gap"),
+    return FigureConfiguration(
+        read_struct(MarginsConfiguration, object["margins"], reader, "$(path).margins"),
+        read_struct(MaybePixelSize, object["size"], reader, "$(path).size"),
+        read_struct(MaybePixelSize, object["data_size"], reader, "$(path).data_size"),
+        read_struct(PixelSize, object["minimal_net_data_size"], reader, "$(path).minimal_net_data_size"),
+        read_string(object["background_color"], "$(path).background_color"),
+        read_string(object["paper_color"], "$(path).paper_color"),
+        read_field_integer(object["legends_gap"], "$(path).legends_gap"),
     )
 end
 
@@ -1543,22 +2000,31 @@ function write_struct(value::ScaleConfiguration, ::Vector{Vector{UInt8}}, path::
     )
 end
 
-function read_struct(::Type{ScaleConfiguration}, json, ::WireReader, path::AbstractString)::ScaleConfiguration
-    read_object(
+function read_struct(
+    ::Type{ScaleConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::ScaleConfiguration
+    object = read_object(
         json,
         path,
         ("minimum", "maximum", "include_hidden", "log_base", "log_regularization", "percent", "ticks_digits"),
         nothing,
     )
-    return ScaleConfiguration(;
-        minimum = (json["minimum"] === nothing ? nothing : read_number(json["minimum"], "$(path).minimum")),
-        maximum = (json["maximum"] === nothing ? nothing : read_number(json["maximum"], "$(path).maximum")),
-        include_hidden = read_boolean(json["include_hidden"], "$(path).include_hidden"),
-        log_base = (json["log_base"] === nothing ? nothing : read_enum(LogBase, json["log_base"], "$(path).log_base")),
-        log_regularization = read_number(json["log_regularization"], "$(path).log_regularization"),
-        percent = read_boolean(json["percent"], "$(path).percent"),
-        ticks_digits = (
-            json["ticks_digits"] === nothing ? nothing : read_integer(json["ticks_digits"], "$(path).ticks_digits")
+    return ScaleConfiguration(
+        (object["minimum"] === nothing ? nothing : read_float32(object["minimum"], "$(path).minimum")),
+        (object["maximum"] === nothing ? nothing : read_float32(object["maximum"], "$(path).maximum")),
+        read_boolean(object["include_hidden"], "$(path).include_hidden"),
+        (object["log_base"] === nothing ? nothing : read_enum(LogBase, object["log_base"], "$(path).log_base")),
+        read_float32(object["log_regularization"], "$(path).log_regularization"),
+        read_boolean(object["percent"], "$(path).percent"),
+        (
+            if object["ticks_digits"] === nothing
+                nothing
+            else
+                read_field_integer(object["ticks_digits"], "$(path).ticks_digits")
+            end
         ),
     )
 end
@@ -1583,23 +2049,26 @@ function write_struct(value::AxisConfiguration, buffers::Vector{Vector{UInt8}}, 
     )
 end
 
-function read_struct(::Type{AxisConfiguration}, json, reader::WireReader, path::AbstractString)::AxisConfiguration
-    read_object(
+function read_struct(
+    ::Type{AxisConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::AxisConfiguration
+    object = read_object(
         json,
         path,
         ("scale", "expand_fraction", "show_ticks", "ticks_angle", "show_grid", "grid_color", "title"),
         nothing,
     )
-    return AxisConfiguration(;
-        scale = read_struct(ScaleConfiguration, json["scale"], reader, "$(path).scale"),
-        expand_fraction = read_number(json["expand_fraction"], "$(path).expand_fraction"),
-        show_ticks = read_boolean(json["show_ticks"], "$(path).show_ticks"),
-        ticks_angle = (
-            json["ticks_angle"] === nothing ? nothing : read_number(json["ticks_angle"], "$(path).ticks_angle")
-        ),
-        show_grid = read_boolean(json["show_grid"], "$(path).show_grid"),
-        grid_color = read_string(json["grid_color"], "$(path).grid_color"),
-        title = (json["title"] === nothing ? nothing : read_string(json["title"], "$(path).title")),
+    return AxisConfiguration(
+        read_struct(ScaleConfiguration, object["scale"], reader, "$(path).scale"),
+        read_float32(object["expand_fraction"], "$(path).expand_fraction"),
+        read_boolean(object["show_ticks"], "$(path).show_ticks"),
+        (object["ticks_angle"] === nothing ? nothing : read_float32(object["ticks_angle"], "$(path).ticks_angle")),
+        read_boolean(object["show_grid"], "$(path).show_grid"),
+        read_string(object["grid_color"], "$(path).grid_color"),
+        (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
     )
 end
 
@@ -1624,13 +2093,18 @@ function write_struct(value::LineConfiguration, ::Vector{Vector{UInt8}}, path::A
     )
 end
 
-function read_struct(::Type{LineConfiguration}, json, ::WireReader, path::AbstractString)::LineConfiguration
-    read_object(json, path, ("width", "style", "is_filled", "color"), nothing)
-    return LineConfiguration(;
-        width = (json["width"] === nothing ? nothing : read_number(json["width"], "$(path).width")),
-        style = (json["style"] === nothing ? nothing : read_enum(LineStyle, json["style"], "$(path).style")),
-        is_filled = read_boolean(json["is_filled"], "$(path).is_filled"),
-        color = (json["color"] === nothing ? nothing : read_string(json["color"], "$(path).color")),
+function read_struct(
+    ::Type{LineConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::LineConfiguration
+    object = read_object(json, path, ("width", "style", "is_filled", "color"), nothing)
+    return LineConfiguration(
+        (object["width"] === nothing ? nothing : read_float32(object["width"], "$(path).width")),
+        (object["style"] === nothing ? nothing : read_enum(LineStyle, object["style"], "$(path).style")),
+        read_boolean(object["is_filled"], "$(path).is_filled"),
+        (object["color"] === nothing ? nothing : read_string(object["color"], "$(path).color")),
     )
 end
 
@@ -1645,11 +2119,16 @@ function write_struct(value::BandConfiguration, buffers::Vector{Vector{UInt8}}, 
     )
 end
 
-function read_struct(::Type{BandConfiguration}, json, reader::WireReader, path::AbstractString)::BandConfiguration
-    read_object(json, path, ("offset", "line"), nothing)
-    return BandConfiguration(;
-        offset = (json["offset"] === nothing ? nothing : read_number(json["offset"], "$(path).offset")),
-        line = read_struct(LineConfiguration, json["line"], reader, "$(path).line"),
+function read_struct(
+    ::Type{BandConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::BandConfiguration
+    object = read_object(json, path, ("offset", "line"), nothing)
+    return BandConfiguration(
+        (object["offset"] === nothing ? nothing : read_float32(object["offset"], "$(path).offset")),
+        read_struct(LineConfiguration, object["line"], reader, "$(path).line"),
     )
 end
 
@@ -1665,12 +2144,17 @@ function write_struct(
     )
 end
 
-function read_struct(::Type{BandsConfiguration}, json, reader::WireReader, path::AbstractString)::BandsConfiguration
-    read_object(json, path, ("low", "middle", "high"), nothing)
-    return BandsConfiguration(;
-        low = read_struct(BandConfiguration, json["low"], reader, "$(path).low"),
-        middle = read_struct(BandConfiguration, json["middle"], reader, "$(path).middle"),
-        high = read_struct(BandConfiguration, json["high"], reader, "$(path).high"),
+function read_struct(
+    ::Type{BandsConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::BandsConfiguration
+    object = read_object(json, path, ("low", "middle", "high"), nothing)
+    return BandsConfiguration(
+        read_struct(BandConfiguration, object["low"], reader, "$(path).low"),
+        read_struct(BandConfiguration, object["middle"], reader, "$(path).middle"),
+        read_struct(BandConfiguration, object["high"], reader, "$(path).high"),
     )
 end
 
@@ -1694,20 +2178,22 @@ function write_struct(value::BandsData, ::Vector{Vector{UInt8}}, path::AbstractS
     )
 end
 
-function read_struct(::Type{BandsData}, json, ::WireReader, path::AbstractString)::BandsData
-    read_object(json, path, ("low_offset", "middle_offset", "high_offset"), nothing)
-    return BandsData(;
-        low_offset = (json["low_offset"] === nothing ? nothing : read_number(json["low_offset"], "$(path).low_offset")),
-        middle_offset = (
-            json["middle_offset"] === nothing ? nothing : read_number(json["middle_offset"], "$(path).middle_offset")
+function read_struct(::Type{BandsData}, @nospecialize(json), ::WireReader, path::AbstractString)::BandsData
+    object = read_object(json, path, ("low_offset", "middle_offset", "high_offset"), nothing)
+    return BandsData(
+        (object["low_offset"] === nothing ? nothing : read_float32(object["low_offset"], "$(path).low_offset")),
+        (
+            if object["middle_offset"] === nothing
+                nothing
+            else
+                read_float32(object["middle_offset"], "$(path).middle_offset")
+            end
         ),
-        high_offset = (
-            json["high_offset"] === nothing ? nothing : read_number(json["high_offset"], "$(path).high_offset")
-        ),
+        (object["high_offset"] === nothing ? nothing : read_float32(object["high_offset"], "$(path).high_offset")),
     )
 end
 
-function read_struct(::Type{Palette}, json, reader::WireReader, path::AbstractString)::Palette
+function read_struct(::Type{Palette}, @nospecialize(json), reader::WireReader, path::AbstractString)::Palette
     kind = read_kind(json, path)
     if kind == "AutomaticColors"
         return read_struct(AutomaticColors, json, reader, path)
@@ -1726,7 +2212,7 @@ function write_struct(::AutomaticColors, ::Vector{Vector{UInt8}}, ::AbstractStri
     return Dict{String, Any}("kind" => "AutomaticColors")
 end
 
-function read_struct(::Type{AutomaticColors}, json, ::WireReader, path::AbstractString)::AutomaticColors
+function read_struct(::Type{AutomaticColors}, @nospecialize(json), ::WireReader, path::AbstractString)::AutomaticColors
     read_object(json, path, (), "AutomaticColors")
     return AutomaticColors()
 end
@@ -1735,25 +2221,43 @@ function write_struct(value::NamedPalette, ::Vector{Vector{UInt8}}, path::Abstra
     return Dict{String, Any}("kind" => "NamedPalette", "name" => write_string(value.name, "$(path).name"))
 end
 
-function read_struct(::Type{NamedPalette}, json, ::WireReader, path::AbstractString)::NamedPalette
-    read_object(json, path, ("name",), "NamedPalette")
-    return NamedPalette(; name = read_string(json["name"], "$(path).name"))
+function read_struct(::Type{NamedPalette}, @nospecialize(json), ::WireReader, path::AbstractString)::NamedPalette
+    object = read_object(json, path, ("name",), "NamedPalette")
+    return NamedPalette(read_string(object["name"], "$(path).name"))
 end
 
 function write_struct(value::ContinuousPalette, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "ContinuousPalette",
-        "values" => write_buffer(value.values, buffers, "$(path).values", :number),
-        "colors" => write_buffer(value.colors, buffers, "$(path).colors", :string),
+        "values" => Core.invokelatest(
+            write_buffer,
+            value.values,
+            buffers,
+            "$(path).values",
+            :number,
+        )::Union{Dict{String, Any}, Vector{Any}},
+        "colors" => Core.invokelatest(
+            write_buffer,
+            value.colors,
+            buffers,
+            "$(path).colors",
+            :string,
+        )::Union{Dict{String, Any}, Vector{Any}},
     )
 end
 
-function read_struct(::Type{ContinuousPalette}, json, reader::WireReader, path::AbstractString)::ContinuousPalette
-    read_object(json, path, ("values", "colors"), "ContinuousPalette")
-    return ContinuousPalette(;
-        values = read_bufferable(json["values"], reader, "$(path).values", :number),
-        colors = read_bufferable(json["colors"], reader, "$(path).colors", :string),
-    )
+function read_struct(
+    ::Type{ContinuousPalette},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::ContinuousPalette
+    object = read_object(json, path, ("values", "colors"), "ContinuousPalette")
+    return Core.invokelatest(
+        ContinuousPalette,
+        read_bufferable(object["values"], reader, "$(path).values", :number),
+        read_bufferable(object["colors"], reader, "$(path).colors", :string),
+    )::ContinuousPalette
 end
 
 function write_struct(
@@ -1763,17 +2267,35 @@ function write_struct(
 )::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "CategoricalPalette",
-        "keys" => write_buffer(value.keys, buffers, "$(path).keys", :string),
-        "colors" => write_buffer(value.colors, buffers, "$(path).colors", :string),
+        "keys" => Core.invokelatest(
+            write_buffer,
+            value.keys,
+            buffers,
+            "$(path).keys",
+            :string,
+        )::Union{Dict{String, Any}, Vector{Any}},
+        "colors" => Core.invokelatest(
+            write_buffer,
+            value.colors,
+            buffers,
+            "$(path).colors",
+            :string,
+        )::Union{Dict{String, Any}, Vector{Any}},
     )
 end
 
-function read_struct(::Type{CategoricalPalette}, json, reader::WireReader, path::AbstractString)::CategoricalPalette
-    read_object(json, path, ("keys", "colors"), "CategoricalPalette")
-    return CategoricalPalette(;
-        keys = read_bufferable(json["keys"], reader, "$(path).keys", :string),
-        colors = read_bufferable(json["colors"], reader, "$(path).colors", :string),
-    )
+function read_struct(
+    ::Type{CategoricalPalette},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::CategoricalPalette
+    object = read_object(json, path, ("keys", "colors"), "CategoricalPalette")
+    return Core.invokelatest(
+        CategoricalPalette,
+        read_bufferable(object["keys"], reader, "$(path).keys", :string),
+        read_bufferable(object["colors"], reader, "$(path).colors", :string),
+    )::CategoricalPalette
 end
 
 function write_struct(value::LegendConfiguration, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
@@ -1802,14 +2324,19 @@ function write_struct(value::LegendConfiguration, ::Vector{Vector{UInt8}}, path:
     )
 end
 
-function read_struct(::Type{LegendConfiguration}, json, ::WireReader, path::AbstractString)::LegendConfiguration
-    read_object(json, path, ("show", "width", "height", "column", "order"), nothing)
-    return LegendConfiguration(;
-        show = read_boolean(json["show"], "$(path).show"),
-        width = (json["width"] === nothing ? nothing : read_integer(json["width"], "$(path).width")),
-        height = (json["height"] === nothing ? nothing : read_number(json["height"], "$(path).height")),
-        column = (json["column"] === nothing ? nothing : read_integer(json["column"], "$(path).column")),
-        order = (json["order"] === nothing ? nothing : read_number(json["order"], "$(path).order")),
+function read_struct(
+    ::Type{LegendConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::LegendConfiguration
+    object = read_object(json, path, ("show", "width", "height", "column", "order"), nothing)
+    return LegendConfiguration(
+        read_boolean(object["show"], "$(path).show"),
+        (object["width"] === nothing ? nothing : read_field_integer(object["width"], "$(path).width")),
+        (object["height"] === nothing ? nothing : read_float32(object["height"], "$(path).height")),
+        (object["column"] === nothing ? nothing : read_field_integer(object["column"], "$(path).column")),
+        (object["order"] === nothing ? nothing : read_float32(object["order"], "$(path).order")),
     )
 end
 
@@ -1836,15 +2363,20 @@ function write_struct(
     )
 end
 
-function read_struct(::Type{SizesConfiguration}, json, reader::WireReader, path::AbstractString)::SizesConfiguration
-    read_object(json, path, ("fixed", "scale", "smallest", "span", "legend", "title"), nothing)
-    return SizesConfiguration(;
-        fixed = (json["fixed"] === nothing ? nothing : read_number(json["fixed"], "$(path).fixed")),
-        scale = read_struct(ScaleConfiguration, json["scale"], reader, "$(path).scale"),
-        smallest = read_number(json["smallest"], "$(path).smallest"),
-        span = read_number(json["span"], "$(path).span"),
-        legend = read_struct(LegendConfiguration, json["legend"], reader, "$(path).legend"),
-        title = (json["title"] === nothing ? nothing : read_string(json["title"], "$(path).title")),
+function read_struct(
+    ::Type{SizesConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::SizesConfiguration
+    object = read_object(json, path, ("fixed", "scale", "smallest", "span", "legend", "title"), nothing)
+    return SizesConfiguration(
+        (object["fixed"] === nothing ? nothing : read_float32(object["fixed"], "$(path).fixed")),
+        read_struct(ScaleConfiguration, object["scale"], reader, "$(path).scale"),
+        read_float32(object["smallest"], "$(path).smallest"),
+        read_float32(object["span"], "$(path).span"),
+        read_struct(LegendConfiguration, object["legend"], reader, "$(path).legend"),
+        (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
     )
 end
 
@@ -1856,7 +2388,11 @@ function write_struct(
     return Dict{String, Any}(
         "palette" => (
             let maybe_0 = value.palette
-                maybe_0 === nothing ? nothing : write_struct(maybe_0, buffers, "$(path).palette")
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_struct, maybe_0, buffers, "$(path).palette")::Dict{String, Any}
+                end
             end
         ),
         "fixed" => (
@@ -1874,16 +2410,19 @@ function write_struct(
     )
 end
 
-function read_struct(::Type{ColorsConfiguration}, json, reader::WireReader, path::AbstractString)::ColorsConfiguration
-    read_object(json, path, ("palette", "fixed", "scale", "legend", "title"), nothing)
-    return ColorsConfiguration(;
-        palette = (
-            json["palette"] === nothing ? nothing : read_struct(Palette, json["palette"], reader, "$(path).palette")
-        ),
-        fixed = (json["fixed"] === nothing ? nothing : read_string(json["fixed"], "$(path).fixed")),
-        scale = read_struct(ScaleConfiguration, json["scale"], reader, "$(path).scale"),
-        legend = read_struct(LegendConfiguration, json["legend"], reader, "$(path).legend"),
-        title = (json["title"] === nothing ? nothing : read_string(json["title"], "$(path).title")),
+function read_struct(
+    ::Type{ColorsConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::ColorsConfiguration
+    object = read_object(json, path, ("palette", "fixed", "scale", "legend", "title"), nothing)
+    return ColorsConfiguration(
+        (object["palette"] === nothing ? nothing : read_struct(Palette, object["palette"], reader, "$(path).palette")),
+        (object["fixed"] === nothing ? nothing : read_string(object["fixed"], "$(path).fixed")),
+        read_struct(ScaleConfiguration, object["scale"], reader, "$(path).scale"),
+        read_struct(LegendConfiguration, object["legend"], reader, "$(path).legend"),
+        (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
     )
 end
 
@@ -1894,11 +2433,11 @@ function write_struct(value::AnnotationSize, ::Vector{Vector{UInt8}}, path::Abst
     )
 end
 
-function read_struct(::Type{AnnotationSize}, json, ::WireReader, path::AbstractString)::AnnotationSize
-    read_object(json, path, ("size", "gap"), nothing)
-    return AnnotationSize(;
-        size = read_integer(json["size"], "$(path).size"),
-        gap = read_integer(json["gap"], "$(path).gap"),
+function read_struct(::Type{AnnotationSize}, @nospecialize(json), ::WireReader, path::AbstractString)::AnnotationSize
+    object = read_object(json, path, ("size", "gap"), nothing)
+    return AnnotationSize(
+        read_field_integer(object["size"], "$(path).size"),
+        read_field_integer(object["gap"], "$(path).gap"),
     )
 end
 
@@ -1911,13 +2450,13 @@ function write_struct(value::PixelRectangle, ::Vector{Vector{UInt8}}, path::Abst
     )
 end
 
-function read_struct(::Type{PixelRectangle}, json, ::WireReader, path::AbstractString)::PixelRectangle
-    read_object(json, path, ("left", "top", "width", "height"), nothing)
-    return PixelRectangle(;
-        left = read_integer(json["left"], "$(path).left"),
-        top = read_integer(json["top"], "$(path).top"),
-        width = read_integer(json["width"], "$(path).width"),
-        height = read_integer(json["height"], "$(path).height"),
+function read_struct(::Type{PixelRectangle}, @nospecialize(json), ::WireReader, path::AbstractString)::PixelRectangle
+    object = read_object(json, path, ("left", "top", "width", "height"), nothing)
+    return PixelRectangle(
+        read_field_integer(object["left"], "$(path).left"),
+        read_field_integer(object["top"], "$(path).top"),
+        read_field_integer(object["width"], "$(path).width"),
+        read_field_integer(object["height"], "$(path).height"),
     )
 end
 
@@ -1931,36 +2470,43 @@ function write_struct(value::GraphSizes, buffers::Vector{Vector{UInt8}}, path::A
     )
 end
 
-function read_struct(::Type{GraphSizes}, json, reader::WireReader, path::AbstractString)::GraphSizes
-    read_object(json, path, ("figure", "plot", "data", "net_data", "minimal"), nothing)
-    return GraphSizes(;
-        figure = read_struct(PixelSize, json["figure"], reader, "$(path).figure"),
-        plot = read_struct(PixelRectangle, json["plot"], reader, "$(path).plot"),
-        data = read_struct(PixelRectangle, json["data"], reader, "$(path).data"),
-        net_data = read_struct(PixelSize, json["net_data"], reader, "$(path).net_data"),
-        minimal = read_struct(PixelSize, json["minimal"], reader, "$(path).minimal"),
+function read_struct(::Type{GraphSizes}, @nospecialize(json), reader::WireReader, path::AbstractString)::GraphSizes
+    object = read_object(json, path, ("figure", "plot", "data", "net_data", "minimal"), nothing)
+    return GraphSizes(
+        read_struct(PixelSize, object["figure"], reader, "$(path).figure"),
+        read_struct(PixelRectangle, object["plot"], reader, "$(path).plot"),
+        read_struct(PixelRectangle, object["data"], reader, "$(path).data"),
+        read_struct(PixelSize, object["net_data"], reader, "$(path).net_data"),
+        read_struct(PixelSize, object["minimal"], reader, "$(path).minimal"),
     )
 end
 
 function write_struct(value::SidePlacement, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
-        "order" => Int[
-            write_index(element_0, element_path("$(path).order", index_0)) for
-            (index_0, element_0) in enumerate(value.order)
-        ],
+        "order" => Core.invokelatest(
+            write_vector,
+            Int,
+            (element_0, path_0) -> write_index(element_0, path_0),
+            value.order,
+            "$(path).order",
+        )::Vector{Int},
         "hclust" => (
             let maybe_0 = value.hclust
-                maybe_0 === nothing ? nothing : write_tree(maybe_0, "$(path).hclust")
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_tree, maybe_0, "$(path).hclust")::Dict{String, Any}
+                end
             end
         ),
     )
 end
 
-function read_struct(::Type{SidePlacement}, json, ::WireReader, path::AbstractString)::SidePlacement
-    read_object(json, path, ("order", "hclust"), nothing)
-    return SidePlacement(;
-        order = read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), json["order"], "$(path).order"),
-        hclust = (json["hclust"] === nothing ? nothing : read_tree(json["hclust"], "$(path).hclust")),
+function read_struct(::Type{SidePlacement}, @nospecialize(json), ::WireReader, path::AbstractString)::SidePlacement
+    object = read_object(json, path, ("order", "hclust"), nothing)
+    return SidePlacement(
+        read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), object["order"], "$(path).order"),
+        (object["hclust"] === nothing ? nothing : read_tree(object["hclust"], "$(path).hclust")),
     )
 end
 
@@ -1977,15 +2523,30 @@ end
 
 function read_struct(
     ::Type{HeatmapGraphPlacement},
-    json,
+    @nospecialize(json),
     reader::WireReader,
     path::AbstractString,
 )::HeatmapGraphPlacement
-    read_object(json, path, ("rows", "columns"), nothing)
-    return HeatmapGraphPlacement(;
-        rows = read_struct(SidePlacement, json["rows"], reader, "$(path).rows"),
-        columns = read_struct(SidePlacement, json["columns"], reader, "$(path).columns"),
+    object = read_object(json, path, ("rows", "columns"), nothing)
+    return HeatmapGraphPlacement(
+        read_struct(SidePlacement, object["rows"], reader, "$(path).rows"),
+        read_struct(SidePlacement, object["columns"], reader, "$(path).columns"),
     )
+end
+
+PrecompileTools.@compile_workload begin
+    buffers = Vector{UInt8}[]
+    for (values, element) in (
+        (Float32[1], :number),
+        (Int32[1], :integer),
+        (Int32[1], :index),
+        (Bool[true], :boolean),
+        (String["a"], :string),
+    )
+        reference = write_buffer(values, buffers, "value", element)
+        reader = WireReader(buffers, fill(false, length(buffers)))
+        read_bufferable(reference, reader, "value", element)
+    end
 end
 
 end

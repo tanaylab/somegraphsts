@@ -182,6 +182,16 @@ def test_type_errors() -> None:
         TypeError, match=r"^PointsGraphConfiguration\.box: expected a Box \(or a tuple of its 2 fields\)"
     ):
         configuration.box = (1, 2, 3)
+    with pytest.raises(ValueError, match=r"^Box\.x1: does not fit in a float32$"):
+        schema.Box(x1=-1e39)
+    with pytest.raises(ValueError, match=r"^Circle\.radius: does not fit in a float32$"):
+        configuration.shape = 1e39
+    assert schema.Box(x1=3e38).x1 == 3e38
+    with pytest.raises(ValueError, match=r"^PointsGraphConfiguration\.width: does not fit in an int32$"):
+        configuration.width = -(2**31)
+    with pytest.raises(ValueError, match=r"^Size\.height: does not fit in an int32$"):
+        schema.Size(width=1, height=2**31)
+    configuration.width = -(2**31 - 1)
     with pytest.raises(TypeError, match=r"^CategoricalPalette\.colors\[0\]: expected a str"):
         configuration.palette = {"A": 1}
     with pytest.raises(TypeError, match=r"^ContinuousPalette\.values\[0\]: expected a "):
@@ -219,6 +229,17 @@ def test_array_errors() -> None:
         data.mask = [1]
     with pytest.raises(TypeError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
         data.names = np.array([1])
+
+
+# The checks of a field which holds a single index, which no field of the fixture has.
+def test_single_index() -> None:
+    assert schema._check_scalar_index(3, "value") == 3
+    with pytest.raises(ValueError, match=r"^value: does not fit in an int32$"):
+        schema._check_scalar_index(2**31, "value")
+    reader = schema._WireReader([])
+    assert schema._read_scalar_index(3, reader, "value") == 3
+    with pytest.raises(ValueError, match=r"^value: does not fit in an int32$"):
+        schema._read_scalar_index(2**31, reader, "value")
 
 
 def test_slots() -> None:

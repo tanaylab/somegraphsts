@@ -1,6 +1,12 @@
 # Tests of the golden module of the fixture schema (in scripts/test/golden/julia). They run as the tests of a package
 # under build/ whose source is a copy of the golden module, and whose `test` is a link to this directory.
 import Clustering
+
+# JET loads Revise, which by default watches the files of every package loaded after it. Polling them instead keeps it
+# from running out of file watchers on a busy machine.
+ENV["JULIA_REVISE_POLL"] = "1"
+
+import JET
 using JSON
 using NamedArrays
 using OrderedCollections
@@ -130,8 +136,13 @@ end
 
 # Send a value through the wire (as JSON text) and back.
 function round_trip(type::Type, value)::Any
-    json, buffers = to_wire(value)
-    return from_wire(type, parsed(json), buffers)
+    text, buffers = to_wire(value)
+    return from_wire(type, text, buffers)
+end
+
+# The JSON of a message, from its text.
+function message_json(text::AbstractString)::Any
+    return JSON.parse(text; dicttype = Dict{String, Any})
 end
 
 @testset "SomeGraphsSchema" begin
@@ -157,6 +168,48 @@ end
         @test_throws UndefKeywordError Size(; width = 1)
         @test Size(; width = 1, height = 2).height == 2
         @test_throws UndefKeywordError NamedPalette()
+    end
+
+    @testset "checked fields" begin
+        box = Box(; x0 = 0.5)
+        @test box.x0 === 0.5f0
+        @test_throws "Box.x1: does not fit in a float32" Box(; x1 = 1e39)
+        @test_throws "Box.x1: does not fit in a float32" box.x1 = -1e39
+        box.x1 = 2
+        @test box.x1 === 2.0f0
+        @test_throws "Size.width: does not fit in an int32" Size(; width = 2^31, height = 1)
+        size = Size(; width = 1, height = 2)
+        @test_throws "Size.height: does not fit in an int32" size.height = -2^31
+        size.height = 3
+        @test size.height === 3
+        configuration = PointsGraphConfiguration()
+        @test_throws "PointsGraphConfiguration.width: does not fit in an int32" configuration.width = 2^31
+        configuration.width = 7
+        @test configuration.width === 7
+        configuration.width = nothing
+        @test configuration.width === nothing
+        data = PointsGraphData()
+        @test_throws "PointsGraphData.highlighted: does not fit in an int32" data.highlighted = 2^31
+        data.highlighted = 2
+        @test data.highlighted === 2
+        configuration.title = SubString("Title", 1, 3)
+        @test configuration.title === "Tit"
+        box.x0 = 1
+        @test box.x0 === 1.0f0
+        @test_throws FieldError box.x2 = 1
+        size.width = 4
+        @test size.width === 4
+        @test_throws FieldError size.depth = 1
+        circle = Circle(; radius = 1)
+        circle.radius = 2
+        @test circle.radius === 2.0f0
+        @test_throws FieldError circle.diameter = 1
+        square = Square(; side = 1)
+        square.side = 3
+        @test square.side === 3.0f0
+        square.angle = 45
+        @test square.angle === 45.0f0
+        @test_throws FieldError square.height = 1
     end
 
     @testset "abstract types" begin
@@ -223,9 +276,12 @@ end
         @test convert(NamedPalette, ("Reds",)).name == "Reds"
         @test convert(CategoricalPalette, (["A"], ["red"])).colors == ["red"]
         @test convert(ContinuousPalette, ([0], ["red"])).values == [0]
-        data =
-            convert(PointsGraphData, ([1.0], nothing, [3], nothing, nothing, [nothing], [1], [[1.0]], nothing, nothing))
+        data = convert(
+            PointsGraphData,
+            ([1.0], nothing, [3], nothing, nothing, [nothing], [1], 1, [[1.0]], nothing, nothing),
+        )
         @test data.order == [1]
+        @test data.highlighted == 1
         configuration = convert(
             PointsGraphConfiguration,
             (fast, Circle(), AutomaticColors(), Box(), Size(; width = 1, height = 1), nothing, true, "T"),
@@ -264,8 +320,8 @@ end
         @testset "tree" begin
             hclust = Clustering.hclust([0.0 1.0 4.0; 1.0 0.0 2.0; 4.0 2.0 0.0]; linkage = :average)
             data = PointsGraphData(; tree = hclust)
-            json, _ = to_wire(data)
-            tree = json["value"]["tree"]
+            text, _ = to_wire(data)
+            tree = message_json(text)["value"]["tree"]
             @test length(tree["lefts"]) == 2
             @test tree["sizes"] == [2, 3]
             @test tree["linkage"] == "average"
@@ -298,6 +354,9 @@ end
             @test_throws "value.tree.order: expected a permutation of the leaves" to_wire(
                 PointsGraphData(; tree = Clustering.Hclust([-1 -2], [1.0], [1, 1], :ward)),
             )
+            @test_throws "value.tree.heights[1]: is not finite: NaN" to_wire(
+                PointsGraphData(; tree = Clustering.Hclust([-1 -2], [NaN], [1, 2], :ward)),
+            )
         end
 
         @testset "failures to write buffers" begin
@@ -311,7 +370,7 @@ end
         end
 
         @testset "buffer dtypes" begin
-            json, buffers = to_wire(
+            text, buffers = to_wire(
                 PointsGraphData(;
                     xs = Real[1, 2.5],
                     sizes = [true],
@@ -320,6 +379,7 @@ end
                     order = UInt8[2, 1],
                 ),
             )
+            json = message_json(text)
             dtypes = Dict(name => json["value"][name]["dtype"] for name in ("xs", "sizes", "counts", "mask", "order"))
             @test dtypes == Dict(
                 "xs" => "float32",
@@ -328,7 +388,7 @@ end
                 "mask" => "bool",
                 "order" => "uint8",
             )
-            data = from_wire(PointsGraphData, json, buffers)
+            data = from_wire(PointsGraphData, text, buffers)
             @test data.xs == Float32[1, 2.5]
             @test data.mask == [true, false]
             @test data.order isa Vector{UInt8}
@@ -338,22 +398,60 @@ end
             json["value"]["order"]["length"] = 1
             @test_throws "value.order[1]: does not fit in a 1-based uint8 index" from_wire(
                 PointsGraphData,
-                json,
+                JSON.json(json),
                 buffers,
             )
         end
 
         @testset "inline arrays" begin
-            json, _ = to_wire(PointsGraphData())
-            json = parsed(json)
+            text, _ = to_wire(PointsGraphData())
+            json = message_json(text)
             json["value"]["xs"] = [1, 2.5]
             json["value"]["counts"] = [3]
             json["value"]["order"] = [1, 0]
-            data = from_wire(PointsGraphData, json)
+            data = from_wire(PointsGraphData, JSON.json(json))
             @test data.xs isa Vector{Float32}
             @test data.xs == [1, 2.5]
             @test data.counts isa Vector{Int32}
             @test data.order == [2, 1]
+        end
+
+        @testset "failures to read" begin
+            for (version, text) in ((2, "2"), (nothing, "null"), ([], "an array"), (Dict(), "an object"))
+                wire_message = JSON.json(envelope(Dict{String, Any}(); version))
+                error_message = "value: has the schema version $(text), not $(repr(SCHEMA_VERSION))"
+                @test_throws error_message from_wire(Box, wire_message)
+            end
+            @test_throws "x: does not fit in an int64" SomeGraphsSchema.read_integer(big(2)^70, "x")
+            @test SomeGraphsSchema.read_number(big(2)^70, "x") == 2.0^70
+            @test SomeGraphsSchema.read_field_index(3, "x") === 4
+        end
+    end
+
+    @testset "compiling" begin
+        @testset "concrete scalar fields" begin
+            for name in names(SomeGraphsSchema)
+                type = getfield(SomeGraphsSchema, name)
+                if type isa DataType && isstructtype(type) && parentmodule(type) === SomeGraphsSchema
+                    for field_type in fieldtypes(type)
+                        value_type = Base.typesplit(field_type, Nothing)
+                        if value_type <: Union{Number, AbstractString}
+                            @test isconcretetype(value_type)
+                        end
+                    end
+                end
+            end
+        end
+
+        @testset "precompile_wire" begin
+            @test precompile_wire(PointsGraph(), PointsGraphData(; xs = Float64[1])) === nothing
+        end
+
+        @testset "no runtime dispatch" begin
+            graph = PointsGraph()
+            JET.@test_opt target_modules = (SomeGraphsSchema,) to_wire(graph)
+            text, buffers = to_wire(graph)
+            JET.@test_opt target_modules = (SomeGraphsSchema,) from_wire(PointsGraph, text, buffers)
         end
     end
 
@@ -365,12 +463,12 @@ end
                 buffers = case_buffers(case["buffers"], case["value"])
                 written = get(case, "written", case)
                 expected_buffers = case_buffers(written["buffers"], written["value"])
-                json, written_buffers = to_wire(from_wire(type, envelope(case["value"]), buffers))
-                @test parsed(json) == envelope(written["value"])
+                text, written_buffers = to_wire(from_wire(type, JSON.json(envelope(case["value"])), buffers))
+                @test message_json(text) == envelope(written["value"])
                 @test written_buffers == expected_buffers
                 if get(case, "is_default", false)
-                    json, written_buffers = to_wire(type())
-                    @test parsed(json) == envelope(case["value"])
+                    text, written_buffers = to_wire(type())
+                    @test message_json(text) == envelope(case["value"])
                     @test written_buffers == buffers
                 end
             end
@@ -385,7 +483,7 @@ end
                 message =
                     replace(case["error"]["message"], r"\{(\d+)\}" => text -> string(parse(Int, text[2:(end - 1)]) + 1))
                 exception = try
-                    from_wire(type, wire_message, buffers)
+                    from_wire(type, JSON.json(wire_message), buffers)
                     nothing
                 catch caught
                     caught

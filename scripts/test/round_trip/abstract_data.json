@@ -9,6 +9,7 @@
         "names": { "$buffer": 4, "dtype": "string", "length": 1 },
         "labels": [null],
         "order": { "$buffer": 5, "dtype": "uint16", "length": 1 },
+        "highlighted": 0,
         "matrix": [],
         "selection": null,
         "tree": null

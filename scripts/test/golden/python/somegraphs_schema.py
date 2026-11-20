@@ -174,6 +174,50 @@ def _check_float(value: Any, path: str) -> float:
     return float(value)
 
 
+# The smallest magnitude which a float32 rounds to infinity.
+_FLOAT32_LIMIT = 2.0**128 - 2.0**103
+
+
+# Fail unless a (finite) float fits in a float32. It isn't rounded to one.
+def _check_float32_range(number: float, path: str) -> float:
+    if math.isfinite(number) and abs(number) >= _FLOAT32_LIMIT:
+        raise _wire_error(path, "does not fit in a float32")
+    return number
+
+
+# The float of a field which holds a single float.
+def _check_scalar_float(value: Any, path: str) -> float:
+    return _check_float32_range(_check_float(value, path), path)
+
+
+# The largest magnitude of an integer of R (whose integers are int32s, except for -2**31, which is its `NA`).
+_R_INTEGER_LIMIT = 2**31 - 1
+
+
+# Fail unless an int is an integer of R.
+def _check_int32_range(number: int, path: str) -> int:
+    if abs(number) > _R_INTEGER_LIMIT:
+        raise _wire_error(path, "does not fit in an int32")
+    return number
+
+
+# The int of a field which holds a single int.
+def _check_scalar_int(value: Any, path: str) -> int:
+    return _check_int32_range(_check_int(value, path), path)
+
+
+# Fail unless a (0-based) index is an index of R. R's indices are 1-based, so it must be below the limit.
+def _check_index_range(index: int, path: str) -> int:
+    if index >= _R_INTEGER_LIMIT:
+        raise _wire_error(path, "does not fit in an int32")
+    return index
+
+
+# The index of a field which holds a single index.
+def _check_scalar_index(value: Any, path: str) -> int:
+    return _check_index_range(_check_index(value, path), path)
+
+
 def _check_str(value: Any, path: str) -> str:
     if not _is_str(value):
         raise _type_error(path, "a str", value)
@@ -538,6 +582,16 @@ def _read_float(json: Any, _reader: _WireReader, path: str) -> float:
     return float(json)
 
 
+# The float of a field which holds a single float.
+def _read_scalar_float(json: Any, reader: _WireReader, path: str) -> float:
+    return _check_float32_range(_read_float(json, reader, path), path)
+
+
+# The int of a field which holds a single int.
+def _read_scalar_int(json: Any, reader: _WireReader, path: str) -> int:
+    return _check_int32_range(_read_int(json, reader, path), path)
+
+
 def _read_str(json: Any, _reader: _WireReader, path: str) -> str:
     if not isinstance(json, str):
         raise _wire_error(path, "expected a string")
@@ -549,6 +603,11 @@ def _read_index(json: Any, reader: _WireReader, path: str) -> int:
     if index < 0:
         raise _wire_error(path, "expected a (0-based) index")
     return index
+
+
+# The index of a field which holds a single index.
+def _read_scalar_index(json: Any, reader: _WireReader, path: str) -> int:
+    return _check_index_range(_read_index(json, reader, path), path)
 
 
 def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str], Enumerated]:
@@ -896,14 +955,14 @@ class Circle(Shape):
     _FIELD_NAMES = ("radius",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "radius": _check_float,
+        "radius": _check_scalar_float,
     }
 
     _KIND = "Circle"
 
     _IS_ABSTRACT = False
 
-    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("radius", _write_float, _read_float),)
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("radius", _write_float, _read_scalar_float),)
 
     radius: float
     """
@@ -924,8 +983,8 @@ class Square(Polygon):
     _FIELD_NAMES = ("side", "angle")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "side": _check_float,
-        "angle": _check_float,
+        "side": _check_scalar_float,
+        "angle": _check_scalar_float,
     }
 
     _KIND = "Square"
@@ -933,8 +992,8 @@ class Square(Polygon):
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("side", _write_float, _read_float),
-        ("angle", _write_float, _read_float),
+        ("side", _write_float, _read_scalar_float),
+        ("angle", _write_float, _read_scalar_float),
     )
 
     side: float
@@ -1138,15 +1197,15 @@ class Size(SchemaStruct):
     _FIELD_NAMES = ("width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "width": _check_int,
-        "height": _check_int,
+        "width": _check_scalar_int,
+        "height": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("width", _write_int, _read_int),
-        ("height", _write_int, _read_int),
+        ("width", _write_int, _read_scalar_int),
+        ("height", _write_int, _read_scalar_int),
     )
 
     width: int
@@ -1188,15 +1247,15 @@ class Box(SchemaStruct):
     _FIELD_NAMES = ("x0", "x1")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "x0": _check_float,
-        "x1": _check_float,
+        "x0": _check_scalar_float,
+        "x1": _check_scalar_float,
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("x0", _write_float, _read_float),
-        ("x1", _write_float, _read_float),
+        ("x0", _write_float, _read_scalar_float),
+        ("x1", _write_float, _read_scalar_float),
     )
 
     x0: float
@@ -1219,12 +1278,37 @@ class PointsGraphData(AbstractGraphData):
     The data of a :py:obj:`PointsGraph`.
     """
 
-    __slots__ = ("labels", "matrix", "tree", "_xs", "_sizes", "_counts", "_mask", "_names", "_order", "_selection")
+    __slots__ = (
+        "labels",
+        "highlighted",
+        "matrix",
+        "tree",
+        "_xs",
+        "_sizes",
+        "_counts",
+        "_mask",
+        "_names",
+        "_order",
+        "_selection",
+    )
 
-    _FIELD_NAMES = ("xs", "sizes", "counts", "mask", "names", "labels", "order", "matrix", "selection", "tree")
+    _FIELD_NAMES = (
+        "xs",
+        "sizes",
+        "counts",
+        "mask",
+        "names",
+        "labels",
+        "order",
+        "highlighted",
+        "matrix",
+        "selection",
+        "tree",
+    )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "labels": _check_sequence(_check_maybe(_check_str)),
+        "highlighted": _check_maybe(_check_scalar_index),
         "matrix": _check_sequence(_check_sequence(_check_float)),
         "tree": _check_maybe(_check_instance(Tree)),
     }
@@ -1241,6 +1325,7 @@ class PointsGraphData(AbstractGraphData):
         ("names", _write_maybe(_write_array(_STRINGS)), _read_maybe(_read_array(_STRINGS))),
         ("labels", _write_sequence(_write_maybe(_write_str)), _read_sequence(_read_maybe(_read_str))),
         ("order", _write_array(_INDICES), _read_array(_INDICES)),
+        ("highlighted", _write_maybe(_write_index), _read_maybe(_read_scalar_index)),
         ("matrix", _write_sequence(_write_sequence(_write_float)), _read_sequence(_read_sequence(_read_float))),
         ("selection", _write_maybe(_write_struct(Box)), _read_maybe(_read_struct(Box))),
         ("tree", _write_maybe(_write_tree), _read_maybe(_read_tree)),
@@ -1249,6 +1334,11 @@ class PointsGraphData(AbstractGraphData):
     labels: Sequence[str | None]
     """
     The label of each point (or null for none).
+    """
+
+    highlighted: int | None
+    """
+    The index of the highlighted point, if any.
     """
 
     matrix: Sequence[Sequence[float]]
@@ -1271,6 +1361,7 @@ class PointsGraphData(AbstractGraphData):
         names: npt.ArrayLike | None = None,
         labels: Sequence[str | None] = (),
         order: npt.ArrayLike = (0, 1),
+        highlighted: int | None = None,
         matrix: Sequence[Sequence[float]] = ((1, 2.5),),
         selection: Box | tuple[Any, ...] | None = None,
         tree: Tree | None = None,
@@ -1282,6 +1373,7 @@ class PointsGraphData(AbstractGraphData):
         setattr(self, "names", names)
         setattr(self, "labels", labels)
         setattr(self, "order", order)
+        setattr(self, "highlighted", highlighted)
         setattr(self, "matrix", matrix)
         setattr(self, "selection", selection)
         setattr(self, "tree", tree)
@@ -1396,7 +1488,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "mode": _check_instance(Mode),
-        "width": _check_maybe(_check_int),
+        "width": _check_maybe(_check_scalar_int),
         "is_shown": _check_bool,
         "title": _check_str,
     }
@@ -1411,7 +1503,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         ("palette", _write_struct(Palette), _read_union(Palette)),
         ("box", _write_struct(Box), _read_struct(Box)),
         ("size", _write_struct(Size), _read_struct(Size)),
-        ("width", _write_maybe(_write_int), _read_maybe(_read_int)),
+        ("width", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
         ("is_shown", _write_bool, _read_bool),
         ("title", _write_str, _read_str),
     )

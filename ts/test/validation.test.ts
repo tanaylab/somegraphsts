@@ -16,6 +16,7 @@ const DATA: Json = {
     names: ["a", "b"],
     labels: ["x", null],
     order: [1, 0],
+    highlighted: null,
     matrix: [
         [1, 2],
         [3, 4],

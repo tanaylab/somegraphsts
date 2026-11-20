@@ -78,6 +78,8 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     GRAPH,
     "Maybe",
     "Hclust",
+    "JSON",
+    "PrecompileTools",
     "OrderedDict",
     "NamedVector",
     "WireReader",
@@ -87,6 +89,14 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "ELEMENT_DTYPES",
     "ELEMENT_NAMES",
 ]);
+// The concrete types of scalar fields, which the constructors and the field assignments convert to.
+const FIELD_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
+    boolean: "Bool",
+    integer: "Int",
+    number: "Float32",
+    string: "String",
+};
+// The (permissive) types of the elements of vectors, and of the arguments of the scalar shorthands.
 const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     boolean: "Bool",
     integer: "Integer",
@@ -170,8 +180,10 @@ export function julia_module(model: Model): string {
     blocks.push(
         [
             "import Clustering.Hclust  # NOLINT",
+            "import JSON",
             "import NamedArrays.NamedVector  # NOLINT",
             "import OrderedCollections.OrderedDict  # NOLINT",
+            "import PrecompileTools",
         ].join("\n"),
     );
     blocks.push("# Either a value of the type `T`, or `nothing`.\nconst Maybe = Union{T, Nothing} where {T}");
@@ -234,8 +246,34 @@ export function julia_module(model: Model): string {
                 unreachable(definition);
         }
     }
+    blocks.push(compile_workload(model));
     blocks.push("end");
     return `${blocks.join("\n\n")}\n`;
+}
+
+// The precompile workload: the wire forms of a default value of each graph kind which has one, and the buffers of the
+// plain vectors of each kind of elements.
+function compile_workload(model: Model): string {
+    const graphs = model.graphs
+        .filter((graph) => struct_named(model, graph.name).fields.every((field) => "default" in field))
+        .map((graph) => `${INDENT}precompile_wire(${graph.name}())`);
+    return [
+        "PrecompileTools.@compile_workload begin",
+        ...graphs,
+        `${INDENT}buffers = Vector{UInt8}[]`,
+        `${INDENT}for (values, element) in (`,
+        `${INDENT}${INDENT}(Float32[1], :number),`,
+        `${INDENT}${INDENT}(Int32[1], :integer),`,
+        `${INDENT}${INDENT}(Int32[1], :index),`,
+        `${INDENT}${INDENT}(Bool[true], :boolean),`,
+        `${INDENT}${INDENT}(String["a"], :string),`,
+        `${INDENT})`,
+        `${INDENT}${INDENT}reference = write_buffer(values, buffers, "value", element)`,
+        `${INDENT}${INDENT}reader = WireReader(buffers, fill(false, length(buffers)))`,
+        `${INDENT}${INDENT}read_bufferable(reference, reader, "value", element)`,
+        `${INDENT}end`,
+        "end",
+    ].join("\n");
 }
 
 // A Julia call (or a function signature) `name(items...)tail`, at an indentation. It is on one line if it fits the
@@ -367,7 +405,7 @@ function exported_names(model: Model, layout: GraphLayout | null): string[] {
     if (layout !== null && layout.union === null) {
         names.push(GRAPH);
     }
-    names.push("SCHEMA_VERSION", "from_wire", "to_wire");
+    names.push("SCHEMA_VERSION", "from_wire", "precompile_wire", "to_wire");
     return [...new Set(names)].sort();
 }
 
@@ -431,23 +469,47 @@ function struct_wire_methods(definition: StructDefinition): string[] {
     ].join("\n");
     const names = fields.map((field) => JSON.stringify(field.name));
     const names_tuple = `(${names.join(", ")}${names.length === 1 ? "," : ""})`;
-    const read_items = fields.map((field) => {
-        const json = `json[${JSON.stringify(field.name)}]`;
-        return `${field.name} = ${read_expression(field.type, json, field_path(field), 0)}`;
-    });
+    // The positional constructor. A vector read from a buffer has the buffer's dtype, which is only known when reading,
+    // so a struct with such fields is constructed through a function barrier.
+    const read_items = fields.map((field) =>
+        read_expression(field.type, `object[${JSON.stringify(field.name)}]`, field_path(field), 0),
+    );
     const read_signature = [
         `::Type{${name}}`,
-        "json",
+        "@nospecialize(json)",
         `${is_buffers_used ? "reader" : ""}::WireReader`,
         "path::AbstractString",
     ];
+    const kind_value = kind === null ? "nothing" : JSON.stringify(kind);
+    const construction = fields.some((field) => is_buffer_field(field.type))
+        ? julia_call(INDENT, "return Core.invokelatest", false, [name, ...read_items], `::${name}`)
+        : julia_call(INDENT, `return ${name}`, false, read_items, "");
     const read_method = [
         julia_call("", "function read_struct", false, read_signature, `::${name}`),
-        `${INDENT}read_object(json, path, ${names_tuple}, ${kind === null ? "nothing" : JSON.stringify(kind)})`,
-        julia_call(INDENT, `return ${name}`, true, read_items, ""),
+        `${INDENT}${is_any_field ? "object = " : ""}read_object(json, path, ${names_tuple}, ${kind_value})`,
+        construction,
         "end",
     ].join("\n");
     return [write_method, read_method];
+}
+
+// Whether a field may be a buffer: an array which may be a buffer, or a nullable one.
+function is_buffer_field(type: FieldType): boolean {
+    switch (type.kind) {
+        case "array":
+            return type.buffer !== null;
+        case "nullable":
+            return is_buffer_field(type.inner);
+        case "scalar":
+        case "index":
+        case "tree":
+        case "struct":
+        case "union":
+        case "enum":
+            return false;
+        default:
+            return unreachable(type);
+    }
 }
 
 // Whether writing (or reading) a field type passes the buffers (or their reader) on: a struct, a union, or an array
@@ -473,7 +535,7 @@ function uses_buffers(type: FieldType): boolean {
 
 // The `read_struct` method of a union, which reads the member its `kind` names.
 function union_read_method(union: UnionDefinition, model: Model): string {
-    const signature = [`::Type{${union.name}}`, "json", "reader::WireReader", "path::AbstractString"];
+    const signature = [`::Type{${union.name}}`, "@nospecialize(json)", "reader::WireReader", "path::AbstractString"];
     const branches = leaf_structs(model, union.name).flatMap((leaf, index) => [
         `${INDENT}${index === 0 ? "if" : "elseif"} kind == ${JSON.stringify(leaf.name)}`,
         `${INDENT}${INDENT}return read_struct(${leaf.name}, json, reader, path)`,
@@ -490,28 +552,40 @@ function union_read_method(union: UnionDefinition, model: Model): string {
 }
 
 // A Julia expression of the wire form of a field's `value` (also an expression), at a `path` (a Julia expression).
-// Nested vectors use the variables of their `depth`.
+// Nested vectors use the variables of their `depth`. A field (at depth 0) whose type is abstract (a vector, a union or
+// a tree) is written through a function barrier, which is compiled for the value's concrete type. Below it, the types
+// are concrete.
 function write_expression(type: FieldType, value: string, path: string, depth: number): string {
+    const is_field = depth === 0;
+    const call = (name: string, items: readonly string[], result: string) =>
+        is_field ? `Core.invokelatest(${[name, ...items].join(", ")})::${result}` : `${name}(${items.join(", ")})`;
     switch (type.kind) {
         case "scalar":
             return `write_${type.scalar}(${value}, ${path})`;
         case "index":
             return `write_index(${value}, ${path})`;
         case "tree":
-            return `write_tree(${value}, ${path})`;
+            return call("write_tree", [value, path], "Dict{String, Any}");
         case "struct":
-        case "union":
             return `write_struct(${value}, buffers, ${path})`;
+        case "union":
+            return call("write_struct", [value, "buffers", path], "Dict{String, Any}");
         case "enum":
             return `string(${value})`;
         case "array": {
             if (type.buffer !== null) {
-                return `write_buffer(${value}, buffers, ${path}, ${buffer_element(type.element)})`;
+                return call(
+                    "write_buffer",
+                    [value, "buffers", path, buffer_element(type.element)],
+                    "Union{Dict{String, Any}, Vector{Any}}",
+                );
             }
             const element = `element_${String(depth)}`;
-            const index = `index_${String(depth)}`;
-            const element_value = write_expression(type.element, element, `element_path(${path}, ${index})`, depth + 1);
-            return `${wire_type(type.element)}[${element_value} for (${index}, ${element}) in enumerate(${value})]`;
+            const element_path = `path_${String(depth)}`;
+            const element_value = write_expression(type.element, element, element_path, depth + 1);
+            const writer = `(${element}, ${element_path}) -> ${element_value}`;
+            const element_type = wire_type(type.element);
+            return call("write_vector", [element_type, writer, value, path], `Vector{${element_type}}`);
         }
         case "nullable": {
             // Bound once, so the compiler knows it isn't `nothing` in the second branch (which it can't know of a field
@@ -566,9 +640,17 @@ function wire_type(type: FieldType): string {
 function read_expression(type: FieldType, json: string, path: string, depth: number): string {
     switch (type.kind) {
         case "scalar":
+            // A number field is a `Float32`, and an integer field fits in R's integers, while the elements of nested
+            // vectors are read as they are.
+            if (depth === 0 && type.scalar === "number") {
+                return `read_float32(${json}, ${path})`;
+            }
+            if (depth === 0 && type.scalar === "integer") {
+                return `read_field_integer(${json}, ${path})`;
+            }
             return `read_${type.scalar}(${json}, ${path})`;
         case "index":
-            return `read_index(${json}, ${path})`;
+            return depth === 0 ? `read_field_index(${json}, ${path})` : `read_index(${json}, ${path})`;
         case "tree":
             return `read_tree(${json}, ${path})`;
         case "struct":
@@ -642,15 +724,67 @@ function graph_kind_declaration(graph: GraphKind, definition: StructDefinition, 
     return [documented, constructor.join("\n")].join("\n\n");
 }
 
-// The declaration of a struct, with its docstring.
+// The declaration of a struct, with its docstring. A struct with a checked field (see `field_check`) checks it in its
+// constructor and in its `setproperty!`.
 function struct_declaration(definition: StructDefinition, model: Model): string {
+    const { name, fields } = definition;
     const supertype = definition.parent === null ? "" : ` <: ${definition.parent}`;
-    const lines = [
-        `@kwdef mutable struct ${definition.name}${supertype}`,
-        ...definition.fields.map((field) => `${INDENT}${field_declaration(field, model)}`),
+    const header = `@kwdef mutable struct ${name}${supertype}`;
+    const field_lines = fields.map((field) => `${INDENT}${field_declaration(field, model)}`);
+    const documented = docstring([header, ...field_lines, "end"], definition.doc, field_items(fields));
+    const checks = fields.map((field) => field_check(field, field.name, `"${name}.${field.name}"`));
+    if (checks.every((check) => check === null)) {
+        return `${documented}${[header, ...field_lines, "end"].join("\n")}`;
+    }
+    const checked_values = fields.map((field, index) => checks[index] ?? field.name);
+    const constructor = [
+        julia_call(
+            INDENT,
+            `function ${name}`,
+            false,
+            fields.map((field) => field.name),
+            "",
+        ),
+        julia_call(`${INDENT}${INDENT}`, "return new", false, checked_values, ""),
+        `${INDENT}end`,
+    ];
+    const branches = fields.flatMap((field) => {
+        const check = field_check(field, "field_value", `"${name}.${field.name}"`);
+        if (check === null) {
+            return [];
+        }
+        return [
+            `${INDENT}if name === :${field.name}`,
+            `${INDENT}${INDENT}return setfield!(value, :${field.name}, ${check})`,
+            `${INDENT}end`,
+        ];
+    });
+    const setter = [
+        `function Base.setproperty!(value::${name}, name::Symbol, field_value)`,
+        ...branches,
+        `${INDENT}return setfield!(value, name, convert(fieldtype(${name}, name), field_value))`,
         "end",
     ];
-    return docstring(lines, definition.doc, field_items(definition.fields)) + lines.join("\n");
+    return [`${documented}${[header, ...field_lines, "", ...constructor, "end"].join("\n")}`, setter.join("\n")].join(
+        "\n\n",
+    );
+}
+
+// The expression of a checked value of a field, from a `value` (an expression), whose errors name the `path` (also an
+// expression), or null if the field isn't checked. A number field fails if it overflows a `Float32`, and an integer or
+// index field if R's integers can't hold it.
+function field_check(field: Field, value: string, path: string): string | null {
+    const is_nullable = field.type.kind === "nullable";
+    const type = field.type.kind === "nullable" ? field.type.inner : field.type;
+    let check: string;
+    if (type.kind === "index" || (type.kind === "scalar" && type.scalar === "integer")) {
+        check = `checked_integer(${value}, ${path})`;
+    } else if (type.kind === "scalar" && type.scalar === "number") {
+        check = `checked_number(${value}, ${path})`;
+    } else {
+        return null;
+    }
+    return is_nullable ? `(${value} === nothing ? nothing : ${check})` : check;
 }
 
 // The declaration of a field, with its default (if any).
@@ -706,13 +840,14 @@ function docstring(signature: readonly string[], doc: Doc, items: readonly strin
     return `"""\n${body}\n"""\n`;
 }
 
-// The (permissive) Julia type of a field.
-function julia_type(type: FieldType): string {
+// The Julia type of a field, or of the elements of a vector. A scalar field has a concrete type, which the constructor
+// and the field assignment convert to. A vector's (permissive) type is abstract, so the caller's data isn't copied.
+function julia_type(type: FieldType, is_element = false): string {
     switch (type.kind) {
         case "scalar":
-            return SCALAR_TYPES[type.scalar];
+            return (is_element ? SCALAR_TYPES : FIELD_SCALAR_TYPES)[type.scalar];
         case "index":
-            return "Integer";
+            return is_element ? "Integer" : "Int";
         case "tree":
             return "Hclust";
         case "struct":
@@ -720,9 +855,9 @@ function julia_type(type: FieldType): string {
         case "enum":
             return type.name;
         case "array":
-            return `AbstractVector{<:${julia_type(type.element)}}`;
+            return `AbstractVector{<:${julia_type(type.element, true)}}`;
         case "nullable":
-            return `Maybe{${julia_type(type.inner)}}`;
+            return `Maybe{${julia_type(type.inner, is_element)}}`;
         default:
             return unreachable(type);
     }

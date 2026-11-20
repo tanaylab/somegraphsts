@@ -84,6 +84,10 @@ describe("r_module emits", () => {
         assert.match(r, /indices = list\(write = \.write_index_buffer, read = \.read_typed_indices\)/);
     });
 
+    it("the reader of a number field, which must fit in a float32", () => {
+        assert.match(r, /x0 = list\(write = \.write_number, read = \.read_float\)/);
+    });
+
     it("the version of the schema", () => {
         assert.match(r, /^schema_version <- "1\.0"$/m);
     });

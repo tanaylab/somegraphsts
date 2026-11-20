@@ -1,68 +1,85 @@
 """
-    to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
+    to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
 
-Convert a value of a type of the schema to its wire form: JSON-able data (to give to `JSON.json`), and the binary
-buffers it refers to. The data is the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and
-trees become the SciPy linkage layout.
+Convert a value of a type of the schema to its wire form: JSON text, and the binary buffers it refers to. The text is
+the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and trees become the SciPy linkage
+layout.
 
 Every non-empty vector of numbers, integers, indices, booleans or strings is written as a buffer, and an empty one
-inline (as an empty JSON array). A vector whose element type is
-one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it.
-Any other vector is converted to the default dtype of its field: `Float32` for numbers, `Int32` for integers and
-indices.
+inline (as an empty JSON array). A vector whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8`
+to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it. Any other vector is converted to the default dtype of its
+field: `Float32` for numbers, `Int32` for integers and indices.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
 a non-finite number, or a value which doesn't fit in the default dtype.
 """
-function to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
+function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
     buffers = Vector{UInt8}[]
-    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, name))
-    return (message, buffers)
+    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, String(name)))
+    return (Core.invokelatest(JSON.json, message)::String, buffers)
 end
 
 """
     from_wire(
         type::Type,
-        json,
+        text::AbstractString,
         buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
         name::AbstractString = "value",
     )
 
-Build a value of a `type` of the schema from its wire form: parsed JSON (e.g. by `JSON.parse`) of the message
+Build a value of a `type` of the schema from its wire form: the JSON text of the message
 `{"version": SCHEMA_VERSION, "value": ...}`, and the binary buffers it refers to. Indices become 1-based, and trees
 become `Hclust`.
 
 A vector sent as a buffer keeps the buffer's dtype. A vector sent inline (as a JSON array) gets the default dtype of its
-field: `Float32` for numbers, `Int32` for integers and indices.
+field: `Float32` for numbers, `Int32` for integers and indices. A number field is a `Float32`.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
 message is of another version of the schema, and if a buffer isn't referenced.
 """
 function from_wire(
-    type::Type,
-    json,
+    type::Type{T},
+    text::AbstractString,
     buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
     name::AbstractString = "value",
-)
-    if !(json isa AbstractDict) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
-        wire_error(name, "expected {version, value}")
+)::T where {T}
+    path = String(name)
+    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})  # NOLINT
+    if !(json isa Dict{String, Any}) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
+        wire_error(path, "expected {version, value}")
     end
-    if json["version"] != SCHEMA_VERSION
-        wire_error(name, "has the schema version $(repr(json["version"])), not $(repr(SCHEMA_VERSION))")
+    version = json["version"]
+    if !(version isa String && version == SCHEMA_VERSION)
+        wire_error(path, "has the schema version $(json_text(version)), not $(repr(SCHEMA_VERSION))")
     end
     reader = WireReader(buffers, fill(false, length(buffers)))
-    value = read_struct(type, json["value"], reader, name)
+    value = read_struct(type, json["value"], reader, path)
     for (index, is_referenced) in enumerate(reader.is_referenced)
         if !is_referenced
-            wire_error(name, "the buffer $(index - 1) isn't referenced")
+            wire_error(path, "the buffer $(index - 1) isn't referenced")
         end
     end
     return value
 end
 
+"""
+    precompile_wire(values...)::Nothing
+
+Convert each of the `values` to the wire and back (by [`to_wire`](@ref) and [`from_wire`](@ref)), to compile the code
+of their types. A package which uses this module calls it in its precompile workload, with values holding the types it
+actually uses (e.g. a `PyArray` in a vector field).
+"""
+function precompile_wire(values...)::Nothing
+    for value in values
+        text, buffers = to_wire(value)
+        from_wire(typeof(value), text, buffers)
+    end
+    return nothing
+end
+
 # The binary buffers of a value being read from the wire, and which of them it referenced.
-struct WireReader
-    buffers::AbstractVector{<:AbstractVector{UInt8}}
+struct WireReader{B <: AbstractVector{<:AbstractVector{UInt8}}}
+    buffers::B
     is_referenced::Vector{Bool}
 end
 
@@ -80,12 +97,35 @@ function element_path(path::AbstractString, index::Integer)::String
     end
 end
 
+# A parsed JSON value as JSON text, for an error message.
+function json_text(@nospecialize(json))::String
+    if json isa String
+        return repr(json)
+    elseif json isa Int64 || json isa Float64 || json isa Bool || json isa BigInt
+        return string(json)
+    elseif json === nothing
+        return "null"
+    elseif json isa Vector{Any}
+        return "an array"
+    else
+        return "an object"
+    end
+end
+
 function write_boolean(value::Bool, ::AbstractString)::Bool
     return value
 end
 
 function write_integer(value::Integer, ::AbstractString)::Int
     return Int(value)
+end
+
+# A number of a field, which JSON writes as the shortest decimal which reads back as the same `Float32`.
+function write_number(value::Float32, path::AbstractString)::Float32
+    if !isfinite(value)
+        wire_error(path, "is not finite: $(value)")
+    end
+    return value
 end
 
 function write_number(value::Real, path::AbstractString)::Float64
@@ -107,6 +147,16 @@ function write_index(value::Integer, path::AbstractString)::Int
     return Int(value) - 1
 end
 
+# The elements of a vector which may not be a buffer, each written by `write_element(element, element_path)`.
+function write_vector(
+    ::Type{T},
+    write_element::F,
+    values::AbstractVector,
+    path::AbstractString,
+)::Vector{T} where {T, F}
+    return T[write_element(value, element_path(path, index)) for (index, value) in enumerate(values)]
+end
+
 # The element types of the buffers of each dtype (except for strings).
 const DTYPE_TYPES = Dict{String, DataType}(
     "float32" => Float32,
@@ -122,15 +172,15 @@ const DTYPE_TYPES = Dict{String, DataType}(
     "bool" => Bool,
 )
 
-const INTEGER_DTYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+const INTEGER_DTYPES = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
 
 # The dtypes of the buffers of the elements of each kind, and the name of these elements in errors.
-const ELEMENT_DTYPES = Dict{Symbol, Tuple{Vararg{String}}}(
-    :number => ("float32", "float64", INTEGER_DTYPES...),
+const ELEMENT_DTYPES = Dict{Symbol, Vector{String}}(
+    :number => ["float32", "float64", INTEGER_DTYPES...],
     :integer => INTEGER_DTYPES,
     :index => INTEGER_DTYPES,
-    :boolean => ("bool",),
-    :string => ("string",),
+    :boolean => ["bool"],
+    :string => ["string"],
 )
 
 const ELEMENT_NAMES = Dict{Symbol, String}(
@@ -141,7 +191,8 @@ const ELEMENT_NAMES = Dict{Symbol, String}(
     :string => "strings",
 )
 
-# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline.
+# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline. A vector
+# whose element type isn't a dtype of its `element` kind is converted to the default dtype.
 function write_buffer(
     values::AbstractVector,
     buffers::Vector{Vector{UInt8}},
@@ -151,32 +202,45 @@ function write_buffer(
     if isempty(values)
         return Any[]
     elseif element == :string
-        dtype = "string"
-        bytes = string_bytes(values, path)
-    else
-        typed = element == :index ? wire_indices(values, path) : typed_values(values, path, element)
-        dtype = buffer_dtype_of(eltype(typed))::String
-        bytes = Vector{UInt8}(undef, sizeof(eltype(typed)) * length(typed))
-        reinterpret(eltype(typed), bytes) .= htol.(typed)
-    end
-    push!(buffers, bytes)
-    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => length(values))
-end
-
-# The values, if their element type is a dtype of the `element` kind, or else converted to its default dtype.
-function typed_values(values::AbstractVector, path::AbstractString, element::Symbol)::AbstractVector
-    if buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
-        return values
+        return pushed_buffer!(buffers, "string", string_bytes(values, path), length(values))
+    elseif element == :index
+        return write_typed(wire_indices(values, path), buffers)
+    elseif buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
+        return write_typed(values, buffers)
     elseif element == :number
-        return Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+        return write_typed(
+            Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            buffers,
+        )
     else
         @assert element == :integer  # A vector of booleans always has the `bool` dtype.
-        return Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+        return write_typed(
+            Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            buffers,
+        )
     end
+end
+
+# Write a vector, whose element type is a buffer dtype, as a buffer of little-endian values.
+function write_typed(values::AbstractVector{T}, buffers::Vector{Vector{UInt8}})::Dict{String, Any} where {T}
+    bytes = Vector{UInt8}(undef, sizeof(T) * length(values))
+    reinterpret(T, bytes) .= htol.(values)
+    return pushed_buffer!(buffers, buffer_dtype_of(T)::String, bytes, length(values))
+end
+
+# Add the `bytes` of a buffer to the `buffers`, returning its reference.
+function pushed_buffer!(
+    buffers::Vector{Vector{UInt8}},
+    dtype::String,
+    bytes::Vector{UInt8},
+    n_values::Int,
+)::Dict{String, Any}
+    push!(buffers, bytes)
+    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => n_values)
 end
 
 # The 0-based indices of 1-based ones, in their own element type, if it is a dtype of integers, or else as `Int32`.
-function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)::AbstractVector{<:Integer}
+function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)
     for (index, value) in enumerate(values)
         if value < 1
             wire_error(element_path(path, index), "is not a (1-based) index: $(value)")
@@ -216,6 +280,24 @@ function fitted_int32(value::Integer, path::AbstractString)::Int32
     return Int32(value)
 end
 
+# The largest magnitude of an integer field. Every language holds it, including R, whose integers are 32 bits but don't
+# hold `typemin(Int32)`.
+const MAX_FIELD_INTEGER = 2^31 - 1
+
+# The value of an integer field, which fails unless its magnitude is at most `MAX_FIELD_INTEGER`.
+function checked_integer(value, path::AbstractString)::Int
+    integer = convert(Int, value)::Int
+    if !(-MAX_FIELD_INTEGER <= integer <= MAX_FIELD_INTEGER)
+        wire_error(path, "does not fit in an int32")
+    end
+    return integer
+end
+
+# The value of a number field, which may round it, but fails if it overflows a `Float32`.
+function checked_number(value, path::AbstractString)::Float32
+    return fitted_float32(convert(Real, value)::Real, path)
+end
+
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL.
 function string_bytes(values::AbstractVector{<:AbstractString}, path::AbstractString)::Vector{UInt8}
     bytes = IOBuffer()
@@ -241,7 +323,8 @@ function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
         push!(sizes, wire_node_size(left, sizes, n_leaves) + wire_node_size(right, sizes, n_leaves))
     end
     heights = Float64[
-        write_number(height, element_path("$(path).heights", index)) for (index, height) in enumerate(hclust.heights)
+        write_number(Float64(height), element_path("$(path).heights", index)) for
+        (index, height) in enumerate(hclust.heights)
     ]
     order = hclust.order .- 1
     check_tree(lefts, rights, heights, sizes, order, path)
@@ -279,9 +362,14 @@ function wire_node_size(node::Integer, sizes::AbstractVector{<:Integer}, n_leave
     end
 end
 
-# Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
-function read_object(json, path::AbstractString, names::Tuple, kind::Union{Nothing, AbstractString})::AbstractDict
-    if !(json isa AbstractDict)
+# The JSON object, after checking it has exactly the `names` (and the `kind`, if given).
+function read_object(
+    @nospecialize(json),
+    path::AbstractString,
+    names::Tuple{Vararg{String}},
+    kind::Maybe{String},
+)::Dict{String, Any}
+    if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     for key in keys(json)
@@ -294,21 +382,24 @@ function read_object(json, path::AbstractString, names::Tuple, kind::Union{Nothi
             wire_error("$(path).$(name)", "is missing")
         end
     end
-    if kind !== nothing && get(json, "kind", nothing) != kind
-        wire_error("$(path).kind", "expected $(repr(kind))")
+    if kind !== nothing
+        json_kind = get(json, "kind", nothing)
+        if !(json_kind isa String && json_kind == kind)
+            wire_error("$(path).kind", "expected $(repr(kind))")
+        end
     end
     return json
 end
 
 # The `kind` of an object of a union.
-function read_kind(json, path::AbstractString)::String
-    if !(json isa AbstractDict)
+function read_kind(@nospecialize(json), path::AbstractString)::String
+    if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     return read_string(get(json, "kind", nothing), "$(path).kind")
 end
 
-function read_boolean(json, path::AbstractString)::Bool
+function read_boolean(@nospecialize(json), path::AbstractString)::Bool
     if !(json isa Bool)
         wire_error(path, "expected a boolean")
     end
@@ -316,30 +407,38 @@ function read_boolean(json, path::AbstractString)::Bool
 end
 
 # As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
-function read_integer(json, path::AbstractString)::Int
-    if json isa AbstractFloat && isinteger(json) && -(2.0^63) <= json < 2.0^63
+function read_integer(@nospecialize(json), path::AbstractString)::Int
+    if json isa Int64
+        return json
+    elseif json isa Float64 && isinteger(json) && -(2.0^63) <= json < 2.0^63
         return Int(json)
-    elseif !(json isa Integer) || json isa Bool
+    elseif json isa BigInt
+        wire_error(path, "does not fit in an int64")
+    else
         wire_error(path, "expected an integer")
     end
-    return json
 end
 
-function read_number(json, path::AbstractString)::Float64
-    if !(json isa Real) || json isa Bool
+function read_number(@nospecialize(json), path::AbstractString)::Float64
+    if json isa Float64
+        return json
+    elseif json isa Int64
+        return Float64(json)
+    elseif json isa BigInt
+        return Float64(json)
+    else
         wire_error(path, "expected a number")
     end
-    return json
 end
 
-function read_string(json, path::AbstractString)::String
-    if !(json isa AbstractString)
+function read_string(@nospecialize(json), path::AbstractString)::String
+    if !(json isa String)
         wire_error(path, "expected a string")
     end
     return json
 end
 
-function read_index(json, path::AbstractString)::Int
+function read_index(@nospecialize(json), path::AbstractString)::Int
     index = read_integer(json, path)
     if index < 0
         wire_error(path, "expected a (0-based) index")
@@ -347,19 +446,24 @@ function read_index(json, path::AbstractString)::Int
     return index + 1
 end
 
-function read_enum(type::Type{<:Enum}, json, path::AbstractString)
+function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E where {E <: Enum}
     text = read_string(json, path)
-    for value in instances(type)
+    for value in instances(E)
         if string(value) == text
             return value
         end
     end
-    return wire_error(path, "is not a $(type): $(repr(text))")
+    return wire_error(path, "is not a $(E): $(repr(text))")
 end
 
 # A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
-function read_vector(::Type{T}, read_element::Function, json, path::AbstractString)::Vector{T} where {T}
-    if !(json isa AbstractVector)
+function read_vector(
+    ::Type{T},
+    read_element::F,
+    @nospecialize(json),
+    path::AbstractString,
+)::Vector{T} where {T, F}
+    if !(json isa Vector{Any})
         wire_error(path, "expected an array")
     end
     return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
@@ -367,8 +471,13 @@ end
 
 # A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
 # vector gets the default dtype of its elements.
-function read_bufferable(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
-    if json isa AbstractDict
+function read_bufferable(
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+    element::Symbol,
+)::AbstractVector
+    if json isa Dict{String, Any}
         return read_buffer(json, reader, path, element)
     elseif element == :number
         return read_vector(Float32, read_float32, json, path)
@@ -384,23 +493,38 @@ function read_bufferable(json, reader::WireReader, path::AbstractString, element
     end
 end
 
-function read_float32(json, path::AbstractString)::Float32
+function read_float32(@nospecialize(json), path::AbstractString)::Float32
     return fitted_float32(read_number(json, path), path)
 end
 
-function read_int32(json, path::AbstractString)::Int32
+function read_int32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_integer(json, path), path)
 end
 
-function read_index32(json, path::AbstractString)::Int32
+function read_index32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_index(json, path), path)
 end
 
-function read_buffer(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
-    read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
-    index = read_integer(json["\$buffer"], "$(path).\$buffer")
-    dtype = read_string(json["dtype"], "$(path).dtype")
-    n_values = read_integer(json["length"], "$(path).length")
+# An integer field, whose magnitude is at most `MAX_FIELD_INTEGER`.
+function read_field_integer(@nospecialize(json), path::AbstractString)::Int
+    return checked_integer(read_integer(json, path), path)
+end
+
+# An index field, whose (1-based) value is at most `MAX_FIELD_INTEGER`.
+function read_field_index(@nospecialize(json), path::AbstractString)::Int
+    return checked_integer(read_index(json, path), path)
+end
+
+function read_buffer(
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+    element::Symbol,
+)::AbstractVector
+    object = read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
+    index = read_integer(object["\$buffer"], "$(path).\$buffer")
+    dtype = read_string(object["dtype"], "$(path).dtype")
+    n_values = read_integer(object["length"], "$(path).length")
     if !(dtype in ELEMENT_DTYPES[element])
         wire_error("$(path).dtype", "is not a dtype of $(ELEMENT_NAMES[element]): $(repr(dtype))")
     end
@@ -412,43 +536,50 @@ function read_buffer(json, reader::WireReader, path::AbstractString, element::Sy
     if dtype == "string"
         return read_strings(bytes, index, n_values, path)
     end
-    type = DTYPE_TYPES[dtype]
-    if n_values < 0 || length(bytes) != sizeof(type) * n_values
+    return Core.invokelatest(read_typed, DTYPE_TYPES[dtype], bytes, index, n_values, path, element)::AbstractVector
+end
+
+# The values of a buffer of the element type `T`.
+function read_typed(
+    ::Type{T},
+    bytes::AbstractVector{UInt8},
+    index::Int,
+    n_values::Int,
+    path::AbstractString,
+    element::Symbol,
+)::Vector{T} where {T}
+    if n_values < 0 || length(bytes) != sizeof(T) * n_values
+        dtype = buffer_dtype_of(T)::String
         wire_error(
             path,
             "the buffer $(index) has $(length(bytes)) bytes, " *
-            "but $(n_values) $(dtype) elements need $(sizeof(type) * n_values)",
+            "but $(n_values) $(dtype) elements need $(sizeof(T) * n_values)",
         )
     end
-    if type === Bool
+    if T === Bool
         for (position, byte) in enumerate(bytes)
             if byte > 1
                 wire_error(element_path(path, position), "expected a bool byte (0 or 1): $(byte)")
             end
         end
-        return Bool[byte == 1 for byte in bytes]
+        return T[byte == 1 for byte in bytes]
     end
-    values = ltoh.(collect(reinterpret(type, Vector{UInt8}(bytes))))
+    values = ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes))))
     if element == :index
         for (position, value) in enumerate(values)
             if value < 0
                 wire_error(element_path(path, position), "expected a (0-based) index")
-            elseif value == typemax(type)
-                wire_error(element_path(path, position), "does not fit in a 1-based $(dtype) index")
+            elseif value == typemax(T)
+                wire_error(element_path(path, position), "does not fit in a 1-based $(buffer_dtype_of(T)) index")
             end
         end
-        values .+= one(type)
+        values .+= one(T)
     end
     return values
 end
 
 # The strings of a buffer: each in UTF-8, followed by a NUL.
-function read_strings(
-    bytes::AbstractVector{UInt8},
-    index::Integer,
-    n_values::Integer,
-    path::AbstractString,
-)::Vector{String}
+function read_strings(bytes::AbstractVector{UInt8}, index::Int, n_values::Int, path::AbstractString)::Vector{String}
     if !isempty(bytes) && bytes[end] != 0
         wire_error(path, "the buffer $(index) doesn't end with a NUL")
     end
@@ -463,15 +594,15 @@ function read_strings(
     return String[String(part) for part in split(text, '\0')[1:(end - 1)]]
 end
 
-function read_tree(json, path::AbstractString)::Hclust
+function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
     names = ("lefts", "rights", "heights", "sizes", "order", "linkage")
-    read_object(json, path, names, nothing)
-    lefts = read_vector(Int, read_integer, json["lefts"], "$(path).lefts")
-    rights = read_vector(Int, read_integer, json["rights"], "$(path).rights")
-    heights = read_vector(Float64, read_number, json["heights"], "$(path).heights")
-    sizes = read_vector(Int, read_integer, json["sizes"], "$(path).sizes")
-    order = read_vector(Int, read_index, json["order"], "$(path).order")
-    linkage = read_string(json["linkage"], "$(path).linkage")
+    object = read_object(json, path, names, nothing)
+    lefts = read_vector(Int, read_integer, object["lefts"], "$(path).lefts")
+    rights = read_vector(Int, read_integer, object["rights"], "$(path).rights")
+    heights = read_vector(Float64, read_number, object["heights"], "$(path).heights")
+    sizes = read_vector(Int, read_integer, object["sizes"], "$(path).sizes")
+    order = read_vector(Int, read_index, object["order"], "$(path).order")
+    linkage = read_string(object["linkage"], "$(path).linkage")
     check_tree(lefts, rights, heights, sizes, order .- 1, path)
     n_leaves = length(order)
     hclust_node = node -> node < n_leaves ? -(node + 1) : node - n_leaves + 1

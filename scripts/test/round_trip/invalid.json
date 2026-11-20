@@ -162,6 +162,30 @@
         "error": { "path": ["data", "xs", 0], "message": "does not fit in a float32" }
     },
     {
+        "name": "a number which doesn't fit in a float32",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "box", "x1"], "to": 1e39 }],
+        "error": { "path": ["configuration", "box", "x1"], "message": "does not fit in a float32" }
+    },
+    {
+        "name": "an integer which doesn't fit in R's integers",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "width"], "to": -2147483648 }],
+        "error": { "path": ["configuration", "width"], "message": "does not fit in an int32" }
+    },
+    {
+        "name": "an index which doesn't fit in R's integers",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "highlighted"], "to": 2147483647 }],
+        "error": { "path": ["data", "highlighted"], "message": "does not fit in an int32" }
+    },
+    {
+        "name": "a negative index field",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "highlighted"], "to": -1 }],
+        "error": { "path": ["data", "highlighted"], "message": "expected a (0-based) index" }
+    },
+    {
         "name": "another schema version",
         "base": "points_graph_defaults.json",
         "version": "0.9",

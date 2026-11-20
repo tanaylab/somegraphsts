@@ -100,8 +100,9 @@
     is.logical(value) && .is_scalar(value)
 }
 
+# Whether a value is a whole number (even one beyond R's integer range).
 .is_integer_scalar <- function(value) {
-    is.numeric(value) && .is_scalar(value) && .is_whole(value)
+    is.numeric(value) && .is_scalar(value) && .is_whole_number(value)
 }
 
 .is_number_scalar <- function(value) {
@@ -123,14 +124,31 @@
     if (!.is_integer_scalar(value)) {
         .type_fail(path, "an integer", value)
     }
+    if (!.is_in_integer_range(value)) {
+        .type_fail(path, "an integer within R's integer range", value)
+    }
     as.integer(value)
+}
+
+# Whether each of the values is in the range of R's integers (which excludes -2^31, R's `NA_integer_`).
+.is_in_integer_range <- function(values) {
+    abs(values) <= .Machine$integer.max
 }
 
 .check_float <- function(value, path) {
     if (!.is_number_scalar(value)) {
         .type_fail(path, "a number", value)
     }
+    if (!.is_in_float32_range(value)) {
+        .type_fail(path, "a number which fits in a float32", value)
+    }
     as.double(value)
+}
+
+# Whether each of the values isn't too large for a float32, which would round it to an infinity. Infinities and NaNs
+# aren't checked here.
+.is_in_float32_range <- function(values) {
+    !is.finite(values) | abs(values) < 2^128 - 2^103
 }
 
 .check_str <- function(value, path) {
@@ -143,6 +161,9 @@
 .check_index <- function(value, path) {
     if (!.is_integer_scalar(value) || value < 1) {
         .type_fail(path, "a (1-based) index", value)
+    }
+    if (!.is_in_integer_range(value)) {
+        .type_fail(path, "a (1-based) index within R's integer range", value)
     }
     as.integer(value)
 }
@@ -698,8 +719,11 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 .read_int <- function(json, reader, path) {
-    if (!is.numeric(json) || length(json) != 1 || !.is_whole(json)) {
+    if (!is.numeric(json) || length(json) != 1 || !.is_whole_number(json)) {
         .fail(path, "expected an integer")
+    }
+    if (!.is_in_integer_range(json)) {
+        .fail(path, "does not fit in an int32")
     }
     as.integer(json)
 }
@@ -709,6 +733,15 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         .fail(path, "expected a number")
     }
     as.double(json)
+}
+
+# The value of a number field (not an element of an array), which must fit in a float32.
+.read_float <- function(json, reader, path) {
+    number <- .read_number(json, reader, path)
+    if (!.is_in_float32_range(number)) {
+        .fail(path, "does not fit in a float32")
+    }
+    number
 }
 
 .read_str <- function(json, reader, path) {
@@ -722,6 +755,9 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     index <- .read_int(json, reader, path)
     if (index < 0) {
         .fail(path, "expected a (0-based) index")
+    }
+    if (index == .Machine$integer.max) {
+        .fail(path, "does not fit in an int32")
     }
     index + 1L
 }
@@ -1022,7 +1058,7 @@ Circle <- function(radius = 1) {
 
 .struct_fields$Circle <- list(radius = .check_float)
 
-.struct_wire$Circle <- list(kind = "Circle", fields = list(radius = list(write = .write_number, read = .read_number)))
+.struct_wire$Circle <- list(kind = "Circle", fields = list(radius = list(write = .write_number, read = .read_float)))
 
 #' A square.
 #'
@@ -1039,8 +1075,8 @@ Square <- function(side = 1, angle = 0) {
 .struct_wire$Square <- list(
     kind = "Square",
     fields = list(
-        side = list(write = .write_number, read = .read_number),
-        angle = list(write = .write_number, read = .read_number)
+        side = list(write = .write_number, read = .read_float),
+        angle = list(write = .write_number, read = .read_float)
     )
 )
 
@@ -1184,8 +1220,8 @@ Box <- function(x0 = 0, x1 = 1) {
 .struct_wire$Box <- list(
     kind = NULL,
     fields = list(
-        x0 = list(write = .write_number, read = .read_number),
-        x1 = list(write = .write_number, read = .read_number)
+        x0 = list(write = .write_number, read = .read_float),
+        x1 = list(write = .write_number, read = .read_float)
     )
 )
 
@@ -1216,6 +1252,7 @@ NULL
 #' @param names The name of each point, or \code{NULL} for none.
 #' @param labels The label of each point (or null for none).
 #' @param order The order of the points.
+#' @param highlighted The index of the highlighted point, if any.
 #' @param matrix Some matrix.
 #' @param selection The selected \link{Box}, if any.
 #' @param tree The \code{hclust} of the points, if any.
@@ -1229,6 +1266,7 @@ PointsGraphData <- function(
     names = NULL,
     labels = character(0),
     order = c(1L, 2L),
+    highlighted = NULL,
     matrix = list(c(1, 2.5)),
     selection = NULL,
     tree = NULL
@@ -1243,6 +1281,7 @@ PointsGraphData <- function(
             names = names,
             labels = labels,
             order = order,
+            highlighted = highlighted,
             matrix = matrix,
             selection = selection,
             tree = tree
@@ -1258,6 +1297,7 @@ PointsGraphData <- function(
     names = .check_maybe(.check_typed_strings),
     labels = .check_strings(TRUE),
     order = .check_typed_indices,
+    highlighted = .check_maybe(.check_index),
     matrix = .check_list(.check_doubles(FALSE)),
     selection = .check_maybe(.to_struct("Box")),
     tree = .check_maybe(.check_instance("hclust"))
@@ -1273,6 +1313,7 @@ PointsGraphData <- function(
         names = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_strings)),
         labels = list(write = .write_values, read = .read_vector(.read_or_na(.read_str, NA_character_), character(1))),
         order = list(write = .write_index_buffer, read = .read_typed_indices),
+        highlighted = list(write = .write_maybe(.write_index), read = .read_maybe(.read_index)),
         matrix = list(write = .write_list(.write_numbers), read = .read_list(.read_vector(.read_number, double(1)))),
         selection = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_struct("Box"))),
         tree = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree))

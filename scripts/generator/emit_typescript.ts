@@ -205,6 +205,7 @@ function augmented_schema(inputs_schema: unknown, model: Model): object {
                     ...definition.fields.map((field) => field.name),
                 ];
                 restrict_buffer_dtypes(raw, definition, copy.$defs as Record<string, unknown>);
+                restrict_scalars(raw, definition);
                 break;
             case "union":
                 raw.type = "object";
@@ -225,6 +226,44 @@ function augmented_schema(inputs_schema: unknown, model: Model): object {
 // The smallest magnitude which a float32 can't hold (it rounds to infinity).
 const FLOAT32_OVERFLOW = 2 ** 128 - 2 ** 103;
 
+// The check of a number, which must fit in a float32.
+const NUMBER_CHECK = { type: "number", exclusiveMinimum: -FLOAT32_OVERFLOW, exclusiveMaximum: FLOAT32_OVERFLOW };
+
+// The largest magnitude of an integer scalar: that of R's integers.
+const INTEGER_SCALAR_MAXIMUM = 2 ** 31 - 1;
+
+// The check of a scalar field's value which limits its range, if it has one: a number must fit in a float32, and an
+// integer or an index must fit in R's integers. R's indices are 1-based, so a (0-based) index must be below the limit.
+function scalar_check(type: FieldType): Record<string, unknown> | null {
+    if (type.kind === "index") {
+        return { type: "integer", minimum: 0, maximum: INTEGER_SCALAR_MAXIMUM - 1 };
+    }
+    if (type.kind === "scalar" && type.scalar === "integer") {
+        return { type: "integer", minimum: -INTEGER_SCALAR_MAXIMUM, maximum: INTEGER_SCALAR_MAXIMUM };
+    }
+    if (type.kind === "scalar" && type.scalar === "number") {
+        return NUMBER_CHECK;
+    }
+    return null;
+}
+
+// Replace the check of each scalar field of a struct (in the augmented schema), plain or nullable, with one which also
+// limits its range (see `scalar_check`).
+function restrict_scalars(raw: Record<string, unknown>, definition: StructDefinition): void {
+    const properties = raw.properties as Record<string, Record<string, unknown> | undefined> | undefined;
+    for (const field of definition.fields) {
+        const is_nullable = field.type.kind === "nullable";
+        const check = scalar_check(field.type.kind === "nullable" ? field.type.inner : field.type);
+        if (check === null) {
+            continue;
+        }
+        if (properties === undefined) {
+            throw new Error(`internal error: the struct ${definition.name} has no properties`); // UNTESTED
+        }
+        properties[field.name] = is_nullable ? { oneOf: [check, { type: "null" }] } : check;
+    }
+}
+
 // The check of an element of an inline array which may also be sent as a buffer. Read inline, numbers become float32,
 // and integers and indices become int32.
 function inline_element_check(element: FieldType): object {
@@ -236,7 +275,7 @@ function inline_element_check(element: FieldType): object {
     }
     switch (element.scalar) {
         case "number":
-            return { type: "number", exclusiveMinimum: -FLOAT32_OVERFLOW, exclusiveMaximum: FLOAT32_OVERFLOW };
+            return NUMBER_CHECK;
         case "integer":
             return { type: "integer", minimum: -(2 ** 31), maximum: 2 ** 31 - 1 };
         case "boolean":

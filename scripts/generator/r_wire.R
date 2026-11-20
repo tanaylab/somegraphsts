@@ -357,8 +357,11 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 .read_int <- function(json, reader, path) {
-    if (!is.numeric(json) || length(json) != 1 || !.is_whole(json)) {
+    if (!is.numeric(json) || length(json) != 1 || !.is_whole_number(json)) {
         .fail(path, "expected an integer")
+    }
+    if (!.is_in_integer_range(json)) {
+        .fail(path, "does not fit in an int32")
     }
     as.integer(json)
 }
@@ -368,6 +371,15 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         .fail(path, "expected a number")
     }
     as.double(json)
+}
+
+# The value of a number field (not an element of an array), which must fit in a float32.
+.read_float <- function(json, reader, path) {
+    number <- .read_number(json, reader, path)
+    if (!.is_in_float32_range(number)) {
+        .fail(path, "does not fit in a float32")
+    }
+    number
 }
 
 .read_str <- function(json, reader, path) {
@@ -381,6 +393,9 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     index <- .read_int(json, reader, path)
     if (index < 0) {
         .fail(path, "expected a (0-based) index")
+    }
+    if (index == .Machine$integer.max) {
+        .fail(path, "does not fit in an int32")
     }
     index + 1L
 }

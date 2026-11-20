@@ -64,8 +64,32 @@ describe("julia_module emits", () => {
     });
 
     it("writes and reads buffers by the kind of their elements", () => {
-        assert.match(julia, /write_buffer\(value\.counts, buffers, "\$\(path\)\.counts", :integer\)/);
-        assert.match(julia, /read_bufferable\(json\["order"\], reader, "\$\(path\)\.order", :index\)/);
+        const write = 'Core.invokelatest(write_buffer, value.counts, buffers, "$(path).counts", :integer)';
+        assert.ok(julia.includes(`${write}::Union{Dict{String, Any}, Vector{Any}}`));
+        assert.match(julia, /read_bufferable\(object\["order"\], reader, "\$\(path\)\.order", :index\)/);
+    });
+
+    it("declares scalar fields with concrete types, and checks numbers and integers", () => {
+        assert.match(julia, /^ {4}x0::Float32 = 0$/m);
+        assert.match(julia, /^ {8}return new\(checked_number\(x0, "Box\.x0"\)\)$/m);
+        assert.match(julia, /^function Base\.setproperty!\(value::Box, name::Symbol, field_value\)$/m);
+        assert.match(julia, /return setfield!\(value, :x0, checked_number\(field_value, "Box\.x0"\)\)/);
+    });
+
+    it("reads with the JSON values unspecialized, and the positional constructors", () => {
+        const signature = "read_struct(::Type{Box}, @nospecialize(json), ::WireReader, path::AbstractString)::Box";
+        assert.ok(julia.includes(`function ${signature}`));
+        assert.match(julia, /^ {4}return Box\(read_float32\(object\["x0"\], "\$\(path\)\.x0"\)\)$/m);
+    });
+
+    it("constructs a struct with fields which may be buffers through a function barrier", () => {
+        assert.match(julia, /^ {4}return Core\.invokelatest\(\n {8}PointsGraphConfiguration,$/m);
+        assert.match(julia, /^ {4}\)::PointsGraphConfiguration$/m);
+    });
+
+    it("precompiles the wire forms of the default graphs and of the buffers", () => {
+        assert.match(julia, /^PrecompileTools\.@compile_workload begin\n {4}precompile_wire\(PointsGraph\(\)\)$/m);
+        assert.match(julia, /^export precompile_wire$/m);
     });
 
     it("defines the version of the schema", () => {
@@ -73,7 +97,9 @@ describe("julia_module emits", () => {
     });
 
     it("writes the elements of a vector of enum values as strings", () => {
-        assert.match(julia, /String\[string\(element_0\) for \(index_0, element_0\) in enumerate\(value\.modes\)\]/);
+        const writer = "(element_0, path_0) -> string(element_0)";
+        const write = `Core.invokelatest(write_vector, String, ${writer}, value.modes, "$(path).modes")`;
+        assert.ok(julia.includes(`${write}::Vector{String}`));
     });
 });
 

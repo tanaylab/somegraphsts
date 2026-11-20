@@ -479,6 +479,14 @@ test_that("more failures", {
     expect_s3_class(Triangle(), c("Triangle", "Polygon", "Shape", "SchemaStruct"), exact = TRUE)
     expect_failure_message(Circle(radius = "a"), "Circle$radius: expected a number, got character: a")
     expect_failure_message(
+        Circle(radius = -1e39),
+        "Circle$radius: expected a number which fits in a float32, got numeric: -1e+39"
+    )
+    expect_failure_message(
+        Size(width = -2^31, height = 1),
+        "Size$width: expected an integer within R's integer range, got numeric: -2147483648"
+    )
+    expect_failure_message(
         to_wire(PointsGraphData(matrix = list(c(1, Inf)))),
         "value$matrix[1, 2]: is not finite: Inf"
     )
@@ -511,6 +519,10 @@ test_that("more failures", {
 test_that("unused helpers", {
     expect_identical(.check_index(2, "path"), 2L)
     expect_failure_message(.check_index(0, "path"), "path: expected a (1-based) index, got numeric: 0")
+    expect_failure_message(
+        .check_index(2^31, "path"),
+        "path: expected a (1-based) index within R's integer range, got numeric: 2147483648"
+    )
     expect_identical(.write_index(3L, NULL, "path"), 2L)
     expect_identical(.check_enums(c("a", "b"))(FALSE)("a", "path"), "a")
 })

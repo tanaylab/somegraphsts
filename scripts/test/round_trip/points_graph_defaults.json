@@ -12,6 +12,7 @@
             "names": null,
             "labels": [],
             "order": { "$buffer": 0, "dtype": "int32", "length": 2 },
+            "highlighted": null,
             "matrix": [[1, 2.5]],
             "selection": null,
             "tree": null

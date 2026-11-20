@@ -98,8 +98,9 @@
     is.logical(value) && .is_scalar(value)
 }
 
+# Whether a value is a whole number (even one beyond R's integer range).
 .is_integer_scalar <- function(value) {
-    is.numeric(value) && .is_scalar(value) && .is_whole(value)
+    is.numeric(value) && .is_scalar(value) && .is_whole_number(value)
 }
 
 .is_number_scalar <- function(value) {
@@ -121,14 +122,31 @@
     if (!.is_integer_scalar(value)) {
         .type_fail(path, "an integer", value)
     }
+    if (!.is_in_integer_range(value)) {
+        .type_fail(path, "an integer within R's integer range", value)
+    }
     as.integer(value)
+}
+
+# Whether each of the values is in the range of R's integers (which excludes -2^31, R's `NA_integer_`).
+.is_in_integer_range <- function(values) {
+    abs(values) <= .Machine$integer.max
 }
 
 .check_float <- function(value, path) {
     if (!.is_number_scalar(value)) {
         .type_fail(path, "a number", value)
     }
+    if (!.is_in_float32_range(value)) {
+        .type_fail(path, "a number which fits in a float32", value)
+    }
     as.double(value)
+}
+
+# Whether each of the values isn't too large for a float32, which would round it to an infinity. Infinities and NaNs
+# aren't checked here.
+.is_in_float32_range <- function(values) {
+    !is.finite(values) | abs(values) < 2^128 - 2^103
 }
 
 .check_str <- function(value, path) {
@@ -141,6 +159,9 @@
 .check_index <- function(value, path) {
     if (!.is_integer_scalar(value) || value < 1) {
         .type_fail(path, "a (1-based) index", value)
+    }
+    if (!.is_in_integer_range(value)) {
+        .type_fail(path, "a (1-based) index within R's integer range", value)
     }
     as.integer(value)
 }

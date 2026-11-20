@@ -9,6 +9,7 @@
         "names": ["n", "\u00e9"],
         "labels": [],
         "order": [1, 0],
+        "highlighted": 2147483646,
         "matrix": [],
         "selection": null,
         "tree": null
@@ -24,6 +25,7 @@
             "names": { "$buffer": 3, "dtype": "string", "length": 2 },
             "labels": [],
             "order": { "$buffer": 4, "dtype": "int32", "length": 2 },
+            "highlighted": 2147483646,
             "matrix": [],
             "selection": null,
             "tree": null

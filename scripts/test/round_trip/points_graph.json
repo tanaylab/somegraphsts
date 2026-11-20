@@ -11,6 +11,7 @@
             "names": { "$buffer": 3, "dtype": "string", "length": 3 },
             "labels": ["x", null, "z"],
             "order": { "$buffer": 4, "dtype": "int32", "length": 3 },
+            "highlighted": 2,
             "matrix": [[0.30000000000000004, 1e-300], [], [-2.5]],
             "selection": { "x0": 1, "x1": 2.5 },
             "tree": {
