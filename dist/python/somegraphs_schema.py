@@ -12,6 +12,7 @@ import math
 from collections.abc import Callable
 from collections.abc import Sequence
 from enum import Enum
+from types import EllipsisType
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -23,14 +24,36 @@ import numpy as np
 import numpy.typing as npt
 
 __all__ = [
+    "AnnotationSize",
+    "AutomaticColors",
+    "AxisConfiguration",
+    "BandConfiguration",
+    "BandsConfiguration",
+    "BandsData",
+    "CategoricalPalette",
+    "ColorsConfiguration",
+    "ContinuousPalette",
+    "FigureConfiguration",
     "GraphSizes",
     "HeatmapGraphPlacement",
+    "LegendConfiguration",
+    "LineConfiguration",
+    "LineStyle",
+    "LogBase",
+    "MarginsConfiguration",
+    "MaybePixelSize",
+    "NamedPalette",
+    "Palette",
     "PixelRectangle",
     "PixelSize",
+    "ScaleConfiguration",
     "SchemaEnum",
     "SchemaStruct",
     "SidePlacement",
+    "SizesConfiguration",
+    "Stacking",
     "Tree",
+    "ValuesOrientation",
     "from_wire",
     "to_wire",
 ]
@@ -633,6 +656,78 @@ def _read_tree(json: Any, reader: _WireReader, path: str) -> Tree:
     return Tree(linkage_matrix=matrix, order=order, linkage=linkage)
 
 
+class ValuesOrientation(SchemaEnum):
+    """
+    The orientation of the values axis in a distribution(s) or bars graph:
+
+      - `HorizontalValues` shows the values in the horizontal (X) axis.
+      - `VerticalValues` shows the values in the vertical (Y) axis.
+
+    The default depends on the graph (see its configuration).
+    """
+
+    # pylint: disable=invalid-name
+    HorizontalValues = "HorizontalValues"
+    VerticalValues = "VerticalValues"
+
+
+class LogBase(SchemaEnum):
+    """
+    Supported bases for taking the log of values (when log scaling is enabled):
+
+      - `Log10Base` converts values to their log (base 10). The ticks show the real values (such as 1, 10, 100 or 1, 2,
+        5, 10), using SI suffixes (such as 10k or 1M). Plotly picks the ticks, so they adapt to the size of the graph
+        and to zooming.
+      - `Log2Base` converts values to their log (base 2). The ticks show the log values, with a subscript 2 prefix.
+
+    Stacking can't be combined with a log scale.
+    """
+
+    # pylint: disable=invalid-name
+    Log10Base = "Log10Base"
+    Log2Base = "Log2Base"
+
+
+class LineStyle(SchemaEnum):
+    """
+    Styles of drawing a line:
+
+      - `SolidLine` draws a solid line (the default).
+      - `DashLine` draws a dashed line.
+      - `DotLine` draws a dotted line.
+      - `DashDotLine` draws a dash-dotted line.
+    """
+
+    # pylint: disable=invalid-name
+    SolidLine = "SolidLine"
+    DashLine = "DashLine"
+    DotLine = "DotLine"
+    DashDotLine = "DashDotLine"
+
+
+class Stacking(SchemaEnum):
+    """
+    If stacking elements, how to do so:
+
+      - `StackValues` just adds the raw values on top of each other.
+      - `StackFractions` normalizes the values so their sum is 1. This can be combined with setting the `percent` of the
+        `scale` of the relevant :py:obj:`AxisConfiguration` to display percents.
+    """
+
+    # pylint: disable=invalid-name
+    StackValues = "StackValues"
+    StackFractions = "StackFractions"
+
+
+class Palette(SchemaStruct):
+    """
+    How to map colors data to colors (see :py:obj:`ColorsConfiguration`): :py:obj:`AutomaticColors`, a
+    :py:obj:`NamedPalette`, a :py:obj:`ContinuousPalette` or a :py:obj:`CategoricalPalette`.
+    """
+
+    __slots__ = ()
+
+
 class PixelSize(SchemaStruct):
     """
     A width and a height, in whole pixels, which are 1/96 of an inch.
@@ -667,6 +762,1263 @@ class PixelSize(SchemaStruct):
     def __init__(self, *, width: int, height: int) -> None:
         setattr(self, "width", width)
         setattr(self, "height", height)
+
+
+class MaybePixelSize(SchemaStruct):
+    """
+    A width and a height in whole pixels, which are 1/96 of an inch. Either or both may be given. A dimension which is
+    ``None`` isn't given. By default, neither is given.
+    """
+
+    __slots__ = ("width", "height")
+
+    _FIELD_NAMES = ("width", "height")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "width": _check_maybe(_check_int),
+        "height": _check_maybe(_check_int),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("width", _write_maybe(_write_int), _read_maybe(_read_int)),
+        ("height", _write_maybe(_write_int), _read_maybe(_read_int)),
+    )
+
+    width: int | None
+    """
+    The width, if given.
+    """
+
+    height: int | None
+    """
+    The height, if given.
+    """
+
+    def __init__(self, *, width: int | None = None, height: int | None = None) -> None:
+        setattr(self, "width", width)
+        setattr(self, "height", height)
+
+
+class MarginsConfiguration(SchemaStruct):
+    """
+    Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what
+    lies on its side of the plot's area: the tick labels and titles of the axes, the titles of the annotations, the
+    figure's title (above) and the side panel (to the right). The space these take is estimated from their texts, for
+    the widest labels Plotly may draw. If an estimate falls short and something is clipped, increase that side's margin.
+    """
+
+    __slots__ = ("left", "bottom", "right", "top")
+
+    _FIELD_NAMES = ("left", "bottom", "right", "top")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "left": _check_int,
+        "bottom": _check_int,
+        "right": _check_int,
+        "top": _check_int,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("left", _write_int, _read_int),
+        ("bottom", _write_int, _read_int),
+        ("right", _write_int, _read_int),
+        ("top", _write_int, _read_int),
+    )
+
+    left: int
+    """
+    The left margin.
+    """
+
+    bottom: int
+    """
+    The bottom margin.
+    """
+
+    right: int
+    """
+    The right margin.
+    """
+
+    top: int
+    """
+    The top margin.
+    """
+
+    def __init__(self, *, left: int = 10, bottom: int = 10, right: int = 10, top: int = 10) -> None:
+        setattr(self, "left", left)
+        setattr(self, "bottom", bottom)
+        setattr(self, "right", right)
+        setattr(self, "top", top)
+
+
+class FigureConfiguration(SchemaStruct):
+    """
+    Generic configuration that applies to the whole figure. Each complete `AbstractGraphConfiguration` contains a
+    `figure` field of this type.
+
+    The optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified
+    in the same units.
+
+    Instead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the
+    `data_size` (see `GraphSizes`). The figure's size is then whatever holds this data area, beside the margins,
+    annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same
+    size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension
+    is an error.
+
+    You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
+    area, that is, the margins).
+
+    The legends and color scales of a graph (see :py:obj:`LegendConfiguration`) are in a side panel to the right of the
+    plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
+    plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each
+    other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's
+    height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't
+    specified, the fractions are computed for Plotly's default height (450 pixels).
+
+    A size too small for the graph's content is an error. The net data area (see `GraphSizes`) must be at least the
+    `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which
+    isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
+    """
+
+    __slots__ = (
+        "background_color",
+        "paper_color",
+        "legends_gap",
+        "_margins",
+        "_size",
+        "_data_size",
+        "_minimal_net_data_size",
+    )
+
+    _FIELD_NAMES = (
+        "margins",
+        "size",
+        "data_size",
+        "minimal_net_data_size",
+        "background_color",
+        "paper_color",
+        "legends_gap",
+    )
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "background_color": _check_str,
+        "paper_color": _check_str,
+        "legends_gap": _check_int,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("margins", _write_struct(MarginsConfiguration), _read_struct(MarginsConfiguration)),
+        ("size", _write_struct(MaybePixelSize), _read_struct(MaybePixelSize)),
+        ("data_size", _write_struct(MaybePixelSize), _read_struct(MaybePixelSize)),
+        ("minimal_net_data_size", _write_struct(PixelSize), _read_struct(PixelSize)),
+        ("background_color", _write_str, _read_str),
+        ("paper_color", _write_str, _read_str),
+        ("legends_gap", _write_int, _read_int),
+    )
+
+    background_color: str
+    """
+    The color of the area behind the graph itself.
+    """
+
+    paper_color: str
+    """
+    The color of the area around the graph.
+    """
+
+    legends_gap: int
+    """
+    The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends of a
+    column.
+    """
+
+    def __init__(
+        self,
+        *,
+        margins: MarginsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...,
+        data_size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...,
+        minimal_net_data_size: PixelSize | tuple[Any, ...] | EllipsisType = ...,
+        background_color: str = "white",
+        paper_color: str = "white",
+        legends_gap: int = 10,
+    ) -> None:
+        setattr(self, "margins", MarginsConfiguration() if isinstance(margins, EllipsisType) else margins)
+        setattr(self, "size", MaybePixelSize() if isinstance(size, EllipsisType) else size)
+        setattr(self, "data_size", MaybePixelSize() if isinstance(data_size, EllipsisType) else data_size)
+        setattr(
+            self,
+            "minimal_net_data_size",
+            (
+                PixelSize(width=100, height=100)
+                if isinstance(minimal_net_data_size, EllipsisType)
+                else minimal_net_data_size
+            ),
+        )
+        setattr(self, "background_color", background_color)
+        setattr(self, "paper_color", paper_color)
+        setattr(self, "legends_gap", legends_gap)
+
+    @property
+    def margins(self) -> MarginsConfiguration:
+        """
+        The margins around the graph.
+        """
+        return self._margins
+
+    @margins.setter
+    def margins(self, value: MarginsConfiguration | tuple[Any, ...]) -> None:
+        """
+        The margins around the graph.
+        """
+        self._margins = _to_struct(value, "FigureConfiguration.margins", MarginsConfiguration)
+
+    @property
+    def size(self) -> MaybePixelSize:
+        """
+        The size of the figure in pixels (either dimension may be ``None``).
+        """
+        return self._size
+
+    @size.setter
+    def size(self, value: MaybePixelSize | tuple[Any, ...]) -> None:
+        """
+        The size of the figure in pixels (either dimension may be ``None``).
+        """
+        self._size = _to_struct(value, "FigureConfiguration.size", MaybePixelSize)
+
+    @property
+    def data_size(self) -> MaybePixelSize:
+        """
+        The size of the data area in pixels, from which the figure's size is derived (either dimension may be ``None``).
+        """
+        return self._data_size
+
+    @data_size.setter
+    def data_size(self, value: MaybePixelSize | tuple[Any, ...]) -> None:
+        """
+        The size of the data area in pixels, from which the figure's size is derived (either dimension may be ``None``).
+        """
+        self._data_size = _to_struct(value, "FigureConfiguration.data_size", MaybePixelSize)
+
+    @property
+    def minimal_net_data_size(self) -> PixelSize:
+        """
+        The least size of the net data area in pixels.
+        """
+        return self._minimal_net_data_size
+
+    @minimal_net_data_size.setter
+    def minimal_net_data_size(self, value: PixelSize | tuple[Any, ...]) -> None:
+        """
+        The least size of the net data area in pixels.
+        """
+        self._minimal_net_data_size = _to_struct(value, "FigureConfiguration.minimal_net_data_size", PixelSize)
+
+
+class ScaleConfiguration(SchemaStruct):
+    """
+    How to map data values to the range they are shown in. This is the numeric half of an :py:obj:`AxisConfiguration`,
+    and is also what colors and sizes are mapped through, since neither of these is a drawn axis.
+
+    Everything is optional; by default, the `minimum` and `maximum` are computed automatically from the data. Entities
+    hidden by a mask (see `VectorEntitiesData`) still take part in this computation, so hiding some of them does not
+    move the range. Set `include_hidden` to ``False`` to compute the range from the shown entities only.
+
+    If `log_base` is specified, then the `log_regularization` is added to the value to avoid zero values, and the values
+    are shown according to the :py:obj:`LogBase`. Otherwise, `log_regularization` must be 0.
+
+    If `percent` is set, then the values are multiplied by 100 and a `%` suffix is added to the tick labels.
+
+    If `ticks_digits` is set, the tick labels show that many digits after the decimal point (e.g., `0.100` with 3
+    digits). On a linear scale, this applies to every tick. On a `Log10Base` scale, it applies only to the powers of 10
+    from 0.001 to 1000 (as far as the digits can show them). The digits between them, and the smaller and larger powers
+    (shown with SI prefixes, e.g. `10k`), are labeled as usual. On a `Log2Base` scale, it applies to the exponents the
+    ticks show (e.g., an exponent of `-3.0` with 1 digit). It can't be used for sizes.
+
+    The minimum/maximum, data values, color palette values etc. are all in the original scale. That is, you should be
+    able to control log scale and/or percent scaling without changing anything else.
+    """
+
+    __slots__ = ("minimum", "maximum", "include_hidden", "log_base", "log_regularization", "percent", "ticks_digits")
+
+    _FIELD_NAMES = ("minimum", "maximum", "include_hidden", "log_base", "log_regularization", "percent", "ticks_digits")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "minimum": _check_maybe(_check_float),
+        "maximum": _check_maybe(_check_float),
+        "include_hidden": _check_bool,
+        "log_base": _check_maybe(_check_instance(LogBase)),
+        "log_regularization": _check_float,
+        "percent": _check_bool,
+        "ticks_digits": _check_maybe(_check_int),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("minimum", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("maximum", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("include_hidden", _write_bool, _read_bool),
+        ("log_base", _write_maybe(_write_enum(LogBase)), _read_maybe(_read_enum(LogBase))),
+        ("log_regularization", _write_float, _read_float),
+        ("percent", _write_bool, _read_bool),
+        ("ticks_digits", _write_maybe(_write_int), _read_maybe(_read_int)),
+    )
+
+    minimum: float | None
+    """
+    The minimal value shown.
+    """
+
+    maximum: float | None
+    """
+    The maximal value shown.
+    """
+
+    include_hidden: bool
+    """
+    Whether entities hidden by a mask still take part in the automatic range.
+    """
+
+    log_base: LogBase | None
+    """
+    Scale the values by a logarithm of this base.
+    """
+
+    log_regularization: float
+    """
+    Added to the values before taking their logarithm.
+    """
+
+    percent: bool
+    """
+    Show the values as percents.
+    """
+
+    ticks_digits: int | None
+    """
+    The digits after the decimal point of the tick labels (on a log10 scale, only of its powers of 10; on a log2 scale,
+    of the exponents).
+    """
+
+    def __init__(
+        self,
+        *,
+        minimum: float | None = None,
+        maximum: float | None = None,
+        include_hidden: bool = True,
+        log_base: LogBase | None = None,
+        log_regularization: float = 0,
+        percent: bool = False,
+        ticks_digits: int | None = None,
+    ) -> None:
+        setattr(self, "minimum", minimum)
+        setattr(self, "maximum", maximum)
+        setattr(self, "include_hidden", include_hidden)
+        setattr(self, "log_base", log_base)
+        setattr(self, "log_regularization", log_regularization)
+        setattr(self, "percent", percent)
+        setattr(self, "ticks_digits", ticks_digits)
+
+
+class AxisConfiguration(SchemaStruct):
+    """
+    Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown
+    in (see :py:obj:`ScaleConfiguration`); the rest says how the axis is drawn.
+
+    The `expand_fraction` grows the visible range by this fraction of its size on each side (e.g. `0.01` adds 1% at both
+    ends). This keeps round markers at the extreme values from being clipped by the plot border. It is applied in the
+    scaled (e.g. log) space, after the `minimum` and `maximum` are determined.
+
+    The `show_ticks` and/or `show_grid` can be disabled for a cleaner (though less informative) graph appearance. By
+    default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the tick labels and is measured relative
+    to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90 or -90 stands it perpendicular,
+    positive being clockwise. By default (``None``) the labels are horizontal, which is the readable orientation for
+    numbers regardless of the axis direction. The titles of the annotations next to the tick labels (in a bars graph)
+    follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles of neighbouring
+    annotations don't overlap.
+
+    If `title` is specified, it will be shown next to the axis. However, in some cases the correct title depends on the
+    data set, so you can override this in the data.
+    """
+
+    __slots__ = ("expand_fraction", "show_ticks", "ticks_angle", "show_grid", "grid_color", "title", "_scale")
+
+    _FIELD_NAMES = ("scale", "expand_fraction", "show_ticks", "ticks_angle", "show_grid", "grid_color", "title")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "expand_fraction": _check_float,
+        "show_ticks": _check_bool,
+        "ticks_angle": _check_maybe(_check_float),
+        "show_grid": _check_bool,
+        "grid_color": _check_str,
+        "title": _check_maybe(_check_str),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("scale", _write_struct(ScaleConfiguration), _read_struct(ScaleConfiguration)),
+        ("expand_fraction", _write_float, _read_float),
+        ("show_ticks", _write_bool, _read_bool),
+        ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("show_grid", _write_bool, _read_bool),
+        ("grid_color", _write_str, _read_str),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    expand_fraction: float
+    """
+    Expand the axis range by this fraction of the data range.
+    """
+
+    show_ticks: bool
+    """
+    Show the tick labels.
+    """
+
+    ticks_angle: float | None
+    """
+    Rotate the tick labels by this angle, in degrees.
+    """
+
+    show_grid: bool
+    """
+    Show the grid lines.
+    """
+
+    grid_color: str
+    """
+    The color of the grid lines.
+    """
+
+    title: str | None
+    """
+    The title of the axis.
+    """
+
+    def __init__(
+        self,
+        *,
+        scale: ScaleConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        expand_fraction: float = 0,
+        show_ticks: bool = True,
+        ticks_angle: float | None = None,
+        show_grid: bool = True,
+        grid_color: str = "lightgrey",
+        title: str | None = None,
+    ) -> None:
+        setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
+        setattr(self, "expand_fraction", expand_fraction)
+        setattr(self, "show_ticks", show_ticks)
+        setattr(self, "ticks_angle", ticks_angle)
+        setattr(self, "show_grid", show_grid)
+        setattr(self, "grid_color", grid_color)
+        setattr(self, "title", title)
+
+    @property
+    def scale(self) -> ScaleConfiguration:
+        """
+        How to scale the values shown in the axis.
+        """
+        return self._scale
+
+    @scale.setter
+    def scale(self, value: ScaleConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to scale the values shown in the axis.
+        """
+        self._scale = _to_struct(value, "AxisConfiguration.scale", ScaleConfiguration)
+
+
+class LineConfiguration(SchemaStruct):
+    """
+    Configure a line in a graph.
+
+    If `style` is ``None`` no line is drawn. If `is_filled` then the region defined by the line (below it in a lines
+    graph) is filled. A line with no style and no fill is not drawn but can still be used to define a region (e.g., for
+    a :py:obj:`BandsConfiguration`).
+
+    By default, the `color` is chosen automatically.
+    """
+
+    __slots__ = ("width", "style", "is_filled", "color")
+
+    _FIELD_NAMES = ("width", "style", "is_filled", "color")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "width": _check_maybe(_check_float),
+        "style": _check_maybe(_check_instance(LineStyle)),
+        "is_filled": _check_bool,
+        "color": _check_maybe(_check_str),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("width", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("style", _write_maybe(_write_enum(LineStyle)), _read_maybe(_read_enum(LineStyle))),
+        ("is_filled", _write_bool, _read_bool),
+        ("color", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    width: float | None
+    """
+    The width of the line in pixels.
+    """
+
+    style: LineStyle | None
+    """
+    The style of the line, or ``None`` not to show it at all.
+    """
+
+    is_filled: bool
+    """
+    Fill the area below (or to the left of) the line.
+    """
+
+    color: str | None
+    """
+    The color of the line.
+    """
+
+    def __init__(
+        self,
+        *,
+        width: float | None = None,
+        style: LineStyle | None = LineStyle.SolidLine,
+        is_filled: bool = False,
+        color: str | None = None,
+    ) -> None:
+        setattr(self, "width", width)
+        setattr(self, "style", style)
+        setattr(self, "is_filled", is_filled)
+        setattr(self, "color", color)
+
+
+class BandConfiguration(SchemaStruct):
+    """
+    Configure a region of the graph defined by some band of values.
+
+    The `offset` specifies the band's defining line position. We allow up to three bands in a complete
+    :py:obj:`BandsConfiguration`. A band exists only if its `offset` is specified, in which case the `line` specifies
+    how to render its defining line. The low and high bands are defined the region below and above their defining line's
+    `offset`. If both are defined, the middle band `offset` defines the center line of the band; the band can still be
+    filled even if this offset is not specified.
+    """
+
+    __slots__ = ("offset", "_line")
+
+    _FIELD_NAMES = ("offset", "line")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "offset": _check_maybe(_check_float),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("offset", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("line", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
+    )
+
+    offset: float | None
+    """
+    The offset of the band, or ``None`` not to show it at all.
+    """
+
+    def __init__(
+        self, *, offset: float | None = None, line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...
+    ) -> None:
+        setattr(self, "offset", offset)
+        setattr(self, "line", LineConfiguration() if isinstance(line, EllipsisType) else line)
+
+    @property
+    def line(self) -> LineConfiguration:
+        """
+        How to draw the boundary line of the band.
+        """
+        return self._line
+
+    @line.setter
+    def line(self, value: LineConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to draw the boundary line of the band.
+        """
+        self._line = _to_struct(value, "BandConfiguration.line", LineConfiguration)
+
+
+class BandsConfiguration(SchemaStruct):
+    """
+    Configure the partition of the graph up to three band regions. The `low` and `high` bands are for the "outer"
+    regions (so their lines are at their border, dotted and dashed by default) and the `middle` band is for the "inner"
+    region between them (so its line is inside it, solid by default).
+    """
+
+    __slots__ = ("_low", "_middle", "_high")
+
+    _FIELD_NAMES = ("low", "middle", "high")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("low", _write_struct(BandConfiguration), _read_struct(BandConfiguration)),
+        ("middle", _write_struct(BandConfiguration), _read_struct(BandConfiguration)),
+        ("high", _write_struct(BandConfiguration), _read_struct(BandConfiguration)),
+    )
+
+    def __init__(
+        self,
+        *,
+        low: BandConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        middle: BandConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        high: BandConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(
+            self,
+            "low",
+            (
+                BandConfiguration(line=LineConfiguration(style=LineStyle.DotLine))
+                if isinstance(low, EllipsisType)
+                else low
+            ),
+        )
+        setattr(self, "middle", BandConfiguration() if isinstance(middle, EllipsisType) else middle)
+        setattr(
+            self,
+            "high",
+            (
+                BandConfiguration(line=LineConfiguration(style=LineStyle.DashLine))
+                if isinstance(high, EllipsisType)
+                else high
+            ),
+        )
+
+    @property
+    def low(self) -> BandConfiguration:
+        """
+        The band separating the low region.
+        """
+        return self._low
+
+    @low.setter
+    def low(self, value: BandConfiguration | tuple[Any, ...]) -> None:
+        """
+        The band separating the low region.
+        """
+        self._low = _to_struct(value, "BandsConfiguration.low", BandConfiguration)
+
+    @property
+    def middle(self) -> BandConfiguration:
+        """
+        The band in the middle region.
+        """
+        return self._middle
+
+    @middle.setter
+    def middle(self, value: BandConfiguration | tuple[Any, ...]) -> None:
+        """
+        The band in the middle region.
+        """
+        self._middle = _to_struct(value, "BandsConfiguration.middle", BandConfiguration)
+
+    @property
+    def high(self) -> BandConfiguration:
+        """
+        The band separating the high region.
+        """
+        return self._high
+
+    @high.setter
+    def high(self, value: BandConfiguration | tuple[Any, ...]) -> None:
+        """
+        The band separating the high region.
+        """
+        self._high = _to_struct(value, "BandsConfiguration.high", BandConfiguration)
+
+
+class BandsData(SchemaStruct):
+    """
+    Specify data for bands.
+    """
+
+    __slots__ = ("low_offset", "middle_offset", "high_offset")
+
+    _FIELD_NAMES = ("low_offset", "middle_offset", "high_offset")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "low_offset": _check_maybe(_check_float),
+        "middle_offset": _check_maybe(_check_float),
+        "high_offset": _check_maybe(_check_float),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("low_offset", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("middle_offset", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("high_offset", _write_maybe(_write_float), _read_maybe(_read_float)),
+    )
+
+    low_offset: float | None
+    """
+    The offset of the band separating the low region.
+    """
+
+    middle_offset: float | None
+    """
+    The offset of the band in the middle region.
+    """
+
+    high_offset: float | None
+    """
+    The offset of the band separating the high region.
+    """
+
+    def __init__(
+        self, *, low_offset: float | None = None, middle_offset: float | None = None, high_offset: float | None = None
+    ) -> None:
+        setattr(self, "low_offset", low_offset)
+        setattr(self, "middle_offset", middle_offset)
+        setattr(self, "high_offset", high_offset)
+
+
+class AutomaticColors(Palette):
+    """
+    A marker for the `palette` of a :py:obj:`ColorsConfiguration` specifying that string color values are categorical
+    keys (rather than explicit color names), to be shown as separate series whose colors are picked automatically (the
+    same way colors are picked for any other series). This is the only way to have separate auto-colored series without
+    specifying the colors at all.
+    """
+
+    __slots__ = ()
+
+    _FIELD_NAMES = ()
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "AutomaticColors"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
+
+    def __init__(self) -> None:
+        pass
+
+
+class NamedPalette(Palette):
+    """
+    A named color scale. The builtin color scales are from [Plotly](https://plotly.com/python/builtin-colorscales/),
+    both linear: `Blackbody`, `Bluered`, `Blues`, `Cividis`, `Earth`, `Electric`, `Greens`, `Greys`, `Hot`, `Jet`,
+    `Picnic`, `Portland`, `Rainbow`, `RdBu`, `Reds`, `Viridis`, `YlGnBu`, `YlOrRd` and cyclical: `Twilight`, `IceFire`,
+    `Edge`, `Phase`, `HSV`, `mrybm`, `mygbm`. In addition, `BuWtRd` is useful for showing +/- diff values and
+    `WtYlOrRdDm` is useful for showing absolute values.
+
+    A `_r` suffix specifies reversing the order of the scale.
+
+    You can also append a final `_z:<value_fraction>:<color_fraction>` suffix to the name. This will map values in the
+    bottom 0..`value_fraction` of the range to white, and map the rest of the values to the top `color_fraction`..1
+    range of the scale. For example, `Blues_z:0.3:0.2` will color the bottom 30% of the values in white, and color the
+    top 70% of the values to the top 80% of the `Blues` scale.
+
+    A `_c:<value_fraction>:<color_fraction>` works similarly to the `_z` suffix, except that the fractions are centered
+    on 0.5 (the middle) of the values and color ranges. This is meant to be applied when the values range is +/-Diff,
+    and the scale has white in the middle. For example `RdBu_c:0.3:0.2` will color the 30% of the values near the 0
+    middle in white, and color the rest of the values using the top and bottom 40% of the `RdBu` scale.
+
+    An `_o:<value_fraction>:<color>` suffix maps the scale to the range 0..`1-value_fraction`, and all the values above
+    this to the `color`, to denote overflow (too high) values. For example, `Blues_o:0.01:magenta` will color all the
+    values in the bottom 99% of the values range to `Blues`, and the top 1% of the range to magenta. A `_u` suffix works
+    similarly but applies to the bottom range of the values.
+
+    You can combine multiple suffixes together, for example `Reds_z:0.2:0.2_o:0.01:magenta` or
+    `RdBu_r_c:0.2:0.2_o:0.01:magenta_u:0.01:darkgreen`.
+
+    The suffixes use `1e-6` as a color difference "too small to matter". Don't use fractions this small in them.
+    """
+
+    __slots__ = ("name",)
+
+    _FIELD_NAMES = ("name",)
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "name": _check_str,
+    }
+
+    _KIND = "NamedPalette"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("name", _write_str, _read_str),)
+
+    name: str
+    """
+    The name of the color scale, with its suffixes (if any).
+    """
+
+    def __init__(self, *, name: str) -> None:
+        setattr(self, "name", name)
+
+
+class ContinuousPalette(Palette):
+    """
+    A continuous palette, mapping numeric values to colors. The values must be in non-decreasing order, and the overall
+    range of values must not be empty.
+    """
+
+    __slots__ = ("values", "colors")
+
+    _FIELD_NAMES = ("values", "colors")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "values": _check_sequence(_check_float),
+        "colors": _check_sequence(_check_str),
+    }
+
+    _KIND = "ContinuousPalette"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values", _write_sequence(_write_float), _read_sequence(_read_float)),
+        ("colors", _write_sequence(_write_str), _read_sequence(_read_str)),
+    )
+
+    values: Sequence[float]
+    """
+    The values, in non-decreasing order.
+    """
+
+    colors: Sequence[str]
+    """
+    The color of each value.
+    """
+
+    def __init__(self, *, values: Sequence[float], colors: Sequence[str]) -> None:
+        setattr(self, "values", values)
+        setattr(self, "colors", colors)
+
+
+class CategoricalPalette(Palette):
+    """
+    A categorical palette, mapping string values to colors. An empty string color means the entity will not be shown (as
+    if it was masked or never included in the data). The legend lists the values in the order of the palette.
+    """
+
+    __slots__ = ("keys", "colors")
+
+    _FIELD_NAMES = ("keys", "colors")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "keys": _check_sequence(_check_str),
+        "colors": _check_sequence(_check_str),
+    }
+
+    _KIND = "CategoricalPalette"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("keys", _write_sequence(_write_str), _read_sequence(_read_str)),
+        ("colors", _write_sequence(_write_str), _read_sequence(_read_str)),
+    )
+
+    keys: Sequence[str]
+    """
+    The values, in the order of the legend.
+    """
+
+    colors: Sequence[str]
+    """
+    The color of each value.
+    """
+
+    def __init__(self, *, keys: Sequence[str], colors: Sequence[str]) -> None:
+        setattr(self, "keys", keys)
+        setattr(self, "colors", colors)
+
+
+class LegendConfiguration(SchemaStruct):
+    """
+    Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other
+    fields control its place in the side panel to the right of the graph, and can only be specified if `show` is set.
+
+    The `width` is in pixels. By default it is computed from the legend's content. The `height` is a fraction of the
+    plot's height. The `column` is the index of the side panel's column the legend is placed in, where 1 is the column
+    next to the plot. By default the legends are packed into columns automatically.
+
+    The legends of a column are placed from the top by their `order`. By default this is 1 for a categorical legend, 2
+    for a color scale and 3 for a legend of sizes, and legends of the same `order` keep the order of the graph's parts.
+    For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
+    the color scales.
+    """
+
+    __slots__ = ("show", "width", "height", "column", "order")
+
+    _FIELD_NAMES = ("show", "width", "height", "column", "order")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "show": _check_bool,
+        "width": _check_maybe(_check_int),
+        "height": _check_maybe(_check_float),
+        "column": _check_maybe(_check_int),
+        "order": _check_maybe(_check_float),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("show", _write_bool, _read_bool),
+        ("width", _write_maybe(_write_int), _read_maybe(_read_int)),
+        ("height", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("column", _write_maybe(_write_int), _read_maybe(_read_int)),
+        ("order", _write_maybe(_write_float), _read_maybe(_read_float)),
+    )
+
+    show: bool
+    """
+    Show the legend.
+    """
+
+    width: int | None
+    """
+    The width of the legend in pixels (computed from its content by default).
+    """
+
+    height: float | None
+    """
+    The height of the legend as a fraction of the plot's height.
+    """
+
+    column: int | None
+    """
+    The (1-based) column of the side panel the legend is in.
+    """
+
+    order: float | None
+    """
+    The order of the legend in its column.
+    """
+
+    def __init__(
+        self,
+        *,
+        show: bool = False,
+        width: int | None = None,
+        height: float | None = None,
+        column: int | None = None,
+        order: float | None = None,
+    ) -> None:
+        setattr(self, "show", show)
+        setattr(self, "width", width)
+        setattr(self, "height", height)
+        setattr(self, "column", column)
+        setattr(self, "order", order)
+
+
+class SizesConfiguration(SchemaStruct):
+    """
+    Configure how to map sizes data to a size in pixels (1/96th of an inch). If `fixed` is specified, it is the size to
+    be used, the `scale` and `legend` must be left at their defaults, the `smallest` and `span` are not used, and no
+    sizes data may be specified. Otherwise, sizes data must be specified. The `scale` maps the sizes data: values at
+    most its `minimum` (or the minimal value) are mapped to the `smallest` size in pixels, values at least its `maximum`
+    (or the maximal value) are mapped to a size with an additional `span` in pixels, and if `log_base` is set the log of
+    the values (plus the `log_regularization`) is used instead. The `percent` and `ticks_digits` of the `scale` do not
+    apply to sizes and must be left unset.
+
+    If the `legend` is shown, it is to the side of the graph and shows some sizes and the values they stand for (it
+    requires sizes data, so it can't be combined with `fixed`). The entries are chosen automatically. The legend takes
+    its place in the side panel (see :py:obj:`FigureConfiguration`). It is a Plotly legend, which can only draw a point
+    up to 21 pixels, a border up to 10 pixels, and an edge up to 10 pixels; larger sizes are drawn at these limits (with
+    the right labels).
+
+    If `title` is specified, it will be used when showing the legend. However, in some cases the correct title depends
+    on the data set, so you can override this in the data.
+    """
+
+    __slots__ = ("fixed", "smallest", "span", "title", "_scale", "_legend")
+
+    _FIELD_NAMES = ("fixed", "scale", "smallest", "span", "legend", "title")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "fixed": _check_maybe(_check_float),
+        "smallest": _check_float,
+        "span": _check_float,
+        "title": _check_maybe(_check_str),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("fixed", _write_maybe(_write_float), _read_maybe(_read_float)),
+        ("scale", _write_struct(ScaleConfiguration), _read_struct(ScaleConfiguration)),
+        ("smallest", _write_float, _read_float),
+        ("span", _write_float, _read_float),
+        ("legend", _write_struct(LegendConfiguration), _read_struct(LegendConfiguration)),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    fixed: float | None
+    """
+    Use this fixed size for everything, instead of scaling the data.
+    """
+
+    smallest: float
+    """
+    The size of the smallest data value.
+    """
+
+    span: float
+    """
+    Added to the `smallest` size for the largest data value.
+    """
+
+    title: str | None
+    """
+    The title to use when showing the legend.
+    """
+
+    def __init__(
+        self,
+        *,
+        fixed: float | None = None,
+        scale: ScaleConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        smallest: float = 6,
+        span: float = 12,
+        legend: LegendConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        title: str | None = None,
+    ) -> None:
+        setattr(self, "fixed", fixed)
+        setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
+        setattr(self, "smallest", smallest)
+        setattr(self, "span", span)
+        setattr(self, "legend", LegendConfiguration() if isinstance(legend, EllipsisType) else legend)
+        setattr(self, "title", title)
+
+    @property
+    def scale(self) -> ScaleConfiguration:
+        """
+        How to scale the data values.
+        """
+        return self._scale
+
+    @scale.setter
+    def scale(self, value: ScaleConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to scale the data values.
+        """
+        self._scale = _to_struct(value, "SizesConfiguration.scale", ScaleConfiguration)
+
+    @property
+    def legend(self) -> LegendConfiguration:
+        """
+        The legend of the sizes.
+        """
+        return self._legend
+
+    @legend.setter
+    def legend(self, value: LegendConfiguration | tuple[Any, ...]) -> None:
+        """
+        The legend of the sizes.
+        """
+        self._legend = _to_struct(value, "SizesConfiguration.legend", LegendConfiguration)
+
+
+class ColorsConfiguration(SchemaStruct):
+    """
+    Configure how to color some data. Supported combinations of configuration and data are:
+
+    | `fixed` | `palette` | colors data | `scale` | `legend.show` | Behavior |
+    |:--- |:--- |:--- |:--- |:--- |:--- |
+    | color name | ``None`` | ``None`` | Restricted(S) | ``False`` | Named fixed (1) |
+    | ``None`` | ``None`` | ``None`` | Restricted(S) | ``False`` | Auto fixed (2) |
+    | ``None`` | ``None`` | str[] | Restricted(S) | ``False`` | Named data (3) |
+    | ``None`` | ``None`` | num[] | Any | Any | Auto scale (4) |
+    | ``None`` | :py:obj:`NamedPalette` | num[] | Any | Any | Named scale (5) |
+    | ``None`` | :py:obj:`ContinuousPalette` | num[] | Any | Any | Manual scale (6) |
+    | ``None`` | :py:obj:`CategoricalPalette` | str[] | Restricted(S) | Any | Categorical (7) |
+    | ``None`` | :py:obj:`AutomaticColors` | str[] | Restricted(S) | Any | Automatic (8) |
+
+    Any other combination of configuration is not allowed.
+
+    **Restricted Scale:** The `scale` can't specify `log_base`, `percent`, `minimum`, `maximum` as they make no sense in
+    this case.
+
+    **Named fixed (1):** All the data entities will be given the same `fixed` color.
+
+    **Auto fixed (2):** All the data entities will be given the same color, chosen automatically by Plotly.
+
+    **Named data (3):** The colors data contains explicit color names. An empty color name will prevent the matching
+    data from being plotted.
+
+    **Auto scale (4):** The colors data (transformed by the `scale`) will be shown in a color scale chosen by Plotly.
+
+    **Named scale (5):** The colors data (transformed by the `scale`) will be shown using the named color scale (see
+    :py:obj:`NamedPalette`).
+
+    **Manual scale (6):** The colors data (transformed by the `scale`) will be shown using the specified palette (whose
+    values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range
+    of values must not be empty.
+
+    **Categorical (7):** The colors data contains values of the categorical palette. An empty color name in the data or
+    the palette will prevent the matching data from being plotted.
+
+    **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
+    :py:obj:`AutomaticColors`).
+
+    If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
+    be shown in a color scale. Either takes its place in the side panel (see :py:obj:`FigureConfiguration`). A color
+    scale is half the plot's height by default.
+
+    If `title` is specified, it will be used when showing the legend (whatever it is). However, in some cases the
+    correct title depends on the data set, so you can override this in the data.
+    """
+
+    __slots__ = ("fixed", "title", "_palette", "_scale", "_legend")
+
+    _FIELD_NAMES = ("palette", "fixed", "scale", "legend", "title")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "fixed": _check_maybe(_check_str),
+        "title": _check_maybe(_check_str),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("palette", _write_maybe(_write_struct(Palette)), _read_maybe(_read_union(Palette))),
+        ("fixed", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("scale", _write_struct(ScaleConfiguration), _read_struct(ScaleConfiguration)),
+        ("legend", _write_struct(LegendConfiguration), _read_struct(LegendConfiguration)),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    fixed: str | None
+    """
+    Give all the entities this same color.
+    """
+
+    title: str | None
+    """
+    The title to use when showing the legend.
+    """
+
+    def __init__(
+        self,
+        *,
+        palette: Palette | str | dict[Any, Any] | Sequence[tuple[Any, Any]] | None = None,
+        fixed: str | None = None,
+        scale: ScaleConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        legend: LegendConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        title: str | None = None,
+    ) -> None:
+        setattr(self, "palette", palette)
+        setattr(self, "fixed", fixed)
+        setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
+        setattr(self, "legend", LegendConfiguration() if isinstance(legend, EllipsisType) else legend)
+        setattr(self, "title", title)
+
+    @property
+    def palette(self) -> Palette | None:
+        """
+        How to map the colors data to actual colors.
+        """
+        return self._palette
+
+    @palette.setter
+    def palette(self, value: Palette | str | dict[Any, Any] | Sequence[tuple[Any, Any]] | None) -> None:
+        """
+        How to map the colors data to actual colors.
+        """
+        self._palette = (
+            None
+            if value is None
+            else _to_union(
+                value,
+                "ColorsConfiguration.palette",
+                Palette,
+                ((_is_str, NamedPalette, "name"),),
+                map_member=(CategoricalPalette, "keys", "colors"),
+                pairs_member=(ContinuousPalette, "values", "colors"),
+            )
+        )
+
+    @property
+    def scale(self) -> ScaleConfiguration:
+        """
+        How to scale the (numeric) colors data.
+        """
+        return self._scale
+
+    @scale.setter
+    def scale(self, value: ScaleConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to scale the (numeric) colors data.
+        """
+        self._scale = _to_struct(value, "ColorsConfiguration.scale", ScaleConfiguration)
+
+    @property
+    def legend(self) -> LegendConfiguration:
+        """
+        The legend (or color scale) of the colors.
+        """
+        return self._legend
+
+    @legend.setter
+    def legend(self, value: LegendConfiguration | tuple[Any, ...]) -> None:
+        """
+        The legend (or color scale) of the colors.
+        """
+        self._legend = _to_struct(value, "ColorsConfiguration.legend", LegendConfiguration)
+
+
+class AnnotationSize(SchemaStruct):
+    """
+    Specify the sizes of annotations shown to the side of an axis, with a gap between each other and the graph itself,
+    in pixels. By default, an annotation is as tall as its title (a 12 pixels font with 2 pixels of padding on each
+    side), and the gap is a hairline, so the annotations read as one block.
+    """
+
+    __slots__ = ("size", "gap")
+
+    _FIELD_NAMES = ("size", "gap")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "size": _check_int,
+        "gap": _check_int,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("size", _write_int, _read_int),
+        ("gap", _write_int, _read_int),
+    )
+
+    size: int
+    """
+    The size of each annotation, in pixels.
+    """
+
+    gap: int
+    """
+    The gap between annotations, in pixels.
+    """
+
+    def __init__(self, *, size: int = 16, gap: int = 2) -> None:
+        setattr(self, "size", size)
+        setattr(self, "gap", gap)
 
 
 class PixelRectangle(SchemaStruct):
@@ -931,3 +2283,11 @@ class HeatmapGraphPlacement(SchemaStruct):
         The placement of the columns.
         """
         self._columns = _to_struct(value, "HeatmapGraphPlacement.columns", SidePlacement)
+
+
+_UNION_MEMBERS[Palette] = {
+    "AutomaticColors": AutomaticColors,
+    "NamedPalette": NamedPalette,
+    "ContinuousPalette": ContinuousPalette,
+    "CategoricalPalette": CategoricalPalette,
+}

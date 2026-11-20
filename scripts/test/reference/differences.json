@@ -48,6 +48,158 @@
         "reason": "It holds the state of reading from the wire."
     },
     {
+        "language": "julia",
+        "name": "MaybePixelSize",
+        "aspect": "only ours",
+        "reason": "In SomeGraphs.jl, MaybePixelSize is an alias. The reader doesn't see it as a struct."
+    },
+    {
+        "language": "julia",
+        "name": "MarginsConfiguration",
+        "field": "left",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "MarginsConfiguration",
+        "field": "bottom",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "MarginsConfiguration",
+        "field": "right",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "MarginsConfiguration",
+        "field": "top",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "FigureConfiguration",
+        "field": "legends_gap",
+        "aspect": "type",
+        "reference": "Int",
+        "ours": "Integer",
+        "reason": "The generator declares every integer field as Integer."
+    },
+    {
+        "language": "julia",
+        "name": "FigureConfiguration",
+        "field": "minimal_net_data_size",
+        "aspect": "default",
+        "reference": "PixelSize(100, 100)",
+        "ours": "PixelSize(; width = 100, height = 100)",
+        "reason": "The generator writes every struct default with keyword arguments."
+    },
+    {
+        "language": "julia",
+        "name": "FigureConfiguration",
+        "field": "final_sizes",
+        "aspect": "missing field",
+        "reason": "The sizes of the last figure are an output of drawing (GraphSizes)."
+    },
+    {
+        "language": "julia",
+        "name": "ColorsConfiguration",
+        "field": "palette",
+        "aspect": "type",
+        "reference": "Maybe{Union{AbstractString, ContinuousColors, CategoricalColors, AutomaticColors}}",
+        "ours": "Maybe{Palette}",
+        "reason": "The schema has a Palette union, with a struct for each kind of palette."
+    },
+    {
+        "language": "julia",
+        "name": "NamedPalette",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives a named palette as a string."
+    },
+    {
+        "language": "julia",
+        "name": "ContinuousPalette",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives a continuous palette as a vector of pairs."
+    },
+    {
+        "language": "julia",
+        "name": "CategoricalPalette",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives a categorical palette as a dictionary."
+    },
+    {
+        "language": "python",
+        "name": "Palette",
+        "aspect": "only ours",
+        "reason": "Our unions are base classes. In somegraphspy, Palette is an alias, which the reader doesn't see."
+    },
+    {
+        "language": "python",
+        "name": "NamedPalette",
+        "aspect": "only ours",
+        "reason": "somegraphspy gives a named palette as a string."
+    },
+    {
+        "language": "python",
+        "name": "ContinuousPalette",
+        "aspect": "only ours",
+        "reason": "somegraphspy gives a continuous palette as a list of pairs."
+    },
+    {
+        "language": "python",
+        "name": "CategoricalPalette",
+        "aspect": "only ours",
+        "reason": "somegraphspy gives a categorical palette as a dict."
+    },
+    {
+        "language": "python",
+        "name": "FigureConfiguration",
+        "field": "final_sizes",
+        "aspect": "missing field",
+        "reason": "The sizes of the last figure are an output of drawing (GraphSizes)."
+    },
+    {
+        "language": "python",
+        "name": "FigureConfiguration",
+        "field": "size",
+        "aspect": "type",
+        "reference": "GenericSize",
+        "ours": "MaybePixelSize",
+        "reason": "somegraphspy types every size as GenericSize."
+    },
+    {
+        "language": "python",
+        "name": "FigureConfiguration",
+        "field": "data_size",
+        "aspect": "type",
+        "reference": "GenericSize",
+        "ours": "MaybePixelSize",
+        "reason": "somegraphspy types every size as GenericSize."
+    },
+    {
+        "language": "python",
+        "name": "FigureConfiguration",
+        "field": "minimal_net_data_size",
+        "aspect": "type",
+        "reference": "GenericSize",
+        "ours": "PixelSize",
+        "reason": "somegraphspy types every size as GenericSize."
+    },
+    {
         "language": "python",
         "name": "GraphSizes",
         "field": "figure",

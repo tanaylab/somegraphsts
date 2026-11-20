@@ -717,6 +717,801 @@ PixelSize <- function(width, height) {
     )
 )
 
+#' A width and a height in whole pixels, which are 1/96 of an inch. Either or both may be given. A dimension which is
+#' \code{NULL} isn't given. By default, neither is given.
+#'
+#' @param width The width, if given.
+#' @param height The height, if given.
+#' @return A new \code{MaybePixelSize}.
+#' @export
+MaybePixelSize <- function(width = NULL, height = NULL) {
+    .new_struct(c("MaybePixelSize", "SchemaStruct"), list(width = width, height = height))
+}
+
+.struct_fields$MaybePixelSize <- list(width = .check_maybe(.check_int), height = .check_maybe(.check_int))
+
+.struct_wire$MaybePixelSize <- list(
+    kind = NULL,
+    fields = list(
+        width = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
+        height = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int))
+    )
+)
+
+#' Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what
+#' lies on its side of the plot's area: the tick labels and titles of the axes, the titles of the annotations, the
+#' figure's title (above) and the side panel (to the right). The space these take is estimated from their texts, for the
+#' widest labels Plotly may draw. If an estimate falls short and something is clipped, increase that side's margin.
+#'
+#' @param left The left margin.
+#' @param bottom The bottom margin.
+#' @param right The right margin.
+#' @param top The top margin.
+#' @return A new \code{MarginsConfiguration}.
+#' @export
+MarginsConfiguration <- function(left = 10L, bottom = 10L, right = 10L, top = 10L) {
+    .new_struct(c("MarginsConfiguration", "SchemaStruct"), list(left = left, bottom = bottom, right = right, top = top))
+}
+
+.struct_fields$MarginsConfiguration <- list(
+    left = .check_int,
+    bottom = .check_int,
+    right = .check_int,
+    top = .check_int
+)
+
+.struct_wire$MarginsConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        left = list(write = .write_value, read = .read_int),
+        bottom = list(write = .write_value, read = .read_int),
+        right = list(write = .write_value, read = .read_int),
+        top = list(write = .write_value, read = .read_int)
+    )
+)
+
+#' Generic configuration that applies to the whole figure. Each complete `AbstractGraphConfiguration` contains a
+#' `figure` field of this type.
+#'
+#' The optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified
+#' in the same units.
+#'
+#' Instead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the
+#' `data_size` (see `GraphSizes`). The figure's size is then whatever holds this data area, beside the margins,
+#' annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same
+#' size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension
+#' is an error.
+#'
+#' You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
+#' area, that is, the margins).
+#'
+#' The legends and color scales of a graph (see \link{LegendConfiguration}) are in a side panel to the right of the
+#' plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
+#' plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each
+#' other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's
+#' height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't
+#' specified, the fractions are computed for Plotly's default height (450 pixels).
+#'
+#' A size too small for the graph's content is an error. The net data area (see `GraphSizes`) must be at least the
+#' `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which
+#' isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
+#'
+#' @param margins The margins around the graph.
+#' @param size The size of the figure in pixels (either dimension may be \code{NULL}).
+#' @param data_size The size of the data area in pixels, from which the figure's size is derived (either dimension may
+#' be \code{NULL}).
+#' @param minimal_net_data_size The least size of the net data area in pixels.
+#' @param background_color The color of the area behind the graph itself.
+#' @param paper_color The color of the area around the graph.
+#' @param legends_gap The gap in pixels between the graph and the side panel of legends, between its columns, and
+#' between the legends of a column.
+#' @return A new \code{FigureConfiguration}.
+#' @export
+FigureConfiguration <- function(
+    margins = MarginsConfiguration(),
+    size = MaybePixelSize(),
+    data_size = MaybePixelSize(),
+    minimal_net_data_size = PixelSize(width = 100L, height = 100L),
+    background_color = "white",
+    paper_color = "white",
+    legends_gap = 10L
+) {
+    .new_struct(
+        c("FigureConfiguration", "SchemaStruct"),
+        list(
+            margins = margins,
+            size = size,
+            data_size = data_size,
+            minimal_net_data_size = minimal_net_data_size,
+            background_color = background_color,
+            paper_color = paper_color,
+            legends_gap = legends_gap
+        )
+    )
+}
+
+.struct_fields$FigureConfiguration <- list(
+    margins = .to_struct("MarginsConfiguration"),
+    size = .to_struct("MaybePixelSize"),
+    data_size = .to_struct("MaybePixelSize"),
+    minimal_net_data_size = .to_struct("PixelSize"),
+    background_color = .check_str,
+    paper_color = .check_str,
+    legends_gap = .check_int
+)
+
+.struct_wire$FigureConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        margins = list(write = .write_struct, read = .read_struct("MarginsConfiguration")),
+        size = list(write = .write_struct, read = .read_struct("MaybePixelSize")),
+        data_size = list(write = .write_struct, read = .read_struct("MaybePixelSize")),
+        minimal_net_data_size = list(write = .write_struct, read = .read_struct("PixelSize")),
+        background_color = list(write = .write_value, read = .read_str),
+        paper_color = list(write = .write_value, read = .read_str),
+        legends_gap = list(write = .write_value, read = .read_int)
+    )
+)
+
+#' The orientation of the values axis in a distribution(s) or bars graph:
+#'
+#'   - `HorizontalValues` shows the values in the horizontal (X) axis.
+#'   - `VerticalValues` shows the values in the vertical (Y) axis.
+#'
+#' The default depends on the graph (see its configuration).
+#'
+#' Its value is one of \code{"HorizontalValues"}, \code{"VerticalValues"}.
+#'
+#' @name ValuesOrientation
+NULL
+
+#' Supported bases for taking the log of values (when log scaling is enabled):
+#'
+#'   - `Log10Base` converts values to their log (base 10). The ticks show the real values (such as 1, 10, 100 or 1, 2,
+#'     5, 10), using SI suffixes (such as 10k or 1M). Plotly picks the ticks, so they adapt to the size of the graph and
+#'     to zooming.
+#'   - `Log2Base` converts values to their log (base 2). The ticks show the log values, with a subscript 2 prefix.
+#'
+#' Stacking can't be combined with a log scale.
+#'
+#' Its value is one of \code{"Log10Base"}, \code{"Log2Base"}.
+#'
+#' @name LogBase
+NULL
+
+#' How to map data values to the range they are shown in. This is the numeric half of an \link{AxisConfiguration}, and
+#' is also what colors and sizes are mapped through, since neither of these is a drawn axis.
+#'
+#' Everything is optional; by default, the `minimum` and `maximum` are computed automatically from the data. Entities
+#' hidden by a mask (see `VectorEntitiesData`) still take part in this computation, so hiding some of them does not move
+#' the range. Set `include_hidden` to \code{FALSE} to compute the range from the shown entities only.
+#'
+#' If `log_base` is specified, then the `log_regularization` is added to the value to avoid zero values, and the values
+#' are shown according to the \link{LogBase}. Otherwise, `log_regularization` must be 0.
+#'
+#' If `percent` is set, then the values are multiplied by 100 and a `\%` suffix is added to the tick labels.
+#'
+#' If `ticks_digits` is set, the tick labels show that many digits after the decimal point (e.g., `0.100` with 3
+#' digits). On a linear scale, this applies to every tick. On a `Log10Base` scale, it applies only to the powers of 10
+#' from 0.001 to 1000 (as far as the digits can show them). The digits between them, and the smaller and larger powers
+#' (shown with SI prefixes, e.g. `10k`), are labeled as usual. On a `Log2Base` scale, it applies to the exponents the
+#' ticks show (e.g., an exponent of `-3.0` with 1 digit). It can't be used for sizes.
+#'
+#' The minimum/maximum, data values, color palette values etc. are all in the original scale. That is, you should be
+#' able to control log scale and/or percent scaling without changing anything else.
+#'
+#' @param minimum The minimal value shown.
+#' @param maximum The maximal value shown.
+#' @param include_hidden Whether entities hidden by a mask still take part in the automatic range.
+#' @param log_base Scale the values by a logarithm of this base.
+#' @param log_regularization Added to the values before taking their logarithm.
+#' @param percent Show the values as percents.
+#' @param ticks_digits The digits after the decimal point of the tick labels (on a log10 scale, only of its powers of
+#' 10; on a log2 scale, of the exponents).
+#' @return A new \code{ScaleConfiguration}.
+#' @export
+ScaleConfiguration <- function(
+    minimum = NULL,
+    maximum = NULL,
+    include_hidden = TRUE,
+    log_base = NULL,
+    log_regularization = 0,
+    percent = FALSE,
+    ticks_digits = NULL
+) {
+    .new_struct(
+        c("ScaleConfiguration", "SchemaStruct"),
+        list(
+            minimum = minimum,
+            maximum = maximum,
+            include_hidden = include_hidden,
+            log_base = log_base,
+            log_regularization = log_regularization,
+            percent = percent,
+            ticks_digits = ticks_digits
+        )
+    )
+}
+
+.struct_fields$ScaleConfiguration <- list(
+    minimum = .check_maybe(.check_float),
+    maximum = .check_maybe(.check_float),
+    include_hidden = .check_bool,
+    log_base = .check_maybe(.check_enum(c("Log10Base", "Log2Base"))),
+    log_regularization = .check_float,
+    percent = .check_bool,
+    ticks_digits = .check_maybe(.check_int)
+)
+
+.struct_wire$ScaleConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        minimum = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        maximum = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        include_hidden = list(write = .write_value, read = .read_bool),
+        log_base = list(
+            write = .write_maybe(.write_value),
+            read = .read_maybe(.read_enum("LogBase", c("Log10Base", "Log2Base")))
+        ),
+        log_regularization = list(write = .write_number, read = .read_number),
+        percent = list(write = .write_value, read = .read_bool),
+        ticks_digits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int))
+    )
+)
+
+#' Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown
+#' in (see \link{ScaleConfiguration}); the rest says how the axis is drawn.
+#'
+#' The `expand_fraction` grows the visible range by this fraction of its size on each side (e.g. `0.01` adds 1\% at both
+#' ends). This keeps round markers at the extreme values from being clipped by the plot border. It is applied in the
+#' scaled (e.g. log) space, after the `minimum` and `maximum` are determined.
+#'
+#' The `show_ticks` and/or `show_grid` can be disabled for a cleaner (though less informative) graph appearance. By
+#' default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the tick labels and is measured relative
+#' to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90 or -90 stands it perpendicular,
+#' positive being clockwise. By default (\code{NULL}) the labels are horizontal, which is the readable orientation for
+#' numbers regardless of the axis direction. The titles of the annotations next to the tick labels (in a bars graph)
+#' follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles of neighbouring
+#' annotations don't overlap.
+#'
+#' If `title` is specified, it will be shown next to the axis. However, in some cases the correct title depends on the
+#' data set, so you can override this in the data.
+#'
+#' @param scale How to scale the values shown in the axis.
+#' @param expand_fraction Expand the axis range by this fraction of the data range.
+#' @param show_ticks Show the tick labels.
+#' @param ticks_angle Rotate the tick labels by this angle, in degrees.
+#' @param show_grid Show the grid lines.
+#' @param grid_color The color of the grid lines.
+#' @param title The title of the axis.
+#' @return A new \code{AxisConfiguration}.
+#' @export
+AxisConfiguration <- function(
+    scale = ScaleConfiguration(),
+    expand_fraction = 0,
+    show_ticks = TRUE,
+    ticks_angle = NULL,
+    show_grid = TRUE,
+    grid_color = "lightgrey",
+    title = NULL
+) {
+    .new_struct(
+        c("AxisConfiguration", "SchemaStruct"),
+        list(
+            scale = scale,
+            expand_fraction = expand_fraction,
+            show_ticks = show_ticks,
+            ticks_angle = ticks_angle,
+            show_grid = show_grid,
+            grid_color = grid_color,
+            title = title
+        )
+    )
+}
+
+.struct_fields$AxisConfiguration <- list(
+    scale = .to_struct("ScaleConfiguration"),
+    expand_fraction = .check_float,
+    show_ticks = .check_bool,
+    ticks_angle = .check_maybe(.check_float),
+    show_grid = .check_bool,
+    grid_color = .check_str,
+    title = .check_maybe(.check_str)
+)
+
+.struct_wire$AxisConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        scale = list(write = .write_struct, read = .read_struct("ScaleConfiguration")),
+        expand_fraction = list(write = .write_number, read = .read_number),
+        show_ticks = list(write = .write_value, read = .read_bool),
+        ticks_angle = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        show_grid = list(write = .write_value, read = .read_bool),
+        grid_color = list(write = .write_value, read = .read_str),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' Styles of drawing a line:
+#'
+#'   - `SolidLine` draws a solid line (the default).
+#'   - `DashLine` draws a dashed line.
+#'   - `DotLine` draws a dotted line.
+#'   - `DashDotLine` draws a dash-dotted line.
+#'
+#' Its value is one of \code{"SolidLine"}, \code{"DashLine"}, \code{"DotLine"}, \code{"DashDotLine"}.
+#'
+#' @name LineStyle
+NULL
+
+#' Configure a line in a graph.
+#'
+#' If `style` is \code{NULL} no line is drawn. If `is_filled` then the region defined by the line (below it in a lines
+#' graph) is filled. A line with no style and no fill is not drawn but can still be used to define a region (e.g., for a
+#' \link{BandsConfiguration}).
+#'
+#' By default, the `color` is chosen automatically.
+#'
+#' @param width The width of the line in pixels.
+#' @param style The style of the line, or \code{NULL} not to show it at all.
+#' @param is_filled Fill the area below (or to the left of) the line.
+#' @param color The color of the line.
+#' @return A new \code{LineConfiguration}.
+#' @export
+LineConfiguration <- function(width = NULL, style = "SolidLine", is_filled = FALSE, color = NULL) {
+    .new_struct(
+        c("LineConfiguration", "SchemaStruct"),
+        list(width = width, style = style, is_filled = is_filled, color = color)
+    )
+}
+
+.struct_fields$LineConfiguration <- list(
+    width = .check_maybe(.check_float),
+    style = .check_maybe(.check_enum(c("SolidLine", "DashLine", "DotLine", "DashDotLine"))),
+    is_filled = .check_bool,
+    color = .check_maybe(.check_str)
+)
+
+.struct_wire$LineConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        width = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        style = list(
+            write = .write_maybe(.write_value),
+            read = .read_maybe(.read_enum("LineStyle", c("SolidLine", "DashLine", "DotLine", "DashDotLine")))
+        ),
+        is_filled = list(write = .write_value, read = .read_bool),
+        color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' Configure a region of the graph defined by some band of values.
+#'
+#' The `offset` specifies the band's defining line position. We allow up to three bands in a complete
+#' \link{BandsConfiguration}. A band exists only if its `offset` is specified, in which case the `line` specifies how to
+#' render its defining line. The low and high bands are defined the region below and above their defining line's
+#' `offset`. If both are defined, the middle band `offset` defines the center line of the band; the band can still be
+#' filled even if this offset is not specified.
+#'
+#' @param offset The offset of the band, or \code{NULL} not to show it at all.
+#' @param line How to draw the boundary line of the band.
+#' @return A new \code{BandConfiguration}.
+#' @export
+BandConfiguration <- function(offset = NULL, line = LineConfiguration()) {
+    .new_struct(c("BandConfiguration", "SchemaStruct"), list(offset = offset, line = line))
+}
+
+.struct_fields$BandConfiguration <- list(offset = .check_maybe(.check_float), line = .to_struct("LineConfiguration"))
+
+.struct_wire$BandConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        line = list(write = .write_struct, read = .read_struct("LineConfiguration"))
+    )
+)
+
+#' Configure the partition of the graph up to three band regions. The `low` and `high` bands are for the "outer" regions
+#' (so their lines are at their border, dotted and dashed by default) and the `middle` band is for the "inner" region
+#' between them (so its line is inside it, solid by default).
+#'
+#' @param low The band separating the low region.
+#' @param middle The band in the middle region.
+#' @param high The band separating the high region.
+#' @return A new \code{BandsConfiguration}.
+#' @export
+BandsConfiguration <- function(
+    low = BandConfiguration(line = LineConfiguration(style = "DotLine")),
+    middle = BandConfiguration(),
+    high = BandConfiguration(line = LineConfiguration(style = "DashLine"))
+) {
+    .new_struct(c("BandsConfiguration", "SchemaStruct"), list(low = low, middle = middle, high = high))
+}
+
+.struct_fields$BandsConfiguration <- list(
+    low = .to_struct("BandConfiguration"),
+    middle = .to_struct("BandConfiguration"),
+    high = .to_struct("BandConfiguration")
+)
+
+.struct_wire$BandsConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        low = list(write = .write_struct, read = .read_struct("BandConfiguration")),
+        middle = list(write = .write_struct, read = .read_struct("BandConfiguration")),
+        high = list(write = .write_struct, read = .read_struct("BandConfiguration"))
+    )
+)
+
+#' Specify data for bands.
+#'
+#' @param low_offset The offset of the band separating the low region.
+#' @param middle_offset The offset of the band in the middle region.
+#' @param high_offset The offset of the band separating the high region.
+#' @return A new \code{BandsData}.
+#' @export
+BandsData <- function(low_offset = NULL, middle_offset = NULL, high_offset = NULL) {
+    .new_struct(
+        c("BandsData", "SchemaStruct"),
+        list(low_offset = low_offset, middle_offset = middle_offset, high_offset = high_offset)
+    )
+}
+
+.struct_fields$BandsData <- list(
+    low_offset = .check_maybe(.check_float),
+    middle_offset = .check_maybe(.check_float),
+    high_offset = .check_maybe(.check_float)
+)
+
+.struct_wire$BandsData <- list(
+    kind = NULL,
+    fields = list(
+        low_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        middle_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        high_offset = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number))
+    )
+)
+
+#' How to map colors data to colors (see \link{ColorsConfiguration}): \link{AutomaticColors}, a \link{NamedPalette}, a
+#' \link{ContinuousPalette} or a \link{CategoricalPalette}.
+#'
+#' This is a union, which has no constructor. Its members are \link{AutomaticColors}, \link{NamedPalette},
+#' \link{ContinuousPalette}, \link{CategoricalPalette}.
+#'
+#' @name Palette
+NULL
+
+.union_members$Palette <- c("AutomaticColors", "NamedPalette", "ContinuousPalette", "CategoricalPalette")
+
+#' A marker for the `palette` of a \link{ColorsConfiguration} specifying that string color values are categorical keys
+#' (rather than explicit color names), to be shown as separate series whose colors are picked automatically (the same
+#' way colors are picked for any other series). This is the only way to have separate auto-colored series without
+#' specifying the colors at all.
+#'
+#' @return A new \code{AutomaticColors}.
+#' @export
+AutomaticColors <- function() {
+    .new_struct(c("AutomaticColors", "Palette", "SchemaStruct"), list())
+}
+
+.struct_fields$AutomaticColors <- list()
+
+.struct_wire$AutomaticColors <- list(kind = "AutomaticColors", fields = list())
+
+#' A named color scale. The builtin color scales are from [Plotly](https://plotly.com/python/builtin-colorscales/), both
+#' linear: `Blackbody`, `Bluered`, `Blues`, `Cividis`, `Earth`, `Electric`, `Greens`, `Greys`, `Hot`, `Jet`, `Picnic`,
+#' `Portland`, `Rainbow`, `RdBu`, `Reds`, `Viridis`, `YlGnBu`, `YlOrRd` and cyclical: `Twilight`, `IceFire`, `Edge`,
+#' `Phase`, `HSV`, `mrybm`, `mygbm`. In addition, `BuWtRd` is useful for showing +/- diff values and `WtYlOrRdDm` is
+#' useful for showing absolute values.
+#'
+#' A `_r` suffix specifies reversing the order of the scale.
+#'
+#' You can also append a final `_z:<value_fraction>:<color_fraction>` suffix to the name. This will map values in the
+#' bottom 0..`value_fraction` of the range to white, and map the rest of the values to the top `color_fraction`..1 range
+#' of the scale. For example, `Blues_z:0.3:0.2` will color the bottom 30\% of the values in white, and color the top
+#' 70\% of the values to the top 80\% of the `Blues` scale.
+#'
+#' A `_c:<value_fraction>:<color_fraction>` works similarly to the `_z` suffix, except that the fractions are centered
+#' on 0.5 (the middle) of the values and color ranges. This is meant to be applied when the values range is +/-Diff, and
+#' the scale has white in the middle. For example `RdBu_c:0.3:0.2` will color the 30\% of the values near the 0 middle
+#' in white, and color the rest of the values using the top and bottom 40\% of the `RdBu` scale.
+#'
+#' An `_o:<value_fraction>:<color>` suffix maps the scale to the range 0..`1-value_fraction`, and all the values above
+#' this to the `color`, to denote overflow (too high) values. For example, `Blues_o:0.01:magenta` will color all the
+#' values in the bottom 99\% of the values range to `Blues`, and the top 1\% of the range to magenta. A `_u` suffix
+#' works similarly but applies to the bottom range of the values.
+#'
+#' You can combine multiple suffixes together, for example `Reds_z:0.2:0.2_o:0.01:magenta` or
+#' `RdBu_r_c:0.2:0.2_o:0.01:magenta_u:0.01:darkgreen`.
+#'
+#' The suffixes use `1e-6` as a color difference "too small to matter". Don't use fractions this small in them.
+#'
+#' @param name The name of the color scale, with its suffixes (if any).
+#' @return A new \code{NamedPalette}.
+#' @export
+NamedPalette <- function(name) {
+    .new_struct(c("NamedPalette", "Palette", "SchemaStruct"), list(name = name))
+}
+
+.struct_fields$NamedPalette <- list(name = .check_str)
+
+.struct_wire$NamedPalette <- list(
+    kind = "NamedPalette",
+    fields = list(name = list(write = .write_value, read = .read_str))
+)
+
+#' A continuous palette, mapping numeric values to colors. The values must be in non-decreasing order, and the overall
+#' range of values must not be empty.
+#'
+#' @param values The values, in non-decreasing order.
+#' @param colors The color of each value.
+#' @return A new \code{ContinuousPalette}.
+#' @export
+ContinuousPalette <- function(values, colors) {
+    .new_struct(c("ContinuousPalette", "Palette", "SchemaStruct"), list(values = values, colors = colors))
+}
+
+.struct_fields$ContinuousPalette <- list(values = .check_doubles(FALSE), colors = .check_strings(FALSE))
+
+.struct_wire$ContinuousPalette <- list(
+    kind = "ContinuousPalette",
+    fields = list(
+        values = list(write = .write_numbers, read = .read_vector(.read_number, double(1))),
+        colors = list(write = .write_values, read = .read_vector(.read_str, character(1)))
+    )
+)
+
+#' A categorical palette, mapping string values to colors. An empty string color means the entity will not be shown (as
+#' if it was masked or never included in the data). The legend lists the values in the order of the palette.
+#'
+#' @param keys The values, in the order of the legend.
+#' @param colors The color of each value.
+#' @return A new \code{CategoricalPalette}.
+#' @export
+CategoricalPalette <- function(keys, colors) {
+    .new_struct(c("CategoricalPalette", "Palette", "SchemaStruct"), list(keys = keys, colors = colors))
+}
+
+.struct_fields$CategoricalPalette <- list(keys = .check_strings(FALSE), colors = .check_strings(FALSE))
+
+.struct_wire$CategoricalPalette <- list(
+    kind = "CategoricalPalette",
+    fields = list(
+        keys = list(write = .write_values, read = .read_vector(.read_str, character(1))),
+        colors = list(write = .write_values, read = .read_vector(.read_str, character(1)))
+    )
+)
+
+#' Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other
+#' fields control its place in the side panel to the right of the graph, and can only be specified if `show` is set.
+#'
+#' The `width` is in pixels. By default it is computed from the legend's content. The `height` is a fraction of the
+#' plot's height. The `column` is the index of the side panel's column the legend is placed in, where 1 is the column
+#' next to the plot. By default the legends are packed into columns automatically.
+#'
+#' The legends of a column are placed from the top by their `order`. By default this is 1 for a categorical legend, 2
+#' for a color scale and 3 for a legend of sizes, and legends of the same `order` keep the order of the graph's parts.
+#' For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
+#' the color scales.
+#'
+#' @param show Show the legend.
+#' @param width The width of the legend in pixels (computed from its content by default).
+#' @param height The height of the legend as a fraction of the plot's height.
+#' @param column The (1-based) column of the side panel the legend is in.
+#' @param order The order of the legend in its column.
+#' @return A new \code{LegendConfiguration}.
+#' @export
+LegendConfiguration <- function(show = FALSE, width = NULL, height = NULL, column = NULL, order = NULL) {
+    .new_struct(
+        c("LegendConfiguration", "SchemaStruct"),
+        list(show = show, width = width, height = height, column = column, order = order)
+    )
+}
+
+.struct_fields$LegendConfiguration <- list(
+    show = .check_bool,
+    width = .check_maybe(.check_int),
+    height = .check_maybe(.check_float),
+    column = .check_maybe(.check_int),
+    order = .check_maybe(.check_float)
+)
+
+.struct_wire$LegendConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        show = list(write = .write_value, read = .read_bool),
+        width = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
+        height = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        column = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
+        order = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number))
+    )
+)
+
+#' Configure how to map sizes data to a size in pixels (1/96th of an inch). If `fixed` is specified, it is the size to
+#' be used, the `scale` and `legend` must be left at their defaults, the `smallest` and `span` are not used, and no
+#' sizes data may be specified. Otherwise, sizes data must be specified. The `scale` maps the sizes data: values at most
+#' its `minimum` (or the minimal value) are mapped to the `smallest` size in pixels, values at least its `maximum` (or
+#' the maximal value) are mapped to a size with an additional `span` in pixels, and if `log_base` is set the log of the
+#' values (plus the `log_regularization`) is used instead. The `percent` and `ticks_digits` of the `scale` do not apply
+#' to sizes and must be left unset.
+#'
+#' If the `legend` is shown, it is to the side of the graph and shows some sizes and the values they stand for (it
+#' requires sizes data, so it can't be combined with `fixed`). The entries are chosen automatically. The legend takes
+#' its place in the side panel (see \link{FigureConfiguration}). It is a Plotly legend, which can only draw a point up
+#' to 21 pixels, a border up to 10 pixels, and an edge up to 10 pixels; larger sizes are drawn at these limits (with the
+#' right labels).
+#'
+#' If `title` is specified, it will be used when showing the legend. However, in some cases the correct title depends on
+#' the data set, so you can override this in the data.
+#'
+#' @param fixed Use this fixed size for everything, instead of scaling the data.
+#' @param scale How to scale the data values.
+#' @param smallest The size of the smallest data value.
+#' @param span Added to the `smallest` size for the largest data value.
+#' @param legend The legend of the sizes.
+#' @param title The title to use when showing the legend.
+#' @return A new \code{SizesConfiguration}.
+#' @export
+SizesConfiguration <- function(
+    fixed = NULL,
+    scale = ScaleConfiguration(),
+    smallest = 6,
+    span = 12,
+    legend = LegendConfiguration(),
+    title = NULL
+) {
+    .new_struct(
+        c("SizesConfiguration", "SchemaStruct"),
+        list(fixed = fixed, scale = scale, smallest = smallest, span = span, legend = legend, title = title)
+    )
+}
+
+.struct_fields$SizesConfiguration <- list(
+    fixed = .check_maybe(.check_float),
+    scale = .to_struct("ScaleConfiguration"),
+    smallest = .check_float,
+    span = .check_float,
+    legend = .to_struct("LegendConfiguration"),
+    title = .check_maybe(.check_str)
+)
+
+.struct_wire$SizesConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        fixed = list(write = .write_maybe(.write_number), read = .read_maybe(.read_number)),
+        scale = list(write = .write_struct, read = .read_struct("ScaleConfiguration")),
+        smallest = list(write = .write_number, read = .read_number),
+        span = list(write = .write_number, read = .read_number),
+        legend = list(write = .write_struct, read = .read_struct("LegendConfiguration")),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' Configure how to color some data. Supported combinations of configuration and data are:
+#'
+#' | `fixed` | `palette` | colors data | `scale` | `legend.show` | Behavior |
+#' |:--- |:--- |:--- |:--- |:--- |:--- |
+#' | color name | \code{NULL} | \code{NULL} | Restricted(S) | \code{FALSE} | Named fixed (1) |
+#' | \code{NULL} | \code{NULL} | \code{NULL} | Restricted(S) | \code{FALSE} | Auto fixed (2) |
+#' | \code{NULL} | \code{NULL} | str[] | Restricted(S) | \code{FALSE} | Named data (3) |
+#' | \code{NULL} | \code{NULL} | num[] | Any | Any | Auto scale (4) |
+#' | \code{NULL} | \link{NamedPalette} | num[] | Any | Any | Named scale (5) |
+#' | \code{NULL} | \link{ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
+#' | \code{NULL} | \link{CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
+#' | \code{NULL} | \link{AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
+#'
+#' Any other combination of configuration is not allowed.
+#'
+#' **Restricted Scale:** The `scale` can't specify `log_base`, `percent`, `minimum`, `maximum` as they make no sense in
+#' this case.
+#'
+#' **Named fixed (1):** All the data entities will be given the same `fixed` color.
+#'
+#' **Auto fixed (2):** All the data entities will be given the same color, chosen automatically by Plotly.
+#'
+#' **Named data (3):** The colors data contains explicit color names. An empty color name will prevent the matching data
+#' from being plotted.
+#'
+#' **Auto scale (4):** The colors data (transformed by the `scale`) will be shown in a color scale chosen by Plotly.
+#'
+#' **Named scale (5):** The colors data (transformed by the `scale`) will be shown using the named color scale (see
+#' \link{NamedPalette}).
+#'
+#' **Manual scale (6):** The colors data (transformed by the `scale`) will be shown using the specified palette (whose
+#' values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range of
+#' values must not be empty.
+#'
+#' **Categorical (7):** The colors data contains values of the categorical palette. An empty color name in the data or
+#' the palette will prevent the matching data from being plotted.
+#'
+#' **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
+#' \link{AutomaticColors}).
+#'
+#' If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
+#' be shown in a color scale. Either takes its place in the side panel (see \link{FigureConfiguration}). A color scale
+#' is half the plot's height by default.
+#'
+#' If `title` is specified, it will be used when showing the legend (whatever it is). However, in some cases the correct
+#' title depends on the data set, so you can override this in the data.
+#'
+#' @param palette How to map the colors data to actual colors.
+#' @param fixed Give all the entities this same color.
+#' @param scale How to scale the (numeric) colors data.
+#' @param legend The legend (or color scale) of the colors.
+#' @param title The title to use when showing the legend.
+#' @return A new \code{ColorsConfiguration}.
+#' @export
+ColorsConfiguration <- function(
+    palette = NULL,
+    fixed = NULL,
+    scale = ScaleConfiguration(),
+    legend = LegendConfiguration(),
+    title = NULL
+) {
+    .new_struct(
+        c("ColorsConfiguration", "SchemaStruct"),
+        list(palette = palette, fixed = fixed, scale = scale, legend = legend, title = title)
+    )
+}
+
+.struct_fields$ColorsConfiguration <- list(
+    palette = .check_maybe(
+        .to_union(
+            "Palette",
+            list(list(is_scalar = .is_string_scalar, member = "NamedPalette", field = "name")),
+            list(member = "CategoricalPalette", keys = "keys", values = "colors")
+        )
+    ),
+    fixed = .check_maybe(.check_str),
+    scale = .to_struct("ScaleConfiguration"),
+    legend = .to_struct("LegendConfiguration"),
+    title = .check_maybe(.check_str)
+)
+
+.struct_wire$ColorsConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        palette = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_union("Palette"))),
+        fixed = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        scale = list(write = .write_struct, read = .read_struct("ScaleConfiguration")),
+        legend = list(write = .write_struct, read = .read_struct("LegendConfiguration")),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' If stacking elements, how to do so:
+#'
+#'   - `StackValues` just adds the raw values on top of each other.
+#'   - `StackFractions` normalizes the values so their sum is 1. This can be combined with setting the `percent` of the
+#'     `scale` of the relevant \link{AxisConfiguration} to display percents.
+#'
+#' Its value is one of \code{"StackValues"}, \code{"StackFractions"}.
+#'
+#' @name Stacking
+NULL
+
+#' Specify the sizes of annotations shown to the side of an axis, with a gap between each other and the graph itself, in
+#' pixels. By default, an annotation is as tall as its title (a 12 pixels font with 2 pixels of padding on each side),
+#' and the gap is a hairline, so the annotations read as one block.
+#'
+#' @param size The size of each annotation, in pixels.
+#' @param gap The gap between annotations, in pixels.
+#' @return A new \code{AnnotationSize}.
+#' @export
+AnnotationSize <- function(size = 16L, gap = 2L) {
+    .new_struct(c("AnnotationSize", "SchemaStruct"), list(size = size, gap = gap))
+}
+
+.struct_fields$AnnotationSize <- list(size = .check_int, gap = .check_int)
+
+.struct_wire$AnnotationSize <- list(
+    kind = NULL,
+    fields = list(
+        size = list(write = .write_value, read = .read_int),
+        gap = list(write = .write_value, read = .read_int)
+    )
+)
+
 #' A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.
 #'
 #' @param left The left edge.
