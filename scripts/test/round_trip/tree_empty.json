@@ -2,8 +2,10 @@
     "type": "PointsGraphData",
     "value": {
         "kind": "PointsGraphData",
-        "xs": { "$buffer": 0, "dtype": "float32", "length": 0 },
+        "xs": [],
         "sizes": null,
+        "counts": [],
+        "mask": null,
         "names": null,
         "labels": [],
         "order": [],
@@ -11,5 +13,5 @@
         "selection": null,
         "tree": { "lefts": [], "rights": [], "heights": [], "sizes": [], "order": [], "linkage": "complete" }
     },
-    "buffers": [[]]
+    "buffers": []
 }

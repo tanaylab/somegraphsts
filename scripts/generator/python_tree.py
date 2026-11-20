@@ -96,7 +96,7 @@ def _check_tree(
             )
 
 
-def _write_tree(value: Any, buffers: list[bytes], path: str) -> dict[str, Any]:
+def _write_tree(value: Any, buffers: list[memoryview], path: str) -> dict[str, Any]:
     if not isinstance(value, Tree):
         raise _type_error(path, "a Tree", value)
     matrix_path = f"{path}.linkage_matrix"

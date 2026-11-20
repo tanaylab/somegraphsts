@@ -3,7 +3,7 @@ Struct = TypeVar("Struct", bound="SchemaStruct")
 Enumerated = TypeVar("Enumerated", bound="SchemaEnum")
 
 # Write a value to the wire, given the buffers so far and its path.
-_Writer: TypeAlias = Callable[[Any, list[bytes], str], Any]
+_Writer: TypeAlias = Callable[[Any, list[memoryview], str], Any]
 
 # Read a value from the wire, given the reader of the buffers and its path.
 _Reader: TypeAlias = Callable[[Any, "_WireReader", str], Any]
@@ -160,16 +160,104 @@ def _check_maybe(check_value: Callable[[Any, str], Value]) -> Callable[[Any, str
     return check
 
 
-def _to_floats(value: Any, path: str) -> npt.NDArray[np.float64]:
+# The (little-endian) numpy dtype of each dtype of a buffer, except for `string`.
+_DTYPES: dict[str, np.dtype[Any]] = {
+    "float32": np.dtype("<f4"),
+    "float64": np.dtype("<f8"),
+    "int8": np.dtype("i1"),
+    "int16": np.dtype("<i2"),
+    "int32": np.dtype("<i4"),
+    "int64": np.dtype("<i8"),
+    "uint8": np.dtype("u1"),
+    "uint16": np.dtype("<u2"),
+    "uint32": np.dtype("<u4"),
+    "uint64": np.dtype("<u8"),
+    "bool": np.dtype("?"),
+}
+
+_INTEGER_DTYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+
+# The numpy dtype of an array of strings, numpy's `StringDType`.
+_STRING_DTYPE = np.dtype("T")
+
+
+# The elements of an array which may be sent as a buffer: the dtypes its buffer may have, and the default dtype of a
+# value which has no dtype of these (such as a list).
+class _Elements:
+    __slots__ = ("name", "dtypes", "default", "check_element", "read_element")
+
+    def __init__(
+        self,
+        name: str,
+        dtypes: tuple[str, ...],
+        default: str,
+        check_element: Callable[[Any, str], Any],
+        read_element: Callable[[Any, _WireReader, str], Any],
+    ) -> None:
+        self.name = name
+        self.dtypes = dtypes
+        self.default = default
+        self.check_element = check_element
+        self.read_element = read_element
+
+
+# The name of the dtype of a numpy dtype (of any byte order), or `None` if it isn't one of the dtypes of a buffer.
+def _dtype_name(dtype: np.dtype[Any]) -> str | None:
+    if dtype.kind == "T":
+        return "string"
+    for name, candidate in _DTYPES.items():
+        if dtype.kind == candidate.kind and dtype.itemsize == candidate.itemsize:
+            return name
+    return None
+
+
+def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     if isinstance(value, np.ndarray):
-        if value.ndim != 1 or not (np.issubdtype(value.dtype, np.integer) or np.issubdtype(value.dtype, np.floating)):
-            raise _type_error(path, "a 1-dimensional array of numbers", value)
+        if value.ndim != 1:
+            raise _type_error(path, f"a 1-dimensional array of {elements.name}", value)
+        dtype = _dtype_name(value.dtype)
+        if dtype is not None and dtype in elements.dtypes:
+            if elements is _INDICES:
+                _check_indices(value, path)
+            return value
+        if elements is _STRINGS and value.dtype.kind == "U":
+            return value.astype(_STRING_DTYPE)
+        if value.dtype.kind != "O" and not (
+            (elements is _NUMBERS and value.dtype.kind in "fiu")
+            or (elements in (_INTEGERS, _INDICES) and value.dtype.kind in "iu")
+        ):
+            raise _type_error(path, f"a 1-dimensional array of {elements.name}", value)
     elif not _is_sequence(value):
-        raise _type_error(path, "a sequence of floats", value)
-    else:
-        for index, element in enumerate(value):
-            _check_float(element, _element_path(path, index))
-    return np.asarray(value, dtype=np.float64)
+        raise _type_error(path, f"a sequence of {elements.name}", value)
+    values = [elements.check_element(element, _element_path(path, index)) for index, element in enumerate(value)]
+    return _default_array(values, path, elements)
+
+
+# Fail unless an array of integers holds only (0-based) indices.
+def _check_indices(array: npt.NDArray[Any], path: str) -> None:
+    negative = np.flatnonzero(array < 0)
+    if len(negative) > 0:
+        raise _type_error(_element_path(path, int(negative[0])), "a (0-based) index", array[negative[0]])
+
+
+# An array of checked values, of the default dtype of the elements.
+def _default_array(values: list[Any], path: str, elements: _Elements) -> npt.NDArray[Any]:
+    if elements.default == "float32":
+        floats = np.asarray(values, dtype=np.float64)
+        with np.errstate(over="ignore"):
+            array = floats.astype(np.float32)
+        overflows = np.flatnonzero(np.isfinite(floats) & ~np.isfinite(array))
+        if len(overflows) > 0:
+            raise _wire_error(_element_path(path, int(overflows[0])), "does not fit in a float32")
+        return array
+    if elements.default == "int32":
+        for index, element in enumerate(values):
+            if not -(2**31) <= element < 2**31:
+                raise _wire_error(_element_path(path, index), "does not fit in an int32")
+        return np.asarray(values, dtype=np.int32)
+    if elements.default == "bool":
+        return np.asarray(values, dtype=np.bool_)
+    return np.asarray(values, dtype=_STRING_DTYPE)
 
 
 def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
@@ -177,7 +265,9 @@ def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
         return value
     if isinstance(value, tuple) and len(value) == len(struct_type._FIELD_NAMES):
         return struct_type(**dict(zip(struct_type._FIELD_NAMES, value)))
-    raise _type_error(path, f"a {struct_type.__name__} (or a tuple of its {len(struct_type._FIELD_NAMES)} fields)", value)
+    raise _type_error(
+        path, f"a {struct_type.__name__} (or a tuple of its {len(struct_type._FIELD_NAMES)} fields)", value
+    )
 
 
 def _to_union(
@@ -214,15 +304,17 @@ def _to_union(
 _UNION_MEMBERS: dict[type[SchemaStruct], dict[str, type[SchemaStruct]]] = {}
 
 
-def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], list[bytes]]:
+def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], list[memoryview]]:
     """
     Convert a value of a type of the schema to its wire form: JSON-able data (to give to ``json.dumps``), and the binary
-    buffers it refers to. Each numeric array which may be a buffer is a buffer of little-endian float32 values. Raises
-    a ``ValueError`` naming the path (starting with the ``name``) of a value which can't be on the wire, such as a
-    non-finite number or an invalid tree, and a ``TypeError`` for a value of the wrong type.
+    buffers it refers to. The data is ``{"version": SCHEMA_VERSION, "value": ...}``. Each non-empty array which may be a
+    buffer is a buffer of its own dtype, with little-endian values, and an empty one is ``[]``. A contiguous
+    little-endian array isn't copied: its buffer is a view of its memory. Raises a ``ValueError`` naming the path
+    (starting with the ``name``) of a value which can't be on the wire, such as a non-finite number, a string holding a
+    NUL, or an invalid tree, and a ``TypeError`` for a value of the wrong type.
     """
-    buffers: list[bytes] = []
-    return _write_struct(SchemaStruct)(value, buffers, name), buffers
+    buffers: list[memoryview] = []
+    return {"version": SCHEMA_VERSION, "value": _write_struct(SchemaStruct)(value, buffers, name)}, buffers
 
 
 def from_wire(
@@ -233,14 +325,21 @@ def from_wire(
 ) -> Struct:
     """
     Build a value of a ``struct_type`` of the schema from its wire form: parsed JSON (e.g. by ``json.loads``), and the
-    binary buffers it refers to. Raises a ``ValueError`` naming the path (starting with the ``name``) of anything which
-    doesn't fit the type, and if a buffer isn't referenced.
+    binary buffers it refers to. The JSON is ``{"version": SCHEMA_VERSION, "value": ...}``. An array given as a buffer
+    becomes an array of the buffer's dtype, and an inline array becomes an array of the default dtype of its elements
+    (``float32`` for floats, ``int32`` for ints, ``bool``, and ``StringDType`` for strings). Raises a ``ValueError``
+    naming the path (starting with the ``name``) of anything which doesn't fit the type, of another version, and if a
+    buffer isn't referenced.
     """
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
+    if not isinstance(json, dict) or set(json) != {"version", "value"}:
+        raise _wire_error(name, "expected {version, value}")
+    if json["version"] != SCHEMA_VERSION:
+        raise _wire_error(name, f'has the schema version "{json["version"]}", not "{SCHEMA_VERSION}"')
     reader = _WireReader(buffers)
     read = _read_union(struct_type) if struct_type in _UNION_MEMBERS else _read_struct(struct_type)
-    value = read(json, reader, name)
+    value = read(json["value"], reader, name)
     for index, is_referenced in enumerate(reader.is_referenced):
         if not is_referenced:
             raise _wire_error(name, f"the buffer {index} isn't referenced")
@@ -262,7 +361,7 @@ def _wire_error(path: str, message: str) -> ValueError:
 
 # A writer which only checks the value.
 def _write_checked(check: Callable[[Any, str], Any]) -> _Writer:
-    def write(value: Any, _buffers: list[bytes], path: str) -> Any:
+    def write(value: Any, _buffers: list[memoryview], path: str) -> Any:
         return check(value, path)
 
     return write
@@ -274,7 +373,7 @@ _write_str = _write_checked(_check_str)
 _write_index = _write_checked(_check_index)
 
 
-def _write_float(value: Any, _buffers: list[bytes], path: str) -> float:
+def _write_float(value: Any, _buffers: list[memoryview], path: str) -> float:
     number = _check_float(value, path)
     if not math.isfinite(number):
         raise _wire_error(path, f"is not finite: {number}")
@@ -282,14 +381,14 @@ def _write_float(value: Any, _buffers: list[bytes], path: str) -> float:
 
 
 def _write_enum(enum_type: type[SchemaEnum]) -> _Writer:
-    def write(value: Any, _buffers: list[bytes], path: str) -> Any:
+    def write(value: Any, _buffers: list[memoryview], path: str) -> Any:
         return _check_instance(enum_type)(value, path).value
 
     return write
 
 
 def _write_struct(struct_type: type[SchemaStruct]) -> _Writer:
-    def write(value: Any, buffers: list[bytes], path: str) -> dict[str, Any]:
+    def write(value: Any, buffers: list[memoryview], path: str) -> dict[str, Any]:
         struct = _check_instance(struct_type)(value, path)
         json: dict[str, Any] = {} if struct._KIND is None else {"kind": struct._KIND}
         for name, write_field, _ in struct._WIRE:
@@ -300,7 +399,7 @@ def _write_struct(struct_type: type[SchemaStruct]) -> _Writer:
 
 
 def _write_sequence(write_element: _Writer) -> _Writer:
-    def write(value: Any, buffers: list[bytes], path: str) -> list[Any]:
+    def write(value: Any, buffers: list[memoryview], path: str) -> list[Any]:
         if not _is_sequence(value):
             raise _type_error(path, "a sequence", value)
         return [write_element(element, buffers, _element_path(path, index)) for index, element in enumerate(value)]
@@ -309,16 +408,33 @@ def _write_sequence(write_element: _Writer) -> _Writer:
 
 
 def _write_maybe(write_value: _Writer) -> _Writer:
-    def write(value: Any, buffers: list[bytes], path: str) -> Any:
+    def write(value: Any, buffers: list[memoryview], path: str) -> Any:
         return None if value is None else write_value(value, buffers, path)
 
     return write
 
 
-def _write_buffer(value: Any, buffers: list[bytes], path: str) -> dict[str, Any]:
-    array = _to_floats(value, path)
-    buffers.append(array.astype("<f4").tobytes())
-    return {"$buffer": len(buffers) - 1, "dtype": "float32", "length": len(array)}
+# A writer of an array as a buffer of its own dtype. A contiguous little-endian array is the buffer itself. An empty
+# array is written inline.
+def _write_array(elements: _Elements) -> _Writer:
+    def write(value: Any, buffers: list[memoryview], path: str) -> dict[str, Any] | list[Any]:
+        array = _to_array(value, path, elements)
+        if len(array) == 0:
+            return []
+        dtype = _dtype_name(array.dtype)
+        if dtype == "string":
+            texts = []
+            for index, text in enumerate(array):
+                if "\0" in text:
+                    raise _wire_error(_element_path(path, index), "contains a NUL")
+                texts.append(text)
+            buffers.append(memoryview("".join(f"{text}\0" for text in texts).encode("utf-8")))
+        else:
+            little_endian = array.astype(array.dtype.newbyteorder("<"), copy=False)
+            buffers.append(np.ascontiguousarray(little_endian).data.cast("B"))
+        return {"$buffer": len(buffers) - 1, "dtype": dtype, "length": len(array)}
+
+    return write
 
 
 # Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
@@ -425,26 +541,66 @@ def _read_maybe(
     return read
 
 
-# A numeric array, given either inline or as a reference to a binary buffer.
-def _read_bufferable(json: Any, reader: _WireReader, path: str) -> npt.NDArray[np.float64]:
-    if isinstance(json, dict):
-        return _read_buffer(json, reader, path)
-    return np.asarray(_read_sequence(_read_float)(json, reader, path), dtype=np.float64)
+# A reader of an array, given either inline (as an array of the default dtype) or as a reference to a binary buffer
+# (as an array of its dtype).
+def _read_array(elements: _Elements) -> Callable[[Any, _WireReader, str], npt.NDArray[Any]]:
+    def read(json: Any, reader: _WireReader, path: str) -> npt.NDArray[Any]:
+        if isinstance(json, dict):
+            return _read_buffer(json, reader, path, elements)
+        return _default_array(_read_sequence(elements.read_element)(json, reader, path), path, elements)
+
+    return read
 
 
-def _read_buffer(json: Any, reader: _WireReader, path: str) -> npt.NDArray[np.float64]:
+def _read_buffer(json: Any, reader: _WireReader, path: str, elements: _Elements) -> npt.NDArray[Any]:
     _read_object(json, path, ("$buffer", "dtype", "length"), None)
     index = _read_int(json["$buffer"], reader, f"{path}.$buffer")
     dtype = _read_str(json["dtype"], reader, f"{path}.dtype")
     n_values = _read_int(json["length"], reader, f"{path}.length")
-    if dtype != "float32":
-        raise _wire_error(f"{path}.dtype", 'expected "float32"')
+    if dtype not in elements.dtypes:
+        raise _wire_error(f"{path}.dtype", f'is not a dtype of {elements.name}: "{dtype}"')
     if index < 0 or index >= len(reader.buffers):
         raise _wire_error(path, f"refers to the buffer {index}, but there are only {len(reader.buffers)}")
     buffer = reader.buffers[index]
-    if n_values < 0 or buffer.nbytes != 4 * n_values:
-        raise _wire_error(
-            path, f"the buffer {index} has {buffer.nbytes} bytes, but {n_values} float32 elements need {4 * n_values}"
-        )
+    if dtype == "string":
+        array = _read_strings(buffer, index, n_values, path)
+    else:
+        n_bytes = _DTYPES[dtype].itemsize * n_values
+        if n_values < 0 or buffer.nbytes != n_bytes:
+            raise _wire_error(
+                path, f"the buffer {index} has {buffer.nbytes} bytes, but {n_values} {dtype} elements need {n_bytes}"
+            )
+        array = np.frombuffer(buffer, dtype=_DTYPES[dtype])
+        if dtype == "bool":
+            raw = np.frombuffer(buffer, dtype=np.uint8)
+            bad = np.flatnonzero(raw > 1)
+            if len(bad) > 0:
+                raise _wire_error(_element_path(path, int(bad[0])), f"expected a bool byte (0 or 1): {raw[bad[0]]}")
+        if elements is _INDICES:
+            negative = np.flatnonzero(array < 0)
+            if len(negative) > 0:
+                raise _wire_error(_element_path(path, int(negative[0])), "expected a (0-based) index")
     reader.is_referenced[index] = True
-    return np.frombuffer(buffer, dtype="<f4").astype(np.float64)
+    return array
+
+
+# The strings of a buffer: each is UTF-8, with a NUL after it.
+def _read_strings(buffer: memoryview, index: int, n_values: int, path: str) -> npt.NDArray[Any]:
+    data = bytes(buffer)
+    if len(data) > 0 and data[-1] != 0:
+        raise _wire_error(path, f"the buffer {index} doesn't end with a NUL")
+    n_strings = data.count(0)
+    if n_strings != n_values:
+        raise _wire_error(path, f"the buffer {index} has {n_strings} strings, but the length is {n_values}")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise _wire_error(path, f"the buffer {index} isn't UTF-8") from error
+    return np.asarray(text.split("\0")[:-1], dtype=_STRING_DTYPE)
+
+
+_NUMBERS = _Elements("numbers", ("float32", "float64", *_INTEGER_DTYPES), "float32", _check_float, _read_float)
+_INTEGERS = _Elements("integers", _INTEGER_DTYPES, "int32", _check_int, _read_int)
+_INDICES = _Elements("integers", _INTEGER_DTYPES, "int32", _check_index, _read_index)
+_BOOLEANS = _Elements("booleans", ("bool",), "bool", _check_bool, _read_bool)
+_STRINGS = _Elements("strings", ("string",), "string", _check_str, _read_str)

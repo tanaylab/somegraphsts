@@ -24,6 +24,7 @@ export PointsGraph
 export PointsGraphConfiguration
 export PointsGraphData
 export Polygon
+export SCHEMA_VERSION
 export Shape
 export Size
 export Square
@@ -42,6 +43,11 @@ import OrderedCollections.OrderedDict  # NOLINT
 
 # Either a value of the type `T`, or `nothing`.
 const Maybe = Union{T, Nothing} where {T}
+
+"""
+The version of the schema, which every message on the wire carries (see `to_wire` and `from_wire`).
+"""
+const SCHEMA_VERSION = "1.0"
 
 """
     abstract type Shape end
@@ -175,7 +181,7 @@ end
 
 """
     @kwdef mutable struct ContinuousPalette <: Palette
-        values::AbstractVector{<:Real} = Float64[]
+        values::AbstractVector{<:Real} = Float32[]
         colors::AbstractVector{<:AbstractString} = String[]
     end
 
@@ -185,7 +191,7 @@ An explicit color for each value.
   - `colors`: The color of each value.
 """
 @kwdef mutable struct ContinuousPalette <: Palette
-    values::AbstractVector{<:Real} = Float64[]
+    values::AbstractVector{<:Real} = Float32[]
     colors::AbstractVector{<:AbstractString} = String[]
 end
 
@@ -252,11 +258,13 @@ end
 
 """
     @kwdef mutable struct PointsGraphData <: AbstractGraphData
-        xs::AbstractVector{<:Real} = Float64[]
+        xs::AbstractVector{<:Real} = Float32[]
         sizes::Maybe{AbstractVector{<:Real}} = nothing
+        counts::AbstractVector{<:Integer} = Int32[]
+        mask::Maybe{AbstractVector{<:Bool}} = nothing
         names::Maybe{AbstractVector{<:AbstractString}} = nothing
         labels::AbstractVector{<:Maybe{AbstractString}} = Union{Nothing, String}[]
-        order::AbstractVector{<:Integer} = Int[1, 2]
+        order::AbstractVector{<:Integer} = Int32[1, 2]
         matrix::AbstractVector{<:AbstractVector{<:Real}} = Vector{Float64}[Float64[1, 2.5]]
         selection::Maybe{Box} = nothing
         tree::Maybe{Hclust} = nothing
@@ -266,6 +274,8 @@ The data of a [`PointsGraph`](@ref).
 
   - `xs`: The x of each point.
   - `sizes`: The size of each point, if any.
+  - `counts`: The count of each point.
+  - `mask`: Whether to show each point, if not all.
   - `names`: The name of each point, or `nothing` for none.
   - `labels`: The label of each point (or null for none).
   - `order`: The order of the points.
@@ -274,11 +284,13 @@ The data of a [`PointsGraph`](@ref).
   - `tree`: The `Hclust` of the points, if any.
 """
 @kwdef mutable struct PointsGraphData <: AbstractGraphData
-    xs::AbstractVector{<:Real} = Float64[]
+    xs::AbstractVector{<:Real} = Float32[]
     sizes::Maybe{AbstractVector{<:Real}} = nothing
+    counts::AbstractVector{<:Integer} = Int32[]
+    mask::Maybe{AbstractVector{<:Bool}} = nothing
     names::Maybe{AbstractVector{<:AbstractString}} = nothing
     labels::AbstractVector{<:Maybe{AbstractString}} = Union{Nothing, String}[]
-    order::AbstractVector{<:Integer} = Int[1, 2]
+    order::AbstractVector{<:Integer} = Int32[1, 2]
     matrix::AbstractVector{<:AbstractVector{<:Real}} = Vector{Float64}[Float64[1, 2.5]]
     selection::Maybe{Box} = nothing
     tree::Maybe{Hclust} = nothing
@@ -439,16 +451,21 @@ function Base.convert(::Type{Box}, value::Tuple{Any, Any})::Box
     return Box(; x0 = value[1], x1 = value[2])
 end
 
-function Base.convert(::Type{PointsGraphData}, value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any})::PointsGraphData
+function Base.convert(
+    ::Type{PointsGraphData},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::PointsGraphData
     return PointsGraphData(;
         xs = value[1],
         sizes = value[2],
-        names = value[3],
-        labels = value[4],
-        order = value[5],
-        matrix = value[6],
-        selection = value[7],
-        tree = value[8],
+        counts = value[3],
+        mask = value[4],
+        names = value[5],
+        labels = value[6],
+        order = value[7],
+        matrix = value[8],
+        selection = value[9],
+        tree = value[10],
     )
 end
 
@@ -491,12 +508,22 @@ end
     to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
 
 Convert a value of a type of the schema to its wire form: JSON-able data (to give to `JSON.json`), and the binary
-buffers it refers to. Indices become 0-based, and trees become the SciPy linkage layout. Fails with an `ArgumentError`
-naming the path (starting with the `name`) of a value which can't be on the wire, such as a non-finite number.
+buffers it refers to. The data is the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and
+trees become the SciPy linkage layout.
+
+Every non-empty vector of numbers, integers, indices, booleans or strings is written as a buffer, and an empty one
+inline (as an empty JSON array). A vector whose element type is
+one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it.
+Any other vector is converted to the default dtype of its field: `Float32` for numbers, `Int32` for integers and
+indices.
+
+Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
+a non-finite number, or a value which doesn't fit in the default dtype.
 """
 function to_wire(value; name::AbstractString = "value")::Tuple{Dict{String, Any}, Vector{Vector{UInt8}}}
     buffers = Vector{UInt8}[]
-    return (write_struct(value, buffers, name), buffers)
+    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, name))
+    return (message, buffers)
 end
 
 """
@@ -507,9 +534,15 @@ end
         name::AbstractString = "value",
     )
 
-Build a value of a `type` of the schema from its wire form: parsed JSON (e.g. by `JSON.parse`), and the binary buffers
-it refers to. Indices become 1-based, and trees become `Hclust`. Fails with an `ArgumentError` naming the path (starting
-with the `name`) of anything which doesn't fit the type, and if a buffer isn't referenced.
+Build a value of a `type` of the schema from its wire form: parsed JSON (e.g. by `JSON.parse`) of the message
+`{"version": SCHEMA_VERSION, "value": ...}`, and the binary buffers it refers to. Indices become 1-based, and trees
+become `Hclust`.
+
+A vector sent as a buffer keeps the buffer's dtype. A vector sent inline (as a JSON array) gets the default dtype of its
+field: `Float32` for numbers, `Int32` for integers and indices.
+
+Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
+message is of another version of the schema, and if a buffer isn't referenced.
 """
 function from_wire(
     type::Type,
@@ -517,8 +550,14 @@ function from_wire(
     buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
     name::AbstractString = "value",
 )
+    if !(json isa AbstractDict) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
+        wire_error(name, "expected {version, value}")
+    end
+    if json["version"] != SCHEMA_VERSION
+        wire_error(name, "has the schema version $(repr(json["version"])), not $(repr(SCHEMA_VERSION))")
+    end
     reader = WireReader(buffers, fill(false, length(buffers)))
-    value = read_struct(type, json, reader, name)
+    value = read_struct(type, json["value"], reader, name)
     for (index, is_referenced) in enumerate(reader.is_referenced)
         if !is_referenced
             wire_error(name, "the buffer $(index - 1) isn't referenced")
@@ -574,13 +613,129 @@ function write_index(value::Integer, path::AbstractString)::Int
     return Int(value) - 1
 end
 
+# The element types of the buffers of each dtype (except for strings).
+const DTYPE_TYPES = Dict{String, DataType}(
+    "float32" => Float32,
+    "float64" => Float64,
+    "int8" => Int8,
+    "int16" => Int16,
+    "int32" => Int32,
+    "int64" => Int64,
+    "uint8" => UInt8,
+    "uint16" => UInt16,
+    "uint32" => UInt32,
+    "uint64" => UInt64,
+    "bool" => Bool,
+)
+
+const INTEGER_DTYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+
+# The dtypes of the buffers of the elements of each kind, and the name of these elements in errors.
+const ELEMENT_DTYPES = Dict{Symbol, Tuple{Vararg{String}}}(
+    :number => ("float32", "float64", INTEGER_DTYPES...),
+    :integer => INTEGER_DTYPES,
+    :index => INTEGER_DTYPES,
+    :boolean => ("bool",),
+    :string => ("string",),
+)
+
+const ELEMENT_NAMES = Dict{Symbol, String}(
+    :number => "numbers",
+    :integer => "integers",
+    :index => "integers",
+    :boolean => "booleans",
+    :string => "strings",
+)
+
+# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline.
 function write_buffer(
-    values::AbstractVector{<:Real},
+    values::AbstractVector,
     buffers::Vector{Vector{UInt8}},
-    ::AbstractString,
-)::Dict{String, Any}
-    push!(buffers, collect(reinterpret(UInt8, htol.(Float32.(values)))))
-    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => "float32", "length" => length(values))
+    path::AbstractString,
+    element::Symbol,
+)::Union{Dict{String, Any}, Vector{Any}}
+    if isempty(values)
+        return Any[]
+    elseif element == :string
+        dtype = "string"
+        bytes = string_bytes(values, path)
+    else
+        typed = element == :index ? wire_indices(values, path) : typed_values(values, path, element)
+        dtype = buffer_dtype_of(eltype(typed))::String
+        bytes = Vector{UInt8}(undef, sizeof(eltype(typed)) * length(typed))
+        reinterpret(eltype(typed), bytes) .= htol.(typed)
+    end
+    push!(buffers, bytes)
+    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => length(values))
+end
+
+# The values, if their element type is a dtype of the `element` kind, or else converted to its default dtype.
+function typed_values(values::AbstractVector, path::AbstractString, element::Symbol)::AbstractVector
+    if buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
+        return values
+    elseif element == :number
+        return Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+    else
+        @assert element == :integer  # A vector of booleans always has the `bool` dtype.
+        return Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)]
+    end
+end
+
+# The 0-based indices of 1-based ones, in their own element type, if it is a dtype of integers, or else as `Int32`.
+function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)::AbstractVector{<:Integer}
+    for (index, value) in enumerate(values)
+        if value < 1
+            wire_error(element_path(path, index), "is not a (1-based) index: $(value)")
+        end
+    end
+    if buffer_dtype_of(eltype(values)) in INTEGER_DTYPES
+        return values .- one(eltype(values))
+    else
+        return Int32[fitted_int32(value - 1, element_path(path, index)) for (index, value) in enumerate(values)]
+    end
+end
+
+# The dtype of the buffers of an element type, or `nothing` if it isn't one of them.
+function buffer_dtype_of(type::Type)::Maybe{String}
+    for (dtype, dtype_type) in DTYPE_TYPES
+        if dtype_type === type
+            return dtype
+        end
+    end
+    return nothing
+end
+
+# A number as a `Float32`, which may round it, but fails if it overflows.
+function fitted_float32(value::Real, path::AbstractString)::Float32
+    number = Float32(value)
+    if isinf(number) && !isinf(value)
+        wire_error(path, "does not fit in a float32")
+    end
+    return number
+end
+
+# An integer as an `Int32`, which fails if it doesn't fit.
+function fitted_int32(value::Integer, path::AbstractString)::Int32
+    if !(typemin(Int32) <= value <= typemax(Int32))
+        wire_error(path, "does not fit in an int32")
+    end
+    return Int32(value)
+end
+
+# The bytes of a buffer of strings: each in UTF-8, followed by a NUL.
+function string_bytes(values::AbstractVector{<:AbstractString}, path::AbstractString)::Vector{UInt8}
+    bytes = IOBuffer()
+    for (index, value) in enumerate(values)
+        text::String = String(value)
+        if !isvalid(text)
+            wire_error(element_path(path, index), "is not UTF-8")
+        end
+        if contains(text, '\0')
+            wire_error(element_path(path, index), "contains a NUL")
+        end
+        write(bytes, text, 0x00)
+    end
+    return take!(bytes)
 end
 
 function write_tree(hclust::Hclust, path::AbstractString)::Dict{String, Any}
@@ -716,35 +871,102 @@ function read_vector(::Type{T}, read_element::Function, json, path::AbstractStri
     return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
 end
 
-# A numeric vector, given either inline or as a reference to a binary buffer.
-function read_bufferable(json, reader::WireReader, path::AbstractString)::AbstractVector{<:Real}
+# A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
+# vector gets the default dtype of its elements.
+function read_bufferable(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
     if json isa AbstractDict
-        return read_buffer(json, reader, path)
+        return read_buffer(json, reader, path, element)
+    elseif element == :number
+        return read_vector(Float32, read_float32, json, path)
+    elseif element == :integer
+        return read_vector(Int32, read_int32, json, path)
+    elseif element == :index
+        return read_vector(Int32, read_index32, json, path)
+    elseif element == :boolean
+        return read_vector(Bool, read_boolean, json, path)
     else
-        return read_vector(Float64, read_number, json, path)
+        @assert element == :string
+        return read_vector(String, read_string, json, path)
     end
 end
 
-function read_buffer(json, reader::WireReader, path::AbstractString)::Vector{Float32}
+function read_float32(json, path::AbstractString)::Float32
+    return fitted_float32(read_number(json, path), path)
+end
+
+function read_int32(json, path::AbstractString)::Int32
+    return fitted_int32(read_integer(json, path), path)
+end
+
+function read_index32(json, path::AbstractString)::Int32
+    return fitted_int32(read_index(json, path), path)
+end
+
+function read_buffer(json, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
     read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
     index = read_integer(json["\$buffer"], "$(path).\$buffer")
     dtype = read_string(json["dtype"], "$(path).dtype")
     n_values = read_integer(json["length"], "$(path).length")
-    if dtype != "float32"
-        wire_error("$(path).dtype", "expected \"float32\"")
+    if !(dtype in ELEMENT_DTYPES[element])
+        wire_error("$(path).dtype", "is not a dtype of $(ELEMENT_NAMES[element]): $(repr(dtype))")
     end
     if index < 0 || index >= length(reader.buffers)
         wire_error(path, "refers to the buffer $(index), but there are only $(length(reader.buffers))")
     end
     bytes = reader.buffers[index + 1]
-    if n_values < 0 || length(bytes) != 4 * n_values
+    reader.is_referenced[index + 1] = true
+    if dtype == "string"
+        return read_strings(bytes, index, n_values, path)
+    end
+    type = DTYPE_TYPES[dtype]
+    if n_values < 0 || length(bytes) != sizeof(type) * n_values
         wire_error(
             path,
-            "the buffer $(index) has $(length(bytes)) bytes, but $(n_values) float32 elements need $(4 * n_values)",
+            "the buffer $(index) has $(length(bytes)) bytes, " *
+            "but $(n_values) $(dtype) elements need $(sizeof(type) * n_values)",
         )
     end
-    reader.is_referenced[index + 1] = true
-    return ltoh.(collect(reinterpret(Float32, Vector{UInt8}(bytes))))
+    if type === Bool
+        for (position, byte) in enumerate(bytes)
+            if byte > 1
+                wire_error(element_path(path, position), "expected a bool byte (0 or 1): $(byte)")
+            end
+        end
+        return Bool[byte == 1 for byte in bytes]
+    end
+    values = ltoh.(collect(reinterpret(type, Vector{UInt8}(bytes))))
+    if element == :index
+        for (position, value) in enumerate(values)
+            if value < 0
+                wire_error(element_path(path, position), "expected a (0-based) index")
+            elseif value == typemax(type)
+                wire_error(element_path(path, position), "does not fit in a 1-based $(dtype) index")
+            end
+        end
+        values .+= one(type)
+    end
+    return values
+end
+
+# The strings of a buffer: each in UTF-8, followed by a NUL.
+function read_strings(
+    bytes::AbstractVector{UInt8},
+    index::Integer,
+    n_values::Integer,
+    path::AbstractString,
+)::Vector{String}
+    if !isempty(bytes) && bytes[end] != 0
+        wire_error(path, "the buffer $(index) doesn't end with a NUL")
+    end
+    n_strings = count(==(0), bytes)
+    if n_strings != n_values
+        wire_error(path, "the buffer $(index) has $(n_strings) strings, but the length is $(n_values)")
+    end
+    text::String = String(Vector{UInt8}(bytes))
+    if !isvalid(text)
+        wire_error(path, "the buffer $(index) isn't UTF-8")
+    end
+    return String[String(part) for part in split(text, '\0')[1:(end - 1)]]
 end
 
 function read_tree(json, path::AbstractString)::Hclust
@@ -893,62 +1115,39 @@ function read_struct(::Type{NamedPalette}, json, ::WireReader, path::AbstractStr
     return NamedPalette(; name = read_string(json["name"], "$(path).name"))
 end
 
-function write_struct(value::ContinuousPalette, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(value::ContinuousPalette, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "ContinuousPalette",
-        "values" => Float64[
-            write_number(element_0, element_path("$(path).values", index_0)) for
-            (index_0, element_0) in enumerate(value.values)
-        ],
-        "colors" => String[
-            write_string(element_0, element_path("$(path).colors", index_0)) for
-            (index_0, element_0) in enumerate(value.colors)
-        ],
+        "values" => write_buffer(value.values, buffers, "$(path).values", :number),
+        "colors" => write_buffer(value.colors, buffers, "$(path).colors", :string),
     )
 end
 
-function read_struct(::Type{ContinuousPalette}, json, ::WireReader, path::AbstractString)::ContinuousPalette
+function read_struct(::Type{ContinuousPalette}, json, reader::WireReader, path::AbstractString)::ContinuousPalette
     read_object(json, path, ("values", "colors"), "ContinuousPalette")
     return ContinuousPalette(;
-        values = read_vector(
-            Float64,
-            (element_0, path_0) -> read_number(element_0, path_0),
-            json["values"],
-            "$(path).values",
-        ),
-        colors = read_vector(
-            String,
-            (element_0, path_0) -> read_string(element_0, path_0),
-            json["colors"],
-            "$(path).colors",
-        ),
+        values = read_bufferable(json["values"], reader, "$(path).values", :number),
+        colors = read_bufferable(json["colors"], reader, "$(path).colors", :string),
     )
 end
 
-function write_struct(value::CategoricalPalette, ::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
+function write_struct(
+    value::CategoricalPalette,
+    buffers::Vector{Vector{UInt8}},
+    path::AbstractString,
+)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "CategoricalPalette",
-        "keys" => String[
-            write_string(element_0, element_path("$(path).keys", index_0)) for
-            (index_0, element_0) in enumerate(value.keys)
-        ],
-        "colors" => String[
-            write_string(element_0, element_path("$(path).colors", index_0)) for
-            (index_0, element_0) in enumerate(value.colors)
-        ],
+        "keys" => write_buffer(value.keys, buffers, "$(path).keys", :string),
+        "colors" => write_buffer(value.colors, buffers, "$(path).colors", :string),
     )
 end
 
-function read_struct(::Type{CategoricalPalette}, json, ::WireReader, path::AbstractString)::CategoricalPalette
+function read_struct(::Type{CategoricalPalette}, json, reader::WireReader, path::AbstractString)::CategoricalPalette
     read_object(json, path, ("keys", "colors"), "CategoricalPalette")
     return CategoricalPalette(;
-        keys = read_vector(String, (element_0, path_0) -> read_string(element_0, path_0), json["keys"], "$(path).keys"),
-        colors = read_vector(
-            String,
-            (element_0, path_0) -> read_string(element_0, path_0),
-            json["colors"],
-            "$(path).colors",
-        ),
+        keys = read_bufferable(json["keys"], reader, "$(path).keys", :string),
+        colors = read_bufferable(json["colors"], reader, "$(path).colors", :string),
     )
 end
 
@@ -1002,22 +1201,21 @@ end
 function write_struct(value::PointsGraphData, buffers::Vector{Vector{UInt8}}, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "PointsGraphData",
-        "xs" => write_buffer(value.xs, buffers, "$(path).xs"),
+        "xs" => write_buffer(value.xs, buffers, "$(path).xs", :number),
         "sizes" => (
             let maybe_0 = value.sizes
-                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).sizes")
+                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).sizes", :number)
+            end
+        ),
+        "counts" => write_buffer(value.counts, buffers, "$(path).counts", :integer),
+        "mask" => (
+            let maybe_0 = value.mask
+                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).mask", :boolean)
             end
         ),
         "names" => (
             let maybe_0 = value.names
-                if maybe_0 === nothing
-                    nothing
-                else
-                    String[
-                        write_string(element_0, element_path("$(path).names", index_0)) for
-                        (index_0, element_0) in enumerate(maybe_0)
-                    ]
-                end
+                maybe_0 === nothing ? nothing : write_buffer(maybe_0, buffers, "$(path).names", :string)
             end
         ),
         "labels" => Union{Nothing, String}[
@@ -1027,10 +1225,7 @@ function write_struct(value::PointsGraphData, buffers::Vector{Vector{UInt8}}, pa
                 end
             ) for (index_0, element_0) in enumerate(value.labels)
         ],
-        "order" => Int[
-            write_index(element_0, element_path("$(path).order", index_0)) for
-            (index_0, element_0) in enumerate(value.order)
-        ],
+        "order" => write_buffer(value.order, buffers, "$(path).order", :index),
         "matrix" => Vector{Float64}[
             Float64[
                 write_number(element_1, element_path(element_path("$(path).matrix", index_0), index_1)) for
@@ -1054,23 +1249,18 @@ function read_struct(::Type{PointsGraphData}, json, reader::WireReader, path::Ab
     read_object(
         json,
         path,
-        ("xs", "sizes", "names", "labels", "order", "matrix", "selection", "tree"),
+        ("xs", "sizes", "counts", "mask", "names", "labels", "order", "matrix", "selection", "tree"),
         "PointsGraphData",
     )
     return PointsGraphData(;
-        xs = read_bufferable(json["xs"], reader, "$(path).xs"),
-        sizes = (json["sizes"] === nothing ? nothing : read_bufferable(json["sizes"], reader, "$(path).sizes")),
+        xs = read_bufferable(json["xs"], reader, "$(path).xs", :number),
+        sizes = (
+            json["sizes"] === nothing ? nothing : read_bufferable(json["sizes"], reader, "$(path).sizes", :number)
+        ),
+        counts = read_bufferable(json["counts"], reader, "$(path).counts", :integer),
+        mask = (json["mask"] === nothing ? nothing : read_bufferable(json["mask"], reader, "$(path).mask", :boolean)),
         names = (
-            if json["names"] === nothing
-                nothing
-            else
-                read_vector(
-                    String,
-                    (element_0, path_0) -> read_string(element_0, path_0),
-                    json["names"],
-                    "$(path).names",
-                )
-            end
+            json["names"] === nothing ? nothing : read_bufferable(json["names"], reader, "$(path).names", :string)
         ),
         labels = read_vector(
             Union{Nothing, String},
@@ -1078,7 +1268,7 @@ function read_struct(::Type{PointsGraphData}, json, reader::WireReader, path::Ab
             json["labels"],
             "$(path).labels",
         ),
-        order = read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), json["order"], "$(path).order"),
+        order = read_bufferable(json["order"], reader, "$(path).order", :index),
         matrix = read_vector(
             Vector{Float64},
             (element_0, path_0) ->
@@ -1177,7 +1367,7 @@ function write_struct(value::Placement, buffers::Vector{Vector{UInt8}}, path::Ab
         ),
         "bounds" => write_struct(value.bounds, buffers, "$(path).bounds"),
         "mode" => string(value.mode),
-        "scales" => write_buffer(value.scales, buffers, "$(path).scales"),
+        "scales" => write_buffer(value.scales, buffers, "$(path).scales", :number),
         "status" => string(value.status),
     )
 end
@@ -1189,7 +1379,7 @@ function read_struct(::Type{Placement}, json, reader::WireReader, path::Abstract
         tree = (json["tree"] === nothing ? nothing : read_tree(json["tree"], "$(path).tree")),
         bounds = read_struct(Box, json["bounds"], reader, "$(path).bounds"),
         mode = read_enum(Mode, json["mode"], "$(path).mode"),
-        scales = read_bufferable(json["scales"], reader, "$(path).scales"),
+        scales = read_bufferable(json["scales"], reader, "$(path).scales", :number),
         status = read_enum(Status, json["status"], "$(path).status"),
     )
 end

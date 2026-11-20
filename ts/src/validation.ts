@@ -31,27 +31,70 @@ export interface SchemaCheck {
     readonly errors?: readonly SchemaCheckError[] | null;
 }
 
-/** The binary buffers sent with a value. Only their sizes matter here. */
-// eslint-disable-next-line @typescript-eslint/naming-convention -- the name of ArrayBuffer's (and its views') size.
-export type Buffers = readonly { readonly byteLength: number }[];
+/** The binary buffers sent with a value. */
+export type Buffers = readonly ArrayBufferView[];
 
-// The size of an element of each supported buffer dtype.
-const BUFFER_ELEMENT_BYTES: ReadonlyMap<string, number> = new Map([["float32", 4]]);
+// The size of an element of each fixed-size buffer dtype. A `string` buffer holds UTF-8 strings, each followed by a
+// NUL.
+const BUFFER_ELEMENT_BYTES: ReadonlyMap<string, number> = new Map([
+    ["float32", 4],
+    ["float64", 8],
+    ["int8", 1],
+    ["int16", 2],
+    ["int32", 4],
+    ["int64", 8],
+    ["uint8", 1],
+    ["uint16", 2],
+    ["uint32", 4],
+    ["uint64", 8],
+    ["bool", 1],
+]);
 const ARRAY_INDEX = /^(?:0|[1-9][0-9]*)$/;
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /**
- * Validate a value received on the wire.
+ * Validate a message received on the wire: `{"version": ..., "value": ...}`, with the binary buffers sent beside it.
  *
  * The buffer references are checked only if the value passes the schema check. Every buffer must be referenced.
  *
  * @param check The check of the expected kind of value (e.g. `check_points_graph`).
- * @param value The value.
- * @param buffers The binary buffers sent with the value.
+ * @param version The version of the schema (`SCHEMA_VERSION`), which the message must have.
+ * @param message The message.
+ * @param buffers The binary buffers sent with the message.
  * @param root The name of the value in error paths (e.g. `graph`).
  * @param index_base The base of the indices in error paths.
- * @returns The problems with the value, if any.
+ * @returns The problems with the message, if any.
  */
-export function validate_value(
+export function validate_message(
+    check: SchemaCheck,
+    version: string,
+    message: unknown,
+    buffers: Buffers,
+    root: string,
+    index_base: IndexBase,
+): ValidationError[] {
+    if (
+        typeof message !== "object" ||
+        message === null ||
+        Array.isArray(message) ||
+        Object.keys(message).sort().join(",") !== "value,version"
+    ) {
+        return [{ path: root, message: "expected {version, value}" }];
+    }
+    const { version: message_version, value } = message as Readonly<Record<string, unknown>>;
+    if (message_version !== version) {
+        return [
+            {
+                path: root,
+                message: `has the schema version ${JSON.stringify(message_version)}, not ${JSON.stringify(version)}`,
+            },
+        ];
+    }
+    return validate_value(check, value, buffers, root, index_base);
+}
+
+// Validate a value (the content of a message).
+function validate_value(
     check: SchemaCheck,
     value: unknown,
     buffers: Buffers,
@@ -162,6 +205,9 @@ function validation_error(error: SchemaCheckError, root: string, index_base: Ind
             return { path: where(), message: `must be ${JSON.stringify(error.params.allowedValue)}` };
         case "type":
         case "minimum":
+        case "maximum":
+        case "exclusiveMinimum":
+        case "exclusiveMaximum":
             return { path: where(), message: ajv_message(error) };
         default:
             throw new Error(`an unexpected schema check error: ${JSON.stringify(error)}`);
@@ -227,8 +273,7 @@ function collect_buffer_problems(value: unknown, segments: string[], buffers: Bu
 // Check a buffer reference (whose shape passed the schema check) against the buffers.
 function check_buffer_reference(reference: object, segments: string[], buffers: Buffers, context: BufferContext): void {
     const { $buffer: index, dtype, length } = reference as Readonly<Record<string, unknown>>;
-    const element_bytes = typeof dtype === "string" ? BUFFER_ELEMENT_BYTES.get(dtype) : undefined;
-    if (typeof index !== "number" || typeof length !== "number" || element_bytes === undefined) {
+    if (typeof index !== "number" || typeof length !== "number" || typeof dtype !== "string") {
         throw new Error(`a bad buffer reference passed the schema check: ${JSON.stringify(reference)}`); // UNTESTED
     }
     const path = dotted_path(context.root, "", segments, context.index_base);
@@ -241,13 +286,50 @@ function check_buffer_reference(reference: object, segments: string[], buffers: 
         });
         return;
     }
+    const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const problem = (message: string) => {
+        context.problems.push({ path, message: `the buffer ${String(index)} ${message}` });
+    };
+    if (dtype === "string") {
+        check_string_bytes(bytes, length, problem);
+        return;
+    }
+    const element_bytes = BUFFER_ELEMENT_BYTES.get(dtype);
+    if (element_bytes === undefined) {
+        throw new Error(`an unknown dtype passed the schema check: ${dtype}`); // UNTESTED
+    }
     const expected_bytes = length * element_bytes;
-    if (buffer.byteLength !== expected_bytes) {
-        context.problems.push({
-            path,
-            message:
-                `the buffer ${String(index)} has ${String(buffer.byteLength)} bytes, ` +
-                `but ${String(length)} ${String(dtype)} elements need ${String(expected_bytes)}`,
-        });
+    if (bytes.length !== expected_bytes) {
+        problem(
+            `has ${String(bytes.length)} bytes, but ${String(length)} ${dtype} elements need ${String(expected_bytes)}`,
+        );
+        return;
+    }
+    if (dtype === "bool") {
+        const bad = bytes.findIndex((byte) => byte > 1);
+        if (bad >= 0) {
+            context.problems.push({
+                path: dotted_path(context.root, "", [...segments, String(bad)], context.index_base),
+                message: `expected a bool byte (0 or 1): ${String(bytes[bad])}`,
+            });
+        }
+    }
+}
+
+// Check the bytes of a buffer of `length` strings: UTF-8, each followed by a NUL.
+function check_string_bytes(bytes: Uint8Array, length: number, problem: (message: string) => void): void {
+    if (bytes.length > 0 && bytes[bytes.length - 1] !== 0) {
+        problem("doesn't end with a NUL");
+        return;
+    }
+    const n_strings = bytes.reduce((count, byte) => count + (byte === 0 ? 1 : 0), 0);
+    if (n_strings !== length) {
+        problem(`has ${String(n_strings)} strings, but the length is ${String(length)}`);
+        return;
+    }
+    try {
+        UTF8.decode(bytes);
+    } catch {
+        problem("isn't UTF-8");
     }
 }

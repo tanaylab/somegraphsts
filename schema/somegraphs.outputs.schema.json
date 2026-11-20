@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "version": "1.0",
     "title": "SomeGraphs outputs",
     "description": "The results of drawing a graph.",
     "$defs": {

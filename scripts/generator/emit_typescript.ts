@@ -4,11 +4,16 @@
 // Values on the wire are complete, so the checks require every field. The checks are compiled from an augmented copy of
 // the inputs schema: each union gets ajv's `discriminator` on `kind` (with a `kind` enum of its leaf structs, which
 // nested unions need), so a bad value of a union gives a single error.
+import { isDeepStrictEqual } from "node:util";
+
 import { Ajv2020, standalone_code } from "../typescript_tools.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import {
     type Definition,
     type Doc,
+    type Dtype,
+    DTYPES,
+    element_dtypes,
     type FieldType,
     type Model,
     type ScalarName,
@@ -47,7 +52,11 @@ const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, string>> = {
  * @returns The (unformatted) source of the types module.
  */
 export function typescript_types(model: Model): string {
-    const blocks = [GENERATED_HEADER];
+    const blocks = [
+        GENERATED_HEADER,
+        "/** The version of the schema, which every message on the wire carries. */\n" +
+            `export const SCHEMA_VERSION = ${quoted(model.version)};`,
+    ];
     if (model.index_doc !== null) {
         blocks.push(`${doc_comment(model.index_doc, "")}export type Index = number;`);
     }
@@ -136,8 +145,8 @@ const CHECKED_KEYWORDS = [
     "minimum",
 ];
 
-// A copy of a schema node without its annotations (`description` and `default`), which the checks don't need. The walk
-// follows the structure of the schema, so a property named `description` is kept.
+// A copy of a schema node without its annotations (`description`, `default`, and the root's `version`), which the
+// checks don't need. The walk follows the structure of the schema, so a property named `description` is kept.
 function without_annotations(node: unknown): unknown {
     if (typeof node !== "object" || node === null || Array.isArray(node)) {
         throw new Error(`internal error: a schema node isn't an object: ${JSON.stringify(node)}`); // UNTESTED
@@ -148,6 +157,7 @@ function without_annotations(node: unknown): unknown {
         switch (keyword) {
             case "description":
             case "default":
+            case "version":
                 break;
             case "properties":
             case "$defs":
@@ -194,6 +204,7 @@ function augmented_schema(inputs_schema: unknown, model: Model): object {
                     ...(definition.parent === null ? [] : ["kind"]),
                     ...definition.fields.map((field) => field.name),
                 ];
+                restrict_buffer_dtypes(raw, definition, copy.$defs as Record<string, unknown>);
                 break;
             case "union":
                 raw.type = "object";
@@ -209,6 +220,77 @@ function augmented_schema(inputs_schema: unknown, model: Model): object {
         }
     }
     return copy;
+}
+
+// The smallest magnitude which a float32 can't hold (it rounds to infinity).
+const FLOAT32_OVERFLOW = 2 ** 128 - 2 ** 103;
+
+// The check of an element of an inline array which may also be sent as a buffer. Read inline, numbers become float32,
+// and integers and indices become int32.
+function inline_element_check(element: FieldType): object {
+    if (element.kind === "index") {
+        return { type: "integer", minimum: 0, maximum: 2 ** 31 - 1 };
+    }
+    if (element.kind !== "scalar") {
+        throw new Error(`internal error: an inline array of ${element.kind} elements`); // UNTESTED
+    }
+    switch (element.scalar) {
+        case "number":
+            return { type: "number", exclusiveMinimum: -FLOAT32_OVERFLOW, exclusiveMaximum: FLOAT32_OVERFLOW };
+        case "integer":
+            return { type: "integer", minimum: -(2 ** 31), maximum: 2 ** 31 - 1 };
+        case "boolean":
+        case "string":
+            return { type: element.scalar };
+        default:
+            return unreachable(element.scalar);
+    }
+}
+
+// Replace the alternatives of each field of a struct (in the augmented schema) which may be sent as a buffer. The
+// inline array becomes one whose elements fit their 32-bit types. The buffer reference becomes a reference to a check
+// of a buffer reference whose dtype fits the field's elements. These checks are added to the `definitions`, one for
+// each kind of elements.
+function restrict_buffer_dtypes(
+    raw: Record<string, unknown>,
+    definition: StructDefinition,
+    definitions: Record<string, unknown>,
+): void {
+    const properties = raw.properties as Record<string, Record<string, unknown> | undefined> | undefined;
+    for (const field of definition.fields) {
+        const type = field.type.kind === "nullable" ? field.type.inner : field.type;
+        if (type.kind !== "array" || type.buffer === null) {
+            continue;
+        }
+        const property = properties?.[field.name];
+        const alternatives = property?.oneOf;
+        if (property === undefined || !Array.isArray(alternatives)) {
+            throw new Error(`internal error: the field ${definition.name}.${field.name} has no "oneOf"`); // UNTESTED
+        }
+        const reference = { $ref: `#/$defs/${type.buffer}` };
+        const check_name = `${type.buffer}_of_${type.element.kind === "scalar" ? type.element.scalar : "index"}`;
+        property.oneOf = alternatives.map((alternative: unknown) => {
+            if (isDeepStrictEqual(alternative, reference)) {
+                definitions[check_name] = buffer_check(element_dtypes(type.element));
+                return { $ref: `#/$defs/${check_name}` };
+            }
+            if (isDeepStrictEqual(alternative, { type: "null" })) {
+                return alternative;
+            }
+            return { type: "array", items: inline_element_check(type.element) };
+        });
+    }
+}
+
+// The check of a reference to a buffer of some dtypes.
+function buffer_check(dtypes: readonly Dtype[]): object {
+    const counter = { type: "integer", minimum: 0 };
+    return {
+        type: "object",
+        additionalProperties: false,
+        required: ["$buffer", "dtype", "length"],
+        properties: { $buffer: counter, dtype: { enum: dtypes }, length: counter },
+    };
 }
 
 // The names of the structs which are a struct, or the (direct or indirect) members of a union.
@@ -237,7 +319,7 @@ function definition_type(definition: Definition): string {
             return [
                 `export interface ${definition.name} {`,
                 field_line(definition.field_docs.$buffer, "$buffer", "number"),
-                field_line(definition.field_docs.dtype, "dtype", quoted(definition.dtype)),
+                field_line(definition.field_docs.dtype, "dtype", DTYPES.map(quoted).join(" | ")),
                 field_line(definition.field_docs.length, "length", "number"),
                 "}",
             ].join("\n");

@@ -203,15 +203,19 @@ parsed <- function(json) {
 
 test_that("wire inline arrays", {
     json <- parsed(to_wire(PointsGraphData())$json)
-    json$xs <- list(1, 2.5)
+    json$value$xs <- list(1, 2.5)
+    json$value$counts <- list()
+    json$value$order <- list(1, 0)
     text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
-    expect_identical(from_wire("PointsGraphData", text)$xs, c(1, 2.5))
+    data <- from_wire("PointsGraphData", text)
+    expect_identical(data$xs, c(1, 2.5))
+    expect_identical(data$order, c(2L, 1L))
 })
 
 test_that("wire tree", {
     tree <- stats::hclust(stats::dist(c(0, 10, 1)), method = "average")
     data <- PointsGraphData(tree = tree)
-    json <- parsed(to_wire(data)$json)
+    json <- parsed(to_wire(data)$json)$value
     expect_identical(length(json$tree$lefts), 2L)
     expect_identical(json$tree$sizes, list(2L, 3L))
     expect_identical(json$tree$linkage, "average")
@@ -225,6 +229,66 @@ test_that("wire tree", {
         class = "hclust"
     )
     expect_identical(round_trip("PointsGraphData", PointsGraphData(tree = leaf))$tree$order, 1L)
+})
+
+# A `PointsGraphData` read from the wire, whose `field` is a buffer of some `dtype` holding some bytes.
+# nolint start: object_usage_linter.
+read_buffer_field <- function(field, dtype, bytes) {
+    wire <- to_wire(do.call(PointsGraphData, stats::setNames(list(1L), field)))
+    json <- parsed(wire$json)
+    index <- json$value[[field]][["$buffer"]]
+    json$value[[field]]$dtype <- dtype
+    json$value[[field]]$length <- length(bytes) / c(int32 = 4, int64 = 8)[[dtype]]
+    wire$buffers[[index + 1]] <- as.raw(bytes)
+    text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
+    from_wire("PointsGraphData", text, wire$buffers)
+}
+# nolint end
+
+test_that("wire dtypes", {
+    data <- PointsGraphData(
+        xs = structure(c(-1, 300), dtype = "int16"),
+        counts = structure(c(1, 2^40), dtype = "int64")
+    )
+    wire <- to_wire(data)
+    expect_identical(parsed(wire$json)$value$xs$dtype, "int16")
+    expect_identical(wire$buffers[[1]], as.raw(c(0xff, 0xff, 0x2c, 0x01)))
+    back <- round_trip("PointsGraphData", data)
+    expect_identical(back$xs, structure(c(-1, 300), dtype = "int16"))
+    expect_identical(back$counts, structure(c(1, 2^40), dtype = "int64"))
+    floats <- round_trip("PointsGraphData", PointsGraphData(xs = c(1.5, 2)))$xs
+    expect_identical(floats, structure(c(1.5, 2), dtype = "float32"))
+    least <- read_buffer_field("counts", "int32", c(0, 0, 0, 0x80))
+    expect_identical(least$counts, structure(-2^31, dtype = "int32"))
+    widest <- read_buffer_field("order", "int32", c(0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0))
+    expect_identical(widest$order, structure(c(2^31, 1), dtype = "int32"))
+    expect_identical(to_wire(widest)$buffers[[1]], as.raw(c(0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0)))
+    long <- read_buffer_field("order", "int64", c(5, 0, 0, 0, 0, 0, 0, 0))
+    expect_identical(long$order, structure(6, dtype = "int64"))
+})
+
+test_that("wire dtype failures", {
+    data <- PointsGraphData()
+    expect_failure_message(
+        data$xs <- structure(1, dtype = "string"),
+        paste0(
+            "PointsGraphData$xs: expected a \"dtype\" attribute of one of float32, float64, int8, int16, int32, ",
+            "int64, uint8, uint16, uint32, uint64, got character: string"
+        )
+    )
+    expect_failure_message(
+        data$mask <- structure(TRUE, dtype = "int8"),
+        "PointsGraphData$mask: expected a \"dtype\" attribute of one of bool, got character: int8"
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(xs = structure(c(1, 1.5), dtype = "int8"))),
+        "value$xs[2]: does not fit in an int8"
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(counts = structure(c(1, 2^8), dtype = "uint8"))),
+        "value$counts[2]: does not fit in a uint8"
+    )
+    expect_failure_message(to_wire(PointsGraphData(xs = 1e39)), "value$xs[1]: does not fit in a float32")
 })
 
 # A tree from its merges and order.
@@ -276,28 +340,70 @@ read_case <- function(name) {
     parsed(paste(readLines(file.path(round_trip_directory, name), warn = FALSE), collapse = "\n"))
 }
 
-# The float32 buffers of a canonical case.
-case_buffers <- function(buffers) {
-    lapply(buffers, function(values) writeBin(as.double(unlist(values)), raw(), size = 4, endian = "little"))
+# The dtype of each buffer a parsed value refers to, by the buffer's (0-based) index as a string.
+buffer_dtypes <- function(value, dtypes = list()) {
+    if (is.list(value) && "$buffer" %in% names(value)) {
+        dtypes[[as.character(value[["$buffer"]])]] <- value$dtype
+    } else if (is.list(value)) {
+        for (item in value) {
+            dtypes <- buffer_dtypes(item, dtypes)
+        }
+    }
+    dtypes
 }
 
-# JSON text of a parsed canonical value.
-case_json <- function(value) {
-    as.character(jsonlite::toJSON(value, auto_unbox = TRUE, null = "null", digits = I(17)))
+# The little-endian bytes of a whole number, in two's complement of a size (in bytes).
+integer_bytes <- function(value, size) {
+    is_negative <- value < 0
+    magnitude <- if (is_negative) -value - 1 else value
+    bytes <- integer(size)
+    for (index in seq_len(size)) {
+        bytes[[index]] <- magnitude %% 256
+        magnitude <- magnitude %/% 256
+    }
+    as.raw(if (is_negative) 255 - bytes else bytes)
 }
 
-# The valid cases, which every language reads and writes back unchanged.
+# The bytes of the values of a buffer of a dtype.
+dtype_bytes <- function(values, dtype) {
+    sizes <- c(int8 = 1, int16 = 2, int32 = 4, int64 = 8, uint8 = 1, uint16 = 2, uint32 = 4, uint64 = 8)
+    if (dtype == "string") {
+        as.raw(unlist(lapply(values, function(text) c(as.integer(charToRaw(enc2utf8(text))), 0L))))
+    } else if (dtype == "bool") {
+        as.raw(as.integer(unlist(values)))
+    } else if (dtype %in% c("float32", "float64")) {
+        writeBin(as.double(unlist(values)), raw(), size = if (dtype == "float32") 4 else 8, endian = "little")
+    } else {
+        as.raw(unlist(lapply(values, integer_bytes, size = sizes[[dtype]])))
+    }
+}
+
+# The buffers of a canonical case, of the dtypes the case's value refers to them with.
+case_buffers <- function(buffers, value) {
+    dtypes <- buffer_dtypes(value)
+    lapply(seq_along(buffers), function(index) dtype_bytes(buffers[[index]], dtypes[[as.character(index - 1)]]))
+}
+
+# JSON text of a message of a parsed canonical value.
+case_json <- function(value, version = "1.0") {
+    message <- list(version = version, value = value)
+    as.character(jsonlite::toJSON(message, auto_unbox = TRUE, null = "null", digits = I(17)))
+}
+
+# The valid cases, which every language reads and writes back unchanged (or as the case's `written`).
 test_that("round trip", {
     names <- sort(setdiff(list.files(round_trip_directory, pattern = "\\.json$"), "invalid.json"))
     for (name in names) {
         case <- read_case(name)
-        buffers <- case_buffers(case$buffers)
+        buffers <- case_buffers(case$buffers, case$value)
+        written <- if (is.null(case$written)) case else case$written
+        written_buffers <- case_buffers(written$buffers, written$value)
         wire <- to_wire(from_wire(case$type, case_json(case$value), buffers))
-        expect_equal(parsed(wire$json), case$value, tolerance = 0, info = name)
-        expect_identical(wire$buffers, buffers, info = name)
+        expect_equal(parsed(wire$json), list(version = "1.0", value = written$value), tolerance = 0, info = name)
+        expect_identical(wire$buffers, written_buffers, info = name)
         if (isTRUE(case$is_default)) {
             wire <- to_wire(do.call(get(case$type, mode = "function"), list()))
-            expect_equal(parsed(wire$json), case$value, tolerance = 0, info = name)
+            expect_equal(parsed(wire$json), list(version = "1.0", value = case$value), tolerance = 0, info = name)
             expect_identical(wire$buffers, buffers, info = name)
         }
     }
@@ -342,7 +448,7 @@ test_that("invalid", {
             base <- read_case(case$base)
             type_name <- base$type
             value <- base$value
-            buffers <- case_buffers(base$buffers)
+            buffers <- case_buffers(base$buffers, base$value)
         }
         for (patch in case$patches) {
             is_removed <- is.null(patch$set)
@@ -351,14 +457,19 @@ test_that("invalid", {
         if (!is.null(case$byte_buffers)) {
             buffers <- lapply(case$byte_buffers, function(bytes) as.raw(unlist(bytes)))
         } else if (!is.null(case[["buffers"]])) {
-            buffers <- case_buffers(case[["buffers"]])
+            buffers <- case_buffers(case[["buffers"]], value)
+        }
+        json <- if (is.null(case[["message"]])) {
+            case_json(value, if (is.null(case$version)) "1.0" else case$version)
+        } else {
+            as.character(jsonlite::toJSON(case[["message"]], auto_unbox = TRUE, null = "null", digits = I(17)))
         }
         message <- case$error$message
         for (index in regmatches(message, gregexpr("\\{[0-9]+\\}", message))[[1]]) {
             message <- sub(index, as.integer(gsub("[{}]", "", index)) + 1, message, fixed = TRUE)
         }
         expect_failure_message(
-            from_wire(type_name, case_json(value), buffers),
+            from_wire(type_name, json, buffers),
             paste0(r_path(case$error$path), ": ", message)
         )
     }
@@ -385,6 +496,14 @@ test_that("more failures", {
     expect_failure_message(
         to_wire(PointsGraphData(tree = tree(matrix(c(-1, -2), ncol = 2), 1:2, 5))),
         "value$tree$method: expected a string"
+    )
+    placement <- read_case("placement.json")
+    placement$value$tree <- list(
+        lefts = list(), rights = list(), heights = list(), sizes = list(), order = list(-1), linkage = "ward"
+    )
+    expect_failure_message(
+        from_wire("Placement", case_json(placement$value), case_buffers(placement$buffers, placement$value)),
+        "value$tree$order[1]: expected a (0-based) index"
     )
 })
 

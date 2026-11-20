@@ -81,6 +81,11 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "OrderedDict",
     "NamedVector",
     "WireReader",
+    "SCHEMA_VERSION",
+    "DTYPE_TYPES",
+    "INTEGER_DTYPES",
+    "ELEMENT_DTYPES",
+    "ELEMENT_NAMES",
 ]);
 const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     boolean: "Bool",
@@ -100,6 +105,14 @@ const CONCRETE_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     boolean: "Bool",
     integer: "Int",
     number: "Float64",
+    string: "String",
+};
+
+// The default dtypes of the elements of vectors which may be buffers, as Julia types.
+const BUFFER_DEFAULT_TYPES: Readonly<Record<ScalarName, string>> = {
+    boolean: "Bool",
+    integer: "Int32",
+    number: "Float32",
     string: "String",
 };
 
@@ -162,6 +175,14 @@ export function julia_module(model: Model): string {
         ].join("\n"),
     );
     blocks.push("# Either a value of the type `T`, or `nothing`.\nconst Maybe = Union{T, Nothing} where {T}");
+    blocks.push(
+        [
+            '"""',
+            "The version of the schema, which every message on the wire carries (see `to_wire` and `from_wire`).",
+            '"""',
+            `const SCHEMA_VERSION = ${JSON.stringify(model.version)}`,
+        ].join("\n"),
+    );
     for (const union of union_order(model, layout)) {
         const declaration = `abstract type ${union.name}${union.parent === null ? "" : ` <: ${union.parent}`} end`;
         blocks.push(docstring([declaration], union.doc, []) + declaration);
@@ -346,7 +367,7 @@ function exported_names(model: Model, layout: GraphLayout | null): string[] {
     if (layout !== null && layout.union === null) {
         names.push(GRAPH);
     }
-    names.push("from_wire", "to_wire");
+    names.push("SCHEMA_VERSION", "from_wire", "to_wire");
     return [...new Set(names)].sort();
 }
 
@@ -485,7 +506,7 @@ function write_expression(type: FieldType, value: string, path: string, depth: n
             return `string(${value})`;
         case "array": {
             if (type.buffer !== null) {
-                return `write_buffer(${value}, buffers, ${path})`;
+                return `write_buffer(${value}, buffers, ${path}, ${buffer_element(type.element)})`;
             }
             const element = `element_${String(depth)}`;
             const index = `index_${String(depth)}`;
@@ -504,6 +525,18 @@ function write_expression(type: FieldType, value: string, path: string, depth: n
     }
 }
 
+// The kind of the elements of an array which may be a buffer, as the symbol the wire helpers take.
+function buffer_element(element: FieldType): string {
+    switch (element.kind) {
+        case "index":
+            return ":index";
+        case "scalar":
+            return `:${element.scalar}`;
+        default:
+            throw new Error(`internal error: a buffer of ${element.kind} elements`); // ONLY SEEMS TESTED
+    }
+}
+
 // The Julia type of the wire form of a field type, which is the element type of an array of them.
 function wire_type(type: FieldType): string {
     switch (type.kind) {
@@ -518,7 +551,9 @@ function wire_type(type: FieldType): string {
         case "union":
             return "Dict{String, Any}";
         case "array":
-            return type.buffer === null ? `Vector{${wire_type(type.element)}}` : "Dict{String, Any}";
+            return type.buffer === null
+                ? `Vector{${wire_type(type.element)}}`
+                : "Union{Dict{String, Any}, Vector{Any}}";
         case "nullable":
             return `Union{Nothing, ${wire_type(type.inner)}}`;
         default:
@@ -543,7 +578,7 @@ function read_expression(type: FieldType, json: string, path: string, depth: num
             return `read_enum(${type.name}, ${json}, ${path})`;
         case "array": {
             if (type.buffer !== null) {
-                return `read_bufferable(${json}, reader, ${path})`;
+                return `read_bufferable(${json}, reader, ${path}, ${buffer_element(type.element)})`;
             }
             const element = `element_${String(depth)}`;
             const element_path = `path_${String(depth)}`;
@@ -693,6 +728,18 @@ function julia_type(type: FieldType): string {
     }
 }
 
+// The Julia type of the elements of a literal vector which may be a buffer: the default dtype of its elements.
+function buffer_default_type(element: FieldType): string {
+    switch (element.kind) {
+        case "index":
+            return "Int32";
+        case "scalar":
+            return BUFFER_DEFAULT_TYPES[element.scalar];
+        default:
+            throw new Error(`internal error: a buffer of ${element.kind} elements`); // ONLY SEEMS TESTED
+    }
+}
+
 // The concrete Julia type of the elements of a literal vector.
 function concrete_type(type: FieldType): string {
     switch (type.kind) {
@@ -749,7 +796,8 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
                 throw new Error(`internal error: the array ${JSON.stringify(value)} isn't an array`); // UNTESTED
             }
             const elements = value.map((element) => julia_value(type.element, element, model));
-            return `${concrete_type(type.element)}[${elements.join(", ")}]`;
+            const element_type = type.buffer === null ? concrete_type(type.element) : buffer_default_type(type.element);
+            return `${element_type}[${elements.join(", ")}]`;
         }
         case "nullable":
             return value === null ? "nothing" : julia_value(type.inner, value, model);

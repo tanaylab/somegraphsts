@@ -17,6 +17,8 @@ import {
     struct,
     TREE,
     union,
+    vector,
+    VECTOR_BUFFER,
 } from "./schema_builders.ts";
 
 // The Julia module of the inputs schema with these definitions.
@@ -28,6 +30,7 @@ describe("julia_module emits", () => {
     const julia = julia_of({
         Index: INDEX,
         Tree: TREE,
+        VectorBuffer: VECTOR_BUFFER,
         Box: struct({ x0: field(NUMBER, 0) }, { description: "A box at an {Index}." }),
         ...graph_kind("Points"),
         Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] },
@@ -35,6 +38,8 @@ describe("julia_module emits", () => {
             boxes: field({ type: "array", items: ref("Box") }, [{ x0: 1 }]),
             trees: field({ type: "array", items: ref("Tree") }, []),
             modes: field({ type: "array", items: ref("Mode") }, []),
+            counts: field(vector(INTEGER), [1]),
+            order: field(vector(ref("Index")), [0]),
         }),
         Data: union("PointsGraphData"),
         Configuration: union("PointsGraphConfiguration"),
@@ -51,6 +56,20 @@ describe("julia_module emits", () => {
     it("writes literal vectors of structs and of trees", () => {
         assert.match(julia, /boxes::AbstractVector\{<:Box\} = Box\[Box\(; x0 = 1\)\]/);
         assert.match(julia, /trees::AbstractVector\{<:Hclust\} = Hclust\[\]/);
+    });
+
+    it("writes literal vectors which may be buffers with the default dtypes", () => {
+        assert.match(julia, /counts::AbstractVector\{<:Integer\} = Int32\[1\]/);
+        assert.match(julia, /order::AbstractVector\{<:Integer\} = Int32\[1\]/);
+    });
+
+    it("writes and reads buffers by the kind of their elements", () => {
+        assert.match(julia, /write_buffer\(value\.counts, buffers, "\$\(path\)\.counts", :integer\)/);
+        assert.match(julia, /read_bufferable\(json\["order"\], reader, "\$\(path\)\.order", :index\)/);
+    });
+
+    it("defines the version of the schema", () => {
+        assert.match(julia, /^const SCHEMA_VERSION = "1\.0"$/m);
     });
 
     it("writes the elements of a vector of enum values as strings", () => {
@@ -178,14 +197,15 @@ describe("julia_module rejects", () => {
         {
             name: "two members of a union with two array fields, the first of strings",
             definitions: {
+                VectorBuffer: VECTOR_BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
-                    keys: field({ type: "array", items: STRING }, []),
-                    colors: field({ type: "array", items: STRING }, []),
+                    keys: field(vector(STRING), []),
+                    colors: field(vector(STRING), []),
                 }),
                 Second: member("Second", {
-                    names: field({ type: "array", items: STRING }, []),
-                    colors: field({ type: "array", items: STRING }, []),
+                    names: field(vector(STRING), []),
+                    colors: field(vector(STRING), []),
                 }),
             },
             message: /a map shorthand of Palette matches First and Second/,
@@ -193,14 +213,15 @@ describe("julia_module rejects", () => {
         {
             name: "two members of a union with two array fields, the first of numbers",
             definitions: {
+                VectorBuffer: VECTOR_BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
-                    values: field({ type: "array", items: NUMBER }, []),
-                    colors: field({ type: "array", items: STRING }, []),
+                    values: field(vector(NUMBER), []),
+                    colors: field(vector(STRING), []),
                 }),
                 Second: member("Second", {
-                    values: field({ type: "array", items: INTEGER }, []),
-                    colors: field({ type: "array", items: STRING }, []),
+                    values: field(vector(INTEGER), []),
+                    colors: field(vector(STRING), []),
                 }),
             },
             message: /a pairs shorthand of Palette matches First and Second/,

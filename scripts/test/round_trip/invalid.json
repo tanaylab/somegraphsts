@@ -78,30 +78,117 @@
         "error": { "path": ["data", "names"], "message": "expected an array" }
     },
     {
-        "name": "a buffer of the wrong dtype",
+        "name": "a buffer of strings for numbers",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "xs", "dtype"], "to": "float64" }],
-        "error": { "path": ["data", "xs", "dtype"], "message": "expected \"float32\"" }
+        "patches": [{ "set": ["data", "xs"], "to": { "$buffer": 1, "dtype": "string", "length": 0 } }],
+        "error": { "path": ["data", "xs", "dtype"], "message": "is not a dtype of numbers: \"string\"" }
+    },
+    {
+        "name": "a buffer of floats for indices",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "order", "dtype"], "to": "float64" }],
+        "error": { "path": ["data", "order", "dtype"], "message": "is not a dtype of integers: \"float64\"" }
+    },
+    {
+        "name": "a buffer of an unknown dtype",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "xs"], "to": { "$buffer": 1, "dtype": "float16", "length": 0 } }],
+        "error": { "path": ["data", "xs", "dtype"], "message": "is not a dtype of numbers: \"float16\"" }
+    },
+    {
+        "name": "a buffer of the wrong size for its dtype",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "counts"], "to": { "$buffer": 1, "dtype": "int64", "length": 1 } }],
+        "byte_buffers": [
+            [0, 0, 0, 0, 1, 0, 0, 0],
+            [1, 2, 3, 4]
+        ],
+        "error": { "path": ["data", "counts"], "message": "the buffer 1 has 4 bytes, but 1 int64 elements need 8" }
+    },
+    {
+        "name": "a bool byte which isn't 0 or 1",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "mask"], "to": { "$buffer": 1, "dtype": "bool", "length": 2 } }],
+        "byte_buffers": [
+            [0, 0, 0, 0, 1, 0, 0, 0],
+            [1, 2]
+        ],
+        "error": { "path": ["data", "mask", 1], "message": "expected a bool byte (0 or 1): 2" }
+    },
+    {
+        "name": "a string buffer without a final NUL",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 1, "dtype": "string", "length": 1 } }],
+        "byte_buffers": [[0, 0, 0, 0, 1, 0, 0, 0], [97]],
+        "error": { "path": ["data", "names"], "message": "the buffer 1 doesn't end with a NUL" }
+    },
+    {
+        "name": "a string buffer with more strings than its length",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 1, "dtype": "string", "length": 1 } }],
+        "byte_buffers": [
+            [0, 0, 0, 0, 1, 0, 0, 0],
+            [97, 0, 98, 0]
+        ],
+        "error": { "path": ["data", "names"], "message": "the buffer 1 has 2 strings, but the length is 1" }
+    },
+    {
+        "name": "a string buffer which isn't UTF-8",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 1, "dtype": "string", "length": 1 } }],
+        "byte_buffers": [
+            [0, 0, 0, 0, 1, 0, 0, 0],
+            [255, 0]
+        ],
+        "error": { "path": ["data", "names"], "message": "the buffer 1 isn't UTF-8" }
+    },
+    {
+        "name": "a negative index in a buffer",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "order", "dtype"], "to": "int8" }],
+        "byte_buffers": [[0, 255]],
+        "error": { "path": ["data", "order", 1], "message": "expected a (0-based) index" }
+    },
+    {
+        "name": "an inline integer which doesn't fit in an int32",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "counts"], "to": [0, 2147483648] }],
+        "error": { "path": ["data", "counts", 1], "message": "does not fit in an int32" }
+    },
+    {
+        "name": "an inline number which doesn't fit in a float32",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "xs"], "to": [-1e39] }],
+        "error": { "path": ["data", "xs", 0], "message": "does not fit in a float32" }
+    },
+    {
+        "name": "another schema version",
+        "base": "points_graph_defaults.json",
+        "version": "0.9",
+        "error": { "path": [], "message": "has the schema version \"0.9\", not \"1.0\"" }
+    },
+    {
+        "name": "a message which isn't an envelope",
+        "base": "points_graph_defaults.json",
+        "message": { "value": {} },
+        "error": { "path": [], "message": "expected {version, value}" }
     },
     {
         "name": "a missing buffer",
         "base": "points_graph_defaults.json",
         "buffers": [],
-        "error": { "path": ["data", "xs"], "message": "refers to the buffer 0, but there are only 0" }
+        "error": { "path": ["data", "order"], "message": "refers to the buffer 0, but there are only 0" }
     },
     {
         "name": "a buffer of the wrong size",
         "base": "points_graph_defaults.json",
         "byte_buffers": [[1, 2]],
-        "error": {
-            "path": ["data", "xs"],
-            "message": "the buffer 0 has 2 bytes, but 0 float32 elements need 0"
-        }
+        "error": { "path": ["data", "order"], "message": "the buffer 0 has 2 bytes, but 2 int32 elements need 8" }
     },
     {
         "name": "a buffer which isn't referenced",
         "base": "points_graph_defaults.json",
-        "buffers": [[], []],
+        "byte_buffers": [[0, 0, 0, 0, 1, 0, 0, 0], []],
         "error": { "path": [], "message": "the buffer 1 isn't referenced" }
     },
     {

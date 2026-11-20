@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { load_schema, SchemaError, type SchemaFile } from "../generator/load_schema.ts";
-import type { Definition, StructDefinition } from "../generator/model.ts";
+import { type Definition, DTYPES, type StructDefinition } from "../generator/model.ts";
 
 type Json = Record<string, unknown>;
 
@@ -33,22 +33,26 @@ function field(type: Json, default_value: unknown): Json {
     return { ...type, default: default_value, description: "A field." };
 }
 
-function buffer(dtype: string): Json {
+function buffer(dtype: Json = { enum: [...DTYPES] }): Json {
     const counter = { type: "integer", minimum: 0, description: "A counter." };
     return {
         description: "A buffer.",
         type: "object",
         additionalProperties: false,
         required: ["$buffer", "dtype", "length"],
-        properties: { $buffer: counter, dtype: { const: dtype, description: "The dtype." }, length: counter },
+        properties: { $buffer: counter, dtype: { ...dtype, description: "The dtype." }, length: counter },
     };
 }
 
-const BUFFERABLE = { oneOf: [{ type: "array", items: NUMBER }, ref("Float32Buffer")] };
+function vector(items: Json, ...alternatives: Json[]): Json {
+    return { oneOf: [{ type: "array", items }, ref("VectorBuffer"), ...alternatives] };
+}
+
+const BUFFERABLE = vector(NUMBER);
 
 const BASE_DEFINITIONS: Json = {
     Index: { description: "A 0-based index.", type: "integer", minimum: 0 },
-    Float32Buffer: buffer("float32"),
+    VectorBuffer: buffer(),
     Shape: { description: "A {Circle} or a {Polygon}.", oneOf: [ref("Circle"), ref("Polygon")] },
     Polygon: { description: "A polygon.", oneOf: [ref("Square")] },
     Circle: member("Circle", { radius: field(NUMBER, 1) }),
@@ -60,9 +64,9 @@ const BASE_DEFINITIONS: Json = {
     ),
     PointsGraphData: struct({
         xs: field(BUFFERABLE, []),
-        sizes: field({ oneOf: [...BUFFERABLE.oneOf, NULL] }, null),
-        names: field({ oneOf: [{ type: "array", items: STRING }, NULL] }, ["a", "b"]),
-        order: field({ type: "array", items: ref("Index") }, [0, 1]),
+        sizes: field(vector(NUMBER, NULL), null),
+        names: field(vector(STRING, NULL), ["a", "b"]),
+        order: field(vector(ref("Index")), [0, 1]),
         selection: field({ oneOf: [ref("Box"), NULL] }, null),
     }),
     PointsGraphConfiguration: struct({
@@ -80,7 +84,7 @@ const BASE_DEFINITIONS: Json = {
 };
 
 function schema_with(definitions: Json, root: Json = {}): Json {
-    return { $schema: DIALECT, $defs: { ...BASE_DEFINITIONS, ...definitions }, ...root };
+    return { $schema: DIALECT, version: "1.0", $defs: { ...BASE_DEFINITIONS, ...definitions }, ...root };
 }
 
 function box_with(properties: Json, extra: Json = {}): Json {
@@ -103,7 +107,7 @@ describe("load_schema", () => {
         assert.deepEqual(
             [...definitions.keys()],
             [
-                "Float32Buffer",
+                "VectorBuffer",
                 "Shape",
                 "Polygon",
                 "Circle",
@@ -145,12 +149,11 @@ describe("load_schema", () => {
             doc: ["A mode."],
             values: ["fast", "slow"],
         });
-        assert.deepEqual(definitions.get("Float32Buffer"), {
+        assert.deepEqual(definitions.get("VectorBuffer"), {
             kind: "buffer",
             role: "input",
-            name: "Float32Buffer",
+            name: "VectorBuffer",
             doc: ["A buffer."],
-            dtype: "float32",
             field_docs: { $buffer: ["A counter."], dtype: ["The dtype."], length: ["A counter."] },
         });
     });
@@ -161,13 +164,13 @@ describe("load_schema", () => {
         assert.deepEqual(
             data.fields.map((data_field) => data_field.type),
             [
-                { kind: "array", element: number, buffer: "Float32Buffer" },
-                { kind: "nullable", inner: { kind: "array", element: number, buffer: "Float32Buffer" } },
+                { kind: "array", element: number, buffer: "VectorBuffer" },
+                { kind: "nullable", inner: { kind: "array", element: number, buffer: "VectorBuffer" } },
                 {
                     kind: "nullable",
-                    inner: { kind: "array", element: { kind: "scalar", scalar: "string" }, buffer: null },
+                    inner: { kind: "array", element: { kind: "scalar", scalar: "string" }, buffer: "VectorBuffer" },
                 },
-                { kind: "array", element: { kind: "index" }, buffer: null },
+                { kind: "array", element: { kind: "index" }, buffer: "VectorBuffer" },
                 { kind: "nullable", inner: { kind: "struct", name: "Box" } },
             ],
         );
@@ -184,6 +187,47 @@ describe("load_schema", () => {
             default: { kind: "Square", side: 2 },
             doc: ["A field."],
         });
+    });
+
+    it("loads the arrays which may be sent as a buffer, and those which may not", () => {
+        const box = load_schema(
+            inputs_file(
+                schema_with(
+                    box_with({
+                        counts: field(vector({ type: "integer" }), []),
+                        mask: field(vector({ type: "boolean" }), []),
+                        matrix: field({ type: "array", items: { type: "array", items: NUMBER } }, []),
+                        labels: field({ type: "array", items: { oneOf: [STRING, NULL] } }, []),
+                    }),
+                ),
+            ),
+        ).definitions.get("Box") as StructDefinition;
+        const vector_of = (scalar: string) => ({
+            kind: "array",
+            element: { kind: "scalar", scalar },
+            buffer: "VectorBuffer",
+        });
+        assert.deepEqual(
+            box.fields.slice(1).map((box_field) => box_field.type),
+            [
+                vector_of("integer"),
+                vector_of("boolean"),
+                {
+                    kind: "array",
+                    element: { kind: "array", element: { kind: "scalar", scalar: "number" }, buffer: null },
+                    buffer: null,
+                },
+                {
+                    kind: "array",
+                    element: { kind: "nullable", inner: { kind: "scalar", scalar: "string" } },
+                    buffer: null,
+                },
+            ],
+        );
+    });
+
+    it("keeps the version", () => {
+        assert.equal(model.version, "1.0");
     });
 
     it("splits the docs into text and references, skipping code spans", () => {
@@ -208,7 +252,7 @@ describe("load_schema", () => {
 
     it("has no index documentation without an index", () => {
         const without_index = Object.fromEntries(Object.entries(BASE_DEFINITIONS).filter(([name]) => name !== "Index"));
-        const schema = { $schema: DIALECT, $defs: { ...without_index, PointsGraphData: struct({}) } };
+        const schema = { $schema: DIALECT, version: "1.0", $defs: { ...without_index, PointsGraphData: struct({}) } };
         assert.equal(load_schema(inputs_file(schema)).index_doc, null);
     });
 
@@ -293,6 +337,7 @@ describe("load_schema with a tree", () => {
             name: "a tree without the index",
             schema: {
                 $schema: DIALECT,
+                version: "1.0",
                 $defs: { Tree: tree_definition() },
             },
             path: `${INPUTS}#/$defs/Tree`,
@@ -380,13 +425,14 @@ function outputs_with(definitions: Json = {}): Json {
     const inputs = (name: string) => ({ $ref: `${INPUTS}#/$defs/${name}` });
     return {
         $schema: DIALECT,
+        version: "1.0",
         $defs: {
             Status: { description: "A status.", type: "string", enum: ["complete", "partial"] },
             Placement: struct(
                 {
                     order: { type: "array", items: inputs("Index"), description: "The order." },
                     bounds: { ...inputs("Box"), description: "The bounds." },
-                    scales: { oneOf: [{ type: "array", items: NUMBER }, inputs("Float32Buffer")], description: "S." },
+                    scales: { oneOf: [{ type: "array", items: NUMBER }, inputs("VectorBuffer")], description: "S." },
                     status: { ...ref("Status"), description: "The status." },
                 },
                 { required: ["order", "bounds", "scales", "status"] },
@@ -432,7 +478,7 @@ describe("load_schema with outputs", () => {
             [
                 { kind: "array", element: { kind: "index" }, buffer: null },
                 { kind: "struct", name: "Box" },
-                { kind: "array", element: { kind: "scalar", scalar: "number" }, buffer: "Float32Buffer" },
+                { kind: "array", element: { kind: "scalar", scalar: "number" }, buffer: "VectorBuffer" },
                 { kind: "enum", name: "Status" },
             ],
         );
@@ -459,14 +505,19 @@ describe("load_schema with outputs", () => {
             path: `${OUTPUTS}#/$defs/Box`,
         },
         {
+            name: "another version than the inputs",
+            schema: { ...outputs_with(), version: "2.0" },
+            path: `${OUTPUTS}#/version`,
+        },
+        {
             name: "a tree in the outputs",
             schema: outputs_with({ Tree: tree_definition() }),
             path: `${OUTPUTS}#/$defs/Tree`,
         },
         {
             name: "a buffer in the outputs",
-            schema: outputs_with({ Float64Buffer: buffer("float64") }),
-            path: `${OUTPUTS}#/$defs/Float64Buffer`,
+            schema: outputs_with({ VectorBuffer: buffer() }),
+            path: `${OUTPUTS}#/$defs/VectorBuffer`,
         },
         {
             name: "an output field with a default",
@@ -553,20 +604,29 @@ describe("load_schema rejects", () => {
             path: "#/$defs/Index",
         },
         {
-            name: "a buffer of an unsupported dtype",
-            schema: schema_with({ Float32Buffer: buffer("float64") }),
-            path: "#/$defs/Float32Buffer",
+            name: "a buffer of other dtypes",
+            schema: schema_with({ VectorBuffer: buffer({ enum: ["float32"] }) }),
+            path: "#/$defs/VectorBuffer",
         },
         {
             name: "a buffer whose counters aren't objects",
             schema: schema_with({
-                Float32Buffer: {
-                    ...buffer("float32"),
-                    properties: { $buffer: 0, dtype: { const: "float32" }, length: 0 },
-                },
+                VectorBuffer: { ...buffer(), properties: { $buffer: 0, dtype: { enum: [...DTYPES] }, length: 0 } },
             }),
-            path: "#/$defs/Float32Buffer",
+            path: "#/$defs/VectorBuffer",
         },
+        {
+            name: "a buffer which isn't an object",
+            schema: schema_with({ VectorBuffer: { ...buffer(), type: "array" } }),
+            path: "#/$defs/VectorBuffer",
+        },
+        {
+            name: "a missing version",
+            schema: Object.fromEntries(Object.entries(schema_with({})).filter(([key]) => key !== "version")),
+            path: "#",
+        },
+        { name: "a version with a patch", schema: schema_with({}, { version: "1.0.0" }), path: "#/version" },
+        { name: "a version which isn't a string", schema: schema_with({}, { version: 1 }), path: "#/version" },
         {
             name: "an empty union",
             schema: schema_with({ Polygon: { description: "A polygon.", oneOf: [] } }),
@@ -699,8 +759,13 @@ describe("load_schema rejects", () => {
         },
         {
             name: "a direct buffer reference",
-            schema: schema_with(box_with({ x0: field(ref("Float32Buffer"), {}) })),
+            schema: schema_with(box_with({ x0: field(ref("VectorBuffer"), {}) })),
             path: `${X0}/$ref`,
+        },
+        {
+            name: "an input array of scalars which may not be sent as a buffer",
+            schema: schema_with(box_with({ x0: field({ type: "array", items: NUMBER }, []) })),
+            path: X0,
         },
         {
             name: "a oneOf which isn't an array",
@@ -719,14 +784,12 @@ describe("load_schema rejects", () => {
         },
         {
             name: "a oneOf with two nulls",
-            schema: schema_with(box_with({ x0: field({ oneOf: [...BUFFERABLE.oneOf, NULL, NULL] }, null) })),
+            schema: schema_with(box_with({ x0: field(vector(NUMBER, NULL, NULL), null) })),
             path: `${X0}/oneOf`,
         },
         {
-            name: "a buffer of another element type than its array",
-            schema: schema_with(
-                box_with({ x0: field({ oneOf: [{ type: "array", items: STRING }, ref("Float32Buffer")] }, []) }),
-            ),
+            name: "a buffer of an array of arrays",
+            schema: schema_with(box_with({ x0: field(vector({ type: "array", items: NUMBER }), []) })),
             path: `${X0}/oneOf/0`,
         },
         {
@@ -751,7 +814,7 @@ describe("load_schema rejects", () => {
         },
         {
             name: "a negative index default",
-            schema: schema_with(box_with({ x0: field({ type: "array", items: ref("Index") }, [0, -1]) })),
+            schema: schema_with(box_with({ x0: field(vector(ref("Index")), [0, -1]) })),
             path: `${X0}/default/1`,
         },
         {
@@ -761,7 +824,7 @@ describe("load_schema rejects", () => {
         },
         {
             name: "an array default which isn't an array",
-            schema: schema_with(box_with({ x0: field({ oneOf: [{ type: "array", items: STRING }, NULL] }, "a") })),
+            schema: schema_with(box_with({ x0: field(vector(STRING, NULL), "a") })),
             path: `${X0}/default`,
         },
         {
@@ -821,7 +884,7 @@ describe("load_schema rejects", () => {
         },
         {
             name: "a default holding something which isn't JSON",
-            schema: schema_with(box_with({ x0: field({ type: "array", items: NUMBER }, [new Date(0)]) })),
+            schema: schema_with(box_with({ x0: field(BUFFERABLE, [new Date(0)]) })),
             path: `${X0}/default/0`,
         },
         {
@@ -837,7 +900,7 @@ describe("load_schema rejects", () => {
                         {
                             oneOf: [
                                 { type: "array", items: NUMBER },
-                                { ...ref("Float32Buffer"), title: "x" },
+                                { ...ref("VectorBuffer"), title: "x" },
                             ],
                         },
                         [],

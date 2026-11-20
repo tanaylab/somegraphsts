@@ -1,0 +1,39 @@
+{
+    "type": "AbstractGraphData",
+    "value": {
+        "kind": "PointsGraphData",
+        "xs": [1.5, -0.1],
+        "sizes": [],
+        "counts": [2147483647, -2147483648],
+        "mask": [true, false],
+        "names": ["n", "\u00e9"],
+        "labels": [],
+        "order": [1, 0],
+        "matrix": [],
+        "selection": null,
+        "tree": null
+    },
+    "buffers": [],
+    "written": {
+        "value": {
+            "kind": "PointsGraphData",
+            "xs": { "$buffer": 0, "dtype": "float32", "length": 2 },
+            "sizes": [],
+            "counts": { "$buffer": 1, "dtype": "int32", "length": 2 },
+            "mask": { "$buffer": 2, "dtype": "bool", "length": 2 },
+            "names": { "$buffer": 3, "dtype": "string", "length": 2 },
+            "labels": [],
+            "order": { "$buffer": 4, "dtype": "int32", "length": 2 },
+            "matrix": [],
+            "selection": null,
+            "tree": null
+        },
+        "buffers": [
+            [1.5, -0.1],
+            [2147483647, -2147483648],
+            [true, false],
+            ["n", "\u00e9"],
+            [1, 0]
+        ]
+    }
+}

@@ -30,11 +30,52 @@ const VALID_CASES = [
 # The invalid cases, which every language fails to read with the same message, at the same path.
 const INVALID_CASES = read_case(joinpath(ROUND_TRIP_DIRECTORY, "invalid.json"))
 
-# The float32 buffers of a canonical case.
-function case_buffers(buffers::AbstractVector)::Vector{Vector{UInt8}}
-    return Vector{UInt8}[
-        collect(reinterpret(UInt8, htol.(Float32[Float32(value) for value in values]))) for values in buffers
-    ]
+# The element type of the buffers of each dtype (except for strings).
+const CASE_DTYPES = Dict(
+    "float32" => Float32,
+    "float64" => Float64,
+    "int8" => Int8,
+    "int16" => Int16,
+    "int32" => Int32,
+    "int64" => Int64,
+    "uint8" => UInt8,
+    "uint16" => UInt16,
+    "uint32" => UInt32,
+    "uint64" => UInt64,
+    "bool" => Bool,
+)
+
+# The buffers of a canonical case, from their values. The dtype of each is that of the references to it in the `value`.
+function case_buffers(buffers::AbstractVector, value)::Vector{Vector{UInt8}}
+    dtypes = Dict{Int, String}()
+    collect_dtypes!(dtypes, value)
+    return Vector{UInt8}[case_buffer(dtypes[index - 1], values) for (index, values) in enumerate(buffers)]
+end
+
+# Collect the dtype of each buffer which a JSON value refers to.
+function collect_dtypes!(dtypes::Dict{Int, String}, json)::Nothing
+    if json isa AbstractDict && haskey(json, "\$buffer")
+        dtypes[Int(json["\$buffer"])] = json["dtype"]
+    elseif json isa AbstractDict || json isa AbstractVector
+        for item in (json isa AbstractDict ? values(json) : json)
+            collect_dtypes!(dtypes, item)
+        end
+    end
+    return nothing
+end
+
+# The bytes of a buffer of some dtype, from its values.
+function case_buffer(dtype::AbstractString, values::AbstractVector)::Vector{UInt8}
+    if dtype == "string"
+        return UInt8[byte for text in values for byte in (codeunits(text)..., 0x00)]
+    end
+    type = CASE_DTYPES[dtype]
+    return collect(reinterpret(UInt8, htol.(type[type(value) for value in values])))
+end
+
+# The message of a case's value, with the version of the schema (or another one).
+function envelope(value; version = SCHEMA_VERSION)::Dict{String, Any}
+    return Dict{String, Any}("version" => version, "value" => value)
 end
 
 # A path of a canonical case (keys, and 0-based indices) as Julia writes it, starting with `value`.
@@ -52,14 +93,15 @@ function julia_path(path::AbstractVector)::String
     return text
 end
 
-# The name of the type, the value and the buffers of an invalid case: its base case's value with its patches, or its
-# own value, and its own buffers (as float32 values or as bytes), or its base case's.
+# The name of the type, the message and the buffers of an invalid case. The message holds its base case's value with
+# its patches, or its own value, with its own version (if any), unless the case gives the whole message. The buffers are
+# its own (as values or as bytes), or its base case's.
 function invalid_case(case::AbstractDict)::Tuple{String, Any, Vector{Vector{UInt8}}}
     if haskey(case, "base")
         base = read_case(joinpath(ROUND_TRIP_DIRECTORY, case["base"]))
         type_name = base["type"]
         value = base["value"]
-        buffers = case_buffers(base["buffers"])
+        buffers = case_buffers(base["buffers"], value)
     else
         type_name = case["type"]
         value = case["value"]
@@ -80,9 +122,10 @@ function invalid_case(case::AbstractDict)::Tuple{String, Any, Vector{Vector{UInt
     if haskey(case, "byte_buffers")
         buffers = Vector{UInt8}[UInt8[byte for byte in bytes] for bytes in case["byte_buffers"]]
     elseif haskey(case, "buffers")
-        buffers = case_buffers(case["buffers"])
+        buffers = case_buffers(case["buffers"], value)
     end
-    return (type_name, value, buffers)
+    message = get(case, "message", envelope(value; version = get(case, "version", SCHEMA_VERSION)))
+    return (type_name, message, buffers)
 end
 
 # Send a value through the wire (as JSON text) and back.
@@ -180,7 +223,8 @@ end
         @test convert(NamedPalette, ("Reds",)).name == "Reds"
         @test convert(CategoricalPalette, (["A"], ["red"])).colors == ["red"]
         @test convert(ContinuousPalette, ([0], ["red"])).values == [0]
-        data = convert(PointsGraphData, ([1.0], nothing, nothing, [nothing], [1], [[1.0]], nothing, nothing))
+        data =
+            convert(PointsGraphData, ([1.0], nothing, [3], nothing, nothing, [nothing], [1], [[1.0]], nothing, nothing))
         @test data.order == [1]
         configuration = convert(
             PointsGraphConfiguration,
@@ -221,9 +265,10 @@ end
             hclust = Clustering.hclust([0.0 1.0 4.0; 1.0 0.0 2.0; 4.0 2.0 0.0]; linkage = :average)
             data = PointsGraphData(; tree = hclust)
             json, _ = to_wire(data)
-            @test length(json["tree"]["lefts"]) == 2
-            @test json["tree"]["sizes"] == [2, 3]
-            @test json["tree"]["linkage"] == "average"
+            tree = json["value"]["tree"]
+            @test length(tree["lefts"]) == 2
+            @test tree["sizes"] == [2, 3]
+            @test tree["linkage"] == "average"
             back = round_trip(PointsGraphData, data).tree
             @test back.merges == hclust.merges
             @test back.heights == hclust.heights
@@ -234,6 +279,16 @@ end
         @testset "failures to write" begin
             @test_throws "value.x0: is not finite: NaN" to_wire(Box(; x0 = NaN))
             @test_throws "value.order[1]: is not a (1-based) index: 0" to_wire(PointsGraphData(; order = [0]))
+            @test_throws "value.order[1]: is not a (1-based) index: 0" to_wire(
+                Placement(;
+                    order = [0],
+                    tree = nothing,
+                    bounds = Box(),
+                    mode = slow,
+                    scales = [1.0],
+                    status = complete,
+                ),
+            )
             @test_throws "value.tree: expected merge 1 to join two earlier nodes which no other merge joins" to_wire(
                 PointsGraphData(; tree = Clustering.Hclust([-1 -1], [1.0], [1, 2], :ward)),
             )
@@ -245,11 +300,60 @@ end
             )
         end
 
+        @testset "failures to write buffers" begin
+            @test_throws "value.counts[2]: does not fit in an int32" to_wire(
+                PointsGraphData(; counts = Int128[1, 2 ^ 40]),
+            )
+            @test_throws "value.order[1]: does not fit in an int32" to_wire(PointsGraphData(; order = Int128[2 ^ 40]))
+            @test_throws "value.xs[1]: does not fit in a float32" to_wire(PointsGraphData(; xs = BigFloat[1e39]))
+            @test_throws "value.names[1]: contains a NUL" to_wire(PointsGraphData(; names = ["a\0b"]))
+            @test_throws "value.names[1]: is not UTF-8" to_wire(PointsGraphData(; names = [String([0xff])]))
+        end
+
+        @testset "buffer dtypes" begin
+            json, buffers = to_wire(
+                PointsGraphData(;
+                    xs = Real[1, 2.5],
+                    sizes = [true],
+                    counts = Int128[3],
+                    mask = BitVector([true, false]),
+                    order = UInt8[2, 1],
+                ),
+            )
+            dtypes = Dict(name => json["value"][name]["dtype"] for name in ("xs", "sizes", "counts", "mask", "order"))
+            @test dtypes == Dict(
+                "xs" => "float32",
+                "sizes" => "float32",
+                "counts" => "int32",
+                "mask" => "bool",
+                "order" => "uint8",
+            )
+            data = from_wire(PointsGraphData, json, buffers)
+            @test data.xs == Float32[1, 2.5]
+            @test data.mask == [true, false]
+            @test data.order isa Vector{UInt8}
+            @test data.order == [2, 1]
+            json["value"]["order"]["dtype"] = "uint8"
+            buffers[json["value"]["order"]["\$buffer"] + 1] = UInt8[255]
+            json["value"]["order"]["length"] = 1
+            @test_throws "value.order[1]: does not fit in a 1-based uint8 index" from_wire(
+                PointsGraphData,
+                json,
+                buffers,
+            )
+        end
+
         @testset "inline arrays" begin
             json, _ = to_wire(PointsGraphData())
             json = parsed(json)
-            json["xs"] = [1, 2.5]
-            @test from_wire(PointsGraphData, json).xs == [1.0, 2.5]
+            json["value"]["xs"] = [1, 2.5]
+            json["value"]["counts"] = [3]
+            json["value"]["order"] = [1, 0]
+            data = from_wire(PointsGraphData, json)
+            @test data.xs isa Vector{Float32}
+            @test data.xs == [1, 2.5]
+            @test data.counts isa Vector{Int32}
+            @test data.order == [2, 1]
         end
     end
 
@@ -258,13 +362,15 @@ end
             @testset "$(basename(path))" begin
                 case = read_case(path)
                 type = getfield(SomeGraphsSchema, Symbol(case["type"]))
-                buffers = case_buffers(case["buffers"])
-                json, written_buffers = to_wire(from_wire(type, case["value"], buffers))
-                @test parsed(json) == case["value"]
-                @test written_buffers == buffers
+                buffers = case_buffers(case["buffers"], case["value"])
+                written = get(case, "written", case)
+                expected_buffers = case_buffers(written["buffers"], written["value"])
+                json, written_buffers = to_wire(from_wire(type, envelope(case["value"]), buffers))
+                @test parsed(json) == envelope(written["value"])
+                @test written_buffers == expected_buffers
                 if get(case, "is_default", false)
                     json, written_buffers = to_wire(type())
-                    @test parsed(json) == case["value"]
+                    @test parsed(json) == envelope(case["value"])
                     @test written_buffers == buffers
                 end
             end
@@ -274,12 +380,12 @@ end
     @testset "invalid" begin
         for case in INVALID_CASES
             @testset "$(case["name"])" begin
-                type_name, value, buffers = invalid_case(case)
+                type_name, wire_message, buffers = invalid_case(case)
                 type = getfield(SomeGraphsSchema, Symbol(type_name))
                 message =
                     replace(case["error"]["message"], r"\{(\d+)\}" => text -> string(parse(Int, text[2:(end - 1)]) + 1))
                 exception = try
-                    from_wire(type, value, buffers)
+                    from_wire(type, wire_message, buffers)
                     nothing
                 catch caught
                     caught

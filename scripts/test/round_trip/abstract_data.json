@@ -2,14 +2,16 @@
     "type": "AbstractGraphData",
     "value": {
         "kind": "PointsGraphData",
-        "xs": { "$buffer": 0, "dtype": "float32", "length": 1 },
-        "sizes": { "$buffer": 1, "dtype": "float32", "length": 1 },
-        "names": null,
+        "xs": { "$buffer": 0, "dtype": "int8", "length": 1 },
+        "sizes": { "$buffer": 1, "dtype": "uint64", "length": 1 },
+        "counts": { "$buffer": 2, "dtype": "int64", "length": 1 },
+        "mask": { "$buffer": 3, "dtype": "bool", "length": 1 },
+        "names": { "$buffer": 4, "dtype": "string", "length": 1 },
         "labels": [null],
-        "order": [0],
+        "order": { "$buffer": 5, "dtype": "uint16", "length": 1 },
         "matrix": [],
         "selection": null,
         "tree": null
     },
-    "buffers": [[0.5], [2]]
+    "buffers": [[-128], [2], [-9007199254740991], [false], [""], [0]]
 }

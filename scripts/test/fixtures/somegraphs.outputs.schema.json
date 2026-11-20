@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "version": "1.0",
     "$defs": {
         "Status": { "description": "How the drawing went.", "type": "string", "enum": ["complete", "partial"] },
         "Placement": {
@@ -23,7 +24,7 @@
                     "description": "The scale of each point.",
                     "oneOf": [
                         { "type": "array", "items": { "type": "number" } },
-                        { "$ref": "somegraphs.schema.json#/$defs/Float32Buffer" }
+                        { "$ref": "somegraphs.schema.json#/$defs/VectorBuffer" }
                     ]
                 },
                 "status": { "description": "How the drawing went.", "$ref": "#/$defs/Status" }

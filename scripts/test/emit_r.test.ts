@@ -16,6 +16,8 @@ import {
     struct,
     TREE,
     union,
+    vector,
+    VECTOR_BUFFER,
 } from "./schema_builders.ts";
 
 // The R code of the inputs schema with these definitions.
@@ -27,16 +29,17 @@ describe("r_module emits", () => {
     const array = (items: Json) => ({ type: "array", items });
     const r = r_of({
         Index: INDEX,
+        VectorBuffer: VECTOR_BUFFER,
         Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] },
         Box: struct({ x0: field(NUMBER, 0) }, { description: "A box at an {Index}, 100% wide." }),
         Lists: struct({
             boxes: field(array(ref("Box")), [{ x0: 1 }]),
             modes: field(array(ref("Mode")), ["fast"]),
             labels: field(array({ oneOf: [STRING, { type: "null" }] }), ["x", null]),
-            flags: field(array({ type: "boolean" }), []),
-            counts: field(array({ type: "integer" }), [1]),
-            indices: field(array(ref("Index")), [0]),
-            no_indices: field(array(ref("Index")), []),
+            flags: field(vector({ type: "boolean" }), []),
+            counts: field(vector({ type: "integer" }), [1]),
+            indices: field(vector(ref("Index")), [0]),
+            no_indices: field(vector(ref("Index")), []),
             no_modes: field(array(ref("Mode")), []),
             at: field(ref("Index"), 2),
             maybe_boxes: field(array({ oneOf: [ref("Box"), { type: "null" }] }), [null]),
@@ -70,10 +73,19 @@ describe("r_module emits", () => {
         assert.match(r, /boxes = \.check_list\(\.to_struct\("Box"\)\)/);
         assert.match(r, /modes = \.check_enums\(c\("fast", "slow"\)\)\(FALSE\)/);
         assert.match(r, /labels = \.check_strings\(TRUE\)/);
-        assert.match(r, /flags = \.check_logicals\(FALSE\)/);
-        assert.match(r, /counts = \.check_integers\(FALSE\)/);
-        assert.match(r, /indices = \.check_indices\(FALSE\)/);
+        assert.match(r, /flags = \.check_typed_logicals/);
+        assert.match(r, /counts = \.check_typed_integers/);
+        assert.match(r, /indices = \.check_typed_indices/);
         assert.match(r, /maybe_boxes = \.check_list\(\.check_maybe\(\.to_struct\("Box"\)\)\)/);
+    });
+
+    it("the writers and readers of vectors which may be buffers", () => {
+        assert.match(r, /flags = list\(write = \.write_buffer, read = \.read_typed_logicals\)/);
+        assert.match(r, /indices = list\(write = \.write_index_buffer, read = \.read_typed_indices\)/);
+    });
+
+    it("the version of the schema", () => {
+        assert.match(r, /^schema_version <- "1\.0"$/m);
     });
 });
 
@@ -81,13 +93,20 @@ describe("r_module rejects", () => {
     const cases: { name: string; definitions: Json; message: RegExp }[] = [
         {
             name: "a definition named Graph which isn't a union",
-            definitions: { Graph: { description: "A graph.", type: "string", enum: ["points"] } },
+            definitions: {
+                Graph: { description: "A graph.", type: "string", enum: ["points"] },
+            },
             message: /the definition Graph has the name of the file's own/,
         },
         {
             name: "a definition taking a name of the file",
             definitions: { SchemaStruct: struct({}) },
             message: /the definition SchemaStruct has the name of the file's own/,
+        },
+        {
+            name: "a definition taking the name of the version",
+            definitions: { schema_version: struct({}) },
+            message: /the definition schema_version has the name of the file's own/,
         },
         {
             name: "a definition named by a keyword",

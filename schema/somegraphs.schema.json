@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "version": "1.0",
     "title": "SomeGraphs inputs",
     "description": "The values the wrappers fill to describe a graph.",
     "$defs": {
@@ -7,6 +8,37 @@
             "description": "An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R wrappers convert them to and from 1-based.",
             "type": "integer",
             "minimum": 0
+        },
+        "VectorBuffer": {
+            "description": "A reference to a binary buffer, sent beside the JSON, holding the elements of a vector. The values are little-endian. A `bool` is a byte of 0 or 1. A `string` is UTF-8, with a NUL after it. An array field may be sent inline (as a JSON array) or as a buffer. The buffer's `dtype` must fit the field: a number field takes any numeric dtype, an integer or index field takes an integer dtype, a boolean field takes `bool`, and a string field takes `string`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["$buffer", "dtype", "length"],
+            "properties": {
+                "$buffer": {
+                    "description": "The (0-based) position of the buffer in the list of buffers sent with the value.",
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "dtype": {
+                    "description": "The type of the elements.",
+                    "enum": [
+                        "float32",
+                        "float64",
+                        "int8",
+                        "int16",
+                        "int32",
+                        "int64",
+                        "uint8",
+                        "uint16",
+                        "uint32",
+                        "uint64",
+                        "bool",
+                        "string"
+                    ]
+                },
+                "length": { "description": "The number of elements.", "type": "integer", "minimum": 0 }
+            }
         },
         "Tree": {
             "description": "A hierarchical clustering of some entries, in the layout of SciPy's linkage. The leaf `i` is the node `i`, and the merge `k` is the node `n_leaves + k`. Each merge joins two earlier nodes, which no other merge joins. The Julia wrapper converts it to and from a `Clustering.Hclust`, the Python wrapper to and from a SciPy linkage matrix, and the R wrapper to and from an `hclust`.",
@@ -327,10 +359,12 @@
                 "kind": { "const": "ContinuousPalette" },
                 "values": {
                     "description": "The values, in non-decreasing order.",
-                    "type": "array",
-                    "items": { "type": "number" }
+                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/VectorBuffer" }]
                 },
-                "colors": { "description": "The color of each value.", "type": "array", "items": { "type": "string" } }
+                "colors": {
+                    "description": "The color of each value.",
+                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/VectorBuffer" }]
+                }
             }
         },
         "CategoricalPalette": {
@@ -342,10 +376,12 @@
                 "kind": { "const": "CategoricalPalette" },
                 "keys": {
                     "description": "The values, in the order of the legend.",
-                    "type": "array",
-                    "items": { "type": "string" }
+                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/VectorBuffer" }]
                 },
-                "colors": { "description": "The color of each value.", "type": "array", "items": { "type": "string" } }
+                "colors": {
+                    "description": "The color of each value.",
+                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/VectorBuffer" }]
+                }
             }
         },
         "LegendConfiguration": {

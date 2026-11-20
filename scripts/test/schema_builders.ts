@@ -15,6 +15,45 @@ export const STRING = { type: "string" };
 /** The `Index` definition. */
 export const INDEX = { description: "An index.", type: "integer", minimum: 0 };
 
+/** The `VectorBuffer` definition. */
+export const VECTOR_BUFFER = {
+    description: "A buffer.",
+    type: "object",
+    additionalProperties: false,
+    required: ["$buffer", "dtype", "length"],
+    properties: {
+        $buffer: { description: "The buffer.", type: "integer", minimum: 0 },
+        dtype: {
+            description: "The dtype.",
+            enum: [
+                "float32",
+                "float64",
+                "int8",
+                "int16",
+                "int32",
+                "int64",
+                "uint8",
+                "uint16",
+                "uint32",
+                "uint64",
+                "bool",
+                "string",
+            ],
+        },
+        length: { description: "The length.", type: "integer", minimum: 0 },
+    },
+};
+
+/**
+ * An array which may also be sent as a buffer (which needs {@link VECTOR_BUFFER}).
+ *
+ * @param items The type of the elements.
+ * @returns The type of the array.
+ */
+export function vector(items: Json): Json {
+    return { oneOf: [{ type: "array", items }, ref("VectorBuffer")] };
+}
+
 /** The `Tree` definition (which needs {@link INDEX}). */
 export const TREE = {
     description: "A tree.",
@@ -111,6 +150,6 @@ export function graph_kind(name: string): Json {
 export function inputs_file(definitions: Json): { name: string; schema: Json } {
     return {
         name: "somegraphs.schema.json",
-        schema: { $schema: "https://json-schema.org/draft/2020-12/schema", $defs: definitions },
+        schema: { $schema: "https://json-schema.org/draft/2020-12/schema", version: "1.0", $defs: definitions },
     };
 }

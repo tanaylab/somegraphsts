@@ -16,6 +16,8 @@ import {
     struct,
     TREE,
     union,
+    vector,
+    VECTOR_BUFFER,
 } from "./schema_builders.ts";
 
 // The Python module of the inputs schema with these definitions.
@@ -39,6 +41,10 @@ describe("python_module emits", () => {
 
     it("an index documented as an int", () => {
         assert.match(python, /A box at an ``int``\./);
+    });
+
+    it("the version of the schema", () => {
+        assert.match(python, /^SCHEMA_VERSION = "1\.0"$/m);
     });
 });
 
@@ -77,14 +83,15 @@ describe("python_module rejects", () => {
         {
             name: "two members of a union with two array fields, the first of strings",
             definitions: {
+                VectorBuffer: VECTOR_BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
-                    keys: field({ type: "array", items: STRING }, []),
-                    colors: field({ type: "array", items: STRING }, []),
+                    keys: field(vector(STRING), []),
+                    colors: field(vector(STRING), []),
                 }),
                 Second: member("Second", {
-                    names: field({ type: "array", items: STRING }, []),
-                    colors: field({ type: "array", items: STRING }, []),
+                    names: field(vector(STRING), []),
+                    colors: field(vector(STRING), []),
                 }),
                 Holder: struct({ palette: field(ref("Palette"), { kind: "First" }) }),
             },

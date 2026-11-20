@@ -2,6 +2,7 @@
 // accepts only the subset of JSON Schema 2020-12 the emitters support. It fails on anything else, with the file and the
 // JSON path of the offending entry. That subset is:
 //
+// - The root of each file has a `"version"` (`major.minor`, not standard JSON Schema), the same in both files.
 // - The names of definitions and of properties are identifiers (a letter, then letters, digits and underscores). A name
 //   is defined in only one of the files.
 // - Every definition and every property has a description. A description may cross-reference `{Name}`: a definition,
@@ -15,10 +16,12 @@
 // - A union is a named `oneOf` of references to structs and other unions of the same file. A type is a member of at
 //   most one union.
 // - An enum is a named `enum` of strings.
-// - Only the inputs define the special definitions. A buffer is a named reference to a binary buffer of some `dtype`.
-//   The `Index` is a non-negative integer. The `Tree` is a hierarchical clustering in the layout of SciPy's linkage.
+// - Only the inputs define the special definitions. The `VectorBuffer` is a reference to a binary buffer, of any of the
+//   supported `dtype`s. The `Index` is a non-negative integer. The `Tree` is a hierarchical clustering in the layout of
+//   SciPy's linkage.
 // - A property's `oneOf` is either nullable (one of its alternatives is `{"type": "null"}`), or an array that may also
-//   be sent as a buffer (an inline array and a buffer reference), or both.
+//   be sent as a buffer (an inline array and a `VectorBuffer` reference), or both. In the inputs, every property which
+//   is an array of scalars or indices may also be sent as a buffer.
 // - Only types are given: there are no value constraints such as `minimum` (except in the special definitions).
 // - A struct of the inputs named `XGraph` is a graph kind, with exactly the fields `data: XGraphData` and
 //   `configuration: XGraphConfiguration`.
@@ -29,6 +32,7 @@ import {
     type Doc,
     DOC_LITERALS,
     type DocPart,
+    DTYPES,
     type EnumDefinition,
     type Field,
     type FieldType,
@@ -42,6 +46,7 @@ import {
     TREE_FIELD_NAMES,
     TREE_NAME,
     type TreeDefinition,
+    VECTOR_BUFFER_NAME,
 } from "./model.ts";
 import { unreachable } from "./unreachable.ts";
 
@@ -65,10 +70,10 @@ export interface SchemaFile {
 const SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema";
 const LOCAL_PREFIX = "#/$defs/";
 const SCALAR_NAMES: readonly ScalarName[] = ["boolean", "integer", "number", "string"];
-// The element type of the arrays which may be sent as a buffer of each supported `dtype`.
-const BUFFER_ELEMENTS: ReadonlyMap<string, ScalarName> = new Map([["float32", "number"]]);
 const BUFFER_FIELD_NAMES = ["$buffer", "dtype", "length"] as const;
 const COUNTER = { type: "integer", minimum: 0 };
+// The properties of the VectorBuffer definition, without their descriptions.
+const VECTOR_BUFFER_PROPERTIES = { $buffer: COUNTER, dtype: { enum: [...DTYPES] }, length: COUNTER };
 // The properties of the Tree definition, without their descriptions.
 const TREE_PROPERTIES = {
     lefts: { type: "array", items: COUNTER },
@@ -79,6 +84,7 @@ const TREE_PROPERTIES = {
     linkage: { type: "string" },
 };
 const IDENTIFIER = /^[A-Za-z][A-Za-z0-9_]*$/;
+const VERSION = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 const REFERENCE = /\{([A-Za-z_][\w.!]*)\}/g;
 
@@ -100,21 +106,12 @@ interface RawDefinition {
 
 // A definition, classified by its shape. The special definitions' shapes are fully checked when classified. The other
 // shapes are checked when the definition is loaded.
-type Classified =
-    | {
-          readonly name: string;
-          readonly raw: JsonObject;
-          readonly source: Source;
-          readonly kind: "struct" | "union" | "enum" | "index" | "tree";
-      }
-    | {
-          readonly name: string;
-          readonly raw: JsonObject;
-          readonly source: Source;
-          readonly kind: "buffer";
-          readonly dtype: string;
-          readonly element: ScalarName;
-      };
+interface Classified {
+    readonly name: string;
+    readonly raw: JsonObject;
+    readonly source: Source;
+    readonly kind: DefinitionKind;
+}
 
 // What the loading of a definition needs to know about its file and about all the other definitions.
 interface Context {
@@ -123,7 +120,6 @@ interface Context {
     readonly names: ReadonlySet<string>;
     readonly kinds: ReadonlyMap<string, DefinitionKind>;
     readonly roles: ReadonlyMap<string, Role>;
-    readonly buffer_elements: ReadonlyMap<string, ScalarName>;
     readonly parents: ReadonlyMap<string, string>;
 }
 
@@ -136,6 +132,10 @@ interface Context {
  * @throws {SchemaError} If a schema file breaks any of the conventions.
  */
 export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = null): Model {
+    const version = file_version(inputs);
+    if (outputs !== null && file_version(outputs) !== version) {
+        throw new SchemaError(`${outputs.name}#/version`, `expected the version of the inputs, "${version}"`);
+    }
     const raw_definitions = [
         ...file_definitions(inputs, "input"),
         ...(outputs === null ? [] : file_definitions(outputs, "output")),
@@ -153,11 +153,7 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
     const classified = raw_definitions.map(classify);
     const kinds = new Map(classified.map(({ name, kind }) => [name, kind]));
     const roles = new Map(classified.map(({ name, source }) => [name, source.role]));
-    const buffer_elements = new Map<string, ScalarName>();
     for (const item of classified) {
-        if (item.kind === "buffer") {
-            buffer_elements.set(item.name, item.element);
-        }
         if (item.kind === "tree" && kinds.get(INDEX_NAME) !== "index") {
             throw new SchemaError(definition_path(item.source, item.name), `the ${TREE_NAME} needs the ${INDEX_NAME}`);
         }
@@ -170,7 +166,6 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
         names,
         kinds,
         roles,
-        buffer_elements,
         parents,
     });
     const members = new Map<string, readonly string[]>();
@@ -211,7 +206,6 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
                     role: "input",
                     name,
                     doc,
-                    dtype: item.dtype,
                     field_docs: {
                         $buffer: property_doc(raw, "$buffer", path, names),
                         dtype: property_doc(raw, "dtype", path, names),
@@ -236,7 +230,7 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
                 };
                 break;
             default:
-                unreachable(item);
+                unreachable(item.kind);
         }
     }
 
@@ -252,7 +246,7 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
         }
     }
 
-    return { definitions, index_doc, tree, graphs: graph_kinds(definitions, inputs.name) };
+    return { version, definitions, index_doc, tree, graphs: graph_kinds(definitions, inputs.name) };
 }
 
 // The JSON path of a definition.
@@ -296,17 +290,26 @@ function without_description(value: unknown): unknown {
     return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description"));
 }
 
-// The definitions of a schema file, after checking its root.
-function file_definitions(file: SchemaFile, role: Role): RawDefinition[] {
+// The version of a schema file, after checking its root.
+function file_version(file: SchemaFile): string {
     const root = check_keys(
         file.schema,
         `${file.name}#`,
-        ["$schema", "$defs"],
+        ["$schema", "version", "$defs"],
         ["$id", "title", "description", "$comment"],
     );
     if (root.$schema !== SCHEMA_DIALECT) {
         throw new SchemaError(`${file.name}#/$schema`, `expected "${SCHEMA_DIALECT}"`);
     }
+    if (typeof root.version !== "string" || !VERSION.test(root.version)) {
+        throw new SchemaError(`${file.name}#/version`, 'expected a "major.minor" version');
+    }
+    return root.version;
+}
+
+// The definitions of a schema file, whose root is already checked.
+function file_definitions(file: SchemaFile, role: Role): RawDefinition[] {
+    const root = file.schema as JsonObject;
     if (!is_object(root.$defs)) {
         throw new SchemaError(`${file.name}#/$defs`, "expected an object");
     }
@@ -323,9 +326,11 @@ function classify({ name, raw, source }: RawDefinition): Classified {
     if (!is_object(raw)) {
         throw new SchemaError(path, "expected an object");
     }
-    const is_buffer = raw.type === "object" && is_object(raw.properties) && "$buffer" in raw.properties;
-    if ((name === INDEX_NAME || name === TREE_NAME || is_buffer) && source.role !== "input") {
-        throw new SchemaError(path, `only the inputs define the ${INDEX_NAME}, the ${TREE_NAME} and the buffers`);
+    if ((name === INDEX_NAME || name === TREE_NAME || name === VECTOR_BUFFER_NAME) && source.role !== "input") {
+        throw new SchemaError(
+            path,
+            `only the inputs define the ${INDEX_NAME}, the ${TREE_NAME} and the ${VECTOR_BUFFER_NAME}`,
+        );
     }
     if (name === INDEX_NAME) {
         if (!isDeepStrictEqual(without_description(raw), COUNTER)) {
@@ -337,19 +342,20 @@ function classify({ name, raw, source }: RawDefinition): Classified {
         check_tree_shape(raw, path);
         return { name, raw, source, kind: "tree" };
     }
+    if (name === VECTOR_BUFFER_NAME) {
+        check_buffer_shape(raw, path);
+        return { name, raw, source, kind: "buffer" };
+    }
     if ("oneOf" in raw) {
         return { name, raw, source, kind: "union" };
     }
     if ("enum" in raw) {
         return { name, raw, source, kind: "enum" };
     }
-    if (is_buffer) {
-        return { name, raw, source, kind: "buffer", ...buffer_shape(raw, path) };
-    }
     if (raw.type === "object") {
         return { name, raw, source, kind: "struct" };
     }
-    throw new SchemaError(path, "expected a struct, a union, an enum, a buffer, the Index, or the Tree");
+    throw new SchemaError(path, "expected a struct, a union, an enum, the VectorBuffer, the Index, or the Tree");
 }
 
 // The properties of a special definition, without their descriptions.
@@ -361,24 +367,20 @@ function special_properties(raw: JsonObject): unknown {
     return Object.fromEntries(Object.entries(properties).map(([key, spec]) => [key, without_description(spec)]));
 }
 
-// The dtype of a buffer definition, and the element type of the arrays its buffers may hold. Checks the whole shape of
-// the definition.
-function buffer_shape(raw: JsonObject, path: string): { dtype: string; element: ScalarName } {
+// Check the whole shape of the VectorBuffer definition.
+function check_buffer_shape(raw: JsonObject, path: string): void {
     check_keys(raw, path, ["description", "type", "additionalProperties", "required", "properties"], []);
-    const properties = special_properties(raw);
-    const dtype_spec = is_object(properties) ? properties.dtype : undefined;
-    const dtype = is_object(dtype_spec) && typeof dtype_spec.const === "string" ? dtype_spec.const : undefined;
-    const element = dtype === undefined ? undefined : BUFFER_ELEMENTS.get(dtype);
     if (
+        raw.type !== "object" ||
         raw.additionalProperties !== false ||
         !isDeepStrictEqual(raw.required, [...BUFFER_FIELD_NAMES]) ||
-        dtype === undefined ||
-        element === undefined ||
-        !isDeepStrictEqual(properties, { $buffer: COUNTER, dtype: { const: dtype }, length: COUNTER })
+        !isDeepStrictEqual(special_properties(raw), VECTOR_BUFFER_PROPERTIES)
     ) {
-        throw new SchemaError(path, "expected a buffer reference {$buffer, dtype, length} of a supported dtype");
+        throw new SchemaError(
+            path,
+            `expected a buffer reference {$buffer, dtype, length} of the dtypes ${DTYPES.join(", ")}`,
+        );
     }
-    return { dtype, element };
 }
 
 // Check the whole shape of the Tree definition.
@@ -572,15 +574,20 @@ function load_field(name: string, spec: unknown, path: string, is_required: bool
     if (!has_default && !is_required) {
         throw new SchemaError(path, 'expected a "default", or the property in "required"');
     }
-    if (has_default) {
-        return {
-            name,
-            type: parse_type(spec, path, context, ["description", "default"]),
-            default: json_value(spec.default, `${path}/default`),
-            doc,
-        };
+    const type = parse_type(spec, path, context, has_default ? ["description", "default"] : ["description"]);
+    const value_type = type.kind === "nullable" ? type.inner : type;
+    if (
+        context.source.role === "input" &&
+        value_type.kind === "array" &&
+        value_type.buffer === null &&
+        is_bufferable_element(value_type.element)
+    ) {
+        throw new SchemaError(path, `expected an array which may also be sent as a ${VECTOR_BUFFER_NAME}`);
     }
-    return { name, type: parse_type(spec, path, context, ["description"]), doc };
+    if (has_default) {
+        return { name, type, default: json_value(spec.default, `${path}/default`), doc };
+    }
+    return { name, type, doc };
 }
 
 // The value itself, after checking it is plain JSON: null, a boolean, a finite number, a string, or an array or a plain
@@ -696,31 +703,32 @@ function one_of_type(alternatives: unknown, path: string, context: Context): Fie
     return n_nulls === 1 ? { kind: "nullable", inner: type } : type;
 }
 
-// The name and element type of the buffer definition a `oneOf` alternative references, or null if the alternative
-// isn't exactly a reference to a buffer definition.
-function referenced_buffer(alternative: unknown, context: Context): { name: string; element: ScalarName } | null {
+// The name of the buffer definition a `oneOf` alternative references, or null if the alternative isn't exactly a
+// reference to a buffer definition.
+function referenced_buffer(alternative: unknown, context: Context): string | null {
     if (!is_object(alternative) || !isDeepStrictEqual(Object.keys(alternative), ["$ref"])) {
         return null;
     }
     const name = resolved_reference(alternative.$ref, context);
-    const element = name === null ? undefined : context.buffer_elements.get(name);
-    return name === null || element === undefined ? null : { name, element };
+    return name !== null && context.kinds.get(name) === "buffer" ? name : null;
+}
+
+// Whether an array of some element type may be sent as a buffer: its elements are scalars or indices.
+function is_bufferable_element(element: FieldType): boolean {
+    return element.kind === "scalar" || element.kind === "index";
 }
 
 // The type of an array which may also be sent as a buffer: an inline array, then a buffer reference.
 function bufferable_array_type(
     array: { alternative: unknown; path: string },
-    buffer: { name: string; element: ScalarName },
+    buffer: string,
     context: Context,
 ): FieldType {
     const array_type = parse_type(array.alternative, array.path, context, []);
-    if (
-        array_type.kind !== "array" ||
-        !isDeepStrictEqual(array_type.element, { kind: "scalar", scalar: buffer.element })
-    ) {
-        throw new SchemaError(array.path, `expected an array of ${buffer.element}s, to match ${buffer.name}`);
+    if (array_type.kind !== "array" || !is_bufferable_element(array_type.element)) {
+        throw new SchemaError(array.path, `expected an array of scalars or indices, to match ${buffer}`);
     }
-    return { kind: "array", element: array_type.element, buffer: buffer.name };
+    return { kind: "array", element: array_type.element, buffer };
 }
 
 // Parse a description into its parts, checking its `{Name}` references (outside code spans).

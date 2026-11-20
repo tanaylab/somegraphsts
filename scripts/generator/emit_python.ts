@@ -2,8 +2,9 @@
 // `enum.Enum` per enum, a `Tree` class (holding a SciPy linkage matrix), and `Graph` with a subclass per graph kind.
 //
 // A field whose value is what was assigned is an annotated attribute, which the shared `SchemaStruct.__setattr__`
-// checks. A field which also accepts a shorthand (a struct, a union, or a numeric array which may be sent as a buffer)
-// is a property, whose setter converts the shorthand. This keeps `mypy --strict` happy with assigning a shorthand.
+// checks. A field which also accepts a shorthand (a struct, a union, or an array which may be sent as a buffer, which
+// is a numpy array) is a property, whose setter converts the shorthand. This keeps `mypy --strict` happy with assigning
+// a shorthand.
 //
 // Each struct also has a table of how to write each field to the wire and read it back, which `to_wire` and `from_wire`
 // use. The leaves of each union are registered by their `kind` after all the classes.
@@ -110,6 +111,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "math",
     "to_wire",
     "from_wire",
+    "SCHEMA_VERSION",
 ]);
 const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     boolean: "bool",
@@ -134,6 +136,20 @@ const SCALAR_READERS: Readonly<Record<ScalarName, string>> = {
     integer: "_read_int",
     number: "_read_float",
     string: "_read_str",
+};
+// The elements of an array of each scalar type which may be sent as a buffer (an array of indices is `_INDICES`).
+const SCALAR_ELEMENTS: Readonly<Record<ScalarName, string>> = {
+    boolean: "_BOOLEANS",
+    integer: "_INTEGERS",
+    number: "_NUMBERS",
+    string: "_STRINGS",
+};
+// The numpy array type of an array of each scalar type which may be sent as a buffer (of indices, as of integers).
+const SCALAR_ARRAY_TYPES: Readonly<Record<ScalarName, string>> = {
+    boolean: "npt.NDArray[np.bool_]",
+    integer: "npt.NDArray[np.integer[Any]]",
+    number: "npt.NDArray[np.number[Any]]",
+    string: "npt.NDArray[Any]",
 };
 // The predicates of the scalar shorthands of a union.
 const SCALAR_PREDICATES: Readonly<Record<ScalarName, string>> = {
@@ -162,6 +178,10 @@ export function python_module(model: Model): string {
         `__all__ = [\n${exported_names(model)
             .map((name) => `${INDENT}"${name}",`)
             .join("\n")}\n]`,
+        [
+            `SCHEMA_VERSION = ${JSON.stringify(model.version)}`,
+            '"""The version of the schema, which every message on the wire carries."""',
+        ].join("\n"),
         HELPERS,
     ];
     if (model.tree !== null) {
@@ -263,7 +283,7 @@ function check_names(model: Model): void {
 
 // The exported names, sorted.
 function exported_names(model: Model): string[] {
-    const names = ["SchemaEnum", "SchemaStruct", "from_wire", "to_wire"];
+    const names = ["SCHEMA_VERSION", "SchemaEnum", "SchemaStruct", "from_wire", "to_wire"];
     if (model.tree !== null) {
         names.push(TREE_NAME);
     }
@@ -497,12 +517,31 @@ function stored_type(type: FieldType): string {
         case "enum":
             return type.name;
         case "array":
-            return type.buffer === null ? `Sequence[${stored_type(type.element)}]` : "npt.NDArray[np.float64]";
+            return type.buffer === null
+                ? `Sequence[${stored_type(type.element)}]`
+                : SCALAR_ARRAY_TYPES[element_scalar(type.element)];
         case "nullable":
             return `${stored_type(type.inner)} | None`;
         default:
             return unreachable(type);
     }
+}
+
+// The scalar type of the elements of an array which may be sent as a buffer (an index is an integer).
+function element_scalar(element: FieldType): ScalarName {
+    switch (element.kind) {
+        case "scalar":
+            return element.scalar;
+        case "index":
+            return "integer";
+        default:
+            throw new Error(`internal error: a buffer of ${element.kind} elements`); // ONLY SEEMS TESTED
+    }
+}
+
+// The Python constant of the elements of an array which may be sent as a buffer.
+function elements_constant(element: FieldType): string {
+    return element.kind === "index" ? "_INDICES" : SCALAR_ELEMENTS[element_scalar(element)];
 }
 
 // The Python type a field accepts: what it holds, and its shorthands.
@@ -570,7 +609,9 @@ function write_expression(type: FieldType): string {
         case "union":
             return `_write_struct(${type.name})`;
         case "array":
-            return type.buffer === null ? `_write_sequence(${write_expression(type.element)})` : "_write_buffer";
+            return type.buffer === null
+                ? `_write_sequence(${write_expression(type.element)})`
+                : `_write_array(${elements_constant(type.element)})`;
         case "nullable":
             return `_write_maybe(${write_expression(type.inner)})`;
         default:
@@ -594,7 +635,9 @@ function read_expression(type: FieldType): string {
         case "union":
             return `_read_union(${type.name})`;
         case "array":
-            return type.buffer === null ? `_read_sequence(${read_expression(type.element)})` : "_read_bufferable";
+            return type.buffer === null
+                ? `_read_sequence(${read_expression(type.element)})`
+                : `_read_array(${elements_constant(type.element)})`;
         case "nullable":
             return `_read_maybe(${read_expression(type.inner)})`;
         default:
@@ -624,7 +667,7 @@ function convert_expression(type: FieldType, value: string, path: string, model:
             );
         }
         case "array":
-            return `_to_floats(${value}, ${path})`;
+            return `_to_array(${value}, ${path}, ${elements_constant(type.element)})`;
         case "nullable":
             return `None if ${value} is None else ${convert_expression(type.inner, value, path, model)}`;
         case "scalar":

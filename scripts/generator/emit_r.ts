@@ -61,18 +61,20 @@ const KEYWORDS: ReadonlySet<string> = new Set([
     "NA_character_",
 ]);
 // The names the file itself defines, which no definition may take.
-const MODULE_NAMES: ReadonlySet<string> = new Set([GRAPH, "SchemaStruct", "to_wire", "from_wire"]);
+const MODULE_NAMES: ReadonlySet<string> = new Set([GRAPH, "SchemaStruct", "schema_version", "to_wire", "from_wire"]);
 const SCALAR_CHECKS: Readonly<Record<ScalarName, string>> = {
     boolean: ".check_bool",
     integer: ".check_int",
     number: ".check_float",
     string: ".check_str",
 };
-const VECTOR_CHECKS: Readonly<Record<ScalarName, string>> = {
-    boolean: ".check_logicals",
-    integer: ".check_integers",
-    number: ".check_doubles",
-    string: ".check_strings",
+// The names of the vectors of each scalar type (and of indices), as the helpers name their checks and readers.
+const VECTOR_NAMES: Readonly<Record<ScalarName | "index", string>> = {
+    boolean: "logicals",
+    integer: "integers",
+    number: "doubles",
+    string: "strings",
+    index: "indices",
 };
 const SCALAR_PREDICATES: Readonly<Record<ScalarName, string>> = {
     boolean: ".is_logical_scalar",
@@ -103,7 +105,12 @@ const EMPTY_VECTORS: Readonly<Record<ScalarName, string>> = {
 // An R expression: either its text, or a call of a function (or `list`, `c`, ...) on arguments, which may be the value
 // of a named argument. A call is laid out on one line if it fits, and otherwise with an argument per line.
 type RExpression =
-    string | { readonly name?: string; readonly call: string; readonly arguments: readonly RExpression[] };
+    | string
+    | {
+          readonly name?: string;
+          readonly call: string;
+          readonly arguments: readonly RExpression[];
+      };
 
 /**
  * The R code of the schema.
@@ -116,7 +123,17 @@ export function r_module(model: Model): string {
     check_names(model);
     const has_graph_union = model.definitions.get(GRAPH)?.kind === "union";
     const graph_names = new Set(model.graphs.map((graph) => graph.name));
-    const blocks: string[] = [HEADER, HELPERS, WIRE_HELPERS];
+    const blocks: string[] = [
+        HEADER,
+        HELPERS,
+        WIRE_HELPERS,
+        [
+            "#' The version of the schema, which every message on the wire carries (see \\code{to_wire}).",
+            "#'",
+            "#' @export",
+            `schema_version <- ${JSON.stringify(model.version)}`,
+        ].join("\n"),
+    ];
     if (model.graphs.length > 0 && !has_graph_union) {
         blocks.push(topic(GRAPH, ["A graph: its data and its configuration. It has no constructor."]));
     }
@@ -250,7 +267,13 @@ function struct_code(definition: StructDefinition, is_graph: boolean, model: Mod
               ];
     const classes = struct_classes(definition, is_graph, model).map((class_name) => `"${class_name}"`);
     const values = fields.map((field) => `${field.name} = ${field.name}`);
-    const body = layout({ call: ".new_struct", arguments: [r_call("c", classes), r_call("list", values)] }, INDENT);
+    const body = layout(
+        {
+            call: ".new_struct",
+            arguments: [r_call("c", classes), r_call("list", values)],
+        },
+        INDENT,
+    );
     const checks = fields.map((field) => named(field.name, check_expression(field.type, model)));
     const table = layout({ call: "list", arguments: checks }, "", `.struct_fields$${name} <- `);
     const wire_fields = fields.map((field) =>
@@ -261,7 +284,10 @@ function struct_code(definition: StructDefinition, is_graph: boolean, model: Mod
     );
     const kind = definition.parent === null ? "NULL" : `"${name}"`;
     const wire_table = layout(
-        { call: "list", arguments: [`kind = ${kind}`, { name: "fields", call: "list", arguments: wire_fields }] },
+        {
+            call: "list",
+            arguments: [`kind = ${kind}`, { name: "fields", call: "list", arguments: wire_fields }],
+        },
         "",
         `.struct_wire$${name} <- `,
     );
@@ -342,17 +368,22 @@ function check_expression(type: FieldType, model: Model): RExpression {
         case "union":
             return union_check(union_named(model, type.name), model);
         case "array": {
+            if (type.buffer !== null) {
+                return `.check_typed_${vector_name(type.element)}`;
+            }
             const is_nullable = type.element.kind === "nullable";
             const element = type.element.kind === "nullable" ? type.element.inner : type.element;
             if (!is_vector_element(element)) {
-                return { call: ".check_list", arguments: [check_expression(type.element, model)] };
+                return {
+                    call: ".check_list",
+                    arguments: [check_expression(type.element, model)],
+                };
             }
             const nullable_text = is_nullable ? "TRUE" : "FALSE";
             switch (element.kind) {
                 case "scalar":
-                    return `${VECTOR_CHECKS[element.scalar]}(${nullable_text})`;
                 case "index":
-                    return `.check_indices(${nullable_text})`;
+                    return `.check_${vector_name(element)}(${nullable_text})`;
                 case "enum":
                     return `.check_enums(${enum_values(element.name, model)})(${nullable_text})`;
                 default:
@@ -360,9 +391,24 @@ function check_expression(type: FieldType, model: Model): RExpression {
             }
         }
         case "nullable":
-            return { call: ".check_maybe", arguments: [check_expression(type.inner, model)] };
+            return {
+                call: ".check_maybe",
+                arguments: [check_expression(type.inner, model)],
+            };
         default:
             return unreachable(type);
+    }
+}
+
+// The name of the vectors of an element type (a scalar or an index), as the helpers name their checks and readers.
+function vector_name(element: FieldType): string {
+    switch (element.kind) {
+        case "scalar":
+            return VECTOR_NAMES[element.scalar];
+        case "index":
+            return VECTOR_NAMES.index;
+        default:
+            throw new Error(`internal error: a ${element.kind} isn't a scalar or an index`); // ONLY SEEMS TESTED
     }
 }
 
@@ -382,7 +428,7 @@ function write_expression(type: FieldType): string {
             return ".write_struct";
         case "array": {
             if (type.buffer !== null) {
-                return ".write_buffer";
+                return type.element.kind === "index" ? ".write_index_buffer" : ".write_buffer";
             }
             const element = type.element.kind === "nullable" ? type.element.inner : type.element;
             if (!is_vector_element(element)) {
@@ -417,21 +463,33 @@ function read_expression(type: FieldType, model: Model): RExpression {
             return `.read_union("${type.name}")`;
         case "array": {
             if (type.buffer !== null) {
-                return ".read_bufferable";
+                return `.read_typed_${vector_name(type.element)}`;
             }
             const element = type.element.kind === "nullable" ? type.element.inner : type.element;
             if (!is_vector_element(element)) {
-                return { call: ".read_list", arguments: [read_expression(type.element, model)] };
+                return {
+                    call: ".read_list",
+                    arguments: [read_expression(type.element, model)],
+                };
             }
             const read_element = read_expression(element, model);
             const read_nullable_element =
                 type.element.kind === "nullable"
-                    ? { call: ".read_or_na", arguments: [read_element, vector_value(element, "na")] }
+                    ? {
+                          call: ".read_or_na",
+                          arguments: [read_element, vector_value(element, "na")],
+                      }
                     : read_element;
-            return { call: ".read_vector", arguments: [read_nullable_element, vector_value(element, "prototype")] };
+            return {
+                call: ".read_vector",
+                arguments: [read_nullable_element, vector_value(element, "prototype")],
+            };
         }
         case "nullable":
-            return { call: ".read_maybe", arguments: [read_expression(type.inner, model)] };
+            return {
+                call: ".read_maybe",
+                arguments: [read_expression(type.inner, model)],
+            };
         default:
             return unreachable(type);
     }

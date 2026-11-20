@@ -1,4 +1,5 @@
 // The intermediate model of the schema. The loader (load_schema.ts) builds it. Every language emitter works from it.
+import { unreachable } from "./unreachable.ts";
 
 /** A JSON value, as written in the schema. Defaults are kept in this form. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -88,14 +89,77 @@ export interface EnumDefinition {
     readonly values: readonly string[];
 }
 
-/** A reference to a binary buffer holding the elements of a numeric array. Buffers are always inputs. */
+/** The element types of a binary buffer. A `bool` is a byte of 0 or 1. A `string` is UTF-8, with a NUL after it. */
+export const DTYPES = [
+    "float32",
+    "float64",
+    "int8",
+    "int16",
+    "int32",
+    "int64",
+    "uint8",
+    "uint16",
+    "uint32",
+    "uint64",
+    "bool",
+    "string",
+] as const;
+
+/** One of the {@link DTYPES}. */
+export type Dtype = (typeof DTYPES)[number];
+
+/** The integer {@link DTYPES}. */
+export const INTEGER_DTYPES: readonly Dtype[] = [
+    "int8",
+    "int16",
+    "int32",
+    "int64",
+    "uint8",
+    "uint16",
+    "uint32",
+    "uint64",
+];
+
+/**
+ * The dtypes a buffer may have for the elements of an array: any numeric dtype for numbers, an integer dtype for
+ * integers and indices, `bool` for booleans, and `string` for strings.
+ *
+ * @param element The element type of an array which may be sent as a buffer.
+ * @returns The allowed dtypes.
+ */
+export function element_dtypes(element: FieldType): readonly Dtype[] {
+    if (element.kind === "index") {
+        return INTEGER_DTYPES;
+    }
+    if (element.kind !== "scalar") {
+        throw new Error(`internal error: a buffer of ${element.kind} elements`); // UNTESTED
+    }
+    switch (element.scalar) {
+        case "number":
+            return ["float32", "float64", ...INTEGER_DTYPES];
+        case "integer":
+            return INTEGER_DTYPES;
+        case "boolean":
+            return ["bool"];
+        case "string":
+            return ["string"];
+        default:
+            return unreachable(element.scalar);
+    }
+}
+
+/** The name of the definition of a reference to a binary buffer holding the elements of a vector. */
+export const VECTOR_BUFFER_NAME = "VectorBuffer";
+
+/**
+ * The {@link VECTOR_BUFFER_NAME} definition: a reference to a binary buffer holding the elements of a vector, of any of
+ * the {@link DTYPES}. Buffers are always inputs.
+ */
 export interface BufferDefinition {
     readonly kind: "buffer";
     readonly role: "input";
     readonly name: string;
     readonly doc: Doc;
-    /** The element type of the buffer, e.g. `float32`. */
-    readonly dtype: string;
     /** The documentation of the `$buffer`, `dtype` and `length` properties of a reference. */
     readonly field_docs: Readonly<Record<"$buffer" | "dtype" | "length", Doc>>;
 }
@@ -135,6 +199,11 @@ export interface GraphKind {
 
 /** Both schema files. */
 export interface Model {
+    /**
+     * The `major.minor` version of the schema. Every message on the wire is `{"version": ..., "value": ...}`. Readers
+     * fail on any other version.
+     */
+    readonly version: string;
     /**
      * Every definition, in schema order: those of the inputs, then those of the outputs. The `Index` and the `Tree`
      * definitions aren't included (see {@link FieldType}).

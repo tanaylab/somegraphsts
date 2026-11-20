@@ -45,12 +45,16 @@ def test_defaults() -> None:
     assert configuration.is_shown is True
     assert configuration.title == 'Points of "$x"'
     data = schema.PointsGraphData()
-    assert data.order == [0, 1]
+    assert data.order.dtype == np.int32
+    assert data.order.tolist() == [0, 1]
     assert data.matrix == [[1.0, 2.5]]
     assert data.labels == []
-    assert data.xs.dtype == np.float64
+    assert data.xs.dtype == np.float32
     assert len(data.xs) == 0
+    assert data.counts.dtype == np.int32
     assert data.sizes is None
+    assert data.mask is None
+    assert data.names is None
     assert data.selection is None
     assert data.tree is None
 
@@ -118,16 +122,36 @@ def test_shorthands() -> None:
     assert data.selection is None
 
 
-def test_float_arrays() -> None:
+def test_arrays() -> None:
     data = schema.PointsGraphData(xs=[1, 2.5])
-    assert data.xs.dtype == np.float64
+    assert data.xs.dtype == np.float32
     assert data.xs.tolist() == [1.0, 2.5]
-    data.xs = np.array([3, 4], dtype=np.int32)
-    assert data.xs.dtype == np.float64
-    assert data.xs.tolist() == [3.0, 4.0]
+    ints = np.array([3, 4], dtype=np.int16)
+    data.xs = ints
+    assert data.xs is ints
+    data.xs = np.array([0.5], dtype=np.float16)
+    assert data.xs.dtype == np.float32
+    data.xs = np.array([0.5], dtype=object)
+    assert data.xs.dtype == np.float32
     data.sizes = (5,)
     assert data.sizes is not None
     assert data.sizes.tolist() == [5.0]
+    data.counts = [7, -1]
+    assert data.counts.dtype == np.int32
+    data.counts = np.array([7], dtype=np.uint64)
+    assert data.counts.dtype == np.uint64
+    data.order = np.array([1, 0], dtype=np.int64)
+    assert data.order.dtype == np.int64
+    data.mask = [True, False]
+    assert data.mask is not None
+    assert data.mask.dtype == np.bool_
+    data.names = ["a", "b"]
+    assert data.names is not None
+    assert data.names.dtype == np.dtype("T")
+    data.names = np.array(["c"])
+    assert data.names is not None
+    assert data.names.dtype == np.dtype("T")
+    assert data.names.tolist() == ["c"]
 
 
 def test_conversions() -> None:
@@ -136,7 +160,7 @@ def test_conversions() -> None:
     assert schema.Circle(radius=2).radius == 2.0
     assert isinstance(schema.Circle(radius=2).radius, float)
     data = schema.PointsGraphData(order=(1, 0), labels=["a", None])
-    assert data.order == [1, 0]
+    assert data.order.tolist() == [1, 0]
     assert data.labels == ["a", None]
 
 
@@ -165,24 +189,36 @@ def test_type_errors() -> None:
     data = schema.PointsGraphData()
     with pytest.raises(TypeError, match=r"^PointsGraphData\.order\[1\]: expected a \(0-based\) index, got int: -1$"):
         data.order = [0, -1]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.order: expected a sequence, got str"):
-        data.order = "01"  # type: ignore[assignment]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.order: expected a sequence of integers, got str"):
+        data.order = "01"
     with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix\[0, 1\]: expected a float"):
         data.matrix = [[1, "2"]]  # type: ignore[list-item]
     with pytest.raises(TypeError, match=r"^PointsGraphData\.tree: expected a Tree"):
         data.tree = 1  # type: ignore[assignment]
 
 
-def test_float_array_errors() -> None:
+def test_array_errors() -> None:
     data = schema.PointsGraphData()
     with pytest.raises(TypeError, match=r"^PointsGraphData\.xs\[1\]: expected a float, got bool"):
         data.xs = [1, True]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.xs: expected a sequence of floats, got str"):
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.xs: expected a sequence of numbers, got str"):
         data.xs = "12"
     with pytest.raises(TypeError, match=r"^PointsGraphData\.xs: expected a 1-dimensional array of numbers"):
         data.xs = np.zeros((2, 2))
     with pytest.raises(TypeError, match=r"^PointsGraphData\.sizes: expected a 1-dimensional array of numbers"):
         data.sizes = np.array([True])
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.xs\[1\]: does not fit in a float32$"):
+        data.xs = [0, 1e39]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.counts: expected a 1-dimensional array of integers"):
+        data.counts = np.array([1.0])
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.counts\[0\]: does not fit in an int32$"):
+        data.counts = [2**31]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.order\[1\]: expected a \(0-based\) index, got int64: "):
+        data.order = np.array([0, -1])
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.mask\[0\]: expected a bool, got int"):
+        data.mask = [1]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
+        data.names = np.array([1])
 
 
 def test_slots() -> None:
@@ -272,21 +308,30 @@ def _round_trip(struct_type: type[Struct], value: schema.SchemaStruct) -> Struct
     return schema.from_wire(struct_type, json.loads(json.dumps(wire)), buffers)
 
 
-def test_wire_inline_array() -> None:
-    wire, _ = schema.to_wire(schema.PointsGraphData())
-    wire["xs"] = [1, 2.5]
-    data = schema.from_wire(schema.PointsGraphData, wire)
-    assert data.xs.dtype == np.float64
-    assert data.xs.tolist() == [1.0, 2.5]
+def test_wire_arrays() -> None:
+    xs = np.array([1.5, -2], dtype=np.float32)
+    data = schema.PointsGraphData(xs=xs, sizes=np.array([1.5], dtype=">f8"), names=["a"])
+    wire, buffers = schema.to_wire(data)
+    assert wire["value"]["xs"] == {"$buffer": 0, "dtype": "float32", "length": 2}
+    assert np.shares_memory(np.frombuffer(buffers[0], dtype=np.float32), xs)
+    assert wire["value"]["sizes"] == {"$buffer": 1, "dtype": "float64", "length": 1}
+    assert bytes(buffers[1]) == np.array([1.5], dtype="<f8").tobytes()
+    data.xs = np.arange(4.0)[::2]
+    wire, buffers = schema.to_wire(data)
+    assert bytes(buffers[0]) == np.array([0.0, 2.0], dtype="<f8").tobytes()
+    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    assert read.xs.dtype == np.float64
+    assert read.names is not None
+    assert read.names.dtype == np.dtype("T")
 
 
 def test_wire_tree() -> None:
     linkage_matrix = hierarchy.linkage([[0.0], [10.0], [1.0]], "average")
     data = schema.PointsGraphData(tree=schema.Tree.from_scipy(linkage_matrix, "average"))
     wire, _ = schema.to_wire(data)
-    assert len(wire["tree"]["lefts"]) == 2
-    assert wire["tree"]["sizes"] == [2, 3]
-    assert wire["tree"]["linkage"] == "average"
+    assert len(wire["value"]["tree"]["lefts"]) == 2
+    assert wire["value"]["tree"]["sizes"] == [2, 3]
+    assert wire["value"]["tree"]["linkage"] == "average"
     assert _round_trip(schema.PointsGraphData, data) == data
     empty = schema.PointsGraphData(tree=schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[], linkage="ward"))
     assert _round_trip(schema.PointsGraphData, empty) == empty
@@ -343,35 +388,67 @@ def test_wire_write_failures() -> None:
     object.__setattr__(data, "tree", 5)
     with pytest.raises(TypeError, match=r"^value\.tree: expected a Tree, got int"):
         schema.to_wire(data)
+    data = schema.PointsGraphData()
+    object.__setattr__(data, "_xs", 5)
+    with pytest.raises(TypeError, match=r"^value\.xs: expected a sequence of numbers, got int"):
+        schema.to_wire(data)
+    with pytest.raises(ValueError, match=r"^value\.names\[1\]: contains a NUL$"):
+        schema.to_wire(schema.PointsGraphData(names=["a", "b\0"]))
 
 
 # The failures to read which only Python's JSON can produce, or which only Python's API has.
 def test_wire_read_failures() -> None:
     wire, buffers = schema.to_wire(schema.PointsGraphData())
-    wire["matrix"] = [[float("inf")]]
+    wire["value"]["matrix"] = [[float("inf")]]
     with pytest.raises(ValueError, match=r"^value\.matrix\[0, 0\]: is not finite: inf$"):
         schema.from_wire(schema.PointsGraphData, wire, buffers)
     with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
         schema.from_wire(int, {})  # type: ignore[type-var]
 
 
-# The float32 buffers of a canonical case.
-def _case_buffers(buffers: list[list[float]]) -> list[bytes]:
-    return [np.asarray(values, dtype="<f4").tobytes() for values in buffers]
+# The dtype of each buffer which a (wire) value refers to, by its index.
+def _buffer_dtypes(value: Any, dtypes: dict[int, str]) -> dict[int, str]:
+    if isinstance(value, dict):
+        if "$buffer" in value:
+            dtypes[int(value["$buffer"])] = value["dtype"]
+        else:
+            for item in value.values():
+                _buffer_dtypes(item, dtypes)
+    elif isinstance(value, list):
+        for item in value:
+            _buffer_dtypes(item, dtypes)
+    return dtypes
+
+
+# The buffers of a canonical case, each of the dtype its references in the case's value give.
+def _case_buffers(value: Any, buffers: list[list[Any]]) -> list[bytes]:
+    dtypes = _buffer_dtypes(value, {})
+    return [
+        (
+            "".join(f"{text}\0" for text in values).encode("utf-8")
+            if dtypes[index] == "string"
+            else np.asarray(values, dtype=schema._DTYPES[dtypes[index]]).tobytes()
+        )
+        for index, values in enumerate(buffers)
+    ]
 
 
 @pytest.mark.parametrize("case_path", _VALID_CASES, ids=lambda path: path.stem)
 def test_round_trip(case_path: Path) -> None:
     case = json.loads(case_path.read_text())
     struct_type = getattr(schema, case["type"])
-    buffers = _case_buffers(case["buffers"])
-    wire, written_buffers = schema.to_wire(schema.from_wire(struct_type, case["value"], buffers))
-    assert json.loads(json.dumps(wire)) == case["value"]
-    assert written_buffers == buffers
+    buffers = _case_buffers(case["value"], case["buffers"])
+    written = case.get("written", case)
+    expected_wire = {"version": schema.SCHEMA_VERSION, "value": written["value"]}
+    expected_buffers = _case_buffers(written["value"], written["buffers"])
+    value = schema.from_wire(struct_type, {"version": schema.SCHEMA_VERSION, "value": case["value"]}, buffers)
+    wire, written_buffers = schema.to_wire(value)
+    assert json.loads(json.dumps(wire)) == expected_wire
+    assert [bytes(buffer) for buffer in written_buffers] == expected_buffers
     if case.get("is_default", False):
         wire, written_buffers = schema.to_wire(struct_type())
-        assert json.loads(json.dumps(wire)) == case["value"]
-        assert written_buffers == buffers
+        assert json.loads(json.dumps(wire)) == expected_wire
+        assert [bytes(buffer) for buffer in written_buffers] == expected_buffers
 
 
 # A path of a canonical case (keys, and 0-based indices) as Python writes it, starting with `value`.
@@ -407,13 +484,22 @@ def _invalid_value(case: dict[str, Any]) -> Any:
     return value
 
 
-# The buffers of an invalid case: its own (as float32 values or as bytes), or its base case's.
+# The message of an invalid case: its own, or its value in the envelope (of its version, if it has one).
+def _invalid_message(case: dict[str, Any]) -> Any:
+    if "message" in case:
+        return case["message"]
+    return {"version": case.get("version", schema.SCHEMA_VERSION), "value": _invalid_value(case)}
+
+
+# The buffers of an invalid case: its own (as values, of the dtypes its value refers to, or as bytes), or its base
+# case's.
 def _invalid_buffers(case: dict[str, Any]) -> list[bytes]:
     if "byte_buffers" in case:
         return [bytes(values) for values in case["byte_buffers"]]
     if "buffers" in case:
-        return _case_buffers(case["buffers"])
-    return _case_buffers(json.loads((_ROUND_TRIP / case["base"]).read_text())["buffers"])
+        return _case_buffers(_invalid_value(case), case["buffers"])
+    base = json.loads((_ROUND_TRIP / case["base"]).read_text())
+    return _case_buffers(base["value"], base["buffers"])
 
 
 @pytest.mark.parametrize("case", _INVALID_CASES, ids=lambda case: str(case["name"]))
@@ -423,7 +509,7 @@ def test_invalid(case: dict[str, Any]) -> None:
     message = re.sub(r"\{(\d+)\}", lambda match: match[1], case["error"]["message"])
     expected = f"{_python_path(case['error']['path'])}: {message}"
     with pytest.raises(ValueError, match=f"^{re.escape(expected)}$"):
-        schema.from_wire(struct_type, _invalid_value(case), _invalid_buffers(case))
+        schema.from_wire(struct_type, _invalid_message(case), _invalid_buffers(case))
 
 
 def test_real_schema_loads() -> None:

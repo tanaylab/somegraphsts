@@ -213,6 +213,57 @@
 .check_strings <- .check_vector("character", "a string", is.character, .is_any, as.character)
 .check_indices <- .check_vector("numeric", "a (1-based) index", is.numeric, .is_index, as.integer)
 
+# Whole numbers, beyond the range of R's integers too.
+.is_whole_number <- function(values) {
+    is.finite(values) & values == round(values)
+}
+
+.is_wide_index <- function(values) {
+    .is_whole_number(values) & values >= 1
+}
+
+# Integers and indices held as doubles, as R holds those of the 64-bit and `uint32` dtypes.
+.check_wide_integers <- .check_vector("numeric", "an integer", is.numeric, .is_whole_number, as.double)
+.check_wide_indices <- .check_vector("numeric", "a (1-based) index", is.numeric, .is_wide_index, as.double)
+
+# The dtypes of the buffers of the elements of each scalar type (and of indices).
+.numeric_dtypes <- c("float32", "float64", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+.integer_dtypes <- c("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+.element_dtypes <- list(
+    number = .numeric_dtypes,
+    integer = .integer_dtypes,
+    index = .integer_dtypes,
+    boolean = "bool",
+    string = "string"
+)
+
+# The maker of checks of vectors which may be sent as a buffer, of the elements of a `kind` (a name of
+# `.element_dtypes`). A vector without a "dtype" attribute is checked by `check`. A vector with one keeps it, after
+# checking it is a dtype of the elements. Such a vector of doubles is checked by `wide_check`, so it may hold integers
+# beyond R's integer range.
+.check_typed <- function(check, wide_check, kind) {
+    dtypes <- .element_dtypes[[kind]] # ONLY SEEMS TESTED
+    expected <- paste0("a \"dtype\" attribute of one of ", paste(dtypes, collapse = ", ")) # ONLY SEEMS TESTED
+    function(value, path) { # ONLY SEEMS TESTED
+        dtype <- attr(value, "dtype", exact = TRUE) # ONLY SEEMS TESTED
+        if (is.null(dtype)) { # ONLY SEEMS TESTED
+            return(check(value, path)) # ONLY SEEMS TESTED
+        }
+        if (!.is_string_scalar(dtype) || !(dtype %in% dtypes)) { # ONLY SEEMS TESTED
+            .type_fail(path, expected, dtype) # ONLY SEEMS TESTED
+        }
+        checked <- if (is.double(value)) wide_check(value, path) else check(value, path) # ONLY SEEMS TESTED
+        attr(checked, "dtype") <- dtype # ONLY SEEMS TESTED
+        checked # ONLY SEEMS TESTED
+    }
+}
+
+.check_typed_logicals <- .check_typed(.check_logicals(FALSE), .check_logicals(FALSE), "boolean")
+.check_typed_integers <- .check_typed(.check_integers(FALSE), .check_wide_integers(FALSE), "integer")
+.check_typed_doubles <- .check_typed(.check_doubles(FALSE), .check_doubles(FALSE), "number")
+.check_typed_strings <- .check_typed(.check_strings(FALSE), .check_strings(FALSE), "string")
+.check_typed_indices <- .check_typed(.check_indices(FALSE), .check_wide_indices(FALSE), "index")
+
 # The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
 .check_enums <- function(values) {
     what <- paste0("one of ", paste0("\"", values, "\"", collapse = ", "))
