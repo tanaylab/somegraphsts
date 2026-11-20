@@ -166,15 +166,19 @@ function check_names(model: Model): void {
 // a qualified function name is code. Rd's special characters are escaped.
 function r_doc_text(doc: Doc): string {
     const escaped = doc.map((part) => (typeof part === "string" ? part.replace(/[\\%]/g, "\\$&") : part));
-    return doc_text(escaped, (name) => {
-        if (name === INDEX_NAME) {
-            return "\\code{integer}";
-        }
-        if (name === TREE_NAME) {
-            return "\\code{hclust}";
-        }
-        return name.includes(".") ? `\\code{${name}}` : `\\link{${name}}`;
-    });
+    return doc_text(
+        escaped,
+        (name) => {
+            if (name === INDEX_NAME) {
+                return "\\code{integer}";
+            }
+            if (name === TREE_NAME) {
+                return "\\code{hclust}";
+            }
+            return name.includes(".") ? `\\code{${name}}` : `\\link{${name}}`;
+        },
+        { null: "\\code{NULL}", true: "\\code{TRUE}", false: "\\code{FALSE}" },
+    );
 }
 
 // The roxygen comment lines of texts which aren't yet wrapped.

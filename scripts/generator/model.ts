@@ -29,8 +29,17 @@ export type FieldType =
     | { readonly kind: "array"; readonly element: FieldType; readonly buffer: string | null }
     | { readonly kind: "nullable"; readonly inner: FieldType };
 
-/** A part of a documentation text: either plain markdown, or a `{Name}` cross-reference. */
-export type DocPart = string | { readonly reference: string };
+/** The literals a documentation text may contain, as `{null}`, `{true}` and `{false}`. */
+export const DOC_LITERALS = ["null", "true", "false"] as const;
+
+/** One of the {@link DOC_LITERALS}. */
+export type DocLiteral = (typeof DOC_LITERALS)[number];
+
+/**
+ * A part of a documentation text: either plain markdown, a `{Name}` cross-reference, or a literal, which each language
+ * writes in its own way.
+ */
+export type DocPart = string | { readonly reference: string } | { readonly literal: DocLiteral };
 
 /** A documentation text, split into its parts. */
 export type Doc = readonly DocPart[];

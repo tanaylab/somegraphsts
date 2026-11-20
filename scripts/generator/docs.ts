@@ -1,15 +1,31 @@
 // The rendering of the schema's documentation, which every language emitter shares.
-import type { Doc } from "./model.ts";
+import type { Doc, DocLiteral } from "./model.ts";
 
 /**
- * The markdown text of a documentation, with each `{Name}` reference rendered in the language's syntax.
+ * The markdown text of a documentation, with each `{Name}` reference and each literal rendered in the language's
+ * syntax.
  *
  * @param doc The documentation.
  * @param render_reference Render a reference to a name (a definition, or a qualified function name).
+ * @param literals The text of each literal in the language.
  * @returns The markdown text.
  */
-export function doc_text(doc: Doc, render_reference: (name: string) => string): string {
-    return doc.map((part) => (typeof part === "string" ? part : render_reference(part.reference))).join("");
+export function doc_text(
+    doc: Doc,
+    render_reference: (name: string) => string,
+    literals: Readonly<Record<DocLiteral, string>>,
+): string {
+    return doc
+        .map((part) => {
+            if (typeof part === "string") {
+                return part;
+            } else if ("reference" in part) {
+                return render_reference(part.reference);
+            } else {
+                return literals[part.literal];
+            }
+        })
+        .join("");
 }
 
 /**

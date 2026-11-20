@@ -201,7 +201,7 @@
                     "default": null
                 },
                 "names": {
-                    "description": "The name of each point, if any.",
+                    "description": "The name of each point, or {null} for none.",
                     "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }],
                     "default": null
                 },
@@ -260,7 +260,11 @@
                     "oneOf": [{ "type": "integer" }, { "type": "null" }],
                     "default": null
                 },
-                "is_shown": { "description": "Whether to show the points.", "type": "boolean", "default": true },
+                "is_shown": {
+                    "description": "Show the points ({true}) or hide them ({false}).",
+                    "type": "boolean",
+                    "default": true
+                },
                 "title": { "description": "The title.", "type": "string", "default": "Points of \"$x\"" }
             }
         },

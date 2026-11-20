@@ -5,7 +5,8 @@
 // - The names of definitions and of properties are identifiers (a letter, then letters, digits and underscores). A name
 //   is defined in only one of the files.
 // - Every definition and every property has a description. A description may cross-reference `{Name}`: a definition,
-//   or a qualified function name (containing a `.`). Code spans aren't scanned for references.
+//   or a qualified function name (containing a `.`). It may also contain the literals `{null}`, `{true}` and `{false}`.
+//   Code spans aren't scanned for references or literals.
 // - A reference is to a definition of the same file (`#/$defs/Name`). The outputs may also refer to a definition of
 //   the inputs (`<inputs file name>#/$defs/Name`). The inputs never refer to the outputs.
 // - A struct is an object with `additionalProperties: false`. A struct has a `kind` (its own name, as a `const`)
@@ -26,6 +27,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
     type Definition,
     type Doc,
+    DOC_LITERALS,
     type DocPart,
     type EnumDefinition,
     type Field,
@@ -745,11 +747,12 @@ function add_references(parts: DocPart[], text: string, path: string, names: Rea
         if (reference === undefined) {
             throw new Error("internal error: a reference without its name"); // UNTESTED
         }
-        if (!reference.includes(".") && !names.has(reference)) {
+        const literal = DOC_LITERALS.find((name) => name === reference);
+        if (literal === undefined && !reference.includes(".") && !names.has(reference)) {
             throw new SchemaError(path, `unknown reference {${reference}}`);
         }
         add_text(parts, text.slice(offset, match.index));
-        parts.push({ reference });
+        parts.push(literal === undefined ? { reference } : { literal });
         offset = match.index + match[0].length;
     }
     add_text(parts, text.slice(offset));

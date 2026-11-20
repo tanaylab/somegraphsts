@@ -148,7 +148,7 @@ export interface PointsGraphData {
     readonly xs: readonly number[] | Float32Buffer;
     /** The size of each point, if any. */
     readonly sizes: readonly number[] | Float32Buffer | null;
-    /** The name of each point, if any. */
+    /** The name of each point, or `null` for none. */
     readonly names: readonly string[] | null;
     /** The label of each point (or null for none). */
     readonly labels: readonly (string | null)[];
@@ -178,7 +178,7 @@ export interface PointsGraphConfiguration {
     readonly size: Size;
     /** The width in pixels, if fixed. */
     readonly width: number | null;
-    /** Whether to show the points. */
+    /** Show the points (`true`) or hide them (`false`). */
     readonly is_shown: boolean;
     /** The title. */
     readonly title: string;

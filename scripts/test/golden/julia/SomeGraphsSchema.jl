@@ -266,7 +266,7 @@ The data of a [`PointsGraph`](@ref).
 
   - `xs`: The x of each point.
   - `sizes`: The size of each point, if any.
-  - `names`: The name of each point, if any.
+  - `names`: The name of each point, or `nothing` for none.
   - `labels`: The label of each point (or null for none).
   - `order`: The order of the points.
   - `matrix`: Some matrix.
@@ -304,7 +304,7 @@ How to draw a [`PointsGraph`](@ref).
   - `box`: The box.
   - `size`: The size of the graph.
   - `width`: The width in pixels, if fixed.
-  - `is_shown`: Whether to show the points.
+  - `is_shown`: Show the points (`true`) or hide them (`false`).
   - `title`: The title.
 """
 @kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration

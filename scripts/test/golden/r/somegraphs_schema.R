@@ -922,7 +922,7 @@ NULL
 #'
 #' @param xs The x of each point.
 #' @param sizes The size of each point, if any.
-#' @param names The name of each point, if any.
+#' @param names The name of each point, or \code{NULL} for none.
 #' @param labels The label of each point (or null for none).
 #' @param order The order of the points.
 #' @param matrix Some matrix.
@@ -988,7 +988,7 @@ PointsGraphData <- function(
 #' @param box The box.
 #' @param size The size of the graph.
 #' @param width The width in pixels, if fixed.
-#' @param is_shown Whether to show the points.
+#' @param is_shown Show the points (\code{TRUE}) or hide them (\code{FALSE}).
 #' @param title The title.
 #' @return A new \code{PointsGraphConfiguration}.
 #' @export

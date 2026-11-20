@@ -289,10 +289,11 @@ function type_expression(type: FieldType): string {
 // A TSDoc comment (ending with a newline) at some indentation. References become links, except for qualified function
 // names, which have no TypeScript target and become code.
 function doc_comment(doc: Doc, indent: string): string {
-    const text = doc_text(doc, (name) => (name.includes(".") ? `\`${name}\`` : `{@link ${name}}`)).replaceAll(
-        "*/",
-        "*\\/",
-    );
+    const text = doc_text(doc, (name) => (name.includes(".") ? `\`${name}\`` : `{@link ${name}}`), {
+        null: "`null`",
+        true: "`true`",
+        false: "`false`",
+    }).replaceAll("*/", "*\\/");
     const lines = wrapped_lines(text, LINE_WIDTH - indent.length - 3);
     const [first] = lines;
     if (lines.length === 1 && first !== undefined && first.length <= LINE_WIDTH - indent.length - 7) {

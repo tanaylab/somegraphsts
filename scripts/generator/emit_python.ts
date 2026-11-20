@@ -313,12 +313,16 @@ function union_order(model: Model): UnionDefinition[] {
 // A documentation as Python (Sphinx) text: a definition is a `:py:obj:` link. An index is an `int`, and a qualified
 // function name is code.
 function python_doc_text(doc: Doc): string {
-    return doc_text(doc, (name) => {
-        if (name === INDEX_NAME) {
-            return "``int``";
-        }
-        return name.includes(".") ? `\`\`${name}\`\`` : `:py:obj:\`${name}\``;
-    });
+    return doc_text(
+        doc,
+        (name) => {
+            if (name === INDEX_NAME) {
+                return "``int``";
+            }
+            return name.includes(".") ? `\`\`${name}\`\`` : `:py:obj:\`${name}\``;
+        },
+        { null: "``None``", true: "``True``", false: "``False``" },
+    );
 }
 
 // A docstring at an indentation, from lines of text which aren't yet wrapped.

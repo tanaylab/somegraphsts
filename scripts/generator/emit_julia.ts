@@ -642,16 +642,20 @@ function field_items(fields: readonly Field[]): string[] {
 // A documentation as Julia markdown, with references as Documenter links. The `Index` and the `Tree` have no Julia
 // type of their own, so they become the code of the types they are in Julia.
 function julia_doc_text(doc: Doc): string {
-    return doc_text(doc, (name) => {
-        switch (name) {
-            case INDEX_NAME:
-                return "`Integer`";
-            case TREE_NAME:
-                return "`Hclust`";
-            default:
-                return `[\`${name}\`](@ref)`;
-        }
-    });
+    return doc_text(
+        doc,
+        (name) => {
+            switch (name) {
+                case INDEX_NAME:
+                    return "`Integer`";
+                case TREE_NAME:
+                    return "`Hclust`";
+                default:
+                    return `[\`${name}\`](@ref)`;
+            }
+        },
+        { null: "`nothing`", true: "`true`", false: "`false`" },
+    );
 }
 
 // A docstring (ending with a newline): the signature, the documentation, and the items of the fields.

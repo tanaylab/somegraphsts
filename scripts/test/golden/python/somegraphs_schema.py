@@ -1059,7 +1059,7 @@ class PointsGraphData(AbstractGraphData):
 
     names: Sequence[str] | None
     """
-    The name of each point, if any.
+    The name of each point, or ``None`` for none.
     """
 
     labels: Sequence[str | None]
@@ -1189,7 +1189,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
     is_shown: bool
     """
-    Whether to show the points.
+    Show the points (``True``) or hide them (``False``).
     """
 
     title: str
