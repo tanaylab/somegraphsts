@@ -73,8 +73,8 @@ PYLINT = pylint --good-names=X --disable=fixme,protected-access,wrong-import-pos
 TODO = todo
 TODO_X = $(TODO)x
 
-.PHONY: ci pc reformat format text lint typecheck analyze build test coverage docs exports pack $(TODO_X) staged clean \
-    reference
+.PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
+    clean reference
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -84,7 +84,7 @@ pc: ci staged
 
 format: build/.did.format-ts build/.did.format-c build/.did.format-python build/.did.format-julia
 
-build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(SCHEMA_TS) | build
+build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) prettier --check .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --check scripts
 	@touch $@
@@ -171,7 +171,7 @@ build/.did.analyze: $(C_ALL) | build
 
 # Building the published outputs.
 
-build: $(DIST)
+outputs: $(DIST)
 
 $(WASM): $(C_SOURCES) $(C_HEADERS)
 	clang --target=wasm32 -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--strip-all $(C_WARNINGS) -o $@ $(C_SOURCES)
@@ -387,6 +387,7 @@ staged: ci
 	if [ $$status -eq 0 ]; then echo "not everything is staged" >&2; exit 1; fi; \
 	if [ $$status -ne 1 ]; then exit $$status; fi
 
+# The directory of the build. A rule which needs it to exist names it as an order-only prerequisite.
 build:
 	@mkdir -p build
 
