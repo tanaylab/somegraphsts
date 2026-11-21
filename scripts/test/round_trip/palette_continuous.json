@@ -3,14 +3,10 @@
     "value": { "kind": "ContinuousPalette", "values": [0, 0.5, 1], "colors": ["white", "yellow", "red"] },
     "buffers": [],
     "written": {
-        "value": {
-            "kind": "ContinuousPalette",
-            "values": { "$buffer": 0, "dtype": "float32", "length": 3 },
-            "colors": { "$buffer": 1, "dtype": "string", "length": 3 }
-        },
+        "value": { "kind": "ContinuousPalette", "values": { "$buffer": 0 }, "colors": { "$buffer": 1 } },
         "buffers": [
-            [0, 0.5, 1],
-            ["white", "yellow", "red"]
+            { "dtype": "float32", "values": [0, 0.5, 1] },
+            { "dtype": "string", "values": ["white", "yellow", "red"] }
         ]
     }
 }

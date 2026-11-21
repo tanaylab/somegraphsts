@@ -11,7 +11,7 @@
             "mask": null,
             "names": null,
             "labels": [],
-            "order": { "$buffer": 0, "dtype": "int32", "length": 2 },
+            "order": { "$buffer": 0 },
             "highlighted": null,
             "matrix": [[1, 2.5]],
             "selection": null,
@@ -29,5 +29,5 @@
             "title": "Points of \"$x\""
         }
     },
-    "buffers": [[0, 1]]
+    "buffers": [{ "dtype": "int32", "values": [0, 1] }]
 }

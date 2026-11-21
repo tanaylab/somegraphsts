@@ -12,7 +12,6 @@ import {
     type Definition,
     type Doc,
     type Dtype,
-    DTYPES,
     element_dtypes,
     type FieldType,
     type Model,
@@ -288,8 +287,9 @@ function inline_element_check(element: FieldType): object {
 
 // Replace the alternatives of each field of a struct (in the augmented schema) which may be sent as a buffer. The
 // inline array becomes one whose elements fit their 32-bit types. The buffer reference becomes a reference to a check
-// of a buffer reference whose dtype fits the field's elements. These checks are added to the `definitions`, one for
-// each kind of elements.
+// of a resolved buffer reference (which the validation gives the `dtype` and `length` of the message's description of
+// the buffer), whose dtype fits the field's elements, and which has a `base` only for indices. These checks are added
+// to the `definitions`, one for each kind of elements.
 function restrict_buffer_dtypes(
     raw: Record<string, unknown>,
     definition: StructDefinition,
@@ -310,7 +310,7 @@ function restrict_buffer_dtypes(
         const check_name = `${type.buffer}_of_${type.element.kind === "scalar" ? type.element.scalar : "index"}`;
         property.oneOf = alternatives.map((alternative: unknown) => {
             if (isDeepStrictEqual(alternative, reference)) {
-                definitions[check_name] = buffer_check(element_dtypes(type.element));
+                definitions[check_name] = buffer_check(element_dtypes(type.element), type.element.kind === "index");
                 return { $ref: `#/$defs/${check_name}` };
             }
             if (isDeepStrictEqual(alternative, { type: "null" })) {
@@ -321,14 +321,19 @@ function restrict_buffer_dtypes(
     }
 }
 
-// The check of a reference to a buffer of some dtypes.
-function buffer_check(dtypes: readonly Dtype[]): object {
+// The check of a resolved reference to a buffer of some dtypes, which may give the base of its indices.
+function buffer_check(dtypes: readonly Dtype[], is_of_indices: boolean): object {
     const counter = { type: "integer", minimum: 0 };
     return {
         type: "object",
         additionalProperties: false,
         required: ["$buffer", "dtype", "length"],
-        properties: { $buffer: counter, dtype: { enum: dtypes }, length: counter },
+        properties: {
+            $buffer: counter,
+            ...(is_of_indices ? { base: { enum: [0, 1] } } : {}),
+            dtype: { enum: dtypes },
+            length: counter,
+        },
     };
 }
 
@@ -358,8 +363,7 @@ function definition_type(definition: Definition): string {
             return [
                 `export interface ${definition.name} {`,
                 field_line(definition.field_docs.$buffer, "$buffer", "number"),
-                field_line(definition.field_docs.dtype, "dtype", DTYPES.map(quoted).join(" | ")),
-                field_line(definition.field_docs.length, "length", "number"),
+                field_line(definition.field_docs.base, "base?", "0 | 1"),
                 "}",
             ].join("\n");
         default:

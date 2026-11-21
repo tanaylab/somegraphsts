@@ -148,20 +148,21 @@ export function element_dtypes(element: FieldType): readonly Dtype[] {
     }
 }
 
-/** The name of the definition of a reference to a binary buffer holding the elements of a vector. */
-export const VECTOR_BUFFER_NAME = "VectorBuffer";
+/** The name of the definition of a reference to a binary buffer holding the elements of an array. */
+export const BUFFER_NAME = "Buffer";
 
 /**
- * The {@link VECTOR_BUFFER_NAME} definition: a reference to a binary buffer holding the elements of a vector, of any of
- * the {@link DTYPES}. Buffers are always inputs.
+ * The {@link BUFFER_NAME} definition: a reference to a binary buffer holding the elements of an array. The message
+ * describes each buffer (its dtype, one of the {@link DTYPES}, and its shape). A reference of indices may give their
+ * base (0 or 1). Buffers are always inputs.
  */
 export interface BufferDefinition {
     readonly kind: "buffer";
     readonly role: "input";
     readonly name: string;
     readonly doc: Doc;
-    /** The documentation of the `$buffer`, `dtype` and `length` properties of a reference. */
-    readonly field_docs: Readonly<Record<"$buffer" | "dtype" | "length", Doc>>;
+    /** The documentation of the `$buffer` and `base` properties of a reference. */
+    readonly field_docs: Readonly<Record<"$buffer" | "base", Doc>>;
 }
 
 /** A definition of the schema. */

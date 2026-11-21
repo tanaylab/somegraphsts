@@ -2,21 +2,24 @@
     to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
 
 Convert a value of a type of the schema to its wire form: JSON text, and the binary buffers it refers to. The text is
-the message `{"version": SCHEMA_VERSION, "value": ...}`. Indices become 0-based, and trees become the SciPy linkage
-layout.
+the message `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, whose `buffers` describe the binary buffers
+(the `dtype` and the `length` of each). A single index becomes 0-based, and trees become the SciPy linkage layout.
 
 Every non-empty vector of numbers, integers, indices, booleans or strings is written as a buffer, and an empty one
 inline (as an empty JSON array). A vector whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8`
 to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it. Any other vector is converted to the default dtype of its
-field: `Float32` for numbers, `Int32` for integers and indices.
+field: `Float32` for numbers, `Int32` for integers and indices. A vector of indices keeps its 1-based values, in a
+buffer whose reference has the base 1. A vector in several fields (the same object, with the same dtype) is written as
+one buffer, which all of them reference.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
 a non-finite number, or a value which doesn't fit in the default dtype.
 """
 function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
-    buffers = Vector{UInt8}[]
-    message = Dict{String, Any}("version" => SCHEMA_VERSION, "value" => write_struct(value, buffers, String(name)))
-    return (Core.invokelatest(JSON.json, message)::String, buffers)
+    writer = WireWriter()
+    json = write_struct(value, writer, String(name))
+    message = Dict{String, Any}("version" => SCHEMA_VERSION, "buffers" => writer.descriptions, "value" => json)
+    return (Core.invokelatest(JSON.json, message)::String, writer.buffers)
 end
 
 """
@@ -28,14 +31,15 @@ end
     )
 
 Build a value of a `type` of the schema from its wire form: the JSON text of the message
-`{"version": SCHEMA_VERSION, "value": ...}`, and the binary buffers it refers to. Indices become 1-based, and trees
-become `Hclust`.
+`{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, and the binary buffers it refers to, which its `buffers`
+describe. Indices become 1-based, and trees become `Hclust`.
 
 A vector sent as a buffer keeps the buffer's dtype. A vector sent inline (as a JSON array) gets the default dtype of its
-field: `Float32` for numbers, `Int32` for integers and indices. A number field is a `Float32`.
+field: `Float32` for numbers, `Int32` for integers and indices. A number field is a `Float32`. The references which read
+a buffer the same way get the same vector.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
-message is of another version of the schema, and if a buffer isn't referenced.
+message is of another version of the schema, and if a buffer isn't described or isn't referenced.
 """
 function from_wire(
     type::Type{T},
@@ -45,14 +49,18 @@ function from_wire(
 )::T where {T}
     path = String(name)
     json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})  # NOLINT
-    if !(json isa Dict{String, Any}) || length(json) != 2 || !haskey(json, "version") || !haskey(json, "value")
-        wire_error(path, "expected {version, value}")
+    if !(json isa Dict{String, Any}) ||
+       length(json) != 3 ||
+       !haskey(json, "version") ||
+       !haskey(json, "value") ||
+       !(get(json, "buffers", nothing) isa Vector{Any})
+        wire_error(path, "expected {version, buffers, value}")
     end
     version = json["version"]
     if !(version isa String && version == SCHEMA_VERSION)
         wire_error(path, "has the schema version $(json_text(version)), not $(repr(SCHEMA_VERSION))")
     end
-    reader = WireReader(buffers, fill(false, length(buffers)))
+    reader = WireReader(buffers, json["buffers"]::Vector{Any}, path)
     value = read_struct(type, json["value"], reader, path)
     for (index, is_referenced) in enumerate(reader.is_referenced)
         if !is_referenced
@@ -77,10 +85,69 @@ function precompile_wire(values...)::Nothing
     return nothing
 end
 
-# The binary buffers of a value being read from the wire, and which of them it referenced.
+# The binary buffers of a value being written to the wire: their bytes, their descriptions, and the buffer of each
+# vector already written, by the vector's identity and dtype.
+struct WireWriter
+    buffers::Vector{Vector{UInt8}}
+    descriptions::Vector{Any}
+    buffer_indices::IdDict{Any, Int}
+end
+
+function WireWriter()::WireWriter
+    return WireWriter(Vector{UInt8}[], Any[], IdDict{Any, Int}())
+end
+
+# The binary buffers of a value being read from the wire: their dtypes and lengths, which of them it referenced, the
+# values of each buffer it read, and the 1-based indices of each buffer of 0-based indices it read.
 struct WireReader{B <: AbstractVector{<:AbstractVector{UInt8}}}
     buffers::B
+    dtypes::Vector{String}
+    lengths::Vector{Int}
     is_referenced::Vector{Bool}
+    values::Vector{Any}
+    one_based_indices::Vector{Any}
+end
+
+# The reader of the binary `buffers` of a message, after checking their `descriptions`.
+function WireReader(
+    buffers::AbstractVector{<:AbstractVector{UInt8}},
+    descriptions::Vector{Any},
+    path::AbstractString,
+)::WireReader
+    n_buffers = length(buffers)
+    if length(descriptions) != n_buffers
+        wire_error(path, "there are $(length(descriptions)) buffer descriptions, but $(n_buffers) buffers")
+    end
+    dtypes = String[]
+    lengths = Int[]
+    for (position, description) in enumerate(descriptions)
+        index = position - 1
+        if !(description isa Dict{String, Any}) ||
+           length(description) != 2 ||
+           !(get(description, "dtype", nothing) isa String) ||
+           !is_count(get(description, "length", nothing))
+            wire_error(path, "the buffer $(index) isn't described as {dtype, length}")
+        end
+        dtype = description["dtype"]::String
+        if dtype != "string" && !haskey(DTYPE_TYPES, dtype)
+            wire_error(path, "the buffer $(index) has an unknown dtype: $(repr(dtype))")
+        end
+        push!(dtypes, dtype)
+        push!(lengths, read_integer(description["length"], path))
+    end
+    return WireReader(
+        buffers,
+        dtypes,
+        lengths,
+        fill(false, n_buffers),
+        Vector{Any}(nothing, n_buffers),
+        Vector{Any}(nothing, n_buffers),
+    )
+end
+
+# Whether a JSON value is a non-negative whole number.
+function is_count(@nospecialize(json))::Bool
+    return (json isa Int64 && json >= 0) || (json isa Float64 && isinteger(json) && 0 <= json < 2.0^63)
 end
 
 # Fail with the path of the problem.
@@ -191,66 +258,79 @@ const ELEMENT_NAMES = Dict{Symbol, String}(
     :string => "strings",
 )
 
-# Write a vector of elements of some `element` kind as a buffer, unless it is empty, which is written inline. A vector
-# whose element type isn't a dtype of its `element` kind is converted to the default dtype.
+# Write a vector of elements of some `element` kind as a reference to a buffer, unless it is empty, which is written
+# inline. A vector whose element type isn't a dtype of its `element` kind is converted to the default dtype. A vector of
+# indices keeps its 1-based values, and its reference has the base 1. A vector already written with the same dtype isn't
+# written again.
 function write_buffer(
     values::AbstractVector,
-    buffers::Vector{Vector{UInt8}},
+    writer::WireWriter,
     path::AbstractString,
     element::Symbol,
 )::Union{Dict{String, Any}, Vector{Any}}
     if isempty(values)
         return Any[]
-    elseif element == :string
-        return pushed_buffer!(buffers, "string", string_bytes(values, path), length(values))
-    elseif element == :index
-        return write_typed(wire_indices(values, path), buffers)
-    elseif buffer_dtype_of(eltype(values)) in ELEMENT_DTYPES[element]
-        return write_typed(values, buffers)
-    elseif element == :number
-        return write_typed(
-            Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)],
-            buffers,
-        )
-    else
-        @assert element == :integer  # A vector of booleans always has the `bool` dtype.
-        return write_typed(
-            Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)],
-            buffers,
-        )
     end
-end
-
-# Write a vector, whose element type is a buffer dtype, as a buffer of little-endian values.
-function write_typed(values::AbstractVector{T}, buffers::Vector{Vector{UInt8}})::Dict{String, Any} where {T}
-    bytes = Vector{UInt8}(undef, sizeof(T) * length(values))
-    reinterpret(T, bytes) .= htol.(values)
-    return pushed_buffer!(buffers, buffer_dtype_of(T)::String, bytes, length(values))
-end
-
-# Add the `bytes` of a buffer to the `buffers`, returning its reference.
-function pushed_buffer!(
-    buffers::Vector{Vector{UInt8}},
-    dtype::String,
-    bytes::Vector{UInt8},
-    n_values::Int,
-)::Dict{String, Any}
-    push!(buffers, bytes)
-    return Dict{String, Any}("\$buffer" => length(buffers) - 1, "dtype" => dtype, "length" => n_values)
-end
-
-# The 0-based indices of 1-based ones, in their own element type, if it is a dtype of integers, or else as `Int32`.
-function wire_indices(values::AbstractVector{<:Integer}, path::AbstractString)
-    for (index, value) in enumerate(values)
-        if value < 1
-            wire_error(element_path(path, index), "is not a (1-based) index: $(value)")
+    if element == :index
+        for (index, value) in enumerate(values)
+            if value < 1
+                wire_error(element_path(path, index), "is not a (1-based) index: $(value)")
+            end
         end
     end
-    if buffer_dtype_of(eltype(values)) in INTEGER_DTYPES
-        return values .- one(eltype(values))
-    else
-        return Int32[fitted_int32(value - 1, element_path(path, index)) for (index, value) in enumerate(values)]
+    dtype = written_dtype(eltype(values), element)
+    key = (values, dtype)
+    buffer_index = get(writer.buffer_indices, key, nothing)
+    if buffer_index === nothing
+        push!(writer.buffers, buffer_bytes(values, dtype, path))
+        push!(writer.descriptions, Dict{String, Any}("dtype" => dtype, "length" => length(values)))
+        buffer_index = length(writer.buffers) - 1
+        writer.buffer_indices[key] = buffer_index
     end
+    reference = Dict{String, Any}("\$buffer" => buffer_index)
+    if element == :index
+        reference["base"] = 1
+    end
+    return reference
+end
+
+# The dtype a vector of an element type is written as, for an `element` kind: its own, if it is a dtype of the kind, or
+# else the default one.
+function written_dtype(type::Type, element::Symbol)::String
+    dtype = element == :string ? "string" : buffer_dtype_of(type)
+    if dtype !== nothing && dtype in ELEMENT_DTYPES[element]
+        return dtype
+    elseif element == :number
+        return "float32"
+    else
+        @assert element == :integer || element == :index  # A vector of booleans always has the `bool` dtype.
+        return "int32"
+    end
+end
+
+# The bytes of a buffer of a dtype holding the values of a vector, converting them if the dtype isn't their own.
+function buffer_bytes(values::AbstractVector, dtype::String, path::AbstractString)::Vector{UInt8}
+    if dtype == "string"
+        return string_bytes(values, path)
+    elseif dtype == buffer_dtype_of(eltype(values))
+        return typed_bytes(values)
+    elseif dtype == "float32"
+        return typed_bytes(
+            Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+        )
+    else
+        @assert dtype == "int32"
+        return typed_bytes(
+            Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+        )
+    end
+end
+
+# The little-endian bytes of a vector whose element type is a buffer dtype.
+function typed_bytes(values::AbstractVector{T})::Vector{UInt8} where {T}
+    bytes = Vector{UInt8}(undef, sizeof(T) * length(values))
+    reinterpret(T, bytes) .= htol.(values)
+    return bytes
 end
 
 # The dtype of the buffers of an element type, or `nothing` if it isn't one of them.
@@ -515,28 +595,62 @@ function read_field_index(@nospecialize(json), path::AbstractString)::Int
     return checked_integer(read_index(json, path), path)
 end
 
+# A vector of elements of some `element` kind, given as a reference to a binary buffer, whose description gives its
+# dtype and length. A reference of indices may give their base (by default 0).
 function read_buffer(
-    @nospecialize(json),
+    json::Dict{String, Any},
     reader::WireReader,
     path::AbstractString,
     element::Symbol,
 )::AbstractVector
-    object = read_object(json, path, ("\$buffer", "dtype", "length"), nothing)
-    index = read_integer(object["\$buffer"], "$(path).\$buffer")
-    dtype = read_string(object["dtype"], "$(path).dtype")
-    n_values = read_integer(object["length"], "$(path).length")
-    if !(dtype in ELEMENT_DTYPES[element])
-        wire_error("$(path).dtype", "is not a dtype of $(ELEMENT_NAMES[element]): $(repr(dtype))")
+    for key in keys(json)
+        if !(key == "\$buffer" || (key == "base" && element == :index))
+            wire_error("$(path).$(key)", "is not a field")
+        end
     end
+    if !haskey(json, "\$buffer")
+        wire_error("$(path).\$buffer", "is missing")
+    end
+    index = read_integer(json["\$buffer"], "$(path).\$buffer")
+    base = haskey(json, "base") ? read_base(json["base"], "$(path).base") : 0
     if index < 0 || index >= length(reader.buffers)
         wire_error(path, "refers to the buffer $(index), but there are only $(length(reader.buffers))")
     end
-    bytes = reader.buffers[index + 1]
-    reader.is_referenced[index + 1] = true
-    if dtype == "string"
-        return read_strings(bytes, index, n_values, path)
+    dtype = reader.dtypes[index + 1]
+    if !(dtype in ELEMENT_DTYPES[element])
+        wire_error(path, "is not a dtype of $(ELEMENT_NAMES[element]): $(repr(dtype))")
     end
-    return Core.invokelatest(read_typed, DTYPE_TYPES[dtype], bytes, index, n_values, path, element)::AbstractVector
+    reader.is_referenced[index + 1] = true
+    values = buffer_values(reader, index, path)
+    if element != :index
+        return values
+    end
+    return Core.invokelatest(one_based_indices, values, reader, index, base, path)::AbstractVector
+end
+
+# The base of the indices of a buffer: 0 or 1.
+function read_base(@nospecialize(json), path::AbstractString)::Int
+    if (json isa Int64 || json isa Float64) && (json == 0 || json == 1)
+        return Int(json)
+    end
+    return wire_error(path, "is not a base (0 or 1): $(json_text(json))")
+end
+
+# The values of a buffer, decoded when it is first read.
+function buffer_values(reader::WireReader, index::Int, path::AbstractString)::AbstractVector
+    values = reader.values[index + 1]
+    if values === nothing
+        bytes = reader.buffers[index + 1]
+        dtype = reader.dtypes[index + 1]
+        n_values = reader.lengths[index + 1]
+        if dtype == "string"
+            values = read_strings(bytes, index, n_values, path)
+        else
+            values = Core.invokelatest(read_typed, DTYPE_TYPES[dtype], bytes, index, n_values, path)::AbstractVector
+        end
+        reader.values[index + 1] = values
+    end
+    return values::AbstractVector
 end
 
 # The values of a buffer of the element type `T`.
@@ -546,9 +660,8 @@ function read_typed(
     index::Int,
     n_values::Int,
     path::AbstractString,
-    element::Symbol,
 )::Vector{T} where {T}
-    if n_values < 0 || length(bytes) != sizeof(T) * n_values
+    if length(bytes) != sizeof(T) * n_values
         dtype = buffer_dtype_of(T)::String
         wire_error(
             path,
@@ -564,18 +677,44 @@ function read_typed(
         end
         return T[byte == 1 for byte in bytes]
     end
-    values = ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes))))
-    if element == :index
+    return ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes))))
+end
+
+# The 1-based indices of the values of a buffer, whose indices have a `base`. Those of base 1 are the values themselves.
+# Those of base 0 are converted when they are first read, to a wider element type if the largest one wouldn't fit.
+function one_based_indices(
+    values::AbstractVector{T},
+    reader::WireReader,
+    index::Int,
+    base::Int,
+    path::AbstractString,
+)::AbstractVector{<:Integer} where {T <: Integer}
+    if base == 1
+        for (position, value) in enumerate(values)
+            if value < 1
+                wire_error(element_path(path, position), "expected a (1-based) index")
+            end
+        end
+        return values
+    end
+    indices = reader.one_based_indices[index + 1]
+    if indices === nothing
+        is_largest_present = false
         for (position, value) in enumerate(values)
             if value < 0
                 wire_error(element_path(path, position), "expected a (0-based) index")
             elseif value == typemax(T)
-                wire_error(element_path(path, position), "does not fit in a 1-based $(buffer_dtype_of(T)) index")
+                is_largest_present = true
             end
         end
-        values .+= one(T)
+        if is_largest_present
+            indices = widen(T).(values) .+ one(widen(T))
+        else
+            indices = values .+ one(T)
+        end
+        reader.one_based_indices[index + 1] = indices
     end
-    return values
+    return indices::AbstractVector{<:Integer}
 end
 
 # The strings of a buffer: each in UTF-8, followed by a NUL.

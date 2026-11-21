@@ -40,7 +40,7 @@ const schema33 = {
                         exclusiveMaximum: 3.4028235677973366e38,
                     },
                 },
-                { $ref: "#/$defs/VectorBuffer_of_number" },
+                { $ref: "#/$defs/Buffer_of_number" },
             ],
         },
         sizes: {
@@ -53,27 +53,27 @@ const schema33 = {
                         exclusiveMaximum: 3.4028235677973366e38,
                     },
                 },
-                { $ref: "#/$defs/VectorBuffer_of_number" },
+                { $ref: "#/$defs/Buffer_of_number" },
                 { type: "null" },
             ],
         },
         counts: {
             oneOf: [
                 { type: "array", items: { type: "integer", minimum: -2147483648, maximum: 2147483647 } },
-                { $ref: "#/$defs/VectorBuffer_of_integer" },
+                { $ref: "#/$defs/Buffer_of_integer" },
             ],
         },
         mask: {
             oneOf: [
                 { type: "array", items: { type: "boolean" } },
-                { $ref: "#/$defs/VectorBuffer_of_boolean" },
+                { $ref: "#/$defs/Buffer_of_boolean" },
                 { type: "null" },
             ],
         },
         names: {
             oneOf: [
                 { type: "array", items: { type: "string" } },
-                { $ref: "#/$defs/VectorBuffer_of_string" },
+                { $ref: "#/$defs/Buffer_of_string" },
                 { type: "null" },
             ],
         },
@@ -81,7 +81,7 @@ const schema33 = {
         order: {
             oneOf: [
                 { type: "array", items: { type: "integer", minimum: 0, maximum: 2147483647 } },
-                { $ref: "#/$defs/VectorBuffer_of_index" },
+                { $ref: "#/$defs/Buffer_of_index" },
             ],
         },
         highlighted: { oneOf: [{ type: "integer", minimum: 0, maximum: 2147483646 }, { type: "null" }] },
@@ -138,6 +138,7 @@ const schema39 = {
     required: ["$buffer", "dtype", "length"],
     properties: {
         $buffer: { type: "integer", minimum: 0 },
+        base: { enum: [0, 1] },
         dtype: { enum: ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"] },
         length: { type: "integer", minimum: 0 },
     },
@@ -898,7 +899,7 @@ function validate22(
                 if (data1.$buffer === undefined) {
                     const err18 = {
                         instancePath: instancePath + "/xs",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -913,7 +914,7 @@ function validate22(
                 if (data1.dtype === undefined) {
                     const err19 = {
                         instancePath: instancePath + "/xs",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -928,7 +929,7 @@ function validate22(
                 if (data1.length === undefined) {
                     const err20 = {
                         instancePath: instancePath + "/xs",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -944,7 +945,7 @@ function validate22(
                     if (!(key1 === "$buffer" || key1 === "dtype" || key1 === "length")) {
                         const err21 = {
                             instancePath: instancePath + "/xs",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_number/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key1 },
                             message: "must NOT have additional properties",
@@ -962,7 +963,7 @@ function validate22(
                     if (!(typeof data3 == "number" && !(data3 % 1) && !isNaN(data3) && isFinite(data3))) {
                         const err22 = {
                             instancePath: instancePath + "/xs/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -978,7 +979,7 @@ function validate22(
                         if (data3 < 0 || isNaN(data3)) {
                             const err23 = {
                                 instancePath: instancePath + "/xs/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_number/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_number/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1008,7 +1009,7 @@ function validate22(
                     )) {
                         const err24 = {
                             instancePath: instancePath + "/xs/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema34.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -1026,7 +1027,7 @@ function validate22(
                     if (!(typeof data5 == "number" && !(data5 % 1) && !isNaN(data5) && isFinite(data5))) {
                         const err25 = {
                             instancePath: instancePath + "/xs/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -1042,7 +1043,7 @@ function validate22(
                         if (data5 < 0 || isNaN(data5)) {
                             const err26 = {
                                 instancePath: instancePath + "/xs/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_number/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_number/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1059,7 +1060,7 @@ function validate22(
             } else {
                 const err27 = {
                     instancePath: instancePath + "/xs",
-                    schemaPath: "#/$defs/VectorBuffer_of_number/type",
+                    schemaPath: "#/$defs/Buffer_of_number/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -1188,7 +1189,7 @@ function validate22(
                 if (data6.$buffer === undefined) {
                     const err33 = {
                         instancePath: instancePath + "/sizes",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -1203,7 +1204,7 @@ function validate22(
                 if (data6.dtype === undefined) {
                     const err34 = {
                         instancePath: instancePath + "/sizes",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -1218,7 +1219,7 @@ function validate22(
                 if (data6.length === undefined) {
                     const err35 = {
                         instancePath: instancePath + "/sizes",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -1234,7 +1235,7 @@ function validate22(
                     if (!(key2 === "$buffer" || key2 === "dtype" || key2 === "length")) {
                         const err36 = {
                             instancePath: instancePath + "/sizes",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_number/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key2 },
                             message: "must NOT have additional properties",
@@ -1252,7 +1253,7 @@ function validate22(
                     if (!(typeof data8 == "number" && !(data8 % 1) && !isNaN(data8) && isFinite(data8))) {
                         const err37 = {
                             instancePath: instancePath + "/sizes/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -1268,7 +1269,7 @@ function validate22(
                         if (data8 < 0 || isNaN(data8)) {
                             const err38 = {
                                 instancePath: instancePath + "/sizes/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_number/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_number/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1298,7 +1299,7 @@ function validate22(
                     )) {
                         const err39 = {
                             instancePath: instancePath + "/sizes/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema34.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -1316,7 +1317,7 @@ function validate22(
                     if (!(typeof data10 == "number" && !(data10 % 1) && !isNaN(data10) && isFinite(data10))) {
                         const err40 = {
                             instancePath: instancePath + "/sizes/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -1332,7 +1333,7 @@ function validate22(
                         if (data10 < 0 || isNaN(data10)) {
                             const err41 = {
                                 instancePath: instancePath + "/sizes/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_number/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_number/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1349,7 +1350,7 @@ function validate22(
             } else {
                 const err42 = {
                     instancePath: instancePath + "/sizes",
-                    schemaPath: "#/$defs/VectorBuffer_of_number/type",
+                    schemaPath: "#/$defs/Buffer_of_number/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -1505,7 +1506,7 @@ function validate22(
                 if (data11.$buffer === undefined) {
                     const err49 = {
                         instancePath: instancePath + "/counts",
-                        schemaPath: "#/$defs/VectorBuffer_of_integer/required",
+                        schemaPath: "#/$defs/Buffer_of_integer/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -1520,7 +1521,7 @@ function validate22(
                 if (data11.dtype === undefined) {
                     const err50 = {
                         instancePath: instancePath + "/counts",
-                        schemaPath: "#/$defs/VectorBuffer_of_integer/required",
+                        schemaPath: "#/$defs/Buffer_of_integer/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -1535,7 +1536,7 @@ function validate22(
                 if (data11.length === undefined) {
                     const err51 = {
                         instancePath: instancePath + "/counts",
-                        schemaPath: "#/$defs/VectorBuffer_of_integer/required",
+                        schemaPath: "#/$defs/Buffer_of_integer/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -1551,7 +1552,7 @@ function validate22(
                     if (!(key3 === "$buffer" || key3 === "dtype" || key3 === "length")) {
                         const err52 = {
                             instancePath: instancePath + "/counts",
-                            schemaPath: "#/$defs/VectorBuffer_of_integer/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_integer/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key3 },
                             message: "must NOT have additional properties",
@@ -1569,7 +1570,7 @@ function validate22(
                     if (!(typeof data13 == "number" && !(data13 % 1) && !isNaN(data13) && isFinite(data13))) {
                         const err53 = {
                             instancePath: instancePath + "/counts/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_integer/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_integer/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -1585,7 +1586,7 @@ function validate22(
                         if (data13 < 0 || isNaN(data13)) {
                             const err54 = {
                                 instancePath: instancePath + "/counts/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_integer/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_integer/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1613,7 +1614,7 @@ function validate22(
                     )) {
                         const err55 = {
                             instancePath: instancePath + "/counts/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_integer/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_integer/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema36.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -1631,7 +1632,7 @@ function validate22(
                     if (!(typeof data15 == "number" && !(data15 % 1) && !isNaN(data15) && isFinite(data15))) {
                         const err56 = {
                             instancePath: instancePath + "/counts/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_integer/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_integer/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -1647,7 +1648,7 @@ function validate22(
                         if (data15 < 0 || isNaN(data15)) {
                             const err57 = {
                                 instancePath: instancePath + "/counts/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_integer/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_integer/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1664,7 +1665,7 @@ function validate22(
             } else {
                 const err58 = {
                     instancePath: instancePath + "/counts",
-                    schemaPath: "#/$defs/VectorBuffer_of_integer/type",
+                    schemaPath: "#/$defs/Buffer_of_integer/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -1761,7 +1762,7 @@ function validate22(
                 if (data16.$buffer === undefined) {
                     const err62 = {
                         instancePath: instancePath + "/mask",
-                        schemaPath: "#/$defs/VectorBuffer_of_boolean/required",
+                        schemaPath: "#/$defs/Buffer_of_boolean/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -1776,7 +1777,7 @@ function validate22(
                 if (data16.dtype === undefined) {
                     const err63 = {
                         instancePath: instancePath + "/mask",
-                        schemaPath: "#/$defs/VectorBuffer_of_boolean/required",
+                        schemaPath: "#/$defs/Buffer_of_boolean/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -1791,7 +1792,7 @@ function validate22(
                 if (data16.length === undefined) {
                     const err64 = {
                         instancePath: instancePath + "/mask",
-                        schemaPath: "#/$defs/VectorBuffer_of_boolean/required",
+                        schemaPath: "#/$defs/Buffer_of_boolean/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -1807,7 +1808,7 @@ function validate22(
                     if (!(key4 === "$buffer" || key4 === "dtype" || key4 === "length")) {
                         const err65 = {
                             instancePath: instancePath + "/mask",
-                            schemaPath: "#/$defs/VectorBuffer_of_boolean/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_boolean/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key4 },
                             message: "must NOT have additional properties",
@@ -1825,7 +1826,7 @@ function validate22(
                     if (!(typeof data18 == "number" && !(data18 % 1) && !isNaN(data18) && isFinite(data18))) {
                         const err66 = {
                             instancePath: instancePath + "/mask/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_boolean/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_boolean/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -1841,7 +1842,7 @@ function validate22(
                         if (data18 < 0 || isNaN(data18)) {
                             const err67 = {
                                 instancePath: instancePath + "/mask/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_boolean/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_boolean/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1859,7 +1860,7 @@ function validate22(
                     if (!(data16.dtype === "bool")) {
                         const err68 = {
                             instancePath: instancePath + "/mask/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_boolean/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_boolean/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema37.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -1877,7 +1878,7 @@ function validate22(
                     if (!(typeof data20 == "number" && !(data20 % 1) && !isNaN(data20) && isFinite(data20))) {
                         const err69 = {
                             instancePath: instancePath + "/mask/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_boolean/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_boolean/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -1893,7 +1894,7 @@ function validate22(
                         if (data20 < 0 || isNaN(data20)) {
                             const err70 = {
                                 instancePath: instancePath + "/mask/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_boolean/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_boolean/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -1910,7 +1911,7 @@ function validate22(
             } else {
                 const err71 = {
                     instancePath: instancePath + "/mask",
-                    schemaPath: "#/$defs/VectorBuffer_of_boolean/type",
+                    schemaPath: "#/$defs/Buffer_of_boolean/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -2033,7 +2034,7 @@ function validate22(
                 if (data21.$buffer === undefined) {
                     const err76 = {
                         instancePath: instancePath + "/names",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -2048,7 +2049,7 @@ function validate22(
                 if (data21.dtype === undefined) {
                     const err77 = {
                         instancePath: instancePath + "/names",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -2063,7 +2064,7 @@ function validate22(
                 if (data21.length === undefined) {
                     const err78 = {
                         instancePath: instancePath + "/names",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -2079,7 +2080,7 @@ function validate22(
                     if (!(key5 === "$buffer" || key5 === "dtype" || key5 === "length")) {
                         const err79 = {
                             instancePath: instancePath + "/names",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_string/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key5 },
                             message: "must NOT have additional properties",
@@ -2097,7 +2098,7 @@ function validate22(
                     if (!(typeof data23 == "number" && !(data23 % 1) && !isNaN(data23) && isFinite(data23))) {
                         const err80 = {
                             instancePath: instancePath + "/names/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -2113,7 +2114,7 @@ function validate22(
                         if (data23 < 0 || isNaN(data23)) {
                             const err81 = {
                                 instancePath: instancePath + "/names/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -2131,7 +2132,7 @@ function validate22(
                     if (!(data21.dtype === "string")) {
                         const err82 = {
                             instancePath: instancePath + "/names/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema38.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -2149,7 +2150,7 @@ function validate22(
                     if (!(typeof data25 == "number" && !(data25 % 1) && !isNaN(data25) && isFinite(data25))) {
                         const err83 = {
                             instancePath: instancePath + "/names/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -2165,7 +2166,7 @@ function validate22(
                         if (data25 < 0 || isNaN(data25)) {
                             const err84 = {
                                 instancePath: instancePath + "/names/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -2182,7 +2183,7 @@ function validate22(
             } else {
                 const err85 = {
                     instancePath: instancePath + "/names",
-                    schemaPath: "#/$defs/VectorBuffer_of_string/type",
+                    schemaPath: "#/$defs/Buffer_of_string/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -2435,7 +2436,7 @@ function validate22(
                 if (data28.$buffer === undefined) {
                     const err96 = {
                         instancePath: instancePath + "/order",
-                        schemaPath: "#/$defs/VectorBuffer_of_index/required",
+                        schemaPath: "#/$defs/Buffer_of_index/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -2450,7 +2451,7 @@ function validate22(
                 if (data28.dtype === undefined) {
                     const err97 = {
                         instancePath: instancePath + "/order",
-                        schemaPath: "#/$defs/VectorBuffer_of_index/required",
+                        schemaPath: "#/$defs/Buffer_of_index/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -2465,7 +2466,7 @@ function validate22(
                 if (data28.length === undefined) {
                     const err98 = {
                         instancePath: instancePath + "/order",
-                        schemaPath: "#/$defs/VectorBuffer_of_index/required",
+                        schemaPath: "#/$defs/Buffer_of_index/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -2478,10 +2479,10 @@ function validate22(
                     errors++;
                 }
                 for (const key6 in data28) {
-                    if (!(key6 === "$buffer" || key6 === "dtype" || key6 === "length")) {
+                    if (!(key6 === "$buffer" || key6 === "base" || key6 === "dtype" || key6 === "length")) {
                         const err99 = {
                             instancePath: instancePath + "/order",
-                            schemaPath: "#/$defs/VectorBuffer_of_index/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_index/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key6 },
                             message: "must NOT have additional properties",
@@ -2499,7 +2500,7 @@ function validate22(
                     if (!(typeof data30 == "number" && !(data30 % 1) && !isNaN(data30) && isFinite(data30))) {
                         const err100 = {
                             instancePath: instancePath + "/order/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_index/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_index/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -2515,7 +2516,7 @@ function validate22(
                         if (data30 < 0 || isNaN(data30)) {
                             const err101 = {
                                 instancePath: instancePath + "/order/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_index/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_index/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -2529,23 +2530,14 @@ function validate22(
                         }
                     }
                 }
-                if (data28.dtype !== undefined) {
-                    let data31 = data28.dtype;
-                    if (!(
-                        data31 === "int8" ||
-                        data31 === "int16" ||
-                        data31 === "int32" ||
-                        data31 === "int64" ||
-                        data31 === "uint8" ||
-                        data31 === "uint16" ||
-                        data31 === "uint32" ||
-                        data31 === "uint64"
-                    )) {
+                if (data28.base !== undefined) {
+                    let data31 = data28.base;
+                    if (!(data31 === 0 || data31 === 1)) {
                         const err102 = {
-                            instancePath: instancePath + "/order/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_index/properties/dtype/enum",
+                            instancePath: instancePath + "/order/base",
+                            schemaPath: "#/$defs/Buffer_of_index/properties/base/enum",
                             keyword: "enum",
-                            params: { allowedValues: schema39.properties.dtype.enum },
+                            params: { allowedValues: schema39.properties.base.enum },
                             message: "must be equal to one of the allowed values",
                         };
                         if (vErrors === null) {
@@ -2556,15 +2548,24 @@ function validate22(
                         errors++;
                     }
                 }
-                if (data28.length !== undefined) {
-                    let data32 = data28.length;
-                    if (!(typeof data32 == "number" && !(data32 % 1) && !isNaN(data32) && isFinite(data32))) {
+                if (data28.dtype !== undefined) {
+                    let data32 = data28.dtype;
+                    if (!(
+                        data32 === "int8" ||
+                        data32 === "int16" ||
+                        data32 === "int32" ||
+                        data32 === "int64" ||
+                        data32 === "uint8" ||
+                        data32 === "uint16" ||
+                        data32 === "uint32" ||
+                        data32 === "uint64"
+                    )) {
                         const err103 = {
-                            instancePath: instancePath + "/order/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_index/properties/length/type",
-                            keyword: "type",
-                            params: { type: "integer" },
-                            message: "must be integer",
+                            instancePath: instancePath + "/order/dtype",
+                            schemaPath: "#/$defs/Buffer_of_index/properties/dtype/enum",
+                            keyword: "enum",
+                            params: { allowedValues: schema39.properties.dtype.enum },
+                            message: "must be equal to one of the allowed values",
                         };
                         if (vErrors === null) {
                             vErrors = [err103];
@@ -2573,36 +2574,54 @@ function validate22(
                         }
                         errors++;
                     }
-                    if (typeof data32 == "number" && isFinite(data32)) {
-                        if (data32 < 0 || isNaN(data32)) {
-                            const err104 = {
+                }
+                if (data28.length !== undefined) {
+                    let data33 = data28.length;
+                    if (!(typeof data33 == "number" && !(data33 % 1) && !isNaN(data33) && isFinite(data33))) {
+                        const err104 = {
+                            instancePath: instancePath + "/order/length",
+                            schemaPath: "#/$defs/Buffer_of_index/properties/length/type",
+                            keyword: "type",
+                            params: { type: "integer" },
+                            message: "must be integer",
+                        };
+                        if (vErrors === null) {
+                            vErrors = [err104];
+                        } else {
+                            vErrors.push(err104);
+                        }
+                        errors++;
+                    }
+                    if (typeof data33 == "number" && isFinite(data33)) {
+                        if (data33 < 0 || isNaN(data33)) {
+                            const err105 = {
                                 instancePath: instancePath + "/order/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_index/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_index/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
                             };
                             if (vErrors === null) {
-                                vErrors = [err104];
+                                vErrors = [err105];
                             } else {
-                                vErrors.push(err104);
+                                vErrors.push(err105);
                             }
                             errors++;
                         }
                     }
                 }
             } else {
-                const err105 = {
+                const err106 = {
                     instancePath: instancePath + "/order",
-                    schemaPath: "#/$defs/VectorBuffer_of_index/type",
+                    schemaPath: "#/$defs/Buffer_of_index/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
                 };
                 if (vErrors === null) {
-                    vErrors = [err105];
+                    vErrors = [err106];
                 } else {
-                    vErrors.push(err105);
+                    vErrors.push(err106);
                 }
                 errors++;
             }
@@ -2617,7 +2636,7 @@ function validate22(
                 }
             }
             if (!valid29) {
-                const err106 = {
+                const err107 = {
                     instancePath: instancePath + "/order",
                     schemaPath: "#/properties/order/oneOf",
                     keyword: "oneOf",
@@ -2625,9 +2644,9 @@ function validate22(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err106];
+                    vErrors = [err107];
                 } else {
-                    vErrors.push(err106);
+                    vErrors.push(err107);
                 }
                 errors++;
             } else {
@@ -2642,13 +2661,13 @@ function validate22(
             }
         }
         if (data.highlighted !== undefined) {
-            let data33 = data.highlighted;
-            const _errs108 = errors;
+            let data34 = data.highlighted;
+            const _errs109 = errors;
             let valid34 = false;
             let passing7 = null;
-            const _errs109 = errors;
-            if (!(typeof data33 == "number" && !(data33 % 1) && !isNaN(data33) && isFinite(data33))) {
-                const err107 = {
+            const _errs110 = errors;
+            if (!(typeof data34 == "number" && !(data34 % 1) && !isNaN(data34) && isFinite(data34))) {
+                const err108 = {
                     instancePath: instancePath + "/highlighted",
                     schemaPath: "#/properties/highlighted/oneOf/0/type",
                     keyword: "type",
@@ -2656,35 +2675,20 @@ function validate22(
                     message: "must be integer",
                 };
                 if (vErrors === null) {
-                    vErrors = [err107];
+                    vErrors = [err108];
                 } else {
-                    vErrors.push(err107);
+                    vErrors.push(err108);
                 }
                 errors++;
             }
-            if (typeof data33 == "number" && isFinite(data33)) {
-                if (data33 > 2147483646 || isNaN(data33)) {
-                    const err108 = {
+            if (typeof data34 == "number" && isFinite(data34)) {
+                if (data34 > 2147483646 || isNaN(data34)) {
+                    const err109 = {
                         instancePath: instancePath + "/highlighted",
                         schemaPath: "#/properties/highlighted/oneOf/0/maximum",
                         keyword: "maximum",
                         params: { comparison: "<=", limit: 2147483646 },
                         message: "must be <= 2147483646",
-                    };
-                    if (vErrors === null) {
-                        vErrors = [err108];
-                    } else {
-                        vErrors.push(err108);
-                    }
-                    errors++;
-                }
-                if (data33 < 0 || isNaN(data33)) {
-                    const err109 = {
-                        instancePath: instancePath + "/highlighted",
-                        schemaPath: "#/properties/highlighted/oneOf/0/minimum",
-                        keyword: "minimum",
-                        params: { comparison: ">=", limit: 0 },
-                        message: "must be >= 0",
                     };
                     if (vErrors === null) {
                         vErrors = [err109];
@@ -2693,15 +2697,30 @@ function validate22(
                     }
                     errors++;
                 }
+                if (data34 < 0 || isNaN(data34)) {
+                    const err110 = {
+                        instancePath: instancePath + "/highlighted",
+                        schemaPath: "#/properties/highlighted/oneOf/0/minimum",
+                        keyword: "minimum",
+                        params: { comparison: ">=", limit: 0 },
+                        message: "must be >= 0",
+                    };
+                    if (vErrors === null) {
+                        vErrors = [err110];
+                    } else {
+                        vErrors.push(err110);
+                    }
+                    errors++;
+                }
             }
-            var _valid7 = _errs109 === errors;
+            var _valid7 = _errs110 === errors;
             if (_valid7) {
                 valid34 = true;
                 passing7 = 0;
             }
-            const _errs111 = errors;
-            if (data33 !== null) {
-                const err110 = {
+            const _errs112 = errors;
+            if (data34 !== null) {
+                const err111 = {
                     instancePath: instancePath + "/highlighted",
                     schemaPath: "#/properties/highlighted/oneOf/1/type",
                     keyword: "type",
@@ -2709,13 +2728,13 @@ function validate22(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err110];
+                    vErrors = [err111];
                 } else {
-                    vErrors.push(err110);
+                    vErrors.push(err111);
                 }
                 errors++;
             }
-            var _valid7 = _errs111 === errors;
+            var _valid7 = _errs112 === errors;
             if (_valid7 && valid34) {
                 valid34 = false;
                 passing7 = [passing7, 1];
@@ -2726,7 +2745,7 @@ function validate22(
                 }
             }
             if (!valid34) {
-                const err111 = {
+                const err112 = {
                     instancePath: instancePath + "/highlighted",
                     schemaPath: "#/properties/highlighted/oneOf",
                     keyword: "oneOf",
@@ -2734,16 +2753,16 @@ function validate22(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err111];
+                    vErrors = [err112];
                 } else {
-                    vErrors.push(err111);
+                    vErrors.push(err112);
                 }
                 errors++;
             } else {
-                errors = _errs108;
+                errors = _errs109;
                 if (vErrors !== null) {
-                    if (_errs108) {
-                        vErrors.length = _errs108;
+                    if (_errs109) {
+                        vErrors.length = _errs109;
                     } else {
                         vErrors = null;
                     }
@@ -2751,17 +2770,17 @@ function validate22(
             }
         }
         if (data.matrix !== undefined) {
-            let data34 = data.matrix;
-            if (Array.isArray(data34)) {
-                const len7 = data34.length;
+            let data35 = data.matrix;
+            if (Array.isArray(data35)) {
+                const len7 = data35.length;
                 for (let i7 = 0; i7 < len7; i7++) {
-                    let data35 = data34[i7];
-                    if (Array.isArray(data35)) {
-                        const len8 = data35.length;
+                    let data36 = data35[i7];
+                    if (Array.isArray(data36)) {
+                        const len8 = data36.length;
                         for (let i8 = 0; i8 < len8; i8++) {
-                            let data36 = data35[i8];
-                            if (!(typeof data36 == "number" && isFinite(data36))) {
-                                const err112 = {
+                            let data37 = data36[i8];
+                            if (!(typeof data37 == "number" && isFinite(data37))) {
+                                const err113 = {
                                     instancePath: instancePath + "/matrix/" + i7 + "/" + i8,
                                     schemaPath: "#/properties/matrix/items/items/type",
                                     keyword: "type",
@@ -2769,15 +2788,15 @@ function validate22(
                                     message: "must be number",
                                 };
                                 if (vErrors === null) {
-                                    vErrors = [err112];
+                                    vErrors = [err113];
                                 } else {
-                                    vErrors.push(err112);
+                                    vErrors.push(err113);
                                 }
                                 errors++;
                             }
                         }
                     } else {
-                        const err113 = {
+                        const err114 = {
                             instancePath: instancePath + "/matrix/" + i7,
                             schemaPath: "#/properties/matrix/items/type",
                             keyword: "type",
@@ -2785,15 +2804,15 @@ function validate22(
                             message: "must be array",
                         };
                         if (vErrors === null) {
-                            vErrors = [err113];
+                            vErrors = [err114];
                         } else {
-                            vErrors.push(err113);
+                            vErrors.push(err114);
                         }
                         errors++;
                     }
                 }
             } else {
-                const err114 = {
+                const err115 = {
                     instancePath: instancePath + "/matrix",
                     schemaPath: "#/properties/matrix/type",
                     keyword: "type",
@@ -2801,42 +2820,27 @@ function validate22(
                     message: "must be array",
                 };
                 if (vErrors === null) {
-                    vErrors = [err114];
+                    vErrors = [err115];
                 } else {
-                    vErrors.push(err114);
+                    vErrors.push(err115);
                 }
                 errors++;
             }
         }
         if (data.selection !== undefined) {
-            let data37 = data.selection;
-            const _errs120 = errors;
+            let data38 = data.selection;
+            const _errs121 = errors;
             let valid39 = false;
             let passing8 = null;
-            const _errs121 = errors;
-            if (data37 && typeof data37 == "object" && !Array.isArray(data37)) {
-                if (data37.x0 === undefined) {
-                    const err115 = {
+            const _errs122 = errors;
+            if (data38 && typeof data38 == "object" && !Array.isArray(data38)) {
+                if (data38.x0 === undefined) {
+                    const err116 = {
                         instancePath: instancePath + "/selection",
                         schemaPath: "#/$defs/Box/required",
                         keyword: "required",
                         params: { missingProperty: "x0" },
                         message: "must have required property '" + "x0" + "'",
-                    };
-                    if (vErrors === null) {
-                        vErrors = [err115];
-                    } else {
-                        vErrors.push(err115);
-                    }
-                    errors++;
-                }
-                if (data37.x1 === undefined) {
-                    const err116 = {
-                        instancePath: instancePath + "/selection",
-                        schemaPath: "#/$defs/Box/required",
-                        keyword: "required",
-                        params: { missingProperty: "x1" },
-                        message: "must have required property '" + "x1" + "'",
                     };
                     if (vErrors === null) {
                         vErrors = [err116];
@@ -2845,9 +2849,24 @@ function validate22(
                     }
                     errors++;
                 }
-                for (const key7 in data37) {
+                if (data38.x1 === undefined) {
+                    const err117 = {
+                        instancePath: instancePath + "/selection",
+                        schemaPath: "#/$defs/Box/required",
+                        keyword: "required",
+                        params: { missingProperty: "x1" },
+                        message: "must have required property '" + "x1" + "'",
+                    };
+                    if (vErrors === null) {
+                        vErrors = [err117];
+                    } else {
+                        vErrors.push(err117);
+                    }
+                    errors++;
+                }
+                for (const key7 in data38) {
                     if (!(key7 === "x0" || key7 === "x1")) {
-                        const err117 = {
+                        const err118 = {
                             instancePath: instancePath + "/selection",
                             schemaPath: "#/$defs/Box/additionalProperties",
                             keyword: "additionalProperties",
@@ -2855,38 +2874,23 @@ function validate22(
                             message: "must NOT have additional properties",
                         };
                         if (vErrors === null) {
-                            vErrors = [err117];
+                            vErrors = [err118];
                         } else {
-                            vErrors.push(err117);
+                            vErrors.push(err118);
                         }
                         errors++;
                     }
                 }
-                if (data37.x0 !== undefined) {
-                    let data38 = data37.x0;
-                    if (typeof data38 == "number" && isFinite(data38)) {
-                        if (data38 >= 3.4028235677973366e38 || isNaN(data38)) {
-                            const err118 = {
+                if (data38.x0 !== undefined) {
+                    let data39 = data38.x0;
+                    if (typeof data39 == "number" && isFinite(data39)) {
+                        if (data39 >= 3.4028235677973366e38 || isNaN(data39)) {
+                            const err119 = {
                                 instancePath: instancePath + "/selection/x0",
                                 schemaPath: "#/$defs/Box/properties/x0/exclusiveMaximum",
                                 keyword: "exclusiveMaximum",
                                 params: { comparison: "<", limit: 3.4028235677973366e38 },
                                 message: "must be < 3.4028235677973366e+38",
-                            };
-                            if (vErrors === null) {
-                                vErrors = [err118];
-                            } else {
-                                vErrors.push(err118);
-                            }
-                            errors++;
-                        }
-                        if (data38 <= -3.4028235677973366e38 || isNaN(data38)) {
-                            const err119 = {
-                                instancePath: instancePath + "/selection/x0",
-                                schemaPath: "#/$defs/Box/properties/x0/exclusiveMinimum",
-                                keyword: "exclusiveMinimum",
-                                params: { comparison: ">", limit: -3.4028235677973366e38 },
-                                message: "must be > -3.4028235677973366e+38",
                             };
                             if (vErrors === null) {
                                 vErrors = [err119];
@@ -2895,8 +2899,23 @@ function validate22(
                             }
                             errors++;
                         }
+                        if (data39 <= -3.4028235677973366e38 || isNaN(data39)) {
+                            const err120 = {
+                                instancePath: instancePath + "/selection/x0",
+                                schemaPath: "#/$defs/Box/properties/x0/exclusiveMinimum",
+                                keyword: "exclusiveMinimum",
+                                params: { comparison: ">", limit: -3.4028235677973366e38 },
+                                message: "must be > -3.4028235677973366e+38",
+                            };
+                            if (vErrors === null) {
+                                vErrors = [err120];
+                            } else {
+                                vErrors.push(err120);
+                            }
+                            errors++;
+                        }
                     } else {
-                        const err120 = {
+                        const err121 = {
                             instancePath: instancePath + "/selection/x0",
                             schemaPath: "#/$defs/Box/properties/x0/type",
                             keyword: "type",
@@ -2904,38 +2923,23 @@ function validate22(
                             message: "must be number",
                         };
                         if (vErrors === null) {
-                            vErrors = [err120];
+                            vErrors = [err121];
                         } else {
-                            vErrors.push(err120);
+                            vErrors.push(err121);
                         }
                         errors++;
                     }
                 }
-                if (data37.x1 !== undefined) {
-                    let data39 = data37.x1;
-                    if (typeof data39 == "number" && isFinite(data39)) {
-                        if (data39 >= 3.4028235677973366e38 || isNaN(data39)) {
-                            const err121 = {
+                if (data38.x1 !== undefined) {
+                    let data40 = data38.x1;
+                    if (typeof data40 == "number" && isFinite(data40)) {
+                        if (data40 >= 3.4028235677973366e38 || isNaN(data40)) {
+                            const err122 = {
                                 instancePath: instancePath + "/selection/x1",
                                 schemaPath: "#/$defs/Box/properties/x1/exclusiveMaximum",
                                 keyword: "exclusiveMaximum",
                                 params: { comparison: "<", limit: 3.4028235677973366e38 },
                                 message: "must be < 3.4028235677973366e+38",
-                            };
-                            if (vErrors === null) {
-                                vErrors = [err121];
-                            } else {
-                                vErrors.push(err121);
-                            }
-                            errors++;
-                        }
-                        if (data39 <= -3.4028235677973366e38 || isNaN(data39)) {
-                            const err122 = {
-                                instancePath: instancePath + "/selection/x1",
-                                schemaPath: "#/$defs/Box/properties/x1/exclusiveMinimum",
-                                keyword: "exclusiveMinimum",
-                                params: { comparison: ">", limit: -3.4028235677973366e38 },
-                                message: "must be > -3.4028235677973366e+38",
                             };
                             if (vErrors === null) {
                                 vErrors = [err122];
@@ -2944,8 +2948,23 @@ function validate22(
                             }
                             errors++;
                         }
+                        if (data40 <= -3.4028235677973366e38 || isNaN(data40)) {
+                            const err123 = {
+                                instancePath: instancePath + "/selection/x1",
+                                schemaPath: "#/$defs/Box/properties/x1/exclusiveMinimum",
+                                keyword: "exclusiveMinimum",
+                                params: { comparison: ">", limit: -3.4028235677973366e38 },
+                                message: "must be > -3.4028235677973366e+38",
+                            };
+                            if (vErrors === null) {
+                                vErrors = [err123];
+                            } else {
+                                vErrors.push(err123);
+                            }
+                            errors++;
+                        }
                     } else {
-                        const err123 = {
+                        const err124 = {
                             instancePath: instancePath + "/selection/x1",
                             schemaPath: "#/$defs/Box/properties/x1/type",
                             keyword: "type",
@@ -2953,41 +2972,20 @@ function validate22(
                             message: "must be number",
                         };
                         if (vErrors === null) {
-                            vErrors = [err123];
+                            vErrors = [err124];
                         } else {
-                            vErrors.push(err123);
+                            vErrors.push(err124);
                         }
                         errors++;
                     }
                 }
             } else {
-                const err124 = {
+                const err125 = {
                     instancePath: instancePath + "/selection",
                     schemaPath: "#/$defs/Box/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
-                };
-                if (vErrors === null) {
-                    vErrors = [err124];
-                } else {
-                    vErrors.push(err124);
-                }
-                errors++;
-            }
-            var _valid8 = _errs121 === errors;
-            if (_valid8) {
-                valid39 = true;
-                passing8 = 0;
-            }
-            const _errs129 = errors;
-            if (data37 !== null) {
-                const err125 = {
-                    instancePath: instancePath + "/selection",
-                    schemaPath: "#/properties/selection/oneOf/1/type",
-                    keyword: "type",
-                    params: { type: "null" },
-                    message: "must be null",
                 };
                 if (vErrors === null) {
                     vErrors = [err125];
@@ -2996,7 +2994,28 @@ function validate22(
                 }
                 errors++;
             }
-            var _valid8 = _errs129 === errors;
+            var _valid8 = _errs122 === errors;
+            if (_valid8) {
+                valid39 = true;
+                passing8 = 0;
+            }
+            const _errs130 = errors;
+            if (data38 !== null) {
+                const err126 = {
+                    instancePath: instancePath + "/selection",
+                    schemaPath: "#/properties/selection/oneOf/1/type",
+                    keyword: "type",
+                    params: { type: "null" },
+                    message: "must be null",
+                };
+                if (vErrors === null) {
+                    vErrors = [err126];
+                } else {
+                    vErrors.push(err126);
+                }
+                errors++;
+            }
+            var _valid8 = _errs130 === errors;
             if (_valid8 && valid39) {
                 valid39 = false;
                 passing8 = [passing8, 1];
@@ -3007,7 +3026,7 @@ function validate22(
                 }
             }
             if (!valid39) {
-                const err126 = {
+                const err127 = {
                     instancePath: instancePath + "/selection",
                     schemaPath: "#/properties/selection/oneOf",
                     keyword: "oneOf",
@@ -3015,16 +3034,16 @@ function validate22(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err126];
+                    vErrors = [err127];
                 } else {
-                    vErrors.push(err126);
+                    vErrors.push(err127);
                 }
                 errors++;
             } else {
-                errors = _errs120;
+                errors = _errs121;
                 if (vErrors !== null) {
-                    if (_errs120) {
-                        vErrors.length = _errs120;
+                    if (_errs121) {
+                        vErrors.length = _errs121;
                     } else {
                         vErrors = null;
                     }
@@ -3032,13 +3051,13 @@ function validate22(
             }
         }
         if (data.tree !== undefined) {
-            let data40 = data.tree;
-            const _errs132 = errors;
+            let data41 = data.tree;
+            const _errs133 = errors;
             let valid42 = false;
             let passing9 = null;
-            const _errs133 = errors;
+            const _errs134 = errors;
             if (
-                !validate23(data40, {
+                !validate23(data41, {
                     instancePath: instancePath + "/tree",
                     parentData: data,
                     parentDataProperty: "tree",
@@ -3049,14 +3068,14 @@ function validate22(
                 vErrors = vErrors === null ? validate23.errors : vErrors.concat(validate23.errors);
                 errors = vErrors.length;
             }
-            var _valid9 = _errs133 === errors;
+            var _valid9 = _errs134 === errors;
             if (_valid9) {
                 valid42 = true;
                 passing9 = 0;
             }
-            const _errs134 = errors;
-            if (data40 !== null) {
-                const err127 = {
+            const _errs135 = errors;
+            if (data41 !== null) {
+                const err128 = {
                     instancePath: instancePath + "/tree",
                     schemaPath: "#/properties/tree/oneOf/1/type",
                     keyword: "type",
@@ -3064,13 +3083,13 @@ function validate22(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err127];
+                    vErrors = [err128];
                 } else {
-                    vErrors.push(err127);
+                    vErrors.push(err128);
                 }
                 errors++;
             }
-            var _valid9 = _errs134 === errors;
+            var _valid9 = _errs135 === errors;
             if (_valid9 && valid42) {
                 valid42 = false;
                 passing9 = [passing9, 1];
@@ -3081,7 +3100,7 @@ function validate22(
                 }
             }
             if (!valid42) {
-                const err128 = {
+                const err129 = {
                     instancePath: instancePath + "/tree",
                     schemaPath: "#/properties/tree/oneOf",
                     keyword: "oneOf",
@@ -3089,16 +3108,16 @@ function validate22(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err128];
+                    vErrors = [err129];
                 } else {
-                    vErrors.push(err128);
+                    vErrors.push(err129);
                 }
                 errors++;
             } else {
-                errors = _errs132;
+                errors = _errs133;
                 if (vErrors !== null) {
-                    if (_errs132) {
-                        vErrors.length = _errs132;
+                    if (_errs133) {
+                        vErrors.length = _errs133;
                     } else {
                         vErrors = null;
                     }
@@ -3106,7 +3125,7 @@ function validate22(
             }
         }
     } else {
-        const err129 = {
+        const err130 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -3114,9 +3133,9 @@ function validate22(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err129];
+            vErrors = [err130];
         } else {
-            vErrors.push(err129);
+            vErrors.push(err130);
         }
         errors++;
     }
@@ -3852,10 +3871,10 @@ const schema51 = {
                         exclusiveMaximum: 3.4028235677973366e38,
                     },
                 },
-                { $ref: "#/$defs/VectorBuffer_of_number" },
+                { $ref: "#/$defs/Buffer_of_number" },
             ],
         },
-        colors: { oneOf: [{ type: "array", items: { type: "string" } }, { $ref: "#/$defs/VectorBuffer_of_string" }] },
+        colors: { oneOf: [{ type: "array", items: { type: "string" } }, { $ref: "#/$defs/Buffer_of_string" }] },
     },
 };
 function validate33(
@@ -4033,7 +4052,7 @@ function validate33(
                 if (data1.$buffer === undefined) {
                     const err9 = {
                         instancePath: instancePath + "/values",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -4048,7 +4067,7 @@ function validate33(
                 if (data1.dtype === undefined) {
                     const err10 = {
                         instancePath: instancePath + "/values",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -4063,7 +4082,7 @@ function validate33(
                 if (data1.length === undefined) {
                     const err11 = {
                         instancePath: instancePath + "/values",
-                        schemaPath: "#/$defs/VectorBuffer_of_number/required",
+                        schemaPath: "#/$defs/Buffer_of_number/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -4079,7 +4098,7 @@ function validate33(
                     if (!(key1 === "$buffer" || key1 === "dtype" || key1 === "length")) {
                         const err12 = {
                             instancePath: instancePath + "/values",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_number/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key1 },
                             message: "must NOT have additional properties",
@@ -4097,7 +4116,7 @@ function validate33(
                     if (!(typeof data3 == "number" && !(data3 % 1) && !isNaN(data3) && isFinite(data3))) {
                         const err13 = {
                             instancePath: instancePath + "/values/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -4113,7 +4132,7 @@ function validate33(
                         if (data3 < 0 || isNaN(data3)) {
                             const err14 = {
                                 instancePath: instancePath + "/values/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_number/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_number/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -4143,7 +4162,7 @@ function validate33(
                     )) {
                         const err15 = {
                             instancePath: instancePath + "/values/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema34.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -4161,7 +4180,7 @@ function validate33(
                     if (!(typeof data5 == "number" && !(data5 % 1) && !isNaN(data5) && isFinite(data5))) {
                         const err16 = {
                             instancePath: instancePath + "/values/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_number/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_number/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -4177,7 +4196,7 @@ function validate33(
                         if (data5 < 0 || isNaN(data5)) {
                             const err17 = {
                                 instancePath: instancePath + "/values/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_number/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_number/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -4194,7 +4213,7 @@ function validate33(
             } else {
                 const err18 = {
                     instancePath: instancePath + "/values",
-                    schemaPath: "#/$defs/VectorBuffer_of_number/type",
+                    schemaPath: "#/$defs/Buffer_of_number/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -4291,7 +4310,7 @@ function validate33(
                 if (data6.$buffer === undefined) {
                     const err22 = {
                         instancePath: instancePath + "/colors",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -4306,7 +4325,7 @@ function validate33(
                 if (data6.dtype === undefined) {
                     const err23 = {
                         instancePath: instancePath + "/colors",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -4321,7 +4340,7 @@ function validate33(
                 if (data6.length === undefined) {
                     const err24 = {
                         instancePath: instancePath + "/colors",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -4337,7 +4356,7 @@ function validate33(
                     if (!(key2 === "$buffer" || key2 === "dtype" || key2 === "length")) {
                         const err25 = {
                             instancePath: instancePath + "/colors",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_string/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key2 },
                             message: "must NOT have additional properties",
@@ -4355,7 +4374,7 @@ function validate33(
                     if (!(typeof data8 == "number" && !(data8 % 1) && !isNaN(data8) && isFinite(data8))) {
                         const err26 = {
                             instancePath: instancePath + "/colors/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -4371,7 +4390,7 @@ function validate33(
                         if (data8 < 0 || isNaN(data8)) {
                             const err27 = {
                                 instancePath: instancePath + "/colors/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -4389,7 +4408,7 @@ function validate33(
                     if (!(data6.dtype === "string")) {
                         const err28 = {
                             instancePath: instancePath + "/colors/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema38.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -4407,7 +4426,7 @@ function validate33(
                     if (!(typeof data10 == "number" && !(data10 % 1) && !isNaN(data10) && isFinite(data10))) {
                         const err29 = {
                             instancePath: instancePath + "/colors/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -4423,7 +4442,7 @@ function validate33(
                         if (data10 < 0 || isNaN(data10)) {
                             const err30 = {
                                 instancePath: instancePath + "/colors/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -4440,7 +4459,7 @@ function validate33(
             } else {
                 const err31 = {
                     instancePath: instancePath + "/colors",
-                    schemaPath: "#/$defs/VectorBuffer_of_string/type",
+                    schemaPath: "#/$defs/Buffer_of_string/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -4512,8 +4531,8 @@ const schema54 = {
     required: ["kind", "keys", "colors"],
     properties: {
         kind: { const: "CategoricalPalette" },
-        keys: { oneOf: [{ type: "array", items: { type: "string" } }, { $ref: "#/$defs/VectorBuffer_of_string" }] },
-        colors: { oneOf: [{ type: "array", items: { type: "string" } }, { $ref: "#/$defs/VectorBuffer_of_string" }] },
+        keys: { oneOf: [{ type: "array", items: { type: "string" } }, { $ref: "#/$defs/Buffer_of_string" }] },
+        colors: { oneOf: [{ type: "array", items: { type: "string" } }, { $ref: "#/$defs/Buffer_of_string" }] },
     },
 };
 function validate34(
@@ -4659,7 +4678,7 @@ function validate34(
                 if (data1.$buffer === undefined) {
                     const err7 = {
                         instancePath: instancePath + "/keys",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -4674,7 +4693,7 @@ function validate34(
                 if (data1.dtype === undefined) {
                     const err8 = {
                         instancePath: instancePath + "/keys",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -4689,7 +4708,7 @@ function validate34(
                 if (data1.length === undefined) {
                     const err9 = {
                         instancePath: instancePath + "/keys",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -4705,7 +4724,7 @@ function validate34(
                     if (!(key1 === "$buffer" || key1 === "dtype" || key1 === "length")) {
                         const err10 = {
                             instancePath: instancePath + "/keys",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_string/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key1 },
                             message: "must NOT have additional properties",
@@ -4723,7 +4742,7 @@ function validate34(
                     if (!(typeof data3 == "number" && !(data3 % 1) && !isNaN(data3) && isFinite(data3))) {
                         const err11 = {
                             instancePath: instancePath + "/keys/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -4739,7 +4758,7 @@ function validate34(
                         if (data3 < 0 || isNaN(data3)) {
                             const err12 = {
                                 instancePath: instancePath + "/keys/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -4757,7 +4776,7 @@ function validate34(
                     if (!(data1.dtype === "string")) {
                         const err13 = {
                             instancePath: instancePath + "/keys/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema38.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -4775,7 +4794,7 @@ function validate34(
                     if (!(typeof data5 == "number" && !(data5 % 1) && !isNaN(data5) && isFinite(data5))) {
                         const err14 = {
                             instancePath: instancePath + "/keys/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -4791,7 +4810,7 @@ function validate34(
                         if (data5 < 0 || isNaN(data5)) {
                             const err15 = {
                                 instancePath: instancePath + "/keys/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -4808,7 +4827,7 @@ function validate34(
             } else {
                 const err16 = {
                     instancePath: instancePath + "/keys",
-                    schemaPath: "#/$defs/VectorBuffer_of_string/type",
+                    schemaPath: "#/$defs/Buffer_of_string/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",
@@ -4905,7 +4924,7 @@ function validate34(
                 if (data6.$buffer === undefined) {
                     const err20 = {
                         instancePath: instancePath + "/colors",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "$buffer" },
                         message: "must have required property '" + "$buffer" + "'",
@@ -4920,7 +4939,7 @@ function validate34(
                 if (data6.dtype === undefined) {
                     const err21 = {
                         instancePath: instancePath + "/colors",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "dtype" },
                         message: "must have required property '" + "dtype" + "'",
@@ -4935,7 +4954,7 @@ function validate34(
                 if (data6.length === undefined) {
                     const err22 = {
                         instancePath: instancePath + "/colors",
-                        schemaPath: "#/$defs/VectorBuffer_of_string/required",
+                        schemaPath: "#/$defs/Buffer_of_string/required",
                         keyword: "required",
                         params: { missingProperty: "length" },
                         message: "must have required property '" + "length" + "'",
@@ -4951,7 +4970,7 @@ function validate34(
                     if (!(key2 === "$buffer" || key2 === "dtype" || key2 === "length")) {
                         const err23 = {
                             instancePath: instancePath + "/colors",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/additionalProperties",
+                            schemaPath: "#/$defs/Buffer_of_string/additionalProperties",
                             keyword: "additionalProperties",
                             params: { additionalProperty: key2 },
                             message: "must NOT have additional properties",
@@ -4969,7 +4988,7 @@ function validate34(
                     if (!(typeof data8 == "number" && !(data8 % 1) && !isNaN(data8) && isFinite(data8))) {
                         const err24 = {
                             instancePath: instancePath + "/colors/$buffer",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -4985,7 +5004,7 @@ function validate34(
                         if (data8 < 0 || isNaN(data8)) {
                             const err25 = {
                                 instancePath: instancePath + "/colors/$buffer",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/%24buffer/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/%24buffer/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -5003,7 +5022,7 @@ function validate34(
                     if (!(data6.dtype === "string")) {
                         const err26 = {
                             instancePath: instancePath + "/colors/dtype",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/dtype/enum",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/dtype/enum",
                             keyword: "enum",
                             params: { allowedValues: schema38.properties.dtype.enum },
                             message: "must be equal to one of the allowed values",
@@ -5021,7 +5040,7 @@ function validate34(
                     if (!(typeof data10 == "number" && !(data10 % 1) && !isNaN(data10) && isFinite(data10))) {
                         const err27 = {
                             instancePath: instancePath + "/colors/length",
-                            schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/type",
+                            schemaPath: "#/$defs/Buffer_of_string/properties/length/type",
                             keyword: "type",
                             params: { type: "integer" },
                             message: "must be integer",
@@ -5037,7 +5056,7 @@ function validate34(
                         if (data10 < 0 || isNaN(data10)) {
                             const err28 = {
                                 instancePath: instancePath + "/colors/length",
-                                schemaPath: "#/$defs/VectorBuffer_of_string/properties/length/minimum",
+                                schemaPath: "#/$defs/Buffer_of_string/properties/length/minimum",
                                 keyword: "minimum",
                                 params: { comparison: ">=", limit: 0 },
                                 message: "must be >= 0",
@@ -5054,7 +5073,7 @@ function validate34(
             } else {
                 const err29 = {
                     instancePath: instancePath + "/colors",
-                    schemaPath: "#/$defs/VectorBuffer_of_string/type",
+                    schemaPath: "#/$defs/Buffer_of_string/type",
                     keyword: "type",
                     params: { type: "object" },
                     message: "must be object",

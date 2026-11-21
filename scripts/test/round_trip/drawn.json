@@ -14,9 +14,9 @@
             },
             "bounds": { "x0": 0, "x1": 1 },
             "mode": "slow",
-            "scales": { "$buffer": 0, "dtype": "float32", "length": 1 },
+            "scales": { "$buffer": 0 },
             "status": "complete"
         }
     },
-    "buffers": [[1]]
+    "buffers": [{ "dtype": "float32", "values": [1] }]
 }

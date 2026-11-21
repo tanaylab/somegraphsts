@@ -232,8 +232,8 @@ build/.did.determinism: build/native/test_sum $(GENERATED_TS) ts/test/determinis
 	@touch $@
 
 build/.did.test-ts: $(TS_SOURCES) $(SCRIPTS) $(GENERATED_TS) | build
-	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --src=src --all=false \
-	    node --test 'test/*.test.ts'
+	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
+	    --src=src --all=false node --test 'test/*.test.ts'
 	@touch $@
 
 build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts | build
@@ -243,7 +243,8 @@ build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.co
 # Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the
 # generated goldens. Giving c8 an exclude replaces its defaults, so those which matter are repeated.
 build/.did.test-scripts: $(SCRIPTS) $(JULIA_FORMAT_ENV) | build
-	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts --src=scripts --all=false \
+	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts \
+	    --temp-directory=build/coverage/scripts/tmp --src=scripts --all=false \
 	    --include 'scripts/**' --exclude '**/*.test.ts' --exclude '**/*.d.ts' --exclude 'scripts/test/golden/**' \
 	    node --test 'scripts/test/*.test.ts'
 	@touch $@

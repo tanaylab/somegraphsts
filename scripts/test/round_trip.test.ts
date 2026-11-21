@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { type Buffers, type SchemaCheck, validate_message } from "../../ts/src/validation.ts";
+import { type SchemaCheck, validate_message } from "../../ts/src/validation.ts";
 import { check_points_graph } from "./golden/typescript/check_schema.js";
 import { SCHEMA_VERSION } from "./golden/typescript/types.ts";
 
@@ -20,15 +20,22 @@ const BEYOND_SCHEMA: ReadonlySet<string> = new Set([
     "a tree which joins a node twice",
     "a tree with a wrong size",
     "a negative index in a buffer",
+    "an index below its base in a buffer",
 ]);
 
-// The values of a buffer of a canonical case. Their dtype is that of the references to the buffer.
-type BufferValues = readonly (number | boolean | string)[];
+// A buffer of a canonical case: its dtype, and its values, or (for bad bytes) its raw bytes. Its length is the given
+// one, or that of its values.
+interface CaseBuffer {
+    readonly dtype: string;
+    readonly length?: number;
+    readonly values?: readonly (number | boolean | string)[];
+    readonly bytes?: readonly number[];
+}
 
 // A value on the wire and its buffers.
 interface WireValue {
     readonly value: unknown;
-    readonly buffers: readonly BufferValues[];
+    readonly buffers: readonly CaseBuffer[];
 }
 
 // A valid canonical case: the name of its type, its wire value, and its buffers. If writing what was read gives
@@ -44,8 +51,9 @@ type CasePath = readonly (string | number)[];
 // A patch of an invalid case: setting the value at a path, or removing it.
 type Patch = { readonly set: CasePath; readonly to: unknown } | { readonly remove: CasePath };
 
-// An invalid canonical case: a valid case with patches, or a value of a type, and the error of reading it. Its message
-// has the `version` (by default, the schema's), unless the whole `message` is given.
+// An invalid canonical case: a valid case with patches, or a value of a type, and the error of reading it. Its
+// `buffers` replace those of the valid case. Its message has the `version` (by default, the schema's), and the
+// `descriptions` of the buffers (by default, those of its buffers), unless the whole `message` is given.
 interface InvalidCase {
     readonly name: string;
     readonly base?: string;
@@ -54,8 +62,8 @@ interface InvalidCase {
     readonly patches?: readonly Patch[];
     readonly version?: string;
     readonly message?: unknown;
-    readonly buffers?: readonly BufferValues[];
-    readonly byte_buffers?: readonly (readonly number[])[];
+    readonly buffers?: readonly CaseBuffer[];
+    readonly descriptions?: unknown;
     readonly error: { readonly path: CasePath; readonly message: string };
 }
 
@@ -64,27 +72,16 @@ function read_case(name: string): unknown {
     return JSON.parse(readFileSync(join(ROUND_TRIP, name), "utf8"));
 }
 
-// The dtype of each buffer which a value refers to, by the index of the buffer.
-function buffer_dtypes(value: unknown, dtypes: Map<number, string> = new Map<number, string>()): Map<number, string> {
-    if (Array.isArray(value)) {
-        for (const item of value) {
-            buffer_dtypes(item, dtypes);
-        }
-    } else if (typeof value === "object" && value !== null) {
-        const { $buffer: index, dtype } = value as Readonly<Record<string, unknown>>;
-        if (typeof index === "number" && typeof dtype === "string") {
-            dtypes.set(index, dtype);
-        } else {
-            for (const item of Object.values(value)) {
-                buffer_dtypes(item, dtypes);
-            }
-        }
+// The bytes of a buffer of a case: its raw bytes, or its encoded values. A buffer of no values is empty, whatever its
+// dtype.
+function encoded_buffer(buffer: CaseBuffer): ArrayBufferView {
+    const { dtype, values, bytes } = buffer;
+    if (bytes !== undefined) {
+        return new Uint8Array(bytes);
     }
-    return dtypes;
-}
-
-// The bytes of the values of a buffer of some dtype. A buffer of no values is empty, whatever its dtype.
-function encoded_buffer(values: BufferValues, dtype: string | undefined): ArrayBufferView {
+    if (values === undefined) {
+        throw new Error(`a buffer of a case has neither values nor bytes: ${JSON.stringify(buffer)}`);
+    }
     if (values.length === 0) {
         return new Uint8Array(0);
     }
@@ -114,20 +111,18 @@ function encoded_buffer(values: BufferValues, dtype: string | undefined): ArrayB
         case "string":
             return new TextEncoder().encode(values.map((text) => `${String(text)}\0`).join(""));
         default:
-            throw new Error(`a buffer of a case has no known dtype: ${String(dtype)}`);
+            throw new Error(`a buffer of a case has no known dtype: ${dtype}`);
     }
 }
 
-// The bytes of the buffers of a value. The dtype of a buffer which the value doesn't refer to (e.g. after a patch) is
-// that of the `base` value's reference, if any.
-function encoded_buffers(value: unknown, buffers: readonly BufferValues[], base: unknown = null): Buffers {
-    const dtypes = buffer_dtypes(value, buffer_dtypes(base));
-    return buffers.map((values, index) => encoded_buffer(values, dtypes.get(index)));
+// The descriptions of the buffers of a case, as a message gives them.
+function descriptions_of(buffers: readonly CaseBuffer[]): unknown[] {
+    return buffers.map((buffer) => ({ dtype: buffer.dtype, length: buffer.length ?? buffer.values?.length }));
 }
 
-// A value in its envelope.
-function message_of(value: unknown, version: string = SCHEMA_VERSION): unknown {
-    return { version, value };
+// A value in its envelope, with the descriptions of its buffers.
+function message_of(value: unknown, descriptions: unknown, version: string = SCHEMA_VERSION): unknown {
+    return { version, buffers: descriptions, value };
 }
 
 // A path of a canonical case as JS validation writes it, starting with `value`.
@@ -176,11 +171,9 @@ describe("the canonical wire cases", () => {
         if (check !== undefined) {
             for (const wire of [valid_case, ...(valid_case.written === undefined ? [] : [valid_case.written])]) {
                 it(`validate ${name}${wire === valid_case ? "" : " as written"}`, () => {
-                    const buffers = encoded_buffers(wire.value, wire.buffers);
-                    assert.deepEqual(
-                        validate_message(check, SCHEMA_VERSION, message_of(wire.value), buffers, "value", 0),
-                        [],
-                    );
+                    const message = message_of(wire.value, descriptions_of(wire.buffers));
+                    const buffers = wire.buffers.map(encoded_buffer);
+                    assert.deepEqual(validate_message(check, SCHEMA_VERSION, message, buffers, "value", 0), []);
                 });
             }
         }
@@ -201,10 +194,16 @@ describe("the canonical wire cases", () => {
                     patched(value, patch.remove, undefined);
                 }
             }
-            const buffers =
-                invalid_case.byte_buffers?.map((bytes) => new Uint8Array(bytes)) ??
-                encoded_buffers(value, invalid_case.buffers ?? base?.buffers ?? [], base?.value);
-            const message = "message" in invalid_case ? invalid_case.message : message_of(value, invalid_case.version);
+            const case_buffers = invalid_case.buffers ?? base?.buffers ?? [];
+            const buffers = case_buffers.map(encoded_buffer);
+            const message =
+                "message" in invalid_case
+                    ? invalid_case.message
+                    : message_of(
+                          value,
+                          invalid_case.descriptions ?? descriptions_of(case_buffers),
+                          invalid_case.version,
+                      );
             const problems = validate_message(check, SCHEMA_VERSION, message, buffers, "value", 0);
             if (BEYOND_SCHEMA.has(invalid_case.name)) {
                 assert.deepEqual(problems, []);

@@ -7,9 +7,16 @@ import { type Buffers, type SchemaCheck, validate_message } from "../src/validat
 
 type Json = Record<string, unknown>;
 
+// A binary buffer sent with a message, and its description in the message.
+interface DescribedBuffer {
+    readonly dtype: string;
+    readonly length: number;
+    readonly bytes: ArrayBufferView;
+}
+
 const DATA: Json = {
     kind: "PointsGraphData",
-    xs: { $buffer: 0, dtype: "float32", length: 2 },
+    xs: { $buffer: 0 },
     sizes: null,
     counts: [1, 2],
     mask: null,
@@ -37,7 +44,7 @@ const CONFIGURATION: Json = {
     title: "",
 };
 
-const BUFFERS: Buffers = [new Float32Array(2)];
+const BUFFERS: readonly DescribedBuffer[] = [{ dtype: "float32", length: 2, bytes: new Float32Array(2) }];
 
 // A graph of the fixture schema, with some fields of its data and configuration replaced (or removed, if undefined).
 function graph_with(data: Json = {}, configuration: Json = {}, graph: Json = {}): Json {
@@ -52,25 +59,70 @@ function graph_with(data: Json = {}, configuration: Json = {}, graph: Json = {})
 }
 
 // The problems of a message of the fixture schema, as `path: message` lines.
-function message_problems(message: unknown, buffers: Buffers = BUFFERS, index_base: 0 | 1 = 0): string[] {
+function message_problems(message: unknown, buffers: Buffers = [], index_base: 0 | 1 = 0): string[] {
     return validate_message(check_points_graph, SCHEMA_VERSION, message, buffers, "graph", index_base).map(
         ({ path, message: text }) => `${path}: ${text}`,
     );
 }
 
-// The problems of a graph of the fixture schema, in a message, as `path: message` lines.
-function problems_of(value: unknown, buffers: Buffers = BUFFERS, index_base: 0 | 1 = 0): string[] {
-    return message_problems({ version: SCHEMA_VERSION, value }, buffers, index_base);
+// The problems of a graph of the fixture schema, in a message with its described buffers, as `path: message` lines.
+function problems_of(value: unknown, buffers: readonly DescribedBuffer[] = BUFFERS, index_base: 0 | 1 = 0): string[] {
+    const descriptions = buffers.map(({ dtype, length }) => ({ dtype, length }));
+    const message = { version: SCHEMA_VERSION, buffers: descriptions, value };
+    return message_problems(
+        message,
+        buffers.map(({ bytes }) => bytes),
+        index_base,
+    );
+}
+
+// A buffer of bytes, and its description.
+function bytes_buffer(dtype: string, length: number, bytes: readonly number[]): DescribedBuffer {
+    return { dtype, length, bytes: new Uint8Array(bytes) };
 }
 
 describe("validate_message", () => {
     it("rejects a message which isn't an envelope", () => {
-        assert.deepEqual(message_problems(graph_with()), ["graph: expected {version, value}"]);
+        assert.deepEqual(message_problems(graph_with()), ["graph: expected {version, buffers, value}"]);
     });
 
     it("rejects another schema version", () => {
-        assert.deepEqual(message_problems({ version: "0.9", value: graph_with() }), [
+        assert.deepEqual(message_problems({ version: "0.9", buffers: [], value: graph_with() }), [
             'graph: has the schema version "0.9", not "1.0"',
+        ]);
+    });
+
+    it("rejects buffer descriptions which aren't a list", () => {
+        assert.deepEqual(message_problems({ version: SCHEMA_VERSION, buffers: {}, value: graph_with() }), [
+            "graph: expected {version, buffers, value}",
+        ]);
+    });
+
+    it("rejects another number of buffer descriptions than of buffers", () => {
+        const message = { version: SCHEMA_VERSION, buffers: [], value: graph_with() };
+        assert.deepEqual(message_problems(message, [new Float32Array(2)]), [
+            "graph: there are 0 buffer descriptions, but 1 buffers",
+        ]);
+    });
+
+    it("rejects a buffer description which isn't {dtype, length}", () => {
+        for (const description of [
+            5,
+            [],
+            { dtype: "float32" },
+            { dtype: 5, length: 2 },
+            { dtype: "int8", length: 1.5 },
+        ]) {
+            const message = { version: SCHEMA_VERSION, buffers: [description], value: graph_with() };
+            assert.deepEqual(message_problems(message, [new Float32Array(2)]), [
+                "graph: the buffer 0 isn't described as {dtype, length}",
+            ]);
+        }
+    });
+
+    it("rejects a buffer of an unknown dtype", () => {
+        assert.deepEqual(problems_of(graph_with(), [bytes_buffer("float16", 2, [0, 0, 0, 0])]), [
+            'graph: the buffer 0 has an unknown dtype: "float16"',
         ]);
     });
 
@@ -83,8 +135,59 @@ describe("validate_message", () => {
     });
 
     it("accepts a buffer reference in a nullable array", () => {
-        const sizes = { $buffer: 1, dtype: "float32", length: 2 };
-        assert.deepEqual(problems_of(graph_with({ sizes }), [new Float32Array(2), new Float32Array(2)]), []);
+        const sizes = { $buffer: 1 };
+        assert.deepEqual(problems_of(graph_with({ sizes }), [...BUFFERS, ...BUFFERS]), []);
+    });
+
+    it("accepts references which share a buffer", () => {
+        assert.deepEqual(problems_of(graph_with({ sizes: { $buffer: 0 } })), []);
+    });
+
+    it("accepts a reference of indices with a base", () => {
+        const order = { $buffer: 1, base: 1 };
+        const indices = { dtype: "int32", length: 2, bytes: new Int32Array([2, 1]) };
+        assert.deepEqual(problems_of(graph_with({ order }), [...BUFFERS, indices]), []);
+    });
+
+    it("rejects a base of a reference of non-indices", () => {
+        const counts = { $buffer: 1, base: 1 };
+        const integers = { dtype: "int32", length: 2, bytes: new Int32Array(2) };
+        assert.deepEqual(problems_of(graph_with({ counts }), [...BUFFERS, integers]), [
+            "graph.data.counts.base: is not a field",
+        ]);
+    });
+
+    it("rejects a base which isn't 0 or 1", () => {
+        const order = { $buffer: 1, base: 2 };
+        const indices = { dtype: "int32", length: 2, bytes: new Int32Array(2) };
+        assert.deepEqual(problems_of(graph_with({ order }), [...BUFFERS, indices]), [
+            "graph.data.order.base: is not a base (0 or 1): 2",
+        ]);
+    });
+
+    it("rejects a reference without its buffer, with a single error", () => {
+        assert.deepEqual(problems_of(graph_with({ order: { base: 1 } })), ["graph.data.order.$buffer: is missing"]);
+    });
+
+    it("rejects a reference which gives its dtype or length", () => {
+        assert.deepEqual(problems_of(graph_with({ xs: { $buffer: 0, dtype: "float32", length: 2 } })), [
+            "graph.data.xs.dtype: is not a field",
+            "graph.data.xs.length: is not a field",
+        ]);
+    });
+
+    it("rejects a reference to a buffer which isn't an index", () => {
+        assert.deepEqual(problems_of(graph_with({ xs: { $buffer: -1 } }), []), [
+            "graph.data.xs.$buffer: is not a buffer index: -1",
+        ]);
+        assert.deepEqual(problems_of(graph_with({ xs: { $buffer: "0" } }), []), [
+            'graph.data.xs.$buffer: is not a buffer index: "0"',
+        ]);
+    });
+
+    it("rejects a tree with a merge of less than 2 leaves", () => {
+        const tree = { lefts: [0], rights: [1], heights: [1], sizes: [1], order: [0, 1], linkage: "ward" };
+        assert.deepEqual(problems_of(graph_with({ tree })), ["graph.data.tree.sizes[0]: must be >= 2"]);
     });
 
     it("accepts a tree", () => {
@@ -99,13 +202,8 @@ describe("validate_message", () => {
         assert.deepEqual(problems_of(graph_with({ tree })), []);
     });
 
-    it("rejects a tree with a merge of less than 2 leaves", () => {
-        const tree = { lefts: [0], rights: [1], heights: [1], sizes: [1], order: [0, 1], linkage: "ward" };
-        assert.deepEqual(problems_of(graph_with({ tree })), ["graph.data.tree.sizes[0]: must be >= 2"]);
-    });
-
     it("rejects a value which isn't an object", () => {
-        assert.deepEqual(problems_of(5), ["graph: must be object"]);
+        assert.deepEqual(problems_of(5, []), ["graph: must be object"]);
     });
 
     it("rejects another graph kind", () => {
@@ -177,15 +275,23 @@ describe("validate_message", () => {
     });
 
     it("accepts a buffer of any numeric dtype for numbers", () => {
-        const xs = { $buffer: 0, dtype: "uint64", length: 2 };
-        assert.deepEqual(problems_of(graph_with({ xs }), [new BigUint64Array(2)]), []);
+        assert.deepEqual(problems_of(graph_with(), [{ dtype: "uint64", length: 2, bytes: new BigUint64Array(2) }]), []);
     });
 
     it("rejects a buffer of a dtype which doesn't fit the field", () => {
-        const dtypes = '["int8","int16","int32","int64","uint8","uint16","uint32","uint64"]';
-        assert.deepEqual(problems_of(graph_with({ order: { $buffer: 1, dtype: "float64", length: 2 } }), []), [
-            `graph.data.order.dtype: must be one of: ${dtypes}`,
-        ]);
+        const floats = { dtype: "float64", length: 2, bytes: new Float64Array(2) };
+        const strings = bytes_buffer("string", 2, [97, 0, 98, 0]);
+        const bytes = bytes_buffer("int8", 2, [0, 1]);
+        const reference = { $buffer: 1 };
+        const cases: [Json, DescribedBuffer, string][] = [
+            [{ xs: reference }, strings, 'graph.data.xs: is not a dtype of numbers: "string"'],
+            [{ order: reference }, floats, 'graph.data.order: is not a dtype of integers: "float64"'],
+            [{ mask: reference }, bytes, 'graph.data.mask: is not a dtype of booleans: "int8"'],
+            [{ names: reference }, floats, 'graph.data.names: is not a dtype of strings: "float64"'],
+        ];
+        for (const [data, buffer, problem] of cases) {
+            assert.deepEqual(problems_of(graph_with(data), [...BUFFERS, buffer]), [problem]);
+        }
     });
 
     it("rejects an inline integer which doesn't fit in an int32", () => {
@@ -201,36 +307,39 @@ describe("validate_message", () => {
     });
 
     it("accepts a buffer of bools and a buffer of strings", () => {
-        const mask = { $buffer: 1, dtype: "bool", length: 2 };
-        const names = { $buffer: 2, dtype: "string", length: 2 };
-        const strings = new TextEncoder().encode("a\0\u00e9\0");
-        assert.deepEqual(problems_of(graph_with({ mask, names }), [...BUFFERS, new Uint8Array([0, 1]), strings]), []);
+        const mask = { $buffer: 1 };
+        const names = { $buffer: 2 };
+        const strings = { dtype: "string", length: 2, bytes: new TextEncoder().encode("a\0\u00e9\0") };
+        assert.deepEqual(
+            problems_of(graph_with({ mask, names }), [...BUFFERS, bytes_buffer("bool", 2, [0, 1]), strings]),
+            [],
+        );
     });
 
     it("rejects a bool byte which isn't 0 or 1", () => {
-        const mask = { $buffer: 1, dtype: "bool", length: 2 };
-        assert.deepEqual(problems_of(graph_with({ mask }), [...BUFFERS, new Uint8Array([1, 2])], 1), [
+        const mask = { $buffer: 1 };
+        assert.deepEqual(problems_of(graph_with({ mask }), [...BUFFERS, bytes_buffer("bool", 2, [1, 2])], 1), [
             "graph.data.mask[2]: expected a bool byte (0 or 1): 2",
         ]);
     });
 
     it("rejects a string buffer without a final NUL", () => {
-        const names = { $buffer: 1, dtype: "string", length: 1 };
-        assert.deepEqual(problems_of(graph_with({ names }), [...BUFFERS, new Uint8Array([97])]), [
+        const names = { $buffer: 1 };
+        assert.deepEqual(problems_of(graph_with({ names }), [...BUFFERS, bytes_buffer("string", 1, [97])]), [
             "graph.data.names: the buffer 1 doesn't end with a NUL",
         ]);
     });
 
     it("rejects a string buffer with another number of strings", () => {
-        const names = { $buffer: 1, dtype: "string", length: 1 };
-        assert.deepEqual(problems_of(graph_with({ names }), [...BUFFERS, new Uint8Array([97, 0, 98, 0])]), [
+        const names = { $buffer: 1 };
+        assert.deepEqual(problems_of(graph_with({ names }), [...BUFFERS, bytes_buffer("string", 1, [97, 0, 98, 0])]), [
             "graph.data.names: the buffer 1 has 2 strings, but the length is 1",
         ]);
     });
 
     it("rejects a string buffer which isn't UTF-8", () => {
-        const names = { $buffer: 1, dtype: "string", length: 1 };
-        assert.deepEqual(problems_of(graph_with({ names }), [...BUFFERS, new Uint8Array([255, 0])]), [
+        const names = { $buffer: 1 };
+        assert.deepEqual(problems_of(graph_with({ names }), [...BUFFERS, bytes_buffer("string", 1, [255, 0])]), [
             "graph.data.names: the buffer 1 isn't UTF-8",
         ]);
     });
@@ -242,20 +351,18 @@ describe("validate_message", () => {
     });
 
     it("rejects a buffer of the wrong size", () => {
-        assert.deepEqual(problems_of(graph_with(), [new Float32Array(3)]), [
+        assert.deepEqual(problems_of(graph_with(), [{ dtype: "float32", length: 2, bytes: new Float32Array(3) }]), [
             "graph.data.xs: the buffer 0 has 12 bytes, but 2 float32 elements need 8",
         ]);
     });
 
     it("rejects a buffer which isn't referenced", () => {
-        assert.deepEqual(problems_of(graph_with({ xs: [1, 2] }), [new Float32Array(2)]), [
-            "graph: the buffer 0 isn't referenced",
-        ]);
+        assert.deepEqual(problems_of(graph_with({ xs: [1, 2] })), ["graph: the buffer 0 isn't referenced"]);
     });
 
     it("fails loudly on a check which fails without saying why", () => {
         const check: SchemaCheck = () => false;
-        const message = { version: "1.0", value: {} };
+        const message = { version: "1.0", buffers: [], value: {} };
         assert.throws(() => validate_message(check, "1.0", message, [], "graph", 0), /failed without reporting why/);
     });
 
@@ -263,7 +370,7 @@ describe("validate_message", () => {
         const check = Object.assign(() => false, {
             errors: [{ instancePath: "", keyword: "if", message: "must match", params: {} }],
         });
-        const message = { version: "1.0", value: {} };
+        const message = { version: "1.0", buffers: [], value: {} };
         assert.throws(
             () => validate_message(check, "1.0", message, [], "graph", 0),
             /an unexpected schema check error/,

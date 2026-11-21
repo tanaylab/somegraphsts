@@ -24,7 +24,7 @@
                     "description": "The scale of each point.",
                     "oneOf": [
                         { "type": "array", "items": { "type": "number" } },
-                        { "$ref": "somegraphs.schema.json#/$defs/VectorBuffer" }
+                        { "$ref": "somegraphs.schema.json#/$defs/Buffer" }
                     ]
                 },
                 "status": { "description": "How the drawing went.", "$ref": "#/$defs/Status" }

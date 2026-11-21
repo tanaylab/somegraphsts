@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { load_schema, SchemaError, type SchemaFile } from "../generator/load_schema.ts";
-import { type Definition, DTYPES, type StructDefinition } from "../generator/model.ts";
+import { type Definition, type StructDefinition } from "../generator/model.ts";
 
 type Json = Record<string, unknown>;
 
@@ -33,26 +33,28 @@ function field(type: Json, default_value: unknown): Json {
     return { ...type, default: default_value, description: "A field." };
 }
 
-function buffer(dtype: Json = { enum: [...DTYPES] }): Json {
-    const counter = { type: "integer", minimum: 0, description: "A counter." };
+function buffer(base: Json = { enum: [0, 1] }): Json {
     return {
         description: "A buffer.",
         type: "object",
         additionalProperties: false,
-        required: ["$buffer", "dtype", "length"],
-        properties: { $buffer: counter, dtype: { ...dtype, description: "The dtype." }, length: counter },
+        required: ["$buffer"],
+        properties: {
+            $buffer: { type: "integer", minimum: 0, description: "A counter." },
+            base: { ...base, description: "The base." },
+        },
     };
 }
 
 function vector(items: Json, ...alternatives: Json[]): Json {
-    return { oneOf: [{ type: "array", items }, ref("VectorBuffer"), ...alternatives] };
+    return { oneOf: [{ type: "array", items }, ref("Buffer"), ...alternatives] };
 }
 
 const BUFFERABLE = vector(NUMBER);
 
 const BASE_DEFINITIONS: Json = {
     Index: { description: "A 0-based index.", type: "integer", minimum: 0 },
-    VectorBuffer: buffer(),
+    Buffer: buffer(),
     Shape: { description: "A {Circle} or a {Polygon}.", oneOf: [ref("Circle"), ref("Polygon")] },
     Polygon: { description: "A polygon.", oneOf: [ref("Square")] },
     Circle: member("Circle", { radius: field(NUMBER, 1) }),
@@ -107,7 +109,7 @@ describe("load_schema", () => {
         assert.deepEqual(
             [...definitions.keys()],
             [
-                "VectorBuffer",
+                "Buffer",
                 "Shape",
                 "Polygon",
                 "Circle",
@@ -149,12 +151,12 @@ describe("load_schema", () => {
             doc: ["A mode."],
             values: ["fast", "slow"],
         });
-        assert.deepEqual(definitions.get("VectorBuffer"), {
+        assert.deepEqual(definitions.get("Buffer"), {
             kind: "buffer",
             role: "input",
-            name: "VectorBuffer",
+            name: "Buffer",
             doc: ["A buffer."],
-            field_docs: { $buffer: ["A counter."], dtype: ["The dtype."], length: ["A counter."] },
+            field_docs: { $buffer: ["A counter."], base: ["The base."] },
         });
     });
 
@@ -164,13 +166,13 @@ describe("load_schema", () => {
         assert.deepEqual(
             data.fields.map((data_field) => data_field.type),
             [
-                { kind: "array", element: number, buffer: "VectorBuffer" },
-                { kind: "nullable", inner: { kind: "array", element: number, buffer: "VectorBuffer" } },
+                { kind: "array", element: number, buffer: "Buffer" },
+                { kind: "nullable", inner: { kind: "array", element: number, buffer: "Buffer" } },
                 {
                     kind: "nullable",
-                    inner: { kind: "array", element: { kind: "scalar", scalar: "string" }, buffer: "VectorBuffer" },
+                    inner: { kind: "array", element: { kind: "scalar", scalar: "string" }, buffer: "Buffer" },
                 },
-                { kind: "array", element: { kind: "index" }, buffer: "VectorBuffer" },
+                { kind: "array", element: { kind: "index" }, buffer: "Buffer" },
                 { kind: "nullable", inner: { kind: "struct", name: "Box" } },
             ],
         );
@@ -205,7 +207,7 @@ describe("load_schema", () => {
         const vector_of = (scalar: string) => ({
             kind: "array",
             element: { kind: "scalar", scalar },
-            buffer: "VectorBuffer",
+            buffer: "Buffer",
         });
         assert.deepEqual(
             box.fields.slice(1).map((box_field) => box_field.type),
@@ -432,7 +434,7 @@ function outputs_with(definitions: Json = {}): Json {
                 {
                     order: { type: "array", items: inputs("Index"), description: "The order." },
                     bounds: { ...inputs("Box"), description: "The bounds." },
-                    scales: { oneOf: [{ type: "array", items: NUMBER }, inputs("VectorBuffer")], description: "S." },
+                    scales: { oneOf: [{ type: "array", items: NUMBER }, inputs("Buffer")], description: "S." },
                     status: { ...ref("Status"), description: "The status." },
                 },
                 { required: ["order", "bounds", "scales", "status"] },
@@ -478,7 +480,7 @@ describe("load_schema with outputs", () => {
             [
                 { kind: "array", element: { kind: "index" }, buffer: null },
                 { kind: "struct", name: "Box" },
-                { kind: "array", element: { kind: "scalar", scalar: "number" }, buffer: "VectorBuffer" },
+                { kind: "array", element: { kind: "scalar", scalar: "number" }, buffer: "Buffer" },
                 { kind: "enum", name: "Status" },
             ],
         );
@@ -516,8 +518,8 @@ describe("load_schema with outputs", () => {
         },
         {
             name: "a buffer in the outputs",
-            schema: outputs_with({ VectorBuffer: buffer() }),
-            path: `${OUTPUTS}#/$defs/VectorBuffer`,
+            schema: outputs_with({ Buffer: buffer() }),
+            path: `${OUTPUTS}#/$defs/Buffer`,
         },
         {
             name: "an output field with a default",
@@ -604,21 +606,24 @@ describe("load_schema rejects", () => {
             path: "#/$defs/Index",
         },
         {
-            name: "a buffer of other dtypes",
-            schema: schema_with({ VectorBuffer: buffer({ enum: ["float32"] }) }),
-            path: "#/$defs/VectorBuffer",
+            name: "a buffer of other bases",
+            schema: schema_with({ Buffer: buffer({ enum: [0] }) }),
+            path: "#/$defs/Buffer",
         },
         {
-            name: "a buffer whose counters aren't objects",
-            schema: schema_with({
-                VectorBuffer: { ...buffer(), properties: { $buffer: 0, dtype: { enum: [...DTYPES] }, length: 0 } },
-            }),
-            path: "#/$defs/VectorBuffer",
+            name: "a buffer whose index isn't an object",
+            schema: schema_with({ Buffer: { ...buffer(), properties: { $buffer: 0, base: { enum: [0, 1] } } } }),
+            path: "#/$defs/Buffer",
+        },
+        {
+            name: "a buffer whose base is required",
+            schema: schema_with({ Buffer: { ...buffer(), required: ["$buffer", "base"] } }),
+            path: "#/$defs/Buffer",
         },
         {
             name: "a buffer which isn't an object",
-            schema: schema_with({ VectorBuffer: { ...buffer(), type: "array" } }),
-            path: "#/$defs/VectorBuffer",
+            schema: schema_with({ Buffer: { ...buffer(), type: "array" } }),
+            path: "#/$defs/Buffer",
         },
         {
             name: "a missing version",
@@ -759,7 +764,7 @@ describe("load_schema rejects", () => {
         },
         {
             name: "a direct buffer reference",
-            schema: schema_with(box_with({ x0: field(ref("VectorBuffer"), {}) })),
+            schema: schema_with(box_with({ x0: field(ref("Buffer"), {}) })),
             path: `${X0}/$ref`,
         },
         {
@@ -900,7 +905,7 @@ describe("load_schema rejects", () => {
                         {
                             oneOf: [
                                 { type: "array", items: NUMBER },
-                                { ...ref("VectorBuffer"), title: "x" },
+                                { ...ref("Buffer"), title: "x" },
                             ],
                         },
                         [],

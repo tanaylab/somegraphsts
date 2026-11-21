@@ -27,7 +27,7 @@ function read_case(path::AbstractString)::Any
     return parsed(JSON.parse(read(path, String)))
 end
 
-# The valid cases, which every language reads and writes back unchanged.
+# The valid cases, which every language reads and writes back with the same values.
 const VALID_CASES = [
     path for path in sort(readdir(ROUND_TRIP_DIRECTORY; join = true)) if
     endswith(path, ".json") && basename(path) != "invalid.json"
@@ -51,23 +51,22 @@ const CASE_DTYPES = Dict(
     "bool" => Bool,
 )
 
-# The buffers of a canonical case, from their values. The dtype of each is that of the references to it in the `value`.
-function case_buffers(buffers::AbstractVector, value)::Vector{Vector{UInt8}}
-    dtypes = Dict{Int, String}()
-    collect_dtypes!(dtypes, value)
-    return Vector{UInt8}[case_buffer(dtypes[index - 1], values) for (index, values) in enumerate(buffers)]
-end
-
-# Collect the dtype of each buffer which a JSON value refers to.
-function collect_dtypes!(dtypes::Dict{Int, String}, json)::Nothing
-    if json isa AbstractDict && haskey(json, "\$buffer")
-        dtypes[Int(json["\$buffer"])] = json["dtype"]
-    elseif json isa AbstractDict || json isa AbstractVector
-        for item in (json isa AbstractDict ? values(json) : json)
-            collect_dtypes!(dtypes, item)
+# The descriptions and the bytes of the buffers of a canonical case. Each buffer is given by its dtype and its values,
+# or by its dtype, its length and its bytes. Its length is the number of its values, unless it is given.
+function case_buffers(entries::AbstractVector)::Tuple{Vector{Any}, Vector{Vector{UInt8}}}
+    descriptions = Any[]
+    buffers = Vector{UInt8}[]
+    for entry in entries
+        if haskey(entry, "bytes")
+            push!(buffers, UInt8[byte for byte in entry["bytes"]])
+            push!(descriptions, Dict{String, Any}("dtype" => entry["dtype"], "length" => entry["length"]))
+        else
+            push!(buffers, case_buffer(entry["dtype"], entry["values"]))
+            n_values = get(entry, "length", length(entry["values"]))
+            push!(descriptions, Dict{String, Any}("dtype" => entry["dtype"], "length" => n_values))
         end
     end
-    return nothing
+    return (descriptions, buffers)
 end
 
 # The bytes of a buffer of some dtype, from its values.
@@ -79,9 +78,38 @@ function case_buffer(dtype::AbstractString, values::AbstractVector)::Vector{UInt
     return collect(reinterpret(UInt8, htol.(type[type(value) for value in values])))
 end
 
-# The message of a case's value, with the version of the schema (or another one).
-function envelope(value; version = SCHEMA_VERSION)::Dict{String, Any}
-    return Dict{String, Any}("version" => version, "value" => value)
+# The values of a buffer of some dtype, from its bytes.
+function case_values(dtype::AbstractString, bytes::AbstractVector{UInt8})::Vector
+    if dtype == "string"
+        return String[String(part) for part in split(String(copy(bytes)), '\0')[1:(end - 1)]]
+    end
+    return ltoh.(collect(reinterpret(CASE_DTYPES[dtype], copy(bytes))))
+end
+
+# A JSON value with each buffer reference replaced by the dtype and the values of its buffer, with indices 0-based. Wire
+# forms which reference the same values differently (e.g. with another base, or another sharing) resolve the same.
+function resolved(json, descriptions::AbstractVector, buffers::AbstractVector)::Any
+    if json isa AbstractDict && haskey(json, "\$buffer")
+        index = Int(json["\$buffer"]) + 1
+        dtype = descriptions[index]["dtype"]
+        values = case_values(dtype, buffers[index])
+        @assert length(values) == descriptions[index]["length"]
+        if haskey(json, "base")
+            values = values .- json["base"]
+        end
+        return Dict{String, Any}("dtype" => dtype, "values" => values)
+    elseif json isa AbstractDict
+        return Dict{String, Any}(key => resolved(item, descriptions, buffers) for (key, item) in json)
+    elseif json isa AbstractVector
+        return Any[resolved(item, descriptions, buffers) for item in json]
+    else
+        return json
+    end
+end
+
+# The message of a case's value and the descriptions of its buffers, with the version of the schema (or another one).
+function envelope(value, descriptions::AbstractVector; version = SCHEMA_VERSION)::Dict{String, Any}
+    return Dict{String, Any}("version" => version, "buffers" => descriptions, "value" => value)
 end
 
 # A path of a canonical case (keys, and 0-based indices) as Julia writes it, starting with `value`.
@@ -101,17 +129,17 @@ end
 
 # The name of the type, the message and the buffers of an invalid case. The message holds its base case's value with
 # its patches, or its own value, with its own version (if any), unless the case gives the whole message. The buffers are
-# its own (as values or as bytes), or its base case's.
+# its own, or its base case's. The message describes them, unless the case gives its own descriptions.
 function invalid_case(case::AbstractDict)::Tuple{String, Any, Vector{Vector{UInt8}}}
     if haskey(case, "base")
         base = read_case(joinpath(ROUND_TRIP_DIRECTORY, case["base"]))
         type_name = base["type"]
         value = base["value"]
-        buffers = case_buffers(base["buffers"], value)
+        descriptions, buffers = case_buffers(base["buffers"])
     else
         type_name = case["type"]
         value = case["value"]
-        buffers = Vector{UInt8}[]
+        descriptions, buffers = case_buffers([])
     end
     for patch in get(case, "patches", [])
         path = haskey(patch, "set") ? patch["set"] : patch["remove"]
@@ -125,12 +153,11 @@ function invalid_case(case::AbstractDict)::Tuple{String, Any, Vector{Vector{UInt
             delete!(container, path[end])
         end
     end
-    if haskey(case, "byte_buffers")
-        buffers = Vector{UInt8}[UInt8[byte for byte in bytes] for bytes in case["byte_buffers"]]
-    elseif haskey(case, "buffers")
-        buffers = case_buffers(case["buffers"], value)
+    if haskey(case, "buffers")
+        descriptions, buffers = case_buffers(case["buffers"])
     end
-    message = get(case, "message", envelope(value; version = get(case, "version", SCHEMA_VERSION)))
+    descriptions = get(case, "descriptions", descriptions)
+    message = get(case, "message", envelope(value, descriptions; version = get(case, "version", SCHEMA_VERSION)))
     return (type_name, message, buffers)
 end
 
@@ -380,7 +407,8 @@ end
                 ),
             )
             json = message_json(text)
-            dtypes = Dict(name => json["value"][name]["dtype"] for name in ("xs", "sizes", "counts", "mask", "order"))
+            description = name -> json["buffers"][json["value"][name]["\$buffer"] + 1]
+            dtypes = Dict(name => description(name)["dtype"] for name in ("xs", "sizes", "counts", "mask", "order"))
             @test dtypes == Dict(
                 "xs" => "float32",
                 "sizes" => "float32",
@@ -388,24 +416,27 @@ end
                 "mask" => "bool",
                 "order" => "uint8",
             )
+            order_index = json["value"]["order"]["\$buffer"]
+            @test json["value"]["order"]["base"] == 1
+            @test buffers[order_index + 1] == UInt8[2, 1]
             data = from_wire(PointsGraphData, text, buffers)
             @test data.xs == Float32[1, 2.5]
             @test data.mask == [true, false]
             @test data.order isa Vector{UInt8}
             @test data.order == [2, 1]
-            json["value"]["order"]["dtype"] = "uint8"
-            buffers[json["value"]["order"]["\$buffer"] + 1] = UInt8[255]
-            json["value"]["order"]["length"] = 1
-            @test_throws "value.order[1]: does not fit in a 1-based uint8 index" from_wire(
-                PointsGraphData,
-                JSON.json(json),
-                buffers,
-            )
+            json["value"]["order"] = Dict("\$buffer" => order_index)
+            @test from_wire(PointsGraphData, JSON.json(json), buffers).order == [3, 2]
+            buffers[order_index + 1] = UInt8[255]
+            description("order")["length"] = 1
+            order = from_wire(PointsGraphData, JSON.json(json), buffers).order
+            @test order isa Vector{UInt16}
+            @test order == [256]
         end
 
         @testset "inline arrays" begin
             text, _ = to_wire(PointsGraphData())
             json = message_json(text)
+            json["buffers"] = []
             json["value"]["xs"] = [1, 2.5]
             json["value"]["counts"] = [3]
             json["value"]["order"] = [1, 0]
@@ -416,9 +447,29 @@ end
             @test data.order == [2, 1]
         end
 
+        @testset "shared buffers" begin
+            xs = Float64[0.5, 2]
+            counts = Int32[2, 1]
+            text, buffers = to_wire(PointsGraphData(; xs, sizes = xs, counts, order = counts))
+            json = message_json(text)
+            @test length(buffers) == 2
+            @test json["value"]["sizes"] == json["value"]["xs"]
+            @test json["value"]["order"] == Dict("\$buffer" => json["value"]["counts"]["\$buffer"], "base" => 1)
+            data = from_wire(PointsGraphData, text, buffers)
+            @test data.sizes === data.xs
+            @test data.order === data.counts
+            json["value"]["order"] = Dict("\$buffer" => json["value"]["counts"]["\$buffer"])
+            data = from_wire(PointsGraphData, JSON.json(json), buffers)
+            @test data.order == [3, 2]
+            @test data.order !== data.counts
+            values = Integer[1, 2]
+            _, buffers = to_wire(PointsGraphData(; xs = values, counts = values, order = Int32[]))
+            @test length(buffers) == 2
+        end
+
         @testset "failures to read" begin
             for (version, text) in ((2, "2"), (nothing, "null"), ([], "an array"), (Dict(), "an object"))
-                wire_message = JSON.json(envelope(Dict{String, Any}(); version))
+                wire_message = JSON.json(envelope(Dict{String, Any}(), []; version))
                 error_message = "value: has the schema version $(text), not $(repr(SCHEMA_VERSION))"
                 @test_throws error_message from_wire(Box, wire_message)
             end
@@ -460,16 +511,19 @@ end
             @testset "$(basename(path))" begin
                 case = read_case(path)
                 type = getfield(SomeGraphsSchema, Symbol(case["type"]))
-                buffers = case_buffers(case["buffers"], case["value"])
+                descriptions, buffers = case_buffers(case["buffers"])
                 written = get(case, "written", case)
-                expected_buffers = case_buffers(written["buffers"], written["value"])
-                text, written_buffers = to_wire(from_wire(type, JSON.json(envelope(case["value"])), buffers))
-                @test message_json(text) == envelope(written["value"])
-                @test written_buffers == expected_buffers
+                expected = resolved(written["value"], case_buffers(written["buffers"])...)
+                text, written_buffers =
+                    to_wire(from_wire(type, JSON.json(envelope(case["value"], descriptions)), buffers))
+                json = message_json(text)
+                @test json["version"] == SCHEMA_VERSION
+                @test resolved(json["value"], json["buffers"], written_buffers) == expected
                 if get(case, "is_default", false)
                     text, written_buffers = to_wire(type())
-                    @test message_json(text) == envelope(case["value"])
-                    @test written_buffers == buffers
+                    json = message_json(text)
+                    @test resolved(json["value"], json["buffers"], written_buffers) ==
+                          resolved(case["value"], descriptions, buffers)
                 end
             end
         end

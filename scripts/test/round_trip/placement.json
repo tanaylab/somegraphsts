@@ -5,8 +5,8 @@
         "tree": null,
         "bounds": { "x0": -0.5, "x1": 0.5 },
         "mode": "fast",
-        "scales": { "$buffer": 0, "dtype": "float32", "length": 2 },
+        "scales": { "$buffer": 0 },
         "status": "partial"
     },
-    "buffers": [[0.5, 4]]
+    "buffers": [{ "dtype": "float32", "values": [0.5, 4] }]
 }

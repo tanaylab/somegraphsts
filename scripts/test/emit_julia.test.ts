@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { julia_module } from "../generator/emit_julia.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
+    BUFFER,
     field,
     graph_kind,
     INDEX,
@@ -18,7 +19,6 @@ import {
     TREE,
     union,
     vector,
-    VECTOR_BUFFER,
 } from "./schema_builders.ts";
 
 // The Julia module of the inputs schema with these definitions.
@@ -30,7 +30,7 @@ describe("julia_module emits", () => {
     const julia = julia_of({
         Index: INDEX,
         Tree: TREE,
-        VectorBuffer: VECTOR_BUFFER,
+        Buffer: BUFFER,
         Box: struct({ x0: field(NUMBER, 0) }, { description: "A box at an {Index}." }),
         ...graph_kind("Points"),
         Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] },
@@ -64,7 +64,7 @@ describe("julia_module emits", () => {
     });
 
     it("writes and reads buffers by the kind of their elements", () => {
-        const write = 'Core.invokelatest(write_buffer, value.counts, buffers, "$(path).counts", :integer)';
+        const write = 'Core.invokelatest(write_buffer, value.counts, writer, "$(path).counts", :integer)';
         assert.ok(julia.includes(`${write}::Union{Dict{String, Any}, Vector{Any}}`));
         assert.match(julia, /read_bufferable\(object\["order"\], reader, "\$\(path\)\.order", :index\)/);
     });
@@ -89,6 +89,7 @@ describe("julia_module emits", () => {
 
     it("precompiles the wire forms of the default graphs and of the buffers", () => {
         assert.match(julia, /^PrecompileTools\.@compile_workload begin\n {4}precompile_wire\(PointsGraph\(\)\)$/m);
+        assert.match(julia, /^ {8}reader = WireReader\(writer\.buffers, writer\.descriptions, "value"\)$/m);
         assert.match(julia, /^export precompile_wire$/m);
     });
 
@@ -223,7 +224,7 @@ describe("julia_module rejects", () => {
         {
             name: "two members of a union with two array fields, the first of strings",
             definitions: {
-                VectorBuffer: VECTOR_BUFFER,
+                Buffer: BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
                     keys: field(vector(STRING), []),
@@ -239,7 +240,7 @@ describe("julia_module rejects", () => {
         {
             name: "two members of a union with two array fields, the first of numbers",
             definitions: {
-                VectorBuffer: VECTOR_BUFFER,
+                Buffer: BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
                     values: field(vector(NUMBER), []),

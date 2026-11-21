@@ -8,6 +8,7 @@ in the ``PYTHONPATH``), and that the module of the real schema (in dist/python) 
 import importlib.util
 import json
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 from typing import TypeVar
@@ -231,12 +232,12 @@ def test_array_errors() -> None:
         data.names = np.array([1])
 
 
-# The checks of a field which holds a single index, which no field of the fixture has.
+# The range checks of a field which holds a single index.
 def test_single_index() -> None:
     assert schema._check_scalar_index(3, "value") == 3
     with pytest.raises(ValueError, match=r"^value: does not fit in an int32$"):
         schema._check_scalar_index(2**31, "value")
-    reader = schema._WireReader([])
+    reader = schema._WireReader([], [])
     assert schema._read_scalar_index(3, reader, "value") == 3
     with pytest.raises(ValueError, match=r"^value: does not fit in an int32$"):
         schema._read_scalar_index(2**31, reader, "value")
@@ -333,9 +334,11 @@ def test_wire_arrays() -> None:
     xs = np.array([1.5, -2], dtype=np.float32)
     data = schema.PointsGraphData(xs=xs, sizes=np.array([1.5], dtype=">f8"), names=["a"])
     wire, buffers = schema.to_wire(data)
-    assert wire["value"]["xs"] == {"$buffer": 0, "dtype": "float32", "length": 2}
+    assert wire["value"]["xs"] == {"$buffer": 0}
+    assert wire["buffers"][0] == {"dtype": "float32", "length": 2}
     assert np.shares_memory(np.frombuffer(buffers[0], dtype=np.float32), xs)
-    assert wire["value"]["sizes"] == {"$buffer": 1, "dtype": "float64", "length": 1}
+    assert wire["value"]["sizes"] == {"$buffer": 1}
+    assert wire["buffers"][1] == {"dtype": "float64", "length": 1}
     assert bytes(buffers[1]) == np.array([1.5], dtype="<f8").tobytes()
     data.xs = np.arange(4.0)[::2]
     wire, buffers = schema.to_wire(data)
@@ -344,6 +347,37 @@ def test_wire_arrays() -> None:
     assert read.xs.dtype == np.float64
     assert read.names is not None
     assert read.names.dtype == np.dtype("T")
+
+
+def test_wire_shared_buffers() -> None:
+    xs = np.array([1.5, -2], dtype=np.float32)
+    indices = np.array([1, 0], dtype=np.int32)
+    data = schema.PointsGraphData(xs=xs, sizes=xs, counts=indices, order=indices)
+    wire, buffers = schema.to_wire(data)
+    assert wire["buffers"] == [{"dtype": "float32", "length": 2}, {"dtype": "int32", "length": 2}]
+    assert len(buffers) == 2
+    assert [wire["value"][name] for name in ("xs", "sizes", "counts", "order")] == [
+        {"$buffer": 0},
+        {"$buffer": 0},
+        {"$buffer": 1},
+        {"$buffer": 1},
+    ]
+    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    assert read.sizes is read.xs
+    assert read.order is read.counts
+    wire["value"]["counts"] = {"$buffer": 0}
+    wire["value"]["xs"] = {"$buffer": 1}
+    wire["value"]["sizes"] = None
+    wire["value"]["order"] = {"$buffer": 0, "base": 1}
+    buffers = [np.array([2, 1], dtype="<i4").data.cast("B"), buffers[0]]
+    wire["buffers"] = [{"dtype": "int32", "length": 2}, {"dtype": "float32", "length": 2}]
+    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    assert read.counts.tolist() == [2, 1]
+    assert read.order.tolist() == [1, 0]
+    reader = schema._WireReader([("int32", 2)], [np.array([2, 1], dtype="<i4").tobytes()])
+    reference = {"$buffer": 0, "base": 1}
+    first = schema._read_buffer(reference, reader, "value", schema._INDICES)
+    assert schema._read_buffer(reference, reader, "value", schema._INDICES) is first
 
 
 def test_wire_tree() -> None:
@@ -427,49 +461,66 @@ def test_wire_read_failures() -> None:
         schema.from_wire(int, {})  # type: ignore[type-var]
 
 
-# The dtype of each buffer which a (wire) value refers to, by its index.
-def _buffer_dtypes(value: Any, dtypes: dict[int, str]) -> dict[int, str]:
-    if isinstance(value, dict):
-        if "$buffer" in value:
-            dtypes[int(value["$buffer"])] = value["dtype"]
+# A buffer reference without the index of its buffer, which no canonical case has.
+def test_wire_reference_without_buffer() -> None:
+    wire, buffers = schema.to_wire(schema.PointsGraphData())
+    wire["value"]["xs"] = {}
+    with pytest.raises(ValueError, match=r"^value\.xs\.\$buffer: is missing$"):
+        schema.from_wire(schema.PointsGraphData, wire, buffers)
+
+
+# The descriptions and the bytes of the buffers of a canonical case. Each buffer is its values of a dtype (with its
+# length, if given), or its raw bytes and its length.
+def _case_buffers(buffers: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[bytes]]:
+    descriptions = []
+    data = []
+    for buffer in buffers:
+        dtype = buffer["dtype"]
+        if "bytes" in buffer:
+            data.append(bytes(buffer["bytes"]))
+        elif dtype == "string":
+            data.append("".join(f"{text}\0" for text in buffer["values"]).encode("utf-8"))
         else:
-            for item in value.values():
-                _buffer_dtypes(item, dtypes)
-    elif isinstance(value, list):
-        for item in value:
-            _buffer_dtypes(item, dtypes)
-    return dtypes
+            data.append(np.asarray(buffer["values"], dtype=schema._DTYPES[dtype]).tobytes())
+        descriptions.append({"dtype": dtype, "length": buffer.get("length", len(buffer.get("values", [])))})
+    return descriptions, data
 
 
-# The buffers of a canonical case, each of the dtype its references in the case's value give.
-def _case_buffers(value: Any, buffers: list[list[Any]]) -> list[bytes]:
-    dtypes = _buffer_dtypes(value, {})
-    return [
-        (
-            "".join(f"{text}\0" for text in values).encode("utf-8")
-            if dtypes[index] == "string"
-            else np.asarray(values, dtype=schema._DTYPES[dtypes[index]]).tobytes()
-        )
-        for index, values in enumerate(buffers)
-    ]
+# A wire value with each buffer reference replaced by its dtype and its values (with 0-based indices), so values
+# written with other buffers or bases compare equal.
+def _resolved(value: Any, descriptions: list[dict[str, Any]], buffers: Sequence[bytes | memoryview]) -> Any:
+    if isinstance(value, dict):
+        if "$buffer" not in value:
+            return {key: _resolved(item, descriptions, buffers) for key, item in value.items()}
+        index = int(value["$buffer"])
+        dtype = descriptions[index]["dtype"]
+        if dtype == "string":
+            return {"dtype": dtype, "values": bytes(buffers[index]).decode("utf-8").split("\0")[:-1]}
+        values = np.frombuffer(buffers[index], dtype=schema._DTYPES[dtype]).tolist()
+        if "base" in value:
+            values = [element - value["base"] for element in values]
+        return {"dtype": dtype, "values": values}
+    if isinstance(value, list):
+        return [_resolved(item, descriptions, buffers) for item in value]
+    return value
 
 
 @pytest.mark.parametrize("case_path", _VALID_CASES, ids=lambda path: path.stem)
 def test_round_trip(case_path: Path) -> None:
     case = json.loads(case_path.read_text())
     struct_type = getattr(schema, case["type"])
-    buffers = _case_buffers(case["value"], case["buffers"])
+    descriptions, buffers = _case_buffers(case["buffers"])
     written = case.get("written", case)
-    expected_wire = {"version": schema.SCHEMA_VERSION, "value": written["value"]}
-    expected_buffers = _case_buffers(written["value"], written["buffers"])
-    value = schema.from_wire(struct_type, {"version": schema.SCHEMA_VERSION, "value": case["value"]}, buffers)
-    wire, written_buffers = schema.to_wire(value)
-    assert json.loads(json.dumps(wire)) == expected_wire
-    assert [bytes(buffer) for buffer in written_buffers] == expected_buffers
+    expected = _resolved(written["value"], *_case_buffers(written["buffers"]))
+    message = {"version": schema.SCHEMA_VERSION, "buffers": descriptions, "value": case["value"]}
+    values = [schema.from_wire(struct_type, message, buffers)]
     if case.get("is_default", False):
-        wire, written_buffers = schema.to_wire(struct_type())
-        assert json.loads(json.dumps(wire)) == expected_wire
-        assert [bytes(buffer) for buffer in written_buffers] == expected_buffers
+        values.append(struct_type())
+    for value in values:
+        wire, written_buffers = schema.to_wire(value)
+        wire = json.loads(json.dumps(wire))
+        assert wire["version"] == schema.SCHEMA_VERSION
+        assert _resolved(wire["value"], wire["buffers"], written_buffers) == expected
 
 
 # A path of a canonical case (keys, and 0-based indices) as Python writes it, starting with `value`.
@@ -505,22 +556,25 @@ def _invalid_value(case: dict[str, Any]) -> Any:
     return value
 
 
-# The message of an invalid case: its own, or its value in the envelope (of its version, if it has one).
-def _invalid_message(case: dict[str, Any]) -> Any:
+# The descriptions and the bytes of the buffers of an invalid case: its own, or its base case's, if any.
+def _invalid_buffers(case: dict[str, Any]) -> tuple[list[dict[str, Any]], list[bytes]]:
+    if "buffers" in case:
+        return _case_buffers(case["buffers"])
+    if "base" in case:
+        return _case_buffers(json.loads((_ROUND_TRIP / case["base"]).read_text())["buffers"])
+    return [], []
+
+
+# The message of an invalid case: its own, or its value in the envelope (of its version and buffer descriptions, if it
+# has them).
+def _invalid_message(case: dict[str, Any], descriptions: list[dict[str, Any]]) -> Any:
     if "message" in case:
         return case["message"]
-    return {"version": case.get("version", schema.SCHEMA_VERSION), "value": _invalid_value(case)}
-
-
-# The buffers of an invalid case: its own (as values, of the dtypes its value refers to, or as bytes), or its base
-# case's.
-def _invalid_buffers(case: dict[str, Any]) -> list[bytes]:
-    if "byte_buffers" in case:
-        return [bytes(values) for values in case["byte_buffers"]]
-    if "buffers" in case:
-        return _case_buffers(_invalid_value(case), case["buffers"])
-    base = json.loads((_ROUND_TRIP / case["base"]).read_text())
-    return _case_buffers(base["value"], base["buffers"])
+    return {
+        "version": case.get("version", schema.SCHEMA_VERSION),
+        "buffers": case.get("descriptions", descriptions),
+        "value": _invalid_value(case),
+    }
 
 
 @pytest.mark.parametrize("case", _INVALID_CASES, ids=lambda case: str(case["name"]))
@@ -529,8 +583,9 @@ def test_invalid(case: dict[str, Any]) -> None:
     struct_type = getattr(schema, type_name)
     message = re.sub(r"\{(\d+)\}", lambda match: match[1], case["error"]["message"])
     expected = f"{_python_path(case['error']['path'])}: {message}"
+    descriptions, buffers = _invalid_buffers(case)
     with pytest.raises(ValueError, match=f"^{re.escape(expected)}$"):
-        schema.from_wire(struct_type, _invalid_message(case), _invalid_buffers(case))
+        schema.from_wire(struct_type, _invalid_message(case, descriptions), buffers)
 
 
 def test_real_schema_loads() -> None:

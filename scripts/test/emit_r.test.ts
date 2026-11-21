@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { r_module } from "../generator/emit_r.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
+    BUFFER,
     field,
     graph_kind,
     INDEX,
@@ -17,7 +18,6 @@ import {
     TREE,
     union,
     vector,
-    VECTOR_BUFFER,
 } from "./schema_builders.ts";
 
 // The R code of the inputs schema with these definitions.
@@ -29,7 +29,7 @@ describe("r_module emits", () => {
     const array = (items: Json) => ({ type: "array", items });
     const r = r_of({
         Index: INDEX,
-        VectorBuffer: VECTOR_BUFFER,
+        Buffer: BUFFER,
         Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] },
         Box: struct({ x0: field(NUMBER, 0) }, { description: "A box at an {Index}, 100% wide." }),
         Lists: struct({

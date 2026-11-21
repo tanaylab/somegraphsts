@@ -2,8 +2,8 @@ Value = TypeVar("Value")
 Struct = TypeVar("Struct", bound="SchemaStruct")
 Enumerated = TypeVar("Enumerated", bound="SchemaEnum")
 
-# Write a value to the wire, given the buffers so far and its path.
-_Writer: TypeAlias = Callable[[Any, list[memoryview], str], Any]
+# Write a value to the wire, given the writer of the buffers and its path.
+_Writer: TypeAlias = Callable[[Any, "_WireWriter", str], Any]
 
 # Read a value from the wire, given the reader of the buffers and its path.
 _Reader: TypeAlias = Callable[[Any, "_WireReader", str], Any]
@@ -351,14 +351,17 @@ _UNION_MEMBERS: dict[type[SchemaStruct], dict[str, type[SchemaStruct]]] = {}
 def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], list[memoryview]]:
     """
     Convert a value of a type of the schema to its wire form: JSON-able data (to give to ``json.dumps``), and the binary
-    buffers it refers to. The data is ``{"version": SCHEMA_VERSION, "value": ...}``. Each non-empty array which may be a
-    buffer is a buffer of its own dtype, with little-endian values, and an empty one is ``[]``. A contiguous
-    little-endian array isn't copied: its buffer is a view of its memory. Raises a ``ValueError`` naming the path
+    buffers it refers to. The data is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
+    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}``). Each non-empty array which may be a
+    buffer is a buffer of its own dtype, with little-endian values, and an empty one is ``[]``. Indices are written
+    0-based. A contiguous little-endian array isn't copied: its buffer is a view of its memory. The same array in
+    several fields is written once, and its references share the buffer. Raises a ``ValueError`` naming the path
     (starting with the ``name``) of a value which can't be on the wire, such as a non-finite number, a string holding a
     NUL, or an invalid tree, and a ``TypeError`` for a value of the wrong type.
     """
-    buffers: list[memoryview] = []
-    return {"version": SCHEMA_VERSION, "value": _write_struct(SchemaStruct)(value, buffers, name)}, buffers
+    writer = _WireWriter()
+    json = _write_struct(SchemaStruct)(value, writer, name)
+    return {"version": SCHEMA_VERSION, "buffers": writer.descriptions, "value": json}, writer.buffers
 
 
 def from_wire(
@@ -369,34 +372,79 @@ def from_wire(
 ) -> Struct:
     """
     Build a value of a ``struct_type`` of the schema from its wire form: parsed JSON (e.g. by ``json.loads``), and the
-    binary buffers it refers to. The JSON is ``{"version": SCHEMA_VERSION, "value": ...}``. An array given as a buffer
-    becomes an array of the buffer's dtype, and an inline array becomes an array of the default dtype of its elements
-    (``float32`` for floats, ``int32`` for ints, ``bool``, and ``StringDType`` for strings). Raises a ``ValueError``
-    naming the path (starting with the ``name``) of anything which doesn't fit the type, of another version, and if a
-    buffer isn't referenced.
+    binary buffers it refers to. The JSON is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
+    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}``). An array given as a buffer becomes an
+    array of the buffer's dtype, and an inline array becomes an array of the default dtype of its elements (``float32``
+    for floats, ``int32`` for ints, ``bool``, and ``StringDType`` for strings). A reference to a buffer of indices may
+    give their ``base`` (0 or 1), and they become 0-based. The references which read a buffer the same way share one
+    (read-only) array. Raises a ``ValueError`` naming the path (starting with the ``name``) of anything which doesn't
+    fit the type, of another version, and if a buffer isn't referenced.
     """
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
-    if not isinstance(json, dict) or set(json) != {"version", "value"}:
-        raise _wire_error(name, "expected {version, value}")
+    if not isinstance(json, dict) or set(json) != {"version", "buffers", "value"} or not isinstance(json["buffers"], list):
+        raise _wire_error(name, "expected {version, buffers, value}")
     if json["version"] != SCHEMA_VERSION:
         raise _wire_error(name, f'has the schema version "{json["version"]}", not "{SCHEMA_VERSION}"')
-    reader = _WireReader(buffers)
+    reader = _WireReader(_read_descriptions(json["buffers"], len(buffers), name), buffers)
     read = _read_union(struct_type) if struct_type in _UNION_MEMBERS else _read_struct(struct_type)
     value = read(json["value"], reader, name)
-    for index, is_referenced in enumerate(reader.is_referenced):
-        if not is_referenced:
+    for index, array in enumerate(reader.arrays):
+        if array is None:
             raise _wire_error(name, f"the buffer {index} isn't referenced")
     return value
 
 
-# The binary buffers of a value being read from the wire, and which of them it referenced.
-class _WireReader:
-    __slots__ = ("buffers", "is_referenced")
+# The descriptions of the binary buffers of a message: the dtype and the length of each.
+def _read_descriptions(json: list[Any], n_buffers: int, path: str) -> list[tuple[str, int]]:
+    if len(json) != n_buffers:
+        raise _wire_error(path, f"there are {len(json)} buffer descriptions, but {n_buffers} buffers")
+    descriptions = []
+    for index, description in enumerate(json):
+        if not (
+            isinstance(description, dict)
+            and set(description) == {"dtype", "length"}
+            and _is_count(description["length"])
+        ):
+            raise _wire_error(path, f"the buffer {index} isn't described as {{dtype, length}}")
+        n_values = int(description["length"])
+        dtype = description["dtype"]
+        if dtype not in _DTYPES and dtype != "string":
+            raise _wire_error(path, f'the buffer {index} has an unknown dtype: "{dtype}"')
+        descriptions.append((dtype, n_values))
+    return descriptions
 
-    def __init__(self, buffers: Sequence[bytes | bytearray | memoryview]) -> None:
+
+# Whether JSON is a non-negative whole number (such as `3` or `3.0`).
+def _is_count(json: Any) -> bool:
+    if isinstance(json, float):
+        return math.isfinite(json) and json.is_integer() and json >= 0
+    return isinstance(json, int) and not isinstance(json, bool) and json >= 0
+
+
+# The binary buffers of a value being read from the wire, their descriptions, and the array of each buffer which was
+# read, by its index. The (0-based) indices of a buffer of 1-based indices are by its index too.
+class _WireReader:
+    __slots__ = ("buffers", "descriptions", "arrays", "rebased")
+
+    def __init__(
+        self, descriptions: list[tuple[str, int]], buffers: Sequence[bytes | bytearray | memoryview]
+    ) -> None:
         self.buffers = [memoryview(buffer) for buffer in buffers]
-        self.is_referenced = [False] * len(self.buffers)
+        self.descriptions = descriptions
+        self.arrays: list[npt.NDArray[Any] | None] = [None] * len(self.buffers)
+        self.rebased: dict[int, npt.NDArray[Any]] = {}
+
+
+# The binary buffers of a value being written to the wire, their descriptions, and the index of the buffer of each
+# array written so far.
+class _WireWriter:
+    __slots__ = ("buffers", "descriptions", "indices")
+
+    def __init__(self) -> None:
+        self.buffers: list[memoryview] = []
+        self.descriptions: list[dict[str, Any]] = []
+        self.indices: dict[tuple[Any, ...], int] = {}
 
 
 def _wire_error(path: str, message: str) -> ValueError:
@@ -405,7 +453,7 @@ def _wire_error(path: str, message: str) -> ValueError:
 
 # A writer which only checks the value.
 def _write_checked(check: Callable[[Any, str], Any]) -> _Writer:
-    def write(value: Any, _buffers: list[memoryview], path: str) -> Any:
+    def write(value: Any, _writer: _WireWriter, path: str) -> Any:
         return check(value, path)
 
     return write
@@ -417,7 +465,7 @@ _write_str = _write_checked(_check_str)
 _write_index = _write_checked(_check_index)
 
 
-def _write_float(value: Any, _buffers: list[memoryview], path: str) -> float:
+def _write_float(value: Any, _writer: _WireWriter, path: str) -> float:
     number = _check_float(value, path)
     if not math.isfinite(number):
         raise _wire_error(path, f"is not finite: {number}")
@@ -425,60 +473,75 @@ def _write_float(value: Any, _buffers: list[memoryview], path: str) -> float:
 
 
 def _write_enum(enum_type: type[SchemaEnum]) -> _Writer:
-    def write(value: Any, _buffers: list[memoryview], path: str) -> Any:
+    def write(value: Any, _writer: _WireWriter, path: str) -> Any:
         return _check_instance(enum_type)(value, path).value
 
     return write
 
 
 def _write_struct(struct_type: type[SchemaStruct]) -> _Writer:
-    def write(value: Any, buffers: list[memoryview], path: str) -> dict[str, Any]:
+    def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
         struct = _check_instance(struct_type)(value, path)
         json: dict[str, Any] = {} if struct._KIND is None else {"kind": struct._KIND}
         for name, write_field, _ in struct._WIRE:
-            json[name] = write_field(getattr(struct, name), buffers, f"{path}.{name}")
+            json[name] = write_field(getattr(struct, name), writer, f"{path}.{name}")
         return json
 
     return write
 
 
 def _write_sequence(write_element: _Writer) -> _Writer:
-    def write(value: Any, buffers: list[memoryview], path: str) -> list[Any]:
+    def write(value: Any, writer: _WireWriter, path: str) -> list[Any]:
         if not _is_sequence(value):
             raise _type_error(path, "a sequence", value)
-        return [write_element(element, buffers, _element_path(path, index)) for index, element in enumerate(value)]
+        return [write_element(element, writer, _element_path(path, index)) for index, element in enumerate(value)]
 
     return write
 
 
 def _write_maybe(write_value: _Writer) -> _Writer:
-    def write(value: Any, buffers: list[memoryview], path: str) -> Any:
-        return None if value is None else write_value(value, buffers, path)
+    def write(value: Any, writer: _WireWriter, path: str) -> Any:
+        return None if value is None else write_value(value, writer, path)
 
     return write
 
 
-# A writer of an array as a buffer of its own dtype. A contiguous little-endian array is the buffer itself. An empty
-# array is written inline.
+# A writer of an array as a buffer of its own dtype. A contiguous little-endian array is the buffer itself. The same
+# array is written once: an array is identified by its memory (its data pointer, shape, strides and dtype), and any
+# other value by its identity. An empty array is written inline.
 def _write_array(elements: _Elements) -> _Writer:
-    def write(value: Any, buffers: list[memoryview], path: str) -> dict[str, Any] | list[Any]:
+    def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any] | list[Any]:
         array = _to_array(value, path, elements)
         if len(array) == 0:
             return []
         dtype = _dtype_name(array.dtype)
-        if dtype == "string":
-            texts = []
-            for index, text in enumerate(array):
-                if "\0" in text:
-                    raise _wire_error(_element_path(path, index), "contains a NUL")
-                texts.append(text)
-            buffers.append(memoryview("".join(f"{text}\0" for text in texts).encode("utf-8")))
-        else:
-            little_endian = array.astype(array.dtype.newbyteorder("<"), copy=False)
-            buffers.append(np.ascontiguousarray(little_endian).data.cast("B"))
-        return {"$buffer": len(buffers) - 1, "dtype": dtype, "length": len(array)}
+        key = (
+            (array.__array_interface__["data"][0], array.shape, array.strides, array.dtype.str)
+            if array is value
+            else (id(value), dtype)
+        )
+        index = writer.indices.get(key)
+        if index is None:
+            index = len(writer.buffers)
+            writer.indices[key] = index
+            writer.buffers.append(_array_bytes(array, dtype, path))
+            writer.descriptions.append({"dtype": dtype, "length": len(array)})
+        return {"$buffer": index}
 
     return write
+
+
+# The bytes of a non-empty array of a dtype of a buffer: a view of its memory, if it is contiguous and little-endian.
+def _array_bytes(array: npt.NDArray[Any], dtype: str | None, path: str) -> memoryview:
+    if dtype == "string":
+        texts = []
+        for index, text in enumerate(array):
+            if "\0" in text:
+                raise _wire_error(_element_path(path, index), "contains a NUL")
+            texts.append(text)
+        return memoryview("".join(f"{text}\0" for text in texts).encode("utf-8"))
+    little_endian = array.astype(array.dtype.newbyteorder("<"), copy=False)
+    return np.ascontiguousarray(little_endian).data.cast("B")
 
 
 # Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
@@ -611,36 +674,61 @@ def _read_array(elements: _Elements) -> Callable[[Any, _WireReader, str], npt.ND
     return read
 
 
-def _read_buffer(json: Any, reader: _WireReader, path: str, elements: _Elements) -> npt.NDArray[Any]:
-    _read_object(json, path, ("$buffer", "dtype", "length"), None)
+# The array of a reference to a buffer. The references which read a buffer the same way get the same array.
+def _read_buffer(json: dict[str, Any], reader: _WireReader, path: str, elements: _Elements) -> npt.NDArray[Any]:
+    for key in json:
+        if key != "$buffer" and not (elements is _INDICES and key == "base"):
+            raise _wire_error(f"{path}.{key}", "is not a field")
+    if "$buffer" not in json:
+        raise _wire_error(f"{path}.$buffer", "is missing")
     index = _read_int(json["$buffer"], reader, f"{path}.$buffer")
-    dtype = _read_str(json["dtype"], reader, f"{path}.dtype")
-    n_values = _read_int(json["length"], reader, f"{path}.length")
-    if dtype not in elements.dtypes:
-        raise _wire_error(f"{path}.dtype", f'is not a dtype of {elements.name}: "{dtype}"')
+    base = json.get("base", 0)
+    if isinstance(base, bool) or base not in (0, 1):
+        raise _wire_error(f"{path}.base", f"is not a base (0 or 1): {base}")
     if index < 0 or index >= len(reader.buffers):
         raise _wire_error(path, f"refers to the buffer {index}, but there are only {len(reader.buffers)}")
-    buffer = reader.buffers[index]
+    dtype, n_values = reader.descriptions[index]
+    if dtype not in elements.dtypes:
+        raise _wire_error(path, f'is not a dtype of {elements.name}: "{dtype}"')
+    array = reader.arrays[index]
+    if array is None:
+        array = _decoded_buffer(reader.buffers[index], index, dtype, n_values, path)
+        reader.arrays[index] = array
+    if elements is not _INDICES:
+        return array
+    if base == 0:
+        _check_based_indices(array, 0, path)
+        return array
+    rebased = reader.rebased.get(index)
+    if rebased is None:
+        _check_based_indices(array, 1, path)
+        rebased = array - 1
+        reader.rebased[index] = rebased
+    return rebased
+
+
+# The array of the values of a buffer, given its description.
+def _decoded_buffer(buffer: memoryview, index: int, dtype: str, n_values: int, path: str) -> npt.NDArray[Any]:
     if dtype == "string":
-        array = _read_strings(buffer, index, n_values, path)
-    else:
-        n_bytes = _DTYPES[dtype].itemsize * n_values
-        if n_values < 0 or buffer.nbytes != n_bytes:
-            raise _wire_error(
-                path, f"the buffer {index} has {buffer.nbytes} bytes, but {n_values} {dtype} elements need {n_bytes}"
-            )
-        array = np.frombuffer(buffer, dtype=_DTYPES[dtype])
-        if dtype == "bool":
-            raw = np.frombuffer(buffer, dtype=np.uint8)
-            bad = np.flatnonzero(raw > 1)
-            if len(bad) > 0:
-                raise _wire_error(_element_path(path, int(bad[0])), f"expected a bool byte (0 or 1): {raw[bad[0]]}")
-        if elements is _INDICES:
-            negative = np.flatnonzero(array < 0)
-            if len(negative) > 0:
-                raise _wire_error(_element_path(path, int(negative[0])), "expected a (0-based) index")
-    reader.is_referenced[index] = True
-    return array
+        return _read_strings(buffer, index, n_values, path)
+    n_bytes = _DTYPES[dtype].itemsize * n_values
+    if buffer.nbytes != n_bytes:
+        raise _wire_error(
+            path, f"the buffer {index} has {buffer.nbytes} bytes, but {n_values} {dtype} elements need {n_bytes}"
+        )
+    if dtype == "bool":
+        raw = np.frombuffer(buffer, dtype=np.uint8)
+        bad = np.flatnonzero(raw > 1)
+        if len(bad) > 0:
+            raise _wire_error(_element_path(path, int(bad[0])), f"expected a bool byte (0 or 1): {raw[bad[0]]}")
+    return np.frombuffer(buffer, dtype=_DTYPES[dtype])
+
+
+# Fail unless an array of integers holds only indices of a base (0 or 1).
+def _check_based_indices(array: npt.NDArray[Any], base: int, path: str) -> None:
+    below = np.flatnonzero(array < base)
+    if len(below) > 0:
+        raise _wire_error(_element_path(path, int(below[0])), f"expected a ({base}-based) index")
 
 
 # The strings of a buffer: each is UTF-8, with a NUL after it.

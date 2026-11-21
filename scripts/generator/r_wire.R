@@ -11,21 +11,24 @@
 #' Convert a value of a type of the schema to its wire form.
 #'
 #' The wire form is JSON text, and the binary buffers it refers to. The JSON is an envelope,
-#' \code{{"version": ..., "value": ...}}, whose \code{version} is \code{schema_version}. Indices become 0-based, and
-#' trees become the SciPy linkage layout. This fails, naming the path (starting with \code{name}), for a value which
-#' can't be on the wire, such as a non-finite number, an invalid tree, or a field of the wrong type.
+#' \code{{"version": ..., "buffers": ..., "value": ...}}, whose \code{version} is \code{schema_version}, and whose
+#' \code{buffers} describe each buffer: \code{{"dtype": ..., "length": ...}}. Indices become 0-based, except those
+#' written as a buffer. These stay 1-based, and their reference says \code{"base": 1}, unless their dtype can't hold
+#' the largest of them. Trees become the SciPy linkage layout. This fails, naming the path (starting with \code{name}),
+#' for a value which can't be on the wire, such as a non-finite number, an invalid tree, or a field of the wrong type.
 #'
-#' Each non-empty vector which may be a buffer is written as one: a raw vector of its little-endian values, whose
-#' \code{dtype} the JSON gives. R has fewer types than the wire, so the \code{dtype} comes from the vector's type: a
-#' \code{double} is written as \code{"float32"}, an \code{integer} as \code{"int32"}, a \code{logical} as \code{"bool"}
-#' (a byte of 0 or 1), and a \code{character} as \code{"string"} (UTF-8, with a NUL after each string). A
-#' \code{"dtype"} attribute of the vector overrides this, e.g. \code{attr(values, "dtype") <- "float64"}. It must be a
-#' dtype of the field's elements: \code{"float32"}, \code{"float64"}, \code{"int8"}, \code{"int16"}, \code{"int32"},
-#' \code{"int64"}, \code{"uint8"}, \code{"uint16"}, \code{"uint32"} or \code{"uint64"} for numbers, one of the integer
-#' dtypes for integers and indices, \code{"bool"} for logicals, and \code{"string"} for strings. A value which doesn't
-#' fit the dtype (e.g. a fraction for \code{"int8"}, or a number too large for \code{"float32"}) fails. \code{from_wire}
-#' sets this attribute, so a value read from the wire is written back with the same dtype. R operations which drop
-#' attributes (such as \code{c()}) fall back to the defaults.
+#' Each non-empty vector which may be a buffer is written as one: a raw vector of its little-endian values. Vectors of
+#' the same dtype and the same bytes share one buffer. R has fewer types than the wire, so the dtype comes from the
+#' vector's type: a \code{double} is written as \code{"float32"}, an \code{integer} as \code{"int32"}, a
+#' \code{logical} as \code{"bool"} (a byte of 0 or 1), and a \code{character} as \code{"string"} (UTF-8, with a NUL
+#' after each string). A \code{"somegraphs_dtype"} attribute of the vector overrides this, e.g.
+#' \code{attr(values, "somegraphs_dtype") <- "float64"}. It must be a dtype of the field's elements: \code{"float32"},
+#' \code{"float64"}, \code{"int8"}, \code{"int16"}, \code{"int32"}, \code{"int64"}, \code{"uint8"}, \code{"uint16"},
+#' \code{"uint32"} or \code{"uint64"} for numbers, one of the integer dtypes for integers and indices, \code{"bool"}
+#' for logicals, and \code{"string"} for strings. A value which doesn't fit the dtype (e.g. a fraction for
+#' \code{"int8"}, or a number too large for \code{"float32"}) fails. \code{from_wire} sets this attribute, so a value
+#' read from the wire is written back with the same dtype. R operations which drop attributes (such as \code{c()})
+#' fall back to the defaults.
 #'
 #' @param value A struct of the schema.
 #' @param name The name of the value in the paths of the errors.
@@ -34,21 +37,24 @@
 to_wire <- function(value, name = "value") {
     writer <- new.env()
     writer$buffers <- list()
-    wire <- list(version = schema_version, value = .write_struct(value, writer, name))
+    writer$descriptions <- list()
+    json_value <- .write_struct(value, writer, name)
+    wire <- list(version = schema_version, buffers = writer$descriptions, value = json_value)
     json <- jsonlite::toJSON(wire, auto_unbox = TRUE, null = "null", na = "null", digits = I(17))
     list(json = as.character(json), buffers = writer$buffers)
 }
 
 #' Build a value of a type of the schema from its wire form.
 #'
-#' The JSON is an envelope, \code{{"version": ..., "value": ...}}, whose \code{version} must be \code{schema_version}.
-#' Indices become 1-based, and trees become \code{hclust}. A vector sent as a buffer has a \code{"dtype"} attribute,
-#' which \code{to_wire} uses to write it back (see \code{to_wire}). R holds the elements of a \code{"float32"},
-#' \code{"float64"}, \code{"int64"}, \code{"uint32"} or \code{"uint64"} buffer as doubles (which are exact up to
-#' \eqn{2^{53}}), those of the other integer dtypes as integers, those of a \code{"bool"} buffer as logicals, and those
-#' of a \code{"string"} buffer as characters. A vector sent inline (as a JSON array) has no \code{"dtype"} attribute.
-#' This fails, naming the path (starting with \code{name}), for anything which doesn't fit the type, and if a buffer
-#' isn't referenced.
+#' The JSON is an envelope, \code{{"version": ..., "buffers": ..., "value": ...}}, whose \code{version} must be
+#' \code{schema_version}, and whose \code{buffers} describe each buffer: \code{{"dtype": ..., "length": ...}}. Indices
+#' become 1-based, and trees become \code{hclust}. A vector sent as a buffer has a \code{"somegraphs_dtype"}
+#' attribute, which \code{to_wire} uses to write it back (see \code{to_wire}). R holds the elements of a
+#' \code{"float32"}, \code{"float64"}, \code{"int64"}, \code{"uint32"} or \code{"uint64"} buffer as doubles (which are
+#' exact up to \eqn{2^{53}}), those of the other integer dtypes as integers, those of a \code{"bool"} buffer as
+#' logicals, and those of a \code{"string"} buffer as characters. Each buffer is decoded once, however many references
+#' share it. A vector sent inline (as a JSON array) has no \code{"somegraphs_dtype"} attribute. This fails, naming the
+#' path (starting with \code{name}), for anything which doesn't fit the type, and if a buffer isn't referenced.
 #'
 #' @param type_name The name of a struct or of a union of the schema.
 #' @param json The JSON text.
@@ -66,24 +72,58 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     if (!is.list(buffers) || !all(vapply(buffers, is.raw, logical(1)))) {
         .type_fail("from_wire", "a list of raw vectors", buffers)
     }
-    reader <- new.env()
-    reader$buffers <- buffers
-    reader$is_referenced <- rep(FALSE, length(buffers))
     envelope <- jsonlite::fromJSON(json, simplifyVector = FALSE)
-    if (!.is_json_object(envelope) || !setequal(names(envelope), c("version", "value")) || length(envelope) != 2) {
-        .fail(name, "expected {version, value}")
+    if (
+        !.is_json_object(envelope) ||
+            !setequal(names(envelope), c("version", "buffers", "value")) ||
+            length(envelope) != 3 ||
+            !.is_json_array(envelope$buffers)
+    ) {
+        .fail(name, "expected {version, buffers, value}")
     }
     if (!identical(envelope$version, schema_version)) {
         version <- jsonlite::toJSON(envelope$version, auto_unbox = TRUE, null = "null")
         .fail(name, paste0("has the schema version ", version, ", not \"", schema_version, "\""))
     }
+    reader <- new.env()
+    reader$buffers <- buffers
+    reader$descriptions <- .read_descriptions(envelope$buffers, length(buffers), name)
+    reader$decoded <- vector("list", length(buffers))
+    reader$shifted <- vector("list", length(buffers))
     read <- if (type_name %in% names(.union_members)) .read_union(type_name) else .read_struct(type_name)
     value <- read(envelope$value, reader, name)
-    unreferenced <- which(!reader$is_referenced)
+    unreferenced <- which(vapply(reader$decoded, is.null, logical(1)))
     if (length(unreferenced) > 0) {
         .fail(name, paste0("the buffer ", unreferenced[1] - 1, " isn't referenced"))
     }
     value
+}
+
+# The descriptions of the buffers of a message, one `{dtype, length}` for each of the `n_buffers` buffers.
+.read_descriptions <- function(json, n_buffers, name) {
+    if (length(json) != n_buffers) {
+        .fail(name, paste0("there are ", length(json), " buffer descriptions, but ", n_buffers, " buffers"))
+    }
+    lapply(seq_along(json), function(index) {
+        description <- json[[index]]
+        n_values <- description[["length"]]
+        if (
+            !.is_json_object(description) ||
+                !setequal(names(description), c("dtype", "length")) ||
+                length(description) != 2 ||
+                !.is_string_scalar(description[["dtype"]]) ||
+                !is.numeric(n_values) ||
+                length(n_values) != 1 ||
+                !.is_whole_number(n_values) ||
+                n_values < 0
+        ) {
+            .fail(name, paste0("the buffer ", index - 1, " isn't described as {dtype, length}"))
+        }
+        if (!(description[["dtype"]] %in% c(names(.dtype_sizes), "string"))) {
+            .fail(name, paste0("the buffer ", index - 1, " has an unknown dtype: \"", description[["dtype"]], "\""))
+        }
+        list(dtype = description[["dtype"]], length = as.double(n_values))
+    })
 }
 
 # The path of a field of a value.
@@ -154,7 +194,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     }
 }
 
-# The dtype a vector is written as, by its type, unless its "dtype" attribute says otherwise.
+# The dtype a vector is written as, by its type, unless its "somegraphs_dtype" attribute says otherwise.
 .default_dtypes <- list(double = "float32", integer = "int32", logical = "bool", character = "string")
 
 # The size in bytes of an element of each dtype (except `string`).
@@ -169,21 +209,40 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     uint8 = c(0, 2^8), uint16 = c(0, 2^16), uint32 = c(0, 2^32), uint64 = c(0, 2^64)
 )
 
-# A vector which may be a buffer, which is written as one unless it is empty.
+# The dtype a vector is written as: its "somegraphs_dtype" attribute, or else the default of its type.
+.vector_dtype <- function(value) {
+    dtype <- attr(value, "somegraphs_dtype", exact = TRUE)
+    if (is.null(dtype)) .default_dtypes[[typeof(value)]] else dtype
+}
+
+# A vector which may be a buffer, which is written as one unless it is empty. It shares the buffer of an earlier vector
+# of the same dtype and the same bytes.
 .write_buffer <- function(value, writer, path) {
     if (length(value) == 0) {
         return(I(as.vector(value)))
     }
-    dtype <- attr(value, "dtype", exact = TRUE)
-    if (is.null(dtype)) {
-        dtype <- .default_dtypes[[typeof(value)]]
+    dtype <- .vector_dtype(value)
+    bytes <- .buffer_bytes(as.vector(value), dtype, path)
+    for (index in seq_along(writer$buffers)) {
+        if (writer$descriptions[[index]]$dtype == dtype && identical(writer$buffers[[index]], bytes)) {
+            return(list(`$buffer` = index - 1))
+        }
     }
-    writer$buffers[[length(writer$buffers) + 1]] <- .buffer_bytes(as.vector(value), dtype, path)
-    list(`$buffer` = length(writer$buffers) - 1, dtype = dtype, length = length(value))
+    writer$buffers[[length(writer$buffers) + 1]] <- bytes
+    writer$descriptions[[length(writer$descriptions) + 1]] <- list(dtype = dtype, length = length(value))
+    list(`$buffer` = length(writer$buffers) - 1)
 }
 
+# A vector of (1-based) indices which may be a buffer. It is written as is, with a base of 1, unless its dtype can't
+# hold its largest index. Then it is written 0-based.
 .write_index_buffer <- function(value, writer, path) {
-    .write_buffer(value - 1L, writer, path)
+    range <- .integer_ranges[[.vector_dtype(value)]]
+    if (length(value) == 0 || (!is.null(range) && max(value) >= range[2])) {
+        return(.write_buffer(value - 1L, writer, path))
+    }
+    reference <- .write_buffer(value, writer, path)
+    reference$base <- 1L
+    reference
 }
 
 # The bytes of the buffer of the values of a vector, as elements of a dtype.
@@ -326,6 +385,11 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 # Whether parsed JSON is an object (which `jsonlite` parses into a named list, possibly with no names).
 .is_json_object <- function(json) {
     is.list(json) && !is.null(names(json))
+}
+
+# Whether parsed JSON is an array (which `jsonlite` parses into an unnamed list).
+.is_json_array <- function(json) {
+    is.list(json) && is.null(names(json))
 }
 
 # Fail unless the JSON is an object with exactly the `names` (and the `kind`, if not `NULL`).
@@ -486,12 +550,13 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 # a reference to a binary buffer.
 .read_bufferable <- function(kind) {
     function(json, reader, path) { # ONLY SEEMS TESTED
-        values <- if (.is_json_object(json)) { # ONLY SEEMS TESTED
+        if (.is_json_object(json)) { # ONLY SEEMS TESTED
             .read_buffer(json, reader, path, kind) # ONLY SEEMS TESTED
+        } else if (kind == "index") { # ONLY SEEMS TESTED
+            .read_indices(.read_inline(json, path, kind), path) # ONLY SEEMS TESTED
         } else { # ONLY SEEMS TESTED
             .read_inline(json, path, kind) # ONLY SEEMS TESTED
         }
-        if (kind == "index") .read_indices(values, path) else values # ONLY SEEMS TESTED
     }
 }
 
@@ -519,7 +584,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     } else if (all(values > -2^31)) {
         as.integer(values)
     } else {
-        structure(values, dtype = "int32")
+        structure(values, somegraphs_dtype = "int32")
     }
 }
 
@@ -538,36 +603,71 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     if (length(negative) > 0) {
         .fail(.element_path(path, negative[1]), "expected a (0-based) index")
     }
-    dtype <- attr(values, "dtype", exact = TRUE)
+    dtype <- attr(values, "somegraphs_dtype", exact = TRUE)
     if (is.integer(values) && any(values == .Machine$integer.max)) {
         values <- as.double(values)
     }
     values <- values + 1L
-    attr(values, "dtype") <- dtype
+    attr(values, "somegraphs_dtype") <- dtype
     values
 }
 
-# The values of a buffer reference, of the elements of a `kind`, with their dtype as an attribute.
+# The values of a buffer reference, of the elements of a `kind`, with their dtype as an attribute. Indices are 1-based.
+# References which read a buffer the same way share its values.
 .read_buffer <- function(json, reader, path, kind) {
-    .read_object(json, path, c("$buffer", "dtype", "length"), NULL)
+    keys <- if (kind == "index") c("$buffer", "base") else "$buffer"
+    for (key in names(json)) {
+        if (!(key %in% keys)) {
+            .fail(.field_path(path, key), "is not a field")
+        }
+    }
+    if (!("$buffer" %in% names(json))) {
+        .fail(.field_path(path, "$buffer"), "is missing")
+    }
     index <- .read_int(json[["$buffer"]], reader, .field_path(path, "$buffer"))
-    dtype <- .read_str(json[["dtype"]], reader, .field_path(path, "dtype"))
-    n_values <- .read_int(json[["length"]], reader, .field_path(path, "length"))
-    if (!(dtype %in% .element_dtypes[[kind]])) {
-        .fail(.field_path(path, "dtype"), paste0("is not a dtype of ", .element_names[[kind]], ": \"", dtype, "\""))
+    base <- if ("base" %in% names(json)) json["base"][[1]] else 0
+    if (!is.numeric(base) || length(base) != 1 || !(base %in% c(0, 1))) {
+        text <- jsonlite::toJSON(base, auto_unbox = TRUE, null = "null")
+        .fail(.field_path(path, "base"), paste0("is not a base (0 or 1): ", text))
     }
     if (index < 0 || index >= length(reader$buffers)) {
         .fail(path, paste0("refers to the buffer ", index, ", but there are only ", length(reader$buffers)))
     }
-    bytes <- reader$buffers[[index + 1]]
-    values <- if (dtype == "string") {
-        .read_strings(bytes, n_values, index, path)
-    } else {
-        .read_fixed(bytes, dtype, n_values, index, path)
+    dtype <- reader$descriptions[[index + 1]]$dtype
+    if (!(dtype %in% .element_dtypes[[kind]])) {
+        .fail(path, paste0("is not a dtype of ", .element_names[[kind]], ": \"", dtype, "\""))
     }
-    reader$is_referenced[[index + 1]] <- TRUE
-    attr(values, "dtype") <- dtype
+    values <- .decoded_buffer(reader, index, path)
+    if (kind != "index") {
+        return(values)
+    }
+    if (base == 0) {
+        if (is.null(reader$shifted[[index + 1]])) {
+            reader$shifted[[index + 1]] <- .read_indices(values, path)
+        }
+        return(reader$shifted[[index + 1]])
+    }
+    below <- which(values < 1)
+    if (length(below) > 0) {
+        .fail(.element_path(path, below[1]), "expected a (1-based) index")
+    }
     values
+}
+
+# The values of a buffer, with their dtype as an attribute, decoded when it's first referenced (at the `path`).
+.decoded_buffer <- function(reader, index, path) {
+    if (is.null(reader$decoded[[index + 1]])) {
+        description <- reader$descriptions[[index + 1]]
+        bytes <- reader$buffers[[index + 1]]
+        values <- if (description$dtype == "string") {
+            .read_strings(bytes, description$length, index, path)
+        } else {
+            .read_fixed(bytes, description$dtype, description$length, index, path)
+        }
+        attr(values, "somegraphs_dtype") <- description$dtype
+        reader$decoded[[index + 1]] <- values
+    }
+    reader$decoded[[index + 1]]
 }
 
 # The strings of a buffer: UTF-8, with a NUL after each.
@@ -591,7 +691,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 # logicals for `bool`, and integers for the other integer dtypes.
 .read_fixed <- function(bytes, dtype, n_values, index, path) {
     size <- .dtype_sizes[[dtype]]
-    if (n_values < 0 || length(bytes) != size * n_values) {
+    if (length(bytes) != size * n_values) {
         .fail(path, paste0(
             "the buffer ", index, " has ", length(bytes), " bytes, but ", n_values, " ", dtype, " elements need ",
             size * n_values

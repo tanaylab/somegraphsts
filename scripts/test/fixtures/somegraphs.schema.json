@@ -3,31 +3,14 @@
     "version": "1.0",
     "$defs": {
         "Index": { "description": "A 0-based index.", "type": "integer", "minimum": 0 },
-        "VectorBuffer": {
+        "Buffer": {
             "description": "A reference to a binary buffer of little-endian values.",
             "type": "object",
             "additionalProperties": false,
-            "required": ["$buffer", "dtype", "length"],
+            "required": ["$buffer"],
             "properties": {
                 "$buffer": { "description": "The index of the buffer.", "type": "integer", "minimum": 0 },
-                "dtype": {
-                    "description": "The type of the elements.",
-                    "enum": [
-                        "float32",
-                        "float64",
-                        "int8",
-                        "int16",
-                        "int32",
-                        "int64",
-                        "uint8",
-                        "uint16",
-                        "uint32",
-                        "uint64",
-                        "bool",
-                        "string"
-                    ]
-                },
-                "length": { "description": "The number of elements.", "type": "integer", "minimum": 0 }
+                "base": { "description": "The base of the indices.", "enum": [0, 1] }
             }
         },
         "Tree": {
@@ -136,12 +119,12 @@
                 "kind": { "const": "ContinuousPalette" },
                 "values": {
                     "description": "The values, in increasing order.",
-                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/VectorBuffer" }],
+                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/Buffer" }],
                     "default": []
                 },
                 "colors": {
                     "description": "The color of each value.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/VectorBuffer" }],
+                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }],
                     "default": []
                 }
             }
@@ -155,12 +138,12 @@
                 "kind": { "const": "CategoricalPalette" },
                 "keys": {
                     "description": "The categories, in legend order.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/VectorBuffer" }],
+                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }],
                     "default": []
                 },
                 "colors": {
                     "description": "The color of each category.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/VectorBuffer" }],
+                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }],
                     "default": []
                 }
             }
@@ -201,28 +184,28 @@
                 "kind": { "const": "PointsGraphData" },
                 "xs": {
                     "description": "The x of each point.",
-                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/VectorBuffer" }],
+                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/Buffer" }],
                     "default": []
                 },
                 "sizes": {
                     "description": "The size of each point, if any.",
                     "oneOf": [
                         { "type": "array", "items": { "type": "number" } },
-                        { "$ref": "#/$defs/VectorBuffer" },
+                        { "$ref": "#/$defs/Buffer" },
                         { "type": "null" }
                     ],
                     "default": null
                 },
                 "counts": {
                     "description": "The count of each point.",
-                    "oneOf": [{ "type": "array", "items": { "type": "integer" } }, { "$ref": "#/$defs/VectorBuffer" }],
+                    "oneOf": [{ "type": "array", "items": { "type": "integer" } }, { "$ref": "#/$defs/Buffer" }],
                     "default": []
                 },
                 "mask": {
                     "description": "Whether to show each point, if not all.",
                     "oneOf": [
                         { "type": "array", "items": { "type": "boolean" } },
-                        { "$ref": "#/$defs/VectorBuffer" },
+                        { "$ref": "#/$defs/Buffer" },
                         { "type": "null" }
                     ],
                     "default": null
@@ -231,7 +214,7 @@
                     "description": "The name of each point, or {null} for none.",
                     "oneOf": [
                         { "type": "array", "items": { "type": "string" } },
-                        { "$ref": "#/$defs/VectorBuffer" },
+                        { "$ref": "#/$defs/Buffer" },
                         { "type": "null" }
                     ],
                     "default": null
@@ -244,10 +227,7 @@
                 },
                 "order": {
                     "description": "The order of the points.",
-                    "oneOf": [
-                        { "type": "array", "items": { "$ref": "#/$defs/Index" } },
-                        { "$ref": "#/$defs/VectorBuffer" }
-                    ],
+                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/Index" } }, { "$ref": "#/$defs/Buffer" }],
                     "default": [0, 1]
                 },
                 "highlighted": {

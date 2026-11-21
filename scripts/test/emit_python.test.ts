@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { python_module } from "../generator/emit_python.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
+    BUFFER,
     field,
     graph_kind,
     INDEX,
@@ -17,7 +18,6 @@ import {
     TREE,
     union,
     vector,
-    VECTOR_BUFFER,
 } from "./schema_builders.ts";
 
 // The Python module of the inputs schema with these definitions.
@@ -97,7 +97,7 @@ describe("python_module rejects", () => {
         {
             name: "two members of a union with two array fields, the first of strings",
             definitions: {
-                VectorBuffer: VECTOR_BUFFER,
+                Buffer: BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
                     keys: field(vector(STRING), []),

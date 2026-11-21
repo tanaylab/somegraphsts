@@ -13,6 +13,12 @@
     },
     {
         "language": "julia",
+        "name": "WireWriter",
+        "aspect": "only ours",
+        "reason": "It holds the state of writing to the wire."
+    },
+    {
+        "language": "julia",
         "name": "MaybePixelSize",
         "aspect": "only ours",
         "reason": "In SomeGraphs.jl, MaybePixelSize is an alias. The reader doesn't see it as a struct."

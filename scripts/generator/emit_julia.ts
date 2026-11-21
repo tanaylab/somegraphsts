@@ -83,6 +83,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "OrderedDict",
     "NamedVector",
     "WireReader",
+    "WireWriter",
     "SCHEMA_VERSION",
     "DTYPE_TYPES",
     "INTEGER_DTYPES",
@@ -260,7 +261,6 @@ function compile_workload(model: Model): string {
     return [
         "PrecompileTools.@compile_workload begin",
         ...graphs,
-        `${INDENT}buffers = Vector{UInt8}[]`,
         `${INDENT}for (values, element) in (`,
         `${INDENT}${INDENT}(Float32[1], :number),`,
         `${INDENT}${INDENT}(Int32[1], :integer),`,
@@ -268,8 +268,9 @@ function compile_workload(model: Model): string {
         `${INDENT}${INDENT}(Bool[true], :boolean),`,
         `${INDENT}${INDENT}(String["a"], :string),`,
         `${INDENT})`,
-        `${INDENT}${INDENT}reference = write_buffer(values, buffers, "value", element)`,
-        `${INDENT}${INDENT}reader = WireReader(buffers, fill(false, length(buffers)))`,
+        `${INDENT}${INDENT}writer = WireWriter()`,
+        `${INDENT}${INDENT}reference = write_buffer(values, writer, "value", element)`,
+        `${INDENT}${INDENT}reader = WireReader(writer.buffers, writer.descriptions, "value")`,
         `${INDENT}${INDENT}read_bufferable(reference, reader, "value", element)`,
         `${INDENT}end`,
         "end",
@@ -459,7 +460,7 @@ function struct_wire_methods(definition: StructDefinition): string[] {
     const is_buffers_used = fields.some((field) => uses_buffers(field.type));
     const write_signature = [
         `${is_any_field ? "value" : ""}::${name}`,
-        `${is_buffers_used ? "buffers" : ""}::Vector{Vector{UInt8}}`,
+        `${is_buffers_used ? "writer" : ""}::WireWriter`,
         `${is_any_field ? "path" : ""}::AbstractString`,
     ];
     const write_method = [
@@ -567,16 +568,16 @@ function write_expression(type: FieldType, value: string, path: string, depth: n
         case "tree":
             return call("write_tree", [value, path], "Dict{String, Any}");
         case "struct":
-            return `write_struct(${value}, buffers, ${path})`;
+            return `write_struct(${value}, writer, ${path})`;
         case "union":
-            return call("write_struct", [value, "buffers", path], "Dict{String, Any}");
+            return call("write_struct", [value, "writer", path], "Dict{String, Any}");
         case "enum":
             return `string(${value})`;
         case "array": {
             if (type.buffer !== null) {
                 return call(
                     "write_buffer",
-                    [value, "buffers", path, buffer_element(type.element)],
+                    [value, "writer", path, buffer_element(type.element)],
                     "Union{Dict{String, Any}, Vector{Any}}",
                 );
             }

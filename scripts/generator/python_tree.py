@@ -96,7 +96,7 @@ def _check_tree(
             )
 
 
-def _write_tree(value: Any, buffers: list[memoryview], path: str) -> dict[str, Any]:
+def _write_tree(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
     if not isinstance(value, Tree):
         raise _type_error(path, "a Tree", value)
     matrix_path = f"{path}.linkage_matrix"
@@ -107,7 +107,7 @@ def _write_tree(value: Any, buffers: list[memoryview], path: str) -> dict[str, A
     if not np.all(np.isfinite(counts)) or not np.array_equal(counts, np.round(counts)):
         raise _wire_error(matrix_path, "expected whole numbers of nodes and of leaves")
     heights = [
-        _write_float(height, buffers, _element_path(_element_path(matrix_path, merge), 2))
+        _write_float(height, writer, _element_path(_element_path(matrix_path, merge), 2))
         for merge, height in enumerate(matrix[:, 2])
     ]
     lefts = [int(node) for node in matrix[:, 0]]

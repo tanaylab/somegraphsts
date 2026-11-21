@@ -259,14 +259,15 @@
 )
 
 # The maker of checks of vectors which may be sent as a buffer, of the elements of a `kind` (a name of
-# `.element_dtypes`). A vector without a "dtype" attribute is checked by `check`. A vector with one keeps it, after
-# checking it is a dtype of the elements. Such a vector of doubles is checked by `wide_check`, so it may hold integers
-# beyond R's integer range.
+# `.element_dtypes`). A vector without a "somegraphs_dtype" attribute is checked by `check`. A vector with one keeps
+# it, after checking it is a dtype of the elements. Such a vector of doubles is checked by `wide_check`, so it may hold
+# integers beyond R's integer range.
 .check_typed <- function(check, wide_check, kind) {
     dtypes <- .element_dtypes[[kind]] # ONLY SEEMS TESTED
-    expected <- paste0("a \"dtype\" attribute of one of ", paste(dtypes, collapse = ", ")) # ONLY SEEMS TESTED
+    dtypes_text <- paste(dtypes, collapse = ", ") # ONLY SEEMS TESTED
+    expected <- paste0("a \"somegraphs_dtype\" attribute of one of ", dtypes_text) # ONLY SEEMS TESTED
     function(value, path) { # ONLY SEEMS TESTED
-        dtype <- attr(value, "dtype", exact = TRUE) # ONLY SEEMS TESTED
+        dtype <- attr(value, "somegraphs_dtype", exact = TRUE) # ONLY SEEMS TESTED
         if (is.null(dtype)) { # ONLY SEEMS TESTED
             return(check(value, path)) # ONLY SEEMS TESTED
         }
@@ -274,7 +275,7 @@
             .type_fail(path, expected, dtype) # ONLY SEEMS TESTED
         }
         checked <- if (is.double(value)) wide_check(value, path) else check(value, path) # ONLY SEEMS TESTED
-        attr(checked, "dtype") <- dtype # ONLY SEEMS TESTED
+        attr(checked, "somegraphs_dtype") <- dtype # ONLY SEEMS TESTED
         checked # ONLY SEEMS TESTED
     }
 }

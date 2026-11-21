@@ -2,17 +2,24 @@
     "type": "AbstractGraphData",
     "value": {
         "kind": "PointsGraphData",
-        "xs": { "$buffer": 0, "dtype": "int8", "length": 1 },
-        "sizes": { "$buffer": 1, "dtype": "uint64", "length": 1 },
-        "counts": { "$buffer": 2, "dtype": "int64", "length": 1 },
-        "mask": { "$buffer": 3, "dtype": "bool", "length": 1 },
-        "names": { "$buffer": 4, "dtype": "string", "length": 1 },
+        "xs": { "$buffer": 0 },
+        "sizes": { "$buffer": 1 },
+        "counts": { "$buffer": 2 },
+        "mask": { "$buffer": 3 },
+        "names": { "$buffer": 4 },
         "labels": [null],
-        "order": { "$buffer": 5, "dtype": "uint16", "length": 1 },
+        "order": { "$buffer": 5 },
         "highlighted": 0,
         "matrix": [],
         "selection": null,
         "tree": null
     },
-    "buffers": [[-128], [2], [-9007199254740991], [false], [""], [0]]
+    "buffers": [
+        { "dtype": "int8", "values": [-128] },
+        { "dtype": "uint64", "values": [2] },
+        { "dtype": "int64", "values": [-9007199254740991] },
+        { "dtype": "bool", "values": [false] },
+        { "dtype": "string", "values": [""] },
+        { "dtype": "uint16", "values": [0] }
+    ]
 }

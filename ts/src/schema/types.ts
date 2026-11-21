@@ -31,30 +31,18 @@ export interface Tree {
 }
 
 /**
- * A reference to a binary buffer, sent beside the JSON, holding the elements of a vector. The values are little-endian.
- * A `bool` is a byte of 0 or 1. A `string` is UTF-8, with a NUL after it. An array field may be sent inline (as a JSON
- * array) or as a buffer. The buffer's `dtype` must fit the field: a number field takes any numeric dtype, an integer or
- * index field takes an integer dtype, a boolean field takes `bool`, and a string field takes `string`.
+ * A reference to a binary buffer, sent beside the JSON, holding the elements of an array. The `buffers` of the message
+ * describe each buffer: its `dtype` and its `length`. The values are little-endian. A `bool` is a byte of 0 or 1. A
+ * `string` is UTF-8, with a NUL after it. An array field may be sent inline (as a JSON array) or as a buffer. The
+ * buffer's `dtype` must fit the field: a number field takes any numeric dtype, an integer or index field takes an
+ * integer dtype, a boolean field takes `bool`, and a string field takes `string`. Several references may share a
+ * buffer.
  */
-export interface VectorBuffer {
+export interface Buffer {
     /** The (0-based) position of the buffer in the list of buffers sent with the value. */
     readonly $buffer: number;
-    /** The type of the elements. */
-    readonly dtype:
-        | "float32"
-        | "float64"
-        | "int8"
-        | "int16"
-        | "int32"
-        | "int64"
-        | "uint8"
-        | "uint16"
-        | "uint32"
-        | "uint64"
-        | "bool"
-        | "string";
-    /** The number of elements. */
-    readonly length: number;
+    /** The base of the indices in the buffer: 0 (by default) or 1. Only a reference of an index field may give it. */
+    readonly base?: 0 | 1;
 }
 
 /** A width and a height, in whole pixels, which are 1/96 of an inch. */
@@ -373,9 +361,9 @@ export interface ContinuousPalette {
     /** Identifies this member of {@link Palette}. */
     readonly kind: "ContinuousPalette";
     /** The values, in non-decreasing order. */
-    readonly values: readonly number[] | VectorBuffer;
+    readonly values: readonly number[] | Buffer;
     /** The color of each value. */
-    readonly colors: readonly string[] | VectorBuffer;
+    readonly colors: readonly string[] | Buffer;
 }
 
 /**
@@ -386,9 +374,9 @@ export interface CategoricalPalette {
     /** Identifies this member of {@link Palette}. */
     readonly kind: "CategoricalPalette";
     /** The values, in the order of the legend. */
-    readonly keys: readonly string[] | VectorBuffer;
+    readonly keys: readonly string[] | Buffer;
     /** The color of each value. */
-    readonly colors: readonly string[] | VectorBuffer;
+    readonly colors: readonly string[] | Buffer;
 }
 
 /**

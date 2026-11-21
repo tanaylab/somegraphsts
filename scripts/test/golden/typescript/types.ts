@@ -23,25 +23,11 @@ export interface Tree {
 }
 
 /** A reference to a binary buffer of little-endian values. */
-export interface VectorBuffer {
+export interface Buffer {
     /** The index of the buffer. */
     readonly $buffer: number;
-    /** The type of the elements. */
-    readonly dtype:
-        | "float32"
-        | "float64"
-        | "int8"
-        | "int16"
-        | "int32"
-        | "int64"
-        | "uint8"
-        | "uint16"
-        | "uint32"
-        | "uint64"
-        | "bool"
-        | "string";
-    /** The number of elements. */
-    readonly length: number;
+    /** The base of the indices. */
+    readonly base?: 0 | 1;
 }
 
 /** How to draw the points. */
@@ -102,9 +88,9 @@ export interface ContinuousPalette {
     /** Identifies this member of {@link Palette}. */
     readonly kind: "ContinuousPalette";
     /** The values, in increasing order. */
-    readonly values: readonly number[] | VectorBuffer;
+    readonly values: readonly number[] | Buffer;
     /** The color of each value. */
-    readonly colors: readonly string[] | VectorBuffer;
+    readonly colors: readonly string[] | Buffer;
 }
 
 /** An explicit color for each category. */
@@ -112,9 +98,9 @@ export interface CategoricalPalette {
     /** Identifies this member of {@link Palette}. */
     readonly kind: "CategoricalPalette";
     /** The categories, in legend order. */
-    readonly keys: readonly string[] | VectorBuffer;
+    readonly keys: readonly string[] | Buffer;
     /** The color of each category. */
-    readonly colors: readonly string[] | VectorBuffer;
+    readonly colors: readonly string[] | Buffer;
 }
 
 /** A size in pixels. */
@@ -160,19 +146,19 @@ export interface PointsGraphData {
     /** Identifies this member of {@link AbstractGraphData}. */
     readonly kind: "PointsGraphData";
     /** The x of each point. */
-    readonly xs: readonly number[] | VectorBuffer;
+    readonly xs: readonly number[] | Buffer;
     /** The size of each point, if any. */
-    readonly sizes: readonly number[] | VectorBuffer | null;
+    readonly sizes: readonly number[] | Buffer | null;
     /** The count of each point. */
-    readonly counts: readonly number[] | VectorBuffer;
+    readonly counts: readonly number[] | Buffer;
     /** Whether to show each point, if not all. */
-    readonly mask: readonly boolean[] | VectorBuffer | null;
+    readonly mask: readonly boolean[] | Buffer | null;
     /** The name of each point, or `null` for none. */
-    readonly names: readonly string[] | VectorBuffer | null;
+    readonly names: readonly string[] | Buffer | null;
     /** The label of each point (or null for none). */
     readonly labels: readonly (string | null)[];
     /** The order of the points. */
-    readonly order: readonly Index[] | VectorBuffer;
+    readonly order: readonly Index[] | Buffer;
     /** The index of the highlighted point, if any. */
     readonly highlighted: Index | null;
     /** Some matrix. */
@@ -232,7 +218,7 @@ export interface Placement {
     /** The mode used. */
     readonly mode: Mode;
     /** The scale of each point. */
-    readonly scales: readonly number[] | VectorBuffer;
+    readonly scales: readonly number[] | Buffer;
     /** How the drawing went. */
     readonly status: Status;
 }

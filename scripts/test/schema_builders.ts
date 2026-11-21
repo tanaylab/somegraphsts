@@ -15,43 +15,26 @@ export const STRING = { type: "string" };
 /** The `Index` definition. */
 export const INDEX = { description: "An index.", type: "integer", minimum: 0 };
 
-/** The `VectorBuffer` definition. */
-export const VECTOR_BUFFER = {
+/** The `Buffer` definition. */
+export const BUFFER = {
     description: "A buffer.",
     type: "object",
     additionalProperties: false,
-    required: ["$buffer", "dtype", "length"],
+    required: ["$buffer"],
     properties: {
         $buffer: { description: "The buffer.", type: "integer", minimum: 0 },
-        dtype: {
-            description: "The dtype.",
-            enum: [
-                "float32",
-                "float64",
-                "int8",
-                "int16",
-                "int32",
-                "int64",
-                "uint8",
-                "uint16",
-                "uint32",
-                "uint64",
-                "bool",
-                "string",
-            ],
-        },
-        length: { description: "The length.", type: "integer", minimum: 0 },
+        base: { description: "The base.", enum: [0, 1] },
     },
 };
 
 /**
- * An array which may also be sent as a buffer (which needs {@link VECTOR_BUFFER}).
+ * An array which may also be sent as a buffer (which needs {@link BUFFER}).
  *
  * @param items The type of the elements.
  * @returns The type of the array.
  */
 export function vector(items: Json): Json {
-    return { oneOf: [{ type: "array", items }, ref("VectorBuffer")] };
+    return { oneOf: [{ type: "array", items }, ref("Buffer")] };
 }
 
 /** The `Tree` definition (which needs {@link INDEX}). */
