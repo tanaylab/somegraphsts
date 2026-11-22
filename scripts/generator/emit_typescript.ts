@@ -37,11 +37,11 @@ const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     number_or_string: "number | string",
 };
 const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, string>> = {
-    lefts: "readonly number[]",
-    rights: "readonly number[]",
-    heights: "readonly number[]",
-    sizes: "readonly number[]",
-    order: "readonly Index[]",
+    lefts: "number[]",
+    rights: "number[]",
+    heights: "number[]",
+    sizes: "number[]",
+    order: "Index[]",
     linkage: "string",
 };
 
@@ -82,7 +82,7 @@ function quoted(value: string): string {
 
 // The declaration of a field of an interface, with its documentation.
 function field_line(doc: Doc, name: string, type: string): string {
-    return `${doc_comment(doc, INDENT)}${INDENT}readonly ${name}: ${type};`;
+    return `${doc_comment(doc, INDENT)}${INDENT}${name}: ${type};`;
 }
 
 /**
@@ -448,14 +448,14 @@ function type_expression(type: FieldType): string {
             const element = type_expression(type.element);
             const is_compound = type.element.kind === "nullable" || type.element.kind === "array";
             const array = is_numbers_or_strings(type.element)
-                ? "readonly number[] | readonly string[]"
-                : `readonly ${is_compound ? `(${element})` : element}[]`;
+                ? "number[] | string[]"
+                : `${is_compound ? `(${element})` : element}[]`;
             return type.buffer === null ? array : `${array} | ${type.buffer}`;
         }
         case "matrix": {
             const matrix = is_numbers_or_strings(type.element)
-                ? "readonly (readonly number[])[] | readonly (readonly string[])[]"
-                : `readonly (readonly ${type_expression(type.element)}[])[]`;
+                ? "number[][] | string[][]"
+                : `${type_expression(type.element)}[][]`;
             return type.buffer === null ? matrix : `${matrix} | ${type.buffer}`;
         }
         case "nullable":

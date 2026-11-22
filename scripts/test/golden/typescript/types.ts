@@ -9,25 +9,25 @@ export type Index = number;
 /** A hierarchical clustering of the points. */
 export interface Tree {
     /** The left node of each merge. */
-    readonly lefts: readonly number[];
+    lefts: number[];
     /** The right node of each merge. */
-    readonly rights: readonly number[];
+    rights: number[];
     /** The height of each merge. */
-    readonly heights: readonly number[];
+    heights: number[];
     /** The number of leaves under each merge. */
-    readonly sizes: readonly number[];
+    sizes: number[];
     /** The leaves in the order of the dendrogram. */
-    readonly order: readonly Index[];
+    order: Index[];
     /** The name of the linkage method. */
-    readonly linkage: string;
+    linkage: string;
 }
 
 /** A reference to a binary buffer of little-endian values. */
 export interface Buffer {
     /** The index of the buffer. */
-    readonly $buffer: number;
+    $buffer: number;
     /** The base of the indices. */
-    readonly base?: 0 | 1;
+    base?: 0 | 1;
 }
 
 /** How to draw the points. */
@@ -42,25 +42,25 @@ export type Polygon = Square | Triangle;
 /** A circle. */
 export interface Circle {
     /** Identifies this member of {@link Shape}. */
-    readonly kind: "Circle";
+    kind: "Circle";
     /** The radius. */
-    readonly radius: number;
+    radius: number;
 }
 
 /** A square. */
 export interface Square {
     /** Identifies this member of {@link Polygon}. */
-    readonly kind: "Square";
+    kind: "Square";
     /** The side. */
-    readonly side: number;
+    side: number;
     /** The rotation angle. */
-    readonly angle: number;
+    angle: number;
 }
 
 /** A triangle. */
 export interface Triangle {
     /** Identifies this member of {@link Polygon}. */
-    readonly kind: "Triangle";
+    kind: "Triangle";
 }
 
 /**
@@ -72,43 +72,43 @@ export type Palette = AutomaticColors | NamedPalette | ContinuousPalette | Categ
 /** Pick the colors automatically. */
 export interface AutomaticColors {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "AutomaticColors";
+    kind: "AutomaticColors";
 }
 
 /** A named palette, e.g. `Viridis`. */
 export interface NamedPalette {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "NamedPalette";
+    kind: "NamedPalette";
     /** The name of the palette. */
-    readonly name: string;
+    name: string;
 }
 
 /** An explicit color for each value. */
 export interface ContinuousPalette {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "ContinuousPalette";
+    kind: "ContinuousPalette";
     /** The values, in increasing order. */
-    readonly values: readonly number[] | Buffer;
+    values: number[] | Buffer;
     /** The color of each value. */
-    readonly colors: readonly string[] | Buffer;
+    colors: string[] | Buffer;
 }
 
 /** An explicit color for each category. */
 export interface CategoricalPalette {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "CategoricalPalette";
+    kind: "CategoricalPalette";
     /** The categories, in legend order. */
-    readonly keys: readonly string[] | Buffer;
+    keys: string[] | Buffer;
     /** The color of each category. */
-    readonly colors: readonly string[] | Buffer;
+    colors: string[] | Buffer;
 }
 
 /** A size in pixels. */
 export interface Size {
     /** The width. */
-    readonly width: number;
+    width: number;
     /** The height. */
-    readonly height: number;
+    height: number;
 }
 
 /**
@@ -130,9 +130,9 @@ export interface Size {
  */
 export interface Box {
     /** The low x. */
-    readonly x0: number;
+    x0: number;
     /** The high x. */
-    readonly x1: number;
+    x1: number;
 }
 
 /** A line of the hover of each point: {@link HoverTexts} or {@link HoverValues}. */
@@ -141,19 +141,19 @@ export type HoverLine = HoverTexts | HoverValues;
 /** The text of each point. */
 export interface HoverTexts {
     /** Identifies this member of {@link HoverLine}. */
-    readonly kind: "HoverTexts";
+    kind: "HoverTexts";
     /** The texts. */
-    readonly texts: readonly string[] | Buffer;
+    texts: string[] | Buffer;
 }
 
 /** The value of each point, numbers or strings, with a title. */
 export interface HoverValues {
     /** Identifies this member of {@link HoverLine}. */
-    readonly kind: "HoverValues";
+    kind: "HoverValues";
     /** The values. */
-    readonly values: readonly number[] | readonly string[] | Buffer;
+    values: number[] | string[] | Buffer;
     /** The title of the values. */
-    readonly title: string;
+    title: string;
 }
 
 /** A line of the hover of each cell: {@link MatrixHoverTexts} or {@link MatrixHoverValues}. */
@@ -162,19 +162,19 @@ export type MatrixHoverLine = MatrixHoverTexts | MatrixHoverValues;
 /** The text of each cell. */
 export interface MatrixHoverTexts {
     /** Identifies this member of {@link MatrixHoverLine}. */
-    readonly kind: "MatrixHoverTexts";
+    kind: "MatrixHoverTexts";
     /** The texts. */
-    readonly texts: readonly (readonly string[])[] | Buffer;
+    texts: string[][] | Buffer;
 }
 
 /** The value of each cell, numbers or strings, with a title. */
 export interface MatrixHoverValues {
     /** Identifies this member of {@link MatrixHoverLine}. */
-    readonly kind: "MatrixHoverValues";
+    kind: "MatrixHoverValues";
     /** The values. */
-    readonly values: readonly (readonly number[])[] | readonly (readonly string[])[] | Buffer;
+    values: number[][] | string[][] | Buffer;
     /** The title of the values. */
-    readonly title: string;
+    title: string;
 }
 
 /** How to print a number in a hover: a {@link BaseHoverFormat} or a {@link LogFormat}. */
@@ -186,27 +186,27 @@ export type BaseHoverFormat = NumberFormat | PercentFormat;
 /** Print a plain number. */
 export interface NumberFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
-    readonly kind: "NumberFormat";
+    kind: "NumberFormat";
     /** The number of digits after the point, if fixed. */
-    readonly digits: number | null;
+    digits: number | null;
 }
 
 /** Print a percent. */
 export interface PercentFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
-    readonly kind: "PercentFormat";
+    kind: "PercentFormat";
     /** The number of digits after the point, if fixed. */
-    readonly digits: number | null;
+    digits: number | null;
 }
 
 /** Print the log of a number, in a {@link BaseHoverFormat}. */
 export interface LogFormat {
     /** Identifies this member of {@link HoverFormat}. */
-    readonly kind: "LogFormat";
+    kind: "LogFormat";
     /** The format of the log. */
-    readonly format: BaseHoverFormat;
+    format: BaseHoverFormat;
     /** The base of the log. */
-    readonly log_base: number;
+    log_base: number;
 }
 
 /** The data of any graph. */
@@ -218,63 +218,63 @@ export type AbstractGraphConfiguration = PointsGraphConfiguration;
 /** The data of a {@link PointsGraph}. */
 export interface PointsGraphData {
     /** Identifies this member of {@link AbstractGraphData}. */
-    readonly kind: "PointsGraphData";
+    kind: "PointsGraphData";
     /** The x of each point. */
-    readonly xs: readonly number[] | Buffer;
+    xs: number[] | Buffer;
     /** The size of each point, if any. */
-    readonly sizes: readonly number[] | Buffer | null;
+    sizes: number[] | Buffer | null;
     /** The count of each point. */
-    readonly counts: readonly number[] | Buffer;
+    counts: number[] | Buffer;
     /** Whether to show each point, if not all. */
-    readonly mask: readonly boolean[] | Buffer | null;
+    mask: boolean[] | Buffer | null;
     /** The name of each point, or `null` for none. */
-    readonly names: readonly string[] | Buffer | null;
+    names: string[] | Buffer | null;
     /** The label of each point (or null for none), if any. */
-    readonly labels: readonly (string | null)[] | null;
+    labels: (string | null)[] | null;
     /** The order of the points. */
-    readonly order: readonly Index[] | Buffer;
+    order: Index[] | Buffer;
     /** The index of the highlighted point, if any. */
-    readonly highlighted: Index | null;
+    highlighted: Index | null;
     /** Some matrix. */
-    readonly matrix: readonly (readonly number[])[] | Buffer;
+    matrix: number[][] | Buffer;
     /** Some marks, if any. */
-    readonly marks: readonly (readonly string[])[] | Buffer | null;
+    marks: string[][] | Buffer | null;
     /** The hover value of each point, numbers or strings, if any. */
-    readonly hovers: readonly number[] | readonly string[] | Buffer | null;
+    hovers: number[] | string[] | Buffer | null;
     /** The hover value of each cell of the `matrix`, numbers or strings, if any. */
-    readonly cell_hovers: readonly (readonly number[])[] | readonly (readonly string[])[] | Buffer | null;
+    cell_hovers: number[][] | string[][] | Buffer | null;
     /** The lines of the hover of each point, a {@link HoverLine} each. */
-    readonly hover_lines: readonly HoverLine[];
+    hover_lines: HoverLine[];
     /** The lines of the hover of each cell of the `matrix`, a {@link MatrixHoverLine} each. */
-    readonly matrix_hover_lines: readonly MatrixHoverLine[];
+    matrix_hover_lines: MatrixHoverLine[];
     /** The selected {@link Box}, if any. */
-    readonly selection: Box | null;
+    selection: Box | null;
     /** The {@link Tree} of the points, if any. */
-    readonly tree: Tree | null;
+    tree: Tree | null;
 }
 
 /** How to draw a {@link PointsGraph}. */
 export interface PointsGraphConfiguration {
     /** Identifies this member of {@link AbstractGraphConfiguration}. */
-    readonly kind: "PointsGraphConfiguration";
+    kind: "PointsGraphConfiguration";
     /** The mode. */
-    readonly mode: Mode;
+    mode: Mode;
     /** The shape. */
-    readonly shape: Shape;
+    shape: Shape;
     /** The palette. */
-    readonly palette: Palette;
+    palette: Palette;
     /** The box. */
-    readonly box: Box;
+    box: Box;
     /** The size of the graph. */
-    readonly size: Size;
+    size: Size;
     /** The width in pixels, if fixed. */
-    readonly width: number | null;
+    width: number | null;
     /** Show the points (`true`) or hide them (`false`). */
-    readonly is_shown: boolean;
+    is_shown: boolean;
     /** The title. */
-    readonly title: string;
+    title: string;
     /** How to print the numbers in the hovers. */
-    readonly hover_format: HoverFormat;
+    hover_format: HoverFormat;
 }
 
 /** Any graph. */
@@ -283,11 +283,11 @@ export type Graph = PointsGraph;
 /** A graph of points. */
 export interface PointsGraph {
     /** Identifies this member of {@link Graph}. */
-    readonly kind: "PointsGraph";
+    kind: "PointsGraph";
     /** The data. */
-    readonly data: PointsGraphData;
+    data: PointsGraphData;
     /** The configuration. */
-    readonly configuration: PointsGraphConfiguration;
+    configuration: PointsGraphConfiguration;
 }
 
 /** How the drawing went. */
@@ -296,17 +296,17 @@ export type Status = "complete" | "partial";
 /** Where the points of a {@link PointsGraph} were put. */
 export interface Placement {
     /** The order of the points. */
-    readonly order: readonly Index[];
+    order: Index[];
     /** The tree of the points, if any. */
-    readonly tree: Tree | null;
+    tree: Tree | null;
     /** The bounds of the points. */
-    readonly bounds: Box;
+    bounds: Box;
     /** The mode used. */
-    readonly mode: Mode;
+    mode: Mode;
     /** The scale of each point. */
-    readonly scales: readonly number[] | Buffer;
+    scales: number[] | Buffer;
     /** How the drawing went. */
-    readonly status: Status;
+    status: Status;
 }
 
 /** The outcome of drawing: {@link Drawn} or {@link Failed}. */
@@ -315,15 +315,15 @@ export type Outcome = Drawn | Failed;
 /** A drawn graph. */
 export interface Drawn {
     /** Identifies this member of {@link Outcome}. */
-    readonly kind: "Drawn";
+    kind: "Drawn";
     /** Where the points were put. */
-    readonly placement: Placement;
+    placement: Placement;
 }
 
 /** A graph which failed to draw. */
 export interface Failed {
     /** Identifies this member of {@link Outcome}. */
-    readonly kind: "Failed";
+    kind: "Failed";
     /** Why it failed. */
-    readonly message: string;
+    message: string;
 }

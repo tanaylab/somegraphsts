@@ -17,17 +17,17 @@ export type Index = number;
  */
 export interface Tree {
     /** The first node each merge joins. */
-    readonly lefts: readonly number[];
+    lefts: number[];
     /** The second node each merge joins. */
-    readonly rights: readonly number[];
+    rights: number[];
     /** The height of each merge (the distance between the nodes it joins). */
-    readonly heights: readonly number[];
+    heights: number[];
     /** The number of leaves under each merge. */
-    readonly sizes: readonly number[];
+    sizes: number[];
     /** The leaves, in the order of the dendrogram. */
-    readonly order: readonly Index[];
+    order: Index[];
     /** The name of the linkage method which built the tree (e.g. `ward`). */
-    readonly linkage: string;
+    linkage: string;
 }
 
 /**
@@ -40,17 +40,17 @@ export interface Tree {
  */
 export interface Buffer {
     /** The (0-based) position of the buffer in the list of buffers sent with the value. */
-    readonly $buffer: number;
+    $buffer: number;
     /** The base of the indices in the buffer: 0 (by default) or 1. Only a reference of an index field may give it. */
-    readonly base?: 0 | 1;
+    base?: 0 | 1;
 }
 
 /** A width and a height, in whole pixels, which are 1/96 of an inch. */
 export interface PixelSize {
     /** The width. */
-    readonly width: number;
+    width: number;
     /** The height. */
-    readonly height: number;
+    height: number;
 }
 
 /**
@@ -59,9 +59,9 @@ export interface PixelSize {
  */
 export interface MaybePixelSize {
     /** The width, if given. */
-    readonly width: number | null;
+    width: number | null;
     /** The height, if given. */
-    readonly height: number | null;
+    height: number | null;
 }
 
 /**
@@ -72,13 +72,13 @@ export interface MaybePixelSize {
  */
 export interface MarginsConfiguration {
     /** The left margin. */
-    readonly left: number;
+    left: number;
     /** The bottom margin. */
-    readonly bottom: number;
+    bottom: number;
     /** The right margin. */
-    readonly right: number;
+    right: number;
     /** The top margin. */
-    readonly top: number;
+    top: number;
 }
 
 /**
@@ -110,24 +110,24 @@ export interface MarginsConfiguration {
  */
 export interface FigureConfiguration {
     /** The margins around the graph. */
-    readonly margins: MarginsConfiguration;
+    margins: MarginsConfiguration;
     /** The size of the figure in pixels (either dimension may be `null`). */
-    readonly size: MaybePixelSize;
+    size: MaybePixelSize;
     /**
      * The size of the data area in pixels, from which the figure's size is derived (either dimension may be `null`).
      */
-    readonly data_size: MaybePixelSize;
+    data_size: MaybePixelSize;
     /** The least size of the net data area in pixels. */
-    readonly minimal_net_data_size: PixelSize;
+    minimal_net_data_size: PixelSize;
     /** The color of the area behind the graph itself. */
-    readonly background_color: string;
+    background_color: string;
     /** The color of the area around the graph. */
-    readonly paper_color: string;
+    paper_color: string;
     /**
      * The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends
      * of a column.
      */
-    readonly legends_gap: number;
+    legends_gap: number;
 }
 
 /**
@@ -176,22 +176,22 @@ export type LogBase = "Log10Base" | "Log2Base";
  */
 export interface ScaleConfiguration {
     /** The minimal value shown. */
-    readonly minimum: number | null;
+    minimum: number | null;
     /** The maximal value shown. */
-    readonly maximum: number | null;
+    maximum: number | null;
     /** Whether entities hidden by a mask still take part in the automatic range. */
-    readonly include_hidden: boolean;
+    include_hidden: boolean;
     /** Scale the values by a logarithm of this base. */
-    readonly log_base: LogBase | null;
+    log_base: LogBase | null;
     /** Added to the values before taking their logarithm. */
-    readonly log_regularization: number;
+    log_regularization: number;
     /** Show the values as percents. */
-    readonly percent: boolean;
+    percent: boolean;
     /**
      * The digits after the decimal point of the tick labels (on a log10 scale, only of its powers of 10; on a log2
      * scale, of the exponents).
      */
-    readonly ticks_digits: number | null;
+    ticks_digits: number | null;
 }
 
 /**
@@ -215,19 +215,19 @@ export interface ScaleConfiguration {
  */
 export interface AxisConfiguration {
     /** How to scale the values shown in the axis. */
-    readonly scale: ScaleConfiguration;
+    scale: ScaleConfiguration;
     /** Expand the axis range by this fraction of the data range. */
-    readonly expand_fraction: number;
+    expand_fraction: number;
     /** Show the tick labels. */
-    readonly show_ticks: boolean;
+    show_ticks: boolean;
     /** Rotate the tick labels by this angle, in degrees. */
-    readonly ticks_angle: number | null;
+    ticks_angle: number | null;
     /** Show the grid lines. */
-    readonly show_grid: boolean;
+    show_grid: boolean;
     /** The color of the grid lines. */
-    readonly grid_color: string;
+    grid_color: string;
     /** The title of the axis. */
-    readonly title: string | null;
+    title: string | null;
 }
 
 /**
@@ -251,13 +251,13 @@ export type LineStyle = "SolidLine" | "DashLine" | "DotLine" | "DashDotLine";
  */
 export interface LineConfiguration {
     /** The width of the line in pixels. */
-    readonly width: number | null;
+    width: number | null;
     /** The style of the line, or `null` not to show it at all. */
-    readonly style: LineStyle | null;
+    style: LineStyle | null;
     /** Fill the area below (or to the left of) the line. */
-    readonly is_filled: boolean;
+    is_filled: boolean;
     /** The color of the line. */
-    readonly color: string | null;
+    color: string | null;
 }
 
 /**
@@ -271,9 +271,9 @@ export interface LineConfiguration {
  */
 export interface BandConfiguration {
     /** The offset of the band, or `null` not to show it at all. */
-    readonly offset: number | null;
+    offset: number | null;
     /** How to draw the boundary line of the band. */
-    readonly line: LineConfiguration;
+    line: LineConfiguration;
 }
 
 /**
@@ -283,21 +283,21 @@ export interface BandConfiguration {
  */
 export interface BandsConfiguration {
     /** The band separating the low region. */
-    readonly low: BandConfiguration;
+    low: BandConfiguration;
     /** The band in the middle region. */
-    readonly middle: BandConfiguration;
+    middle: BandConfiguration;
     /** The band separating the high region. */
-    readonly high: BandConfiguration;
+    high: BandConfiguration;
 }
 
 /** Specify data for bands. */
 export interface BandsData {
     /** The offset of the band separating the low region. */
-    readonly low_offset: number | null;
+    low_offset: number | null;
     /** The offset of the band in the middle region. */
-    readonly middle_offset: number | null;
+    middle_offset: number | null;
     /** The offset of the band separating the high region. */
-    readonly high_offset: number | null;
+    high_offset: number | null;
 }
 
 /**
@@ -314,7 +314,7 @@ export type Palette = AutomaticColors | NamedPalette | ContinuousPalette | Categ
  */
 export interface AutomaticColors {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "AutomaticColors";
+    kind: "AutomaticColors";
 }
 
 /**
@@ -348,9 +348,9 @@ export interface AutomaticColors {
  */
 export interface NamedPalette {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "NamedPalette";
+    kind: "NamedPalette";
     /** The name of the color scale, with its suffixes (if any). */
-    readonly name: string;
+    name: string;
 }
 
 /**
@@ -359,11 +359,11 @@ export interface NamedPalette {
  */
 export interface ContinuousPalette {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "ContinuousPalette";
+    kind: "ContinuousPalette";
     /** The values, in non-decreasing order. */
-    readonly values: readonly number[] | Buffer;
+    values: number[] | Buffer;
     /** The color of each value. */
-    readonly colors: readonly string[] | Buffer;
+    colors: string[] | Buffer;
 }
 
 /**
@@ -372,11 +372,11 @@ export interface ContinuousPalette {
  */
 export interface CategoricalPalette {
     /** Identifies this member of {@link Palette}. */
-    readonly kind: "CategoricalPalette";
+    kind: "CategoricalPalette";
     /** The values, in the order of the legend. */
-    readonly keys: readonly string[] | Buffer;
+    keys: string[] | Buffer;
     /** The color of each value. */
-    readonly colors: readonly string[] | Buffer;
+    colors: string[] | Buffer;
 }
 
 /**
@@ -394,15 +394,15 @@ export interface CategoricalPalette {
  */
 export interface LegendConfiguration {
     /** Show the legend. */
-    readonly show: boolean;
+    show: boolean;
     /** The width of the legend in pixels (computed from its content by default). */
-    readonly width: number | null;
+    width: number | null;
     /** The height of the legend as a fraction of the plot's height. */
-    readonly height: number | null;
+    height: number | null;
     /** The (1-based) column of the side panel the legend is in. */
-    readonly column: number | null;
+    column: number | null;
     /** The order of the legend in its column. */
-    readonly order: number | null;
+    order: number | null;
 }
 
 /**
@@ -425,17 +425,17 @@ export interface LegendConfiguration {
  */
 export interface SizesConfiguration {
     /** Use this fixed size for everything, instead of scaling the data. */
-    readonly fixed: number | null;
+    fixed: number | null;
     /** How to scale the data values. */
-    readonly scale: ScaleConfiguration;
+    scale: ScaleConfiguration;
     /** The size of the smallest data value. */
-    readonly smallest: number;
+    smallest: number;
     /** Added to the `smallest` size for the largest data value. */
-    readonly span: number;
+    span: number;
     /** The legend of the sizes. */
-    readonly legend: LegendConfiguration;
+    legend: LegendConfiguration;
     /** The title to use when showing the legend. */
-    readonly title: string | null;
+    title: string | null;
 }
 
 /**
@@ -488,15 +488,15 @@ export interface SizesConfiguration {
  */
 export interface ColorsConfiguration {
     /** How to map the colors data to actual colors. */
-    readonly palette: Palette | null;
+    palette: Palette | null;
     /** Give all the entities this same color. */
-    readonly fixed: string | null;
+    fixed: string | null;
     /** How to scale the (numeric) colors data. */
-    readonly scale: ScaleConfiguration;
+    scale: ScaleConfiguration;
     /** The legend (or color scale) of the colors. */
-    readonly legend: LegendConfiguration;
+    legend: LegendConfiguration;
     /** The title to use when showing the legend. */
-    readonly title: string | null;
+    title: string | null;
 }
 
 /**
@@ -515,9 +515,9 @@ export type Stacking = "StackValues" | "StackFractions";
  */
 export interface VectorValuesData {
     /** The values, one per entity; either numbers or strings, depending on the role. */
-    readonly vector: readonly number[] | readonly string[] | Buffer | null;
+    vector: number[] | string[] | Buffer | null;
     /** The title of the values. */
-    readonly title: string | null;
+    title: string | null;
 }
 
 /**
@@ -539,13 +539,13 @@ export type BaseHoverFormat = NumberFormat | PercentFormat | ScientificFormat;
  */
 export interface NumberFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
-    readonly kind: "NumberFormat";
+    kind: "NumberFormat";
     /** The number of digits after the decimal point, if fixed. */
-    readonly digits: number | null;
+    digits: number | null;
     /** The number of significant digits, if not fixed. */
-    readonly sigdigits: number | null;
+    sigdigits: number | null;
     /** Group the digits by 3, with a narrow no-break space. */
-    readonly separated: boolean;
+    separated: boolean;
 }
 
 /**
@@ -555,13 +555,13 @@ export interface NumberFormat {
  */
 export interface PercentFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
-    readonly kind: "PercentFormat";
+    kind: "PercentFormat";
     /** The number of digits after the decimal point, if fixed. */
-    readonly digits: number | null;
+    digits: number | null;
     /** The number of significant digits, if not fixed. */
-    readonly sigdigits: number | null;
+    sigdigits: number | null;
     /** Group the digits by 3, with a narrow no-break space. */
-    readonly separated: boolean;
+    separated: boolean;
 }
 
 /**
@@ -570,11 +570,11 @@ export interface PercentFormat {
  */
 export interface ScientificFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
-    readonly kind: "ScientificFormat";
+    kind: "ScientificFormat";
     /** The number of digits after the decimal point. */
-    readonly digits: number;
+    digits: number;
     /** Group the digits by 3, with a narrow no-break space. */
-    readonly separated: boolean;
+    separated: boolean;
 }
 
 /**
@@ -585,13 +585,13 @@ export interface ScientificFormat {
  */
 export interface LogFormat {
     /** Identifies this member of {@link HoverFormat}. */
-    readonly kind: "LogFormat";
+    kind: "LogFormat";
     /** How to show the value itself. */
-    readonly format: BaseHoverFormat;
+    format: BaseHoverFormat;
     /** The base of the exponent, or `null` for none. */
-    readonly log_base: LogBase | null;
+    log_base: LogBase | null;
     /** Show the exponent of the percent. */
-    readonly percent: boolean;
+    percent: boolean;
 }
 
 /**
@@ -603,9 +603,9 @@ export type VectorHoverLine = VectorHoverTexts | VectorHoverValues;
 /** A line of the hover of each of some {@link VectorEntitiesData}: the text of each entity. */
 export interface VectorHoverTexts {
     /** Identifies this member of {@link VectorHoverLine}. */
-    readonly kind: "VectorHoverTexts";
+    kind: "VectorHoverTexts";
     /** The text of each entity. */
-    readonly texts: readonly string[] | Buffer;
+    texts: string[] | Buffer;
 }
 
 /**
@@ -616,13 +616,13 @@ export interface VectorHoverTexts {
  */
 export interface VectorHoverValues {
     /** Identifies this member of {@link VectorHoverLine}. */
-    readonly kind: "VectorHoverValues";
+    kind: "VectorHoverValues";
     /** The value of each entity. */
-    readonly values: readonly number[] | readonly string[] | Buffer;
+    values: number[] | string[] | Buffer;
     /** The title of the line. */
-    readonly title: string | null;
+    title: string | null;
     /** How to show each value. */
-    readonly hover_format: HoverFormat | null;
+    hover_format: HoverFormat | null;
 }
 
 /**
@@ -634,9 +634,9 @@ export type MatrixHoverLine = MatrixHoverTexts | MatrixHoverValues;
 /** A line of the hover of each of the cells of {@link MatrixEntitiesData}: the text of each cell. */
 export interface MatrixHoverTexts {
     /** Identifies this member of {@link MatrixHoverLine}. */
-    readonly kind: "MatrixHoverTexts";
+    kind: "MatrixHoverTexts";
     /** The text of each cell. */
-    readonly texts: readonly (readonly string[])[] | Buffer;
+    texts: string[][] | Buffer;
 }
 
 /**
@@ -644,13 +644,13 @@ export interface MatrixHoverTexts {
  */
 export interface MatrixHoverValues {
     /** Identifies this member of {@link MatrixHoverLine}. */
-    readonly kind: "MatrixHoverValues";
+    kind: "MatrixHoverValues";
     /** The value of each cell. */
-    readonly values: readonly (readonly number[])[] | readonly (readonly string[])[] | Buffer;
+    values: number[][] | string[][] | Buffer;
     /** The title of the line. */
-    readonly title: string | null;
+    title: string | null;
     /** How to show each value. */
-    readonly hover_format: HoverFormat | null;
+    hover_format: HoverFormat | null;
 }
 
 /**
@@ -680,16 +680,16 @@ export interface MatrixHoverValues {
  */
 export interface VectorEntitiesData {
     /** The name of each entity. */
-    readonly names: readonly string[] | Buffer | null;
+    names: string[] | Buffer | null;
     /** The lines of the hover of each entity, joined when the figure is built. */
-    readonly hover_lines: readonly VectorHoverLine[];
+    hover_lines: VectorHoverLine[];
     /** Which entities to show. */
-    readonly mask: readonly boolean[] | Buffer | null;
+    mask: boolean[] | Buffer | null;
     /**
      * The order of the entities. What it means depends on the graph: the draw order of points and edges, the order of
      * bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
      */
-    readonly order: readonly Index[] | Buffer | null;
+    order: Index[] | Buffer | null;
 }
 
 /**
@@ -721,21 +721,21 @@ export interface VectorEntitiesData {
  */
 export interface ArrangementData {
     /** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
-    readonly hclust: Tree | null;
+    hclust: Tree | null;
     /** The group of each entry, either numbers or names. The groups have no title. */
-    readonly groups: VectorValuesData;
+    groups: VectorValuesData;
     /**
      * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
      * another group, so the subgroups need not be unique. The subgroups have no title.
      */
-    readonly subgroups: VectorValuesData;
+    subgroups: VectorValuesData;
     /**
      * The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with the
      * same number keep their order. The values have no title.
      */
-    readonly order_by: VectorValuesData;
+    order_by: VectorValuesData;
     /** The features to cluster the entries by, instead of the entries values. */
-    readonly arrange_by: readonly (readonly number[])[] | Buffer | null;
+    arrange_by: number[][] | Buffer | null;
 }
 
 /**
@@ -744,9 +744,9 @@ export interface ArrangementData {
  */
 export interface MatrixValuesData {
     /** The values, a row per row and a column per column. */
-    readonly matrix: readonly (readonly number[])[] | Buffer | null;
+    matrix: number[][] | Buffer | null;
     /** The title of the values. */
-    readonly title: string | null;
+    title: string | null;
 }
 
 /**
@@ -759,7 +759,7 @@ export interface MatrixValuesData {
  */
 export interface MatrixEntitiesData {
     /** The lines of the hover of each entity, joined when the figure is built. */
-    readonly hover_lines: readonly MatrixHoverLine[];
+    hover_lines: MatrixHoverLine[];
 }
 
 /**
@@ -781,11 +781,11 @@ export interface MatrixEntitiesData {
  */
 export interface AnnotationData {
     /** A value per annotated entity, either numbers or category names; their title is the title of the annotation. */
-    readonly values: VectorValuesData;
+    values: VectorValuesData;
     /** How to color the annotation values. */
-    readonly colors: ColorsConfiguration;
+    colors: ColorsConfiguration;
     /** Whether to show the annotation. */
-    readonly is_shown: boolean;
+    is_shown: boolean;
 }
 
 /**
@@ -795,21 +795,21 @@ export interface AnnotationData {
  */
 export interface AnnotationSize {
     /** The size of each annotation, in pixels. */
-    readonly size: number;
+    size: number;
     /** The gap between annotations, in pixels. */
-    readonly gap: number;
+    gap: number;
 }
 
 /** A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner. */
 export interface PixelRectangle {
     /** The left edge. */
-    readonly left: number;
+    left: number;
     /** The top edge. */
-    readonly top: number;
+    top: number;
     /** The width. */
-    readonly width: number;
+    width: number;
     /** The height. */
-    readonly height: number;
+    height: number;
 }
 
 /**
@@ -818,27 +818,27 @@ export interface PixelRectangle {
  */
 export interface GraphSizes {
     /** The size of the whole figure. */
-    readonly figure: PixelSize;
+    figure: PixelSize;
     /**
      * The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The
      * right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
      * and the bottom margin the rest of its height.
      */
-    readonly plot: PixelRectangle;
+    plot: PixelRectangle;
     /**
      * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
      * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
      * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
      * `graph_to_html`).
      */
-    readonly data: PixelRectangle;
+    data: PixelRectangle;
     /** The size of the net data area, which is the data area less these gaps. */
-    readonly net_data: PixelSize;
+    net_data: PixelSize;
     /**
      * The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
      * `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
      */
-    readonly minimal: PixelSize;
+    minimal: PixelSize;
 }
 
 /**
@@ -851,9 +851,9 @@ export interface SidePlacement {
      * The order of the entries of the data, that is, the index of the original entry shown at each position. This is
      * always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
      */
-    readonly order: readonly Index[];
+    order: Index[];
     /** The tree of the entries, or null if no tree was needed (see the `TreeSource`). */
-    readonly hclust: Tree | null;
+    hclust: Tree | null;
 }
 
 /**
@@ -862,7 +862,7 @@ export interface SidePlacement {
  */
 export interface HeatmapGraphPlacement {
     /** The placement of the rows. */
-    readonly rows: SidePlacement;
+    rows: SidePlacement;
     /** The placement of the columns. */
-    readonly columns: SidePlacement;
+    columns: SidePlacement;
 }
