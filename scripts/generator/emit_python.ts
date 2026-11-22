@@ -110,6 +110,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "Struct",
     "Enumerated",
     "math",
+    "sys",
     "to_wire",
     "from_wire",
     "SCHEMA_VERSION",
@@ -248,6 +249,7 @@ function imports(structs: readonly StructDefinition[]): string {
         "from __future__ import annotations",
         "",
         "import math",
+        "import sys",
         "from collections.abc import Callable",
         "from collections.abc import Sequence",
         "from enum import Enum",
@@ -413,7 +415,7 @@ function needs_property(type: FieldType): boolean {
         case "matrix":
             return true;
         case "array":
-            return type.buffer !== null;
+            return type.buffer !== null || is_scalar_array(type);
         case "nullable":
             return needs_property(type.inner);
         case "scalar":
@@ -594,7 +596,11 @@ function input_type(type: FieldType, model: Model): string {
             ].join(" | ");
         }
         case "array":
-            return type.buffer === null ? stored_type(type) : "npt.ArrayLike";
+            if (type.buffer !== null) {
+                return "npt.ArrayLike";
+            }
+            // `npt.ArrayLike` has no `None` elements, so the sequence of the stored type stays.
+            return is_scalar_array(type) ? `${stored_type(type)} | npt.ArrayLike` : stored_type(type);
         case "matrix":
             return "npt.ArrayLike";
         case "nullable":
@@ -658,6 +664,10 @@ function check_expression(type: FieldType): string {
         case "matrix":
             throw new Error("internal error: a matrix field is a property"); // ONLY SEEMS TESTED
         case "nullable":
+            // A nullable string element may also be missing as a NaN (see `_check_maybe_str`).
+            if (type.inner.kind === "scalar" && type.inner.scalar === "string") {
+                return "_check_maybe_str";
+            }
             return `_check_maybe(${check_expression(type.inner)})`;
         default:
             return unreachable(type);
@@ -747,6 +757,9 @@ function convert_expression(type: FieldType, value: string, path: string, model:
             );
         }
         case "array":
+            if (type.buffer === null) {
+                return `_check_sequence(${check_expression(type.element)})(${value}, ${path})`;
+            }
             return `_to_array(${value}, ${path}, ${elements_constant(type.element)})`;
         case "matrix":
             return `_to_matrix(${value}, ${path}, ${matrix_elements(type)})`;

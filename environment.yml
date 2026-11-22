@@ -19,6 +19,8 @@ dependencies:
   # The oldest Python the generated code supports (as somegraphspy), so the tests run on it.
   - python=3.11
   - numpy
+  # Only for the tests: the generated code accepts pandas objects without importing pandas.
+  - pandas
   - scipy
   - pytest
   - black

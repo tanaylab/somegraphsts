@@ -6,6 +6,7 @@ import Clustering
 # from running out of file watchers on a busy machine.
 ENV["JULIA_REVISE_POLL"] = "1"
 
+import CategoricalArrays
 import JET
 using JSON
 using NamedArrays
@@ -261,6 +262,72 @@ end
         @test_throws FieldError square.height = 1
     end
 
+    @testset "categorical values" begin
+        names = CategoricalArrays.categorical(["a", "b", "a"])
+        data = PointsGraphData(; names)
+        @test data.names isa Vector{String}
+        @test data.names == ["a", "b", "a"]
+        data = PointsGraphData()
+        data.names = names
+        @test data.names isa Vector{String}
+        @test data.names == ["a", "b", "a"]
+        data.names = CategoricalArrays.categorical(Union{Missing, String}["c"])
+        @test data.names isa Vector{String}
+        @test data.names == ["c"]
+
+        with_missing = CategoricalArrays.categorical(["a", missing])
+        @test_throws MethodError PointsGraphData(; names = with_missing)
+        @test_throws MethodError data.names = with_missing
+        @test_throws MethodError PointsGraphData(; names = CategoricalArrays.categorical([1, 2]))
+
+        labels = PointsGraphData(; labels = with_missing).labels
+        @test labels isa Vector{Union{Nothing, String}}
+        @test isequal(labels, ["a", nothing])
+        data.labels = with_missing
+        @test isequal(data.labels, ["a", nothing])
+        data.labels = names
+        @test data.labels isa Vector{String}
+        @test data.labels == ["a", "b", "a"]
+
+        marks = CategoricalArrays.categorical(["a" "b"; "c" "a"])
+        @test PointsGraphData(; marks).marks isa Matrix{String}
+        data.marks = marks
+        @test data.marks isa Matrix{String}
+        @test data.marks == ["a" "b"; "c" "a"]
+        @test_throws MethodError data.marks = CategoricalArrays.categorical(["a" missing])
+
+        palette = CategoricalPalette(;
+            keys = CategoricalArrays.categorical(["x"]),
+            colors = CategoricalArrays.categorical(["red"]),
+        )
+        @test palette.keys isa Vector{String}
+        @test palette.colors == ["red"]
+        palette.colors = CategoricalArrays.categorical(["blue"])
+        @test palette.colors isa Vector{String}
+        @test palette.colors == ["blue"]
+        palette.keys = CategoricalArrays.categorical(["y"])
+        @test palette.keys isa Vector{String}
+        @test palette.keys == ["y"]
+        @test_throws FieldError palette.names = ["z"]
+
+        continuous = ContinuousPalette(; colors = CategoricalArrays.categorical(["black", "white"]))
+        @test continuous.colors isa Vector{String}
+        continuous.colors = CategoricalArrays.categorical(["white", "black"])
+        @test continuous.colors == ["white", "black"]
+        continuous.values = [2, 3]
+        @test continuous.values == [2, 3]
+
+        title = CategoricalArrays.categorical(["Title"])[1]
+        configuration = PointsGraphConfiguration(; title)
+        @test configuration.title === "Title"
+        configuration.title = CategoricalArrays.categorical(["Other"])[1]
+        @test configuration.title === "Other"
+        named_palette = NamedPalette(; name = title)
+        @test named_palette.name === "Title"
+        named_palette.name = CategoricalArrays.categorical(["Viridis"])[1]
+        @test named_palette.name === "Viridis"
+    end
+
     @testset "abstract types" begin
         @test Square <: Polygon
         @test Polygon <: Shape
@@ -317,6 +384,14 @@ end
         @test_throws MethodError configuration.palette = ["A" => "red"]
         @test_throws MethodError configuration.box = (1, 2, 3)
         @test_throws MethodError configuration.shape = "round"
+        configuration = PointsGraphConfiguration(; palette = CategoricalArrays.categorical(["Reds"])[1])
+        @test configuration.palette isa NamedPalette
+        @test configuration.palette.name === "Reds"
+        configuration.palette = CategoricalArrays.categorical(["Greens"])[1]
+        @test configuration.palette.name === "Greens"
+        @test convert(Outcome, CategoricalArrays.categorical(["Oops"])[1]).message === "Oops"
+        @test_throws MethodError configuration.shape = CategoricalArrays.categorical(["round"])[1]
+        @test_throws MethodError configuration.palette = CategoricalArrays.categorical([1])[1]
     end
 
     @testset "tuples" begin

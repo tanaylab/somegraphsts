@@ -9,6 +9,7 @@ The types of the graphs and of the results of drawing them, generated from the S
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Callable
 from collections.abc import Sequence
 from enum import Enum
@@ -245,6 +246,12 @@ def _is_sequence(value: Any) -> bool:
     return isinstance(value, (Sequence, np.ndarray)) and not isinstance(value, (str, bytes))
 
 
+# Whether a value is an array of another library (such as a pandas `Series`, `DataFrame` or `Categorical`), which numpy
+# converts through its `__array__`.
+def _is_array_like(value: Any) -> bool:
+    return hasattr(value, "__array__") and not isinstance(value, np.ndarray)
+
+
 # The path of an element of a sequence. Consecutive indices share the brackets, as in `matrix[0, 1]`.
 def _element_path(path: str, index: int) -> str:
     if path.endswith("]"):
@@ -261,6 +268,8 @@ def _indexed_path(path: str, indices: Sequence[Any]) -> str:
 
 def _check_sequence(check_element: Callable[[Any, str], Value]) -> Callable[[Any, str], list[Value]]:
     def check(value: Any, path: str) -> list[Value]:
+        if _is_array_like(value):
+            value = np.asarray(value)
         if not _is_sequence(value):
             raise _type_error(path, "a sequence", value)
         return [check_element(element, _element_path(path, index)) for index, element in enumerate(value)]
@@ -273,6 +282,20 @@ def _check_maybe(check_value: Callable[[Any, str], Value]) -> Callable[[Any, str
         return None if value is None else check_value(value, path)
 
     return check
+
+
+# Whether a value is pandas' `NA`. pandas isn't imported: only a loaded pandas can have made one.
+def _is_pandas_na(value: Any) -> bool:
+    pandas = sys.modules.get("pandas")
+    return pandas is not None and value is pandas.NA
+
+
+# The check of a nullable string element of a sequence. A float NaN and pandas' `NA` are missing too: pandas 3 holds a
+# missing string as NaN, pandas 2 as `None`, and pandas' `string` dtype as `NA`.
+def _check_maybe_str(value: Any, path: str) -> str | None:
+    if value is None or (isinstance(value, (float, np.floating)) and math.isnan(value)) or _is_pandas_na(value):
+        return None
+    return _check_str(value, path)
 
 
 # The (little-endian) numpy dtype of each dtype of a buffer, except for `string`.
@@ -328,7 +351,11 @@ def _dtype_name(dtype: np.dtype[Any]) -> str | None:
     return None
 
 
+# The vector of a value: a 1-dimensional array of a dtype of the elements as it is, and otherwise (another array, or a
+# sequence) an array of the default dtype of the elements. An array of another library is converted by numpy first.
 def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
+    if _is_array_like(value):
+        value = np.asarray(value)
     if isinstance(value, np.ndarray):
         if value.ndim != 1:
             raise _type_error(path, f"a 1-dimensional array of {elements.name}", value)
@@ -358,8 +385,11 @@ def _check_indices(array: npt.NDArray[Any], path: str) -> None:
 
 
 # The matrix of a value: a 2-dimensional array of a dtype of the elements as it is, and otherwise (another array, or a
-# sequence of rows) a C-ordered array of the default dtype of the elements.
+# sequence of rows) a C-ordered array of the default dtype of the elements. An array of another library is converted by
+# numpy first.
 def _to_matrix(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
+    if _is_array_like(value):
+        value = np.asarray(value)
     if isinstance(value, np.ndarray):
         if value.ndim != 2:
             raise _type_error(path, f"a 2-dimensional array of {elements.name}", value)
@@ -1511,7 +1541,6 @@ class PointsGraphData(AbstractGraphData):
     """
 
     __slots__ = (
-        "labels",
         "highlighted",
         "tree",
         "_xs",
@@ -1519,6 +1548,7 @@ class PointsGraphData(AbstractGraphData):
         "_counts",
         "_mask",
         "_names",
+        "_labels",
         "_order",
         "_matrix",
         "_marks",
@@ -1541,7 +1571,6 @@ class PointsGraphData(AbstractGraphData):
     )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "labels": _check_maybe(_check_sequence(_check_maybe(_check_str))),
         "highlighted": _check_maybe(_check_scalar_index),
         "tree": _check_maybe(_check_instance(Tree)),
     }
@@ -1569,11 +1598,6 @@ class PointsGraphData(AbstractGraphData):
         ("tree", _write_maybe(_write_tree), _read_maybe(_read_tree)),
     )
 
-    labels: Sequence[str | None] | None
-    """
-    The label of each point (or null for none), if any.
-    """
-
     highlighted: int | None
     """
     The index of the highlighted point, if any.
@@ -1592,7 +1616,7 @@ class PointsGraphData(AbstractGraphData):
         counts: npt.ArrayLike = (1, 1),
         mask: npt.ArrayLike | None = None,
         names: npt.ArrayLike | None = None,
-        labels: Sequence[str | None] | None = None,
+        labels: Sequence[str | None] | npt.ArrayLike | None = None,
         order: npt.ArrayLike = (0, 1),
         highlighted: int | None = None,
         matrix: npt.ArrayLike = ((1, 2.5),),
@@ -1682,6 +1706,20 @@ class PointsGraphData(AbstractGraphData):
         The name of each point, or ``None`` for none.
         """
         self._names = None if value is None else _to_array(value, "PointsGraphData.names", _STRINGS)
+
+    @property
+    def labels(self) -> Sequence[str | None] | None:
+        """
+        The label of each point (or null for none), if any.
+        """
+        return self._labels
+
+    @labels.setter
+    def labels(self, value: Sequence[str | None] | npt.ArrayLike | None) -> None:
+        """
+        The label of each point (or null for none), if any.
+        """
+        self._labels = None if value is None else _check_sequence(_check_maybe_str)(value, "PointsGraphData.labels")
 
     @property
     def order(self) -> npt.NDArray[np.integer[Any]]:
@@ -1950,12 +1988,11 @@ class Placement(SchemaStruct):
     Where the points of a :py:obj:`PointsGraph` were put.
     """
 
-    __slots__ = ("order", "tree", "mode", "status", "_bounds", "_scales")
+    __slots__ = ("tree", "mode", "status", "_order", "_bounds", "_scales")
 
     _FIELD_NAMES = ("order", "tree", "bounds", "mode", "scales", "status")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "order": _check_sequence(_check_index),
         "tree": _check_maybe(_check_instance(Tree)),
         "mode": _check_instance(Mode),
         "status": _check_instance(Status),
@@ -1971,11 +2008,6 @@ class Placement(SchemaStruct):
         ("scales", _write_array(_NUMBERS), _read_array(_NUMBERS)),
         ("status", _write_enum(Status), _read_enum(Status)),
     )
-
-    order: Sequence[int]
-    """
-    The order of the points.
-    """
 
     tree: Tree | None
     """
@@ -1995,7 +2027,7 @@ class Placement(SchemaStruct):
     def __init__(
         self,
         *,
-        order: Sequence[int],
+        order: Sequence[int] | npt.ArrayLike,
         tree: Tree | None,
         bounds: Box | tuple[Any, ...],
         mode: Mode,
@@ -2008,6 +2040,20 @@ class Placement(SchemaStruct):
         setattr(self, "mode", mode)
         setattr(self, "scales", scales)
         setattr(self, "status", status)
+
+    @property
+    def order(self) -> Sequence[int]:
+        """
+        The order of the points.
+        """
+        return self._order
+
+    @order.setter
+    def order(self, value: Sequence[int] | npt.ArrayLike) -> None:
+        """
+        The order of the points.
+        """
+        self._order = _check_sequence(_check_index)(value, "Placement.order")
 
     @property
     def bounds(self) -> Box:

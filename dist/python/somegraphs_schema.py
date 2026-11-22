@@ -9,6 +9,7 @@ The types of the graphs and of the results of drawing them, generated from the S
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Callable
 from collections.abc import Sequence
 from enum import Enum
@@ -248,6 +249,12 @@ def _is_sequence(value: Any) -> bool:
     return isinstance(value, (Sequence, np.ndarray)) and not isinstance(value, (str, bytes))
 
 
+# Whether a value is an array of another library (such as a pandas `Series`, `DataFrame` or `Categorical`), which numpy
+# converts through its `__array__`.
+def _is_array_like(value: Any) -> bool:
+    return hasattr(value, "__array__") and not isinstance(value, np.ndarray)
+
+
 # The path of an element of a sequence. Consecutive indices share the brackets, as in `matrix[0, 1]`.
 def _element_path(path: str, index: int) -> str:
     if path.endswith("]"):
@@ -264,6 +271,8 @@ def _indexed_path(path: str, indices: Sequence[Any]) -> str:
 
 def _check_sequence(check_element: Callable[[Any, str], Value]) -> Callable[[Any, str], list[Value]]:
     def check(value: Any, path: str) -> list[Value]:
+        if _is_array_like(value):
+            value = np.asarray(value)
         if not _is_sequence(value):
             raise _type_error(path, "a sequence", value)
         return [check_element(element, _element_path(path, index)) for index, element in enumerate(value)]
@@ -276,6 +285,20 @@ def _check_maybe(check_value: Callable[[Any, str], Value]) -> Callable[[Any, str
         return None if value is None else check_value(value, path)
 
     return check
+
+
+# Whether a value is pandas' `NA`. pandas isn't imported: only a loaded pandas can have made one.
+def _is_pandas_na(value: Any) -> bool:
+    pandas = sys.modules.get("pandas")
+    return pandas is not None and value is pandas.NA
+
+
+# The check of a nullable string element of a sequence. A float NaN and pandas' `NA` are missing too: pandas 3 holds a
+# missing string as NaN, pandas 2 as `None`, and pandas' `string` dtype as `NA`.
+def _check_maybe_str(value: Any, path: str) -> str | None:
+    if value is None or (isinstance(value, (float, np.floating)) and math.isnan(value)) or _is_pandas_na(value):
+        return None
+    return _check_str(value, path)
 
 
 # The (little-endian) numpy dtype of each dtype of a buffer, except for `string`.
@@ -331,7 +354,11 @@ def _dtype_name(dtype: np.dtype[Any]) -> str | None:
     return None
 
 
+# The vector of a value: a 1-dimensional array of a dtype of the elements as it is, and otherwise (another array, or a
+# sequence) an array of the default dtype of the elements. An array of another library is converted by numpy first.
 def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
+    if _is_array_like(value):
+        value = np.asarray(value)
     if isinstance(value, np.ndarray):
         if value.ndim != 1:
             raise _type_error(path, f"a 1-dimensional array of {elements.name}", value)
@@ -361,8 +388,11 @@ def _check_indices(array: npt.NDArray[Any], path: str) -> None:
 
 
 # The matrix of a value: a 2-dimensional array of a dtype of the elements as it is, and otherwise (another array, or a
-# sequence of rows) a C-ordered array of the default dtype of the elements.
+# sequence of rows) a C-ordered array of the default dtype of the elements. An array of another library is converted by
+# numpy first.
 def _to_matrix(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
+    if _is_array_like(value):
+        value = np.asarray(value)
     if isinstance(value, np.ndarray):
         if value.ndim != 2:
             raise _type_error(path, f"a 2-dimensional array of {elements.name}", value)
@@ -1610,7 +1640,7 @@ class AxisConfiguration(SchemaStruct):
         "ticks_angle": _check_maybe(_check_scalar_float),
         "show_grid": _check_bool,
         "grid_color": _check_str,
-        "title": _check_maybe(_check_str),
+        "title": _check_maybe_str,
     }
 
     _IS_ABSTRACT = False
@@ -1708,7 +1738,7 @@ class LineConfiguration(SchemaStruct):
         "width": _check_maybe(_check_scalar_float),
         "style": _check_maybe(_check_instance(LineStyle)),
         "is_filled": _check_bool,
-        "color": _check_maybe(_check_str),
+        "color": _check_maybe_str,
     }
 
     _IS_ABSTRACT = False
@@ -2235,7 +2265,7 @@ class SizesConfiguration(SchemaStruct):
         "fixed": _check_maybe(_check_scalar_float),
         "smallest": _check_scalar_float,
         "span": _check_scalar_float,
-        "title": _check_maybe(_check_str),
+        "title": _check_maybe_str,
     }
 
     _IS_ABSTRACT = False
@@ -2370,8 +2400,8 @@ class ColorsConfiguration(SchemaStruct):
     _FIELD_NAMES = ("palette", "fixed", "scale", "legend", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "fixed": _check_maybe(_check_str),
-        "title": _check_maybe(_check_str),
+        "fixed": _check_maybe_str,
+        "title": _check_maybe_str,
     }
 
     _IS_ABSTRACT = False
@@ -2681,12 +2711,11 @@ class SidePlacement(SchemaStruct):
     whoever shows the graph, as is skipping the hidden entries (the order and the tree include them).
     """
 
-    __slots__ = ("order", "hclust")
+    __slots__ = ("hclust", "_order")
 
     _FIELD_NAMES = ("order", "hclust")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "order": _check_sequence(_check_index),
         "hclust": _check_maybe(_check_instance(Tree)),
     }
 
@@ -2697,20 +2726,32 @@ class SidePlacement(SchemaStruct):
         ("hclust", _write_maybe(_write_tree), _read_maybe(_read_tree)),
     )
 
-    order: Sequence[int]
-    """
-    The order of the entries of the data, that is, the index of the original entry shown at each position. This is
-    always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
-    """
-
     hclust: Tree | None
     """
     The tree of the entries, or null if no tree was needed (see the `TreeSource`).
     """
 
-    def __init__(self, *, order: Sequence[int], hclust: Tree | None) -> None:
+    def __init__(self, *, order: Sequence[int] | npt.ArrayLike, hclust: Tree | None) -> None:
         setattr(self, "order", order)
         setattr(self, "hclust", hclust)
+
+    @property
+    def order(self) -> Sequence[int]:
+        """
+        The order of the entries of the data, that is, the index of the original entry shown at each position. This is
+        always a permutation of the indices of the entries, which for a side that isn't reordered at all is the
+        identity.
+        """
+        return self._order
+
+    @order.setter
+    def order(self, value: Sequence[int] | npt.ArrayLike) -> None:
+        """
+        The order of the entries of the data, that is, the index of the original entry shown at each position. This is
+        always a permutation of the indices of the entries, which for a side that isn't reordered at all is the
+        identity.
+        """
+        self._order = _check_sequence(_check_index)(value, "SidePlacement.order")
 
 
 class HeatmapGraphPlacement(SchemaStruct):

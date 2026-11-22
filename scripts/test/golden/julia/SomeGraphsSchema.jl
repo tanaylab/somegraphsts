@@ -38,6 +38,7 @@ export precompile_wire
 export slow
 export to_wire
 
+import CategoricalArrays
 import Clustering.Hclust  # NOLINT
 import JSON
 import LinearAlgebra
@@ -224,6 +225,17 @@ An explicit color for each value.
 @kwdef mutable struct ContinuousPalette <: Palette
     values::AbstractVector{<:Real} = Float32[0, 1]
     colors::AbstractVector{<:AbstractString} = String["white", "red"]
+
+    function ContinuousPalette(values, colors)
+        return new(values, checked_strings(colors))
+    end
+end
+
+function Base.setproperty!(value::ContinuousPalette, name::Symbol, field_value)
+    if name === :colors
+        return setfield!(value, :colors, convert(fieldtype(ContinuousPalette, :colors), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(ContinuousPalette, name), field_value))
 end
 
 """
@@ -240,6 +252,20 @@ An explicit color for each category.
 @kwdef mutable struct CategoricalPalette <: Palette
     keys::AbstractVector{<:AbstractString} = String["a"]
     colors::AbstractVector{<:AbstractString} = String["red"]
+
+    function CategoricalPalette(keys, colors)
+        return new(checked_strings(keys), checked_strings(colors))
+    end
+end
+
+function Base.setproperty!(value::CategoricalPalette, name::Symbol, field_value)
+    if name === :keys
+        return setfield!(value, :keys, convert(fieldtype(CategoricalPalette, :keys), checked_strings(field_value)))
+    end
+    if name === :colors
+        return setfield!(value, :colors, convert(fieldtype(CategoricalPalette, :colors), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(CategoricalPalette, name), field_value))
 end
 
 """
@@ -366,12 +392,12 @@ The data of a [`PointsGraph`](@ref).
             sizes,
             counts,
             mask,
-            names,
-            labels,
+            (names === nothing ? nothing : checked_strings(names)),
+            (labels === nothing ? nothing : checked_nullable_strings(labels)),
             order,
             (highlighted === nothing ? nothing : checked_integer(highlighted, "PointsGraphData.highlighted")),
             matrix,
-            marks,
+            (marks === nothing ? nothing : checked_strings(marks)),
             selection,
             tree,
         )
@@ -379,11 +405,41 @@ The data of a [`PointsGraph`](@ref).
 end
 
 function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
+    if name === :names
+        return setfield!(
+            value,
+            :names,
+            convert(
+                fieldtype(PointsGraphData, :names),
+                (field_value === nothing ? nothing : checked_strings(field_value)),
+            ),
+        )
+    end
+    if name === :labels
+        return setfield!(
+            value,
+            :labels,
+            convert(
+                fieldtype(PointsGraphData, :labels),
+                (field_value === nothing ? nothing : checked_nullable_strings(field_value)),
+            ),
+        )
+    end
     if name === :highlighted
         return setfield!(
             value,
             :highlighted,
             (field_value === nothing ? nothing : checked_integer(field_value, "PointsGraphData.highlighted")),
+        )
+    end
+    if name === :marks
+        return setfield!(
+            value,
+            :marks,
+            convert(
+                fieldtype(PointsGraphData, :marks),
+                (field_value === nothing ? nothing : checked_strings(field_value)),
+            ),
         )
     end
     return setfield!(value, name, convert(fieldtype(PointsGraphData, name), field_value))
@@ -523,6 +579,10 @@ function Base.convert(::Type{Palette}, value::AbstractString)::NamedPalette
     return NamedPalette(; name = value)
 end
 
+function Base.convert(::Type{Palette}, value::CategoricalArrays.CategoricalValue{<:AbstractString})::NamedPalette
+    return NamedPalette(; name = String(value))
+end
+
 function Base.convert(::Type{Palette}, value::OrderedDict)::CategoricalPalette
     return CategoricalPalette(; keys = collect(Base.keys(value)), colors = collect(Base.values(value)))
 end
@@ -538,6 +598,10 @@ end
 
 function Base.convert(::Type{Outcome}, value::AbstractString)::Failed
     return Failed(; message = value)
+end
+
+function Base.convert(::Type{Outcome}, value::CategoricalArrays.CategoricalValue{<:AbstractString})::Failed
+    return Failed(; message = String(value))
 end
 
 function Base.convert(::Type{Circle}, value::Tuple{Any})::Circle
@@ -1202,6 +1266,35 @@ end
 # The value of a number field, which may round it, but fails if it overflows a `Float32`.
 function checked_number(value, path::AbstractString)::Float32
     return fitted_float32(convert(Real, value)::Real, path)
+end
+
+# The value of a field of a vector or a matrix of strings. A categorical array of strings becomes an array of its
+# strings, unless it holds a `missing`. Then it stays, so the field rejects it, as it rejects any other array holding a
+# `missing`. Any other value is left for the field to check.
+function checked_strings(value)
+    return value
+end
+
+function checked_strings(values::CategoricalArrays.CategoricalArray{<:Union{Missing, AbstractString}})::AbstractArray
+    if any(ismissing, values)
+        return values
+    else
+        return String[String(value::CategoricalArrays.CategoricalValue) for value in values]
+    end
+end
+
+# The value of a field of a vector or a matrix of nullable strings. A categorical array of strings becomes an array of
+# its strings, where a `missing` becomes `nothing`. Any other value is left for the field to check.
+function checked_nullable_strings(value)
+    return value
+end
+
+function checked_nullable_strings(values::CategoricalArrays.CategoricalArray{<:Union{Missing, AbstractString}})::Array
+    if any(ismissing, values)
+        return Maybe{String}[value === missing ? nothing : String(value) for value in values]
+    else
+        return String[String(value::CategoricalArrays.CategoricalValue) for value in values]
+    end
 end
 
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL. The strings may be those of a matrix of a `shape`

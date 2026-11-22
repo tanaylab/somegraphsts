@@ -108,6 +108,58 @@ expect_failure_message <- function(expression, message) {
     testthat::expect_error(expression, paste0("^", gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", message), "$"))
 }
 
+test_that("factors", {
+    data <- PointsGraphData(names = factor(c("b", "a", "b")))
+    expect_identical(data$names, c("b", "a", "b"))
+    data$labels <- factor(c("a", NA))
+    expect_identical(data$labels, c("a", NA))
+    expect_failure_message(
+        data$names <- factor(c("a", NA)),
+        "PointsGraphData$names[2]: expected a string, got character: NA"
+    )
+    data$marks <- matrix(factor(c("a", "b")), nrow = 1)
+    expect_identical(data$marks, matrix(c("a", "b"), nrow = 1))
+    expect_identical(.check_enums(c("a", "b"))(FALSE)(factor("b"), "path"), "b")
+    expect_failure_message(
+        .check_enums(c("a", "b"))(FALSE)(factor("c"), "path"),
+        "path[1]: expected one of \"a\", \"b\", got character: c"
+    )
+    grid <- factor(c("a", "b", "c", "a"))
+    dim(grid) <- c(2, 2)
+    dimnames(grid) <- list(c("r1", "r2"), c("c1", "c2"))
+    data$marks <- grid
+    expect_identical(data$marks, matrix(c("a", "b", "c", "a"), nrow = 2))
+    grid[2, 1] <- NA
+    expect_failure_message(data$marks <- grid, "PointsGraphData$marks[2, 1]: expected a string, got character: NA")
+    configuration <- PointsGraphConfiguration(title = factor("T"), mode = factor("slow"))
+    expect_identical(configuration$title, "T")
+    expect_identical(configuration$mode, "slow")
+    expect_failure_message(
+        configuration$mode <- factor("medium"),
+        "PointsGraphConfiguration$mode: expected one of \"fast\", \"slow\", got character: medium"
+    )
+    expect_failure_message(
+        configuration$title <- factor(NA),
+        "PointsGraphConfiguration$title: expected a string, got character: NA"
+    )
+    configuration$palette <- factor("Viridis")
+    expect_s3_class(configuration$palette, "NamedPalette")
+    expect_identical(configuration$palette$name, "Viridis")
+    configuration$palette <- factor(c(A = "red"))
+    expect_s3_class(configuration$palette, "CategoricalPalette")
+    expect_identical(configuration$palette$keys, "A")
+    expect_identical(configuration$palette$colors, "red")
+    expect_failure_message(
+        configuration$palette <- factor(NA),
+        "PointsGraphConfiguration$palette: expected a Palette (or one of its shorthands), got character: NA"
+    )
+    expect_identical(.check_maybe(.check_str)(factor("x"), "path"), "x")
+    expect_failure_message(.check_maybe(.check_str)(factor(NA), "path"), "path: expected a string, got character: NA")
+    wire <- to_wire(PointsGraphData(names = factor(c("x", "y"))))
+    back <- from_wire("PointsGraphData", wire$json, wire$buffers)
+    expect_identical(as.vector(back$names), c("x", "y"))
+})
+
 test_that("type errors", {
     configuration <- PointsGraphConfiguration()
     expect_failure_message(

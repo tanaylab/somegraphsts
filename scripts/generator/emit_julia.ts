@@ -77,6 +77,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     JULIA_MODULE,
     GRAPH,
     "Maybe",
+    "CategoricalArrays",
     "Hclust",
     "JSON",
     "LinearAlgebra",
@@ -183,6 +184,7 @@ export function julia_module(model: Model): string {
     // each as redefining a constant, as it does in SomeGraphs.jl.
     blocks.push(
         [
+            "import CategoricalArrays",
             "import Clustering.Hclust  # NOLINT",
             "import JSON",
             "import LinearAlgebra",
@@ -624,6 +626,12 @@ function is_scalar_element(element: FieldType): boolean {
     return inner.kind === "scalar" || inner.kind === "index";
 }
 
+// Whether the elements of an array are strings or nullable strings.
+function is_string_element(element: FieldType): boolean {
+    const inner = element.kind === "nullable" ? element.inner : element;
+    return inner.kind === "scalar" && inner.scalar === "string";
+}
+
 // The kind of the elements of an array which may be a buffer, as the symbol the wire helpers take.
 function buffer_element(element: FieldType): string {
     switch (element.kind) {
@@ -780,9 +788,13 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
         if (check === null) {
             return [];
         }
+        // The check of a strings field leaves any other value for the field type, which `convert` checks.
+        const field_value = is_strings_field(field.type)
+            ? `convert(fieldtype(${name}, :${field.name}), ${check})`
+            : check;
         return [
             `${INDENT}if name === :${field.name}`,
-            `${INDENT}${INDENT}return setfield!(value, :${field.name}, ${check})`,
+            `${INDENT}${INDENT}return setfield!(value, :${field.name}, ${field_value})`,
             `${INDENT}end`,
         ];
     });
@@ -799,7 +811,7 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
 
 // The expression of a checked value of a field, from a `value` (an expression), whose errors name the `path` (also an
 // expression), or null if the field isn't checked. A number field fails if it overflows a `Float32`, and an integer or
-// index field if R's integers can't hold it.
+// index field if R's integers can't hold it. A string vector or matrix field converts a categorical array to strings.
 function field_check(field: Field, value: string, path: string): string | null {
     const is_nullable = field.type.kind === "nullable";
     const type = field.type.kind === "nullable" ? field.type.inner : field.type;
@@ -808,10 +820,18 @@ function field_check(field: Field, value: string, path: string): string | null {
         check = `checked_integer(${value}, ${path})`;
     } else if (type.kind === "scalar" && type.scalar === "number") {
         check = `checked_number(${value}, ${path})`;
+    } else if (is_strings_field(type) && (type.kind === "array" || type.kind === "matrix")) {
+        check = type.element.kind === "nullable" ? `checked_nullable_strings(${value})` : `checked_strings(${value})`;
     } else {
         return null;
     }
     return is_nullable ? `(${value} === nothing ? nothing : ${check})` : check;
+}
+
+// Whether a field type is a vector or a matrix of strings or of nullable strings, or a nullable one.
+function is_strings_field(type: FieldType): boolean {
+    const inner = type.kind === "nullable" ? type.inner : type;
+    return (inner.kind === "array" || inner.kind === "matrix") && is_string_element(inner.element);
 }
 
 // The declaration of a field, with its default (if any).
@@ -1033,10 +1053,10 @@ function struct_value(definition: StructDefinition, value: JsonValue | undefined
     return fields.length === 0 ? `${definition.name}()` : `${definition.name}(; ${fields.join(", ")})`;
 }
 
-// The `Base.convert` methods of the shorthand rules: wrapping a scalar in the one member of a union with a single field
-// of its type; an ordered map into the one member of a union with exactly two array fields, the first of strings; a
-// vector of pairs into the one such member whose first array is of numbers; and a tuple into a struct, by its fields in
-// order. A rule which matches more than one member of a union fails.
+// The `Base.convert` methods of the shorthand rules: wrapping a scalar (or a categorical string, as its string) in the
+// one member of a union with a single field of its type; an ordered map into the one member of a union with exactly two
+// array fields, the first of strings; a vector of pairs into the one such member whose first array is of numbers; and a
+// tuple into a struct, by its fields in order. A rule which matches more than one member of a union fails.
 function shorthand_conversions(model: Model, layout: GraphLayout | null): Conversion[] {
     const conversions: Conversion[] = [];
     for (const definition of model.definitions.values()) {
@@ -1063,13 +1083,25 @@ function shorthand_conversions(model: Model, layout: GraphLayout | null): Conver
 // The conversions of the shorthand rules of a union.
 function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
     const { scalars, map, pairs } = union_shorthands(model, union, "Julia");
-    const conversions: Conversion[] = scalars.map(({ scalar, member, field }) => ({
-        target: union.name,
-        argument: SCALAR_TYPES[scalar],
-        result: member.name,
-        statements: [],
-        fields: [`${field.name} = value`],
-    }));
+    const conversions: Conversion[] = scalars.flatMap(({ scalar, member, field }) => {
+        const scalar_conversion = {
+            target: union.name,
+            argument: SCALAR_TYPES[scalar],
+            result: member.name,
+            statements: [],
+            fields: [`${field.name} = value`],
+        };
+        if (scalar !== "string") {
+            return [scalar_conversion];
+        }
+        // A categorical string converts as its string does.
+        const categorical_conversion = {
+            ...scalar_conversion,
+            argument: "CategoricalArrays.CategoricalValue{<:AbstractString}",
+            fields: [`${field.name} = String(value)`],
+        };
+        return [scalar_conversion, categorical_conversion];
+    });
     const conversion = (
         { member, keys, values }: PairsShorthand,
         argument: string,

@@ -61,6 +61,14 @@ describe("python_module emits", () => {
         assert.match(single, /"at": _check_scalar_index,/);
         assert.match(single, /\("at", _write_index, _read_scalar_index\),/);
     });
+
+    it("the check of an array of structs, which is a plain field", () => {
+        const boxes = python_of({
+            Box: struct({ x0: field(NUMBER, 0) }),
+            Boxes: struct({ boxes: field({ type: "array", items: ref("Box") }, []) }),
+        });
+        assert.match(boxes, /"boxes": _check_sequence\(_check_instance\(Box\)\),/);
+    });
 });
 
 describe("python_module rejects", () => {

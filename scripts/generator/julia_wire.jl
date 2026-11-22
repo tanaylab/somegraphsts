@@ -582,6 +582,35 @@ function checked_number(value, path::AbstractString)::Float32
     return fitted_float32(convert(Real, value)::Real, path)
 end
 
+# The value of a field of a vector or a matrix of strings. A categorical array of strings becomes an array of its
+# strings, unless it holds a `missing`. Then it stays, so the field rejects it, as it rejects any other array holding a
+# `missing`. Any other value is left for the field to check.
+function checked_strings(value)
+    return value
+end
+
+function checked_strings(values::CategoricalArrays.CategoricalArray{<:Union{Missing, AbstractString}})::AbstractArray
+    if any(ismissing, values)
+        return values
+    else
+        return String[String(value::CategoricalArrays.CategoricalValue) for value in values]
+    end
+end
+
+# The value of a field of a vector or a matrix of nullable strings. A categorical array of strings becomes an array of
+# its strings, where a `missing` becomes `nothing`. Any other value is left for the field to check.
+function checked_nullable_strings(value)
+    return value
+end
+
+function checked_nullable_strings(values::CategoricalArrays.CategoricalArray{<:Union{Missing, AbstractString}})::Array
+    if any(ismissing, values)
+        return Maybe{String}[value === missing ? nothing : String(value) for value in values]
+    else
+        return String[String(value::CategoricalArrays.CategoricalValue) for value in values]
+    end
+end
+
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL. The strings may be those of a matrix of a `shape`
 # (rows and columns), in row-major or column-major order.
 function string_bytes(

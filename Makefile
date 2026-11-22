@@ -206,7 +206,7 @@ $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 
 test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism build/.did.test-ts build/.did.test-browser \
     build/.did.test-scripts build/.did.julia-package build/.did.julia-golden build/.did.julia-golden-json-021 \
-    build/.did.test-python build/.did.test-r build/.did.reference
+    build/.did.test-python build/.did.test-python-pandas-2 build/.did.test-r build/.did.reference
 
 build/native/test_sum: $(C_ALL) | build
 	@mkdir -p $(dir $@)
@@ -286,6 +286,18 @@ build/.did.test-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	@mkdir -p build/coverage
 	$(PYTHON_ENV) COVERAGE_FILE=build/coverage/python.data pytest -p no:cacheprovider --quiet \
 	    --cov=somegraphs_schema --cov-report=lcov:build/coverage/python.lcov $(PYTHON_TESTS)
+	@touch $@
+
+# The tests of the golden module again, with pandas 2, which the generated code also supports (the environment has
+# pandas 3). pandas 2 (and pytz, which only it needs) is installed under build/, without the dependencies the
+# environment already has, and comes first in the path. The coverage is that of the run with pandas 3.
+PANDAS_2_ENV = build/python_pandas_2
+build/.did.test-python-pandas-2: $(SCRIPTS) $(PYTHON_SCHEMA) | build
+	rm -rf $(PANDAS_2_ENV)
+	pip install --quiet --no-deps --target $(PANDAS_2_ENV) "pandas<3" pytz
+	PYTHONPATH=$(PANDAS_2_ENV) python -c 'import pandas; assert pandas.__version__.startswith("2.")'
+	PYTHONPATH=$(PANDAS_2_ENV):$(PYTHON_GOLDEN) PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider --quiet \
+	    $(PYTHON_TESTS)
 	@touch $@
 
 build/.did.test-r: $(SCRIPTS) $(R_SCHEMA) | build

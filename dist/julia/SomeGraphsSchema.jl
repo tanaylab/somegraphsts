@@ -47,6 +47,7 @@ export from_wire
 export precompile_wire
 export to_wire
 
+import CategoricalArrays
 import Clustering.Hclust  # NOLINT
 import JSON
 import LinearAlgebra
@@ -716,6 +717,17 @@ range of values must not be empty.
 @kwdef mutable struct ContinuousPalette <: Palette
     values::AbstractVector{<:Real}
     colors::AbstractVector{<:AbstractString}
+
+    function ContinuousPalette(values, colors)
+        return new(values, checked_strings(colors))
+    end
+end
+
+function Base.setproperty!(value::ContinuousPalette, name::Symbol, field_value)
+    if name === :colors
+        return setfield!(value, :colors, convert(fieldtype(ContinuousPalette, :colors), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(ContinuousPalette, name), field_value))
 end
 
 """
@@ -733,6 +745,20 @@ it was masked or never included in the data). The legend lists the values in the
 @kwdef mutable struct CategoricalPalette <: Palette
     keys::AbstractVector{<:AbstractString}
     colors::AbstractVector{<:AbstractString}
+
+    function CategoricalPalette(keys, colors)
+        return new(checked_strings(keys), checked_strings(colors))
+    end
+end
+
+function Base.setproperty!(value::CategoricalPalette, name::Symbol, field_value)
+    if name === :keys
+        return setfield!(value, :keys, convert(fieldtype(CategoricalPalette, :keys), checked_strings(field_value)))
+    end
+    if name === :colors
+        return setfield!(value, :colors, convert(fieldtype(CategoricalPalette, :colors), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(CategoricalPalette, name), field_value))
 end
 
 """
@@ -1101,6 +1127,10 @@ end
 
 function Base.convert(::Type{Palette}, value::AbstractString)::NamedPalette
     return NamedPalette(; name = value)
+end
+
+function Base.convert(::Type{Palette}, value::CategoricalArrays.CategoricalValue{<:AbstractString})::NamedPalette
+    return NamedPalette(; name = String(value))
 end
 
 function Base.convert(::Type{Palette}, value::OrderedDict)::CategoricalPalette
@@ -1822,6 +1852,35 @@ end
 # The value of a number field, which may round it, but fails if it overflows a `Float32`.
 function checked_number(value, path::AbstractString)::Float32
     return fitted_float32(convert(Real, value)::Real, path)
+end
+
+# The value of a field of a vector or a matrix of strings. A categorical array of strings becomes an array of its
+# strings, unless it holds a `missing`. Then it stays, so the field rejects it, as it rejects any other array holding a
+# `missing`. Any other value is left for the field to check.
+function checked_strings(value)
+    return value
+end
+
+function checked_strings(values::CategoricalArrays.CategoricalArray{<:Union{Missing, AbstractString}})::AbstractArray
+    if any(ismissing, values)
+        return values
+    else
+        return String[String(value::CategoricalArrays.CategoricalValue) for value in values]
+    end
+end
+
+# The value of a field of a vector or a matrix of nullable strings. A categorical array of strings becomes an array of
+# its strings, where a `missing` becomes `nothing`. Any other value is left for the field to check.
+function checked_nullable_strings(value)
+    return value
+end
+
+function checked_nullable_strings(values::CategoricalArrays.CategoricalArray{<:Union{Missing, AbstractString}})::Array
+    if any(ismissing, values)
+        return Maybe{String}[value === missing ? nothing : String(value) for value in values]
+    else
+        return String[String(value::CategoricalArrays.CategoricalValue) for value in values]
+    end
 end
 
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL. The strings may be those of a matrix of a `shape`

@@ -17,6 +17,7 @@ from typing import cast
 
 import jedi  # type: ignore[import-untyped]
 import numpy as np
+import pandas as pd  # type: ignore[import-untyped]
 import pytest
 import somegraphs_schema as schema
 from scipy.cluster import hierarchy  # type: ignore[import-untyped]
@@ -462,6 +463,52 @@ def test_wire_matrices() -> None:
     assert bytes(buffers[3]) == np.array([1, 2], dtype="<f8").tobytes()
 
 
+# A pandas object is accepted wherever an array is, and is written without a copy when numpy views its memory.
+def test_wire_pandas() -> None:
+    xs = np.array([1.5, -2], dtype=np.float32)
+    columns = np.asfortranarray(np.arange(6.0).reshape(3, 2))
+    data = schema.PointsGraphData(xs=pd.Series(xs, copy=False), matrix=pd.DataFrame(columns, copy=False))
+    wire, buffers = schema.to_wire(data)
+    assert wire["buffers"][0] == {"dtype": "float32", "length": 2}
+    assert np.shares_memory(np.frombuffer(buffers[0], dtype=np.float32), xs)
+    assert wire["buffers"][3] == {"dtype": "float64", "rows": 3, "columns": 2, "layout": "column_major"}
+    assert np.shares_memory(np.frombuffer(buffers[3], dtype=np.float64), columns)
+    data.counts = pd.Series([3, 4], dtype="Int64")
+    assert data.counts.tolist() == [3, 4]
+    data.xs = pd.Series([1, None], dtype="Int64")
+    with pytest.raises(ValueError, match=r"^value\.xs\[1\]: is not finite: NaN$"):
+        schema.to_wire(data)
+
+
+# A categorical becomes plain strings. A missing value (`None` in pandas 2, NaN in pandas 3, and `NA` in the `string`
+# dtype) is `None` in a nullable field, and fails otherwise.
+def test_categorical_values() -> None:
+    data = schema.PointsGraphData(names=pd.Categorical(["a", "b", "a"]))
+    assert data.names is not None
+    assert data.names.dtype == np.dtype("T")
+    assert data.names.tolist() == ["a", "b", "a"]
+    data.names = pd.Series(["c", "d"], dtype="category")
+    assert data.names is not None
+    assert data.names.tolist() == ["c", "d"]
+    data.labels = pd.Categorical(["a", None])
+    assert data.labels == ["a", None]
+    data.labels = pd.Series(["b", None])
+    assert data.labels == ["b", None]
+    data.labels = pd.Series(["c", None], dtype="string")
+    assert data.labels == ["c", None]
+    data.marks = pd.DataFrame({"x": pd.Categorical(["a", "b"]), "y": pd.Categorical(["c", "a"])})
+    assert data.marks is not None
+    assert data.marks.tolist() == [["a", "c"], ["b", "a"]]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.names\[1\]: expected a str, got float: nan$"):
+        data.names = pd.Categorical(["a", None])
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.names\[1\]: expected a str, got NAType: <NA>$"):
+        data.names = pd.Series(["a", None], dtype="string")
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.marks\[1, 1\]: expected a str, got float: nan$"):
+        data.marks = pd.DataFrame({"x": pd.Categorical(["a", "b"]), "y": pd.Categorical(["c", None])})
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
+        data.names = pd.Categorical([1, 2])
+
+
 def test_wire_tree() -> None:
     linkage_matrix = hierarchy.linkage([[0.0], [10.0], [1.0]], "average")
     data = schema.PointsGraphData(tree=schema.Tree.from_scipy(linkage_matrix, "average"))
@@ -540,7 +587,7 @@ def test_wire_write_failures() -> None:
         schema.to_wire(5)  # type: ignore[arg-type]
     # Values which only get into a struct around its checks, which `to_wire` still catches.
     data = schema.PointsGraphData()
-    object.__setattr__(data, "labels", 5)
+    object.__setattr__(data, "_labels", 5)
     with pytest.raises(TypeError, match=r"^value\.labels: expected a sequence, got int"):
         schema.to_wire(data)
     data = schema.PointsGraphData()

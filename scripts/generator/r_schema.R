@@ -154,7 +154,24 @@
     !is.finite(values) | abs(values) < 2^128 - 2^103
 }
 
+# A factor as a character vector (or matrix) of its values, with its `names`, `dim` and `dimnames`, and any other value
+# as it is.
+.as_strings <- function(value) {
+    if (!is.factor(value)) {
+        return(value)
+    }
+    strings <- as.character(value)
+    if (is.null(dim(value))) {
+        names(strings) <- names(value)
+    } else {
+        dim(strings) <- dim(value)
+        dimnames(strings) <- dimnames(value)
+    }
+    strings
+}
+
 .check_str <- function(value, path) {
+    value <- .as_strings(value)
     if (!.is_string_scalar(value)) {
         .type_fail(path, "a string", value)
     }
@@ -175,6 +192,7 @@
 .check_enum <- function(values) {
     expected <- paste0("one of ", paste0("\"", values, "\"", collapse = ", ")) # ONLY SEEMS TESTED
     function(value, path) { # ONLY SEEMS TESTED
+        value <- .as_strings(value) # ONLY SEEMS TESTED
         if (!.is_string_scalar(value) || !(value %in% values)) { # ONLY SEEMS TESTED
             .type_fail(path, expected, value) # ONLY SEEMS TESTED
         }
@@ -202,10 +220,13 @@
 # The maker of checks of atomic vectors, whose type is `vector_type` and whose elements are each a `what`. The
 # vector's type is `is_type`, each of its elements is `is_valid`, and the vector is held as `convert` returns it. An
 # `NA` element is null, which only a vector of nullable elements may hold. An all-`NA` logical vector (such as
-# `c(NA, NA)`) is accepted as any type.
+# `c(NA, NA)`) is accepted as any type. A factor is accepted as a character vector of its values.
 .check_vector <- function(vector_type, what, is_type, is_valid, convert) {
     function(is_nullable) { # ONLY SEEMS TESTED
         function(value, path) { # ONLY SEEMS TESTED
+            if (vector_type == "character") { # ONLY SEEMS TESTED
+                value <- .as_strings(value) # ONLY SEEMS TESTED
+            }
             if (!is.atomic(value) || !is.null(dim(value)) || is.null(value)) { # ONLY SEEMS TESTED
                 .type_fail(path, paste0("a ", vector_type, " vector"), value) # ONLY SEEMS TESTED
             }
@@ -293,9 +314,12 @@
 
 # The maker of checks of atomic matrices, whose type is `vector_type` and whose elements are each a `what`. The
 # matrix's type is `is_type`, each of its elements is `is_valid` (and not missing), and the matrix is held with the
-# `storage_mode`.
+# `storage_mode`. A factor with a `dim` is accepted as a character matrix of its values.
 .check_matrix <- function(vector_type, what, is_type, is_valid, storage_mode) {
     function(value, path) { # ONLY SEEMS TESTED
+        if (vector_type == "character") { # ONLY SEEMS TESTED
+            value <- .as_strings(value) # ONLY SEEMS TESTED
+        }
         if (!is.atomic(value) || !is.matrix(value) || !is_type(value)) { # ONLY SEEMS TESTED
             .type_fail(path, paste0("a ", vector_type, " matrix"), value) # ONLY SEEMS TESTED
         }
@@ -375,6 +399,7 @@
         if (inherits(value, union_name)) { # ONLY SEEMS TESTED
             return(value) # ONLY SEEMS TESTED
         }
+        value <- .as_strings(value) # ONLY SEEMS TESTED
         # A named vector (even of one element, like `c(A = "red")`) is a map, never a scalar.
         if (!is.null(map_member) && .is_named(value)) { # ONLY SEEMS TESTED
             values <- unname(value) # ONLY SEEMS TESTED
