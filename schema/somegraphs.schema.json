@@ -345,11 +345,17 @@
                 "kind": { "const": "ContinuousPalette" },
                 "values": {
                     "description": "The values, in non-decreasing order.",
-                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/Buffer" }]
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
                 },
                 "colors": {
                     "description": "The color of each value.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }]
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
                 }
             }
         },
@@ -362,11 +368,17 @@
                 "kind": { "const": "CategoricalPalette" },
                 "keys": {
                     "description": "The values, in the order of the legend.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }]
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
                 },
                 "colors": {
                     "description": "The color of each value.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }]
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
                 }
             }
         },

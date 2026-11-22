@@ -9,10 +9,11 @@
             "counts": { "$buffer": 1 },
             "mask": null,
             "names": null,
-            "labels": [],
+            "labels": null,
             "order": { "$buffer": 2 },
             "highlighted": null,
-            "matrix": [[1, 2.5]],
+            "matrix": { "$buffer": 3 },
+            "marks": null,
             "selection": null,
             "tree": null
         },
@@ -31,6 +32,7 @@
     "buffers": [
         { "dtype": "int16", "values": [-3, 32767] },
         { "dtype": "uint32", "values": [4294967295] },
-        { "dtype": "uint8", "values": [1, 0] }
+        { "dtype": "uint8", "values": [1, 0] },
+        { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
     ]
 }

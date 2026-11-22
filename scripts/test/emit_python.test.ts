@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { python_module } from "../generator/emit_python.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
+    array_of,
     BUFFER,
     field,
     graph_kind,
@@ -100,12 +101,12 @@ describe("python_module rejects", () => {
                 Buffer: BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
-                    keys: field(vector(STRING), []),
-                    colors: field(vector(STRING), []),
+                    keys: field(vector(STRING), ["a"]),
+                    colors: field(vector(STRING), ["red"]),
                 }),
                 Second: member("Second", {
-                    names: field(vector(STRING), []),
-                    colors: field(vector(STRING), []),
+                    names: field(vector(STRING), ["a"]),
+                    colors: field(vector(STRING), ["red"]),
                 }),
                 Holder: struct({ palette: field(ref("Palette"), { kind: "First" }) }),
             },
@@ -135,4 +136,24 @@ describe("python_module rejects", () => {
             assert.throws(() => python_of(definitions), message);
         });
     }
+
+    it("an output matrix which can't be sent as a buffer", () => {
+        const outputs = {
+            name: "somegraphs.outputs.schema.json",
+            schema: {
+                $schema: "https://json-schema.org/draft/2020-12/schema",
+                version: "1.0",
+                $defs: {
+                    Grid: struct(
+                        { cells: { description: "The cells.", ...array_of(array_of(NUMBER)) } },
+                        { required: ["cells"] },
+                    ),
+                },
+            },
+        };
+        assert.throws(
+            () => python_module(load_schema(inputs_file({ Buffer: BUFFER }), outputs)),
+            /a matrix which can't be sent as a buffer/,
+        );
+    });
 });

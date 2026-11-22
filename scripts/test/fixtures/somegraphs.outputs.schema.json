@@ -12,6 +12,7 @@
                 "order": {
                     "description": "The order of the points.",
                     "type": "array",
+                    "minItems": 1,
                     "items": { "$ref": "somegraphs.schema.json#/$defs/Index" }
                 },
                 "tree": {
@@ -23,7 +24,7 @@
                 "scales": {
                     "description": "The scale of each point.",
                     "oneOf": [
-                        { "type": "array", "items": { "type": "number" } },
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
                         { "$ref": "somegraphs.schema.json#/$defs/Buffer" }
                     ]
                 },

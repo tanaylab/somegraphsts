@@ -79,9 +79,12 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "Maybe",
     "Hclust",
     "JSON",
+    "LinearAlgebra",
     "PrecompileTools",
     "OrderedDict",
+    "NamedMatrix",
     "NamedVector",
+    "SparseArrays",
     "WireReader",
     "WireWriter",
     "SCHEMA_VERSION",
@@ -182,9 +185,12 @@ export function julia_module(model: Model): string {
         [
             "import Clustering.Hclust  # NOLINT",
             "import JSON",
+            "import LinearAlgebra",
+            "import NamedArrays.NamedMatrix  # NOLINT",
             "import NamedArrays.NamedVector  # NOLINT",
             "import OrderedCollections.OrderedDict  # NOLINT",
             "import PrecompileTools",
+            "import SparseArrays",
         ].join("\n"),
     );
     blocks.push("# Either a value of the type `T`, or `nothing`.\nconst Maybe = Union{T, Nothing} where {T}");
@@ -253,7 +259,7 @@ export function julia_module(model: Model): string {
 }
 
 // The precompile workload: the wire forms of a default value of each graph kind which has one, and the buffers of the
-// plain vectors of each kind of elements.
+// plain vectors and matrices of each kind of elements.
 function compile_workload(model: Model): string {
     const graphs = model.graphs
         .filter((graph) => struct_named(model, graph.name).fields.every((field) => "default" in field))
@@ -272,6 +278,17 @@ function compile_workload(model: Model): string {
         `${INDENT}${INDENT}reference = write_buffer(values, writer, "value", element)`,
         `${INDENT}${INDENT}reader = WireReader(writer.buffers, writer.descriptions, "value")`,
         `${INDENT}${INDENT}read_bufferable(reference, reader, "value", element)`,
+        `${INDENT}end`,
+        `${INDENT}for (values, element) in (`,
+        `${INDENT}${INDENT}(Float32[1;;], :number),`,
+        `${INDENT}${INDENT}(Int32[1;;], :integer),`,
+        `${INDENT}${INDENT}(Bool[true;;], :boolean),`,
+        `${INDENT}${INDENT}(String["a";;], :string),`,
+        `${INDENT})`,
+        `${INDENT}${INDENT}writer = WireWriter()`,
+        `${INDENT}${INDENT}reference = write_buffer(values, writer, "value", element)`,
+        `${INDENT}${INDENT}reader = WireReader(writer.buffers, writer.descriptions, "value")`,
+        `${INDENT}${INDENT}read_bufferable_matrix(reference, reader, "value", element)`,
         `${INDENT}end`,
         "end",
     ].join("\n");
@@ -494,10 +511,11 @@ function struct_wire_methods(definition: StructDefinition): string[] {
     return [write_method, read_method];
 }
 
-// Whether a field may be a buffer: an array which may be a buffer, or a nullable one.
+// Whether a field may be a buffer: a vector or a matrix which may be a buffer, or a nullable one.
 function is_buffer_field(type: FieldType): boolean {
     switch (type.kind) {
         case "array":
+        case "matrix":
             return type.buffer !== null;
         case "nullable":
             return is_buffer_field(type.inner);
@@ -513,14 +531,15 @@ function is_buffer_field(type: FieldType): boolean {
     }
 }
 
-// Whether writing (or reading) a field type passes the buffers (or their reader) on: a struct, a union, or an array
-// which may be a buffer, also inside arrays and nullables.
+// Whether writing (or reading) a field type passes the buffers (or their reader) on: a struct, a union, or a vector or
+// a matrix which may be a buffer, also inside arrays and nullables.
 function uses_buffers(type: FieldType): boolean {
     switch (type.kind) {
         case "struct":
         case "union":
             return true;
         case "array":
+        case "matrix":
             return type.buffer !== null || uses_buffers(type.element);
         case "nullable":
             return uses_buffers(type.inner);
@@ -575,19 +594,18 @@ function write_expression(type: FieldType, value: string, path: string, depth: n
             return `string(${value})`;
         case "array": {
             if (type.buffer !== null) {
-                return call(
-                    "write_buffer",
-                    [value, "writer", path, buffer_element(type.element)],
-                    "Union{Dict{String, Any}, Vector{Any}}",
-                );
+                return call("write_buffer", [value, "writer", path, buffer_element(type.element)], "Dict{String, Any}");
             }
             const element = `element_${String(depth)}`;
             const element_path = `path_${String(depth)}`;
             const element_value = write_expression(type.element, element, element_path, depth + 1);
             const writer = `(${element}, ${element_path}) -> ${element_value}`;
             const element_type = wire_type(type.element);
-            return call("write_vector", [element_type, writer, value, path], `Vector{${element_type}}`);
+            const name = is_scalar_element(type.element) ? "write_scalars" : "write_vector";
+            return call(name, [element_type, writer, value, path], `Vector{${element_type}}`);
         }
+        case "matrix":
+            return call("write_buffer", [value, "writer", path, buffer_element(type.element)], "Dict{String, Any}");
         case "nullable": {
             // Bound once, so the compiler knows it isn't `nothing` in the second branch (which it can't know of a field
             // read twice).
@@ -598,6 +616,12 @@ function write_expression(type: FieldType, value: string, path: string, depth: n
         default:
             return unreachable(type);
     }
+}
+
+// Whether the elements of an array are scalars, indices or nullable scalars, so the array is never empty.
+function is_scalar_element(element: FieldType): boolean {
+    const inner = element.kind === "nullable" ? element.inner : element;
+    return inner.kind === "scalar" || inner.kind === "index";
 }
 
 // The kind of the elements of an array which may be a buffer, as the symbol the wire helpers take.
@@ -626,9 +650,8 @@ function wire_type(type: FieldType): string {
         case "union":
             return "Dict{String, Any}";
         case "array":
-            return type.buffer === null
-                ? `Vector{${wire_type(type.element)}}`
-                : "Union{Dict{String, Any}, Vector{Any}}";
+        case "matrix":
+            throw new Error(`internal error: a ${type.kind} as the element of a vector`); // ONLY SEEMS TESTED
         case "nullable":
             return `Union{Nothing, ${wire_type(type.inner)}}`;
         default:
@@ -667,8 +690,11 @@ function read_expression(type: FieldType, json: string, path: string, depth: num
             const element_path = `path_${String(depth)}`;
             const read_element = read_expression(type.element, element, element_path, depth + 1);
             const reader = `(${element}, ${element_path}) -> ${read_element}`;
-            return `read_vector(${concrete_type(type.element)}, ${reader}, ${json}, ${path})`;
+            const name = is_scalar_element(type.element) ? "read_scalars" : "read_vector";
+            return `${name}(${concrete_type(type.element)}, ${reader}, ${json}, ${path})`;
         }
+        case "matrix":
+            return `read_bufferable_matrix(${json}, reader, ${path}, ${buffer_element(type.element)})`;
         case "nullable":
             return `(${json} === nothing ? nothing : ${read_expression(type.inner, json, path, depth)})`;
         default:
@@ -857,6 +883,12 @@ function julia_type(type: FieldType, is_element = false): string {
             return type.name;
         case "array":
             return `AbstractVector{<:${julia_type(type.element, true)}}`;
+        case "matrix":
+            // The wire helpers write every matrix as a buffer.
+            if (type.buffer === null) {
+                throw new Error("cannot generate Julia: a matrix which can't be sent as a buffer");
+            }
+            return `AbstractMatrix{<:${julia_type(type.element, true)}}`;
         case "nullable":
             return `Maybe{${julia_type(type.inner, is_element)}}`;
         default:
@@ -890,7 +922,8 @@ function concrete_type(type: FieldType): string {
         case "enum":
             return type.name;
         case "array":
-            return `Vector{${concrete_type(type.element)}}`;
+        case "matrix":
+            throw new Error(`internal error: a ${type.kind} as the element of a vector`); // ONLY SEEMS TESTED
         case "nullable":
             return `Union{Nothing, ${concrete_type(type.inner)}}`;
         default:
@@ -934,6 +967,18 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
             const elements = value.map((element) => julia_value(type.element, element, model));
             const element_type = type.buffer === null ? concrete_type(type.element) : buffer_default_type(type.element);
             return `${element_type}[${elements.join(", ")}]`;
+        }
+        case "matrix": {
+            if (!Array.isArray(value) || !value.every((row): row is JsonValue[] => Array.isArray(row))) {
+                throw new Error(`internal error: the matrix ${JSON.stringify(value)} isn't rows`); // UNTESTED
+            }
+            const rows = value.map((row) => row.map((element) => julia_value(type.element, element, model)));
+            const element_type = buffer_default_type(type.element);
+            // A matrix of one column is `T[a; b;;]`, since `T[a; b]` is a vector.
+            if (rows.every((row) => row.length === 1)) {
+                return `${element_type}[${rows.map((row) => row.join("")).join("; ")};;]`;
+            }
+            return `${element_type}[${rows.map((row) => row.join(" ")).join("; ")}]`;
         }
         case "nullable":
             return value === null ? "nothing" : julia_value(type.inner, value, model);

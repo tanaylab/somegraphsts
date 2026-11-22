@@ -7,15 +7,17 @@
         "counts": { "$buffer": 1 },
         "mask": null,
         "names": null,
-        "labels": [],
+        "labels": null,
         "order": { "$buffer": 1, "base": 1 },
         "highlighted": null,
-        "matrix": [],
+        "matrix": { "$buffer": 2 },
+        "marks": null,
         "selection": null,
         "tree": null
     },
     "buffers": [
         { "dtype": "float64", "values": [0.5, 2] },
-        { "dtype": "int32", "values": [2, 1] }
+        { "dtype": "int32", "values": [2, 1] },
+        { "dtype": "float32", "rows": 1, "columns": 1, "layout": "column_major", "values": [3] }
     ]
 }

@@ -19,10 +19,14 @@
 // - Only the inputs define the special definitions. The `Buffer` is a reference to a binary buffer, which the message
 //   describes. The `Index` is a non-negative integer. The `Tree` is a hierarchical clustering in the layout of SciPy's
 //   linkage.
+// - An array of arrays is a matrix, given as a list of rows. Its elements are scalars.
+// - A scalar array (a vector of scalars, indices or nullable scalars, a matrix, and each row of a matrix) is never
+//   empty, so it has `"minItems": 1`. No other array has a `minItems`.
 // - A property's `oneOf` is either nullable (one of its alternatives is `{"type": "null"}`), or an array that may also
-//   be sent as a buffer (an inline array and a `Buffer` reference), or both. In the inputs, every property which is an
-//   array of scalars or indices may also be sent as a buffer.
-// - Only types are given: there are no value constraints such as `minimum` (except in the special definitions).
+//   be sent as a buffer (an inline array and a `Buffer` reference), or both. In the inputs, every property which is a
+//   vector of scalars or indices, or a matrix, may also be sent as a buffer.
+// - Only types are given: there are no value constraints such as `minimum` (except in the special definitions and the
+//   `minItems` of scalar arrays).
 // - A struct of the inputs named `XGraph` is a graph kind, with exactly the fields `data: XGraphData` and
 //   `configuration: XGraphConfiguration`.
 import { isDeepStrictEqual } from "node:util";
@@ -572,9 +576,8 @@ function load_field(name: string, spec: unknown, path: string, is_required: bool
     const value_type = type.kind === "nullable" ? type.inner : type;
     if (
         context.source.role === "input" &&
-        value_type.kind === "array" &&
-        value_type.buffer === null &&
-        is_bufferable_element(value_type.element)
+        ((value_type.kind === "array" && is_bufferable_element(value_type.element)) || value_type.kind === "matrix") &&
+        value_type.buffer === null
     ) {
         throw new SchemaError(path, `expected an array which may also be sent as a ${BUFFER_NAME}`);
     }
@@ -633,15 +636,14 @@ function parse_type(spec: unknown, path: string, context: Context, extra_keys: r
         check_keys(spec, path, ["oneOf"], extra_keys);
         return one_of_type(spec.oneOf, `${path}/oneOf`, context);
     }
-    const typed = check_keys(spec, path, ["type"], [...extra_keys, "items"]);
+    const typed = check_keys(spec, path, ["type"], [...extra_keys, "items", "minItems"]);
     if (typed.type === "array") {
-        if (!("items" in typed)) {
-            throw new SchemaError(path, 'missing "items"');
-        }
-        return { kind: "array", element: parse_type(typed.items, `${path}/items`, context, []), buffer: null };
+        return parse_array(typed, path, context);
     }
-    if ("items" in typed) {
-        throw new SchemaError(`${path}/items`, "unsupported keyword");
+    for (const keyword of ["items", "minItems"]) {
+        if (keyword in typed) {
+            throw new SchemaError(`${path}/${keyword}`, "unsupported keyword");
+        }
     }
     const scalar = SCALAR_NAMES.find((name) => name === typed.type);
     if (scalar !== undefined) {
@@ -651,6 +653,39 @@ function parse_type(spec: unknown, path: string, context: Context, extra_keys: r
         throw new SchemaError(`${path}/type`, 'write a nullable type as a "oneOf" with {"type": "null"}');
     }
     throw new SchemaError(`${path}/type`, "unsupported type");
+}
+
+// Parse an array type: a vector, or a matrix if its elements are arrays. A scalar array must have `"minItems": 1`, and
+// no other array may have a `minItems`.
+function parse_array(typed: JsonObject, path: string, context: Context): FieldType {
+    if (!("items" in typed)) {
+        throw new SchemaError(path, 'missing "items"');
+    }
+    const element = parse_type(typed.items, `${path}/items`, context, []);
+    const value_element = element.kind === "nullable" ? element.inner : element;
+    let type: FieldType;
+    if (value_element.kind === "array" || value_element.kind === "matrix") {
+        if (element.kind !== "array" || element.element.kind !== "scalar") {
+            throw new SchemaError(`${path}/items`, "an array of arrays is a matrix, whose elements must be scalars");
+        }
+        type = { kind: "matrix", element: element.element, buffer: null };
+    } else {
+        type = { kind: "array", element, buffer: null };
+    }
+    const is_scalar_array = type.kind === "matrix" || is_scalar_element(type.element);
+    if (is_scalar_array && typed.minItems !== 1) {
+        throw new SchemaError(path, 'a scalar array is never empty, so it must have "minItems": 1');
+    }
+    if (!is_scalar_array && "minItems" in typed) {
+        throw new SchemaError(`${path}/minItems`, "only a scalar array has a minItems");
+    }
+    return type;
+}
+
+// Whether the elements of a vector make it a scalar array: they are scalars, indices or nullable scalars.
+function is_scalar_element(element: FieldType): boolean {
+    const value_type = element.kind === "nullable" ? element.inner : element;
+    return value_type.kind === "scalar" || value_type.kind === "index";
 }
 
 // The type referenced by a `$ref`.
@@ -719,8 +754,11 @@ function bufferable_array_type(
     context: Context,
 ): FieldType {
     const array_type = parse_type(array.alternative, array.path, context, []);
+    if (array_type.kind === "matrix") {
+        return { kind: "matrix", element: array_type.element, buffer };
+    }
     if (array_type.kind !== "array" || !is_bufferable_element(array_type.element)) {
-        throw new SchemaError(array.path, `expected an array of scalars or indices, to match ${buffer}`);
+        throw new SchemaError(array.path, `expected a vector of scalars or indices, or a matrix, to match ${buffer}`);
     }
     return { kind: "array", element: array_type.element, buffer };
 }
@@ -803,13 +841,27 @@ function check_value(
             return;
         }
         case "array":
-            if (!Array.isArray(value)) {
-                throw new SchemaError(path, "expected an array");
-            }
+            check_array_value(value, is_scalar_element(type.element), path);
             value.forEach((element: unknown, index) => {
                 check_value(type.element, element, `${path}/${String(index)}`, definitions);
             });
             return;
+        case "matrix": {
+            check_array_value(value, true, path);
+            value.forEach((row: unknown, row_index) => {
+                const row_path = `${path}/${String(row_index)}`;
+                check_array_value(row, true, row_path);
+                // The first row was checked first.
+                const n_columns = (value[0] as unknown[]).length;
+                if (row.length !== n_columns) {
+                    throw new SchemaError(row_path, `expected ${String(n_columns)} elements, as in the first row`);
+                }
+                row.forEach((element: unknown, column_index) => {
+                    check_value(type.element, element, `${row_path}/${String(column_index)}`, definitions);
+                });
+            });
+            return;
+        }
         case "nullable":
             if (value !== null) {
                 check_value(type.inner, value, path, definitions);
@@ -823,6 +875,16 @@ function check_value(
             return;
         default:
             unreachable(type);
+    }
+}
+
+// Fail unless a (default) value is an array, which isn't empty if it is a scalar array.
+function check_array_value(value: unknown, is_scalar_array: boolean, path: string): asserts value is unknown[] {
+    if (!Array.isArray(value)) {
+        throw new SchemaError(path, "expected an array");
+    }
+    if (is_scalar_array && value.length === 0) {
+        throw new SchemaError(path, "expected a non-empty array");
     }
 }
 

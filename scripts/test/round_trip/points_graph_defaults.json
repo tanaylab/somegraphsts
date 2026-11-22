@@ -5,15 +5,16 @@
         "kind": "PointsGraph",
         "data": {
             "kind": "PointsGraphData",
-            "xs": [],
+            "xs": { "$buffer": 0 },
             "sizes": null,
-            "counts": [],
+            "counts": { "$buffer": 1 },
             "mask": null,
             "names": null,
-            "labels": [],
-            "order": { "$buffer": 0 },
+            "labels": null,
+            "order": { "$buffer": 2 },
             "highlighted": null,
-            "matrix": [[1, 2.5]],
+            "matrix": { "$buffer": 3 },
+            "marks": null,
             "selection": null,
             "tree": null
         },
@@ -29,5 +30,10 @@
             "title": "Points of \"$x\""
         }
     },
-    "buffers": [{ "dtype": "int32", "values": [0, 1] }]
+    "buffers": [
+        { "dtype": "float32", "values": [0, 1] },
+        { "dtype": "int32", "values": [1, 1] },
+        { "dtype": "int32", "values": [0, 1] },
+        { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+    ]
 }

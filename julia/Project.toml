@@ -6,14 +6,18 @@ authors = ["Oren Ben-Kiki <oren@ben-kiki.org>"]
 [deps]
 Clustering = "aaaa29a8-35af-508c-8bc3-b662a17a0fe5"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 NamedArrays = "86f7a689-2022-50b4-a561-43c23ac3c673"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
 [compat]
 Clustering = "0.15.8"
 JSON = "0.21, 1"
+LinearAlgebra = "1"
 NamedArrays = "0.10.4"
 OrderedCollections = "1"
 PrecompileTools = "1"
+SparseArrays = "1"
 julia = "1.12"

@@ -4,12 +4,15 @@ import { describe, it } from "node:test";
 import { r_module } from "../generator/emit_r.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
+    array_of,
     BUFFER,
     field,
     graph_kind,
     INDEX,
     inputs_file,
+    INTEGER,
     type Json,
+    matrix,
     member,
     NUMBER,
     ref,
@@ -27,7 +30,8 @@ function r_of(definitions: Json): string {
 
 describe("r_module emits", () => {
     const array = (items: Json) => ({ type: "array", items });
-    const r = r_of({
+    const required = (type: Json) => ({ ...type, description: "A field." });
+    const definitions = {
         Index: INDEX,
         Buffer: BUFFER,
         Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] },
@@ -35,19 +39,40 @@ describe("r_module emits", () => {
         Lists: struct({
             boxes: field(array(ref("Box")), [{ x0: 1 }]),
             modes: field(array(ref("Mode")), ["fast"]),
-            labels: field(array({ oneOf: [STRING, { type: "null" }] }), ["x", null]),
-            flags: field(vector({ type: "boolean" }), []),
-            counts: field(vector({ type: "integer" }), [1]),
+            labels: field(array_of({ oneOf: [STRING, { type: "null" }] }), ["x", null]),
+            flags: field(vector({ type: "boolean" }), [true]),
+            counts: field(vector(INTEGER), [1]),
             indices: field(vector(ref("Index")), [0]),
-            no_indices: field(vector(ref("Index")), []),
             no_modes: field(array(ref("Mode")), []),
             at: field(ref("Index"), 2),
             maybe_boxes: field(array({ oneOf: [ref("Box"), { type: "null" }] }), [null]),
+            grid: field(matrix(NUMBER), [
+                [1, 2],
+                [3, 4],
+            ]),
         }),
         ...graph_kind("Points"),
         Data: union("PointsGraphData"),
         Configuration: union("PointsGraphConfiguration"),
-    });
+    };
+    const outputs = {
+        name: "somegraphs.outputs.schema.json",
+        schema: {
+            $schema: "https://json-schema.org/draft/2020-12/schema",
+            version: "1.0",
+            $defs: {
+                Placed: struct(
+                    {
+                        ranks: required(array_of({ $ref: "somegraphs.schema.json#/$defs/Index" })),
+                        scores: required(array_of(NUMBER)),
+                        cells: required(array_of(array_of(INTEGER))),
+                    },
+                    { required: ["ranks", "scores", "cells"] },
+                ),
+            },
+        },
+    };
+    const r = r_module(load_schema(inputs_file(definitions), outputs));
 
     it("a Graph topic and class when the schema has no union of the graph kinds", () => {
         assert.match(r, /^#' @name Graph$/m);
@@ -62,11 +87,11 @@ describe("r_module emits", () => {
         assert.match(r, /boxes = list\(Box\(x0 = 1\)\)/);
         assert.match(r, /modes = c\("fast"\)/);
         assert.match(r, /labels = c\("x", NA\)/);
-        assert.match(r, /flags = logical\(0\)/);
+        assert.match(r, /flags = c\(TRUE\)/);
         assert.match(r, /counts = c\(1L\)/);
         assert.match(r, /indices = c\(1L\)/);
-        assert.match(r, /no_indices = integer\(0\)/);
         assert.match(r, /no_modes = character\(0\)/);
+        assert.match(r, /grid = base::matrix\(c\(1, 2, 3, 4\), nrow = 2, byrow = TRUE\)/);
         assert.match(r, /at = 3L/);
         assert.match(r, /at = \.check_index/);
         assert.match(r, /maybe_boxes = list\(NULL\)/);
@@ -77,11 +102,23 @@ describe("r_module emits", () => {
         assert.match(r, /counts = \.check_typed_integers/);
         assert.match(r, /indices = \.check_typed_indices/);
         assert.match(r, /maybe_boxes = \.check_list\(\.check_maybe\(\.to_struct\("Box"\)\)\)/);
+        assert.match(r, /grid = \.check_typed_matrix_doubles/);
+        assert.match(r, /cells = \.check_matrix_integers/);
     });
 
-    it("the writers and readers of vectors which may be buffers", () => {
+    it("the writers and readers of vectors and matrices which may be buffers", () => {
         assert.match(r, /flags = list\(write = \.write_buffer, read = \.read_typed_logicals\)/);
         assert.match(r, /indices = list\(write = \.write_index_buffer, read = \.read_typed_indices\)/);
+        assert.match(r, /grid = list\(write = \.write_buffer, read = \.read_typed_matrix_doubles\)/);
+    });
+
+    it("the writers and readers of inline arrays, which are empty only if they aren't of scalars", () => {
+        assert.ok(r.includes("write = .write_nonempty(.write_values),"));
+        assert.ok(r.includes("read = .read_vector(.read_or_na(.read_str, NA_character_), character(1), FALSE)"));
+        assert.ok(r.includes('read = .read_vector(.read_enum("Mode", c("fast", "slow")), character(1))'));
+        assert.ok(r.includes("ranks = list(write = .write_nonempty(.write_indices), read = .read_vector("));
+        assert.ok(r.includes("scores = list(write = .write_nonempty(.write_numbers), read = .read_vector("));
+        assert.match(r, /cells = list\(write = \.write_rows, read = \.read_rows\("integer"\)\)/);
     });
 
     it("the reader of a number field, which must fit in a float32", () => {

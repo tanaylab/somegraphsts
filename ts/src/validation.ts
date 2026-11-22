@@ -51,14 +51,20 @@ const BUFFER_ELEMENT_BYTES: ReadonlyMap<string, number> = new Map([
 ]);
 const ARRAY_INDEX = /^(?:0|[1-9][0-9]*)$/;
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
+// The smallest limit of an int32 range: the largest 0-based index (R's indices are 1-based). No other limit of the
+// schema is this large.
+const INT32_LIMIT = 2 ** 31 - 2;
 
 /**
  * Validate a message received on the wire: `{"version": ..., "buffers": [...], "value": ...}`, with the binary buffers
- * sent beside it. The message's `buffers` describe the binary buffers, in order: each is `{"dtype": ..., "length":
- * ...}`. A reference to a buffer is `{"$buffer": index}`, and a reference of indices may add their `"base"` (0 or 1).
- * Several references may share a buffer.
+ * sent beside it. The message's `buffers` describe the binary buffers, in order. A vector buffer is described as
+ * `{"dtype": ..., "length": ...}`, and a matrix buffer as `{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}`,
+ * where the layout is `"row_major"` or `"column_major"`. The sizes are at least 1. A reference to a buffer is
+ * `{"$buffer": index}`, and a reference of indices may add their `"base"` (0 or 1). Several references may share a
+ * buffer.
  *
- * The bytes of the buffers are checked only if the value passes the schema check. Every buffer must be referenced.
+ * The bytes of the buffers, and the rows of inline matrices, are checked only if the value passes the schema check.
+ * Every buffer must be referenced.
  *
  * @param check The check of the expected kind of value (e.g. `check_points_graph`).
  * @param version The version of the schema (`SCHEMA_VERSION`), which the message must have.
@@ -100,11 +106,13 @@ export function validate_message(
     return validate_value(check, value, descriptions as readonly BufferDescription[], buffers, root, index_base);
 }
 
-// The description of a binary buffer, which the message gives for each of its buffers.
-interface BufferDescription {
-    readonly dtype: string;
-    readonly length: number;
-}
+// The description of a binary buffer, which the message gives for each of its buffers: a vector or a matrix.
+type BufferDescription =
+    | { readonly dtype: string; readonly length: number }
+    | { readonly dtype: string; readonly rows: number; readonly columns: number; readonly layout: string };
+
+// The keys a resolved reference gets from the description of its buffer.
+const DESCRIPTION_KEYS: ReadonlySet<string> = new Set(["dtype", "length", "rows", "columns", "layout"]);
 
 // The problem with the descriptions of the buffers of a message, if any.
 function description_problem(descriptions: unknown, n_buffers: number): string | null {
@@ -115,23 +123,39 @@ function description_problem(descriptions: unknown, n_buffers: number): string |
         return `there are ${String(descriptions.length)} buffer descriptions, but ${String(n_buffers)} buffers`;
     }
     for (const [index, description] of (descriptions as unknown[]).entries()) {
-        if (
-            typeof description !== "object" ||
-            description === null ||
-            Array.isArray(description) ||
-            Object.keys(description).sort().join(",") !== "dtype,length"
-        ) {
-            return `the buffer ${String(index)} isn't described as {dtype, length}`;
+        if (!is_description(description)) {
+            return (
+                `the buffer ${String(index)} isn't described as {dtype, length} or ` + "{dtype, rows, columns, layout}"
+            );
         }
-        const { dtype, length } = description as Readonly<Record<string, unknown>>;
-        if (typeof dtype !== "string" || typeof length !== "number" || !Number.isInteger(length) || length < 0) {
-            return `the buffer ${String(index)} isn't described as {dtype, length}`;
-        }
-        if (dtype !== "string" && !BUFFER_ELEMENT_BYTES.has(dtype)) {
-            return `the buffer ${String(index)} has an unknown dtype: ${JSON.stringify(dtype)}`;
+        if (description.dtype !== "string" && !BUFFER_ELEMENT_BYTES.has(description.dtype)) {
+            return `the buffer ${String(index)} has an unknown dtype: ${JSON.stringify(description.dtype)}`;
         }
     }
     return null;
+}
+
+// Whether a description of a buffer has the keys of a vector or of a matrix, a string dtype, sizes of at least 1, and
+// a known layout.
+function is_description(description: unknown): description is BufferDescription {
+    if (typeof description !== "object" || description === null || Array.isArray(description)) {
+        return false;
+    }
+    const fields = description as Readonly<Record<string, unknown>>;
+    const is_size = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 1;
+    switch (Object.keys(fields).sort().join(",")) {
+        case "dtype,length":
+            return typeof fields.dtype === "string" && is_size(fields.length);
+        case "columns,dtype,layout,rows":
+            return (
+                typeof fields.dtype === "string" &&
+                is_size(fields.rows) &&
+                is_size(fields.columns) &&
+                (fields.layout === "row_major" || fields.layout === "column_major")
+            );
+        default:
+            return false;
+    }
 }
 
 // Validate a value (the content of a message), whose buffers are described.
@@ -153,11 +177,18 @@ function validate_value(
         if (errors === undefined || errors === null || errors.length === 0) {
             throw new Error("the schema check failed without reporting why");
         }
-        return condensed_errors(errors).map((error) => validation_error(error, root, index_base, resolving.references));
+        const converted = condensed_errors(errors).map((error) =>
+            validation_error(error, root, index_base, resolving.references),
+        );
+        // Several errors of a reference's rank become the same problem.
+        return converted.filter(
+            (error, index) =>
+                converted.findIndex((other) => other.path === error.path && other.message === error.message) === index,
+        );
     }
     const problems: ValidationError[] = [];
     const referenced = new Set<number>();
-    collect_buffer_problems(resolved, [], buffers, { root, index_base, problems, referenced });
+    collect_problems(resolved, [], buffers, { root, index_base, problems, referenced });
     buffers.forEach((_buffer, index) => {
         if (!referenced.has(index)) {
             problems.push({ path: root, message: `the buffer ${String(index)} isn't referenced` });
@@ -176,9 +207,9 @@ interface ResolvingContext {
     readonly references: Map<string, Readonly<Record<string, unknown>>>;
 }
 
-// A copy of a value (at a JSON pointer) whose references to buffers have the `dtype` and the `length` of the
-// description of their buffer, which the schema check expects. A reference to a missing buffer, one whose `$buffer`
-// isn't an index, and one which gives a `dtype` or a `length` itself, are problems.
+// A copy of a value (at a JSON pointer) whose references to buffers have the fields of the description of their
+// buffer, which the schema check expects. A reference to a missing buffer, one whose `$buffer` isn't an index, and one
+// which gives a field of a description itself, are problems.
 function resolved_value(value: unknown, pointer: string, context: ResolvingContext): unknown {
     if (Array.isArray(value)) {
         return value.map((item: unknown, index) => resolved_value(item, `${pointer}/${String(index)}`, context));
@@ -200,7 +231,7 @@ function resolved_value(value: unknown, pointer: string, context: ResolvingConte
         context.problems.push({ path: where("$buffer"), message: `is not a buffer index: ${JSON.stringify(index)}` });
         return value;
     }
-    const given = ["dtype", "length"].filter((key) => key in value);
+    const given = [...DESCRIPTION_KEYS].filter((key) => key in value);
     if (given.length > 0) {
         context.problems.push(...given.map((key) => ({ path: where(key), message: "is not a field" })));
         return value;
@@ -213,7 +244,7 @@ function resolved_value(value: unknown, pointer: string, context: ResolvingConte
         });
         return value;
     }
-    const reference = { ...value, dtype: description.dtype, length: description.length };
+    const reference = { ...value, ...description };
     context.references.set(pointer, reference);
     return reference;
 }
@@ -222,7 +253,8 @@ function resolved_value(value: unknown, pointer: string, context: ResolvingConte
 // alternative, and a type mismatch for each alternative which wasn't meant. If nothing else is wrong at or under the
 // `oneOf`, its type mismatches are merged into a single error. The noise of a union is the errors of the `kind` enum
 // and of the required `kind`, which always come with the discriminator's own error about the same `kind`. The noise of
-// a buffer reference without its `$buffer` is the missing `dtype` and `length`, which only a resolved reference has.
+// a buffer reference without its `$buffer` is the missing fields of a description, which only a resolved reference
+// has.
 function condensed_errors(errors: readonly SchemaCheckError[]): SchemaCheckError[] {
     const paths_of = (keyword: string) =>
         new Set(errors.filter((error) => error.keyword === keyword).map((error) => error.instancePath));
@@ -243,7 +275,7 @@ function condensed_errors(errors: readonly SchemaCheckError[]): SchemaCheckError
             error.params.missingProperty === "kind" &&
             discriminator_paths.has(error.instancePath)) ||
         (error.keyword === "required" &&
-            (error.params.missingProperty === "dtype" || error.params.missingProperty === "length") &&
+            DESCRIPTION_KEYS.has(String(error.params.missingProperty)) &&
             unresolved_paths.has(error.instancePath));
     const condensed: SchemaCheckError[] = [];
     for (const error of errors) {
@@ -309,9 +341,21 @@ function dtype_elements(error: SchemaCheckError): string {
     return "integers";
 }
 
+// The fields of a resolved reference which differ between a vector buffer and a matrix buffer.
+const RANK_KEYS: ReadonlySet<string> = new Set(["length", "rows", "columns", "layout"]);
+
+// Whether an error of a resolved reference is about its rank: a field of the other rank which the check rejects, or a
+// field of the field's rank which the check requires.
+function is_rank_error(error: SchemaCheckError): boolean {
+    return (
+        (error.keyword === "required" && RANK_KEYS.has(string_parameter(error, "missingProperty"))) ||
+        (error.keyword === "additionalProperties" && RANK_KEYS.has(string_parameter(error, "additionalProperty")))
+    );
+}
+
 // Convert an error of the schema check to the caller's terms. A missing or unknown field, or a bad kind, moves into the
-// path. A bad dtype or base of one of the resolved `references` (by their JSON pointers) gets its own message. A bad
-// dtype is the problem of the reference itself.
+// path. A bad rank, dtype or base of one of the resolved `references` (by their JSON pointers) gets its own message. A
+// bad rank or dtype is the problem of the reference itself.
 function validation_error(
     error: SchemaCheckError,
     root: string,
@@ -319,6 +363,15 @@ function validation_error(
     references: ReadonlyMap<string, Readonly<Record<string, unknown>>>,
 ): ValidationError {
     const where = (...extra: string[]) => dotted_path(root, error.instancePath, extra, index_base);
+    const rank_reference = references.get(error.instancePath);
+    if (rank_reference !== undefined && is_rank_error(error)) {
+        return {
+            path: where(),
+            message:
+                `refers to the buffer ${String(rank_reference.$buffer)}, ` +
+                `which is a ${"length" in rank_reference ? "vector" : "matrix"}`,
+        };
+    }
     const last_slash = error.instancePath.lastIndexOf("/");
     const reference_pointer = error.instancePath.slice(0, last_slash);
     const reference = references.get(reference_pointer);
@@ -349,11 +402,19 @@ function validation_error(
             return { path: where(), message: `must be one of: ${JSON.stringify(error.params.allowedValues)}` };
         case "const":
             return { path: where(), message: `must be ${JSON.stringify(error.params.allowedValue)}` };
-        case "type":
-        case "minimum":
-        case "maximum":
+        case "minItems":
+            return { path: where(), message: "is empty" };
+        // Only the float32 range is exclusive.
         case "exclusiveMinimum":
         case "exclusiveMaximum":
+            return { path: where(), message: "does not fit in a float32" };
+        case "minimum":
+        case "maximum":
+            if (Math.abs(Number(error.params.limit)) >= INT32_LIMIT) {
+                return { path: where(), message: "does not fit in an int32" };
+            }
+            return { path: where(), message: ajv_message(error) };
+        case "type":
             return { path: where(), message: ajv_message(error) };
         default:
             throw new Error(`an unexpected schema check error: ${JSON.stringify(error)}`);
@@ -384,22 +445,35 @@ function dotted_path(root: string, instance_path: string, extra: readonly string
     return is_in_indices ? `${path}]` : path;
 }
 
-// Where the problems with buffer references are collected.
-interface BufferContext {
+// Where the problems which the schema check can't see are collected.
+interface ProblemsContext {
     readonly root: string;
     readonly index_base: IndexBase;
     readonly problems: ValidationError[];
     readonly referenced: Set<number>;
 }
 
-// Collect the problems with the buffer references in a value which passed the schema check.
-function collect_buffer_problems(value: unknown, segments: string[], buffers: Buffers, context: BufferContext): void {
+// Collect the problems which the schema check can't see, in a value which passed it: those of the buffer references,
+// and the rows of inline matrices whose length differs from the first row's. Only a matrix is an array of arrays.
+function collect_problems(value: unknown, segments: string[], buffers: Buffers, context: ProblemsContext): void {
     if (value === null || typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
         return;
     }
     if (Array.isArray(value)) {
+        const [first] = value as unknown[];
+        if (Array.isArray(first)) {
+            value.forEach((row: unknown[], index) => {
+                if (row.length !== first.length) {
+                    context.problems.push({
+                        path: dotted_path(context.root, "", [...segments, String(index)], context.index_base),
+                        message: `has ${String(row.length)} elements, but the first row has ${String(first.length)}`,
+                    });
+                }
+            });
+            return;
+        }
         value.forEach((item: unknown, index) => {
-            collect_buffer_problems(item, [...segments, String(index)], buffers, context);
+            collect_problems(item, [...segments, String(index)], buffers, context);
         });
         return;
     }
@@ -408,7 +482,7 @@ function collect_buffer_problems(value: unknown, segments: string[], buffers: Bu
             check_buffer_reference(value, segments, buffers, context);
         } else {
             for (const [key, item] of Object.entries(value)) {
-                collect_buffer_problems(item, [...segments, key], buffers, context);
+                collect_problems(item, [...segments, key], buffers, context);
             }
         }
         return;
@@ -416,10 +490,43 @@ function collect_buffer_problems(value: unknown, segments: string[], buffers: Bu
     throw new Error(`a value which passed the schema check isn't JSON: ${typeof value}`); // UNTESTED
 }
 
+// The number of elements of a resolved buffer reference: its length, or its rows times its columns.
+function reference_length(reference: Readonly<Record<string, unknown>>): number {
+    const { length, rows, columns } = reference;
+    if (typeof length === "number") {
+        return length;
+    }
+    if (typeof rows !== "number" || typeof columns !== "number") {
+        throw new Error(`a bad buffer reference passed the schema check: ${JSON.stringify(reference)}`); // UNTESTED
+    }
+    return rows * columns;
+}
+
+// The path segments of an element of a resolved buffer reference, by its position in the buffer: its index in a
+// vector, or its row and column in a matrix, by the matrix's layout.
+function element_segments(reference: Readonly<Record<string, unknown>>, position: number): string[] {
+    const { rows, columns, layout } = reference;
+    if (typeof rows !== "number" || typeof columns !== "number") {
+        return [String(position)];
+    }
+    const [row, column] =
+        layout === "row_major"
+            ? [Math.floor(position / columns), position % columns]
+            : [position % rows, Math.floor(position / rows)];
+    return [String(row), String(column)];
+}
+
 // Check a resolved buffer reference (whose shape passed the schema check) against the bytes of its buffer.
-function check_buffer_reference(reference: object, segments: string[], buffers: Buffers, context: BufferContext): void {
-    const { $buffer: index, dtype, length } = reference as Readonly<Record<string, unknown>>;
-    if (typeof index !== "number" || typeof length !== "number" || typeof dtype !== "string") {
+function check_buffer_reference(
+    reference: object,
+    segments: string[],
+    buffers: Buffers,
+    context: ProblemsContext,
+): void {
+    const fields = reference as Readonly<Record<string, unknown>>;
+    const { $buffer: index, dtype } = fields;
+    const length = reference_length(fields);
+    if (typeof index !== "number" || typeof dtype !== "string") {
         throw new Error(`a bad buffer reference passed the schema check: ${JSON.stringify(reference)}`); // UNTESTED
     }
     const path = dotted_path(context.root, "", segments, context.index_base);
@@ -451,7 +558,12 @@ function check_buffer_reference(reference: object, segments: string[], buffers: 
         const bad = bytes.findIndex((byte) => byte > 1);
         if (bad >= 0) {
             context.problems.push({
-                path: dotted_path(context.root, "", [...segments, String(bad)], context.index_base),
+                path: dotted_path(
+                    context.root,
+                    "",
+                    [...segments, ...element_segments(fields, bad)],
+                    context.index_base,
+                ),
                 message: `expected a bool byte (0 or 1): ${String(bytes[bad])}`,
             });
         }

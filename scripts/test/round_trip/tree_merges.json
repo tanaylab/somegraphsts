@@ -2,15 +2,16 @@
     "type": "PointsGraphData",
     "value": {
         "kind": "PointsGraphData",
-        "xs": [],
+        "xs": { "$buffer": 0 },
         "sizes": null,
-        "counts": [],
+        "counts": { "$buffer": 1 },
         "mask": null,
         "names": null,
-        "labels": [],
-        "order": [],
+        "labels": null,
+        "order": { "$buffer": 2 },
         "highlighted": null,
-        "matrix": [],
+        "matrix": { "$buffer": 3 },
+        "marks": null,
         "selection": null,
         "tree": {
             "lefts": [0, 2, 4],
@@ -21,5 +22,10 @@
             "linkage": "ward"
         }
     },
-    "buffers": []
+    "buffers": [
+        { "dtype": "float32", "values": [0] },
+        { "dtype": "int32", "values": [1] },
+        { "dtype": "int32", "values": [0] },
+        { "dtype": "float32", "rows": 1, "columns": 1, "layout": "column_major", "values": [1] }
+    ]
 }

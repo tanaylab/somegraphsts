@@ -66,7 +66,7 @@
         "error": { "path": ["data", "order", 0], "message": "expected an integer" }
     },
     {
-        "name": "a string in a nested array of numbers",
+        "name": "a string in an inline matrix of numbers",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [[1, "x"]] }],
         "error": { "path": ["data", "matrix", 0, 1], "message": "expected a number" }
@@ -78,20 +78,73 @@
         "error": { "path": ["data", "names"], "message": "expected an array" }
     },
     {
+        "name": "an empty inline vector",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "xs"], "to": [] }],
+        "error": { "path": ["data", "xs"], "message": "is empty" }
+    },
+    {
+        "name": "an empty inline matrix",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": [] }],
+        "error": { "path": ["data", "matrix"], "message": "is empty" }
+    },
+    {
+        "name": "an empty row of an inline matrix",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": [[]] }],
+        "error": { "path": ["data", "matrix", 0], "message": "is empty" }
+    },
+    {
+        "name": "rows of different lengths in an inline matrix",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": [[1, 2], [3]] }],
+        "error": { "path": ["data", "matrix", 1], "message": "has 1 elements, but the first row has 2" }
+    },
+    {
+        "name": "a row of an inline matrix which isn't an array",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": [[1], 2] }],
+        "error": { "path": ["data", "matrix", 1], "message": "expected an array" }
+    },
+    {
+        "name": "an inline matrix element which doesn't fit in a float32",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": [[1, 1e39]] }],
+        "error": { "path": ["data", "matrix", 0, 1], "message": "does not fit in a float32" }
+    },
+    {
         "name": "a buffer of strings for numbers",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "xs"], "to": { "$buffer": 1 } }],
         "buffers": [
+            { "dtype": "string", "values": ["a", "b"] },
+            { "dtype": "int32", "values": [1, 1] },
             { "dtype": "int32", "values": [0, 1] },
-            { "dtype": "string", "values": [] }
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
         "error": { "path": ["data", "xs"], "message": "is not a dtype of numbers: \"string\"" }
     },
     {
         "name": "a buffer of floats for indices",
         "base": "points_graph_defaults.json",
-        "buffers": [{ "dtype": "float64", "values": [0, 1] }],
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "float64", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+        ],
         "error": { "path": ["data", "order"], "message": "is not a dtype of integers: \"float64\"" }
+    },
+    {
+        "name": "a matrix buffer of strings for numbers",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "string", "rows": 1, "columns": 2, "layout": "row_major", "values": ["a", "b"] }
+        ],
+        "error": { "path": ["data", "matrix"], "message": "is not a dtype of numbers: \"string\"" }
     },
     {
         "name": "a buffer of an unknown dtype",
@@ -100,27 +153,119 @@
         "error": { "path": [], "message": "the buffer 0 has an unknown dtype: \"float16\"" }
     },
     {
-        "name": "a buffer which isn't described as {dtype, length}",
+        "name": "a buffer which isn't described as a vector or a matrix",
         "base": "points_graph_defaults.json",
+        "buffers": [{ "dtype": "int32", "values": [0, 1] }],
         "descriptions": [{ "dtype": "int32" }],
-        "error": { "path": [], "message": "the buffer 0 isn't described as {dtype, length}" }
+        "error": {
+            "path": [],
+            "message": "the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+        }
+    },
+    {
+        "name": "an empty buffer",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "values": [] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+        ],
+        "error": {
+            "path": [],
+            "message": "the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+        }
+    },
+    {
+        "name": "a matrix buffer without columns",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 0, "layout": "row_major", "values": [] }
+        ],
+        "error": {
+            "path": [],
+            "message": "the buffer 3 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+        }
+    },
+    {
+        "name": "a matrix buffer of an unknown layout",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "diagonal", "values": [1, 2.5] }
+        ],
+        "error": {
+            "path": [],
+            "message": "the buffer 3 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+        }
+    },
+    {
+        "name": "a vector field referring to a matrix buffer",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "xs"], "to": { "$buffer": 3 } }],
+        "error": { "path": ["data", "xs"], "message": "refers to the buffer 3, which is a matrix" }
+    },
+    {
+        "name": "a matrix field referring to a vector buffer",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": { "$buffer": 0 } }],
+        "error": { "path": ["data", "matrix"], "message": "refers to the buffer 0, which is a vector" }
+    },
+    {
+        "name": "a base of a matrix buffer",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "matrix"], "to": { "$buffer": 3, "base": 1 } }],
+        "error": { "path": ["data", "matrix", "base"], "message": "is not a field" }
+    },
+    {
+        "name": "a matrix buffer of the wrong size",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 2, "columns": 2, "layout": "row_major", "bytes": [0, 0, 128, 63] }
+        ],
+        "error": { "path": ["data", "matrix"], "message": "the buffer 3 has 4 bytes, but 4 float32 elements need 16" }
+    },
+    {
+        "name": "a string matrix buffer with fewer strings than its size",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "marks"], "to": { "$buffer": 4 } }],
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
+            { "dtype": "string", "rows": 1, "columns": 2, "layout": "row_major", "bytes": [97, 0] }
+        ],
+        "error": { "path": ["data", "marks"], "message": "the buffer 4 has 1 strings, but the length is 2" }
     },
     {
         "name": "a buffer of the wrong size for its dtype",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "counts"], "to": { "$buffer": 1 } }],
         "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int64", "length": 1, "bytes": [1, 2, 3, 4] },
             { "dtype": "int32", "values": [0, 1] },
-            { "dtype": "int64", "length": 1, "bytes": [1, 2, 3, 4] }
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
         "error": { "path": ["data", "counts"], "message": "the buffer 1 has 4 bytes, but 1 int64 elements need 8" }
     },
     {
         "name": "a bool byte which isn't 0 or 1",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "mask"], "to": { "$buffer": 1 } }],
+        "patches": [{ "set": ["data", "mask"], "to": { "$buffer": 4 } }],
         "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
             { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "bool", "length": 2, "bytes": [1, 2] }
         ],
         "error": { "path": ["data", "mask", 1], "message": "expected a bool byte (0 or 1): 2" }
@@ -128,55 +273,69 @@
     {
         "name": "a string buffer without a final NUL",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 1 } }],
+        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 4 } }],
         "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
             { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "length": 1, "bytes": [97] }
         ],
-        "error": { "path": ["data", "names"], "message": "the buffer 1 doesn't end with a NUL" }
+        "error": { "path": ["data", "names"], "message": "the buffer 4 doesn't end with a NUL" }
     },
     {
         "name": "a string buffer with more strings than its length",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 1 } }],
+        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 4 } }],
         "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
             { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "length": 1, "bytes": [97, 0, 98, 0] }
         ],
-        "error": { "path": ["data", "names"], "message": "the buffer 1 has 2 strings, but the length is 1" }
+        "error": { "path": ["data", "names"], "message": "the buffer 4 has 2 strings, but the length is 1" }
     },
     {
         "name": "a string buffer which isn't UTF-8",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 1 } }],
+        "patches": [{ "set": ["data", "names"], "to": { "$buffer": 4 } }],
         "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
             { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "length": 1, "bytes": [255, 0] }
         ],
-        "error": { "path": ["data", "names"], "message": "the buffer 1 isn't UTF-8" }
+        "error": { "path": ["data", "names"], "message": "the buffer 4 isn't UTF-8" }
     },
     {
         "name": "a negative index in a buffer",
         "base": "points_graph_defaults.json",
-        "buffers": [{ "dtype": "int8", "values": [0, -1] }],
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int8", "values": [0, -1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+        ],
         "error": { "path": ["data", "order", 1], "message": "expected a (0-based) index" }
     },
     {
         "name": "an index below its base in a buffer",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "order"], "to": { "$buffer": 0, "base": 1 } }],
+        "patches": [{ "set": ["data", "order"], "to": { "$buffer": 2, "base": 1 } }],
         "error": { "path": ["data", "order", 0], "message": "expected a (1-based) index" }
     },
     {
         "name": "a base of a buffer of non-indices",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "counts"], "to": { "$buffer": 0, "base": 0 } }],
+        "patches": [{ "set": ["data", "counts"], "to": { "$buffer": 1, "base": 0 } }],
         "error": { "path": ["data", "counts", "base"], "message": "is not a field" }
     },
     {
         "name": "a base which isn't 0 or 1",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "order"], "to": { "$buffer": 0, "base": 2 } }],
+        "patches": [{ "set": ["data", "order"], "to": { "$buffer": 2, "base": 2 } }],
         "error": { "path": ["data", "order", "base"], "message": "is not a base (0 or 1): 2" }
     },
     {
@@ -242,32 +401,47 @@
     {
         "name": "a missing buffer",
         "base": "points_graph_defaults.json",
-        "buffers": [],
-        "error": { "path": ["data", "order"], "message": "refers to the buffer 0, but there are only 0" }
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] }
+        ],
+        "error": { "path": ["data", "matrix"], "message": "refers to the buffer 3, but there are only 3" }
     },
     {
         "name": "a buffer of the wrong size",
         "base": "points_graph_defaults.json",
-        "buffers": [{ "dtype": "int32", "length": 2, "bytes": [1, 2] }],
-        "error": { "path": ["data", "order"], "message": "the buffer 0 has 2 bytes, but 2 int32 elements need 8" }
+        "buffers": [
+            { "dtype": "float32", "length": 2, "bytes": [1, 2] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+        ],
+        "error": { "path": ["data", "xs"], "message": "the buffer 0 has 2 bytes, but 2 float32 elements need 8" }
     },
     {
         "name": "a buffer which isn't referenced",
         "base": "points_graph_defaults.json",
         "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
             { "dtype": "int32", "values": [0, 1] },
-            { "dtype": "int32", "values": [] }
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
+            { "dtype": "int32", "values": [7] }
         ],
-        "error": { "path": [], "message": "the buffer 1 isn't referenced" }
+        "error": { "path": [], "message": "the buffer 4 isn't referenced" }
     },
     {
         "name": "more buffer descriptions than buffers",
         "base": "points_graph_defaults.json",
         "descriptions": [
+            { "dtype": "float32", "length": 2 },
             { "dtype": "int32", "length": 2 },
-            { "dtype": "int32", "length": 0 }
+            { "dtype": "int32", "length": 2 },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major" },
+            { "dtype": "int32", "length": 1 }
         ],
-        "error": { "path": [], "message": "there are 2 buffer descriptions, but 1 buffers" }
+        "error": { "path": [], "message": "there are 5 buffer descriptions, but 4 buffers" }
     },
     {
         "name": "a tree whose order isn't a permutation",

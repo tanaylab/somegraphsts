@@ -25,11 +25,12 @@ test_that("defaults", {
     expect_true(configuration$is_shown)
     expect_identical(configuration$title, "Points of \"$x\"")
     data <- PointsGraphData()
-    expect_identical(data$xs, numeric(0))
+    expect_identical(data$xs, c(0, 1))
     expect_null(data$sizes)
-    expect_identical(data$labels, character(0))
+    expect_null(data$labels)
     expect_identical(data$order, c(1L, 2L))
-    expect_identical(data$matrix, list(c(1, 2.5)))
+    expect_identical(data$matrix, matrix(c(1, 2.5), nrow = 1))
+    expect_null(data$marks)
     expect_null(data$tree)
 })
 
@@ -156,10 +157,14 @@ test_that("type errors", {
     expect_failure_message(data$order <- "12", "PointsGraphData$order: expected a numeric vector, got character: 12")
     expect_failure_message(data$labels <- 1, "PointsGraphData$labels: expected a character vector, got numeric: 1")
     expect_failure_message(
-        data$matrix <- list(c(1, NA)),
+        data$matrix <- matrix(c(1, NA), nrow = 1),
         "PointsGraphData$matrix[1, 2]: expected a number, got numeric: NA"
     )
-    expect_failure_message(data$matrix <- c(1, 2), "PointsGraphData$matrix: expected a list, got numeric of length 2")
+    expect_failure_message(
+        data$matrix <- c(1, 2),
+        "PointsGraphData$matrix: expected a numeric matrix, got numeric of length 2"
+    )
+    expect_failure_message(data$marks <- matrix(1), "PointsGraphData$marks: expected a character matrix, got matrix: 1")
     expect_failure_message(data$xs <- TRUE, "PointsGraphData$xs: expected a numeric vector, got logical: TRUE")
     expect_failure_message(
         data$xs <- matrix(1:4, 2),
@@ -204,13 +209,16 @@ parsed <- function(json) {
 test_that("wire inline arrays", {
     json <- parsed(to_wire(PointsGraphData())$json)
     json$value$xs <- list(1, 2.5)
-    json$value$counts <- list()
+    json$value$counts <- list(3)
     json$value$order <- list(1, 0)
+    json$value$matrix <- list(list(1, 2), list(3, 4))
     json$buffers <- list()
     text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
     data <- from_wire("PointsGraphData", text)
     expect_identical(data$xs, c(1, 2.5))
+    expect_identical(data$counts, 3L)
     expect_identical(data$order, c(2L, 1L))
+    expect_identical(data$matrix, matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE))
 })
 
 test_that("wire tree", {
@@ -264,8 +272,8 @@ test_that("wire dtypes", {
     widest <- read_buffer_field("order", "int32", c(0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0))
     expect_identical(widest$order, structure(c(2^31, 1), somegraphs_dtype = "int32"))
     wire <- to_wire(widest)
-    expect_identical(parsed(wire$json)$value$order, list(`$buffer` = 0L))
-    expect_identical(wire$buffers[[1]], as.raw(c(0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0)))
+    expect_identical(parsed(wire$json)$value$order, list(`$buffer` = 2L))
+    expect_identical(wire$buffers[[3]], as.raw(c(0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0)))
     long <- read_buffer_field("order", "int64", c(5, 0, 0, 0, 0, 0, 0, 0))
     expect_identical(long$order, structure(6, somegraphs_dtype = "int64"))
     based <- read_buffer_field("order", "int32", c(0xff, 0xff, 0xff, 0x7f, 1, 0, 0, 0), base = 1)
@@ -276,13 +284,34 @@ test_that("wire shared buffers", {
     data <- PointsGraphData(xs = c(0.5, 2), sizes = c(0.5, 2), counts = c(2L, 1L), order = c(2L, 1L))
     wire <- to_wire(data)
     json <- parsed(wire$json)
-    expect_identical(length(wire$buffers), 2L)
+    expect_identical(length(wire$buffers), 3L)
     expect_identical(json$value$xs, json$value$sizes)
     expect_identical(json$value$counts, list(`$buffer` = 1L))
     expect_identical(json$value$order, list(`$buffer` = 1L, base = 1L))
     back <- round_trip("PointsGraphData", data)
     expect_identical(back$sizes, back$xs)
     expect_identical(back$order, structure(c(2L, 1L), somegraphs_dtype = "int32"))
+})
+
+test_that("wire matrices", {
+    data <- PointsGraphData(matrix = matrix(c(1, 2, 3, 4, 5, 6), nrow = 2), marks = matrix(c("a", "b"), nrow = 1))
+    wire <- to_wire(data)
+    json <- parsed(wire$json)
+    index <- json$value$matrix[["$buffer"]] + 1
+    expect_identical(json$buffers[[index]], list(dtype = "float32", rows = 2L, columns = 3L, layout = "column_major"))
+    expect_identical(wire$buffers[[index]], writeBin(c(1, 2, 3, 4, 5, 6), raw(), size = 4, endian = "little"))
+    back <- round_trip("PointsGraphData", data)
+    expect_identical(back$matrix, structure(matrix(c(1, 2, 3, 4, 5, 6), nrow = 2), somegraphs_dtype = "float32"))
+    expect_identical(back$marks, structure(matrix(c("a", "b"), nrow = 1), somegraphs_dtype = "string"))
+    json <- parsed(to_wire(PointsGraphData(xs = c(1, 2.5)))$json)$value
+    expect_false(identical(json$xs, json$matrix))
+})
+
+test_that("wire empty arrays", {
+    expect_failure_message(to_wire(PointsGraphData(xs = numeric(0))), "value$xs: is empty")
+    expect_failure_message(to_wire(PointsGraphData(order = integer(0))), "value$order: is empty")
+    expect_failure_message(to_wire(PointsGraphData(labels = character(0))), "value$labels: is empty")
+    expect_failure_message(to_wire(PointsGraphData(matrix = matrix(numeric(0), 0, 3))), "value$matrix: is empty")
 })
 
 test_that("wire dtype failures", {
@@ -331,6 +360,9 @@ test_that("wire failures to write", {
         to_wire(PointsGraphData(tree = bad_tree(c(-1L, -2L), c(1L, 1L)))),
         "value$tree$order: expected a permutation of the leaves"
     )
+    infinite <- bad_tree(c(-1L, -2L), 1:2)
+    infinite$height <- Inf
+    expect_failure_message(to_wire(PointsGraphData(tree = infinite)), "value$tree$height[1]: is not finite: Inf")
     data <- PointsGraphData()
     bypassed <- structure(within(unclass(data), order <- 0L), class = class(data))
     expect_failure_message(to_wire(bypassed), "value$order[1]: expected a (1-based) index, got integer: 0")
@@ -348,6 +380,10 @@ test_that("wire failures to read", {
         "from_wire: expected a list of raw vectors, got list of length 1"
     )
     expect_failure_message(from_wire("Box", 5), "from_wire: expected JSON text, got numeric: 5")
+    expect_failure_message(
+        from_wire("Box", "{\"version\": \"1.0\", \"buffers\": [5], \"value\": {}}", list(raw(0))),
+        "value: the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+    )
 })
 
 # The canonical wire cases of every language.
@@ -391,11 +427,15 @@ case_buffers <- function(buffers) {
     })
 }
 
-# The descriptions of the buffers of a canonical case: the dtype of each, and its length, which is the number of its
-# values unless it's given.
+# The descriptions of the buffers of a canonical case: the dtype of each, and the shape of a matrix, or else the length
+# of a vector, which is the number of its values unless it's given.
 case_descriptions <- function(buffers) {
     lapply(buffers, function(buffer) {
-        list(dtype = buffer$dtype, length = if (is.null(buffer$length)) length(buffer$values) else buffer$length)
+        if (is.null(buffer$rows)) {
+            list(dtype = buffer$dtype, length = if (is.null(buffer$length)) length(buffer$values) else buffer$length)
+        } else {
+            list(dtype = buffer$dtype, rows = buffer$rows, columns = buffer$columns, layout = buffer$layout)
+        }
     })
 }
 
@@ -406,7 +446,8 @@ case_json <- function(value, descriptions, version = "1.0") {
 }
 
 # A parsed wire value whose buffer references are replaced by their dtype and their values (as 0-based indices, for a
-# reference with a base), so values written with other bases, or sharing other buffers, compare equal.
+# reference with a base, and as a list of rows, for a matrix), so values written with other bases or other layouts,
+# or sharing other buffers, compare equal.
 # nolint start: object_usage_linter.
 resolved <- function(value, descriptions, buffers) {
     if (!is.list(value)) {
@@ -418,10 +459,15 @@ resolved <- function(value, descriptions, buffers) {
     index <- value[["$buffer"]]
     description <- descriptions[[index + 1]]
     bytes <- buffers[[index + 1]]
+    n_values <- if (is.null(description$layout)) description$length else description$rows * description$columns
     values <- if (description$dtype == "string") {
-        .read_strings(bytes, description$length, index, "value")
+        .read_strings(bytes, n_values, index, "value")
     } else {
-        as.double(.read_fixed(bytes, description$dtype, description$length, index, "value"))
+        as.double(.read_fixed(bytes, description$dtype, n_values, index, "value"))
+    }
+    if (!is.null(description$layout)) {
+        rows <- matrix(values, description$rows, description$columns, byrow = description$layout == "row_major")
+        return(list(dtype = description$dtype, rows = lapply(seq_len(nrow(rows)), function(row) rows[row, ])))
     }
     is_one_based <- identical(value$base, 1L)
     list(dtype = description$dtype, values = if (is_one_based) values - 1 else values)
@@ -450,6 +496,16 @@ test_that("round trip", {
             expect_wire(default, resolved(case$value, descriptions, buffers), name)
         }
     }
+})
+
+test_that("wire row-major matrices", {
+    case <- read_case("matrix_row_major.json")
+    json <- case_json(case$value, case_descriptions(case[["buffers"]]))
+    read <- from_wire(case$type, json, case_buffers(case[["buffers"]]))
+    expected <- matrix(c(1, 2, 3, 4, 5, 6.5), nrow = 2, byrow = TRUE)
+    expect_identical(read$matrix, structure(expected, somegraphs_dtype = "float64"))
+    expected <- matrix(c("a", "b", "c", ""), nrow = 2, byrow = TRUE)
+    expect_identical(read$marks, structure(expected, somegraphs_dtype = "string"))
 })
 
 # A path of a canonical case (keys, and 0-based indices) as R writes it, starting with `value`.
@@ -530,8 +586,8 @@ test_that("more failures", {
         "Size$width: expected an integer within R's integer range, got numeric: -2147483648"
     )
     expect_failure_message(
-        to_wire(PointsGraphData(matrix = list(c(1, Inf)))),
-        "value$matrix[1, 2]: is not finite: Inf"
+        to_wire(PointsGraphData(matrix = matrix(c(1, 1e39), nrow = 1))),
+        "value$matrix[1, 2]: does not fit in a float32"
     )
     tree <- function(merge, order, method) {
         structure(list(merge = merge, height = 1, order = order, method = method), class = "hclust")
@@ -572,6 +628,22 @@ test_that("unused helpers", {
     )
     expect_identical(.write_index(3L, NULL, "path"), 2L)
     expect_identical(.check_enums(c("a", "b"))(FALSE)("a", "path"), "a")
+    wide <- structure(matrix(c(1, 2^40), nrow = 1), somegraphs_dtype = "int64")
+    expect_identical(.check_typed_matrix_integers(wide, "path"), wide)
+    expect_identical(.check_typed_matrix_integers(matrix(c(1, 2), nrow = 1), "path"), matrix(c(1L, 2L), nrow = 1))
+    expect_failure_message(
+        .check_matrix_integers(matrix(1.5), "path"),
+        "path[1, 1]: expected an integer, got numeric: 1.5"
+    )
+    expect_identical(.check_typed_matrix_logicals(matrix(TRUE), "path"), matrix(TRUE))
+    least <- .read_inline_matrix(list(list(1, -2^31)), "path", "integer")
+    expect_identical(least, structure(matrix(c(1, -2^31), nrow = 1), somegraphs_dtype = "int32"))
+    expect_identical(.read_typed_matrix_logicals(list(list(TRUE)), NULL, "path"), matrix(TRUE))
+    expect_identical(.read_rows("number")(list(list(1, 2)), NULL, "path"), matrix(c(1, 2), nrow = 1))
+    expect_failure_message(.read_rows("number")(5, NULL, "path"), "path: expected an array")
+    expect_identical(.write_rows(matrix(c(1, 2, 3, 4), nrow = 2), NULL, "path"), list(I(c(1, 3)), I(c(2, 4))))
+    expect_failure_message(.write_rows(matrix(numeric(0), 0, 2), NULL, "path"), "path: is empty")
+    expect_failure_message(.write_rows(matrix(c(1, Inf), nrow = 1), NULL, "path"), "path[1, 2]: is not finite: Inf")
 })
 
 test_that("the real schema loads", {

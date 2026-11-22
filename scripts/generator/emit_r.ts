@@ -97,12 +97,6 @@ const VECTOR_VALUES: Readonly<Record<ScalarName, { readonly na: string; readonly
     number: { na: "NA_real_", prototype: "double(1)" },
     string: { na: "NA_character_", prototype: "character(1)" },
 };
-const EMPTY_VECTORS: Readonly<Record<ScalarName, string>> = {
-    boolean: "logical(0)",
-    integer: "integer(0)",
-    number: "numeric(0)",
-    string: "character(0)",
-};
 
 // An R expression: either its text, or a call of a function (or `list`, `c`, ...) on arguments, which may be the value
 // of a named argument. A call is laid out on one line if it fits, and otherwise with an argument per line.
@@ -348,10 +342,18 @@ function is_vector_element(type: FieldType): boolean {
         case "struct":
         case "union":
         case "array":
+        case "matrix":
             return false;
         default:
             return unreachable(type);
     }
+}
+
+// Whether the elements of an array of this type are scalars, or indices, or nullable scalars. Such an array is never
+// empty.
+function is_scalar_element(type: FieldType): boolean {
+    const element = type.kind === "nullable" ? type.inner : type;
+    return element.kind === "scalar" || element.kind === "index";
 }
 
 // The check of a field type, which converts its shorthands.
@@ -392,6 +394,8 @@ function check_expression(type: FieldType, model: Model): RExpression {
                     throw new Error(`internal error: a ${element.kind} isn't a vector element`); // ONLY SEEMS TESTED
             }
         }
+        case "matrix":
+            return `.check_${type.buffer === null ? "" : "typed_"}matrix_${vector_name(type.element)}`;
         case "nullable":
             return {
                 call: ".check_maybe",
@@ -436,11 +440,17 @@ function write_expression(type: FieldType): string {
             if (!is_vector_element(element)) {
                 return `.write_list(${write_expression(type.element)})`;
             }
-            if (element.kind === "index") {
-                return ".write_indices";
+            if (element.kind === "enum") {
+                return ".write_values";
             }
-            return element.kind === "scalar" && element.scalar === "number" ? ".write_numbers" : ".write_values";
+            if (element.kind === "index") {
+                return ".write_nonempty(.write_indices)";
+            }
+            const is_number = element.kind === "scalar" && element.scalar === "number";
+            return `.write_nonempty(${is_number ? ".write_numbers" : ".write_values"})`;
         }
+        case "matrix":
+            return type.buffer === null ? ".write_rows" : ".write_buffer";
         case "nullable":
             return `.write_maybe(${write_expression(type.inner)})`;
         default:
@@ -485,11 +495,20 @@ function read_expression(type: FieldType, model: Model): RExpression {
                           arguments: [read_element, vector_value(element, "na")],
                       }
                     : read_element;
+            const prototype = vector_value(element, "prototype");
             return {
                 call: ".read_vector",
-                arguments: [read_nullable_element, vector_value(element, "prototype")],
+                arguments: [read_nullable_element, prototype, ...(is_scalar_element(element) ? ["FALSE"] : [])],
             };
         }
+        case "matrix":
+            if (type.buffer !== null) {
+                return `.read_typed_matrix_${vector_name(type.element)}`;
+            }
+            if (type.element.kind !== "scalar") {
+                throw new Error(`internal error: a matrix of ${type.element.kind}`); // UNTESTED
+            }
+            return `.read_rows("${type.element.scalar}")`;
         case "nullable":
             return {
                 call: ".read_maybe",
@@ -514,6 +533,7 @@ function vector_value(type: FieldType, which: "na" | "prototype"): string {
         case "struct":
         case "union":
         case "array":
+        case "matrix":
             throw new Error(`internal error: a ${type.kind} isn't a vector element`); // ONLY SEEMS TESTED
         default:
             return unreachable(type);
@@ -588,33 +608,25 @@ function r_value(type: FieldType, value: JsonValue | undefined, model: Model): s
             if (!is_vector_element(type.element)) {
                 return `list(${value.map((element) => r_value(type.element, element, model)).join(", ")})`;
             }
-            // A null element of a vector is `NA`.
+            // A null element of a vector is `NA`. A scalar array is never empty, so an empty vector holds enum values.
             const elements = value.map((element) => (element === null ? "NA" : r_value(type.element, element, model)));
-            return elements.length > 0 ? `c(${elements.join(", ")})` : empty_vector(type.element);
+            return elements.length > 0 ? `c(${elements.join(", ")})` : "character(0)";
+        }
+        case "matrix": {
+            if (!Array.isArray(value)) {
+                throw new Error(`internal error: the matrix ${JSON.stringify(value)} isn't an array`); // UNTESTED
+            }
+            const elements = value.flatMap((row) => {
+                if (!Array.isArray(row)) {
+                    throw new Error(`internal error: the row ${JSON.stringify(row)} isn't an array`); // UNTESTED
+                }
+                return row.map((element) => r_value(type.element, element, model));
+            });
+            // Qualified, since the default may be of a field named `matrix`.
+            return `base::matrix(c(${elements.join(", ")}), nrow = ${String(value.length)}, byrow = TRUE)`;
         }
         case "nullable":
             return value === null ? "NULL" : r_value(type.inner, value, model);
-        default:
-            return unreachable(type);
-    }
-}
-
-// The empty vector of elements of a type.
-function empty_vector(type: FieldType): string {
-    switch (type.kind) {
-        case "scalar":
-            return EMPTY_VECTORS[type.scalar];
-        case "index":
-            return "integer(0)";
-        case "enum":
-            return "character(0)";
-        case "nullable":
-            return empty_vector(type.inner);
-        case "tree":
-        case "struct":
-        case "union":
-        case "array":
-            throw new Error(`internal error: a ${type.kind} isn't a vector element`); // ONLY SEEMS TESTED
         default:
             return unreachable(type);
     }

@@ -28,13 +28,33 @@ export const BUFFER = {
 };
 
 /**
- * An array which may also be sent as a buffer (which needs {@link BUFFER}).
+ * A scalar array, which is never empty.
  *
  * @param items The type of the elements.
  * @returns The type of the array.
  */
+export function array_of(items: Json): Json {
+    return { type: "array", minItems: 1, items };
+}
+
+/**
+ * A vector which may also be sent as a buffer (which needs {@link BUFFER}).
+ *
+ * @param items The type of the elements.
+ * @returns The type of the vector.
+ */
 export function vector(items: Json): Json {
-    return { oneOf: [{ type: "array", items }, ref("Buffer")] };
+    return { oneOf: [array_of(items), ref("Buffer")] };
+}
+
+/**
+ * A matrix which may also be sent as a buffer (which needs {@link BUFFER}).
+ *
+ * @param items The type of the elements.
+ * @returns The type of the matrix.
+ */
+export function matrix(items: Json): Json {
+    return { oneOf: [array_of(array_of(items)), ref("Buffer")] };
 }
 
 /** The `Tree` definition (which needs {@link INDEX}). */

@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { julia_module } from "../generator/emit_julia.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
+    array_of,
     BUFFER,
     field,
     graph_kind,
@@ -11,6 +12,7 @@ import {
     inputs_file,
     INTEGER,
     type Json,
+    matrix,
     member,
     NUMBER,
     ref,
@@ -40,6 +42,12 @@ describe("julia_module emits", () => {
             modes: field({ type: "array", items: ref("Mode") }, []),
             counts: field(vector(INTEGER), [1]),
             order: field(vector(ref("Index")), [0]),
+            grid: field(matrix(NUMBER), [
+                [1, 2],
+                [3, 4],
+            ]),
+            column: field(matrix(STRING), [["a"], ["b"]]),
+            labels: field(array_of({ oneOf: [STRING, { type: "null" }] }), ["a"]),
         }),
         Data: union("PointsGraphData"),
         Configuration: union("PointsGraphConfiguration"),
@@ -65,8 +73,24 @@ describe("julia_module emits", () => {
 
     it("writes and reads buffers by the kind of their elements", () => {
         const write = 'Core.invokelatest(write_buffer, value.counts, writer, "$(path).counts", :integer)';
-        assert.ok(julia.includes(`${write}::Union{Dict{String, Any}, Vector{Any}}`));
+        assert.ok(julia.includes(`${write}::Dict{String, Any}`));
         assert.match(julia, /read_bufferable\(object\["order"\], reader, "\$\(path\)\.order", :index\)/);
+    });
+
+    it("writes literal matrices with the default dtypes, as rows or as a single column", () => {
+        assert.match(julia, /grid::AbstractMatrix\{<:Real\} = Float32\[1 2; 3 4\]/);
+        assert.match(julia, /column::AbstractMatrix\{<:AbstractString\} = String\["a"; "b";;\]/);
+    });
+
+    it("writes and reads matrices as buffers", () => {
+        const write = 'Core.invokelatest(write_buffer, value.grid, writer, "$(path).grid", :number)';
+        assert.ok(julia.includes(`${write}::Dict{String, Any}`));
+        assert.match(julia, /read_bufferable_matrix\(object\["column"\], reader, "\$\(path\)\.column", :string\)/);
+    });
+
+    it("writes and reads arrays of scalars which may not be buffers as non-empty", () => {
+        assert.match(julia, /Core\.invokelatest\(\n? *write_scalars,/);
+        assert.match(julia, /read_scalars\(\n? *Union\{Nothing, String\},/);
     });
 
     it("declares scalar fields with concrete types, and checks numbers and integers", () => {
@@ -227,12 +251,12 @@ describe("julia_module rejects", () => {
                 Buffer: BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
-                    keys: field(vector(STRING), []),
-                    colors: field(vector(STRING), []),
+                    keys: field(vector(STRING), ["a"]),
+                    colors: field(vector(STRING), ["red"]),
                 }),
                 Second: member("Second", {
-                    names: field(vector(STRING), []),
-                    colors: field(vector(STRING), []),
+                    names: field(vector(STRING), ["a"]),
+                    colors: field(vector(STRING), ["red"]),
                 }),
             },
             message: /a map shorthand of Palette matches First and Second/,
@@ -243,12 +267,12 @@ describe("julia_module rejects", () => {
                 Buffer: BUFFER,
                 Palette: union("First", "Second"),
                 First: member("First", {
-                    values: field(vector(NUMBER), []),
-                    colors: field(vector(STRING), []),
+                    values: field(vector(NUMBER), [1]),
+                    colors: field(vector(STRING), ["red"]),
                 }),
                 Second: member("Second", {
-                    values: field(vector(INTEGER), []),
-                    colors: field(vector(STRING), []),
+                    values: field(vector(INTEGER), [1]),
+                    colors: field(vector(STRING), ["red"]),
                 }),
             },
             message: /a pairs shorthand of Palette matches First and Second/,
@@ -259,6 +283,26 @@ describe("julia_module rejects", () => {
             assert.throws(() => julia_of(definitions), message);
         });
     }
+
+    it("an output matrix which can't be sent as a buffer", () => {
+        const outputs = {
+            name: "somegraphs.outputs.schema.json",
+            schema: {
+                $schema: "https://json-schema.org/draft/2020-12/schema",
+                version: "1.0",
+                $defs: {
+                    Grid: struct(
+                        { cells: { description: "The cells.", ...array_of(array_of(NUMBER)) } },
+                        { required: ["cells"] },
+                    ),
+                },
+            },
+        };
+        assert.throws(
+            () => julia_module(load_schema(inputs_file({ Buffer: BUFFER }), outputs)),
+            /a matrix which can't be sent as a buffer/,
+        );
+    });
 
     it("a tree default which isn't null", () => {
         const leaf = { lefts: [], rights: [], heights: [], sizes: [], order: [0], linkage: "ward" };

@@ -288,6 +288,37 @@
 .check_typed_strings <- .check_typed(.check_strings(FALSE), .check_strings(FALSE), "string")
 .check_typed_indices <- .check_typed(.check_indices(FALSE), .check_wide_indices(FALSE), "index")
 
+# The maker of checks of atomic matrices, whose type is `vector_type` and whose elements are each a `what`. The
+# matrix's type is `is_type`, each of its elements is `is_valid` (and not `NA`), and the matrix is held with the
+# `storage_mode`.
+.check_matrix <- function(vector_type, what, is_type, is_valid, storage_mode) {
+    function(value, path) { # ONLY SEEMS TESTED
+        if (!is.atomic(value) || !is.matrix(value) || !is_type(value)) { # ONLY SEEMS TESTED
+            .type_fail(path, paste0("a ", vector_type, " matrix"), value) # ONLY SEEMS TESTED
+        }
+        invalid <- which(!is_valid(value) | is.na(value), arr.ind = TRUE) # ONLY SEEMS TESTED
+        if (nrow(invalid) > 0) { # ONLY SEEMS TESTED
+            element_path <- .element_path(.element_path(path, invalid[1, 1]), invalid[1, 2]) # ONLY SEEMS TESTED
+            .type_fail(element_path, what, value[[invalid[1, 1], invalid[1, 2]]]) # ONLY SEEMS TESTED
+        }
+        value <- unname(value) # ONLY SEEMS TESTED
+        storage.mode(value) <- storage_mode # ONLY SEEMS TESTED
+        value # ONLY SEEMS TESTED
+    }
+}
+
+.check_matrix_logicals <- .check_matrix("logical", "a logical", is.logical, .is_any, "logical")
+.check_matrix_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole, "integer")
+.check_matrix_doubles <- .check_matrix("numeric", "a number", is.numeric, .is_any, "double")
+.check_matrix_strings <- .check_matrix("character", "a string", is.character, .is_any, "character")
+# Integers held as doubles, as R holds those of the 64-bit and `uint32` dtypes.
+.check_matrix_wide_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole_number, "double")
+
+.check_typed_matrix_logicals <- .check_typed(.check_matrix_logicals, .check_matrix_logicals, "boolean")
+.check_typed_matrix_integers <- .check_typed(.check_matrix_integers, .check_matrix_wide_integers, "integer")
+.check_typed_matrix_doubles <- .check_typed(.check_matrix_doubles, .check_matrix_doubles, "number")
+.check_typed_matrix_strings <- .check_typed(.check_matrix_strings, .check_matrix_strings, "string")
+
 # The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
 .check_enums <- function(values) {
     what <- paste0("one of ", paste0("\"", values, "\"", collapse = ", "))
@@ -375,14 +406,17 @@
 #'
 #' The wire form is JSON text, and the binary buffers it refers to. The JSON is an envelope,
 #' \code{{"version": ..., "buffers": ..., "value": ...}}, whose \code{version} is \code{schema_version}, and whose
-#' \code{buffers} describe each buffer: \code{{"dtype": ..., "length": ...}}. Indices become 0-based, except those
-#' written as a buffer. These stay 1-based, and their reference says \code{"base": 1}, unless their dtype can't hold
-#' the largest of them. Trees become the SciPy linkage layout. This fails, naming the path (starting with \code{name}),
-#' for a value which can't be on the wire, such as a non-finite number, an invalid tree, or a field of the wrong type.
+#' \code{buffers} describe each buffer: \code{{"dtype": ..., "length": ...}} for a vector, and
+#' \code{{"dtype": ..., "rows": ..., "columns": ..., "layout": "column_major"}} for a matrix. Indices become 0-based,
+#' except those written as a buffer. These stay 1-based, and their reference says \code{"base": 1}, unless their dtype
+#' can't hold the largest of them. Trees become the SciPy linkage layout. This fails, naming the path (starting with
+#' \code{name}), for a value which can't be on the wire, such as a non-finite number, an invalid tree, an empty vector
+#' or matrix of scalars, or a field of the wrong type.
 #'
-#' Each non-empty vector which may be a buffer is written as one: a raw vector of its little-endian values. Vectors of
-#' the same dtype and the same bytes share one buffer. R has fewer types than the wire, so the dtype comes from the
-#' vector's type: a \code{double} is written as \code{"float32"}, an \code{integer} as \code{"int32"}, a
+#' Each vector or matrix which may be a buffer is written as one: a raw vector of its little-endian values. A matrix is
+#' written in R's column-major order, as is. Values of the same description and the same bytes share one buffer. R has
+#' fewer types than the wire, so the dtype comes from the value's type: a \code{double} is written as
+#' \code{"float32"}, an \code{integer} as \code{"int32"}, a
 #' \code{logical} as \code{"bool"} (a byte of 0 or 1), and a \code{character} as \code{"string"} (UTF-8, with a NUL
 #' after each string). A \code{"somegraphs_dtype"} attribute of the vector overrides this, e.g.
 #' \code{attr(values, "somegraphs_dtype") <- "float64"}. It must be a dtype of the field's elements: \code{"float32"},
@@ -410,14 +444,17 @@ to_wire <- function(value, name = "value") {
 #' Build a value of a type of the schema from its wire form.
 #'
 #' The JSON is an envelope, \code{{"version": ..., "buffers": ..., "value": ...}}, whose \code{version} must be
-#' \code{schema_version}, and whose \code{buffers} describe each buffer: \code{{"dtype": ..., "length": ...}}. Indices
-#' become 1-based, and trees become \code{hclust}. A vector sent as a buffer has a \code{"somegraphs_dtype"}
-#' attribute, which \code{to_wire} uses to write it back (see \code{to_wire}). R holds the elements of a
-#' \code{"float32"}, \code{"float64"}, \code{"int64"}, \code{"uint32"} or \code{"uint64"} buffer as doubles (which are
-#' exact up to \eqn{2^{53}}), those of the other integer dtypes as integers, those of a \code{"bool"} buffer as
-#' logicals, and those of a \code{"string"} buffer as characters. Each buffer is decoded once, however many references
-#' share it. A vector sent inline (as a JSON array) has no \code{"somegraphs_dtype"} attribute. This fails, naming the
-#' path (starting with \code{name}), for anything which doesn't fit the type, and if a buffer isn't referenced.
+#' \code{schema_version}, and whose \code{buffers} describe each buffer: \code{{"dtype": ..., "length": ...}} for a
+#' vector, and \code{{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}} for a matrix, whose layout is
+#' \code{"row_major"} or \code{"column_major"}. Indices become 1-based, and trees become \code{hclust}. A matrix becomes
+#' an R \code{matrix}, so a \code{"row_major"} buffer is transposed (a copy). A vector or matrix sent as a buffer has a
+#' \code{"somegraphs_dtype"} attribute, which \code{to_wire} uses to write it back (see \code{to_wire}). R holds the
+#' elements of a \code{"float32"}, \code{"float64"}, \code{"int64"}, \code{"uint32"} or \code{"uint64"} buffer as
+#' doubles (which are exact up to \eqn{2^{53}}), those of the other integer dtypes as integers, those of a
+#' \code{"bool"} buffer as logicals, and those of a \code{"string"} buffer as characters. Each buffer is decoded once,
+#' however many references share it. A vector or matrix sent inline (as a JSON array, of rows for a matrix) has no
+#' \code{"somegraphs_dtype"} attribute. This fails, naming the path (starting with \code{name}), for anything which
+#' doesn't fit the type, such as an empty vector or matrix of scalars, and if a buffer isn't referenced.
 #'
 #' @param type_name The name of a struct or of a union of the schema.
 #' @param json The JSON text.
@@ -462,31 +499,52 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     value
 }
 
-# The descriptions of the buffers of a message, one `{dtype, length}` for each of the `n_buffers` buffers.
+# The descriptions of the buffers of a message, one for each of the `n_buffers` buffers: `{dtype, length}` for a
+# vector, and `{dtype, rows, columns, layout}` for a matrix. A matrix's `length` is its number of elements.
 .read_descriptions <- function(json, n_buffers, name) {
     if (length(json) != n_buffers) {
         .fail(name, paste0("there are ", length(json), " buffer descriptions, but ", n_buffers, " buffers"))
     }
     lapply(seq_along(json), function(index) {
-        description <- json[[index]]
-        n_values <- description[["length"]]
-        if (
-            !.is_json_object(description) ||
-                !setequal(names(description), c("dtype", "length")) ||
-                length(description) != 2 ||
-                !.is_string_scalar(description[["dtype"]]) ||
-                !is.numeric(n_values) ||
-                length(n_values) != 1 ||
-                !.is_whole_number(n_values) ||
-                n_values < 0
-        ) {
-            .fail(name, paste0("the buffer ", index - 1, " isn't described as {dtype, length}"))
+        description <- .description(json[[index]])
+        if (is.null(description)) {
+            .fail(name, paste0(
+                "the buffer ", index - 1, " isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+            ))
         }
-        if (!(description[["dtype"]] %in% c(names(.dtype_sizes), "string"))) {
-            .fail(name, paste0("the buffer ", index - 1, " has an unknown dtype: \"", description[["dtype"]], "\""))
+        if (!(description$dtype %in% c(names(.dtype_sizes), "string"))) {
+            .fail(name, paste0("the buffer ", index - 1, " has an unknown dtype: \"", description$dtype, "\""))
         }
-        list(dtype = description[["dtype"]], length = as.double(n_values))
+        description
     })
+}
+
+# The description of a buffer, from its parsed JSON, or `NULL` if the JSON isn't one.
+.description <- function(json) {
+    if (!.is_json_object(json) || !.is_string_scalar(json[["dtype"]])) {
+        return(NULL)
+    }
+    keys <- names(json)
+    if (length(keys) == 2 && setequal(keys, c("dtype", "length")) && .is_size(json[["length"]])) {
+        return(list(dtype = json[["dtype"]], length = as.double(json[["length"]])))
+    }
+    is_matrix <- length(keys) == 4 && setequal(keys, c("dtype", "rows", "columns", "layout"))
+    if (
+        is_matrix && .is_size(json[["rows"]]) && .is_size(json[["columns"]]) &&
+            .is_string_scalar(json[["layout"]]) && json[["layout"]] %in% c("row_major", "column_major")
+    ) {
+        rows <- as.double(json[["rows"]])
+        columns <- as.double(json[["columns"]])
+        return(list(
+            dtype = json[["dtype"]], length = rows * columns, rows = rows, columns = columns, layout = json[["layout"]]
+        ))
+    }
+    NULL
+}
+
+# Whether parsed JSON is the size of a buffer: a whole number, at least 1.
+.is_size <- function(json) {
+    is.numeric(json) && length(json) == 1 && .is_whole_number(json) && json >= 1
 }
 
 # The path of a field of a value.
@@ -557,6 +615,28 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     }
 }
 
+# The writer of a vector of scalars, which must not be empty.
+.write_nonempty <- function(write_value) {
+    function(value, writer, path) { # ONLY SEEMS TESTED
+        if (length(value) == 0) { # ONLY SEEMS TESTED
+            .fail(path, "is empty") # ONLY SEEMS TESTED
+        }
+        write_value(value, writer, path) # ONLY SEEMS TESTED
+    }
+}
+
+# A matrix written inline, as a list of its rows, which must not be empty. Its numbers must be finite.
+.write_rows <- function(value, writer, path) {
+    if (length(value) == 0) {
+        .fail(path, "is empty")
+    }
+    invalid <- which(is.numeric(value) & !is.finite(value))
+    if (length(invalid) > 0) {
+        .fail(.value_path(path, value, invalid[1]), paste0("is not finite: ", format(value[[invalid[1]]])))
+    }
+    lapply(seq_len(nrow(value)), function(row) I(value[row, ]))
+}
+
 # The dtype a vector is written as, by its type, unless its "somegraphs_dtype" attribute says otherwise.
 .default_dtypes <- list(double = "float32", integer = "int32", logical = "bool", character = "string")
 
@@ -578,21 +658,26 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     if (is.null(dtype)) .default_dtypes[[typeof(value)]] else dtype
 }
 
-# A vector which may be a buffer, which is written as one unless it is empty. It shares the buffer of an earlier vector
-# of the same dtype and the same bytes.
+# A vector or a matrix which may be a buffer, which is written as one. A matrix is written `column_major`, as R holds
+# it. It shares the buffer of an earlier value of the same description and the same bytes. It must not be empty.
 .write_buffer <- function(value, writer, path) {
     if (length(value) == 0) {
-        return(I(as.vector(value)))
+        .fail(path, "is empty")
     }
     dtype <- .vector_dtype(value)
-    bytes <- .buffer_bytes(as.vector(value), dtype, path)
+    bytes <- .buffer_bytes(value, dtype, path)
+    description <- if (is.matrix(value)) {
+        list(dtype = dtype, rows = nrow(value), columns = ncol(value), layout = "column_major")
+    } else {
+        list(dtype = dtype, length = length(value))
+    }
     for (index in seq_along(writer$buffers)) {
-        if (writer$descriptions[[index]]$dtype == dtype && identical(writer$buffers[[index]], bytes)) {
+        if (identical(writer$descriptions[[index]], description) && identical(writer$buffers[[index]], bytes)) {
             return(list(`$buffer` = index - 1))
         }
     }
     writer$buffers[[length(writer$buffers) + 1]] <- bytes
-    writer$descriptions[[length(writer$descriptions) + 1]] <- list(dtype = dtype, length = length(value))
+    writer$descriptions[[length(writer$descriptions) + 1]] <- description
     list(`$buffer` = length(writer$buffers) - 1)
 }
 
@@ -600,7 +685,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 # hold its largest index. Then it is written 0-based.
 .write_index_buffer <- function(value, writer, path) {
     range <- .integer_ranges[[.vector_dtype(value)]]
-    if (length(value) == 0 || (!is.null(range) && max(value) >= range[2])) {
+    if (length(value) > 0 && !is.null(range) && max(value) >= range[2]) {
         return(.write_buffer(value - 1L, writer, path))
     }
     reference <- .write_buffer(value, writer, path)
@@ -608,8 +693,19 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     reference
 }
 
-# The bytes of the buffer of the values of a vector, as elements of a dtype.
-.buffer_bytes <- function(values, dtype, path) {
+# The path of an element of a vector or a matrix, by its index in the value (in column-major order for a matrix).
+.value_path <- function(path, value, index) {
+    if (is.matrix(value)) {
+        n_rows <- nrow(value)
+        .element_path(.element_path(path, (index - 1) %% n_rows + 1), (index - 1) %/% n_rows + 1)
+    } else {
+        .element_path(path, index)
+    }
+}
+
+# The bytes of the buffer of the values of a vector or a matrix (in column-major order), as elements of a dtype.
+.buffer_bytes <- function(value, dtype, path) {
+    values <- as.vector(value)
     if (dtype == "string") {
         return(writeBin(enc2utf8(values), raw()))
     }
@@ -622,7 +718,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         written <- readBin(bytes, "double", length(values), size, endian = "little")
         overflows <- which(is.finite(values) & !is.finite(written))
         if (length(overflows) > 0) {
-            .fail(.element_path(path, overflows[1]), paste0("does not fit in a ", dtype))
+            .fail(.value_path(path, value, overflows[1]), paste0("does not fit in a ", dtype))
         }
         return(bytes)
     }
@@ -630,7 +726,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     misfits <- which(!(.is_whole_number(values) & values >= range[1] & values < range[2]))
     if (length(misfits) > 0) {
         article <- if (startsWith(dtype, "u")) "a" else "an"
-        .fail(.element_path(path, misfits[1]), paste0("does not fit in ", article, " ", dtype))
+        .fail(.value_path(path, value, misfits[1]), paste0("does not fit in ", article, " ", dtype))
     }
     size <- .dtype_sizes[[dtype]]
     if (size < 8) {
@@ -873,11 +969,14 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 # A JSON array, read as an atomic vector like the `prototype` (e.g. `character(1)`), each of whose elements is read by
-# `read_element`.
-.read_vector <- function(read_element, prototype) {
+# `read_element`. It may be empty only if `can_be_empty`.
+.read_vector <- function(read_element, prototype, can_be_empty = TRUE) {
     function(json, reader, path) {
         if (!is.list(json) || !is.null(names(json))) {
             .fail(path, "expected an array")
+        }
+        if (!can_be_empty && length(json) == 0) {
+            .fail(path, "is empty")
         }
         vapply(
             seq_along(json),
@@ -929,17 +1028,65 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 .read_typed_strings <- .read_bufferable("string")
 .read_typed_indices <- .read_bufferable("index")
 
-# An inline vector of the elements of a `kind`, which has no dtype. Its integers (and indices) must fit in an `int32`,
-# and its numbers in a `float32`, as they are written by default. An `int32` R can't hold (-2^31) makes the vector a
-# vector of doubles, with the dtype `int32`.
+# The maker of readers of matrices of the elements of a `kind` (a name of `.element_dtypes`), given either inline or as
+# a reference to a binary buffer.
+.read_bufferable_matrix <- function(kind) {
+    function(json, reader, path) { # ONLY SEEMS TESTED
+        if (.is_json_object(json)) { # ONLY SEEMS TESTED
+            .read_matrix_buffer(json, reader, path, kind) # ONLY SEEMS TESTED
+        } else { # ONLY SEEMS TESTED
+            .read_inline_matrix(json, path, kind) # ONLY SEEMS TESTED
+        }
+    }
+}
+
+.read_typed_matrix_logicals <- .read_bufferable_matrix("boolean")
+.read_typed_matrix_integers <- .read_bufferable_matrix("integer")
+.read_typed_matrix_doubles <- .read_bufferable_matrix("number")
+.read_typed_matrix_strings <- .read_bufferable_matrix("string")
+
+# The maker of readers of matrices of the elements of a `kind`, which are only given inline.
+.read_rows <- function(kind) {
+    function(json, reader, path) { # ONLY SEEMS TESTED
+        .read_inline_matrix(json, path, kind) # ONLY SEEMS TESTED
+    }
+}
+
+# An inline matrix of the elements of a `kind`: a non-empty list of rows of the same length, each read as an inline
+# vector (see `.read_inline`).
+.read_inline_matrix <- function(json, path, kind) {
+    if (!.is_json_array(json)) {
+        .fail(path, "expected an array")
+    }
+    if (length(json) == 0) {
+        .fail(path, "is empty")
+    }
+    rows <- lapply(seq_along(json), function(index) {
+        row_path <- .element_path(path, index)
+        row <- .read_inline(json[[index]], row_path, kind)
+        if (length(row) != length(json[[1]])) {
+            .fail(row_path, paste0("has ", length(row), " elements, but the first row has ", length(json[[1]])))
+        }
+        row
+    })
+    elements <- matrix(unlist(rows), nrow = length(rows), byrow = TRUE)
+    # An `int32` R can't hold makes its row a vector of doubles, with the dtype `int32`, and so the whole matrix.
+    attr(elements, "somegraphs_dtype") <- unique(unlist(lapply(rows, attr, which = "somegraphs_dtype")))
+    elements
+}
+
+# An inline vector of the elements of a `kind`, which has no dtype, and isn't empty. Its integers (and indices) must
+# fit in an `int32`, and its numbers in a `float32`, as they are written by default. An `int32` R can't hold (-2^31)
+# makes the vector a vector of doubles, with the dtype `int32`.
 .read_inline <- function(json, path, kind) {
     if (kind == "boolean") {
-        return(.read_vector(.read_bool, logical(1))(json, NULL, path))
+        return(.read_vector(.read_bool, logical(1), FALSE)(json, NULL, path))
     }
     if (kind == "string") {
-        return(.read_vector(.read_str, character(1))(json, NULL, path))
+        return(.read_vector(.read_str, character(1), FALSE)(json, NULL, path))
     }
-    values <- .read_vector(if (kind == "number") .read_number else .read_whole, double(1))(json, NULL, path)
+    read_element <- if (kind == "number") .read_number else .read_whole
+    values <- .read_vector(read_element, double(1), FALSE)(json, NULL, path)
     # Fails unless the values fit the default dtype.
     .buffer_bytes(values, if (kind == "number") "float32" else "int32", path)
     if (kind == "number") {
@@ -975,10 +1122,9 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     values
 }
 
-# The values of a buffer reference, of the elements of a `kind`, with their dtype as an attribute. Indices are 1-based.
-# References which read a buffer the same way share its values.
-.read_buffer <- function(json, reader, path, kind) {
-    keys <- if (kind == "index") c("$buffer", "base") else "$buffer"
+# The index and the base of a buffer reference, which has only the `keys` (`$buffer`, and maybe `base`), and refers to
+# a buffer of the elements of a `kind`, of a matrix if `is_matrix` and of a vector otherwise.
+.read_reference <- function(json, reader, path, keys, kind, is_matrix) {
     for (key in names(json)) {
         if (!(key %in% keys)) {
             .fail(.field_path(path, key), "is not a field")
@@ -996,10 +1142,38 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     if (index < 0 || index >= length(reader$buffers)) {
         .fail(path, paste0("refers to the buffer ", index, ", but there are only ", length(reader$buffers)))
     }
-    dtype <- reader$descriptions[[index + 1]]$dtype
-    if (!(dtype %in% .element_dtypes[[kind]])) {
-        .fail(path, paste0("is not a dtype of ", .element_names[[kind]], ": \"", dtype, "\""))
+    description <- reader$descriptions[[index + 1]]
+    if (is.null(description$layout) == is_matrix) {
+        rank <- if (is_matrix) "vector" else "matrix"
+        .fail(path, paste0("refers to the buffer ", index, ", which is a ", rank))
     }
+    if (!(description$dtype %in% .element_dtypes[[kind]])) {
+        .fail(path, paste0("is not a dtype of ", .element_names[[kind]], ": \"", description$dtype, "\""))
+    }
+    list(index = index, base = base)
+}
+
+# The matrix of a buffer reference, of the elements of a `kind`, with its dtype as an attribute.
+.read_matrix_buffer <- function(json, reader, path, kind) {
+    index <- .read_reference(json, reader, path, "$buffer", kind, TRUE)$index
+    description <- reader$descriptions[[index + 1]]
+    values <- .decoded_buffer(reader, index, path)
+    elements <- if (description$layout == "column_major") {
+        matrix(values, description$rows, description$columns)
+    } else {
+        t(matrix(values, description$columns, description$rows))
+    }
+    attr(elements, "somegraphs_dtype") <- description$dtype
+    elements
+}
+
+# The values of a buffer reference, of the elements of a `kind`, with their dtype as an attribute. Indices are 1-based.
+# References which read a buffer the same way share its values.
+.read_buffer <- function(json, reader, path, kind) {
+    keys <- if (kind == "index") c("$buffer", "base") else "$buffer"
+    reference <- .read_reference(json, reader, path, keys, kind, FALSE)
+    index <- reference$index
+    base <- reference$base
     values <- .decoded_buffer(reader, index, path)
     if (kind != "index") {
         return(values)
@@ -1238,7 +1412,7 @@ NamedPalette <- function(name) {
 #' @param colors The color of each value.
 #' @return A new \code{ContinuousPalette}.
 #' @export
-ContinuousPalette <- function(values = numeric(0), colors = character(0)) {
+ContinuousPalette <- function(values = c(0, 1), colors = c("white", "red")) {
     .new_struct(c("ContinuousPalette", "Palette", "SchemaStruct"), list(values = values, colors = colors))
 }
 
@@ -1258,7 +1432,7 @@ ContinuousPalette <- function(values = numeric(0), colors = character(0)) {
 #' @param colors The color of each category.
 #' @return A new \code{CategoricalPalette}.
 #' @export
-CategoricalPalette <- function(keys = character(0), colors = character(0)) {
+CategoricalPalette <- function(keys = c("a"), colors = c("red")) {
     .new_struct(c("CategoricalPalette", "Palette", "SchemaStruct"), list(keys = keys, colors = colors))
 }
 
@@ -1351,24 +1525,26 @@ NULL
 #' @param counts The count of each point.
 #' @param mask Whether to show each point, if not all.
 #' @param names The name of each point, or \code{NULL} for none.
-#' @param labels The label of each point (or null for none).
+#' @param labels The label of each point (or null for none), if any.
 #' @param order The order of the points.
 #' @param highlighted The index of the highlighted point, if any.
 #' @param matrix Some matrix.
+#' @param marks Some marks, if any.
 #' @param selection The selected \link{Box}, if any.
 #' @param tree The \code{hclust} of the points, if any.
 #' @return A new \code{PointsGraphData}.
 #' @export
 PointsGraphData <- function(
-    xs = numeric(0),
+    xs = c(0, 1),
     sizes = NULL,
-    counts = integer(0),
+    counts = c(1L, 1L),
     mask = NULL,
     names = NULL,
-    labels = character(0),
+    labels = NULL,
     order = c(1L, 2L),
     highlighted = NULL,
-    matrix = list(c(1, 2.5)),
+    matrix = base::matrix(c(1, 2.5), nrow = 1, byrow = TRUE),
+    marks = NULL,
     selection = NULL,
     tree = NULL
 ) {
@@ -1384,6 +1560,7 @@ PointsGraphData <- function(
             order = order,
             highlighted = highlighted,
             matrix = matrix,
+            marks = marks,
             selection = selection,
             tree = tree
         )
@@ -1396,10 +1573,11 @@ PointsGraphData <- function(
     counts = .check_typed_integers,
     mask = .check_maybe(.check_typed_logicals),
     names = .check_maybe(.check_typed_strings),
-    labels = .check_strings(TRUE),
+    labels = .check_maybe(.check_strings(TRUE)),
     order = .check_typed_indices,
     highlighted = .check_maybe(.check_index),
-    matrix = .check_list(.check_doubles(FALSE)),
+    matrix = .check_typed_matrix_doubles,
+    marks = .check_maybe(.check_typed_matrix_strings),
     selection = .check_maybe(.to_struct("Box")),
     tree = .check_maybe(.check_instance("hclust"))
 )
@@ -1412,10 +1590,14 @@ PointsGraphData <- function(
         counts = list(write = .write_buffer, read = .read_typed_integers),
         mask = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_logicals)),
         names = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_strings)),
-        labels = list(write = .write_values, read = .read_vector(.read_or_na(.read_str, NA_character_), character(1))),
+        labels = list(
+            write = .write_maybe(.write_nonempty(.write_values)),
+            read = .read_maybe(.read_vector(.read_or_na(.read_str, NA_character_), character(1), FALSE))
+        ),
         order = list(write = .write_index_buffer, read = .read_typed_indices),
         highlighted = list(write = .write_maybe(.write_index), read = .read_maybe(.read_index)),
-        matrix = list(write = .write_list(.write_numbers), read = .read_list(.read_vector(.read_number, double(1)))),
+        matrix = list(write = .write_buffer, read = .read_typed_matrix_doubles),
+        marks = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_matrix_strings)),
         selection = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_struct("Box"))),
         tree = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree))
     )
@@ -1555,7 +1737,7 @@ Placement <- function(order, tree, bounds, mode, scales, status) {
 .struct_wire$Placement <- list(
     kind = NULL,
     fields = list(
-        order = list(write = .write_indices, read = .read_vector(.read_index, integer(1))),
+        order = list(write = .write_nonempty(.write_indices), read = .read_vector(.read_index, integer(1), FALSE)),
         tree = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree)),
         bounds = list(write = .write_struct, read = .read_struct("Box")),
         mode = list(write = .write_value, read = .read_enum("Mode", c("fast", "slow"))),

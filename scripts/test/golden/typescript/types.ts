@@ -155,14 +155,16 @@ export interface PointsGraphData {
     readonly mask: readonly boolean[] | Buffer | null;
     /** The name of each point, or `null` for none. */
     readonly names: readonly string[] | Buffer | null;
-    /** The label of each point (or null for none). */
-    readonly labels: readonly (string | null)[];
+    /** The label of each point (or null for none), if any. */
+    readonly labels: readonly (string | null)[] | null;
     /** The order of the points. */
     readonly order: readonly Index[] | Buffer;
     /** The index of the highlighted point, if any. */
     readonly highlighted: Index | null;
     /** Some matrix. */
-    readonly matrix: readonly (readonly number[])[];
+    readonly matrix: readonly (readonly number[])[] | Buffer;
+    /** Some marks, if any. */
+    readonly marks: readonly (readonly string[])[] | Buffer | null;
     /** The selected {@link Box}, if any. */
     readonly selection: Box | null;
     /** The {@link Tree} of the points, if any. */

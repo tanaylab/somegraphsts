@@ -7,10 +7,14 @@ import { type Buffers, type SchemaCheck, validate_message } from "../src/validat
 
 type Json = Record<string, unknown>;
 
-// A binary buffer sent with a message, and its description in the message.
+// A binary buffer sent with a message, and its description in the message: a vector's length, or a matrix's rows,
+// columns and layout.
 interface DescribedBuffer {
     readonly dtype: string;
-    readonly length: number;
+    readonly length?: number;
+    readonly rows?: number;
+    readonly columns?: number;
+    readonly layout?: string;
     readonly bytes: ArrayBufferView;
 }
 
@@ -28,6 +32,7 @@ const DATA: Json = {
         [1, 2],
         [3, 4],
     ],
+    marks: null,
     selection: null,
     tree: null,
 };
@@ -67,7 +72,9 @@ function message_problems(message: unknown, buffers: Buffers = [], index_base: 0
 
 // The problems of a graph of the fixture schema, in a message with its described buffers, as `path: message` lines.
 function problems_of(value: unknown, buffers: readonly DescribedBuffer[] = BUFFERS, index_base: 0 | 1 = 0): string[] {
-    const descriptions = buffers.map(({ dtype, length }) => ({ dtype, length }));
+    const descriptions = buffers.map(({ dtype, length, rows, columns, layout }) =>
+        layout === undefined ? { dtype, length } : { dtype, rows, columns, layout },
+    );
     const message = { version: SCHEMA_VERSION, buffers: descriptions, value };
     return message_problems(
         message,
@@ -79,6 +86,17 @@ function problems_of(value: unknown, buffers: readonly DescribedBuffer[] = BUFFE
 // A buffer of bytes, and its description.
 function bytes_buffer(dtype: string, length: number, bytes: readonly number[]): DescribedBuffer {
     return { dtype, length, bytes: new Uint8Array(bytes) };
+}
+
+// A matrix buffer, and its description.
+function matrix_buffer(
+    dtype: string,
+    rows: number,
+    columns: number,
+    layout: string,
+    bytes: ArrayBufferView,
+): DescribedBuffer {
+    return { dtype, rows, columns, layout, bytes };
 }
 
 describe("validate_message", () => {
@@ -105,17 +123,23 @@ describe("validate_message", () => {
         ]);
     });
 
-    it("rejects a buffer description which isn't {dtype, length}", () => {
+    it("rejects a buffer description which isn't {dtype, length} or {dtype, rows, columns, layout}", () => {
         for (const description of [
             5,
             [],
             { dtype: "float32" },
             { dtype: 5, length: 2 },
             { dtype: "int8", length: 1.5 },
+            { dtype: "int8", length: 0 },
+            { dtype: "float32", rows: 1, columns: 2 },
+            { dtype: 5, rows: 1, columns: 2, layout: "row_major" },
+            { dtype: "float32", rows: 0, columns: 2, layout: "row_major" },
+            { dtype: "float32", rows: 1, columns: 0, layout: "column_major" },
+            { dtype: "float32", rows: 1, columns: 2, layout: "diagonal" },
         ]) {
             const message = { version: SCHEMA_VERSION, buffers: [description], value: graph_with() };
             assert.deepEqual(message_problems(message, [new Float32Array(2)]), [
-                "graph: the buffer 0 isn't described as {dtype, length}",
+                "graph: the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}",
             ]);
         }
     });
@@ -270,6 +294,98 @@ describe("validate_message", () => {
         assert.deepEqual(problems_of(graph_with({ matrix }), BUFFERS, 1), ["graph.data.matrix[2, 2]: must be number"]);
     });
 
+    it("rejects empty arrays and rows", () => {
+        assert.deepEqual(problems_of(graph_with({ xs: [] }), []), ["graph.data.xs: is empty"]);
+        assert.deepEqual(problems_of(graph_with({ labels: [] })), ["graph.data.labels: is empty"]);
+        assert.deepEqual(problems_of(graph_with({ matrix: [] })), ["graph.data.matrix: is empty"]);
+        assert.deepEqual(problems_of(graph_with({ matrix: [[1], []] })), ["graph.data.matrix[1]: is empty"]);
+    });
+
+    it("rejects the rows of an inline matrix whose length differs from the first row's", () => {
+        assert.deepEqual(problems_of(graph_with({ matrix: [[1, 2], [3], [4, 5, 6]] })), [
+            "graph.data.matrix[1]: has 1 elements, but the first row has 2",
+            "graph.data.matrix[2]: has 3 elements, but the first row has 2",
+        ]);
+    });
+
+    it("rejects an inline matrix element which doesn't fit in a float32", () => {
+        assert.deepEqual(problems_of(graph_with({ matrix: [[1, 1e39]] })), [
+            "graph.data.matrix[0, 1]: does not fit in a float32",
+        ]);
+    });
+
+    it("accepts matrix buffers of either layout", () => {
+        const matrix = { $buffer: 1 };
+        const marks = { $buffer: 2 };
+        const strings = new TextEncoder().encode("a\0b\0c\0d\0e\0f\0");
+        for (const layout of ["row_major", "column_major"]) {
+            const numbers = matrix_buffer("float64", 2, 3, layout, new Float64Array(6));
+            const texts = matrix_buffer("string", 3, 2, layout, strings);
+            assert.deepEqual(problems_of(graph_with({ matrix, marks }), [...BUFFERS, numbers, texts]), []);
+        }
+    });
+
+    it("rejects a reference whose rank isn't its field's, with a single error", () => {
+        const numbers = matrix_buffer("float32", 1, 2, "row_major", new Float32Array(2));
+        assert.deepEqual(problems_of(graph_with({ xs: { $buffer: 0 } }), [numbers]), [
+            "graph.data.xs: refers to the buffer 0, which is a matrix",
+        ]);
+        assert.deepEqual(problems_of(graph_with({ matrix: { $buffer: 0 } })), [
+            "graph.data.matrix: refers to the buffer 0, which is a vector",
+        ]);
+    });
+
+    it("rejects a base or a description field of a matrix reference", () => {
+        const numbers = matrix_buffer("float32", 1, 2, "row_major", new Float32Array(2));
+        assert.deepEqual(problems_of(graph_with({ matrix: { $buffer: 1, base: 1 } }), [...BUFFERS, numbers]), [
+            "graph.data.matrix.base: is not a field",
+        ]);
+        assert.deepEqual(problems_of(graph_with({ matrix: { $buffer: 1, rows: 1 } }), [...BUFFERS, numbers]), [
+            "graph.data.matrix.rows: is not a field",
+        ]);
+    });
+
+    it("rejects a matrix buffer of a dtype which doesn't fit the field", () => {
+        const strings = matrix_buffer("string", 1, 2, "row_major", new TextEncoder().encode("a\0b\0"));
+        assert.deepEqual(problems_of(graph_with({ matrix: { $buffer: 1 } }), [...BUFFERS, strings]), [
+            'graph.data.matrix: is not a dtype of numbers: "string"',
+        ]);
+    });
+
+    it("rejects a matrix buffer of the wrong size", () => {
+        const numbers = matrix_buffer("float32", 2, 2, "row_major", new Float32Array(1));
+        assert.deepEqual(problems_of(graph_with({ matrix: { $buffer: 1 } }), [...BUFFERS, numbers]), [
+            "graph.data.matrix: the buffer 1 has 4 bytes, but 4 float32 elements need 16",
+        ]);
+    });
+
+    it("rejects a string matrix buffer with another number of strings than its size", () => {
+        const strings = matrix_buffer("string", 1, 2, "column_major", new TextEncoder().encode("a\0"));
+        assert.deepEqual(problems_of(graph_with({ marks: { $buffer: 1 } }), [...BUFFERS, strings]), [
+            "graph.data.marks: the buffer 1 has 1 strings, but the length is 2",
+        ]);
+    });
+
+    it("gives the row and column of a bad bool byte in a matrix buffer, by its layout", () => {
+        // The fixture has no matrix of booleans, so the schema check passes everything.
+        const check: SchemaCheck = () => true;
+        const bytes = new Uint8Array([0, 1, 0, 1, 2, 0]);
+        const cases: [string, string][] = [
+            ["row_major", "graph.mask[1, 1]"],
+            ["column_major", "graph.mask[0, 2]"],
+        ];
+        for (const [layout, path] of cases) {
+            const message = {
+                version: SCHEMA_VERSION,
+                buffers: [{ dtype: "bool", rows: 2, columns: 3, layout }],
+                value: { mask: { $buffer: 0 } },
+            };
+            assert.deepEqual(validate_message(check, SCHEMA_VERSION, message, [bytes], "graph", 0), [
+                { path, message: "expected a bool byte (0 or 1): 2" },
+            ]);
+        }
+    });
+
     it("rejects a negative index", () => {
         assert.deepEqual(problems_of(graph_with({ order: [0, -1] })), ["graph.data.order[1]: must be >= 0"]);
     });
@@ -294,15 +410,21 @@ describe("validate_message", () => {
         }
     });
 
-    it("rejects an inline integer which doesn't fit in an int32", () => {
-        assert.deepEqual(problems_of(graph_with({ counts: [2 ** 31] })), [
-            "graph.data.counts[0]: must be <= 2147483647",
+    it("rejects an inline integer or index which doesn't fit in an int32", () => {
+        for (const count of [2 ** 31, -(2 ** 31) - 1]) {
+            assert.deepEqual(problems_of(graph_with({ counts: [count] })), [
+                "graph.data.counts[0]: does not fit in an int32",
+            ]);
+        }
+        assert.deepEqual(problems_of(graph_with({ highlighted: 2 ** 31 - 1 })), [
+            "graph.data.highlighted: does not fit in an int32",
         ]);
     });
 
     it("rejects an inline number which doesn't fit in a float32", () => {
-        assert.deepEqual(problems_of(graph_with({ xs: [1e39] }), []), [
-            "graph.data.xs[0]: must be < 3.4028235677973366e+38",
+        assert.deepEqual(problems_of(graph_with({ xs: [1e39, -1e39] }), []), [
+            "graph.data.xs[0]: does not fit in a float32",
+            "graph.data.xs[1]: does not fit in a float32",
         ]);
     });
 

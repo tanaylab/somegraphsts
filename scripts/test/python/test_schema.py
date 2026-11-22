@@ -11,6 +11,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+from typing import Literal
 from typing import TypeVar
 from typing import cast
 
@@ -48,10 +49,12 @@ def test_defaults() -> None:
     data = schema.PointsGraphData()
     assert data.order.dtype == np.int32
     assert data.order.tolist() == [0, 1]
-    assert data.matrix == [[1.0, 2.5]]
-    assert data.labels == []
+    assert data.matrix.dtype == np.float32
+    assert data.matrix.tolist() == [[1.0, 2.5]]
+    assert data.marks is None
+    assert data.labels is None
     assert data.xs.dtype == np.float32
-    assert len(data.xs) == 0
+    assert data.xs.tolist() == [0.0, 1.0]
     assert data.counts.dtype == np.int32
     assert data.sizes is None
     assert data.mask is None
@@ -203,7 +206,7 @@ def test_type_errors() -> None:
     with pytest.raises(TypeError, match=r"^PointsGraphData\.order: expected a sequence of integers, got str"):
         data.order = "01"
     with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix\[0, 1\]: expected a float"):
-        data.matrix = [[1, "2"]]  # type: ignore[list-item]
+        data.matrix = [[1, "2"]]  # type: ignore[assignment]
     with pytest.raises(TypeError, match=r"^PointsGraphData\.tree: expected a Tree"):
         data.tree = 1  # type: ignore[assignment]
 
@@ -230,6 +233,49 @@ def test_array_errors() -> None:
         data.mask = [1]
     with pytest.raises(TypeError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
         data.names = np.array([1])
+
+
+def test_matrices() -> None:
+    data = schema.PointsGraphData(matrix=[[1.0, 2.0], [3.0, 4.5]])
+    assert data.matrix.dtype == np.float32
+    assert data.matrix.flags.c_contiguous
+    assert data.matrix.tolist() == [[1.0, 2.0], [3.0, 4.5]]
+    columns = np.asfortranarray(np.arange(6.0).reshape(2, 3))
+    data.matrix = columns
+    assert data.matrix is columns
+    data.matrix = np.ones((1, 2), dtype=np.float16)
+    assert data.matrix.dtype == np.float32
+    data.matrix = np.array([[0.5]], dtype=object)
+    assert data.matrix.tolist() == [[0.5]]
+    data.marks = np.array([["a", "b"]])
+    assert data.marks is not None
+    assert data.marks.dtype == np.dtype("T")
+    data.marks = [["c"], ["d"]]
+    assert data.marks is not None
+    assert data.marks.tolist() == [["c"], ["d"]]
+    data.marks = None
+    assert data.marks is None
+    assert schema._to_matrix([], "value", schema._NUMBERS).shape == (0, 0)
+
+
+def test_matrix_errors() -> None:
+    data = schema.PointsGraphData()
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix: expected a 2-dimensional array of numbers"):
+        data.matrix = np.zeros(2)
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix: expected a 2-dimensional array of numbers"):
+        data.matrix = np.array([[True]])
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix: expected a sequence of rows of numbers, got int"):
+        data.matrix = 1
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix\[1\]: expected a sequence, got float"):
+        data.matrix = [[1], 2.0]  # type: ignore[assignment]
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix\[1\]: has 1 elements, but the first row has 2$"):
+        data.matrix = [[1, 2], [3]]
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix\[0, 1\]: does not fit in a float32$"):
+        data.matrix = [[1, 1e39]]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.marks\[0, 0\]: expected a str, got int"):
+        data.marks = [[1]]
+    with pytest.raises(ValueError, match=r"^value\[0, 1\]: does not fit in an int32$"):
+        schema._default_array([[1, 2**31]], "value", schema._INTEGERS)
 
 
 # The range checks of a field which holds a single index.
@@ -352,10 +398,14 @@ def test_wire_arrays() -> None:
 def test_wire_shared_buffers() -> None:
     xs = np.array([1.5, -2], dtype=np.float32)
     indices = np.array([1, 0], dtype=np.int32)
-    data = schema.PointsGraphData(xs=xs, sizes=xs, counts=indices, order=indices)
+    data = schema.PointsGraphData(xs=xs, sizes=xs, counts=indices, order=indices, matrix=[[1]])
     wire, buffers = schema.to_wire(data)
-    assert wire["buffers"] == [{"dtype": "float32", "length": 2}, {"dtype": "int32", "length": 2}]
-    assert len(buffers) == 2
+    assert wire["buffers"] == [
+        {"dtype": "float32", "length": 2},
+        {"dtype": "int32", "length": 2},
+        {"dtype": "float32", "rows": 1, "columns": 1, "layout": "row_major"},
+    ]
+    assert len(buffers) == 3
     assert [wire["value"][name] for name in ("xs", "sizes", "counts", "order")] == [
         {"$buffer": 0},
         {"$buffer": 0},
@@ -369,15 +419,47 @@ def test_wire_shared_buffers() -> None:
     wire["value"]["xs"] = {"$buffer": 1}
     wire["value"]["sizes"] = None
     wire["value"]["order"] = {"$buffer": 0, "base": 1}
+    wire["value"]["matrix"] = [[1]]
     buffers = [np.array([2, 1], dtype="<i4").data.cast("B"), buffers[0]]
     wire["buffers"] = [{"dtype": "int32", "length": 2}, {"dtype": "float32", "length": 2}]
     read = schema.from_wire(schema.PointsGraphData, wire, buffers)
     assert read.counts.tolist() == [2, 1]
     assert read.order.tolist() == [1, 0]
-    reader = schema._WireReader([("int32", 2)], [np.array([2, 1], dtype="<i4").tobytes()])
+    reader = schema._WireReader([("int32", (2,), None)], [np.array([2, 1], dtype="<i4").tobytes()])
     reference = {"$buffer": 0, "base": 1}
-    first = schema._read_buffer(reference, reader, "value", schema._INDICES)
-    assert schema._read_buffer(reference, reader, "value", schema._INDICES) is first
+    first = schema._read_buffer(reference, reader, "value", schema._INDICES, 1)
+    assert schema._read_buffer(reference, reader, "value", schema._INDICES, 1) is first
+
+
+def test_wire_matrices() -> None:
+    rows = np.arange(6, dtype=np.float32).reshape(2, 3)
+    data = schema.PointsGraphData(matrix=rows, marks=np.asfortranarray(np.array([["a", "b"], ["c", "d"]])))
+    wire, buffers = schema.to_wire(data)
+    assert wire["buffers"][3] == {"dtype": "float32", "rows": 2, "columns": 3, "layout": "row_major"}
+    assert np.shares_memory(np.frombuffer(buffers[3], dtype=np.float32), rows)
+    assert wire["buffers"][4] == {"dtype": "string", "rows": 2, "columns": 2, "layout": "column_major"}
+    assert bytes(buffers[4]) == b"a\0c\0b\0d\0"
+    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    assert read.matrix.tolist() == rows.tolist()
+    assert read.marks is not None
+    assert read.marks.flags.f_contiguous
+    assert read.marks.tolist() == [["a", "b"], ["c", "d"]]
+    columns = np.asfortranarray(np.arange(6.0).reshape(3, 2))
+    data = schema.PointsGraphData(matrix=columns)
+    wire, buffers = schema.to_wire(data)
+    assert wire["buffers"][3] == {"dtype": "float64", "rows": 3, "columns": 2, "layout": "column_major"}
+    assert np.shares_memory(np.frombuffer(buffers[3], dtype=np.float64), columns)
+    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    assert read.matrix.flags.f_contiguous
+    assert read.matrix.tolist() == columns.tolist()
+    data.matrix = np.arange(12.0).reshape(3, 4)[:, ::2]
+    wire, buffers = schema.to_wire(data)
+    assert wire["buffers"][3]["layout"] == "row_major"
+    assert bytes(buffers[3]) == np.array([0, 2, 4, 6, 8, 10], dtype="<f8").tobytes()
+    data.matrix = np.asfortranarray(np.array([[1.0, 2.0]], dtype=">f8"))
+    wire, buffers = schema.to_wire(data)
+    assert wire["buffers"][3]["layout"] == "row_major"
+    assert bytes(buffers[3]) == np.array([1, 2], dtype="<f8").tobytes()
 
 
 def test_wire_tree() -> None:
@@ -428,10 +510,20 @@ def test_wire_write_failures() -> None:
     data.tree.linkage_matrix = np.zeros((1, 3))
     with pytest.raises(ValueError, match=re.escape("value.tree.linkage_matrix: expected an (n - 1) x 4 matrix")):
         schema.to_wire(data)
-    data = schema.PointsGraphData()
-    cast(list[Any], data.labels).append(3)
+    data = schema.PointsGraphData(labels=["a"])
+    cast(list[Any], data.labels)[0] = 3
     with pytest.raises(TypeError, match=r"^value\.labels\[0\]: expected a str, got int"):
         schema.to_wire(data)
+    empties: list[tuple[schema.SchemaStruct, str]] = [
+        (schema.PointsGraphData(xs=[]), "value.xs: is empty"),
+        (schema.PointsGraphData(matrix=np.zeros((0, 3))), "value.matrix: is empty"),
+        (schema.PointsGraphData(labels=[]), "value.labels: is empty"),
+    ]
+    for value, message in empties:
+        with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+            schema.to_wire(value)
+    with pytest.raises(ValueError, match=r"^value\.marks\[1, 0\]: contains a NUL$"):
+        schema.to_wire(schema.PointsGraphData(marks=[["a"], ["b\0"]]))
     with pytest.raises(TypeError, match=r"^value: expected a SchemaStruct, got int"):
         schema.to_wire(5)  # type: ignore[arg-type]
     # Values which only get into a struct around its checks, which `to_wire` still catches.
@@ -459,6 +551,9 @@ def test_wire_read_failures() -> None:
         schema.from_wire(schema.PointsGraphData, wire, buffers)
     with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
         schema.from_wire(int, {})  # type: ignore[type-var]
+    message = {"version": schema.SCHEMA_VERSION, "buffers": [5], "value": {}}
+    with pytest.raises(ValueError, match=r"^value: the buffer 0 isn't described as \{dtype, length\} or \{dtype, rows"):
+        schema.from_wire(schema.PointsGraphData, message, [b"\0"])
 
 
 # A buffer reference without the index of its buffer, which no canonical case has.
@@ -469,8 +564,9 @@ def test_wire_reference_without_buffer() -> None:
         schema.from_wire(schema.PointsGraphData, wire, buffers)
 
 
-# The descriptions and the bytes of the buffers of a canonical case. Each buffer is its values of a dtype (with its
-# length, if given), or its raw bytes and its length.
+# The descriptions and the bytes of the buffers of a canonical case. Each buffer is its values of a dtype (in its own
+# order, with its length or its rows, columns and layout, if given), or its raw bytes with its length or its rows,
+# columns and layout.
 def _case_buffers(buffers: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[bytes]]:
     descriptions = []
     data = []
@@ -482,24 +578,35 @@ def _case_buffers(buffers: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
             data.append("".join(f"{text}\0" for text in buffer["values"]).encode("utf-8"))
         else:
             data.append(np.asarray(buffer["values"], dtype=schema._DTYPES[dtype]).tobytes())
-        descriptions.append({"dtype": dtype, "length": buffer.get("length", len(buffer.get("values", [])))})
+        if "rows" in buffer:
+            descriptions.append({key: buffer[key] for key in ("dtype", "rows", "columns", "layout")})
+        else:
+            descriptions.append({"dtype": dtype, "length": buffer.get("length", len(buffer.get("values", [])))})
     return descriptions, data
 
 
-# A wire value with each buffer reference replaced by its dtype and its values (with 0-based indices), so values
-# written with other buffers or bases compare equal.
+# A wire value with each buffer reference replaced by its dtype and its values (with 0-based indices, and a matrix as
+# its list of rows), so values written with other buffers, bases or layouts compare equal.
 def _resolved(value: Any, descriptions: list[dict[str, Any]], buffers: Sequence[bytes | memoryview]) -> Any:
     if isinstance(value, dict):
         if "$buffer" not in value:
             return {key: _resolved(item, descriptions, buffers) for key, item in value.items()}
         index = int(value["$buffer"])
-        dtype = descriptions[index]["dtype"]
+        description = descriptions[index]
+        dtype = description["dtype"]
         if dtype == "string":
-            return {"dtype": dtype, "values": bytes(buffers[index]).decode("utf-8").split("\0")[:-1]}
-        values = np.frombuffer(buffers[index], dtype=schema._DTYPES[dtype]).tolist()
+            values = np.asarray(bytes(buffers[index]).decode("utf-8").split("\0")[:-1], dtype=object)
+        else:
+            values = np.frombuffer(buffers[index], dtype=schema._DTYPES[dtype])
+        if "rows" in description:
+            order: Literal["C", "F"] = "C" if description["layout"] == "row_major" else "F"
+            return {
+                "dtype": dtype,
+                "rows": values.reshape(description["rows"], description["columns"], order=order).tolist(),
+            }
         if "base" in value:
-            values = [element - value["base"] for element in values]
-        return {"dtype": dtype, "values": values}
+            values = values - value["base"]
+        return {"dtype": dtype, "values": values.tolist()}
     if isinstance(value, list):
         return [_resolved(item, descriptions, buffers) for item in value]
     return value

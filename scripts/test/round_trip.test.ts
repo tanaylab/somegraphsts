@@ -23,11 +23,14 @@ const BEYOND_SCHEMA: ReadonlySet<string> = new Set([
     "an index below its base in a buffer",
 ]);
 
-// A buffer of a canonical case: its dtype, and its values, or (for bad bytes) its raw bytes. Its length is the given
-// one, or that of its values.
+// A buffer of a canonical case: its dtype, and its values, or (for bad bytes) its raw bytes. A vector's length is the
+// given one, or that of its values. A matrix gives its rows, columns and layout, and its values in its layout's order.
 interface CaseBuffer {
     readonly dtype: string;
     readonly length?: number;
+    readonly rows?: number;
+    readonly columns?: number;
+    readonly layout?: string;
     readonly values?: readonly (number | boolean | string)[];
     readonly bytes?: readonly number[];
 }
@@ -117,7 +120,9 @@ function encoded_buffer(buffer: CaseBuffer): ArrayBufferView {
 
 // The descriptions of the buffers of a case, as a message gives them.
 function descriptions_of(buffers: readonly CaseBuffer[]): unknown[] {
-    return buffers.map((buffer) => ({ dtype: buffer.dtype, length: buffer.length ?? buffer.values?.length }));
+    return buffers.map(({ dtype, length, rows, columns, layout, values }) =>
+        layout === undefined ? { dtype, length: length ?? values?.length } : { dtype, rows, columns, layout },
+    );
 }
 
 // A value in its envelope, with the descriptions of its buffers.

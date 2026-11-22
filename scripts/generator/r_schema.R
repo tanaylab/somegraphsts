@@ -286,6 +286,37 @@
 .check_typed_strings <- .check_typed(.check_strings(FALSE), .check_strings(FALSE), "string")
 .check_typed_indices <- .check_typed(.check_indices(FALSE), .check_wide_indices(FALSE), "index")
 
+# The maker of checks of atomic matrices, whose type is `vector_type` and whose elements are each a `what`. The
+# matrix's type is `is_type`, each of its elements is `is_valid` (and not `NA`), and the matrix is held with the
+# `storage_mode`.
+.check_matrix <- function(vector_type, what, is_type, is_valid, storage_mode) {
+    function(value, path) { # ONLY SEEMS TESTED
+        if (!is.atomic(value) || !is.matrix(value) || !is_type(value)) { # ONLY SEEMS TESTED
+            .type_fail(path, paste0("a ", vector_type, " matrix"), value) # ONLY SEEMS TESTED
+        }
+        invalid <- which(!is_valid(value) | is.na(value), arr.ind = TRUE) # ONLY SEEMS TESTED
+        if (nrow(invalid) > 0) { # ONLY SEEMS TESTED
+            element_path <- .element_path(.element_path(path, invalid[1, 1]), invalid[1, 2]) # ONLY SEEMS TESTED
+            .type_fail(element_path, what, value[[invalid[1, 1], invalid[1, 2]]]) # ONLY SEEMS TESTED
+        }
+        value <- unname(value) # ONLY SEEMS TESTED
+        storage.mode(value) <- storage_mode # ONLY SEEMS TESTED
+        value # ONLY SEEMS TESTED
+    }
+}
+
+.check_matrix_logicals <- .check_matrix("logical", "a logical", is.logical, .is_any, "logical")
+.check_matrix_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole, "integer")
+.check_matrix_doubles <- .check_matrix("numeric", "a number", is.numeric, .is_any, "double")
+.check_matrix_strings <- .check_matrix("character", "a string", is.character, .is_any, "character")
+# Integers held as doubles, as R holds those of the 64-bit and `uint32` dtypes.
+.check_matrix_wide_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole_number, "double")
+
+.check_typed_matrix_logicals <- .check_typed(.check_matrix_logicals, .check_matrix_logicals, "boolean")
+.check_typed_matrix_integers <- .check_typed(.check_matrix_integers, .check_matrix_wide_integers, "integer")
+.check_typed_matrix_doubles <- .check_typed(.check_matrix_doubles, .check_matrix_doubles, "number")
+.check_typed_matrix_strings <- .check_typed(.check_matrix_strings, .check_matrix_strings, "string")
+
 # The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
 .check_enums <- function(values) {
     what <- paste0("one of ", paste0("\"", values, "\"", collapse = ", "))

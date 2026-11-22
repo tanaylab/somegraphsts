@@ -102,6 +102,7 @@ function used_structs(type: FieldType): string[] {
         case "scalar":
         case "index":
         case "tree":
+        case "matrix":
         case "union":
         case "enum":
             return [];

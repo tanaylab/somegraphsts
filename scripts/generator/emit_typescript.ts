@@ -142,6 +142,7 @@ const CHECKED_KEYWORDS = [
     "required",
     "additionalProperties",
     "minimum",
+    "minItems",
 ];
 
 // A copy of a schema node without its annotations (`description`, `default`, and the root's `version`), which the
@@ -286,10 +287,10 @@ function inline_element_check(element: FieldType): object {
 }
 
 // Replace the alternatives of each field of a struct (in the augmented schema) which may be sent as a buffer. The
-// inline array becomes one whose elements fit their 32-bit types. The buffer reference becomes a reference to a check
-// of a resolved buffer reference (which the validation gives the `dtype` and `length` of the message's description of
-// the buffer), whose dtype fits the field's elements, and which has a `base` only for indices. These checks are added
-// to the `definitions`, one for each kind of elements.
+// inline vector or matrix keeps its shape, and its elements must fit their 32-bit types. The buffer reference becomes
+// a reference to a check of a resolved buffer reference (which the validation gives the message's description of the
+// buffer), whose dtype fits the field's elements, which has the field's rank, and which has a `base` only for indices.
+// These checks are added to the `definitions`, one for each rank and kind of elements.
 function restrict_buffer_dtypes(
     raw: Record<string, unknown>,
     definition: StructDefinition,
@@ -298,7 +299,7 @@ function restrict_buffer_dtypes(
     const properties = raw.properties as Record<string, Record<string, unknown> | undefined> | undefined;
     for (const field of definition.fields) {
         const type = field.type.kind === "nullable" ? field.type.inner : field.type;
-        if (type.kind !== "array" || type.buffer === null) {
+        if ((type.kind !== "array" && type.kind !== "matrix") || type.buffer === null) {
             continue;
         }
         const property = properties?.[field.name];
@@ -307,21 +308,33 @@ function restrict_buffer_dtypes(
             throw new Error(`internal error: the field ${definition.name}.${field.name} has no "oneOf"`); // UNTESTED
         }
         const reference = { $ref: `#/$defs/${type.buffer}` };
-        const check_name = `${type.buffer}_of_${type.element.kind === "scalar" ? type.element.scalar : "index"}`;
+        const elements = type.element.kind === "scalar" ? type.element.scalar : "index";
+        const check_name = type.kind === "matrix" ? `Matrix_of_${elements}` : `${type.buffer}_of_${elements}`;
         property.oneOf = alternatives.map((alternative: unknown) => {
             if (isDeepStrictEqual(alternative, reference)) {
-                definitions[check_name] = buffer_check(element_dtypes(type.element), type.element.kind === "index");
+                const dtypes = element_dtypes(type.element);
+                definitions[check_name] =
+                    type.kind === "matrix" ? matrix_check(dtypes) : buffer_check(dtypes, type.element.kind === "index");
                 return { $ref: `#/$defs/${check_name}` };
             }
             if (isDeepStrictEqual(alternative, { type: "null" })) {
                 return alternative;
             }
-            return { type: "array", items: inline_element_check(type.element) };
+            return inline_check(alternative, type.kind === "matrix", inline_element_check(type.element));
         });
     }
 }
 
-// The check of a resolved reference to a buffer of some dtypes, which may give the base of its indices.
+// The check of an inline vector or matrix, with the check of its elements in place of the schema's.
+function inline_check(alternative: unknown, is_matrix: boolean, element_check: object): object {
+    const array = alternative as Readonly<Record<string, unknown>>;
+    const items = is_matrix
+        ? { ...(array.items as Readonly<Record<string, unknown>>), items: element_check }
+        : element_check;
+    return { ...array, items };
+}
+
+// The check of a resolved reference to a vector buffer of some dtypes, which may give the base of its indices.
 function buffer_check(dtypes: readonly Dtype[], is_of_indices: boolean): object {
     const counter = { type: "integer", minimum: 0 };
     return {
@@ -333,6 +346,23 @@ function buffer_check(dtypes: readonly Dtype[], is_of_indices: boolean): object 
             ...(is_of_indices ? { base: { enum: [0, 1] } } : {}),
             dtype: { enum: dtypes },
             length: counter,
+        },
+    };
+}
+
+// The check of a resolved reference to a matrix buffer of some dtypes.
+function matrix_check(dtypes: readonly Dtype[]): object {
+    const counter = { type: "integer", minimum: 0 };
+    return {
+        type: "object",
+        additionalProperties: false,
+        required: ["$buffer", "dtype", "rows", "columns", "layout"],
+        properties: {
+            $buffer: counter,
+            dtype: { enum: dtypes },
+            rows: counter,
+            columns: counter,
+            layout: { type: "string" },
         },
     };
 }
@@ -403,6 +433,10 @@ function type_expression(type: FieldType): string {
             const is_compound = type.element.kind === "nullable" || type.element.kind === "array";
             const array = `readonly ${is_compound ? `(${element})` : element}[]`;
             return type.buffer === null ? array : `${array} | ${type.buffer}`;
+        }
+        case "matrix": {
+            const matrix = `readonly (readonly ${type_expression(type.element)}[])[]`;
+            return type.buffer === null ? matrix : `${matrix} | ${type.buffer}`;
         }
         case "nullable":
             return `${type_expression(type.inner)} | null`;

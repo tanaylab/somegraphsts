@@ -49,9 +49,12 @@ export to_wire
 
 import Clustering.Hclust  # NOLINT
 import JSON
+import LinearAlgebra
+import NamedArrays.NamedMatrix  # NOLINT
 import NamedArrays.NamedVector  # NOLINT
 import OrderedCollections.OrderedDict  # NOLINT
 import PrecompileTools
+import SparseArrays
 
 # Either a value of the type `T`, or `nothing`.
 const Maybe = Union{T, Nothing} where {T}
@@ -1245,17 +1248,20 @@ end
 
 Convert a value of a type of the schema to its wire form: JSON text, and the binary buffers it refers to. The text is
 the message `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, whose `buffers` describe the binary buffers
-(the `dtype` and the `length` of each). A single index becomes 0-based, and trees become the SciPy linkage layout.
+(the `dtype` and the `length` of a vector, or the `dtype`, `rows`, `columns` and `layout` of a matrix). A single index
+becomes 0-based, and trees become the SciPy linkage layout.
 
-Every non-empty vector of numbers, integers, indices, booleans or strings is written as a buffer, and an empty one
-inline (as an empty JSON array). A vector whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8`
-to `Int64`, `UInt8` to `UInt64`, `Bool`, or strings) keeps it. Any other vector is converted to the default dtype of its
-field: `Float32` for numbers, `Int32` for integers and indices. A vector of indices keeps its 1-based values, in a
-buffer whose reference has the base 1. A vector in several fields (the same object, with the same dtype) is written as
-one buffer, which all of them reference.
+Every vector of numbers, integers, indices, booleans or strings, and every matrix of them, is written as a buffer. A
+vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to
+`UInt64`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
+numbers, `Int32` for integers and indices. A vector of indices keeps its 1-based values, in a buffer whose reference has
+the base 1. A `Matrix` is written in column-major order. A `transpose` or an `adjoint` of a real `Matrix`, and a
+`PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are written in row-major order, from their parent. Any other matrix
+is copied to a `Matrix` first. A vector or a matrix in several fields (the same object, with the same dtype) is written
+as one buffer, which all of them reference.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
-a non-finite number, or a value which doesn't fit in the default dtype.
+an empty vector of scalars, a non-finite number, or a value which doesn't fit in the default dtype.
 """
 function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
     writer = WireWriter()
@@ -1276,9 +1282,10 @@ Build a value of a `type` of the schema from its wire form: the JSON text of the
 `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, and the binary buffers it refers to, which its `buffers`
 describe. Indices become 1-based, and trees become `Hclust`.
 
-A vector sent as a buffer keeps the buffer's dtype. A vector sent inline (as a JSON array) gets the default dtype of its
-field: `Float32` for numbers, `Int32` for integers and indices. A number field is a `Float32`. The references which read
-a buffer the same way get the same vector.
+A vector or a matrix sent as a buffer keeps the buffer's dtype. A matrix in column-major order is a `reshape` of the
+buffer's values, and one in row-major order is a `PermutedDimsArray` of them. A vector or a matrix sent inline (as a
+JSON array, of rows for a matrix) gets the default dtype of its field: `Float32` for numbers, `Int32` for integers and
+indices. A number field is a `Float32`. The references which read a buffer the same way get the same vector or matrix.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
 message is of another version of the schema, and if a buffer isn't described or isn't referenced.
@@ -1339,12 +1346,15 @@ function WireWriter()::WireWriter
     return WireWriter(Vector{UInt8}[], Any[], IdDict{Any, Int}())
 end
 
-# The binary buffers of a value being read from the wire: their dtypes and lengths, which of them it referenced, the
-# values of each buffer it read, and the 1-based indices of each buffer of 0-based indices it read.
+# The binary buffers of a value being read from the wire: their dtypes, their numbers of elements, the shape (rows and
+# columns) of each matrix (or `nothing` for a vector), which matrices are in row-major order, which buffers it
+# referenced, the values of each buffer it read, and the 1-based indices of each buffer of 0-based indices it read.
 struct WireReader{B <: AbstractVector{<:AbstractVector{UInt8}}}
     buffers::B
     dtypes::Vector{String}
     lengths::Vector{Int}
+    shapes::Vector{Maybe{Tuple{Int, Int}}}
+    is_row_major::Vector{Bool}
     is_referenced::Vector{Bool}
     values::Vector{Any}
     one_based_indices::Vector{Any}
@@ -1362,34 +1372,71 @@ function WireReader(
     end
     dtypes = String[]
     lengths = Int[]
+    shapes = Maybe{Tuple{Int, Int}}[]
+    is_row_major = Bool[]
     for (position, description) in enumerate(descriptions)
         index = position - 1
-        if !(description isa Dict{String, Any}) ||
-           length(description) != 2 ||
-           !(get(description, "dtype", nothing) isa String) ||
-           !is_count(get(description, "length", nothing))
-            wire_error(path, "the buffer $(index) isn't described as {dtype, length}")
+        described_size = buffer_size(description)
+        if described_size === nothing
+            wire_error(path, "the buffer $(index) isn't described as {dtype, length} or {dtype, rows, columns, layout}")
         end
-        dtype = description["dtype"]::String
+        n_values, shape, is_row_major_order = described_size
+        dtype = (description::Dict{String, Any})["dtype"]::String
         if dtype != "string" && !haskey(DTYPE_TYPES, dtype)
             wire_error(path, "the buffer $(index) has an unknown dtype: $(repr(dtype))")
         end
         push!(dtypes, dtype)
-        push!(lengths, read_integer(description["length"], path))
+        push!(lengths, n_values)
+        push!(shapes, shape)
+        push!(is_row_major, is_row_major_order)
     end
     return WireReader(
         buffers,
         dtypes,
         lengths,
+        shapes,
+        is_row_major,
         fill(false, n_buffers),
         Vector{Any}(nothing, n_buffers),
         Vector{Any}(nothing, n_buffers),
     )
 end
 
-# Whether a JSON value is a non-negative whole number.
-function is_count(@nospecialize(json))::Bool
-    return (json isa Int64 && json >= 0) || (json isa Float64 && isinteger(json) && 0 <= json < 2.0^63)
+# The number of elements of a buffer, the shape (rows and columns) of a matrix (or `nothing` for a vector), and whether
+# a matrix is in row-major order, from a description which is exactly `{dtype, length}` or
+# `{dtype, rows, columns, layout}`. Its sizes must be positive, and its layout `row_major` or `column_major`. Otherwise,
+# `nothing`.
+function buffer_size(@nospecialize(description))::Maybe{Tuple{Int, Maybe{Tuple{Int, Int}}, Bool}}
+    if !(description isa Dict{String, Any}) || !(get(description, "dtype", nothing) isa String)
+        return nothing
+    end
+    if length(description) == 2
+        n_values = positive_size(get(description, "length", nothing))
+        return n_values === nothing ? nothing : (n_values, nothing, false)
+    end
+    n_rows = positive_size(get(description, "rows", nothing))
+    n_columns = positive_size(get(description, "columns", nothing))
+    layout = get(description, "layout", nothing)
+    if length(description) != 4 ||
+       n_rows === nothing ||
+       n_columns === nothing ||
+       !(layout isa String) ||
+       !(layout == "row_major" || layout == "column_major")
+        return nothing
+    end
+    n_values, is_overflow = Base.mul_with_overflow(n_rows, n_columns)
+    return is_overflow ? nothing : (n_values, (n_rows, n_columns), layout == "row_major")
+end
+
+# A JSON value as a positive whole number, or `nothing` if it isn't one.
+function positive_size(@nospecialize(json))::Maybe{Int}
+    if json isa Int64 && json >= 1
+        return json
+    elseif json isa Float64 && isinteger(json) && 1 <= json < 2.0^63
+        return Int(json)
+    else
+        return nothing
+    end
 end
 
 # Fail with the path of the problem.
@@ -1461,6 +1508,19 @@ function write_vector(::Type{T}, write_element::F, values::AbstractVector, path:
     return T[write_element(value, element_path(path, index)) for (index, value) in enumerate(values)]
 end
 
+# The elements of a vector of scalars which may not be a buffer, which fails if it is empty.
+function write_scalars(
+    ::Type{T},
+    write_element::F,
+    values::AbstractVector,
+    path::AbstractString,
+)::Vector{T} where {T, F}
+    if isempty(values)
+        wire_error(path, "is empty")
+    end
+    return write_vector(T, write_element, values, path)
+end
+
 # The element types of the buffers of each dtype (except for strings).
 const DTYPE_TYPES = Dict{String, DataType}(
     "float32" => Float32,
@@ -1495,18 +1555,18 @@ const ELEMENT_NAMES = Dict{Symbol, String}(
     :string => "strings",
 )
 
-# Write a vector of elements of some `element` kind as a reference to a buffer, unless it is empty, which is written
-# inline. A vector whose element type isn't a dtype of its `element` kind is converted to the default dtype. A vector of
-# indices keeps its 1-based values, and its reference has the base 1. A vector already written with the same dtype isn't
-# written again.
+# Write a vector of elements of some `element` kind as a reference to a buffer, which fails if it is empty. A vector
+# whose element type isn't a dtype of its `element` kind is converted to the default dtype. A vector of indices keeps
+# its 1-based values, and its reference has the base 1. A vector already written with the same dtype isn't written
+# again.
 function write_buffer(
     values::AbstractVector,
     writer::WireWriter,
     path::AbstractString,
     element::Symbol,
-)::Union{Dict{String, Any}, Vector{Any}}
+)::Dict{String, Any}
     if isempty(values)
-        return Any[]
+        wire_error(path, "is empty")
     end
     if element == :index
         for (index, value) in enumerate(values)
@@ -1519,7 +1579,7 @@ function write_buffer(
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
-        push!(writer.buffers, buffer_bytes(values, dtype, path))
+        push!(writer.buffers, buffer_bytes(values, dtype, path, nothing, false))
         push!(writer.descriptions, Dict{String, Any}("dtype" => dtype, "length" => length(values)))
         buffer_index = length(writer.buffers) - 1
         writer.buffer_indices[key] = buffer_index
@@ -1529,6 +1589,70 @@ function write_buffer(
         reference["base"] = 1
     end
     return reference
+end
+
+# Write a matrix of elements of some `element` kind as a reference to a buffer, which fails if it is empty. It is
+# written from its storage (see `matrix_storage`). A matrix whose element type isn't a dtype of its `element` kind is
+# converted to the default dtype. A matrix already written with the same dtype isn't written again.
+function write_buffer(
+    values::AbstractMatrix,
+    writer::WireWriter,
+    path::AbstractString,
+    element::Symbol,
+)::Dict{String, Any}
+    if isempty(values)
+        wire_error(path, "is empty")
+    end
+    dtype = written_dtype(eltype(values), element)
+    key = (values, dtype)
+    buffer_index = get(writer.buffer_indices, key, nothing)
+    if buffer_index === nothing
+        storage, is_row_major = matrix_storage(values)
+        push!(writer.buffers, buffer_bytes(vec(storage), dtype, path, size(values), is_row_major))
+        n_rows, n_columns = size(values)
+        layout = is_row_major ? "row_major" : "column_major"
+        description = Dict{String, Any}("dtype" => dtype, "rows" => n_rows, "columns" => n_columns, "layout" => layout)
+        push!(writer.descriptions, description)
+        buffer_index = length(writer.buffers) - 1
+        writer.buffer_indices[key] = buffer_index
+    end
+    return Dict{String, Any}("\$buffer" => buffer_index)
+end
+
+# The column-major storage of a matrix, and whether it holds the matrix in row-major order. The storage is the matrix
+# under the wrappers. Each flip (a transpose, or a permutation of the dimensions) toggles the order, and any other
+# wrapper keeps it. A `Matrix` is its own storage. Any other matrix is copied to a `Matrix` in its own order.
+function matrix_storage(values::Matrix{T})::Tuple{Matrix{T}, Bool} where {T}
+    return (values, false)
+end
+
+function matrix_storage(
+    values::Union{LinearAlgebra.Transpose{T, <:AbstractMatrix}, LinearAlgebra.Adjoint{T, <:AbstractMatrix}},
+)::Tuple{Matrix{T}, Bool} where {T <: Real}
+    storage, is_row_major = matrix_storage(parent(values))
+    return (storage, !is_row_major)
+end
+
+function matrix_storage(
+    values::PermutedDimsArray{T, 2, P, IP, <:AbstractMatrix},
+)::Tuple{Matrix{T}, Bool} where {T, P, IP}
+    storage, is_row_major = matrix_storage(parent(values))
+    if P == (1, 2)
+        return (storage, is_row_major)
+    else
+        @assert P == (2, 1)
+        return (storage, !is_row_major)
+    end
+end
+
+function matrix_storage(
+    values::Union{NamedMatrix{T}, SparseArrays.ReadOnly{T, 2, <:AbstractMatrix}},
+)::Tuple{Matrix{T}, Bool} where {T}
+    return matrix_storage(parent(values))
+end
+
+function matrix_storage(values::AbstractMatrix{T})::Tuple{Matrix{T}, Bool} where {T}
+    return (Matrix{T}(values), false)
 end
 
 # The dtype a vector of an element type is written as, for an `element` kind: its own, if it is a dtype of the kind, or
@@ -1545,22 +1669,57 @@ function written_dtype(type::Type, element::Symbol)::String
     end
 end
 
-# The bytes of a buffer of a dtype holding the values of a vector, converting them if the dtype isn't their own.
-function buffer_bytes(values::AbstractVector, dtype::String, path::AbstractString)::Vector{UInt8}
+# The bytes of a buffer of a dtype holding the values of a vector, converting them if the dtype isn't their own. The
+# values may be those of a matrix of a `shape` (rows and columns), in row-major or column-major order.
+function buffer_bytes(
+    values::AbstractVector,
+    dtype::String,
+    path::AbstractString,
+    shape::Maybe{Tuple{Int, Int}},
+    is_row_major::Bool,
+)::Vector{UInt8}
     if dtype == "string"
-        return string_bytes(values, path)
+        return string_bytes(values, path, shape, is_row_major)
     elseif dtype == buffer_dtype_of(eltype(values))
         return typed_bytes(values)
     elseif dtype == "float32"
         return typed_bytes(
-            Float32[fitted_float32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            Float32[
+                fitted_float32(value, buffer_element_path(path, position, shape, is_row_major)) for
+                (position, value) in enumerate(values)
+            ],
         )
     else
         @assert dtype == "int32"
         return typed_bytes(
-            Int32[fitted_int32(value, element_path(path, index)) for (index, value) in enumerate(values)],
+            Int32[
+                fitted_int32(value, buffer_element_path(path, position, shape, is_row_major)) for
+                (position, value) in enumerate(values)
+            ],
         )
     end
+end
+
+# The path of the element at a (1-based) position in a buffer: of a vector, or of a matrix of a `shape` (rows and
+# columns), whose elements are in row-major or column-major order.
+function buffer_element_path(
+    path::AbstractString,
+    position::Integer,
+    shape::Maybe{Tuple{Int, Int}},
+    is_row_major::Bool,
+)::String
+    if shape === nothing
+        return element_path(path, position)
+    end
+    n_rows, n_columns = shape
+    if is_row_major
+        row = div(position - 1, n_columns) + 1
+        column = rem(position - 1, n_columns) + 1
+    else
+        row = rem(position - 1, n_rows) + 1
+        column = div(position - 1, n_rows) + 1
+    end
+    return element_path(element_path(path, row), column)
 end
 
 # The little-endian bytes of a vector whose element type is a buffer dtype.
@@ -1615,16 +1774,22 @@ function checked_number(value, path::AbstractString)::Float32
     return fitted_float32(convert(Real, value)::Real, path)
 end
 
-# The bytes of a buffer of strings: each in UTF-8, followed by a NUL.
-function string_bytes(values::AbstractVector{<:AbstractString}, path::AbstractString)::Vector{UInt8}
+# The bytes of a buffer of strings: each in UTF-8, followed by a NUL. The strings may be those of a matrix of a `shape`
+# (rows and columns), in row-major or column-major order.
+function string_bytes(
+    values::AbstractVector{<:AbstractString},
+    path::AbstractString,
+    shape::Maybe{Tuple{Int, Int}},
+    is_row_major::Bool,
+)::Vector{UInt8}
     bytes = IOBuffer()
-    for (index, value) in enumerate(values)
+    for (position, value) in enumerate(values)
         text::String = String(value)
         if !isvalid(text)
-            wire_error(element_path(path, index), "is not UTF-8")
+            wire_error(buffer_element_path(path, position, shape, is_row_major), "is not UTF-8")
         end
         if contains(text, '\0')
-            wire_error(element_path(path, index), "contains a NUL")
+            wire_error(buffer_element_path(path, position, shape, is_row_major), "contains a NUL")
         end
         write(bytes, text, 0x00)
     end
@@ -1781,23 +1946,83 @@ function read_vector(::Type{T}, read_element::F, @nospecialize(json), path::Abst
     return T[read_element(element, element_path(path, index)) for (index, element) in enumerate(json)]
 end
 
+# A vector of scalars of the type `T`, which fails if it is empty.
+function read_scalars(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Vector{T} where {T, F}
+    if json isa Vector{Any} && isempty(json)
+        wire_error(path, "is empty")
+    end
+    return read_vector(T, read_element, json, path)
+end
+
 # A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
 # vector gets the default dtype of its elements.
 function read_bufferable(@nospecialize(json), reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
     if json isa Dict{String, Any}
         return read_buffer(json, reader, path, element)
     elseif element == :number
-        return read_vector(Float32, read_float32, json, path)
+        return read_scalars(Float32, read_float32, json, path)
     elseif element == :integer
-        return read_vector(Int32, read_int32, json, path)
+        return read_scalars(Int32, read_int32, json, path)
     elseif element == :index
-        return read_vector(Int32, read_index32, json, path)
+        return read_scalars(Int32, read_index32, json, path)
     elseif element == :boolean
-        return read_vector(Bool, read_boolean, json, path)
+        return read_scalars(Bool, read_boolean, json, path)
     else
         @assert element == :string
-        return read_vector(String, read_string, json, path)
+        return read_scalars(String, read_string, json, path)
     end
+end
+
+# A matrix of elements of some `element` kind, given either inline (as a list of rows) or as a reference to a binary
+# buffer. An inline matrix gets the default dtype of its elements.
+function read_bufferable_matrix(
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+    element::Symbol,
+)::AbstractMatrix
+    if json isa Dict{String, Any}
+        return read_matrix_buffer(json, reader, path, element)
+    elseif element == :number
+        return read_rows(Float32, read_float32, json, path)
+    elseif element == :integer
+        return read_rows(Int32, read_int32, json, path)
+    elseif element == :boolean
+        return read_rows(Bool, read_boolean, json, path)
+    else
+        @assert element == :string
+        return read_rows(String, read_string, json, path)
+    end
+end
+
+# A matrix of elements of the type `T`, given as a non-empty list of non-empty rows of the same length, each element
+# read by `read_element(element_json, element_path)`.
+function read_rows(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Matrix{T} where {T, F}
+    if !(json isa Vector{Any})
+        wire_error(path, "expected an array")
+    end
+    if isempty(json)
+        wire_error(path, "is empty")
+    end
+    first_row = json[1]
+    n_columns = first_row isa Vector{Any} ? length(first_row) : 0
+    matrix = Matrix{T}(undef, length(json), n_columns)
+    for (row, row_json) in enumerate(json)
+        row_path = element_path(path, row)
+        if !(row_json isa Vector{Any})
+            wire_error(row_path, "expected an array")
+        end
+        if isempty(row_json)
+            wire_error(row_path, "is empty")
+        end
+        if length(row_json) != n_columns
+            wire_error(row_path, "has $(length(row_json)) elements, but the first row has $(n_columns)")
+        end
+        for (column, element) in enumerate(row_json)
+            matrix[row, column] = read_element(element, element_path(row_path, column))
+        end
+    end
+    return matrix
 end
 
 function read_float32(@nospecialize(json), path::AbstractString)::Float32
@@ -1822,9 +2047,37 @@ function read_field_index(@nospecialize(json), path::AbstractString)::Int
     return checked_integer(read_index(json, path), path)
 end
 
-# A vector of elements of some `element` kind, given as a reference to a binary buffer, whose description gives its
-# dtype and length. A reference of indices may give their base (by default 0).
+# A vector of elements of some `element` kind, given as a reference to a binary buffer. A reference of indices may give
+# their base (by default 0).
 function read_buffer(json::Dict{String, Any}, reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
+    index, base = referenced_buffer(json, reader, path, element, false)
+    values = buffer_values(reader, index, path)::AbstractVector
+    if element != :index
+        return values
+    end
+    return Core.invokelatest(one_based_indices, values, reader, index, base, path)::AbstractVector
+end
+
+# A matrix of elements of some `element` kind, given as a reference to a binary buffer.
+function read_matrix_buffer(
+    json::Dict{String, Any},
+    reader::WireReader,
+    path::AbstractString,
+    element::Symbol,
+)::AbstractMatrix
+    index, _ = referenced_buffer(json, reader, path, element, true)
+    return buffer_values(reader, index, path)::AbstractMatrix
+end
+
+# The index of the buffer a reference refers to, and the base of its indices (by default 0), after checking that the
+# buffer is a matrix (or a vector) of a dtype of the `element` kind. Only a reference of indices may give a base.
+function referenced_buffer(
+    json::Dict{String, Any},
+    reader::WireReader,
+    path::AbstractString,
+    element::Symbol,
+    is_matrix::Bool,
+)::Tuple{Int, Int}
     for key in keys(json)
         if !(key == "\$buffer" || (key == "base" && element == :index))
             wire_error("$(path).$(key)", "is not a field")
@@ -1838,16 +2091,15 @@ function read_buffer(json::Dict{String, Any}, reader::WireReader, path::Abstract
     if index < 0 || index >= length(reader.buffers)
         wire_error(path, "refers to the buffer $(index), but there are only $(length(reader.buffers))")
     end
+    if (reader.shapes[index + 1] !== nothing) != is_matrix
+        wire_error(path, "refers to the buffer $(index), which is a $(is_matrix ? "vector" : "matrix")")
+    end
     dtype = reader.dtypes[index + 1]
     if !(dtype in ELEMENT_DTYPES[element])
         wire_error(path, "is not a dtype of $(ELEMENT_NAMES[element]): $(repr(dtype))")
     end
     reader.is_referenced[index + 1] = true
-    values = buffer_values(reader, index, path)
-    if element != :index
-        return values
-    end
-    return Core.invokelatest(one_based_indices, values, reader, index, base, path)::AbstractVector
+    return (index, base)
 end
 
 # The base of the indices of a buffer: 0 or 1.
@@ -1858,48 +2110,70 @@ function read_base(@nospecialize(json), path::AbstractString)::Int
     return wire_error(path, "is not a base (0 or 1): $(json_text(json))")
 end
 
-# The values of a buffer, decoded when it is first read.
-function buffer_values(reader::WireReader, index::Int, path::AbstractString)::AbstractVector
+# The values of a buffer (a vector, or a matrix), decoded when it is first read.
+function buffer_values(reader::WireReader, index::Int, path::AbstractString)::AbstractArray
     values = reader.values[index + 1]
     if values === nothing
         bytes = reader.buffers[index + 1]
         dtype = reader.dtypes[index + 1]
         n_values = reader.lengths[index + 1]
+        shape = reader.shapes[index + 1]
+        is_row_major = reader.is_row_major[index + 1]
         if dtype == "string"
-            values = read_strings(bytes, index, n_values, path)
+            values = shaped(read_strings(bytes, index, n_values, path), shape, is_row_major)
         else
-            values = Core.invokelatest(read_typed, DTYPE_TYPES[dtype], bytes, index, n_values, path)::AbstractVector
+            type = DTYPE_TYPES[dtype]
+            values =
+                Core.invokelatest(read_typed, type, bytes, index, n_values, shape, is_row_major, path)::AbstractArray
         end
         reader.values[index + 1] = values
     end
-    return values::AbstractVector
+    return values::AbstractArray
 end
 
-# The values of a buffer of the element type `T`.
+# The values of a buffer of the element type `T`: of a vector, or of a matrix of a `shape` (rows and columns), whose
+# elements are in row-major or column-major order.
 function read_typed(
     ::Type{T},
     bytes::AbstractVector{UInt8},
     index::Int,
     n_values::Int,
+    shape::Maybe{Tuple{Int, Int}},
+    is_row_major::Bool,
     path::AbstractString,
-)::Vector{T} where {T}
-    if length(bytes) != sizeof(T) * n_values
+)::AbstractArray{T} where {T}
+    if length(bytes) != widemul(sizeof(T), n_values)
         dtype = buffer_dtype_of(T)::String
         wire_error(
             path,
             "the buffer $(index) has $(length(bytes)) bytes, " *
-            "but $(n_values) $(dtype) elements need $(sizeof(T) * n_values)",
+            "but $(n_values) $(dtype) elements need $(widemul(sizeof(T), n_values))",
         )
     end
     if T === Bool
         for (position, byte) in enumerate(bytes)
             if byte > 1
-                wire_error(element_path(path, position), "expected a bool byte (0 or 1): $(byte)")
+                element = buffer_element_path(path, position, shape, is_row_major)
+                wire_error(element, "expected a bool byte (0 or 1): $(byte)")
             end
         end
-        return T[byte == 1 for byte in bytes]
+        return shaped(T[byte == 1 for byte in bytes], shape, is_row_major)
     end
-    return ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes))))
+    return shaped(ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes)))), shape, is_row_major)
+end
+
+# The values of a buffer as they are (for a vector), or as a matrix of a `shape` (rows and columns), whose values are in
+# row-major or column-major order.
+function shaped(values::Vector{T}, shape::Maybe{Tuple{Int, Int}}, is_row_major::Bool)::AbstractArray{T} where {T}
+    if shape === nothing
+        return values
+    end
+    n_rows, n_columns = shape
+    if is_row_major
+        return PermutedDimsArray(reshape(values, n_columns, n_rows), (2, 1))
+    else
+        return reshape(values, n_rows, n_columns)
+    end
 end
 
 # The 1-based indices of the values of a buffer, whose indices have a `base`. Those of base 1 are the values themselves.
@@ -2360,20 +2634,8 @@ end
 function write_struct(value::ContinuousPalette, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "ContinuousPalette",
-        "values" => Core.invokelatest(
-            write_buffer,
-            value.values,
-            writer,
-            "$(path).values",
-            :number,
-        )::Union{Dict{String, Any}, Vector{Any}},
-        "colors" => Core.invokelatest(
-            write_buffer,
-            value.colors,
-            writer,
-            "$(path).colors",
-            :string,
-        )::Union{Dict{String, Any}, Vector{Any}},
+        "values" => Core.invokelatest(write_buffer, value.values, writer, "$(path).values", :number)::Dict{String, Any},
+        "colors" => Core.invokelatest(write_buffer, value.colors, writer, "$(path).colors", :string)::Dict{String, Any},
     )
 end
 
@@ -2394,20 +2656,8 @@ end
 function write_struct(value::CategoricalPalette, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "CategoricalPalette",
-        "keys" => Core.invokelatest(
-            write_buffer,
-            value.keys,
-            writer,
-            "$(path).keys",
-            :string,
-        )::Union{Dict{String, Any}, Vector{Any}},
-        "colors" => Core.invokelatest(
-            write_buffer,
-            value.colors,
-            writer,
-            "$(path).colors",
-            :string,
-        )::Union{Dict{String, Any}, Vector{Any}},
+        "keys" => Core.invokelatest(write_buffer, value.keys, writer, "$(path).keys", :string)::Dict{String, Any},
+        "colors" => Core.invokelatest(write_buffer, value.colors, writer, "$(path).colors", :string)::Dict{String, Any},
     )
 end
 
@@ -2603,7 +2853,7 @@ end
 function write_struct(value::SidePlacement, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "order" => Core.invokelatest(
-            write_vector,
+            write_scalars,
             Int,
             (element_0, path_0) -> write_index(element_0, path_0),
             value.order,
@@ -2624,7 +2874,7 @@ end
 function read_struct(::Type{SidePlacement}, @nospecialize(json), ::WireReader, path::AbstractString)::SidePlacement
     object = read_object(json, path, ("order", "hclust"), nothing)
     return SidePlacement(
-        read_vector(Int, (element_0, path_0) -> read_index(element_0, path_0), object["order"], "$(path).order"),
+        read_scalars(Int, (element_0, path_0) -> read_index(element_0, path_0), object["order"], "$(path).order"),
         (object["hclust"] === nothing ? nothing : read_tree(object["hclust"], "$(path).hclust")),
     )
 end
@@ -2661,6 +2911,13 @@ PrecompileTools.@compile_workload begin
         reference = write_buffer(values, writer, "value", element)
         reader = WireReader(writer.buffers, writer.descriptions, "value")
         read_bufferable(reference, reader, "value", element)
+    end
+    for (values, element) in
+        ((Float32[1;;], :number), (Int32[1;;], :integer), (Bool[true;;], :boolean), (String["a";;], :string))
+        writer = WireWriter()
+        reference = write_buffer(values, writer, "value", element)
+        reader = WireReader(writer.buffers, writer.descriptions, "value")
+        read_bufferable_matrix(reference, reader, "value", element)
     end
 end
 

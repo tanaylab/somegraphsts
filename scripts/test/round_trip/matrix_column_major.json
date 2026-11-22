@@ -1,0 +1,25 @@
+{
+    "type": "PointsGraphData",
+    "value": {
+        "kind": "PointsGraphData",
+        "xs": { "$buffer": 0 },
+        "sizes": null,
+        "counts": { "$buffer": 1 },
+        "mask": null,
+        "names": null,
+        "labels": null,
+        "order": { "$buffer": 2 },
+        "highlighted": null,
+        "matrix": { "$buffer": 3 },
+        "marks": { "$buffer": 4 },
+        "selection": null,
+        "tree": null
+    },
+    "buffers": [
+        { "dtype": "float32", "values": [0, 1] },
+        { "dtype": "int32", "values": [1, 1] },
+        { "dtype": "int32", "values": [0, 1] },
+        { "dtype": "uint8", "rows": 3, "columns": 2, "layout": "column_major", "values": [1, 2, 3, 4, 5, 255] },
+        { "dtype": "string", "rows": 2, "columns": 2, "layout": "column_major", "values": ["a", "c", "b", ""] }
+    ]
+}

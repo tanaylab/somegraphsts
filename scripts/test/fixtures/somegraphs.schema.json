@@ -119,13 +119,19 @@
                 "kind": { "const": "ContinuousPalette" },
                 "values": {
                     "description": "The values, in increasing order.",
-                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/Buffer" }],
-                    "default": []
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
+                    "default": [0, 1]
                 },
                 "colors": {
                     "description": "The color of each value.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }],
-                    "default": []
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
+                    "default": ["white", "red"]
                 }
             }
         },
@@ -138,13 +144,19 @@
                 "kind": { "const": "CategoricalPalette" },
                 "keys": {
                     "description": "The categories, in legend order.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }],
-                    "default": []
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
+                    "default": ["a"]
                 },
                 "colors": {
                     "description": "The color of each category.",
-                    "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "$ref": "#/$defs/Buffer" }],
-                    "default": []
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
+                    "default": ["red"]
                 }
             }
         },
@@ -184,13 +196,16 @@
                 "kind": { "const": "PointsGraphData" },
                 "xs": {
                     "description": "The x of each point.",
-                    "oneOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/Buffer" }],
-                    "default": []
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
+                    "default": [0, 1]
                 },
                 "sizes": {
                     "description": "The size of each point, if any.",
                     "oneOf": [
-                        { "type": "array", "items": { "type": "number" } },
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
                         { "$ref": "#/$defs/Buffer" },
                         { "type": "null" }
                     ],
@@ -198,13 +213,16 @@
                 },
                 "counts": {
                     "description": "The count of each point.",
-                    "oneOf": [{ "type": "array", "items": { "type": "integer" } }, { "$ref": "#/$defs/Buffer" }],
-                    "default": []
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "integer" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
+                    "default": [1, 1]
                 },
                 "mask": {
                     "description": "Whether to show each point, if not all.",
                     "oneOf": [
-                        { "type": "array", "items": { "type": "boolean" } },
+                        { "type": "array", "minItems": 1, "items": { "type": "boolean" } },
                         { "$ref": "#/$defs/Buffer" },
                         { "type": "null" }
                     ],
@@ -213,21 +231,30 @@
                 "names": {
                     "description": "The name of each point, or {null} for none.",
                     "oneOf": [
-                        { "type": "array", "items": { "type": "string" } },
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
                         { "$ref": "#/$defs/Buffer" },
                         { "type": "null" }
                     ],
                     "default": null
                 },
                 "labels": {
-                    "description": "The label of each point (or null for none).",
-                    "type": "array",
-                    "items": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
-                    "default": []
+                    "description": "The label of each point (or null for none), if any.",
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "oneOf": [{ "type": "string" }, { "type": "null" }] }
+                        },
+                        { "type": "null" }
+                    ],
+                    "default": null
                 },
                 "order": {
                     "description": "The order of the points.",
-                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/Index" } }, { "$ref": "#/$defs/Buffer" }],
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Index" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
                     "default": [0, 1]
                 },
                 "highlighted": {
@@ -237,9 +264,28 @@
                 },
                 "matrix": {
                     "description": "Some matrix.",
-                    "type": "array",
-                    "items": { "type": "array", "items": { "type": "number" } },
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "array", "minItems": 1, "items": { "type": "number" } }
+                        },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
                     "default": [[1, 2.5]]
+                },
+                "marks": {
+                    "description": "Some marks, if any.",
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+                        },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
                 },
                 "selection": {
                     "description": "The selected {Box}, if any.",

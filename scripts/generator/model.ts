@@ -19,6 +19,9 @@ export type Role = "input" | "output";
  * A `struct`, `union` or `enum` type names its definition in {@link Model.definitions}. An `index` is a 0-based index
  * on the wire, which Julia and R shift by 1. A `tree` is a {@link TreeDefinition}, which each language converts with
  * its own code. An `array` with a `buffer` may also be sent as that binary buffer.
+ *
+ * A `matrix` is a rectangular array of arrays of a scalar `element`, given inline as a list of rows. It too may be sent
+ * as a binary buffer. A scalar array (a vector of scalars, indices or nullable scalars, or a matrix) is never empty.
  */
 export type FieldType =
     | { readonly kind: "scalar"; readonly scalar: ScalarName }
@@ -28,6 +31,7 @@ export type FieldType =
     | { readonly kind: "union"; readonly name: string }
     | { readonly kind: "enum"; readonly name: string }
     | { readonly kind: "array"; readonly element: FieldType; readonly buffer: string | null }
+    | { readonly kind: "matrix"; readonly element: FieldType; readonly buffer: string | null }
     | { readonly kind: "nullable"; readonly inner: FieldType };
 
 /** The literals a documentation text may contain, as `{null}`, `{true}` and `{false}`. */

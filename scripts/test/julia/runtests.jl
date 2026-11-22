@@ -12,6 +12,7 @@ using NamedArrays
 using OrderedCollections
 using REPL
 using SomeGraphsSchema
+import SparseArrays
 using Test
 
 # The canonical wire cases of every language.
@@ -51,20 +52,27 @@ const CASE_DTYPES = Dict(
     "bool" => Bool,
 )
 
-# The descriptions and the bytes of the buffers of a canonical case. Each buffer is given by its dtype and its values,
-# or by its dtype, its length and its bytes. Its length is the number of its values, unless it is given.
+# The descriptions and the bytes of the buffers of a canonical case. Each buffer is given by its dtype and its values
+# (or its bytes). A vector may also give its length, which is the number of its values unless it is given. A matrix
+# gives its rows, its columns and its layout, and its values in that layout.
 function case_buffers(entries::AbstractVector)::Tuple{Vector{Any}, Vector{Vector{UInt8}}}
     descriptions = Any[]
     buffers = Vector{UInt8}[]
     for entry in entries
         if haskey(entry, "bytes")
             push!(buffers, UInt8[byte for byte in entry["bytes"]])
-            push!(descriptions, Dict{String, Any}("dtype" => entry["dtype"], "length" => entry["length"]))
         else
             push!(buffers, case_buffer(entry["dtype"], entry["values"]))
-            n_values = get(entry, "length", length(entry["values"]))
-            push!(descriptions, Dict{String, Any}("dtype" => entry["dtype"], "length" => n_values))
         end
+        description = Dict{String, Any}("dtype" => entry["dtype"])
+        if haskey(entry, "rows")
+            for key in ("rows", "columns", "layout")
+                description[key] = entry[key]
+            end
+        else
+            description["length"] = get(() -> length(entry["values"]), entry, "length")
+        end
+        push!(descriptions, description)
     end
     return (descriptions, buffers)
 end
@@ -86,14 +94,27 @@ function case_values(dtype::AbstractString, bytes::AbstractVector{UInt8})::Vecto
     return ltoh.(collect(reinterpret(CASE_DTYPES[dtype], copy(bytes))))
 end
 
-# A JSON value with each buffer reference replaced by the dtype and the values of its buffer, with indices 0-based. Wire
-# forms which reference the same values differently (e.g. with another base, or another sharing) resolve the same.
+# A JSON value with each buffer reference replaced by the dtype and the values of its buffer, with indices 0-based, and
+# the values of a matrix as its rows. Wire forms which reference the same values differently (e.g. with another base,
+# another layout, or another sharing) resolve the same.
 function resolved(json, descriptions::AbstractVector, buffers::AbstractVector)::Any
     if json isa AbstractDict && haskey(json, "\$buffer")
         index = Int(json["\$buffer"]) + 1
-        dtype = descriptions[index]["dtype"]
+        description = descriptions[index]
+        dtype = description["dtype"]
         values = case_values(dtype, buffers[index])
-        @assert length(values) == descriptions[index]["length"]
+        if haskey(description, "rows")
+            n_rows = Int(description["rows"])
+            n_columns = Int(description["columns"])
+            @assert length(values) == n_rows * n_columns
+            if description["layout"] == "row_major"
+                rows = [values[((row - 1) * n_columns + 1):(row * n_columns)] for row in 1:n_rows]
+            else
+                rows = [values[row:n_rows:end] for row in 1:n_rows]
+            end
+            return Dict{String, Any}("dtype" => dtype, "rows" => rows)
+        end
+        @assert length(values) == description["length"]
         if haskey(json, "base")
             values = values .- json["base"]
         end
@@ -186,8 +207,9 @@ end
         @test configuration.title == "Points of \"\$x\""
         data = PointsGraphData()
         @test data.order == [1, 2]
-        @test data.matrix == [[1.0, 2.5]]
-        @test data.labels == Union{Nothing, String}[]
+        @test data.matrix == Float32[1 2.5]
+        @test data.labels === nothing
+        @test data.marks === nothing
         @test data.tree === nothing
     end
 
@@ -305,9 +327,10 @@ end
         @test convert(ContinuousPalette, ([0], ["red"])).values == [0]
         data = convert(
             PointsGraphData,
-            ([1.0], nothing, [3], nothing, nothing, [nothing], [1], 1, [[1.0]], nothing, nothing),
+            ([1.0], nothing, [3], nothing, nothing, [nothing], [1], 1, [1.0;;], nothing, nothing, nothing),
         )
         @test data.order == [1]
+        @test data.matrix == [1.0;;]
         @test data.highlighted == 1
         configuration = convert(
             PointsGraphConfiguration,
@@ -396,6 +419,25 @@ end
             @test_throws "value.names[1]: is not UTF-8" to_wire(PointsGraphData(; names = [String([0xff])]))
         end
 
+        @testset "failures to write empty arrays" begin
+            @test_throws "value.xs: is empty" to_wire(PointsGraphData(; xs = Float32[]))
+            @test_throws "value.matrix: is empty" to_wire(PointsGraphData(; matrix = zeros(Float32, 0, 3)))
+            @test_throws "value.labels: is empty" to_wire(PointsGraphData(; labels = Union{Nothing, String}[]))
+        end
+
+        @testset "failures to write matrices" begin
+            @test_throws "value.matrix[2, 2]: does not fit in a float32" to_wire(
+                PointsGraphData(; matrix = BigFloat[1 2; 3 1e39]),
+            )
+            @test_throws "value.matrix[2, 1]: does not fit in a float32" to_wire(
+                PointsGraphData(; matrix = transpose(BigFloat[1 1e39; 3 4])),
+            )
+            @test_throws "value.marks[1, 2]: contains a NUL" to_wire(PointsGraphData(; marks = ["a" "b\0"]))
+            @test_throws "value.marks[1, 2]: contains a NUL" to_wire(
+                PointsGraphData(; marks = PermutedDimsArray(["a" "c"; "b\0" "d"], (2, 1))),
+            )
+        end
+
         @testset "buffer dtypes" begin
             text, buffers = to_wire(
                 PointsGraphData(;
@@ -440,11 +482,22 @@ end
             json["value"]["xs"] = [1, 2.5]
             json["value"]["counts"] = [3]
             json["value"]["order"] = [1, 0]
+            json["value"]["matrix"] = [[1, 2], [3, 4], [5, 6]]
             data = from_wire(PointsGraphData, JSON.json(json))
             @test data.xs isa Vector{Float32}
             @test data.xs == [1, 2.5]
             @test data.counts isa Vector{Int32}
             @test data.order == [2, 1]
+            @test data.matrix isa Matrix{Float32}
+            @test data.matrix == [1 2; 3 4; 5 6]
+            reader = SomeGraphsSchema.WireReader(Vector{UInt8}[], Any[], "x")
+            integers = SomeGraphsSchema.read_bufferable_matrix(Any[Any[1, 2]], reader, "x", :integer)
+            @test integers isa Matrix{Int32}
+            @test integers == [1 2]
+            booleans = SomeGraphsSchema.read_bufferable_matrix(Any[Any[true], Any[false]], reader, "x", :boolean)
+            @test booleans isa Matrix{Bool}
+            @test booleans == [true; false;;]
+            @test_throws "x: expected an array" SomeGraphsSchema.read_bufferable_matrix(5, reader, "x", :number)
         end
 
         @testset "shared buffers" begin
@@ -452,7 +505,7 @@ end
             counts = Int32[2, 1]
             text, buffers = to_wire(PointsGraphData(; xs, sizes = xs, counts, order = counts))
             json = message_json(text)
-            @test length(buffers) == 2
+            @test length(buffers) == 3  # And the default matrix.
             @test json["value"]["sizes"] == json["value"]["xs"]
             @test json["value"]["order"] == Dict("\$buffer" => json["value"]["counts"]["\$buffer"], "base" => 1)
             data = from_wire(PointsGraphData, text, buffers)
@@ -463,8 +516,43 @@ end
             @test data.order == [3, 2]
             @test data.order !== data.counts
             values = Integer[1, 2]
-            _, buffers = to_wire(PointsGraphData(; xs = values, counts = values, order = Int32[]))
-            @test length(buffers) == 2
+            text, _ = to_wire(PointsGraphData(; xs = values, counts = values))
+            json = message_json(text)
+            @test json["value"]["xs"] != json["value"]["counts"]
+        end
+
+        @testset "matrices" begin
+            by_columns = Float64[1 2 3; 4 5 6]
+            by_rows = Float64[1 4; 2 5; 3 6]
+            for (matrix, parent, layout) in (
+                (by_columns, by_columns, "column_major"),
+                (transpose(by_rows), by_rows, "row_major"),
+                (adjoint(by_rows), by_rows, "row_major"),
+                (PermutedDimsArray(by_rows, (2, 1)), by_rows, "row_major"),
+                (PermutedDimsArray(by_columns, (1, 2)), by_columns, "column_major"),
+                (transpose(PermutedDimsArray(by_columns, (2, 1))), by_columns, "column_major"),
+                (NamedArray(by_columns), by_columns, "column_major"),
+                (NamedArray(transpose(by_rows)), by_rows, "row_major"),
+                (transpose(NamedArray(by_rows)), by_rows, "row_major"),
+                (SparseArrays.ReadOnly(by_columns), by_columns, "column_major"),
+                (SparseArrays.ReadOnly(transpose(by_rows)), by_rows, "row_major"),
+                (view(Float64[1 2 3 0; 4 5 6 0], :, 1:3), by_columns, "column_major"),
+                (transpose(SparseArrays.sparse(by_rows)), by_rows, "row_major"),
+            )
+                text, buffers = to_wire(PointsGraphData(; matrix))
+                json = message_json(text)
+                index = json["value"]["matrix"]["\$buffer"]
+                description = Dict("dtype" => "float64", "rows" => 2, "columns" => 3, "layout" => layout)
+                @test json["buffers"][index + 1] == description
+                @test buffers[index + 1] == collect(reinterpret(UInt8, vec(parent)))
+                data = from_wire(PointsGraphData, text, buffers)
+                @test data.matrix == by_columns
+                @test data.matrix isa (layout == "row_major" ? PermutedDimsArray : Matrix{Float64})
+            end
+            text, buffers = to_wire(PointsGraphData(; marks = PermutedDimsArray(["a" "c"; "b" "d"], (2, 1))))
+            marks = from_wire(PointsGraphData, text, buffers).marks
+            @test marks == ["a" "b"; "c" "d"]
+            @test marks isa PermutedDimsArray{String}
         end
 
         @testset "failures to read" begin
@@ -472,6 +560,11 @@ end
                 wire_message = JSON.json(envelope(Dict{String, Any}(), []; version))
                 error_message = "value: has the schema version $(text), not $(repr(SCHEMA_VERSION))"
                 @test_throws error_message from_wire(Box, wire_message)
+            end
+            for description in (5, Dict("dtype" => "int32", "rows" => 2^62, "columns" => 4, "layout" => "row_major"))
+                wire_message = JSON.json(envelope(Dict{String, Any}(), [description]))
+                error_message = "value: the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+                @test_throws error_message from_wire(Box, wire_message, [UInt8[]])
             end
             @test_throws "x: does not fit in an int64" SomeGraphsSchema.read_integer(big(2)^70, "x")
             @test SomeGraphsSchema.read_number(big(2)^70, "x") == 2.0^70

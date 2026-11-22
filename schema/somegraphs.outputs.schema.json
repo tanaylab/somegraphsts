@@ -53,6 +53,7 @@
                 "order": {
                     "description": "The order of the entries of the data, that is, the index of the original entry shown at each position. This is always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.",
                     "type": "array",
+                    "minItems": 1,
                     "items": { "$ref": "somegraphs.schema.json#/$defs/Index" }
                 },
                 "hclust": {

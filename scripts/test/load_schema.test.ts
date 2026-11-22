@@ -46,8 +46,17 @@ function buffer(base: Json = { enum: [0, 1] }): Json {
     };
 }
 
+// A scalar array, which is never empty.
+function array_of(items: Json): Json {
+    return { type: "array", minItems: 1, items };
+}
+
 function vector(items: Json, ...alternatives: Json[]): Json {
-    return { oneOf: [{ type: "array", items }, ref("Buffer"), ...alternatives] };
+    return { oneOf: [array_of(items), ref("Buffer"), ...alternatives] };
+}
+
+function matrix(items: Json, ...alternatives: Json[]): Json {
+    return { oneOf: [array_of(array_of(items)), ref("Buffer"), ...alternatives] };
 }
 
 const BUFFERABLE = vector(NUMBER);
@@ -65,7 +74,7 @@ const BASE_DEFINITIONS: Json = {
         { description: "Like `Graph{D, C}`, {Circle} and ``{Mode}``, see {SomeGraphs.draw!}." },
     ),
     PointsGraphData: struct({
-        xs: field(BUFFERABLE, []),
+        xs: field(BUFFERABLE, [1]),
         sizes: field(vector(NUMBER, NULL), null),
         names: field(vector(STRING, NULL), ["a", "b"]),
         order: field(vector(ref("Index")), [0, 1]),
@@ -196,10 +205,15 @@ describe("load_schema", () => {
             inputs_file(
                 schema_with(
                     box_with({
-                        counts: field(vector({ type: "integer" }), []),
-                        mask: field(vector({ type: "boolean" }), []),
-                        matrix: field({ type: "array", items: { type: "array", items: NUMBER } }, []),
-                        labels: field({ type: "array", items: { oneOf: [STRING, NULL] } }, []),
+                        counts: field(vector({ type: "integer" }), [1]),
+                        mask: field(vector({ type: "boolean" }), [true]),
+                        matrix: field(matrix(NUMBER), [
+                            [1, 2],
+                            [3, 4],
+                        ]),
+                        marks: field(matrix(STRING, NULL), null),
+                        labels: field(array_of({ oneOf: [STRING, NULL] }), ["a", null]),
+                        shapes: field({ type: "array", items: ref("Shape") }, []),
                     }),
                 ),
             ),
@@ -209,21 +223,24 @@ describe("load_schema", () => {
             element: { kind: "scalar", scalar },
             buffer: "Buffer",
         });
+        const matrix_of = (scalar: string) => ({
+            kind: "matrix",
+            element: { kind: "scalar", scalar },
+            buffer: "Buffer",
+        });
         assert.deepEqual(
             box.fields.slice(1).map((box_field) => box_field.type),
             [
                 vector_of("integer"),
                 vector_of("boolean"),
-                {
-                    kind: "array",
-                    element: { kind: "array", element: { kind: "scalar", scalar: "number" }, buffer: null },
-                    buffer: null,
-                },
+                matrix_of("number"),
+                { kind: "nullable", inner: matrix_of("string") },
                 {
                     kind: "array",
                     element: { kind: "nullable", inner: { kind: "scalar", scalar: "string" } },
                     buffer: null,
                 },
+                { kind: "array", element: { kind: "union", name: "Shape" }, buffer: null },
             ],
         );
     });
@@ -432,9 +449,9 @@ function outputs_with(definitions: Json = {}): Json {
             Status: { description: "A status.", type: "string", enum: ["complete", "partial"] },
             Placement: struct(
                 {
-                    order: { type: "array", items: inputs("Index"), description: "The order." },
+                    order: { ...array_of(inputs("Index")), description: "The order." },
                     bounds: { ...inputs("Box"), description: "The bounds." },
-                    scales: { oneOf: [{ type: "array", items: NUMBER }, inputs("Buffer")], description: "S." },
+                    scales: { oneOf: [array_of(NUMBER), inputs("Buffer")], description: "S." },
                     status: { ...ref("Status"), description: "The status." },
                 },
                 { required: ["order", "bounds", "scales", "status"] },
@@ -769,8 +786,103 @@ describe("load_schema rejects", () => {
         },
         {
             name: "an input array of scalars which may not be sent as a buffer",
-            schema: schema_with(box_with({ x0: field({ type: "array", items: NUMBER }, []) })),
+            schema: schema_with(box_with({ x0: field(array_of(NUMBER), [1]) })),
             path: X0,
+        },
+        {
+            name: "an input matrix which may not be sent as a buffer",
+            schema: schema_with(box_with({ x0: field(array_of(array_of(NUMBER)), [[1]]) })),
+            path: X0,
+        },
+        {
+            name: "a scalar array without a minItems",
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [{ type: "array", items: NUMBER }, ref("Buffer")] }, [1]) }),
+            ),
+            path: `${X0}/oneOf/0`,
+        },
+        {
+            name: "a scalar array with another minItems",
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [{ ...array_of(NUMBER), minItems: 2 }, ref("Buffer")] }, [1, 2]) }),
+            ),
+            path: `${X0}/oneOf/0`,
+        },
+        {
+            name: "a row of a matrix without a minItems",
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [array_of({ type: "array", items: NUMBER }), ref("Buffer")] }, [[1]]) }),
+            ),
+            path: `${X0}/oneOf/0/items`,
+        },
+        {
+            name: "a minItems of a list of structs",
+            schema: schema_with(configuration_with({ shapes: field(array_of(ref("Shape")), []) })),
+            path: `${CONFIGURATION}/shapes/minItems`,
+        },
+        {
+            name: "a minItems of a scalar",
+            schema: schema_with(box_with({ x0: field({ ...NUMBER, minItems: 1 }, 0) })),
+            path: `${X0}/minItems`,
+        },
+        {
+            name: "a matrix of indices",
+            schema: schema_with(box_with({ x0: field(matrix(ref("Index")), [[0]]) })),
+            path: `${X0}/oneOf/0/items`,
+        },
+        {
+            name: "a matrix of nullable scalars",
+            schema: schema_with(box_with({ x0: field(matrix({ oneOf: [NUMBER, NULL] }), [[1]]) })),
+            path: `${X0}/oneOf/0/items`,
+        },
+        {
+            name: "an array of matrices",
+            schema: schema_with(box_with({ x0: field(matrix(array_of(NUMBER)), [[[1]]]) })),
+            path: `${X0}/oneOf/0/items`,
+        },
+        {
+            name: "an array of arrays of structs",
+            schema: schema_with(
+                configuration_with({ shapes: field(array_of({ type: "array", items: ref("Shape") }), []) }),
+            ),
+            path: `${CONFIGURATION}/shapes/items`,
+        },
+        {
+            name: "an array of nullable arrays",
+            schema: schema_with(
+                configuration_with({ shapes: field(array_of({ oneOf: [array_of(NUMBER), NULL] }), [null]) }),
+            ),
+            path: `${CONFIGURATION}/shapes/items`,
+        },
+        {
+            name: "an empty default of a scalar array",
+            schema: schema_with(box_with({ x0: field(BUFFERABLE, []) })),
+            path: `${X0}/default`,
+        },
+        {
+            name: "an empty matrix default",
+            schema: schema_with(box_with({ x0: field(matrix(NUMBER), []) })),
+            path: `${X0}/default`,
+        },
+        {
+            name: "a matrix default with an empty row",
+            schema: schema_with(box_with({ x0: field(matrix(NUMBER), [[]]) })),
+            path: `${X0}/default/0`,
+        },
+        {
+            name: "a matrix default whose row isn't an array",
+            schema: schema_with(box_with({ x0: field(matrix(NUMBER), [1]) })),
+            path: `${X0}/default/0`,
+        },
+        {
+            name: "a ragged matrix default",
+            schema: schema_with(box_with({ x0: field(matrix(NUMBER), [[1, 2], [3]]) })),
+            path: `${X0}/default/1`,
+        },
+        {
+            name: "a matrix default with an element of the wrong type",
+            schema: schema_with(box_with({ x0: field(matrix(NUMBER), [[1], ["a"]]) })),
+            path: `${X0}/default/1/0`,
         },
         {
             name: "a oneOf which isn't an array",
@@ -793,8 +905,10 @@ describe("load_schema rejects", () => {
             path: `${X0}/oneOf`,
         },
         {
-            name: "a buffer of an array of arrays",
-            schema: schema_with(box_with({ x0: field(vector({ type: "array", items: NUMBER }), []) })),
+            name: "a buffer of an array of structs",
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [{ type: "array", items: ref("Circle") }, ref("Buffer")] }, []) }),
+            ),
             path: `${X0}/oneOf/0`,
         },
         {

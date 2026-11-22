@@ -10,7 +10,8 @@
         "labels": [null],
         "order": { "$buffer": 5 },
         "highlighted": 0,
-        "matrix": [],
+        "matrix": { "$buffer": 6 },
+        "marks": null,
         "selection": null,
         "tree": null
     },
@@ -20,6 +21,7 @@
         { "dtype": "int64", "values": [-9007199254740991] },
         { "dtype": "bool", "values": [false] },
         { "dtype": "string", "values": [""] },
-        { "dtype": "uint16", "values": [0] }
+        { "dtype": "uint16", "values": [0] },
+        { "dtype": "int16", "rows": 2, "columns": 1, "layout": "column_major", "values": [-1, 2] }
     ]
 }

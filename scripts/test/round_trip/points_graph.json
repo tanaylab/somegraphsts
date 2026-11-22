@@ -12,7 +12,8 @@
             "labels": ["x", null, "z"],
             "order": { "$buffer": 4 },
             "highlighted": 2,
-            "matrix": [[0.30000000000000004, 1e-300], [], [-2.5]],
+            "matrix": { "$buffer": 7 },
+            "marks": { "$buffer": 8 },
             "selection": { "x0": 1, "x1": 2.5 },
             "tree": {
                 "lefts": [0, 2],
@@ -42,6 +43,14 @@
         { "dtype": "string", "values": ["a", "\u00e9t\u00e9", ""] },
         { "dtype": "int32", "values": [2, 0, 1] },
         { "dtype": "string", "values": ["A", "B"] },
-        { "dtype": "string", "values": ["red", "blue"] }
+        { "dtype": "string", "values": ["red", "blue"] },
+        {
+            "dtype": "float64",
+            "rows": 3,
+            "columns": 2,
+            "layout": "column_major",
+            "values": [0.30000000000000004, 0, -2.5, 1e-300, 1, 7]
+        },
+        { "dtype": "string", "rows": 1, "columns": 2, "layout": "column_major", "values": ["m", "\u00e9"] }
     ]
 }
