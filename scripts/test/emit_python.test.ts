@@ -62,6 +62,19 @@ describe("python_module emits", () => {
         assert.match(single, /\("at", _write_index, _read_scalar_index\),/);
     });
 
+    it("the defaults of numbers or strings", () => {
+        const numbers_or_strings = { oneOf: [array_of(NUMBER), array_of(STRING), ref("Buffer")] };
+        const defaults = python_of({
+            Buffer: BUFFER,
+            Hovers: struct({
+                numbers: field(numbers_or_strings, [1, 2.5]),
+                texts: field(numbers_or_strings, ["a"]),
+            }),
+        });
+        assert.match(defaults, /numbers: npt\.ArrayLike = \(1, 2\.5\)/);
+        assert.match(defaults, /texts: npt\.ArrayLike = \("a",\)/);
+    });
+
     it("the check of an array of structs, which is a plain field", () => {
         const boxes = python_of({
             Box: struct({ x0: field(NUMBER, 0) }),

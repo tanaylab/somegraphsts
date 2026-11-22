@@ -94,29 +94,32 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "ELEMENT_DTYPES",
     "ELEMENT_NAMES",
 ]);
+// The scalars of a single type. Numbers or strings are only the elements of vectors and matrices which may be buffers.
+type SingleScalarName = Exclude<ScalarName, "number_or_string">;
+
 // The concrete types of scalar fields, which the constructors and the field assignments convert to.
-const FIELD_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
+const FIELD_SCALAR_TYPES: Readonly<Record<SingleScalarName, string>> = {
     boolean: "Bool",
     integer: "Int",
     number: "Float32",
     string: "String",
 };
 // The (permissive) types of the elements of vectors, and of the arguments of the scalar shorthands.
-const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
+const SCALAR_TYPES: Readonly<Record<SingleScalarName, string>> = {
     boolean: "Bool",
     integer: "Integer",
     number: "Real",
     string: "AbstractString",
 };
 // The types the wire helpers (`write_boolean` etc.) write scalars as.
-const WIRE_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
+const WIRE_SCALAR_TYPES: Readonly<Record<SingleScalarName, string>> = {
     boolean: "Bool",
     integer: "Int",
     number: "Float64",
     string: "String",
 };
 // The concrete types of the elements of literal vectors.
-const CONCRETE_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
+const CONCRETE_SCALAR_TYPES: Readonly<Record<SingleScalarName, string>> = {
     boolean: "Bool",
     integer: "Int",
     number: "Float64",
@@ -124,7 +127,7 @@ const CONCRETE_SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
 };
 
 // The default dtypes of the elements of vectors which may be buffers, as Julia types.
-const BUFFER_DEFAULT_TYPES: Readonly<Record<ScalarName, string>> = {
+const BUFFER_DEFAULT_TYPES: Readonly<Record<SingleScalarName, string>> = {
     boolean: "Bool",
     integer: "Int32",
     number: "Float32",
@@ -275,6 +278,8 @@ function compile_workload(model: Model): string {
         `${INDENT}${INDENT}(Int32[1], :index),`,
         `${INDENT}${INDENT}(Bool[true], :boolean),`,
         `${INDENT}${INDENT}(String["a"], :string),`,
+        `${INDENT}${INDENT}(Float32[1], :number_or_string),`,
+        `${INDENT}${INDENT}(String["a"], :number_or_string),`,
         `${INDENT})`,
         `${INDENT}${INDENT}writer = WireWriter()`,
         `${INDENT}${INDENT}reference = write_buffer(values, writer, "value", element)`,
@@ -286,6 +291,8 @@ function compile_workload(model: Model): string {
         `${INDENT}${INDENT}(Int32[1;;], :integer),`,
         `${INDENT}${INDENT}(Bool[true;;], :boolean),`,
         `${INDENT}${INDENT}(String["a";;], :string),`,
+        `${INDENT}${INDENT}(Float32[1;;], :number_or_string),`,
+        `${INDENT}${INDENT}(String["a";;], :number_or_string),`,
         `${INDENT})`,
         `${INDENT}${INDENT}writer = WireWriter()`,
         `${INDENT}${INDENT}reference = write_buffer(values, writer, "value", element)`,
@@ -648,7 +655,7 @@ function buffer_element(element: FieldType): string {
 function wire_type(type: FieldType): string {
     switch (type.kind) {
         case "scalar":
-            return WIRE_SCALAR_TYPES[type.scalar];
+            return WIRE_SCALAR_TYPES[single_scalar(type.scalar)];
         case "index":
             return "Int";
         case "enum":
@@ -811,7 +818,8 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
 
 // The expression of a checked value of a field, from a `value` (an expression), whose errors name the `path` (also an
 // expression), or null if the field isn't checked. A number field fails if it overflows a `Float32`, and an integer or
-// index field if R's integers can't hold it. A string vector or matrix field converts a categorical array to strings.
+// index field if R's integers can't hold it. A vector or matrix field of strings (or of numbers or strings) converts a
+// categorical array to strings.
 function field_check(field: Field, value: string, path: string): string | null {
     const is_nullable = field.type.kind === "nullable";
     const type = field.type.kind === "nullable" ? field.type.inner : field.type;
@@ -828,10 +836,19 @@ function field_check(field: Field, value: string, path: string): string | null {
     return is_nullable ? `(${value} === nothing ? nothing : ${check})` : check;
 }
 
-// Whether a field type is a vector or a matrix of strings or of nullable strings, or a nullable one.
+// Whether a field type is a vector or a matrix of strings, of nullable strings, or of numbers or strings, or a nullable
+// one.
 function is_strings_field(type: FieldType): boolean {
     const inner = type.kind === "nullable" ? type.inner : type;
-    return (inner.kind === "array" || inner.kind === "matrix") && is_string_element(inner.element);
+    return (
+        (inner.kind === "array" || inner.kind === "matrix") &&
+        (is_string_element(inner.element) || is_number_or_string_element(inner.element))
+    );
+}
+
+// Whether the elements of an array (or of a matrix) are numbers or strings.
+function is_number_or_string_element(element: FieldType): boolean {
+    return element.kind === "scalar" && element.scalar === "number_or_string";
 }
 
 // The declaration of a field, with its default (if any).
@@ -888,11 +905,12 @@ function docstring(signature: readonly string[], doc: Doc, items: readonly strin
 }
 
 // The Julia type of a field, or of the elements of a vector. A scalar field has a concrete type, which the constructor
-// and the field assignment convert to. A vector's (permissive) type is abstract, so the caller's data isn't copied.
+// and the field assignment convert to. A vector's (permissive) type is abstract, so the caller's data isn't copied. A
+// vector of numbers or strings is either a vector of numbers or a vector of strings, and so is a matrix.
 function julia_type(type: FieldType, is_element = false): string {
     switch (type.kind) {
         case "scalar":
-            return (is_element ? SCALAR_TYPES : FIELD_SCALAR_TYPES)[type.scalar];
+            return (is_element ? SCALAR_TYPES : FIELD_SCALAR_TYPES)[single_scalar(type.scalar)];
         case "index":
             return is_element ? "Integer" : "Int";
         case "tree":
@@ -902,11 +920,17 @@ function julia_type(type: FieldType, is_element = false): string {
         case "enum":
             return type.name;
         case "array":
+            if (is_number_or_string_element(type.element)) {
+                return "Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}";
+            }
             return `AbstractVector{<:${julia_type(type.element, true)}}`;
         case "matrix":
             // The wire helpers write every matrix as a buffer.
             if (type.buffer === null) {
                 throw new Error("cannot generate Julia: a matrix which can't be sent as a buffer");
+            }
+            if (is_number_or_string_element(type.element)) {
+                return "Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}";
             }
             return `AbstractMatrix{<:${julia_type(type.element, true)}}`;
         case "nullable":
@@ -916,23 +940,36 @@ function julia_type(type: FieldType, is_element = false): string {
     }
 }
 
-// The Julia type of the elements of a literal vector which may be a buffer: the default dtype of its elements.
-function buffer_default_type(element: FieldType): string {
+// The Julia type of the elements of a literal vector which may be a buffer: the default dtype of its elements. Numbers
+// or strings are strings if the `first` value is a string.
+function buffer_default_type(element: FieldType, first: JsonValue | undefined): string {
     switch (element.kind) {
         case "index":
             return "Int32";
         case "scalar":
+            if (element.scalar === "number_or_string") {
+                return typeof first === "string" ? "String" : "Float32";
+            }
             return BUFFER_DEFAULT_TYPES[element.scalar];
         default:
             throw new Error(`internal error: a buffer of ${element.kind} elements`); // ONLY SEEMS TESTED
     }
 }
 
+// A scalar of a single type, which fails for numbers or strings. These are only the elements of vectors and matrices
+// which may be buffers, so the code of scalar fields and of the elements of other vectors never sees them.
+function single_scalar(scalar: ScalarName): SingleScalarName {
+    if (scalar === "number_or_string") {
+        throw new Error("internal error: numbers or strings outside of a buffer"); // UNTESTED
+    }
+    return scalar;
+}
+
 // The concrete Julia type of the elements of a literal vector.
 function concrete_type(type: FieldType): string {
     switch (type.kind) {
         case "scalar":
-            return CONCRETE_SCALAR_TYPES[type.scalar];
+            return CONCRETE_SCALAR_TYPES[single_scalar(type.scalar)];
         case "index":
             return "Int";
         case "tree":
@@ -985,7 +1022,8 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
                 throw new Error(`internal error: the array ${JSON.stringify(value)} isn't an array`); // UNTESTED
             }
             const elements = value.map((element) => julia_value(type.element, element, model));
-            const element_type = type.buffer === null ? concrete_type(type.element) : buffer_default_type(type.element);
+            const element_type =
+                type.buffer === null ? concrete_type(type.element) : buffer_default_type(type.element, value[0]);
             return `${element_type}[${elements.join(", ")}]`;
         }
         case "matrix": {
@@ -993,7 +1031,7 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
                 throw new Error(`internal error: the matrix ${JSON.stringify(value)} isn't rows`); // UNTESTED
             }
             const rows = value.map((row) => row.map((element) => julia_value(type.element, element, model)));
-            const element_type = buffer_default_type(type.element);
+            const element_type = buffer_default_type(type.element, value[0]?.[0]);
             // A matrix of one column is `T[a; b;;]`, since `T[a; b]` is a vector.
             if (rows.every((row) => row.length === 1)) {
                 return `${element_type}[${rows.map((row) => row.join("")).join("; ")};;]`;
@@ -1031,6 +1069,8 @@ function scalar_value(scalar: ScalarName, value: JsonValue | undefined): string 
                 throw new Error(`internal error: the string ${JSON.stringify(value)} isn't one`); // UNTESTED
             }
             return JSON.stringify(value).replaceAll("$", "\\$");
+        case "number_or_string":
+            return scalar_value(typeof value === "string" ? "string" : "number", value);
         default:
             return unreachable(scalar);
     }
@@ -1086,7 +1126,7 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
     const conversions: Conversion[] = scalars.flatMap(({ scalar, member, field }) => {
         const scalar_conversion = {
             target: union.name,
-            argument: SCALAR_TYPES[scalar],
+            argument: SCALAR_TYPES[single_scalar(scalar)],
             result: member.name,
             statements: [],
             fields: [`${field.name} = value`],

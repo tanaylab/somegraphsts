@@ -211,6 +211,8 @@ end
         @test data.matrix == Float32[1 2.5]
         @test data.labels === nothing
         @test data.marks === nothing
+        @test data.hovers === nothing
+        @test data.cell_hovers === nothing
         @test data.tree === nothing
     end
 
@@ -326,6 +328,28 @@ end
         @test named_palette.name === "Title"
         named_palette.name = CategoricalArrays.categorical(["Viridis"])[1]
         @test named_palette.name === "Viridis"
+
+        hovers = PointsGraphData(; hovers = names).hovers
+        @test hovers isa Vector{String}
+        @test hovers == ["a", "b", "a"]
+        data.cell_hovers = marks
+        @test data.cell_hovers isa Matrix{String}
+        @test data.cell_hovers == ["a" "b"; "c" "a"]
+        @test_throws MethodError data.hovers = with_missing
+    end
+
+    @testset "numbers or strings" begin
+        data = PointsGraphData(; hovers = [1, 2.5], cell_hovers = ["a" "b"])
+        @test data.hovers == [1, 2.5]
+        @test data.cell_hovers == ["a" "b"]
+        data.hovers = SubString.(["a", "b"], 1, 1)
+        @test data.hovers == ["a", "b"]
+        data.cell_hovers = Int8[1 2]
+        @test data.cell_hovers == [1 2]
+        @test_throws MethodError PointsGraphData(; hovers = Any[1, "a"])
+        @test_throws MethodError data.hovers = Any[1, "a"]
+        @test_throws MethodError data.cell_hovers = Any[1 "a"]
+        @test_throws MethodError data.hovers = [true, "a"]
     end
 
     @testset "abstract types" begin
@@ -402,11 +426,27 @@ end
         @test convert(ContinuousPalette, ([0], ["red"])).values == [0]
         data = convert(
             PointsGraphData,
-            ([1.0], nothing, [3], nothing, nothing, [nothing], [1], 1, [1.0;;], nothing, nothing, nothing),
+            (
+                [1.0],
+                nothing,
+                [3],
+                nothing,
+                nothing,
+                [nothing],
+                [1],
+                1,
+                [1.0;;],
+                nothing,
+                ["h"],
+                nothing,
+                nothing,
+                nothing,
+            ),
         )
         @test data.order == [1]
         @test data.matrix == [1.0;;]
         @test data.highlighted == 1
+        @test data.hovers == ["h"]
         configuration = convert(
             PointsGraphConfiguration,
             (fast, Circle(), AutomaticColors(), Box(), Size(; width = 1, height = 1), nothing, true, "T"),
@@ -647,6 +687,73 @@ end
             marks = from_wire(PointsGraphData, text, buffers).marks
             @test marks == ["a" "b"; "c" "d"]
             @test marks isa PermutedDimsArray{String}
+        end
+
+        @testset "numbers or strings" begin
+            by_rows = Float32[1 3; 2 4]
+            for (hovers, cell_hovers, hovers_dtype, cell_hovers_dtype, layout) in (
+                (Float64[1.5, 2], ["a" "b"; "c" "d"], "float64", "string", "column_major"),
+                (["a", "b"], transpose(by_rows), "string", "float32", "row_major"),
+                (Real[1, 2.5], PermutedDimsArray(["a" "c"; "b" "d"], (2, 1)), "float32", "string", "row_major"),
+                (
+                    CategoricalArrays.categorical(["a", "b"]),
+                    CategoricalArrays.categorical(["a" "b"; "c" "d"]),
+                    "string",
+                    "string",
+                    "column_major",
+                ),
+            )
+                data = PointsGraphData(; hovers, cell_hovers)
+                text, buffers = to_wire(data)
+                json = message_json(text)
+                description = name -> json["buffers"][json["value"][name]["\$buffer"] + 1]
+                @test description("hovers")["dtype"] == hovers_dtype
+                @test description("cell_hovers")["dtype"] == cell_hovers_dtype
+                @test description("cell_hovers")["layout"] == layout
+                back = from_wire(PointsGraphData, text, buffers)
+                @test back.hovers == data.hovers
+                @test back.cell_hovers == data.cell_hovers
+                @test eltype(back.hovers) == (hovers_dtype == "string" ? String : CASE_DTYPES[hovers_dtype])
+            end
+            text, buffers = to_wire(PointsGraphData(; cell_hovers = transpose(by_rows)))
+            json = message_json(text)
+            @test buffers[json["value"]["cell_hovers"]["\$buffer"] + 1] == collect(reinterpret(UInt8, vec(by_rows)))
+            @test_throws "value.hovers[2]: is not finite: NaN" to_wire(PointsGraphData(; hovers = [1.0, NaN]))
+            @test_throws "value.cell_hovers[1, 2]: is not finite: Inf" to_wire(
+                PointsGraphData(; cell_hovers = transpose(Float32[1 2; Inf32 4])),
+            )
+            @test_throws "value.hovers: is empty" to_wire(PointsGraphData(; hovers = String[]))
+            @test_throws "value.hovers[1]: contains a NUL" to_wire(PointsGraphData(; hovers = ["a\0"]))
+
+            text, buffers = to_wire(PointsGraphData())
+            json = message_json(text)
+            for (hovers, cell_hovers, hovers_type, cell_hovers_type) in (
+                ([1, 2.5], [["a", "b"]], Vector{Float32}, Matrix{String}),
+                (["a"], [[1], [2.5]], Vector{String}, Matrix{Float32}),
+            )
+                json["value"]["hovers"] = hovers
+                json["value"]["cell_hovers"] = cell_hovers
+                data = from_wire(PointsGraphData, JSON.json(json), buffers)
+                @test data.hovers isa hovers_type
+                @test data.hovers == hovers
+                @test data.cell_hovers isa cell_hovers_type
+                @test data.cell_hovers == permutedims(reduce(hcat, cell_hovers))
+            end
+            reader = SomeGraphsSchema.WireReader(Vector{UInt8}[], Any[], "x")
+            @test_throws "x: expected an array" SomeGraphsSchema.read_bufferable(5, reader, "x", :number_or_string)
+            @test_throws "x: is empty" SomeGraphsSchema.read_bufferable(Any[], reader, "x", :number_or_string)
+            @test_throws "x: expected an array" SomeGraphsSchema.read_bufferable_matrix(
+                5,
+                reader,
+                "x",
+                :number_or_string,
+            )
+            @test_throws "x[1]: is empty" SomeGraphsSchema.read_bufferable_matrix(
+                Any[Any[]],
+                reader,
+                "x",
+                :number_or_string,
+            )
         end
 
         @testset "failures to read" begin

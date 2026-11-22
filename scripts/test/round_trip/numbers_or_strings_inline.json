@@ -1,0 +1,56 @@
+{
+    "type": "PointsGraphData",
+    "value": {
+        "kind": "PointsGraphData",
+        "xs": { "$buffer": 0 },
+        "sizes": null,
+        "counts": { "$buffer": 1 },
+        "mask": null,
+        "names": null,
+        "labels": null,
+        "order": { "$buffer": 2 },
+        "highlighted": null,
+        "matrix": { "$buffer": 3 },
+        "marks": null,
+        "hovers": ["a", ""],
+        "cell_hovers": [
+            [1, -2],
+            [3, 4.5]
+        ],
+        "selection": null,
+        "tree": null
+    },
+    "buffers": [
+        { "dtype": "float32", "values": [0, 1] },
+        { "dtype": "int32", "values": [1, 1] },
+        { "dtype": "int32", "values": [0, 1] },
+        { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+    ],
+    "written": {
+        "value": {
+            "kind": "PointsGraphData",
+            "xs": { "$buffer": 0 },
+            "sizes": null,
+            "counts": { "$buffer": 1 },
+            "mask": null,
+            "names": null,
+            "labels": null,
+            "order": { "$buffer": 2 },
+            "highlighted": null,
+            "matrix": { "$buffer": 3 },
+            "marks": null,
+            "hovers": { "$buffer": 4 },
+            "cell_hovers": { "$buffer": 5 },
+            "selection": null,
+            "tree": null
+        },
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
+            { "dtype": "string", "values": ["a", ""] },
+            { "dtype": "float32", "rows": 2, "columns": 2, "layout": "row_major", "values": [1, -2, 3, 4.5] }
+        ]
+    }
+}

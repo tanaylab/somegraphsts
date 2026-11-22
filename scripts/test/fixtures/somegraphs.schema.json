@@ -287,6 +287,34 @@
                     ],
                     "default": null
                 },
+                "hovers": {
+                    "description": "The hover value of each point, numbers or strings, if any.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
+                "cell_hovers": {
+                    "description": "The hover value of each cell of the `matrix`, numbers or strings, if any.",
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "array", "minItems": 1, "items": { "type": "number" } }
+                        },
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+                        },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
                 "selection": {
                     "description": "The selected {Box}, if any.",
                     "oneOf": [{ "$ref": "#/$defs/Box" }, { "type": "null" }],

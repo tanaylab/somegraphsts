@@ -4,8 +4,11 @@ import { unreachable } from "./unreachable.ts";
 /** A JSON value, as written in the schema. Defaults are kept in this form. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
-/** The scalar types of JSON Schema. */
-export type ScalarName = "boolean" | "integer" | "number" | "string";
+/**
+ * The scalar types of JSON Schema, and `number_or_string`, the element of an array (or a matrix) of numbers or of
+ * strings, which may also be sent as a buffer. Such an array is all numbers or all strings.
+ */
+export type ScalarName = "boolean" | "integer" | "number" | "string" | "number_or_string";
 
 /**
  * Whether a definition is in the inputs schema (the values the wrappers fill) or in the outputs schema (the results of
@@ -126,7 +129,8 @@ export const INTEGER_DTYPES: readonly Dtype[] = [
 
 /**
  * The dtypes a buffer may have for the elements of an array: any numeric dtype for numbers, an integer dtype for
- * integers and indices, `bool` for booleans, and `string` for strings.
+ * integers and indices, `bool` for booleans, `string` for strings, and any of the numeric dtypes or `string` for
+ * numbers or strings.
  *
  * @param element The element type of an array which may be sent as a buffer.
  * @returns The allowed dtypes.
@@ -147,6 +151,8 @@ export function element_dtypes(element: FieldType): readonly Dtype[] {
             return ["bool"];
         case "string":
             return ["string"];
+        case "number_or_string":
+            return ["float32", "float64", ...INTEGER_DTYPES, "string"];
         default:
             return unreachable(element.scalar);
     }

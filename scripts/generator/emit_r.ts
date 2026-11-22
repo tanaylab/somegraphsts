@@ -62,7 +62,10 @@ const KEYWORDS: ReadonlySet<string> = new Set([
 ]);
 // The names the file itself defines, which no definition may take.
 const MODULE_NAMES: ReadonlySet<string> = new Set([GRAPH, "SchemaStruct", "schema_version", "to_wire", "from_wire"]);
-const SCALAR_CHECKS: Readonly<Record<ScalarName, string>> = {
+// The scalar types of single values. A number or a string is only the element of an array (or a matrix) which may be a
+// buffer.
+type SingleScalarName = Exclude<ScalarName, "number_or_string">;
+const SCALAR_CHECKS: Readonly<Record<SingleScalarName, string>> = {
     boolean: ".check_bool",
     integer: ".check_int",
     number: ".check_float",
@@ -74,9 +77,10 @@ const VECTOR_NAMES: Readonly<Record<ScalarName | "index", string>> = {
     integer: "integers",
     number: "doubles",
     string: "strings",
+    number_or_string: "numbers_or_strings",
     index: "indices",
 };
-const SCALAR_PREDICATES: Readonly<Record<ScalarName, string>> = {
+const SCALAR_PREDICATES: Readonly<Record<SingleScalarName, string>> = {
     boolean: ".is_logical_scalar",
     integer: ".is_integer_scalar",
     number: ".is_number_scalar",
@@ -84,14 +88,14 @@ const SCALAR_PREDICATES: Readonly<Record<ScalarName, string>> = {
 };
 // The readers of scalar fields. A number field must fit in a float32, but an element of an array of numbers is read by
 // `.read_number`.
-const SCALAR_READERS: Readonly<Record<ScalarName, string>> = {
+const SCALAR_READERS: Readonly<Record<SingleScalarName, string>> = {
     boolean: ".read_bool",
     integer: ".read_int",
     number: ".read_float",
     string: ".read_str",
 };
 // The missing value and the prototype of an element, of the vector of each scalar type.
-const VECTOR_VALUES: Readonly<Record<ScalarName, { readonly na: string; readonly prototype: string }>> = {
+const VECTOR_VALUES: Readonly<Record<SingleScalarName, { readonly na: string; readonly prototype: string }>> = {
     boolean: { na: "NA", prototype: "logical(1)" },
     integer: { na: "NA_integer_", prototype: "integer(1)" },
     number: { na: "NA_real_", prototype: "double(1)" },
@@ -356,11 +360,19 @@ function is_scalar_element(type: FieldType): boolean {
     return element.kind === "scalar" || element.kind === "index";
 }
 
+// The scalar type of a single value, which is never a number or a string.
+function single_scalar(scalar: ScalarName): SingleScalarName {
+    if (scalar === "number_or_string") {
+        throw new Error("internal error: a number or a string isn't a single value"); // UNTESTED
+    }
+    return scalar;
+}
+
 // The check of a field type, which converts its shorthands.
 function check_expression(type: FieldType, model: Model): RExpression {
     switch (type.kind) {
         case "scalar":
-            return SCALAR_CHECKS[type.scalar];
+            return SCALAR_CHECKS[single_scalar(type.scalar)];
         case "index":
             return ".check_index";
         case "tree":
@@ -462,7 +474,7 @@ function write_expression(type: FieldType): string {
 function read_expression(type: FieldType, model: Model): RExpression {
     switch (type.kind) {
         case "scalar":
-            return SCALAR_READERS[type.scalar];
+            return SCALAR_READERS[single_scalar(type.scalar)];
         case "index":
             return ".read_index";
         case "enum":
@@ -523,7 +535,7 @@ function read_expression(type: FieldType, model: Model): RExpression {
 function vector_value(type: FieldType, which: "na" | "prototype"): string {
     switch (type.kind) {
         case "scalar":
-            return VECTOR_VALUES[type.scalar][which];
+            return VECTOR_VALUES[single_scalar(type.scalar)][which];
         case "index":
             return VECTOR_VALUES.integer[which];
         case "enum":
@@ -554,7 +566,7 @@ function union_check(union: UnionDefinition, model: Model): RExpression {
     const { scalars, map } = union_shorthands(model, union, "R");
     const scalar_members = scalars.map(({ scalar, member, field }) =>
         r_call("list", [
-            `is_scalar = ${SCALAR_PREDICATES[scalar]}`,
+            `is_scalar = ${SCALAR_PREDICATES[single_scalar(scalar)]}`,
             `member = "${member.name}"`,
             `field = "${field.name}"`,
         ]),
@@ -660,6 +672,8 @@ function scalar_value(scalar: ScalarName, value: JsonValue | undefined): string 
                 throw new Error(`internal error: the string ${JSON.stringify(value)} isn't one`); // UNTESTED
             }
             return JSON.stringify(value);
+        case "number_or_string":
+            return scalar_value(typeof value === "number" ? "number" : "string", value);
         default:
             return unreachable(scalar);
     }

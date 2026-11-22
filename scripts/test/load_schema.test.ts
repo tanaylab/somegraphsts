@@ -59,6 +59,14 @@ function matrix(items: Json, ...alternatives: Json[]): Json {
     return { oneOf: [array_of(array_of(items)), ref("Buffer"), ...alternatives] };
 }
 
+function numbers_or_strings(...alternatives: Json[]): Json {
+    return { oneOf: [array_of(NUMBER), array_of(STRING), ref("Buffer"), ...alternatives] };
+}
+
+function matrix_of_numbers_or_strings(...alternatives: Json[]): Json {
+    return { oneOf: [array_of(array_of(NUMBER)), array_of(array_of(STRING)), ref("Buffer"), ...alternatives] };
+}
+
 const BUFFERABLE = vector(NUMBER);
 
 const BASE_DEFINITIONS: Json = {
@@ -214,6 +222,8 @@ describe("load_schema", () => {
                         marks: field(matrix(STRING, NULL), null),
                         labels: field(array_of({ oneOf: [STRING, NULL] }), ["a", null]),
                         shapes: field({ type: "array", items: ref("Shape") }, []),
+                        hovers: field(numbers_or_strings(NULL), ["a", "b"]),
+                        cell_hovers: field(matrix_of_numbers_or_strings(), [[1, 2.5]]),
                     }),
                 ),
             ),
@@ -241,6 +251,8 @@ describe("load_schema", () => {
                     buffer: null,
                 },
                 { kind: "array", element: { kind: "union", name: "Shape" }, buffer: null },
+                { kind: "nullable", inner: vector_of("number_or_string") },
+                matrix_of("number_or_string"),
             ],
         );
     });
@@ -910,6 +922,54 @@ describe("load_schema rejects", () => {
                 box_with({ x0: field({ oneOf: [{ type: "array", items: ref("Circle") }, ref("Buffer")] }, []) }),
             ),
             path: `${X0}/oneOf/0`,
+        },
+        {
+            name: "numbers or strings whose first array isn't of numbers",
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [array_of(STRING), array_of(NUMBER), ref("Buffer")] }, ["a"]) }),
+            ),
+            path: `${X0}/oneOf/0`,
+        },
+        {
+            name: "numbers or strings whose second array isn't of strings",
+            schema: schema_with(
+                box_with({
+                    x0: field({ oneOf: [array_of(NUMBER), array_of({ type: "integer" }), ref("Buffer")] }, [1]),
+                }),
+            ),
+            path: `${X0}/oneOf/1`,
+        },
+        {
+            name: "numbers or strings of two ranks",
+            schema: schema_with(
+                box_with({ x0: field({ oneOf: [array_of(NUMBER), array_of(array_of(STRING)), ref("Buffer")] }, [1]) }),
+            ),
+            path: `${X0}/oneOf/1`,
+        },
+        {
+            name: "numbers or strings without a buffer",
+            schema: schema_with(box_with({ x0: field({ oneOf: [array_of(NUMBER), array_of(STRING), NULL] }, null) })),
+            path: `${X0}/oneOf`,
+        },
+        {
+            name: "a default which mixes numbers and strings",
+            schema: schema_with(box_with({ x0: field(numbers_or_strings(), [1, "a"]) })),
+            path: `${X0}/default/1`,
+        },
+        {
+            name: "a default of numbers or strings which starts with a boolean",
+            schema: schema_with(box_with({ x0: field(numbers_or_strings(), [true]) })),
+            path: `${X0}/default/0`,
+        },
+        {
+            name: "a matrix default which mixes numbers and strings across rows",
+            schema: schema_with(box_with({ x0: field(matrix_of_numbers_or_strings(), [["a"], [1]]) })),
+            path: `${X0}/default/1/0`,
+        },
+        {
+            name: "a matrix default of numbers or strings which starts with a null",
+            schema: schema_with(box_with({ x0: field(matrix_of_numbers_or_strings(), [[null]]) })),
+            path: `${X0}/default/0/0`,
         },
         {
             name: "a field without a description",

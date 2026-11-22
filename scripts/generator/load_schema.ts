@@ -25,6 +25,8 @@
 // - A property's `oneOf` is either nullable (one of its alternatives is `{"type": "null"}`), or an array that may also
 //   be sent as a buffer (an inline array and a `Buffer` reference), or both. In the inputs, every property which is a
 //   vector of scalars or indices, or a matrix, may also be sent as a buffer.
+// - An array of numbers or strings is a `oneOf` of an inline array of numbers, an inline array of strings of the same
+//   rank, and a `Buffer` reference, maybe with `{"type": "null"}`. Its value is all numbers or all strings.
 // - Only types are given: there are no value constraints such as `minimum` (except in the special definitions and the
 //   `minItems` of scalar arrays).
 // - A struct of the inputs named `XGraph` is a graph kind, with exactly the fields `data: XGraphData` and
@@ -707,20 +709,30 @@ function reference_type(spec: JsonObject, path: string, context: Context): Field
     }
 }
 
-// The type of a property's `oneOf`: nullable, an array which may be sent as a buffer, or both.
+// The type of a property's `oneOf`: nullable, an array which may be sent as a buffer (of numbers or strings, if it has
+// two inline alternatives), or both.
 function one_of_type(alternatives: unknown, path: string, context: Context): FieldType {
     if (!Array.isArray(alternatives)) {
         throw new SchemaError(path, "expected an array");
     }
     const is_null = (alternative: unknown) => isDeepStrictEqual(alternative, { type: "null" });
     const n_nulls = alternatives.filter(is_null).length;
-    const [first, second, ...rest] = alternatives
+    const [first, second, third, ...rest] = alternatives
         .map((alternative: unknown, index) => ({ alternative, path: `${path}/${String(index)}` }))
         .filter(({ alternative }) => !is_null(alternative));
     const buffer = second === undefined ? null : referenced_buffer(second.alternative, context);
+    const third_buffer = third === undefined ? null : referenced_buffer(third.alternative, context);
     let type: FieldType;
-    if (first !== undefined && buffer !== null && rest.length === 0 && n_nulls <= 1) {
+    if (first !== undefined && buffer !== null && third === undefined && n_nulls <= 1) {
         type = bufferable_array_type(first, buffer, context);
+    } else if (
+        first !== undefined &&
+        second !== undefined &&
+        third_buffer !== null &&
+        rest.length === 0 &&
+        n_nulls <= 1
+    ) {
+        type = numbers_or_strings_type(first, second, third_buffer, context);
     } else if (first !== undefined && second === undefined && n_nulls === 1) {
         type = parse_type(first.alternative, first.path, context, []);
     } else {
@@ -761,6 +773,37 @@ function bufferable_array_type(
         throw new SchemaError(array.path, `expected a vector of scalars or indices, or a matrix, to match ${buffer}`);
     }
     return { kind: "array", element: array_type.element, buffer };
+}
+
+// The type of an array of numbers or strings, which may also be sent as a buffer: an inline array of numbers, an inline
+// array of strings of the same rank, then a buffer reference.
+function numbers_or_strings_type(
+    numbers: { alternative: unknown; path: string },
+    strings: { alternative: unknown; path: string },
+    buffer: string,
+    context: Context,
+): FieldType {
+    const numbers_type = parse_type(numbers.alternative, numbers.path, context, []);
+    const strings_type = parse_type(strings.alternative, strings.path, context, []);
+    if (!is_array_of(numbers_type, "number")) {
+        throw new SchemaError(numbers.path, `expected a vector or a matrix of numbers, to match ${buffer}`);
+    }
+    if (!is_array_of(strings_type, "string") || strings_type.kind !== numbers_type.kind) {
+        throw new SchemaError(
+            strings.path,
+            `expected a ${numbers_type.kind === "matrix" ? "matrix" : "vector"} of strings, to match the numbers`,
+        );
+    }
+    return { kind: numbers_type.kind, element: { kind: "scalar", scalar: "number_or_string" }, buffer };
+}
+
+// Whether a type is a vector or a matrix of a scalar type.
+function is_array_of(type: FieldType, scalar: ScalarName): type is FieldType & { kind: "array" | "matrix" } {
+    return (
+        (type.kind === "array" || type.kind === "matrix") &&
+        type.element.kind === "scalar" &&
+        type.element.scalar === scalar
+    );
 }
 
 // Parse a description into its parts, checking its `{Name}` references (outside code spans).
@@ -840,24 +883,30 @@ function check_value(
             }
             return;
         }
-        case "array":
+        case "array": {
             check_array_value(value, is_scalar_element(type.element), path);
-            value.forEach((element: unknown, index) => {
-                check_value(type.element, element, `${path}/${String(index)}`, definitions);
+            const element = settled_element(type.element, value[0], `${path}/0`);
+            value.forEach((item: unknown, index) => {
+                check_value(element, item, `${path}/${String(index)}`, definitions);
             });
             return;
+        }
         case "matrix": {
             check_array_value(value, true, path);
+            const first_row = value[0];
+            check_array_value(first_row, true, `${path}/0`);
+            const element = settled_element(type.element, first_row[0], `${path}/0/0`);
             value.forEach((row: unknown, row_index) => {
                 const row_path = `${path}/${String(row_index)}`;
                 check_array_value(row, true, row_path);
-                // The first row was checked first.
-                const n_columns = (value[0] as unknown[]).length;
-                if (row.length !== n_columns) {
-                    throw new SchemaError(row_path, `expected ${String(n_columns)} elements, as in the first row`);
+                if (row.length !== first_row.length) {
+                    throw new SchemaError(
+                        row_path,
+                        `expected ${String(first_row.length)} elements, as in the first row`,
+                    );
                 }
-                row.forEach((element: unknown, column_index) => {
-                    check_value(type.element, element, `${row_path}/${String(column_index)}`, definitions);
+                row.forEach((item: unknown, column_index) => {
+                    check_value(element, item, `${row_path}/${String(column_index)}`, definitions);
                 });
             });
             return;
@@ -899,9 +948,26 @@ function is_scalar(scalar: ScalarName, value: unknown): boolean {
             return typeof value === "number";
         case "string":
             return typeof value === "string";
+        case "number_or_string":
+            throw new Error("internal error: a number or string is checked as the first element"); // ONLY SEEMS TESTED
         default:
             return unreachable(scalar);
     }
+}
+
+// The element type of an array's (default) value: for numbers or strings, the kind of its first element (at `path`),
+// so the array is all numbers or all strings.
+function settled_element(element: FieldType, first: unknown, path: string): FieldType {
+    if (element.kind !== "scalar" || element.scalar !== "number_or_string") {
+        return element;
+    }
+    if (typeof first === "number") {
+        return { kind: "scalar", scalar: "number" };
+    }
+    if (typeof first === "string") {
+        return { kind: "scalar", scalar: "string" };
+    }
+    throw new SchemaError(path, "expected a number or a string");
 }
 
 // Whether a value is a non-negative integer.

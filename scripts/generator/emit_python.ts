@@ -115,25 +115,27 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "from_wire",
     "SCHEMA_VERSION",
 ]);
-const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
+// The scalar types of a single value. A number or string is only the element of an array sent as a buffer.
+type SingleScalar = Exclude<ScalarName, "number_or_string">;
+const SCALAR_TYPES: Readonly<Record<SingleScalar, string>> = {
     boolean: "bool",
     integer: "int",
     number: "float",
     string: "str",
 };
-const SCALAR_CHECKS: Readonly<Record<ScalarName, string>> = {
+const SCALAR_CHECKS: Readonly<Record<SingleScalar, string>> = {
     boolean: "_check_bool",
     integer: "_check_int",
     number: "_check_float",
     string: "_check_str",
 };
-const SCALAR_WRITERS: Readonly<Record<ScalarName, string>> = {
+const SCALAR_WRITERS: Readonly<Record<SingleScalar, string>> = {
     boolean: "_write_bool",
     integer: "_write_int",
     number: "_write_float",
     string: "_write_str",
 };
-const SCALAR_READERS: Readonly<Record<ScalarName, string>> = {
+const SCALAR_READERS: Readonly<Record<SingleScalar, string>> = {
     boolean: "_read_bool",
     integer: "_read_int",
     number: "_read_float",
@@ -161,6 +163,7 @@ const SCALAR_ELEMENTS: Readonly<Record<ScalarName, string>> = {
     integer: "_INTEGERS",
     number: "_NUMBERS",
     string: "_STRINGS",
+    number_or_string: "_NUMBERS_OR_STRINGS",
 };
 // The numpy array type of an array of each scalar type which may be sent as a buffer (of indices, as of integers).
 const SCALAR_ARRAY_TYPES: Readonly<Record<ScalarName, string>> = {
@@ -168,9 +171,10 @@ const SCALAR_ARRAY_TYPES: Readonly<Record<ScalarName, string>> = {
     integer: "npt.NDArray[np.integer[Any]]",
     number: "npt.NDArray[np.number[Any]]",
     string: "npt.NDArray[Any]",
+    number_or_string: "npt.NDArray[Any]",
 };
 // The predicates of the scalar shorthands of a union.
-const SCALAR_PREDICATES: Readonly<Record<ScalarName, string>> = {
+const SCALAR_PREDICATES: Readonly<Record<SingleScalar, string>> = {
     boolean: "_is_bool",
     integer: "_is_int",
     number: "_is_float",
@@ -528,7 +532,7 @@ function assignment(field: Field, model: Model): string {
 function stored_type(type: FieldType): string {
     switch (type.kind) {
         case "scalar":
-            return SCALAR_TYPES[type.scalar];
+            return SCALAR_TYPES[single_scalar(type.scalar)];
         case "index":
             return "int";
         case "tree":
@@ -576,6 +580,14 @@ function element_scalar(element: FieldType): ScalarName {
     }
 }
 
+// The scalar type of a single value, which is never a number or string.
+function single_scalar(scalar: ScalarName): SingleScalar {
+    if (scalar === "number_or_string") {
+        throw new Error("internal error: a number or string outside an array"); // UNTESTED
+    }
+    return scalar;
+}
+
 // The Python constant of the elements of an array which may be sent as a buffer.
 function elements_constant(element: FieldType): string {
     return element.kind === "index" ? "_INDICES" : SCALAR_ELEMENTS[element_scalar(element)];
@@ -590,7 +602,7 @@ function input_type(type: FieldType, model: Model): string {
             const { scalars, map, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
             return [
                 type.name,
-                ...scalars.map(({ scalar }) => SCALAR_TYPES[scalar]),
+                ...scalars.map(({ scalar }) => SCALAR_TYPES[single_scalar(scalar)]),
                 ...(map === null ? [] : ["dict[Any, Any]"]),
                 ...(pairs === null ? [] : ["Sequence[tuple[Any, Any]]"]),
             ].join(" | ");
@@ -650,7 +662,7 @@ function field_read_expression(type: FieldType): string {
 function check_expression(type: FieldType): string {
     switch (type.kind) {
         case "scalar":
-            return SCALAR_CHECKS[type.scalar];
+            return SCALAR_CHECKS[single_scalar(type.scalar)];
         case "index":
             return "_check_index";
         case "tree":
@@ -678,7 +690,7 @@ function check_expression(type: FieldType): string {
 function write_expression(type: FieldType): string {
     switch (type.kind) {
         case "scalar":
-            return SCALAR_WRITERS[type.scalar];
+            return SCALAR_WRITERS[single_scalar(type.scalar)];
         case "index":
             return "_write_index";
         case "tree":
@@ -708,7 +720,7 @@ function write_expression(type: FieldType): string {
 function read_expression(type: FieldType): string {
     switch (type.kind) {
         case "scalar":
-            return SCALAR_READERS[type.scalar];
+            return SCALAR_READERS[single_scalar(type.scalar)];
         case "index":
             return "_read_index";
         case "tree":
@@ -743,7 +755,8 @@ function convert_expression(type: FieldType, value: string, path: string, model:
         case "union": {
             const { scalars, map, pairs } = union_shorthands(model, union_named(model, type.name), "Python");
             const scalar_items = scalars.map(
-                ({ scalar, member, field }) => `(${SCALAR_PREDICATES[scalar]}, ${member.name}, "${field.name}")`,
+                ({ scalar, member, field }) =>
+                    `(${SCALAR_PREDICATES[single_scalar(scalar)]}, ${member.name}, "${field.name}")`,
             );
             const scalars_text =
                 scalar_items.length === 1 ? `(${String(scalar_items[0])},)` : `(${scalar_items.join(", ")})`;
@@ -850,6 +863,11 @@ function scalar_value(scalar: ScalarName, value: JsonValue | undefined): string 
                 throw new Error(`internal error: the string ${JSON.stringify(value)} isn't one`); // UNTESTED
             }
             return JSON.stringify(value);
+        case "number_or_string":
+            if (typeof value !== "number" && typeof value !== "string") {
+                throw new Error(`internal error: ${JSON.stringify(value)} isn't a number or a string`); // UNTESTED
+            }
+            return typeof value === "number" ? String(value) : JSON.stringify(value);
         default:
             return unreachable(scalar);
     }

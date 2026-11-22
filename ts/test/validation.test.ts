@@ -33,6 +33,8 @@ const DATA: Json = {
         [3, 4],
     ],
     marks: null,
+    hovers: null,
+    cell_hovers: null,
     selection: null,
     tree: null,
 };
@@ -404,10 +406,55 @@ describe("validate_message", () => {
             [{ order: reference }, floats, 'graph.data.order: is not a dtype of integers: "float64"'],
             [{ mask: reference }, bytes, 'graph.data.mask: is not a dtype of booleans: "int8"'],
             [{ names: reference }, floats, 'graph.data.names: is not a dtype of strings: "float64"'],
+            [
+                { hovers: reference },
+                bytes_buffer("bool", 2, [0, 1]),
+                'graph.data.hovers: is not a dtype of numbers or strings: "bool"',
+            ],
         ];
         for (const [data, buffer, problem] of cases) {
             assert.deepEqual(problems_of(graph_with(data), [...BUFFERS, buffer]), [problem]);
         }
+    });
+
+    it("accepts inline numbers or strings, and buffers of either", () => {
+        const strings = bytes_buffer("string", 2, [97, 0, 98, 0]);
+        const numbers = matrix_buffer("int16", 1, 2, "column_major", new Int16Array(2));
+        // The inline mask has neither numbers nor strings.
+        const cases: Json[] = [
+            { hovers: [1, 2.5], cell_hovers: [["a"], ["b"]], mask: [true, false] },
+            { hovers: ["a", ""], cell_hovers: [[1, 2]] },
+        ];
+        for (const data of cases) {
+            assert.deepEqual(problems_of(graph_with(data)), []);
+        }
+        assert.deepEqual(
+            problems_of(graph_with({ hovers: { $buffer: 1 }, cell_hovers: { $buffer: 2 } }), [
+                ...BUFFERS,
+                strings,
+                numbers,
+            ]),
+            [],
+        );
+    });
+
+    it("rejects inline numbers and strings which are mixed, or neither", () => {
+        assert.deepEqual(problems_of(graph_with({ hovers: [1, "a", 2] })), ["graph.data.hovers[1]: expected a number"]);
+        assert.deepEqual(
+            problems_of(
+                graph_with({
+                    cell_hovers: [
+                        ["a", "b"],
+                        ["c", 1],
+                    ],
+                }),
+            ),
+            ["graph.data.cell_hovers[1, 1]: expected a string"],
+        );
+        assert.deepEqual(problems_of(graph_with({ hovers: [true] })), ["graph.data.hovers[0]: must be number,string"]);
+        assert.deepEqual(problems_of(graph_with({ hovers: [1e39] })), [
+            "graph.data.hovers[0]: does not fit in a float32",
+        ]);
     });
 
     it("rejects an inline integer or index which doesn't fit in an int32", () => {

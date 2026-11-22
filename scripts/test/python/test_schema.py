@@ -60,6 +60,8 @@ def test_defaults() -> None:
     assert data.sizes is None
     assert data.mask is None
     assert data.names is None
+    assert data.hovers is None
+    assert data.cell_hovers is None
     assert data.selection is None
     assert data.tree is None
 
@@ -507,6 +509,78 @@ def test_categorical_values() -> None:
         data.marks = pd.DataFrame({"x": pd.Categorical(["a", "b"]), "y": pd.Categorical(["c", None])})
     with pytest.raises(TypeError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
         data.names = pd.Categorical([1, 2])
+
+
+# Numbers or strings are all numbers (as with numbers) or all strings (as with strings), as is the first element.
+def test_numbers_or_strings() -> None:
+    data = schema.PointsGraphData(hovers=[1, 2.5], cell_hovers=[["a", "b"], ["c", "d"]])
+    assert data.hovers is not None
+    assert data.hovers.dtype == np.float32
+    assert data.hovers.tolist() == [1.0, 2.5]
+    assert data.cell_hovers is not None
+    assert data.cell_hovers.dtype == np.dtype("T")
+    assert data.cell_hovers.tolist() == [["a", "b"], ["c", "d"]]
+    ints = np.array([3, 4], dtype=np.int16)
+    data.hovers = ints
+    assert data.hovers is ints
+    data.hovers = np.array(["x"])
+    assert data.hovers is not None
+    assert data.hovers.dtype == np.dtype("T")
+    data.hovers = np.array([0.5], dtype=np.float16)
+    assert data.hovers is not None
+    assert data.hovers.dtype == np.float32
+    data.hovers = pd.Categorical(["a", "b", "a"])
+    assert data.hovers is not None
+    assert data.hovers.tolist() == ["a", "b", "a"]
+    columns = np.asfortranarray(np.arange(6.0).reshape(3, 2))
+    data.cell_hovers = pd.DataFrame(columns, copy=False)
+    assert data.cell_hovers is not None
+    wire, buffers = schema.to_wire(data)
+    assert wire["buffers"][4] == {"dtype": "string", "length": 3}
+    assert bytes(buffers[4]) == b"a\0b\0a\0"
+    assert wire["buffers"][5] == {"dtype": "float64", "rows": 3, "columns": 2, "layout": "column_major"}
+    assert np.shares_memory(np.frombuffer(buffers[5], dtype=np.float64), columns)
+    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    assert read.hovers is not None
+    assert read.hovers.tolist() == ["a", "b", "a"]
+    assert read.cell_hovers is not None
+    assert read.cell_hovers.tolist() == columns.tolist()
+    data.cell_hovers = np.array([["a"], ["b"]], dtype=object)
+    assert data.cell_hovers is not None
+    assert data.cell_hovers.dtype == np.dtype("T")
+    data.cell_hovers = np.array([["a"]])
+    assert data.cell_hovers is not None
+    assert data.cell_hovers.dtype == np.dtype("T")
+
+
+def test_numbers_or_strings_errors() -> None:
+    data = schema.PointsGraphData()
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers\[1\]: expected a number$"):
+        data.hovers = [1, "a"]  # type: ignore[assignment]
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers\[1\]: expected a string$"):
+        data.hovers = np.array(["a", 1], dtype=object)
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.cell_hovers\[1, 0\]: expected a string$"):
+        data.cell_hovers = [["a"], [1]]  # type: ignore[assignment]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers\[0\]: expected a float or a str, got bool"):
+        data.hovers = [True]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers\[1\]: expected a float or a str, got NoneType"):
+        data.hovers = ["a", None]  # type: ignore[assignment]
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers\[1\]: expected a string$"):
+        data.hovers = pd.Categorical(["a", None])
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers\[1\]: expected a float or a str, got NAType"):
+        data.hovers = pd.Series(["a", None], dtype="string")
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers: expected a 1-dimensional array of numbers or str"):
+        data.hovers = np.array([True])
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.cell_hovers: expected a 2-dimensional array of numbers or"):
+        data.cell_hovers = np.array([[True]])
+    with pytest.raises(
+        TypeError, match=r"^PointsGraphData\.hovers: expected a sequence of numbers or strings, got int"
+    ):
+        data.hovers = 1
+    with pytest.raises(ValueError, match=r"^value\.hovers\[1\]: is not finite: NaN$"):
+        schema.to_wire(schema.PointsGraphData(hovers=[1, float("nan")]))
+    with pytest.raises(ValueError, match=r"^value\.hovers: is empty$"):
+        schema.to_wire(schema.PointsGraphData(hovers=[]))
 
 
 def test_wire_tree() -> None:

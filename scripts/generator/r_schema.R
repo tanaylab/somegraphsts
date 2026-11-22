@@ -281,7 +281,8 @@
     integer = .integer_dtypes,
     index = .integer_dtypes,
     boolean = "bool",
-    string = "string"
+    string = "string",
+    number_or_string = c(.numeric_dtypes, "string")
 )
 
 # The maker of checks of vectors which may be sent as a buffer, of the elements of a `kind` (a name of
@@ -345,6 +346,24 @@
 .check_typed_matrix_integers <- .check_typed(.check_matrix_integers, .check_matrix_wide_integers, "integer")
 .check_typed_matrix_doubles <- .check_typed(.check_matrix_doubles, .check_matrix_doubles, "number")
 .check_typed_matrix_strings <- .check_typed(.check_matrix_strings, .check_matrix_strings, "string")
+
+# The maker of checks of values of numbers or strings. A `character` value or a factor is checked by `check_strings`,
+# and any other value by `check_numbers`.
+.check_numbers_or_strings <- function(check_numbers, check_strings) {
+    function(value, path) { # ONLY SEEMS TESTED
+        if (is.character(value) || is.factor(value)) { # ONLY SEEMS TESTED
+            check_strings(value, path) # ONLY SEEMS TESTED
+        } else { # ONLY SEEMS TESTED
+            check_numbers(value, path) # ONLY SEEMS TESTED
+        }
+    }
+}
+
+.check_typed_numbers_or_strings <- .check_numbers_or_strings(.check_typed_doubles, .check_typed_strings)
+.check_typed_matrix_numbers_or_strings <- .check_numbers_or_strings(
+    .check_typed_matrix_doubles,
+    .check_typed_matrix_strings
+)
 
 # The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
 .check_enums <- function(values) {

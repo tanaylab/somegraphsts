@@ -50,6 +50,11 @@ describe("r_module emits", () => {
                 [1, 2],
                 [3, 4],
             ]),
+            values: field({ oneOf: [array_of(NUMBER), array_of(STRING), ref("Buffer")] }, [1, 2.5]),
+            texts: field({ oneOf: [array_of(NUMBER), array_of(STRING), ref("Buffer")] }, ["a", "b"]),
+            value_grid: field({ oneOf: [array_of(array_of(NUMBER)), array_of(array_of(STRING)), ref("Buffer")] }, [
+                ["a", "b"],
+            ]),
         }),
         ...graph_kind("Points"),
         Data: union("PointsGraphData"),
@@ -106,10 +111,20 @@ describe("r_module emits", () => {
         assert.match(r, /cells = \.check_matrix_integers/);
     });
 
+    it("the defaults and checks of numbers or strings", () => {
+        assert.match(r, /values = c\(1, 2\.5\)/);
+        assert.match(r, /texts = c\("a", "b"\)/);
+        assert.match(r, /value_grid = base::matrix\(c\("a", "b"\), nrow = 1, byrow = TRUE\)/);
+        assert.match(r, /values = \.check_typed_numbers_or_strings/);
+        assert.match(r, /value_grid = \.check_typed_matrix_numbers_or_strings/);
+    });
+
     it("the writers and readers of vectors and matrices which may be buffers", () => {
         assert.match(r, /flags = list\(write = \.write_buffer, read = \.read_typed_logicals\)/);
         assert.match(r, /indices = list\(write = \.write_index_buffer, read = \.read_typed_indices\)/);
         assert.match(r, /grid = list\(write = \.write_buffer, read = \.read_typed_matrix_doubles\)/);
+        assert.match(r, /values = list\(write = \.write_buffer, read = \.read_typed_numbers_or_strings\)/);
+        assert.match(r, /value_grid = list\(write = \.write_buffer, read = \.read_typed_matrix_numbers_or_strings\)/);
     });
 
     it("the writers and readers of inline arrays, which are empty only if they aren't of scalars", () => {

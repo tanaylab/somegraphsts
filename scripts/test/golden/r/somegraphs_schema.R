@@ -283,7 +283,8 @@
     integer = .integer_dtypes,
     index = .integer_dtypes,
     boolean = "bool",
-    string = "string"
+    string = "string",
+    number_or_string = c(.numeric_dtypes, "string")
 )
 
 # The maker of checks of vectors which may be sent as a buffer, of the elements of a `kind` (a name of
@@ -347,6 +348,24 @@
 .check_typed_matrix_integers <- .check_typed(.check_matrix_integers, .check_matrix_wide_integers, "integer")
 .check_typed_matrix_doubles <- .check_typed(.check_matrix_doubles, .check_matrix_doubles, "number")
 .check_typed_matrix_strings <- .check_typed(.check_matrix_strings, .check_matrix_strings, "string")
+
+# The maker of checks of values of numbers or strings. A `character` value or a factor is checked by `check_strings`,
+# and any other value by `check_numbers`.
+.check_numbers_or_strings <- function(check_numbers, check_strings) {
+    function(value, path) { # ONLY SEEMS TESTED
+        if (is.character(value) || is.factor(value)) { # ONLY SEEMS TESTED
+            check_strings(value, path) # ONLY SEEMS TESTED
+        } else { # ONLY SEEMS TESTED
+            check_numbers(value, path) # ONLY SEEMS TESTED
+        }
+    }
+}
+
+.check_typed_numbers_or_strings <- .check_numbers_or_strings(.check_typed_doubles, .check_typed_strings)
+.check_typed_matrix_numbers_or_strings <- .check_numbers_or_strings(
+    .check_typed_matrix_doubles,
+    .check_typed_matrix_strings
+)
 
 # The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
 .check_enums <- function(values) {
@@ -1048,7 +1067,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     integer = "integers",
     index = "integers",
     boolean = "booleans",
-    string = "strings"
+    string = "strings",
+    number_or_string = "numbers or strings"
 )
 
 # The maker of readers of vectors of the elements of a `kind` (a name of `.element_dtypes`), given either inline or as
@@ -1070,6 +1090,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 .read_typed_doubles <- .read_bufferable("number")
 .read_typed_strings <- .read_bufferable("string")
 .read_typed_indices <- .read_bufferable("index")
+.read_typed_numbers_or_strings <- .read_bufferable("number_or_string")
 
 # The maker of readers of matrices of the elements of a `kind` (a name of `.element_dtypes`), given either inline or as
 # a reference to a binary buffer.
@@ -1087,6 +1108,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 .read_typed_matrix_integers <- .read_bufferable_matrix("integer")
 .read_typed_matrix_doubles <- .read_bufferable_matrix("number")
 .read_typed_matrix_strings <- .read_bufferable_matrix("string")
+.read_typed_matrix_numbers_or_strings <- .read_bufferable_matrix("number_or_string")
 
 # The maker of readers of matrices of the elements of a `kind`, which are only given inline.
 .read_rows <- function(kind) {
@@ -1096,7 +1118,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 # An inline matrix of the elements of a `kind`: a non-empty list of rows of the same length, each read as an inline
-# vector (see `.read_inline`).
+# vector (see `.read_inline`). A matrix of numbers or strings is all numbers or all strings, as its first element is.
 .read_inline_matrix <- function(json, path, kind) {
     if (!.is_json_array(json)) {
         .fail(path, "expected an array")
@@ -1104,9 +1126,13 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     if (length(json) == 0) {
         .fail(path, "is empty")
     }
+    is_either <- kind == "number_or_string"
+    if (is_either) {
+        kind <- .settled_kind(json[[1]], .element_path(path, 1))
+    }
     rows <- lapply(seq_along(json), function(index) {
         row_path <- .element_path(path, index)
-        row <- .read_inline(json[[index]], row_path, kind)
+        row <- .read_inline(json[[index]], row_path, kind, is_either)
         if (length(row) != length(json[[1]])) {
             .fail(row_path, paste0("has ", length(row), " elements, but the first row has ", length(json[[1]])))
         }
@@ -1120,15 +1146,21 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 
 # An inline vector of the elements of a `kind`, which has no dtype, and isn't empty. Its integers (and indices) must
 # fit in an `int32`, and its numbers in a `float32`, as they are written by default. An `int32` R can't hold (-2^31)
-# makes the vector a vector of doubles, with the dtype `int32`.
-.read_inline <- function(json, path, kind) {
+# makes the vector a vector of doubles, with the dtype `int32`. A vector of numbers or strings is all numbers or all
+# strings, as its first element is. If `is_either`, the `kind` is already settled this way, and each element must be
+# a number or a string.
+.read_inline <- function(json, path, kind, is_either = FALSE) {
+    if (kind == "number_or_string") {
+        kind <- .settled_kind(json, path)
+        is_either <- TRUE
+    }
     if (kind == "boolean") {
         return(.read_vector(.read_bool, logical(1), FALSE)(json, NULL, path))
     }
     if (kind == "string") {
-        return(.read_vector(.read_str, character(1), FALSE)(json, NULL, path))
+        return(.read_vector(.either_element(.read_str, is_either), character(1), FALSE)(json, NULL, path))
     }
-    read_element <- if (kind == "number") .read_number else .read_whole
+    read_element <- .either_element(if (kind == "number") .read_number else .read_whole, is_either)
     values <- .read_vector(read_element, double(1), FALSE)(json, NULL, path)
     # Fails unless the values fit the default dtype.
     .buffer_bytes(values, if (kind == "number") "float32" else "int32", path)
@@ -1138,6 +1170,36 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         as.integer(values)
     } else {
         structure(values, somegraphs_dtype = "int32")
+    }
+}
+
+# The kind of an inline array (at the `path`) of numbers or strings: that of its first element. An array which is
+# empty, or isn't an array, is read as numbers, which fails.
+.settled_kind <- function(json, path) {
+    if (!.is_json_array(json) || length(json) == 0) {
+        return("number")
+    }
+    first <- json[[1]]
+    if (is.character(first) && length(first) == 1) {
+        "string"
+    } else if (is.numeric(first) && length(first) == 1) {
+        "number"
+    } else {
+        .fail(.element_path(path, 1), "expected a number or a string")
+    }
+}
+
+# The reader of an element of an inline array, which first fails unless the element is a number or a string, if
+# `is_either`.
+.either_element <- function(read_element, is_either) {
+    if (!is_either) {
+        return(read_element)
+    }
+    function(json, reader, path) {
+        if (!(is.character(json) || is.numeric(json)) || length(json) != 1) {
+            .fail(path, "expected a number or a string")
+        }
+        read_element(json, reader, path)
     }
 }
 
@@ -1583,6 +1645,8 @@ NULL
 #' @param highlighted The index of the highlighted point, if any.
 #' @param matrix Some matrix.
 #' @param marks Some marks, if any.
+#' @param hovers The hover value of each point, numbers or strings, if any.
+#' @param cell_hovers The hover value of each cell of the `matrix`, numbers or strings, if any.
 #' @param selection The selected \link{Box}, if any.
 #' @param tree The \code{hclust} of the points, if any.
 #' @return A new \code{PointsGraphData}.
@@ -1598,6 +1662,8 @@ PointsGraphData <- function(
     highlighted = NULL,
     matrix = base::matrix(c(1, 2.5), nrow = 1, byrow = TRUE),
     marks = NULL,
+    hovers = NULL,
+    cell_hovers = NULL,
     selection = NULL,
     tree = NULL
 ) {
@@ -1614,6 +1680,8 @@ PointsGraphData <- function(
             highlighted = highlighted,
             matrix = matrix,
             marks = marks,
+            hovers = hovers,
+            cell_hovers = cell_hovers,
             selection = selection,
             tree = tree
         )
@@ -1631,6 +1699,8 @@ PointsGraphData <- function(
     highlighted = .check_maybe(.check_index),
     matrix = .check_typed_matrix_doubles,
     marks = .check_maybe(.check_typed_matrix_strings),
+    hovers = .check_maybe(.check_typed_numbers_or_strings),
+    cell_hovers = .check_maybe(.check_typed_matrix_numbers_or_strings),
     selection = .check_maybe(.to_struct("Box")),
     tree = .check_maybe(.check_instance("hclust"))
 )
@@ -1651,6 +1721,11 @@ PointsGraphData <- function(
         highlighted = list(write = .write_maybe(.write_index), read = .read_maybe(.read_index)),
         matrix = list(write = .write_buffer, read = .read_typed_matrix_doubles),
         marks = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_matrix_strings)),
+        hovers = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_numbers_or_strings)),
+        cell_hovers = list(
+            write = .write_maybe(.write_buffer),
+            read = .read_maybe(.read_typed_matrix_numbers_or_strings)
+        ),
         selection = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_struct("Box"))),
         tree = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree))
     )

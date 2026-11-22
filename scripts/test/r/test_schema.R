@@ -359,6 +359,92 @@ test_that("wire matrices", {
     expect_false(identical(json$xs, json$matrix))
 })
 
+test_that("wire numbers or strings", {
+    data <- PointsGraphData(hovers = c(1.5, 2), cell_hovers = matrix(c("a", "b", "c", "d"), nrow = 2))
+    wire <- to_wire(data)
+    json <- parsed(wire$json)
+    expect_identical(json$buffers[[json$value$hovers[["$buffer"]] + 1]], list(dtype = "float32", length = 2L))
+    expect_identical(
+        json$buffers[[json$value$cell_hovers[["$buffer"]] + 1]],
+        list(dtype = "string", rows = 2L, columns = 2L, layout = "column_major")
+    )
+    back <- round_trip("PointsGraphData", data)
+    expect_identical(back$hovers, structure(c(1.5, 2), somegraphs_dtype = "float32"))
+    expect_identical(
+        back$cell_hovers,
+        structure(matrix(c("a", "b", "c", "d"), nrow = 2), somegraphs_dtype = "string")
+    )
+    grid <- factor(c("x", "y", "x", "z"))
+    dim(grid) <- c(2, 2)
+    data <- PointsGraphData(
+        hovers = factor(c("x", "y", "x")),
+        cell_hovers = structure(matrix(c(1, 2, 3, 4), nrow = 2), somegraphs_dtype = "int16")
+    )
+    expect_identical(data$hovers, c("x", "y", "x"))
+    back <- round_trip("PointsGraphData", data)
+    expect_identical(back$hovers, structure(c("x", "y", "x"), somegraphs_dtype = "string"))
+    expect_identical(back$cell_hovers, structure(matrix(c(1, 2, 3, 4), nrow = 2), somegraphs_dtype = "int16"))
+    data$hovers <- 1:3
+    data$cell_hovers <- grid
+    expect_identical(data$cell_hovers, matrix(c("x", "y", "x", "z"), nrow = 2))
+    back <- round_trip("PointsGraphData", data)
+    expect_identical(back$hovers, structure(c(1, 2, 3), somegraphs_dtype = "float32"))
+    expect_identical(back$cell_hovers, structure(matrix(c("x", "y", "x", "z"), nrow = 2), somegraphs_dtype = "string"))
+    expect_failure_message(
+        data$hovers <- c(1, NA),
+        "PointsGraphData$hovers[2]: expected a number, got numeric: NA"
+    )
+    expect_failure_message(
+        data$hovers <- c("a", NA),
+        "PointsGraphData$hovers[2]: expected a string, got character: NA"
+    )
+    expect_failure_message(
+        data$hovers <- TRUE,
+        "PointsGraphData$hovers: expected a numeric vector, got logical: TRUE"
+    )
+    expect_failure_message(
+        data$cell_hovers <- matrix(c("a", NA), nrow = 1),
+        "PointsGraphData$cell_hovers[1, 2]: expected a string, got character: NA"
+    )
+    expect_failure_message(
+        data$hovers <- structure("a", somegraphs_dtype = "float32"),
+        "PointsGraphData$hovers: expected a \"somegraphs_dtype\" attribute of one of string, got character: float32"
+    )
+    expect_failure_message(to_wire(PointsGraphData(hovers = c(1, NaN))), "value$hovers[2]: is not finite: NaN")
+    expect_failure_message(
+        to_wire(PointsGraphData(cell_hovers = matrix(c(1, Inf), nrow = 1))),
+        "value$cell_hovers[1, 2]: is not finite: Inf"
+    )
+})
+
+# A `PointsGraphData` read from the wire, whose `field` has some inline JSON `value`.
+# nolint start: object_usage_linter.
+read_inline_field <- function(field, value) {
+    json <- parsed(to_wire(PointsGraphData())$json)
+    json$value[[field]] <- value
+    text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
+    from_wire("PointsGraphData", text, to_wire(PointsGraphData())$buffers)
+}
+# nolint end
+
+test_that("wire inline numbers or strings", {
+    expect_identical(read_inline_field("hovers", list(1, 2.5))$hovers, c(1, 2.5))
+    expect_identical(read_inline_field("hovers", list("a", "b"))$hovers, c("a", "b"))
+    expect_identical(
+        read_inline_field("cell_hovers", list(list("a", "b"), list("c", "d")))$cell_hovers,
+        matrix(c("a", "b", "c", "d"), nrow = 2, byrow = TRUE)
+    )
+    expect_failure_message(read_inline_field("hovers", "a"), "value$hovers: expected an array")
+    expect_failure_message(read_inline_field("hovers", list()), "value$hovers: is empty")
+    expect_failure_message(read_inline_field("hovers", list(1, TRUE)), "value$hovers[2]: expected a number or a string")
+    expect_failure_message(read_inline_field("hovers", list("a", 1)), "value$hovers[2]: expected a string")
+    expect_failure_message(
+        read_inline_field("cell_hovers", list(list(TRUE))),
+        "value$cell_hovers[1, 1]: expected a number or a string"
+    )
+    expect_failure_message(read_inline_field("cell_hovers", list("a")), "value$cell_hovers[1]: expected an array")
+})
+
 test_that("wire empty arrays", {
     expect_failure_message(to_wire(PointsGraphData(xs = numeric(0))), "value$xs: is empty")
     expect_failure_message(to_wire(PointsGraphData(order = integer(0))), "value$order: is empty")

@@ -15,6 +15,11 @@
             [4, 5, -0.1]
         ],
         "marks": [["a"], ["\u00e9"]],
+        "hovers": [1, 2.5],
+        "cell_hovers": [
+            ["x", "y"],
+            ["z", ""]
+        ],
         "selection": null,
         "tree": null
     },
@@ -32,6 +37,8 @@
             "highlighted": 2147483646,
             "matrix": { "$buffer": 6 },
             "marks": { "$buffer": 7 },
+            "hovers": { "$buffer": 8 },
+            "cell_hovers": { "$buffer": 9 },
             "selection": null,
             "tree": null
         },
@@ -43,7 +50,9 @@
             { "dtype": "string", "values": ["n", "\u00e9"] },
             { "dtype": "int32", "values": [1, 0] },
             { "dtype": "float32", "rows": 2, "columns": 3, "layout": "row_major", "values": [1.5, -2, 3, 4, 5, -0.1] },
-            { "dtype": "string", "rows": 2, "columns": 1, "layout": "row_major", "values": ["a", "\u00e9"] }
+            { "dtype": "string", "rows": 2, "columns": 1, "layout": "row_major", "values": ["a", "\u00e9"] },
+            { "dtype": "float32", "values": [1, 2.5] },
+            { "dtype": "string", "rows": 2, "columns": 2, "layout": "row_major", "values": ["x", "y", "z", ""] }
         ]
     }
 }

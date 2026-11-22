@@ -34,6 +34,7 @@ const SCALAR_TYPES: Readonly<Record<ScalarName, string>> = {
     integer: "number",
     number: "number",
     string: "string",
+    number_or_string: "number | string",
 };
 const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, string>> = {
     lefts: "readonly number[]",
@@ -92,7 +93,13 @@ function field_line(doc: Doc, name: string, type: string): string {
  * @returns The (unformatted) sources of the checks module and of its declarations.
  */
 export function typescript_checks(inputs_schema: unknown, model: Model): { code: string; declarations: string } {
-    const ajv = new Ajv2020({ code: { source: true, esm: true }, strict: true, allErrors: true, discriminator: true });
+    const ajv = new Ajv2020({
+        code: { source: true, esm: true },
+        strict: true,
+        allErrors: true,
+        discriminator: true,
+        allowUnionTypes: true,
+    });
     ajv.addSchema(augmented_schema(inputs_schema, model), SCHEMA_KEY);
     const references = Object.fromEntries(
         model.graphs.map((graph) => [check_name(graph.name), `${SCHEMA_KEY}#/$defs/${graph.name}`]),
@@ -265,7 +272,8 @@ function restrict_scalars(raw: Record<string, unknown>, definition: StructDefini
 }
 
 // The check of an element of an inline array which may also be sent as a buffer. Read inline, numbers become float32,
-// and integers and indices become int32.
+// and integers and indices become int32. An element of numbers or strings may be either. The validation checks that an
+// array of them doesn't mix them.
 function inline_element_check(element: FieldType): object {
     if (element.kind === "index") {
         return { type: "integer", minimum: 0, maximum: 2 ** 31 - 1 };
@@ -281,6 +289,8 @@ function inline_element_check(element: FieldType): object {
         case "boolean":
         case "string":
             return { type: element.scalar };
+        case "number_or_string":
+            return { ...NUMBER_CHECK, type: ["number", "string"] };
         default:
             return unreachable(element.scalar);
     }
@@ -290,7 +300,8 @@ function inline_element_check(element: FieldType): object {
 // inline vector or matrix keeps its shape, and its elements must fit their 32-bit types. The buffer reference becomes
 // a reference to a check of a resolved buffer reference (which the validation gives the message's description of the
 // buffer), whose dtype fits the field's elements, which has the field's rank, and which has a `base` only for indices.
-// These checks are added to the `definitions`, one for each rank and kind of elements.
+// These checks are added to the `definitions`, one for each rank and kind of elements. The two inline alternatives of
+// numbers or strings become one, whose elements may be either.
 function restrict_buffer_dtypes(
     raw: Record<string, unknown>,
     definition: StructDefinition,
@@ -310,17 +321,22 @@ function restrict_buffer_dtypes(
         const reference = { $ref: `#/$defs/${type.buffer}` };
         const elements = type.element.kind === "scalar" ? type.element.scalar : "index";
         const check_name = type.kind === "matrix" ? `Matrix_of_${elements}` : `${type.buffer}_of_${elements}`;
-        property.oneOf = alternatives.map((alternative: unknown) => {
+        let is_inline_checked = false;
+        property.oneOf = alternatives.flatMap((alternative: unknown) => {
             if (isDeepStrictEqual(alternative, reference)) {
                 const dtypes = element_dtypes(type.element);
                 definitions[check_name] =
                     type.kind === "matrix" ? matrix_check(dtypes) : buffer_check(dtypes, type.element.kind === "index");
-                return { $ref: `#/$defs/${check_name}` };
+                return [{ $ref: `#/$defs/${check_name}` }];
             }
             if (isDeepStrictEqual(alternative, { type: "null" })) {
-                return alternative;
+                return [alternative];
             }
-            return inline_check(alternative, type.kind === "matrix", inline_element_check(type.element));
+            if (is_inline_checked) {
+                return [];
+            }
+            is_inline_checked = true;
+            return [inline_check(alternative, type.kind === "matrix", inline_element_check(type.element))];
         });
     }
 }
@@ -431,11 +447,15 @@ function type_expression(type: FieldType): string {
         case "array": {
             const element = type_expression(type.element);
             const is_compound = type.element.kind === "nullable" || type.element.kind === "array";
-            const array = `readonly ${is_compound ? `(${element})` : element}[]`;
+            const array = is_numbers_or_strings(type.element)
+                ? "readonly number[] | readonly string[]"
+                : `readonly ${is_compound ? `(${element})` : element}[]`;
             return type.buffer === null ? array : `${array} | ${type.buffer}`;
         }
         case "matrix": {
-            const matrix = `readonly (readonly ${type_expression(type.element)}[])[]`;
+            const matrix = is_numbers_or_strings(type.element)
+                ? "readonly (readonly number[])[] | readonly (readonly string[])[]"
+                : `readonly (readonly ${type_expression(type.element)}[])[]`;
             return type.buffer === null ? matrix : `${matrix} | ${type.buffer}`;
         }
         case "nullable":
@@ -443,6 +463,11 @@ function type_expression(type: FieldType): string {
         default:
             return unreachable(type);
     }
+}
+
+// Whether the elements of an array are numbers or strings, so the array is all numbers or all strings.
+function is_numbers_or_strings(element: FieldType): boolean {
+    return element.kind === "scalar" && element.scalar === "number_or_string";
 }
 
 // A TSDoc comment (ending with a newline) at some indentation. References become links, except for qualified function

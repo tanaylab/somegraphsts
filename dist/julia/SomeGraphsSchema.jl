@@ -1284,7 +1284,8 @@ becomes 0-based, and trees become the SciPy linkage layout.
 Every vector of numbers, integers, indices, booleans or strings, and every matrix of them, is written as a buffer. A
 vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to
 `UInt64`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
-numbers, `Int32` for integers and indices. A vector of indices keeps its 1-based values, in a buffer whose reference has
+numbers, `Int32` for integers and indices. A vector or a matrix of numbers or strings is strings if its element type is
+a string type, and numbers otherwise. A vector of indices keeps its 1-based values, in a buffer whose reference has
 the base 1. A `Matrix` is written in column-major order. A `transpose` or an `adjoint` of a real `Matrix`, and a
 `PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are written in row-major order, from their parent. Any other matrix
 is copied to a `Matrix` first. A vector or a matrix in several fields (the same object, with the same dtype) is written
@@ -1315,7 +1316,9 @@ describe. Indices become 1-based, and trees become `Hclust`.
 A vector or a matrix sent as a buffer keeps the buffer's dtype. A matrix in column-major order is a `reshape` of the
 buffer's values, and one in row-major order is a `PermutedDimsArray` of them. A vector or a matrix sent inline (as a
 JSON array, of rows for a matrix) gets the default dtype of its field: `Float32` for numbers, `Int32` for integers and
-indices. A number field is a `Float32`. The references which read a buffer the same way get the same vector or matrix.
+indices. An inline vector or matrix of numbers or strings is all `Float32` numbers or all `String`s, as its first
+element is. A number field is a `Float32`. The references which read a buffer the same way get the same vector or
+matrix.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
 message is of another version of the schema, and if a buffer isn't described or isn't referenced.
@@ -1611,6 +1614,7 @@ const ELEMENT_DTYPES = Dict{Symbol, Vector{String}}(
     :index => INTEGER_DTYPES,
     :boolean => ["bool"],
     :string => ["string"],
+    :number_or_string => ["float32", "float64", INTEGER_DTYPES..., "string"],
 )
 
 const ELEMENT_NAMES = Dict{Symbol, String}(
@@ -1619,6 +1623,7 @@ const ELEMENT_NAMES = Dict{Symbol, String}(
     :index => "integers",
     :boolean => "booleans",
     :string => "strings",
+    :number_or_string => "numbers or strings",
 )
 
 # Write a vector of elements of some `element` kind as a reference to a buffer, which fails if it is empty or if one of
@@ -1736,12 +1741,13 @@ function matrix_storage(
 end
 
 # The dtype a vector of an element type is written as, for an `element` kind: its own, if it is a dtype of the kind, or
-# else the default one.
+# else the default one. Numbers or strings are strings if the element type is a string type.
 function written_dtype(type::Type, element::Symbol)::String
-    dtype = element == :string ? "string" : buffer_dtype_of(type)
+    is_strings = element == :string || (element == :number_or_string && type <: AbstractString)
+    dtype = is_strings ? "string" : buffer_dtype_of(type)
     if dtype !== nothing && dtype in ELEMENT_DTYPES[element]
         return dtype
-    elseif element == :number
+    elseif element == :number || element == :number_or_string
         return "float32"
     else
         @assert element == :integer || element == :index  # A vector of booleans always has the `bool` dtype.
@@ -2064,7 +2070,8 @@ function read_scalars(::Type{T}, read_element::F, @nospecialize(json), path::Abs
 end
 
 # A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
-# vector gets the default dtype of its elements.
+# vector gets the default dtype of its elements. An inline vector of numbers or strings is strings if its first element
+# is a string.
 function read_bufferable(@nospecialize(json), reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
     if json isa Dict{String, Any}
         return read_buffer(json, reader, path, element)
@@ -2076,14 +2083,22 @@ function read_bufferable(@nospecialize(json), reader::WireReader, path::Abstract
         return read_scalars(Int32, read_index32, json, path)
     elseif element == :boolean
         return read_scalars(Bool, read_boolean, json, path)
-    else
-        @assert element == :string
+    elseif element == :string
         return read_scalars(String, read_string, json, path)
+    else
+        @assert element == :number_or_string
+        first_element = json isa Vector{Any} && !isempty(json) ? json[1] : nothing
+        if first_element isa String
+            return read_scalars(String, read_mixed_string, json, path)
+        else
+            return read_scalars(Float32, read_mixed_float32, json, path)
+        end
     end
 end
 
 # A matrix of elements of some `element` kind, given either inline (as a list of rows) or as a reference to a binary
-# buffer. An inline matrix gets the default dtype of its elements.
+# buffer. An inline matrix gets the default dtype of its elements. An inline matrix of numbers or strings is strings if
+# its first element is a string.
 function read_bufferable_matrix(
     @nospecialize(json),
     reader::WireReader,
@@ -2098,10 +2113,40 @@ function read_bufferable_matrix(
         return read_rows(Int32, read_int32, json, path)
     elseif element == :boolean
         return read_rows(Bool, read_boolean, json, path)
-    else
-        @assert element == :string
+    elseif element == :string
         return read_rows(String, read_string, json, path)
+    else
+        @assert element == :number_or_string
+        first_row = json isa Vector{Any} && !isempty(json) ? json[1] : nothing
+        first_element = first_row isa Vector{Any} && !isempty(first_row) ? first_row[1] : nothing
+        if first_element isa String
+            return read_rows(String, read_mixed_string, json, path)
+        else
+            return read_rows(Float32, read_mixed_float32, json, path)
+        end
     end
+end
+
+# An element of an inline array of numbers or strings whose first element is a number. A string fails as not being a
+# number, and anything else as being neither.
+function read_mixed_float32(@nospecialize(json), path::AbstractString)::Float32
+    check_number_or_string(json, path)
+    return read_float32(json, path)
+end
+
+# An element of an inline array of numbers or strings whose first element is a string. A number fails as not being a
+# string, and anything else as being neither.
+function read_mixed_string(@nospecialize(json), path::AbstractString)::String
+    check_number_or_string(json, path)
+    return read_string(json, path)
+end
+
+# Fail unless an element of an inline array of numbers or strings is a number or a string.
+function check_number_or_string(@nospecialize(json), path::AbstractString)::Nothing
+    if !(json isa String || json isa Int64 || json isa Float64 || json isa BigInt)
+        wire_error(path, "expected a number or a string")
+    end
+    return nothing
 end
 
 # A matrix of elements of the type `T`, given as a non-empty list of non-empty rows of the same length, each element
@@ -3021,14 +3066,22 @@ PrecompileTools.@compile_workload begin
         (Int32[1], :index),
         (Bool[true], :boolean),
         (String["a"], :string),
+        (Float32[1], :number_or_string),
+        (String["a"], :number_or_string),
     )
         writer = WireWriter()
         reference = write_buffer(values, writer, "value", element)
         reader = WireReader(writer.buffers, writer.descriptions, "value")
         read_bufferable(reference, reader, "value", element)
     end
-    for (values, element) in
-        ((Float32[1;;], :number), (Int32[1;;], :integer), (Bool[true;;], :boolean), (String["a";;], :string))
+    for (values, element) in (
+        (Float32[1;;], :number),
+        (Int32[1;;], :integer),
+        (Bool[true;;], :boolean),
+        (String["a";;], :string),
+        (Float32[1;;], :number_or_string),
+        (String["a";;], :number_or_string),
+    )
         writer = WireWriter()
         reference = write_buffer(values, writer, "value", element)
         reader = WireReader(writer.buffers, writer.descriptions, "value")

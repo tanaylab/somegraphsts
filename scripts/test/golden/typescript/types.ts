@@ -165,6 +165,10 @@ export interface PointsGraphData {
     readonly matrix: readonly (readonly number[])[] | Buffer;
     /** Some marks, if any. */
     readonly marks: readonly (readonly string[])[] | Buffer | null;
+    /** The hover value of each point, numbers or strings, if any. */
+    readonly hovers: readonly number[] | readonly string[] | Buffer | null;
+    /** The hover value of each cell of the `matrix`, numbers or strings, if any. */
+    readonly cell_hovers: readonly (readonly number[])[] | readonly (readonly string[])[] | Buffer | null;
     /** The selected {@link Box}, if any. */
     readonly selection: Box | null;
     /** The {@link Tree} of the points, if any. */

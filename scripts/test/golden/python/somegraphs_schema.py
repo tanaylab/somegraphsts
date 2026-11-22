@@ -226,6 +226,15 @@ def _check_str(value: Any, path: str) -> str:
     return cast(str, value)
 
 
+# The check of an element of an array of numbers or strings.
+def _check_float_or_str(value: Any, path: str) -> float | str:
+    if _is_str(value):
+        return cast(str, value)
+    if not _is_float(value):
+        raise _type_error(path, "a float or a str", value)
+    return float(value)
+
+
 def _check_index(value: Any, path: str) -> int:
     index = _check_int(value, path)
     if index < 0:
@@ -364,10 +373,10 @@ def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
             if elements is _INDICES:
                 _check_indices(value, path)
             return value
-        if elements is _STRINGS and value.dtype.kind == "U":
+        if elements in (_STRINGS, _NUMBERS_OR_STRINGS) and value.dtype.kind == "U":
             return value.astype(_STRING_DTYPE)
         if value.dtype.kind != "O" and not (
-            (elements is _NUMBERS and value.dtype.kind in "fiu")
+            (elements in (_NUMBERS, _NUMBERS_OR_STRINGS) and value.dtype.kind in "fiu")
             or (elements in (_INTEGERS, _INDICES) and value.dtype.kind in "iu")
         ):
             raise _type_error(path, f"a 1-dimensional array of {elements.name}", value)
@@ -396,9 +405,9 @@ def _to_matrix(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
         dtype = _dtype_name(value.dtype)
         if dtype is not None and dtype in elements.dtypes:
             return value
-        if elements is _STRINGS and value.dtype.kind == "U":
+        if elements in (_STRINGS, _NUMBERS_OR_STRINGS) and value.dtype.kind == "U":
             return value.astype(_STRING_DTYPE)
-        if value.dtype.kind != "O" and not (elements is _NUMBERS and value.dtype.kind in "fiu"):
+        if value.dtype.kind != "O" and not (elements in (_NUMBERS, _NUMBERS_OR_STRINGS) and value.dtype.kind in "fiu"):
             raise _type_error(path, f"a 2-dimensional array of {elements.name}", value)
     elif not _is_sequence(value):
         raise _type_error(path, f"a sequence of rows of {elements.name}", value)
@@ -419,8 +428,10 @@ def _check_rows(rows: list[list[Any]], path: str) -> None:
 
 
 # A (C-ordered) array of checked values (a list, or a list of rows of the same length), of the default dtype of the
-# elements.
+# elements. Numbers or strings are the numbers or the strings, as is the first value.
 def _default_array(values: list[Any], path: str, elements: _Elements) -> npt.NDArray[Any]:
+    if elements is _NUMBERS_OR_STRINGS:
+        return _default_array(values, path, _unmixed_elements(values, path))
     if elements.default == "float32":
         floats = np.asarray(values, dtype=np.float64)
         with np.errstate(over="ignore"):
@@ -438,6 +449,21 @@ def _default_array(values: list[Any], path: str, elements: _Elements) -> npt.NDA
     if elements.default == "bool":
         return np.asarray(values, dtype=np.bool_)
     return np.asarray(values, dtype=_STRING_DTYPE)
+
+
+# The elements of checked numbers or strings (a list, or a list of rows of the same length): the numbers, or the
+# strings, as is the first value. Fail on the first value of the other kind.
+def _unmixed_elements(values: list[Any], path: str) -> _Elements:
+    array = np.asarray(values, dtype=object)
+    if array.size == 0:
+        return _NUMBERS
+    is_strings = np.reshape([_is_str(value) for value in array.flat], array.shape)
+    is_string = bool(is_strings.flat[0])
+    mixed = np.argwhere(is_strings != is_string)
+    if len(mixed) > 0:
+        expected = "a string" if is_string else "a number"
+        raise _wire_error(_indexed_path(path, tuple(mixed[0])), f"expected {expected}")
+    return _STRINGS if is_string else _NUMBERS
 
 
 def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
@@ -802,6 +828,15 @@ def _read_str(json: Any, _reader: _WireReader, path: str) -> str:
     return json
 
 
+# The reader of an element of an inline array of numbers or strings.
+def _read_float_or_str(json: Any, reader: _WireReader, path: str) -> float | str:
+    if isinstance(json, str):
+        return json
+    if not isinstance(json, (int, float)) or isinstance(json, bool):
+        raise _wire_error(path, "expected a number or a string")
+    return _read_float(json, reader, path)
+
+
 def _read_index(json: Any, reader: _WireReader, path: str) -> int:
     index = _read_int(json, reader, path)
     if index < 0:
@@ -988,6 +1023,14 @@ _INTEGERS = _Elements("integers", _INTEGER_DTYPES, "int32", _check_int, _read_in
 _INDICES = _Elements("integers", _INTEGER_DTYPES, "int32", _check_index, _read_index)
 _BOOLEANS = _Elements("booleans", ("bool",), "bool", _check_bool, _read_bool)
 _STRINGS = _Elements("strings", ("string",), "string", _check_str, _read_str)
+# Numbers or strings are written and read as `_NUMBERS` or `_STRINGS` (see `_default_array`).
+_NUMBERS_OR_STRINGS = _Elements(
+    "numbers or strings",
+    (*_FLOAT_DTYPES, *_INTEGER_DTYPES, "string"),
+    "float32",
+    _check_float_or_str,
+    _read_float_or_str,
+)
 
 
 class Tree:
@@ -1552,6 +1595,8 @@ class PointsGraphData(AbstractGraphData):
         "_order",
         "_matrix",
         "_marks",
+        "_hovers",
+        "_cell_hovers",
         "_selection",
     )
 
@@ -1566,6 +1611,8 @@ class PointsGraphData(AbstractGraphData):
         "highlighted",
         "matrix",
         "marks",
+        "hovers",
+        "cell_hovers",
         "selection",
         "tree",
     )
@@ -1594,6 +1641,12 @@ class PointsGraphData(AbstractGraphData):
         ("highlighted", _write_maybe(_write_index), _read_maybe(_read_scalar_index)),
         ("matrix", _write_matrix(_NUMBERS), _read_matrix(_NUMBERS)),
         ("marks", _write_maybe(_write_matrix(_STRINGS)), _read_maybe(_read_matrix(_STRINGS))),
+        ("hovers", _write_maybe(_write_array(_NUMBERS_OR_STRINGS)), _read_maybe(_read_array(_NUMBERS_OR_STRINGS))),
+        (
+            "cell_hovers",
+            _write_maybe(_write_matrix(_NUMBERS_OR_STRINGS)),
+            _read_maybe(_read_matrix(_NUMBERS_OR_STRINGS)),
+        ),
         ("selection", _write_maybe(_write_struct(Box)), _read_maybe(_read_struct(Box))),
         ("tree", _write_maybe(_write_tree), _read_maybe(_read_tree)),
     )
@@ -1621,6 +1674,8 @@ class PointsGraphData(AbstractGraphData):
         highlighted: int | None = None,
         matrix: npt.ArrayLike = ((1, 2.5),),
         marks: npt.ArrayLike | None = None,
+        hovers: npt.ArrayLike | None = None,
+        cell_hovers: npt.ArrayLike | None = None,
         selection: Box | tuple[Any, ...] | None = None,
         tree: Tree | None = None,
     ) -> None:
@@ -1634,6 +1689,8 @@ class PointsGraphData(AbstractGraphData):
         setattr(self, "highlighted", highlighted)
         setattr(self, "matrix", matrix)
         setattr(self, "marks", marks)
+        setattr(self, "hovers", hovers)
+        setattr(self, "cell_hovers", cell_hovers)
         setattr(self, "selection", selection)
         setattr(self, "tree", tree)
 
@@ -1762,6 +1819,36 @@ class PointsGraphData(AbstractGraphData):
         Some marks, if any.
         """
         self._marks = None if value is None else _to_matrix(value, "PointsGraphData.marks", _STRINGS)
+
+    @property
+    def hovers(self) -> npt.NDArray[Any] | None:
+        """
+        The hover value of each point, numbers or strings, if any.
+        """
+        return self._hovers
+
+    @hovers.setter
+    def hovers(self, value: npt.ArrayLike | None) -> None:
+        """
+        The hover value of each point, numbers or strings, if any.
+        """
+        self._hovers = None if value is None else _to_array(value, "PointsGraphData.hovers", _NUMBERS_OR_STRINGS)
+
+    @property
+    def cell_hovers(self) -> npt.NDArray[Any] | None:
+        """
+        The hover value of each cell of the `matrix`, numbers or strings, if any.
+        """
+        return self._cell_hovers
+
+    @cell_hovers.setter
+    def cell_hovers(self, value: npt.ArrayLike | None) -> None:
+        """
+        The hover value of each cell of the `matrix`, numbers or strings, if any.
+        """
+        self._cell_hovers = (
+            None if value is None else _to_matrix(value, "PointsGraphData.cell_hovers", _NUMBERS_OR_STRINGS)
+        )
 
     @property
     def selection(self) -> Box | None:

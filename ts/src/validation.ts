@@ -323,14 +323,14 @@ function ajv_message(error: SchemaCheckError): string {
 }
 
 // The kind of elements of a field, by the dtypes which an error of a reference's dtype allows: numbers (any numeric
-// dtype), integers (and indices), booleans, or strings.
+// dtype), numbers or strings (those and `string`), integers (and indices), booleans, or strings.
 function dtype_elements(error: SchemaCheckError): string {
     const dtypes = error.params.allowedValues;
     if (!Array.isArray(dtypes)) {
         throw new Error(`the dtype error has no allowed values: ${JSON.stringify(error)}`); // UNTESTED
     }
     if (dtypes.includes("float32")) {
-        return "numbers";
+        return dtypes.includes("string") ? "numbers or strings" : "numbers";
     }
     if (dtypes.includes("bool")) {
         return "booleans";
@@ -454,7 +454,8 @@ interface ProblemsContext {
 }
 
 // Collect the problems which the schema check can't see, in a value which passed it: those of the buffer references,
-// and the rows of inline matrices whose length differs from the first row's. Only a matrix is an array of arrays.
+// the rows of inline matrices whose length differs from the first row's, and inline arrays which mix numbers and
+// strings. Only a matrix is an array of arrays.
 function collect_problems(value: unknown, segments: string[], buffers: Buffers, context: ProblemsContext): void {
     if (value === null || typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
         return;
@@ -470,8 +471,20 @@ function collect_problems(value: unknown, segments: string[], buffers: Buffers, 
                     });
                 }
             });
+            check_unmixed(
+                (value as unknown[][]).flatMap((row, row_index) =>
+                    row.map((item, column_index) => ({ item, at: [String(row_index), String(column_index)] })),
+                ),
+                segments,
+                context,
+            );
             return;
         }
+        check_unmixed(
+            value.map((item: unknown, index) => ({ item, at: [String(index)] })),
+            segments,
+            context,
+        );
         value.forEach((item: unknown, index) => {
             collect_problems(item, [...segments, String(index)], buffers, context);
         });
@@ -488,6 +501,30 @@ function collect_problems(value: unknown, segments: string[], buffers: Buffers, 
         return;
     }
     throw new Error(`a value which passed the schema check isn't JSON: ${typeof value}`); // UNTESTED
+}
+
+// Check that the elements of an inline array (in order, with their path segments under it) aren't a mix of numbers and
+// strings, which only an array of numbers or strings allows. Its first number or string decides which. The first
+// element of the other kind is a problem.
+function check_unmixed(
+    elements: readonly { readonly item: unknown; readonly at: readonly string[] }[],
+    segments: readonly string[],
+    context: ProblemsContext,
+): void {
+    const first = elements.find(({ item }) => typeof item === "number" || typeof item === "string");
+    if (first === undefined) {
+        return;
+    }
+    const kind = typeof first.item;
+    const mixed = elements.find(
+        ({ item }) => (typeof item === "number" || typeof item === "string") && typeof item !== kind,
+    );
+    if (mixed !== undefined) {
+        context.problems.push({
+            path: dotted_path(context.root, "", [...segments, ...mixed.at], context.index_base),
+            message: `expected a ${kind}`,
+        });
+    }
 }
 
 // The number of elements of a resolved buffer reference: its length, or its rows times its columns.

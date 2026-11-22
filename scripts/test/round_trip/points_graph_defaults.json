@@ -15,6 +15,8 @@
             "highlighted": null,
             "matrix": { "$buffer": 3 },
             "marks": null,
+            "hovers": null,
+            "cell_hovers": null,
             "selection": null,
             "tree": null
         },

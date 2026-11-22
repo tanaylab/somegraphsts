@@ -108,6 +108,43 @@
         "error": { "path": ["data", "matrix", 1], "message": "expected an array" }
     },
     {
+        "name": "a vector of numbers or strings which mixes them",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "hovers"], "to": [1, "a"] }],
+        "error": { "path": ["data", "hovers", 1], "message": "expected a number" }
+    },
+    {
+        "name": "a matrix of numbers or strings which mixes them across rows",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "cell_hovers"], "to": [["a"], [1]] }],
+        "error": { "path": ["data", "cell_hovers", 1, 0], "message": "expected a string" }
+    },
+    {
+        "name": "a boolean in a vector of numbers or strings",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "hovers"], "to": [true] }],
+        "error": { "path": ["data", "hovers", 0], "message": "expected a number or a string" }
+    },
+    {
+        "name": "a null in a matrix of numbers or strings",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "cell_hovers"], "to": [[1, null]] }],
+        "error": { "path": ["data", "cell_hovers", 0, 1], "message": "expected a number or a string" }
+    },
+    {
+        "name": "a bool buffer of numbers or strings",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "hovers"], "to": { "$buffer": 4 } }],
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
+            { "dtype": "bool", "values": [true, false] }
+        ],
+        "error": { "path": ["data", "hovers"], "message": "is not a dtype of numbers or strings: \"bool\"" }
+    },
+    {
         "name": "an inline matrix element which doesn't fit in a float32",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [[1, 1e39]] }],

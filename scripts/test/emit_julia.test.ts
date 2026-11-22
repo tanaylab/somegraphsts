@@ -48,6 +48,10 @@ describe("julia_module emits", () => {
             ]),
             column: field(matrix(STRING), [["a"], ["b"]]),
             labels: field(array_of({ oneOf: [STRING, { type: "null" }] }), ["a"]),
+            hovers: field({ oneOf: [array_of(NUMBER), array_of(STRING), ref("Buffer")] }, ["a", "b"]),
+            cell_hovers: field({ oneOf: [array_of(array_of(NUMBER)), array_of(array_of(STRING)), ref("Buffer")] }, [
+                [1, 2.5],
+            ]),
         }),
         Data: union("PointsGraphData"),
         Configuration: union("PointsGraphConfiguration"),
@@ -86,6 +90,21 @@ describe("julia_module emits", () => {
         const write = 'Core.invokelatest(write_buffer, value.grid, writer, "$(path).grid", :number)';
         assert.ok(julia.includes(`${write}::Dict{String, Any}`));
         assert.match(julia, /read_bufferable_matrix\(object\["column"\], reader, "\$\(path\)\.column", :string\)/);
+    });
+
+    it("declares numbers or strings as either numbers or strings, with literals by their first element", () => {
+        const vector_type = "Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}";
+        assert.ok(julia.includes(`hovers::${vector_type} = String["a", "b"]`));
+        const matrix_type = "Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}";
+        assert.ok(julia.includes(`cell_hovers::${matrix_type} = Float32[1 2.5]`));
+    });
+
+    it("writes and reads numbers or strings as buffers, and converts categorical values to strings", () => {
+        const write = 'Core.invokelatest(write_buffer, value.hovers, writer, "$(path).hovers", :number_or_string)';
+        assert.ok(julia.includes(`${write}::Dict{String, Any}`));
+        const read = 'read_bufferable_matrix(object["cell_hovers"], reader, "$(path).cell_hovers", :number_or_string)';
+        assert.ok(julia.includes(read));
+        assert.ok(julia.includes("checked_strings(hovers)"));
     });
 
     it("writes and reads arrays of scalars which may not be buffers as non-empty", () => {
