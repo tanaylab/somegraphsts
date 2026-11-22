@@ -14,7 +14,7 @@
 //   exactly when it is a member of a union. The `kind` is required. Every other property either has a default or is
 //   required, but not both. In the outputs, every property is required.
 // - A union is a named `oneOf` of references to structs and other unions of the same file. A type is a member of at
-//   most one union.
+//   most one union. No shorthand of a union may stand for two of its members, in any language (shorthands.ts).
 // - An enum is a named `enum` of strings.
 // - Only the inputs define the special definitions. The `Buffer` is a reference to a binary buffer, which the message
 //   describes. The `Index` is a non-negative integer. The `Tree` is a hierarchical clustering in the layout of SciPy's
@@ -53,6 +53,7 @@ import {
     TREE_NAME,
     type TreeDefinition,
 } from "./model.ts";
+import { shorthands_problem } from "./shorthands.ts";
 import { unreachable } from "./unreachable.ts";
 
 /** A violation of the schema conventions, at a JSON path of a schema file. */
@@ -249,7 +250,20 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
         }
     }
 
-    return { version, definitions, index_doc, tree, graphs: graph_kinds(definitions, inputs.name) };
+    const model = { version, definitions, index_doc, tree, graphs: graph_kinds(definitions, inputs.name) };
+    for (const definition of definitions.values()) {
+        if (definition.kind === "union") {
+            const problem = shorthands_problem(model, definition);
+            if (problem !== null) {
+                const source = sources.get(definition.name);
+                if (source === undefined) {
+                    throw new Error(`internal error: no source for ${definition.name}`); // UNTESTED
+                }
+                throw new SchemaError(definition_path(source, definition.name), problem);
+            }
+        }
+    }
+    return model;
 }
 
 // The JSON path of a definition.

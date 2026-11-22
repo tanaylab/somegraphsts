@@ -179,6 +179,141 @@
                 "x1": { "description": "The high x.", "type": "number", "default": 1 }
             }
         },
+        "HoverLine": {
+            "description": "A line of the hover of each point: {HoverTexts} or {HoverValues}.",
+            "oneOf": [{ "$ref": "#/$defs/HoverTexts" }, { "$ref": "#/$defs/HoverValues" }]
+        },
+        "HoverTexts": {
+            "description": "The text of each point.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "texts"],
+            "properties": {
+                "kind": { "const": "HoverTexts" },
+                "texts": {
+                    "description": "The texts.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
+                }
+            }
+        },
+        "HoverValues": {
+            "description": "The value of each point, numbers or strings, with a title.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "values"],
+            "properties": {
+                "kind": { "const": "HoverValues" },
+                "values": {
+                    "description": "The values.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
+                        { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
+                },
+                "title": { "description": "The title of the values.", "type": "string", "default": "" }
+            }
+        },
+        "MatrixHoverLine": {
+            "description": "A line of the hover of each cell: {MatrixHoverTexts} or {MatrixHoverValues}.",
+            "oneOf": [{ "$ref": "#/$defs/MatrixHoverTexts" }, { "$ref": "#/$defs/MatrixHoverValues" }]
+        },
+        "MatrixHoverTexts": {
+            "description": "The text of each cell.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "texts"],
+            "properties": {
+                "kind": { "const": "MatrixHoverTexts" },
+                "texts": {
+                    "description": "The texts.",
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+                        },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
+                }
+            }
+        },
+        "MatrixHoverValues": {
+            "description": "The value of each cell, numbers or strings, with a title.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "values"],
+            "properties": {
+                "kind": { "const": "MatrixHoverValues" },
+                "values": {
+                    "description": "The values.",
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "array", "minItems": 1, "items": { "type": "number" } }
+                        },
+                        {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+                        },
+                        { "$ref": "#/$defs/Buffer" }
+                    ]
+                },
+                "title": { "description": "The title of the values.", "type": "string", "default": "" }
+            }
+        },
+        "HoverFormat": {
+            "description": "How to print a number in a hover: a {BaseHoverFormat} or a {LogFormat}.",
+            "oneOf": [{ "$ref": "#/$defs/BaseHoverFormat" }, { "$ref": "#/$defs/LogFormat" }]
+        },
+        "BaseHoverFormat": {
+            "description": "How to print a number which isn't a log: a {NumberFormat} or a {PercentFormat}.",
+            "oneOf": [{ "$ref": "#/$defs/NumberFormat" }, { "$ref": "#/$defs/PercentFormat" }]
+        },
+        "NumberFormat": {
+            "description": "Print a plain number.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "NumberFormat" },
+                "digits": {
+                    "description": "The number of digits after the point, if fixed.",
+                    "oneOf": [{ "type": "integer" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "PercentFormat": {
+            "description": "Print a percent.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "PercentFormat" },
+                "digits": {
+                    "description": "The number of digits after the point, if fixed.",
+                    "oneOf": [{ "type": "integer" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "LogFormat": {
+            "description": "Print the log of a number, in a {BaseHoverFormat}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "format"],
+            "properties": {
+                "kind": { "const": "LogFormat" },
+                "format": { "description": "The format of the log.", "$ref": "#/$defs/BaseHoverFormat" },
+                "log_base": { "description": "The base of the log.", "type": "number", "default": 10 }
+            }
+        },
         "AbstractGraphData": {
             "description": "The data of any graph.",
             "oneOf": [{ "$ref": "#/$defs/PointsGraphData" }]
@@ -315,6 +450,18 @@
                     ],
                     "default": null
                 },
+                "hover_lines": {
+                    "description": "The lines of the hover of each point, a {HoverLine} each.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/HoverLine" },
+                    "default": []
+                },
+                "matrix_hover_lines": {
+                    "description": "The lines of the hover of each cell of the `matrix`, a {MatrixHoverLine} each.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/MatrixHoverLine" },
+                    "default": []
+                },
                 "selection": {
                     "description": "The selected {Box}, if any.",
                     "oneOf": [{ "$ref": "#/$defs/Box" }, { "type": "null" }],
@@ -357,7 +504,12 @@
                     "type": "boolean",
                     "default": true
                 },
-                "title": { "description": "The title.", "type": "string", "default": "Points of \"$x\"" }
+                "title": { "description": "The title.", "type": "string", "default": "Points of \"$x\"" },
+                "hover_format": {
+                    "description": "How to print the numbers in the hovers.",
+                    "$ref": "#/$defs/HoverFormat",
+                    "default": { "kind": "NumberFormat" }
+                }
             }
         },
         "Graph": { "description": "Any graph.", "oneOf": [{ "$ref": "#/$defs/PointsGraph" }] },

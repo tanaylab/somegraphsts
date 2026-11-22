@@ -10,7 +10,9 @@ import {
     graph_kind,
     INDEX,
     inputs_file,
+    INTEGER,
     type Json,
+    matrix,
     member,
     NUMBER,
     ref,
@@ -82,6 +84,53 @@ describe("python_module emits", () => {
         });
         assert.match(boxes, /"boxes": _check_sequence\(_check_instance\(Box\)\),/);
     });
+
+    it("the array shorthands of a union, which also apply to each element of a list of unions", () => {
+        const lines = python_of({
+            Buffer: BUFFER,
+            Line: union("Texts", "Grid"),
+            Texts: member("Texts", { texts: field(vector(STRING), ["a"]) }),
+            Grid: member("Grid", { cells: field(matrix(STRING), [["a"]]) }),
+            Lines: struct({
+                line: field(ref("Line"), { kind: "Texts" }),
+                lines: field({ type: "array", items: ref("Line") }, []),
+                maybe_lines: field({ type: "array", items: { oneOf: [ref("Line"), { type: "null" }] } }, []),
+            }),
+        });
+        const check =
+            '_check_union(Line, (), array_members=((1, (_is_str,), Texts, "texts"), (2, (_is_str,), Grid, "cells")), ' +
+            "map_member=None, pairs_member=None)";
+        assert.ok(lines.includes(`self._line = ${check}(value, "Lines.line")`));
+        assert.ok(lines.includes(`self._lines = _check_sequence(${check})(value, "Lines.lines")`));
+        assert.ok(lines.includes(`self._maybe_lines = _check_sequence(_check_maybe(${check}))(`));
+        assert.match(lines, /def line\(self, value: Line \| npt\.ArrayLike\) -> None:/);
+        assert.match(lines, /def lines\(self, value: Sequence\[Line \| npt\.ArrayLike\]\) -> None:/);
+        assert.match(lines, /def maybe_lines\(self, value: Sequence\[Line \| npt\.ArrayLike \| None\]\) -> None:/);
+    });
+
+    it("the kinds of the elements of the array shorthands", () => {
+        const numbers_or_strings = { oneOf: [array_of(NUMBER), array_of(STRING), ref("Buffer")] };
+        const kinds = python_of({
+            Buffer: BUFFER,
+            Index: INDEX,
+            Mixed: union("Hovers", "Flags"),
+            Hovers: member("Hovers", { hovers: field(numbers_or_strings, [1]) }),
+            Flags: member("Flags", { flags: field(matrix({ type: "boolean" }), [[true]]) }),
+            Maybe: union("Labels", "Counts", "Order"),
+            Labels: member("Labels", { labels: field(array_of({ oneOf: [STRING, { type: "null" }] }), [null]) }),
+            Counts: member("Counts", { counts: field(matrix(INTEGER), [[0]]) }),
+            Order: member("Order", { order: field(vector(ref("Index")), [0]) }),
+            Holder: struct({
+                mixed: field(ref("Mixed"), { kind: "Flags" }),
+                maybe: field(ref("Maybe"), { kind: "Order" }),
+            }),
+        });
+        assert.match(kinds, /\(1, \(_is_float, _is_str\), Hovers, "hovers"\)/);
+        assert.match(kinds, /\(2, \(_is_bool,\), Flags, "flags"\)/);
+        assert.match(kinds, /\(1, \(_is_str, _is_missing\), Labels, "labels"\)/);
+        assert.match(kinds, /\(2, \(_is_int,\), Counts, "counts"\)/);
+        assert.match(kinds, /\(1, \(_is_int,\), Order, "order"\)/);
+    });
 });
 
 describe("python_module rejects", () => {
@@ -105,33 +154,6 @@ describe("python_module rejects", () => {
             name: "an enum value which isn't an identifier",
             definitions: { Mode: { description: "A mode.", type: "string", enum: ["very fast"] } },
             message: /the value very fast of the enum Mode isn't a Python identifier/,
-        },
-        {
-            name: "two members of a union with a single string field",
-            definitions: {
-                Palette: union("Named", "Other"),
-                Named: member("Named", { name: field(STRING, "") }),
-                Other: member("Other", { other: field(STRING, "") }),
-                Holder: struct({ palette: field(ref("Palette"), { kind: "Named" }) }),
-            },
-            message: /a string shorthand of Palette matches Named and Other/,
-        },
-        {
-            name: "two members of a union with two array fields, the first of strings",
-            definitions: {
-                Buffer: BUFFER,
-                Palette: union("First", "Second"),
-                First: member("First", {
-                    keys: field(vector(STRING), ["a"]),
-                    colors: field(vector(STRING), ["red"]),
-                }),
-                Second: member("Second", {
-                    names: field(vector(STRING), ["a"]),
-                    colors: field(vector(STRING), ["red"]),
-                }),
-                Holder: struct({ palette: field(ref("Palette"), { kind: "First" }) }),
-            },
-            message: /a map shorthand of Palette matches First and Second/,
         },
         {
             name: "a tree default which isn't null",

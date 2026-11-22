@@ -145,6 +145,38 @@ describe("julia_module emits", () => {
         const write = `Core.invokelatest(write_vector, String, ${writer}, value.modes, "$(path).modes")`;
         assert.ok(julia.includes(`${write}::Vector{String}`));
     });
+
+    it("converts arrays into the members of their unions, also as the elements of vectors of a union", () => {
+        const shorthands = julia_of({
+            Index: INDEX,
+            Buffer: BUFFER,
+            Line: union("Texts", "Order", "Grid", "Titled"),
+            Texts: member("Texts", { texts: field(vector(STRING), ["a"]) }),
+            Order: member("Order", { order: field(vector(ref("Index")), [0]) }),
+            Grid: member("Grid", { cells: field(matrix(NUMBER), [[1]]) }),
+            Titled: member("Titled", { values: field(vector(NUMBER), [1]), title: field(STRING, "") }),
+            Lines: struct({
+                lines: field({ type: "array", items: ref("Line") }, []),
+                maybe_lines: field({ oneOf: [{ type: "array", items: ref("Line") }, { type: "null" }] }, null),
+            }),
+        });
+        const conversion = (argument: string, result: string) =>
+            new RegExp(
+                `^function Base\\.convert\\(\\n? *::Type\\{Line\\},\\n? *value::${argument},?\\n?\\)::${result}$`,
+                "m",
+            );
+        assert.match(shorthands, conversion("AbstractVector\\{<:AbstractString\\}", "Texts"));
+        const categorical = "CategoricalArrays\\.CategoricalVector\\{<:Union\\{Missing, AbstractString\\}\\}";
+        assert.match(shorthands, conversion(categorical, "Texts"));
+        assert.match(shorthands, conversion("AbstractVector\\{<:Integer\\}", "Order"));
+        assert.match(shorthands, conversion("AbstractMatrix\\{<:Real\\}", "Grid"));
+        assert.doesNotMatch(shorthands, /CategoricalMatrix|::Type\{Line\}.*::Titled$/m);
+        assert.match(shorthands, /^ {4}return Grid\(; cells = value\)$/m);
+        assert.match(shorthands, /^ {12}checked_elements\(Line, lines\),$/m);
+        assert.ok(shorthands.includes("(maybe_lines === nothing ? nothing : checked_elements(Line, maybe_lines))"));
+        const setter = "convert(fieldtype(Lines, :lines), checked_elements(Line, field_value))";
+        assert.ok(shorthands.includes(setter));
+    });
 });
 
 describe("julia_module rejects", () => {
@@ -254,47 +286,6 @@ describe("julia_module rejects", () => {
                 Inner: struct({ previous: field({ oneOf: [ref("Outer"), { type: "null" }] }, null) }),
             },
             message: /the struct (Outer|Inner) contains itself/,
-        },
-        {
-            name: "two members of a union with a single string field",
-            definitions: {
-                Palette: union("Named", "Other"),
-                Named: member("Named", { name: field(STRING, "") }),
-                Other: member("Other", { other: field(STRING, "") }),
-            },
-            message: /a string shorthand of Palette matches Named and Other/,
-        },
-        {
-            name: "two members of a union with two array fields, the first of strings",
-            definitions: {
-                Buffer: BUFFER,
-                Palette: union("First", "Second"),
-                First: member("First", {
-                    keys: field(vector(STRING), ["a"]),
-                    colors: field(vector(STRING), ["red"]),
-                }),
-                Second: member("Second", {
-                    names: field(vector(STRING), ["a"]),
-                    colors: field(vector(STRING), ["red"]),
-                }),
-            },
-            message: /a map shorthand of Palette matches First and Second/,
-        },
-        {
-            name: "two members of a union with two array fields, the first of numbers",
-            definitions: {
-                Buffer: BUFFER,
-                Palette: union("First", "Second"),
-                First: member("First", {
-                    values: field(vector(NUMBER), [1]),
-                    colors: field(vector(STRING), ["red"]),
-                }),
-                Second: member("Second", {
-                    values: field(vector(INTEGER), [1]),
-                    colors: field(vector(STRING), ["red"]),
-                }),
-            },
-            message: /a pairs shorthand of Palette matches First and Second/,
         },
     ];
     for (const { name, definitions, message } of cases) {

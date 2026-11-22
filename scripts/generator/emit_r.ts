@@ -86,6 +86,14 @@ const SCALAR_PREDICATES: Readonly<Record<SingleScalarName, string>> = {
     number: ".is_number_scalar",
     string: ".is_string_scalar",
 };
+// The predicates of the R types of the arrays of each scalar type, which their array shorthands accept.
+const ARRAY_TYPE_PREDICATES: Readonly<Record<ScalarName, string>> = {
+    boolean: "is.logical",
+    integer: "is.numeric",
+    number: "is.numeric",
+    string: "is.character",
+    number_or_string: ".is_numeric_or_character",
+};
 // The readers of scalar fields. A number field must fit in a float32, but an element of an array of numbers is read by
 // `.read_number`.
 const SCALAR_READERS: Readonly<Record<SingleScalarName, string>> = {
@@ -563,10 +571,18 @@ function enum_values(name: string, model: Model): string {
 
 // The check of a union field, which converts its shorthands. R has no pairs, so it has no pairs shorthand.
 function union_check(union: UnionDefinition, model: Model): RExpression {
-    const { scalars, map } = union_shorthands(model, union, "R");
+    const { scalars, arrays, map } = union_shorthands(model, union);
     const scalar_members = scalars.map(({ scalar, member, field }) =>
         r_call("list", [
             `is_scalar = ${SCALAR_PREDICATES[single_scalar(scalar)]}`,
+            `member = "${member.name}"`,
+            `field = "${field.name}"`,
+        ]),
+    );
+    const array_members = arrays.map(({ member, field, type }) =>
+        r_call("list", [
+            `is_matrix = ${type.kind === "matrix" ? "TRUE" : "FALSE"}`,
+            `is_type = ${array_type_predicate(type.element)}`,
             `member = "${member.name}"`,
             `field = "${field.name}"`,
         ]),
@@ -581,8 +597,25 @@ function union_check(union: UnionDefinition, model: Model): RExpression {
               ]);
     return {
         call: ".to_union",
-        arguments: [`"${union.name}"`, { call: "list", arguments: scalar_members }, map_member],
+        arguments: [
+            `"${union.name}"`,
+            { call: "list", arguments: scalar_members },
+            { call: "list", arguments: array_members },
+            map_member,
+        ],
     };
+}
+
+// The predicate of the R type of an array of an element type (a scalar, an index, or a nullable scalar).
+function array_type_predicate(element: FieldType): string {
+    const inner = element.kind === "nullable" ? element.inner : element;
+    if (inner.kind === "index") {
+        return "is.numeric";
+    }
+    if (inner.kind !== "scalar") {
+        throw new Error(`internal error: an array of ${inner.kind} isn't a scalar array`); // UNTESTED
+    }
+    return ARRAY_TYPE_PREDICATES[inner.scalar];
 }
 
 // An R expression for a (default) value of a field type. A struct or union value may be partial.

@@ -17,6 +17,14 @@
             [1, -2],
             [3, 4.5]
         ],
+        "hover_lines": [
+            { "kind": "HoverTexts", "texts": ["t", "u"] },
+            { "kind": "HoverValues", "values": [1, 2], "title": "N" }
+        ],
+        "matrix_hover_lines": [
+            { "kind": "MatrixHoverValues", "values": [["s"]], "title": "S" },
+            { "kind": "MatrixHoverTexts", "texts": [["k", "l"]] }
+        ],
         "selection": null,
         "tree": null
     },
@@ -41,6 +49,14 @@
             "marks": null,
             "hovers": { "$buffer": 4 },
             "cell_hovers": { "$buffer": 5 },
+            "hover_lines": [
+                { "kind": "HoverTexts", "texts": { "$buffer": 6 } },
+                { "kind": "HoverValues", "values": { "$buffer": 7 }, "title": "N" }
+            ],
+            "matrix_hover_lines": [
+                { "kind": "MatrixHoverValues", "values": { "$buffer": 8 }, "title": "S" },
+                { "kind": "MatrixHoverTexts", "texts": { "$buffer": 9 } }
+            ],
             "selection": null,
             "tree": null
         },
@@ -50,7 +66,11 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "values": ["a", ""] },
-            { "dtype": "float32", "rows": 2, "columns": 2, "layout": "row_major", "values": [1, -2, 3, 4.5] }
+            { "dtype": "float32", "rows": 2, "columns": 2, "layout": "row_major", "values": [1, -2, 3, 4.5] },
+            { "dtype": "string", "values": ["t", "u"] },
+            { "dtype": "float32", "values": [1, 2] },
+            { "dtype": "string", "rows": 1, "columns": 1, "layout": "row_major", "values": ["s"] },
+            { "dtype": "string", "rows": 1, "columns": 2, "layout": "row_major", "values": ["k", "l"] }
         ]
     }
 }

@@ -145,6 +145,48 @@ describe("r_module emits", () => {
     });
 });
 
+describe("r_module emits array shorthands", () => {
+    const r = r_of({
+        Index: INDEX,
+        Buffer: BUFFER,
+        Line: union("Texts", "Grid", "Flags", "Positions"),
+        Texts: member("Texts", { texts: field(vector(STRING), ["a"]) }),
+        Grid: member("Grid", { grid: field(matrix(NUMBER), [[1]]) }),
+        Flags: member("Flags", { flags: field(vector({ type: "boolean" }), [true]) }),
+        Positions: member("Positions", { positions: field(vector(ref("Index")), [0]) }),
+        Other: union("Labels", "Hovers"),
+        Labels: member("Labels", {
+            labels: field({ type: "array", minItems: 1, items: { oneOf: [STRING, { type: "null" }] } }, [null]),
+        }),
+        Hovers: member("Hovers", {
+            hovers: field({ oneOf: [array_of(array_of(NUMBER)), array_of(array_of(STRING)), ref("Buffer")] }, [[1]]),
+        }),
+        Holder: struct({
+            lines: field({ type: "array", items: ref("Line") }, []),
+            other: field(ref("Other"), { kind: "Labels", labels: [null] }),
+        }),
+    });
+
+    it("for each member whose only field is a scalar array, by its rank and its type", () => {
+        assert.ok(r.includes('list(is_matrix = FALSE, is_type = is.character, member = "Texts", field = "texts")'));
+        assert.ok(r.includes('list(is_matrix = TRUE, is_type = is.numeric, member = "Grid", field = "grid")'));
+        assert.ok(r.includes('list(is_matrix = FALSE, is_type = is.logical, member = "Flags", field = "flags")'));
+        assert.ok(
+            r.includes('list(is_matrix = FALSE, is_type = is.numeric, member = "Positions", field = "positions")'),
+        );
+        assert.ok(r.includes('list(is_matrix = FALSE, is_type = is.character, member = "Labels", field = "labels")'));
+        assert.ok(
+            r.includes(
+                'list(is_matrix = TRUE, is_type = .is_numeric_or_character, member = "Hovers", field = "hovers")',
+            ),
+        );
+    });
+
+    it("which apply to each element of a list of unions", () => {
+        assert.match(r, /lines = \.check_list\(\s*\.to_union\(\s*"Line",\s*list\(\),\s*list\(/);
+    });
+});
+
 describe("r_module rejects", () => {
     const cases: { name: string; definitions: Json; message: RegExp }[] = [
         {
@@ -173,16 +215,6 @@ describe("r_module rejects", () => {
             name: "a field named by a keyword",
             definitions: { Box: struct({ function: field(NUMBER, 0) }) },
             message: /the field Box\.function is an R keyword/,
-        },
-        {
-            name: "two members of a union with a single string field",
-            definitions: {
-                Palette: union("Named", "Other"),
-                Named: member("Named", { name: field(STRING, "") }),
-                Other: member("Other", { other: field(STRING, "") }),
-                Holder: struct({ palette: field(ref("Palette"), { kind: "Named" }) }),
-            },
-            message: /cannot generate R: a string shorthand of Palette matches Named and Other/,
         },
         {
             name: "a tree default which isn't null",

@@ -8,6 +8,7 @@ module SomeGraphsSchema
 export AbstractGraphConfiguration
 export AbstractGraphData
 export AutomaticColors
+export BaseHoverFormat
 export Box
 export CategoricalPalette
 export Circle
@@ -15,10 +16,20 @@ export ContinuousPalette
 export Drawn
 export Failed
 export Graph
+export HoverFormat
+export HoverLine
+export HoverTexts
+export HoverValues
+export LogFormat
+export MatrixHoverLine
+export MatrixHoverTexts
+export MatrixHoverValues
 export Mode
 export NamedPalette
+export NumberFormat
 export Outcome
 export Palette
+export PercentFormat
 export Placement
 export PointsGraph
 export PointsGraphConfiguration
@@ -77,6 +88,34 @@ The colors of the points: [`AutomaticColors`](@ref), a [`NamedPalette`](@ref), a
 [`CategoricalPalette`](@ref).
 """
 abstract type Palette end
+
+"""
+    abstract type HoverLine end
+
+A line of the hover of each point: [`HoverTexts`](@ref) or [`HoverValues`](@ref).
+"""
+abstract type HoverLine end
+
+"""
+    abstract type MatrixHoverLine end
+
+A line of the hover of each cell: [`MatrixHoverTexts`](@ref) or [`MatrixHoverValues`](@ref).
+"""
+abstract type MatrixHoverLine end
+
+"""
+    abstract type HoverFormat end
+
+How to print a number in a hover: a [`BaseHoverFormat`](@ref) or a [`LogFormat`](@ref).
+"""
+abstract type HoverFormat end
+
+"""
+    abstract type BaseHoverFormat <: HoverFormat end
+
+How to print a number which isn't a log: a [`NumberFormat`](@ref) or a [`PercentFormat`](@ref).
+"""
+abstract type BaseHoverFormat <: HoverFormat end
 
 """
     abstract type AbstractGraphData end
@@ -342,6 +381,191 @@ function Base.setproperty!(value::Box, name::Symbol, field_value)
 end
 
 """
+    @kwdef mutable struct HoverTexts <: HoverLine
+        texts::AbstractVector{<:AbstractString}
+    end
+
+The text of each point.
+
+  - `texts`: The texts.
+"""
+@kwdef mutable struct HoverTexts <: HoverLine
+    texts::AbstractVector{<:AbstractString}
+
+    function HoverTexts(texts)
+        return new(checked_strings(texts))
+    end
+end
+
+function Base.setproperty!(value::HoverTexts, name::Symbol, field_value)
+    if name === :texts
+        return setfield!(value, :texts, convert(fieldtype(HoverTexts, :texts), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(HoverTexts, name), field_value))
+end
+
+"""
+    @kwdef mutable struct HoverValues <: HoverLine
+        values::Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}
+        title::String = ""
+    end
+
+The value of each point, numbers or strings, with a title.
+
+  - `values`: The values.
+  - `title`: The title of the values.
+"""
+@kwdef mutable struct HoverValues <: HoverLine
+    values::Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}
+    title::String = ""
+
+    function HoverValues(values, title)
+        return new(checked_strings(values), title)
+    end
+end
+
+function Base.setproperty!(value::HoverValues, name::Symbol, field_value)
+    if name === :values
+        return setfield!(value, :values, convert(fieldtype(HoverValues, :values), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(HoverValues, name), field_value))
+end
+
+"""
+    @kwdef mutable struct MatrixHoverTexts <: MatrixHoverLine
+        texts::AbstractMatrix{<:AbstractString}
+    end
+
+The text of each cell.
+
+  - `texts`: The texts.
+"""
+@kwdef mutable struct MatrixHoverTexts <: MatrixHoverLine
+    texts::AbstractMatrix{<:AbstractString}
+
+    function MatrixHoverTexts(texts)
+        return new(checked_strings(texts))
+    end
+end
+
+function Base.setproperty!(value::MatrixHoverTexts, name::Symbol, field_value)
+    if name === :texts
+        return setfield!(value, :texts, convert(fieldtype(MatrixHoverTexts, :texts), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(MatrixHoverTexts, name), field_value))
+end
+
+"""
+    @kwdef mutable struct MatrixHoverValues <: MatrixHoverLine
+        values::Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}
+        title::String = ""
+    end
+
+The value of each cell, numbers or strings, with a title.
+
+  - `values`: The values.
+  - `title`: The title of the values.
+"""
+@kwdef mutable struct MatrixHoverValues <: MatrixHoverLine
+    values::Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}
+    title::String = ""
+
+    function MatrixHoverValues(values, title)
+        return new(checked_strings(values), title)
+    end
+end
+
+function Base.setproperty!(value::MatrixHoverValues, name::Symbol, field_value)
+    if name === :values
+        return setfield!(value, :values, convert(fieldtype(MatrixHoverValues, :values), checked_strings(field_value)))
+    end
+    return setfield!(value, name, convert(fieldtype(MatrixHoverValues, name), field_value))
+end
+
+"""
+    @kwdef mutable struct NumberFormat <: BaseHoverFormat
+        digits::Maybe{Int} = nothing
+    end
+
+Print a plain number.
+
+  - `digits`: The number of digits after the point, if fixed.
+"""
+@kwdef mutable struct NumberFormat <: BaseHoverFormat
+    digits::Maybe{Int} = nothing
+
+    function NumberFormat(digits)
+        return new((digits === nothing ? nothing : checked_integer(digits, "NumberFormat.digits")))
+    end
+end
+
+function Base.setproperty!(value::NumberFormat, name::Symbol, field_value)
+    if name === :digits
+        return setfield!(
+            value,
+            :digits,
+            (field_value === nothing ? nothing : checked_integer(field_value, "NumberFormat.digits")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(NumberFormat, name), field_value))
+end
+
+"""
+    @kwdef mutable struct PercentFormat <: BaseHoverFormat
+        digits::Maybe{Int} = nothing
+    end
+
+Print a percent.
+
+  - `digits`: The number of digits after the point, if fixed.
+"""
+@kwdef mutable struct PercentFormat <: BaseHoverFormat
+    digits::Maybe{Int} = nothing
+
+    function PercentFormat(digits)
+        return new((digits === nothing ? nothing : checked_integer(digits, "PercentFormat.digits")))
+    end
+end
+
+function Base.setproperty!(value::PercentFormat, name::Symbol, field_value)
+    if name === :digits
+        return setfield!(
+            value,
+            :digits,
+            (field_value === nothing ? nothing : checked_integer(field_value, "PercentFormat.digits")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(PercentFormat, name), field_value))
+end
+
+"""
+    @kwdef mutable struct LogFormat <: HoverFormat
+        format::BaseHoverFormat
+        log_base::Float32 = 10
+    end
+
+Print the log of a number, in a [`BaseHoverFormat`](@ref).
+
+  - `format`: The format of the log.
+  - `log_base`: The base of the log.
+"""
+@kwdef mutable struct LogFormat <: HoverFormat
+    format::BaseHoverFormat
+    log_base::Float32 = 10
+
+    function LogFormat(format, log_base)
+        return new(format, checked_number(log_base, "LogFormat.log_base"))
+    end
+end
+
+function Base.setproperty!(value::LogFormat, name::Symbol, field_value)
+    if name === :log_base
+        return setfield!(value, :log_base, checked_number(field_value, "LogFormat.log_base"))
+    end
+    return setfield!(value, name, convert(fieldtype(LogFormat, name), field_value))
+end
+
+"""
     @kwdef mutable struct PointsGraphData <: AbstractGraphData
         xs::AbstractVector{<:Real} = Float32[0, 1]
         sizes::Maybe{AbstractVector{<:Real}} = nothing
@@ -355,6 +579,8 @@ end
         marks::Maybe{AbstractMatrix{<:AbstractString}} = nothing
         hovers::Maybe{Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}} = nothing
         cell_hovers::Maybe{Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}} = nothing
+        hover_lines::AbstractVector{<:HoverLine} = HoverLine[]
+        matrix_hover_lines::AbstractVector{<:MatrixHoverLine} = MatrixHoverLine[]
         selection::Maybe{Box} = nothing
         tree::Maybe{Hclust} = nothing
     end
@@ -373,6 +599,8 @@ The data of a [`PointsGraph`](@ref).
   - `marks`: Some marks, if any.
   - `hovers`: The hover value of each point, numbers or strings, if any.
   - `cell_hovers`: The hover value of each cell of the `matrix`, numbers or strings, if any.
+  - `hover_lines`: The lines of the hover of each point, a [`HoverLine`](@ref) each.
+  - `matrix_hover_lines`: The lines of the hover of each cell of the `matrix`, a [`MatrixHoverLine`](@ref) each.
   - `selection`: The selected [`Box`](@ref), if any.
   - `tree`: The `Hclust` of the points, if any.
 """
@@ -389,6 +617,8 @@ The data of a [`PointsGraph`](@ref).
     marks::Maybe{AbstractMatrix{<:AbstractString}} = nothing
     hovers::Maybe{Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}} = nothing
     cell_hovers::Maybe{Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}} = nothing
+    hover_lines::AbstractVector{<:HoverLine} = HoverLine[]
+    matrix_hover_lines::AbstractVector{<:MatrixHoverLine} = MatrixHoverLine[]
     selection::Maybe{Box} = nothing
     tree::Maybe{Hclust} = nothing
 
@@ -405,6 +635,8 @@ The data of a [`PointsGraph`](@ref).
         marks,
         hovers,
         cell_hovers,
+        hover_lines,
+        matrix_hover_lines,
         selection,
         tree,
     )
@@ -421,6 +653,8 @@ The data of a [`PointsGraph`](@ref).
             (marks === nothing ? nothing : checked_strings(marks)),
             (hovers === nothing ? nothing : checked_strings(hovers)),
             (cell_hovers === nothing ? nothing : checked_strings(cell_hovers)),
+            checked_elements(HoverLine, hover_lines),
+            checked_elements(MatrixHoverLine, matrix_hover_lines),
             selection,
             tree,
         )
@@ -485,6 +719,20 @@ function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
             ),
         )
     end
+    if name === :hover_lines
+        return setfield!(
+            value,
+            :hover_lines,
+            convert(fieldtype(PointsGraphData, :hover_lines), checked_elements(HoverLine, field_value)),
+        )
+    end
+    if name === :matrix_hover_lines
+        return setfield!(
+            value,
+            :matrix_hover_lines,
+            convert(fieldtype(PointsGraphData, :matrix_hover_lines), checked_elements(MatrixHoverLine, field_value)),
+        )
+    end
     return setfield!(value, name, convert(fieldtype(PointsGraphData, name), field_value))
 end
 
@@ -498,6 +746,7 @@ end
         width::Maybe{Int} = nothing
         is_shown::Bool = true
         title::String = "Points of \\"\\\$x\\""
+        hover_format::HoverFormat = NumberFormat()
     end
 
 How to draw a [`PointsGraph`](@ref).
@@ -510,6 +759,7 @@ How to draw a [`PointsGraph`](@ref).
   - `width`: The width in pixels, if fixed.
   - `is_shown`: Show the points (`true`) or hide them (`false`).
   - `title`: The title.
+  - `hover_format`: How to print the numbers in the hovers.
 """
 @kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration
     mode::Mode = fast
@@ -520,8 +770,9 @@ How to draw a [`PointsGraph`](@ref).
     width::Maybe{Int} = nothing
     is_shown::Bool = true
     title::String = "Points of \"\$x\""
+    hover_format::HoverFormat = NumberFormat()
 
-    function PointsGraphConfiguration(mode, shape, palette, box, size, width, is_shown, title)
+    function PointsGraphConfiguration(mode, shape, palette, box, size, width, is_shown, title, hover_format)
         return new(
             mode,
             shape,
@@ -531,6 +782,7 @@ How to draw a [`PointsGraph`](@ref).
             (width === nothing ? nothing : checked_integer(width, "PointsGraphConfiguration.width")),
             is_shown,
             title,
+            hover_format,
         )
     end
 end
@@ -639,6 +891,28 @@ function Base.convert(::Type{Palette}, value::AbstractVector{<:Union{Pair, Tuple
     return ContinuousPalette(; values = first.(value), colors = last.(value))
 end
 
+function Base.convert(::Type{HoverLine}, value::AbstractVector{<:AbstractString})::HoverTexts
+    return HoverTexts(; texts = value)
+end
+
+function Base.convert(
+    ::Type{HoverLine},
+    value::CategoricalArrays.CategoricalVector{<:Union{Missing, AbstractString}},
+)::HoverTexts
+    return HoverTexts(; texts = value)
+end
+
+function Base.convert(::Type{MatrixHoverLine}, value::AbstractMatrix{<:AbstractString})::MatrixHoverTexts
+    return MatrixHoverTexts(; texts = value)
+end
+
+function Base.convert(
+    ::Type{MatrixHoverLine},
+    value::CategoricalArrays.CategoricalMatrix{<:Union{Missing, AbstractString}},
+)::MatrixHoverTexts
+    return MatrixHoverTexts(; texts = value)
+end
+
 function Base.convert(::Type{Outcome}, value::AbstractString)::Failed
     return Failed(; message = value)
 end
@@ -675,9 +949,37 @@ function Base.convert(::Type{Box}, value::Tuple{Any, Any})::Box
     return Box(; x0 = value[1], x1 = value[2])
 end
 
+function Base.convert(::Type{HoverTexts}, value::Tuple{Any})::HoverTexts
+    return HoverTexts(; texts = value[1])
+end
+
+function Base.convert(::Type{HoverValues}, value::Tuple{Any, Any})::HoverValues
+    return HoverValues(; values = value[1], title = value[2])
+end
+
+function Base.convert(::Type{MatrixHoverTexts}, value::Tuple{Any})::MatrixHoverTexts
+    return MatrixHoverTexts(; texts = value[1])
+end
+
+function Base.convert(::Type{MatrixHoverValues}, value::Tuple{Any, Any})::MatrixHoverValues
+    return MatrixHoverValues(; values = value[1], title = value[2])
+end
+
+function Base.convert(::Type{NumberFormat}, value::Tuple{Any})::NumberFormat
+    return NumberFormat(; digits = value[1])
+end
+
+function Base.convert(::Type{PercentFormat}, value::Tuple{Any})::PercentFormat
+    return PercentFormat(; digits = value[1])
+end
+
+function Base.convert(::Type{LogFormat}, value::Tuple{Any, Any})::LogFormat
+    return LogFormat(; format = value[1], log_base = value[2])
+end
+
 function Base.convert(
     ::Type{PointsGraphData},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::PointsGraphData
     return PointsGraphData(;
         xs = value[1],
@@ -692,14 +994,16 @@ function Base.convert(
         marks = value[10],
         hovers = value[11],
         cell_hovers = value[12],
-        selection = value[13],
-        tree = value[14],
+        hover_lines = value[13],
+        matrix_hover_lines = value[14],
+        selection = value[15],
+        tree = value[16],
     )
 end
 
 function Base.convert(
     ::Type{PointsGraphConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::PointsGraphConfiguration
     return PointsGraphConfiguration(;
         mode = value[1],
@@ -710,6 +1014,7 @@ function Base.convert(
         width = value[6],
         is_shown = value[7],
         title = value[8],
+        hover_format = value[9],
     )
 end
 
@@ -1346,6 +1651,21 @@ function checked_nullable_strings(values::CategoricalArrays.CategoricalArray{<:U
     else
         return String[String(value::CategoricalArrays.CategoricalValue) for value in values]
     end
+end
+
+# The value of a field of a vector of a union. A vector of other values becomes a vector of the union, converting each
+# element, so each may be a shorthand. A vector of the union stays as it is. Any other value is left for the field to
+# check.
+function checked_elements(::Type, value)
+    return value
+end
+
+function checked_elements(::Type{T}, values::AbstractVector)::Vector{T} where {T}
+    return T[convert(T, value) for value in values]
+end
+
+function checked_elements(::Type{T}, values::AbstractVector{<:T})::AbstractVector{<:T} where {T}
+    return values
 end
 
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL. The strings may be those of a matrix of a `shape`
@@ -2059,6 +2379,197 @@ function read_struct(::Type{Box}, @nospecialize(json), ::WireReader, path::Abstr
     return Box(read_float32(object["x0"], "$(path).x0"), read_float32(object["x1"], "$(path).x1"))
 end
 
+function read_struct(::Type{HoverLine}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverLine
+    kind = read_kind(json, path)
+    if kind == "HoverTexts"
+        return read_struct(HoverTexts, json, reader, path)
+    elseif kind == "HoverValues"
+        return read_struct(HoverValues, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of HoverLine: $(repr(kind))")
+    end
+end
+
+function write_struct(value::HoverTexts, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "HoverTexts",
+        "texts" => Core.invokelatest(write_buffer, value.texts, writer, "$(path).texts", :string)::Dict{String, Any},
+    )
+end
+
+function read_struct(::Type{HoverTexts}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverTexts
+    object = read_object(json, path, ("texts",), "HoverTexts")
+    return Core.invokelatest(HoverTexts, read_bufferable(object["texts"], reader, "$(path).texts", :string))::HoverTexts
+end
+
+function write_struct(value::HoverValues, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "HoverValues",
+        "values" => Core.invokelatest(
+            write_buffer,
+            value.values,
+            writer,
+            "$(path).values",
+            :number_or_string,
+        )::Dict{String, Any},
+        "title" => write_string(value.title, "$(path).title"),
+    )
+end
+
+function read_struct(::Type{HoverValues}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverValues
+    object = read_object(json, path, ("values", "title"), "HoverValues")
+    return Core.invokelatest(
+        HoverValues,
+        read_bufferable(object["values"], reader, "$(path).values", :number_or_string),
+        read_string(object["title"], "$(path).title"),
+    )::HoverValues
+end
+
+function read_struct(
+    ::Type{MatrixHoverLine},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::MatrixHoverLine
+    kind = read_kind(json, path)
+    if kind == "MatrixHoverTexts"
+        return read_struct(MatrixHoverTexts, json, reader, path)
+    elseif kind == "MatrixHoverValues"
+        return read_struct(MatrixHoverValues, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of MatrixHoverLine: $(repr(kind))")
+    end
+end
+
+function write_struct(value::MatrixHoverTexts, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "MatrixHoverTexts",
+        "texts" => Core.invokelatest(write_buffer, value.texts, writer, "$(path).texts", :string)::Dict{String, Any},
+    )
+end
+
+function read_struct(
+    ::Type{MatrixHoverTexts},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::MatrixHoverTexts
+    object = read_object(json, path, ("texts",), "MatrixHoverTexts")
+    return Core.invokelatest(
+        MatrixHoverTexts,
+        read_bufferable_matrix(object["texts"], reader, "$(path).texts", :string),
+    )::MatrixHoverTexts
+end
+
+function write_struct(value::MatrixHoverValues, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "MatrixHoverValues",
+        "values" => Core.invokelatest(
+            write_buffer,
+            value.values,
+            writer,
+            "$(path).values",
+            :number_or_string,
+        )::Dict{String, Any},
+        "title" => write_string(value.title, "$(path).title"),
+    )
+end
+
+function read_struct(
+    ::Type{MatrixHoverValues},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::MatrixHoverValues
+    object = read_object(json, path, ("values", "title"), "MatrixHoverValues")
+    return Core.invokelatest(
+        MatrixHoverValues,
+        read_bufferable_matrix(object["values"], reader, "$(path).values", :number_or_string),
+        read_string(object["title"], "$(path).title"),
+    )::MatrixHoverValues
+end
+
+function read_struct(::Type{HoverFormat}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverFormat
+    kind = read_kind(json, path)
+    if kind == "NumberFormat"
+        return read_struct(NumberFormat, json, reader, path)
+    elseif kind == "PercentFormat"
+        return read_struct(PercentFormat, json, reader, path)
+    elseif kind == "LogFormat"
+        return read_struct(LogFormat, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of HoverFormat: $(repr(kind))")
+    end
+end
+
+function read_struct(
+    ::Type{BaseHoverFormat},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::BaseHoverFormat
+    kind = read_kind(json, path)
+    if kind == "NumberFormat"
+        return read_struct(NumberFormat, json, reader, path)
+    elseif kind == "PercentFormat"
+        return read_struct(PercentFormat, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of BaseHoverFormat: $(repr(kind))")
+    end
+end
+
+function write_struct(value::NumberFormat, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "NumberFormat",
+        "digits" => (
+            let maybe_0 = value.digits
+                maybe_0 === nothing ? nothing : write_integer(maybe_0, "$(path).digits")
+            end
+        ),
+    )
+end
+
+function read_struct(::Type{NumberFormat}, @nospecialize(json), ::WireReader, path::AbstractString)::NumberFormat
+    object = read_object(json, path, ("digits",), "NumberFormat")
+    return NumberFormat((
+        object["digits"] === nothing ? nothing : read_field_integer(object["digits"], "$(path).digits")
+    ),)
+end
+
+function write_struct(value::PercentFormat, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "PercentFormat",
+        "digits" => (
+            let maybe_0 = value.digits
+                maybe_0 === nothing ? nothing : write_integer(maybe_0, "$(path).digits")
+            end
+        ),
+    )
+end
+
+function read_struct(::Type{PercentFormat}, @nospecialize(json), ::WireReader, path::AbstractString)::PercentFormat
+    object = read_object(json, path, ("digits",), "PercentFormat")
+    return PercentFormat((
+        object["digits"] === nothing ? nothing : read_field_integer(object["digits"], "$(path).digits")
+    ),)
+end
+
+function write_struct(value::LogFormat, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "LogFormat",
+        "format" => Core.invokelatest(write_struct, value.format, writer, "$(path).format")::Dict{String, Any},
+        "log_base" => write_number(value.log_base, "$(path).log_base"),
+    )
+end
+
+function read_struct(::Type{LogFormat}, @nospecialize(json), reader::WireReader, path::AbstractString)::LogFormat
+    object = read_object(json, path, ("format", "log_base"), "LogFormat")
+    return LogFormat(
+        read_struct(BaseHoverFormat, object["format"], reader, "$(path).format"),
+        read_float32(object["log_base"], "$(path).log_base"),
+    )
+end
+
 function read_struct(
     ::Type{AbstractGraphData},
     @nospecialize(json),
@@ -2185,6 +2696,20 @@ function write_struct(value::PointsGraphData, writer::WireWriter, path::Abstract
                 end
             end
         ),
+        "hover_lines" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.hover_lines,
+            "$(path).hover_lines",
+        )::Vector{Dict{String, Any}},
+        "matrix_hover_lines" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.matrix_hover_lines,
+            "$(path).matrix_hover_lines",
+        )::Vector{Dict{String, Any}},
         "selection" => (
             let maybe_0 = value.selection
                 maybe_0 === nothing ? nothing : write_struct(maybe_0, writer, "$(path).selection")
@@ -2224,6 +2749,8 @@ function read_struct(
             "marks",
             "hovers",
             "cell_hovers",
+            "hover_lines",
+            "matrix_hover_lines",
             "selection",
             "tree",
         ),
@@ -2272,6 +2799,18 @@ function read_struct(
                 read_bufferable_matrix(object["cell_hovers"], reader, "$(path).cell_hovers", :number_or_string)
             end
         ),
+        read_vector(
+            HoverLine,
+            (element_0, path_0) -> read_struct(HoverLine, element_0, reader, path_0),
+            object["hover_lines"],
+            "$(path).hover_lines",
+        ),
+        read_vector(
+            MatrixHoverLine,
+            (element_0, path_0) -> read_struct(MatrixHoverLine, element_0, reader, path_0),
+            object["matrix_hover_lines"],
+            "$(path).matrix_hover_lines",
+        ),
         (
             if object["selection"] === nothing
                 nothing
@@ -2298,6 +2837,8 @@ function write_struct(value::PointsGraphConfiguration, writer::WireWriter, path:
         ),
         "is_shown" => write_boolean(value.is_shown, "$(path).is_shown"),
         "title" => write_string(value.title, "$(path).title"),
+        "hover_format" =>
+            Core.invokelatest(write_struct, value.hover_format, writer, "$(path).hover_format")::Dict{String, Any},
     )
 end
 
@@ -2310,7 +2851,7 @@ function read_struct(
     object = read_object(
         json,
         path,
-        ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title"),
+        ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title", "hover_format"),
         "PointsGraphConfiguration",
     )
     return PointsGraphConfiguration(
@@ -2322,6 +2863,7 @@ function read_struct(
         (object["width"] === nothing ? nothing : read_field_integer(object["width"], "$(path).width")),
         read_boolean(object["is_shown"], "$(path).is_shown"),
         read_string(object["title"], "$(path).title"),
+        read_struct(HoverFormat, object["hover_format"], reader, "$(path).hover_format"),
     )
 end
 

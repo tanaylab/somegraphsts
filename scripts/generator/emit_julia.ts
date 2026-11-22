@@ -795,8 +795,7 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
         if (check === null) {
             return [];
         }
-        // The check of a strings field leaves any other value for the field type, which `convert` checks.
-        const field_value = is_strings_field(field.type)
+        const field_value = is_partly_checked(field.type)
             ? `convert(fieldtype(${name}, :${field.name}), ${check})`
             : check;
         return [
@@ -819,7 +818,7 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
 // The expression of a checked value of a field, from a `value` (an expression), whose errors name the `path` (also an
 // expression), or null if the field isn't checked. A number field fails if it overflows a `Float32`, and an integer or
 // index field if R's integers can't hold it. A vector or matrix field of strings (or of numbers or strings) converts a
-// categorical array to strings.
+// categorical array to strings. A vector field of a union converts each element, which may be a shorthand.
 function field_check(field: Field, value: string, path: string): string | null {
     const is_nullable = field.type.kind === "nullable";
     const type = field.type.kind === "nullable" ? field.type.inner : field.type;
@@ -830,10 +829,19 @@ function field_check(field: Field, value: string, path: string): string | null {
         check = `checked_number(${value}, ${path})`;
     } else if (is_strings_field(type) && (type.kind === "array" || type.kind === "matrix")) {
         check = type.element.kind === "nullable" ? `checked_nullable_strings(${value})` : `checked_strings(${value})`;
+    } else if (type.kind === "array" && type.element.kind === "union") {
+        check = `checked_elements(${type.element.name}, ${value})`;
     } else {
         return null;
     }
     return is_nullable ? `(${value} === nothing ? nothing : ${check})` : check;
+}
+
+// Whether the check of a field (see `field_check`) leaves some values for the field type, which `convert` checks: a
+// strings field, or a vector field of a union, or a nullable one.
+function is_partly_checked(type: FieldType): boolean {
+    const inner = type.kind === "nullable" ? type.inner : type;
+    return is_strings_field(inner) || (inner.kind === "array" && inner.element.kind === "union");
 }
 
 // Whether a field type is a vector or a matrix of strings, of nullable strings, or of numbers or strings, or a nullable
@@ -1094,9 +1102,11 @@ function struct_value(definition: StructDefinition, value: JsonValue | undefined
 }
 
 // The `Base.convert` methods of the shorthand rules: wrapping a scalar (or a categorical string, as its string) in the
-// one member of a union with a single field of its type; an ordered map into the one member of a union with exactly two
-// array fields, the first of strings; a vector of pairs into the one such member whose first array is of numbers; and a
-// tuple into a struct, by its fields in order. A rule which matches more than one member of a union fails.
+// one member of a union with a single field of its type; wrapping a vector or a matrix (or a categorical one of
+// strings) in the one member of a union whose only field is a vector or a matrix of its elements; an ordered map into
+// the one member of a union with exactly two array fields, the first of strings; a vector of pairs into the one such
+// member whose first array is of numbers; and a tuple into a struct, by its fields in order. The loader rejects a union
+// where a rule matches more than one member.
 function shorthand_conversions(model: Model, layout: GraphLayout | null): Conversion[] {
     const conversions: Conversion[] = [];
     for (const definition of model.definitions.values()) {
@@ -1122,7 +1132,7 @@ function shorthand_conversions(model: Model, layout: GraphLayout | null): Conver
 
 // The conversions of the shorthand rules of a union.
 function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
-    const { scalars, map, pairs } = union_shorthands(model, union, "Julia");
+    const { scalars, arrays, map, pairs } = union_shorthands(model, union);
     const conversions: Conversion[] = scalars.flatMap(({ scalar, member, field }) => {
         const scalar_conversion = {
             target: union.name,
@@ -1142,6 +1152,24 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
         };
         return [scalar_conversion, categorical_conversion];
     });
+    for (const { member, field, type } of arrays) {
+        const array_conversion = {
+            target: union.name,
+            argument: julia_type(type),
+            result: member.name,
+            statements: [],
+            fields: [`${field.name} = value`],
+        };
+        conversions.push(array_conversion);
+        // A categorical array of strings converts as its strings do, which the member's constructor does.
+        if (is_strings_field(type)) {
+            const categorical = type.kind === "array" ? "CategoricalVector" : "CategoricalMatrix";
+            conversions.push({
+                ...array_conversion,
+                argument: `CategoricalArrays.${categorical}{<:Union{Missing, AbstractString}}`,
+            });
+        }
+    }
     const conversion = (
         { member, keys, values }: PairsShorthand,
         argument: string,

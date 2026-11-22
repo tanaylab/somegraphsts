@@ -234,10 +234,15 @@ def _is_pandas_na(value: Any) -> bool:
     return pandas is not None and value is pandas.NA
 
 
-# The check of a nullable string element of a sequence. A float NaN and pandas' `NA` are missing too: pandas 3 holds a
+# Whether a value is a missing element of a sequence. A float NaN and pandas' `NA` are missing too: pandas 3 holds a
 # missing string as NaN, pandas 2 as `None`, and pandas' `string` dtype as `NA`.
+def _is_missing(value: Any) -> bool:
+    return value is None or (isinstance(value, (float, np.floating)) and math.isnan(value)) or _is_pandas_na(value)
+
+
+# The check of a nullable string element of a sequence, which may be missing (see `_is_missing`).
 def _check_maybe_str(value: Any, path: str) -> str | None:
-    if value is None or (isinstance(value, (float, np.floating)) and math.isnan(value)) or _is_pandas_na(value):
+    if _is_missing(value):
         return None
     return _check_str(value, path)
 
@@ -413,34 +418,62 @@ def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
     )
 
 
-def _to_union(
-    value: Any,
-    path: str,
+# The check of a value of a union, which converts its shorthands: a scalar, a map, an array (a vector or a matrix), or a
+# list of pairs. Each array member has its number of dimensions and the predicates of the kinds of its elements.
+def _check_union(
     union_type: type[Struct],
     scalar_members: Sequence[tuple[Callable[[Any], bool], type[SchemaStruct], str]],
     *,
+    array_members: Sequence[tuple[int, Sequence[Callable[[Any], bool]], type[SchemaStruct], str]],
     map_member: tuple[type[SchemaStruct], str, str] | None,
     pairs_member: tuple[type[SchemaStruct], str, str] | None,
-) -> Struct:
-    if isinstance(value, union_type):
-        return value
-    for is_scalar, member_type, field_name in scalar_members:
-        if is_scalar(value):
-            return cast(Struct, member_type(**{field_name: value}))
-    if map_member is not None and isinstance(value, dict):
-        member_type, keys_name, values_name = map_member
-        return cast(Struct, member_type(**{keys_name: list(value.keys()), values_name: list(value.values())}))
-    if (
-        pairs_member is not None
-        and _is_sequence(value)
-        and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value)
-    ):
-        member_type, keys_name, values_name = pairs_member
-        return cast(
-            Struct,
-            member_type(**{keys_name: [pair[0] for pair in value], values_name: [pair[1] for pair in value]}),
-        )
-    raise _type_error(path, f"a {union_type.__name__} (or one of its shorthands)", value)
+) -> Callable[[Any, str], Struct]:
+    def check(value: Any, path: str) -> Struct:
+        if isinstance(value, union_type):
+            return value
+        for is_scalar, member_type, field_name in scalar_members:
+            if is_scalar(value):
+                return cast(Struct, member_type(**{field_name: value}))
+        if map_member is not None and isinstance(value, dict):
+            member_type, keys_name, values_name = map_member
+            return cast(Struct, member_type(**{keys_name: list(value.keys()), values_name: list(value.values())}))
+        if _is_array_like(value):
+            value = np.asarray(value)
+        for n_dimensions, is_elements, member_type, field_name in array_members:
+            if _is_array_of(value, n_dimensions, is_elements):
+                return cast(Struct, member_type(**{field_name: value}))
+        if (
+            pairs_member is not None
+            and _is_sequence(value)
+            and all(isinstance(pair, tuple) and len(pair) == 2 for pair in value)
+        ):
+            member_type, keys_name, values_name = pairs_member
+            return cast(
+                Struct,
+                member_type(**{keys_name: [pair[0] for pair in value], values_name: [pair[1] for pair in value]}),
+            )
+        raise _type_error(path, f"a {union_type.__name__} (or one of its shorthands)", value)
+
+    return check
+
+
+# Whether a value is an array of a number of dimensions (1 for a vector, 2 for a matrix), whose first element passes one
+# of the `is_elements`. A sequence of sequences has 2 dimensions. A `str` isn't an array. Neither is an empty array,
+# which has no first element.
+def _is_array_of(value: Any, n_dimensions: int, is_elements: Sequence[Callable[[Any], bool]]) -> bool:
+    if isinstance(value, np.ndarray):
+        if value.ndim != n_dimensions or value.size == 0:
+            return False
+        first = value.flat[0]
+    else:
+        first = value
+        for _ in range(n_dimensions):
+            if not _is_sequence(first) or len(first) == 0:
+                return False
+            first = first[0]
+        if _is_sequence(first):
+            return False
+    return any(is_element(first) for is_element in is_elements)
 
 
 # The leaves of each union, by their `kind`.

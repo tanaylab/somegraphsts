@@ -35,6 +35,8 @@ const DATA: Json = {
     marks: null,
     hovers: null,
     cell_hovers: null,
+    hover_lines: [],
+    matrix_hover_lines: [],
     selection: null,
     tree: null,
 };
@@ -49,6 +51,7 @@ const CONFIGURATION: Json = {
     width: null,
     is_shown: true,
     title: "",
+    hover_format: { kind: "NumberFormat", digits: null },
 };
 
 const BUFFERS: readonly DescribedBuffer[] = [{ dtype: "float32", length: 2, bytes: new Float32Array(2) }];
@@ -259,6 +262,29 @@ describe("validate_message", () => {
     it("rejects a bad field of a nested union member", () => {
         assert.deepEqual(problems_of(graph_with({}, { shape: { kind: "Square", side: "big", angle: 0 } })), [
             "graph.configuration.shape.side: must be number",
+        ]);
+    });
+
+    it("accepts a member of a union which holds a member of another union", () => {
+        const hover_format = { kind: "LogFormat", format: { kind: "PercentFormat", digits: 1 }, log_base: 2 };
+        assert.deepEqual(problems_of(graph_with({}, { hover_format })), []);
+    });
+
+    it("rejects a member of a union where a member of another union is expected", () => {
+        const log_format = { kind: "LogFormat", format: { kind: "NumberFormat", digits: null }, log_base: 10 };
+        const hover_format = { kind: "LogFormat", format: log_format, log_base: 10 };
+        assert.deepEqual(problems_of(graph_with({}, { hover_format })), [
+            'graph.configuration.hover_format.format.kind: is not a known kind: "LogFormat"',
+        ]);
+    });
+
+    it("checks each element of a list of unions", () => {
+        const hover_lines = [
+            { kind: "HoverValues", values: { $buffer: 0 }, title: "" },
+            { kind: "HoverTexts", texts: { $buffer: 0 } },
+        ];
+        assert.deepEqual(problems_of(graph_with({ hover_lines })), [
+            'graph.data.hover_lines[1].texts: is not a dtype of strings: "float32"',
         ]);
     });
 

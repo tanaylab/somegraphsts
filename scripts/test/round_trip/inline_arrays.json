@@ -20,6 +20,8 @@
             ["x", "y"],
             ["z", ""]
         ],
+        "hover_lines": [],
+        "matrix_hover_lines": [],
         "selection": null,
         "tree": null
     },
@@ -39,6 +41,8 @@
             "marks": { "$buffer": 7 },
             "hovers": { "$buffer": 8 },
             "cell_hovers": { "$buffer": 9 },
+            "hover_lines": [],
+            "matrix_hover_lines": [],
             "selection": null,
             "tree": null
         },

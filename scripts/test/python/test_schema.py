@@ -47,6 +47,7 @@ def test_defaults() -> None:
     assert configuration.width is None
     assert configuration.is_shown is True
     assert configuration.title == 'Points of "$x"'
+    assert configuration.hover_format == schema.NumberFormat()
     data = schema.PointsGraphData()
     assert data.order.dtype == np.int32
     assert data.order.tolist() == [0, 1]
@@ -64,6 +65,8 @@ def test_defaults() -> None:
     assert data.cell_hovers is None
     assert data.selection is None
     assert data.tree is None
+    assert data.hover_lines == []
+    assert data.matrix_hover_lines == []
 
 
 def test_defaults_are_not_shared() -> None:
@@ -127,6 +130,68 @@ def test_shorthands() -> None:
     assert data.selection == schema.Box(x0=1, x1=2)
     data.selection = None
     assert data.selection is None
+
+
+# An array of the rank of a member's only field, whose first element fits it, is that member. So is each element of a
+# list of unions.
+def test_array_shorthands() -> None:
+    values = schema.HoverValues(values=[1, 2])
+    data = schema.PointsGraphData(hover_lines=[["a", "b"], values, np.array(["c"])])
+    assert data.hover_lines == [schema.HoverTexts(texts=["a", "b"]), values, schema.HoverTexts(texts=["c"])]
+    assert data.hover_lines[1] is values
+    data.hover_lines = [pd.Categorical(["a", "b", "a"]), pd.Series(["c", "d"], dtype="string")]
+    assert data.hover_lines == [schema.HoverTexts(texts=["a", "b", "a"]), schema.HoverTexts(texts=["c", "d"])]
+    data.matrix_hover_lines = [[["a", "b"], ["c", "d"]], np.array([["e"]]), [np.array(["f", "g"])]]
+    assert data.matrix_hover_lines == [
+        schema.MatrixHoverTexts(texts=[["a", "b"], ["c", "d"]]),
+        schema.MatrixHoverTexts(texts=[["e"]]),
+        schema.MatrixHoverTexts(texts=[["f", "g"]]),
+    ]
+    data.matrix_hover_lines = [pd.DataFrame({"x": pd.Categorical(["a", "b"]), "y": pd.Categorical(["c", "a"])})]
+    assert data.matrix_hover_lines == [schema.MatrixHoverTexts(texts=[["a", "c"], ["b", "a"]])]
+    wire, _ = schema.to_wire(data)
+    assert wire["value"]["matrix_hover_lines"] == [{"kind": "MatrixHoverTexts", "texts": {"$buffer": 6}}]
+    assert _round_trip(schema.PointsGraphData, data) == data
+
+
+def test_array_shorthand_errors() -> None:
+    data = schema.PointsGraphData()
+    expected = r"expected a HoverLine \(or one of its shorthands\), got"
+    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[1\]: {expected} list: \[True\]$"):
+        data.hover_lines = [["a"], [True]]
+    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} str: 'ab'$"):
+        data.hover_lines = ["ab"]
+    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} list: \[\]$"):
+        data.hover_lines = [[]]
+    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} ndarray"):
+        data.hover_lines = [np.array([], dtype=str)]
+    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} list: \[\['a'\]\]$"):
+        data.hover_lines = [[["a"]]]
+    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} ndarray"):
+        data.hover_lines = [np.array([["a"]])]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix_hover_lines\[0\]: expected a MatrixHoverLine"):
+        data.matrix_hover_lines = [["a"]]
+    with pytest.raises(TypeError, match=r"^PointsGraphData\.hover_lines: expected a sequence, got str"):
+        data.hover_lines = "ab"
+    with pytest.raises(TypeError, match=r"^HoverTexts\.texts\[1\]: expected a str, got int: 1$"):
+        data.hover_lines = [["a", 1]]  # type: ignore[list-item]
+    with pytest.raises(TypeError, match=r"^HoverTexts\.texts\[1\]: expected a str, got float: nan$"):
+        data.hover_lines = [pd.Categorical(["a", None])]
+
+
+# A union may be a member of another union. A log format holds a format which isn't a log format.
+def test_nested_unions() -> None:
+    configuration = schema.PointsGraphConfiguration(
+        hover_format=schema.LogFormat(format=schema.PercentFormat(digits=2), log_base=2)
+    )
+    assert issubclass(schema.PercentFormat, schema.BaseHoverFormat)
+    assert issubclass(schema.BaseHoverFormat, schema.HoverFormat)
+    assert not issubclass(schema.LogFormat, schema.BaseHoverFormat)
+    assert _round_trip(schema.PointsGraphConfiguration, configuration) == configuration
+    with pytest.raises(TypeError, match=r"^LogFormat\.format: expected a BaseHoverFormat \(or one of its shorthands\)"):
+        schema.LogFormat(format=schema.LogFormat(format=schema.NumberFormat()))  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match=r"^BaseHoverFormat is abstract: construct one of its members$"):
+        schema.BaseHoverFormat()
 
 
 def test_arrays() -> None:

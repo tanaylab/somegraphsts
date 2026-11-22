@@ -411,11 +411,31 @@
     }
 }
 
+# Whether a value is a numeric or a character vector (or matrix), as are the arrays of numbers or strings.
+.is_numeric_or_character <- function(value) {
+    is.numeric(value) || is.character(value)
+}
+
+# Whether a value is an atomic array which an array shorthand stands for: a matrix (if `is_matrix`) or else a vector,
+# whose type is `is_type`. An all-`NA` logical vector is a vector of any type, as the checks of vectors accept it.
+.is_shorthand_array <- function(value, is_matrix, is_type) {
+    if (!is.atomic(value) || is.null(value)) {
+        return(FALSE)
+    }
+    if (is_matrix) {
+        is.matrix(value) && is_type(value)
+    } else {
+        is.null(dim(value)) && (is_type(value) || (is.logical(value) && all(.is_missing(value))))
+    }
+}
+
 # The check of a union field, which also accepts its shorthands. Each of the `scalar_members` is a list of a predicate
-# of a scalar (`is_scalar`), the union member it stands for (`member`), and that member's field (`field`). The
-# `map_member` (if not `NULL`) is a list of the union member a named vector or list stands for (`member`), and its
-# fields of the names (`keys`) and of the elements (`values`).
-.to_union <- function(union_name, scalar_members, map_member) {
+# of a scalar (`is_scalar`), the union member it stands for (`member`), and that member's field (`field`). Each of the
+# `array_members` is a list of whether its array is a matrix (`is_matrix`), the predicate of the array's type
+# (`is_type`), the union member it stands for (`member`), and that member's field (`field`). The `map_member` (if not
+# `NULL`) is a list of the union member a named vector or list stands for (`member`), and its fields of the names
+# (`keys`) and of the elements (`values`).
+.to_union <- function(union_name, scalar_members, array_members, map_member) {
     function(value, path) { # ONLY SEEMS TESTED
         if (inherits(value, union_name)) { # ONLY SEEMS TESTED
             return(value) # ONLY SEEMS TESTED
@@ -433,6 +453,12 @@
         }
         for (shorthand in scalar_members) { # ONLY SEEMS TESTED
             if (shorthand$is_scalar(value)) { # ONLY SEEMS TESTED
+                arguments <- stats::setNames(list(value), shorthand$field) # ONLY SEEMS TESTED
+                return(do.call(get(shorthand$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
+            }
+        }
+        for (shorthand in array_members) { # ONLY SEEMS TESTED
+            if (.is_shorthand_array(value, shorthand$is_matrix, shorthand$is_type)) { # ONLY SEEMS TESTED
                 arguments <- stats::setNames(list(value), shorthand$field) # ONLY SEEMS TESTED
                 return(do.call(get(shorthand$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
             }
@@ -1615,6 +1641,167 @@ Box <- function(x0 = 0, x1 = 1) {
     )
 )
 
+#' A line of the hover of each point: \link{HoverTexts} or \link{HoverValues}.
+#'
+#' This is a union, which has no constructor. Its members are \link{HoverTexts}, \link{HoverValues}.
+#'
+#' @name HoverLine
+NULL
+
+.union_members$HoverLine <- c("HoverTexts", "HoverValues")
+
+#' The text of each point.
+#'
+#' @param texts The texts.
+#' @return A new \code{HoverTexts}.
+#' @export
+HoverTexts <- function(texts) {
+    .new_struct(c("HoverTexts", "HoverLine", "SchemaStruct"), list(texts = texts))
+}
+
+.struct_fields$HoverTexts <- list(texts = .check_typed_strings)
+
+.struct_wire$HoverTexts <- list(
+    kind = "HoverTexts",
+    fields = list(texts = list(write = .write_buffer, read = .read_typed_strings))
+)
+
+#' The value of each point, numbers or strings, with a title.
+#'
+#' @param values The values.
+#' @param title The title of the values.
+#' @return A new \code{HoverValues}.
+#' @export
+HoverValues <- function(values, title = "") {
+    .new_struct(c("HoverValues", "HoverLine", "SchemaStruct"), list(values = values, title = title))
+}
+
+.struct_fields$HoverValues <- list(values = .check_typed_numbers_or_strings, title = .check_str)
+
+.struct_wire$HoverValues <- list(
+    kind = "HoverValues",
+    fields = list(
+        values = list(write = .write_buffer, read = .read_typed_numbers_or_strings),
+        title = list(write = .write_value, read = .read_str)
+    )
+)
+
+#' A line of the hover of each cell: \link{MatrixHoverTexts} or \link{MatrixHoverValues}.
+#'
+#' This is a union, which has no constructor. Its members are \link{MatrixHoverTexts}, \link{MatrixHoverValues}.
+#'
+#' @name MatrixHoverLine
+NULL
+
+.union_members$MatrixHoverLine <- c("MatrixHoverTexts", "MatrixHoverValues")
+
+#' The text of each cell.
+#'
+#' @param texts The texts.
+#' @return A new \code{MatrixHoverTexts}.
+#' @export
+MatrixHoverTexts <- function(texts) {
+    .new_struct(c("MatrixHoverTexts", "MatrixHoverLine", "SchemaStruct"), list(texts = texts))
+}
+
+.struct_fields$MatrixHoverTexts <- list(texts = .check_typed_matrix_strings)
+
+.struct_wire$MatrixHoverTexts <- list(
+    kind = "MatrixHoverTexts",
+    fields = list(texts = list(write = .write_buffer, read = .read_typed_matrix_strings))
+)
+
+#' The value of each cell, numbers or strings, with a title.
+#'
+#' @param values The values.
+#' @param title The title of the values.
+#' @return A new \code{MatrixHoverValues}.
+#' @export
+MatrixHoverValues <- function(values, title = "") {
+    .new_struct(c("MatrixHoverValues", "MatrixHoverLine", "SchemaStruct"), list(values = values, title = title))
+}
+
+.struct_fields$MatrixHoverValues <- list(values = .check_typed_matrix_numbers_or_strings, title = .check_str)
+
+.struct_wire$MatrixHoverValues <- list(
+    kind = "MatrixHoverValues",
+    fields = list(
+        values = list(write = .write_buffer, read = .read_typed_matrix_numbers_or_strings),
+        title = list(write = .write_value, read = .read_str)
+    )
+)
+
+#' How to print a number in a hover: a \link{BaseHoverFormat} or a \link{LogFormat}.
+#'
+#' This is a union, which has no constructor. Its members are \link{NumberFormat}, \link{PercentFormat},
+#' \link{LogFormat}.
+#'
+#' @name HoverFormat
+NULL
+
+.union_members$HoverFormat <- c("NumberFormat", "PercentFormat", "LogFormat")
+
+#' How to print a number which isn't a log: a \link{NumberFormat} or a \link{PercentFormat}.
+#'
+#' This is a union, which has no constructor. Its members are \link{NumberFormat}, \link{PercentFormat}.
+#'
+#' @name BaseHoverFormat
+NULL
+
+.union_members$BaseHoverFormat <- c("NumberFormat", "PercentFormat")
+
+#' Print a plain number.
+#'
+#' @param digits The number of digits after the point, if fixed.
+#' @return A new \code{NumberFormat}.
+#' @export
+NumberFormat <- function(digits = NULL) {
+    .new_struct(c("NumberFormat", "BaseHoverFormat", "HoverFormat", "SchemaStruct"), list(digits = digits))
+}
+
+.struct_fields$NumberFormat <- list(digits = .check_maybe(.check_int))
+
+.struct_wire$NumberFormat <- list(
+    kind = "NumberFormat",
+    fields = list(digits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)))
+)
+
+#' Print a percent.
+#'
+#' @param digits The number of digits after the point, if fixed.
+#' @return A new \code{PercentFormat}.
+#' @export
+PercentFormat <- function(digits = NULL) {
+    .new_struct(c("PercentFormat", "BaseHoverFormat", "HoverFormat", "SchemaStruct"), list(digits = digits))
+}
+
+.struct_fields$PercentFormat <- list(digits = .check_maybe(.check_int))
+
+.struct_wire$PercentFormat <- list(
+    kind = "PercentFormat",
+    fields = list(digits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)))
+)
+
+#' Print the log of a number, in a \link{BaseHoverFormat}.
+#'
+#' @param format The format of the log.
+#' @param log_base The base of the log.
+#' @return A new \code{LogFormat}.
+#' @export
+LogFormat <- function(format, log_base = 10) {
+    .new_struct(c("LogFormat", "HoverFormat", "SchemaStruct"), list(format = format, log_base = log_base))
+}
+
+.struct_fields$LogFormat <- list(format = .to_union("BaseHoverFormat", list(), list(), NULL), log_base = .check_float)
+
+.struct_wire$LogFormat <- list(
+    kind = "LogFormat",
+    fields = list(
+        format = list(write = .write_struct, read = .read_union("BaseHoverFormat")),
+        log_base = list(write = .write_number, read = .read_float)
+    )
+)
+
 #' The data of any graph.
 #'
 #' This is a union, which has no constructor. Its members are \link{PointsGraphData}.
@@ -1647,6 +1834,8 @@ NULL
 #' @param marks Some marks, if any.
 #' @param hovers The hover value of each point, numbers or strings, if any.
 #' @param cell_hovers The hover value of each cell of the `matrix`, numbers or strings, if any.
+#' @param hover_lines The lines of the hover of each point, a \link{HoverLine} each.
+#' @param matrix_hover_lines The lines of the hover of each cell of the `matrix`, a \link{MatrixHoverLine} each.
 #' @param selection The selected \link{Box}, if any.
 #' @param tree The \code{hclust} of the points, if any.
 #' @return A new \code{PointsGraphData}.
@@ -1664,6 +1853,8 @@ PointsGraphData <- function(
     marks = NULL,
     hovers = NULL,
     cell_hovers = NULL,
+    hover_lines = list(),
+    matrix_hover_lines = list(),
     selection = NULL,
     tree = NULL
 ) {
@@ -1682,6 +1873,8 @@ PointsGraphData <- function(
             marks = marks,
             hovers = hovers,
             cell_hovers = cell_hovers,
+            hover_lines = hover_lines,
+            matrix_hover_lines = matrix_hover_lines,
             selection = selection,
             tree = tree
         )
@@ -1701,6 +1894,22 @@ PointsGraphData <- function(
     marks = .check_maybe(.check_typed_matrix_strings),
     hovers = .check_maybe(.check_typed_numbers_or_strings),
     cell_hovers = .check_maybe(.check_typed_matrix_numbers_or_strings),
+    hover_lines = .check_list(
+        .to_union(
+            "HoverLine",
+            list(),
+            list(list(is_matrix = FALSE, is_type = is.character, member = "HoverTexts", field = "texts")),
+            NULL
+        )
+    ),
+    matrix_hover_lines = .check_list(
+        .to_union(
+            "MatrixHoverLine",
+            list(),
+            list(list(is_matrix = TRUE, is_type = is.character, member = "MatrixHoverTexts", field = "texts")),
+            NULL
+        )
+    ),
     selection = .check_maybe(.to_struct("Box")),
     tree = .check_maybe(.check_instance("hclust"))
 )
@@ -1726,6 +1935,11 @@ PointsGraphData <- function(
             write = .write_maybe(.write_buffer),
             read = .read_maybe(.read_typed_matrix_numbers_or_strings)
         ),
+        hover_lines = list(write = .write_list(.write_struct), read = .read_list(.read_union("HoverLine"))),
+        matrix_hover_lines = list(
+            write = .write_list(.write_struct),
+            read = .read_list(.read_union("MatrixHoverLine"))
+        ),
         selection = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_struct("Box"))),
         tree = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree))
     )
@@ -1741,6 +1955,7 @@ PointsGraphData <- function(
 #' @param width The width in pixels, if fixed.
 #' @param is_shown Show the points (\code{TRUE}) or hide them (\code{FALSE}).
 #' @param title The title.
+#' @param hover_format How to print the numbers in the hovers.
 #' @return A new \code{PointsGraphConfiguration}.
 #' @export
 PointsGraphConfiguration <- function(
@@ -1751,7 +1966,8 @@ PointsGraphConfiguration <- function(
     size = Size(width = 400L, height = 300L),
     width = NULL,
     is_shown = TRUE,
-    title = "Points of \"$x\""
+    title = "Points of \"$x\"",
+    hover_format = NumberFormat()
 ) {
     .new_struct(
         c("PointsGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
@@ -1763,24 +1979,32 @@ PointsGraphConfiguration <- function(
             size = size,
             width = width,
             is_shown = is_shown,
-            title = title
+            title = title,
+            hover_format = hover_format
         )
     )
 }
 
 .struct_fields$PointsGraphConfiguration <- list(
     mode = .check_enum(c("fast", "slow")),
-    shape = .to_union("Shape", list(list(is_scalar = .is_number_scalar, member = "Circle", field = "radius")), NULL),
+    shape = .to_union(
+        "Shape",
+        list(list(is_scalar = .is_number_scalar, member = "Circle", field = "radius")),
+        list(),
+        NULL
+    ),
     palette = .to_union(
         "Palette",
         list(list(is_scalar = .is_string_scalar, member = "NamedPalette", field = "name")),
+        list(),
         list(member = "CategoricalPalette", keys = "keys", values = "colors")
     ),
     box = .to_struct("Box"),
     size = .to_struct("Size"),
     width = .check_maybe(.check_int),
     is_shown = .check_bool,
-    title = .check_str
+    title = .check_str,
+    hover_format = .to_union("HoverFormat", list(), list(), NULL)
 )
 
 .struct_wire$PointsGraphConfiguration <- list(
@@ -1793,7 +2017,8 @@ PointsGraphConfiguration <- function(
         size = list(write = .write_struct, read = .read_struct("Size")),
         width = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
         is_shown = list(write = .write_value, read = .read_bool),
-        title = list(write = .write_value, read = .read_str)
+        title = list(write = .write_value, read = .read_str),
+        hover_format = list(write = .write_struct, read = .read_union("HoverFormat"))
     )
 )
 

@@ -206,6 +206,8 @@ end
         @test configuration.size.width == 400
         @test configuration.width === nothing
         @test configuration.title == "Points of \"\$x\""
+        @test configuration.hover_format isa NumberFormat
+        @test configuration.hover_format.digits === nothing
         data = PointsGraphData()
         @test data.order == [1, 2]
         @test data.matrix == Float32[1 2.5]
@@ -214,12 +216,18 @@ end
         @test data.hovers === nothing
         @test data.cell_hovers === nothing
         @test data.tree === nothing
+        @test data.hover_lines isa Vector{HoverLine}
+        @test isempty(data.hover_lines)
+        @test data.matrix_hover_lines isa Vector{MatrixHoverLine}
+        @test isempty(data.matrix_hover_lines)
     end
 
     @testset "required fields" begin
         @test_throws UndefKeywordError Size(; width = 1)
         @test Size(; width = 1, height = 2).height == 2
         @test_throws UndefKeywordError NamedPalette()
+        @test_throws UndefKeywordError LogFormat()
+        @test_throws UndefKeywordError HoverTexts()
     end
 
     @testset "checked fields" begin
@@ -262,6 +270,37 @@ end
         square.angle = 45
         @test square.angle === 45.0f0
         @test_throws FieldError square.height = 1
+        hover_texts = HoverTexts(; texts = ["a"])
+        hover_texts.texts = CategoricalArrays.categorical(["b"])
+        @test hover_texts.texts == ["b"]
+        @test_throws FieldError hover_texts.title = "T"
+        hover_values = HoverValues(; values = [1])
+        hover_values.values = ["a"]
+        hover_values.title = "T"
+        @test hover_values.values == ["a"]
+        @test hover_values.title == "T"
+        matrix_hover_texts = MatrixHoverTexts(; texts = ["a";;])
+        matrix_hover_texts.texts = CategoricalArrays.categorical(["b" "c"])
+        @test matrix_hover_texts.texts == ["b" "c"]
+        @test_throws FieldError matrix_hover_texts.title = "T"
+        matrix_hover_values = MatrixHoverValues(; values = [1;;])
+        matrix_hover_values.values = ["a";;]
+        matrix_hover_values.title = "T"
+        @test matrix_hover_values.values == ["a";;]
+        @test matrix_hover_values.title == "T"
+        number_format = NumberFormat()
+        number_format.digits = 2
+        @test number_format.digits === 2
+        @test_throws "NumberFormat.digits: does not fit in an int32" number_format.digits = 2^31
+        @test_throws FieldError number_format.base = 2
+        percent_format = PercentFormat(; digits = 1)
+        percent_format.digits = nothing
+        @test percent_format.digits === nothing
+        @test_throws FieldError percent_format.base = 2
+        log_format = LogFormat(; format = NumberFormat())
+        log_format.log_base = 2
+        @test log_format.log_base === 2.0f0
+        @test_throws "LogFormat.log_base: does not fit in a float32" log_format.log_base = 1e39
     end
 
     @testset "categorical values" begin
@@ -359,6 +398,24 @@ end
         @test PointsGraphData <: AbstractGraphData
         @test PointsGraphConfiguration <: AbstractGraphConfiguration
         @test Failed <: Outcome
+        @test HoverTexts <: HoverLine
+        @test MatrixHoverValues <: MatrixHoverLine
+        @test NumberFormat <: BaseHoverFormat
+        @test BaseHoverFormat <: HoverFormat
+        @test LogFormat <: HoverFormat
+        @test !(LogFormat <: BaseHoverFormat)
+    end
+
+    @testset "nested unions" begin
+        configuration = PointsGraphConfiguration()
+        configuration.hover_format = LogFormat(; format = PercentFormat(; digits = 1))
+        @test configuration.hover_format.format isa PercentFormat
+        @test configuration.hover_format.format.digits === 1
+        @test configuration.hover_format.log_base === 10.0f0
+        configuration.hover_format.format = NumberFormat()
+        @test configuration.hover_format.format isa NumberFormat
+        @test_throws MethodError LogFormat(; format = LogFormat(; format = NumberFormat()))
+        @test_throws MethodError configuration.hover_format.format = LogFormat(; format = NumberFormat())
     end
 
     @testset "graphs" begin
@@ -418,6 +475,45 @@ end
         @test_throws MethodError configuration.palette = CategoricalArrays.categorical([1])[1]
     end
 
+    @testset "array shorthands" begin
+        @test convert(HoverLine, ["a"]).texts == ["a"]
+        @test convert(MatrixHoverLine, ["a" "b"]).texts == ["a" "b"]
+        data = PointsGraphData(; hover_lines = [["a", "b"], HoverValues(; values = [1, 2])])
+        @test data.hover_lines isa Vector{HoverLine}
+        @test data.hover_lines[1] isa HoverTexts
+        @test data.hover_lines[1].texts == ["a", "b"]
+        @test data.hover_lines[2].values == [1, 2]
+        data.hover_lines = [SubString.(["c"], 1, 1)]
+        @test data.hover_lines[1].texts == ["c"]
+        data.hover_lines = [CategoricalArrays.categorical(["d", "e"])]
+        @test data.hover_lines[1].texts isa Vector{String}
+        @test data.hover_lines[1].texts == ["d", "e"]
+        lines = [HoverTexts(; texts = ["f"])]
+        data.hover_lines = lines
+        @test data.hover_lines === lines
+        data.hover_lines = []
+        @test data.hover_lines isa Vector{HoverLine}
+        @test isempty(data.hover_lines)
+        data.matrix_hover_lines =
+            [["a" "b"; "c" "d"], CategoricalArrays.categorical(["e" "f"]), MatrixHoverValues(; values = [1 2])]
+        @test data.matrix_hover_lines isa Vector{MatrixHoverLine}
+        @test data.matrix_hover_lines[1].texts == ["a" "b"; "c" "d"]
+        @test data.matrix_hover_lines[2].texts isa Matrix{String}
+        @test data.matrix_hover_lines[2].texts == ["e" "f"]
+        @test data.matrix_hover_lines[3] isa MatrixHoverValues
+        data = PointsGraphData(; matrix_hover_lines = [["g";;]])
+        @test data.matrix_hover_lines[1].texts == ["g";;]
+        text, buffers = to_wire(data)
+        @test message_json(text)["value"]["matrix_hover_lines"][1]["kind"] == "MatrixHoverTexts"
+        @test from_wire(PointsGraphData, text, buffers).matrix_hover_lines[1].texts == ["g";;]
+        @test_throws MethodError data.hover_lines = [[1, 2]]
+        @test_throws MethodError data.hover_lines = [["a";;]]
+        @test_throws MethodError data.hover_lines = ["a"]
+        @test_throws MethodError data.hover_lines = 5
+        @test_throws MethodError data.matrix_hover_lines = [["a", "b"]]
+        @test_throws MethodError PointsGraphData(; hover_lines = [CategoricalArrays.categorical(["a", missing])])
+    end
+
     @testset "tuples" begin
         @test convert(Circle, (2,)).radius == 2
         @test convert(Square, (2, 30)).angle == 30
@@ -439,6 +535,8 @@ end
                 nothing,
                 ["h"],
                 nothing,
+                [["l"]],
+                [],
                 nothing,
                 nothing,
             ),
@@ -447,11 +545,31 @@ end
         @test data.matrix == [1.0;;]
         @test data.highlighted == 1
         @test data.hovers == ["h"]
+        @test data.hover_lines[1].texts == ["l"]
+        @test data.matrix_hover_lines isa Vector{MatrixHoverLine}
         configuration = convert(
             PointsGraphConfiguration,
-            (fast, Circle(), AutomaticColors(), Box(), Size(; width = 1, height = 1), nothing, true, "T"),
+            (
+                fast,
+                Circle(),
+                AutomaticColors(),
+                Box(),
+                Size(; width = 1, height = 1),
+                nothing,
+                true,
+                "T",
+                PercentFormat(),
+            ),
         )
         @test configuration.title == "T"
+        @test configuration.hover_format isa PercentFormat
+        @test convert(HoverTexts, (["t"],)).texts == ["t"]
+        @test convert(HoverValues, ([1], "v")).title == "v"
+        @test convert(MatrixHoverTexts, (["t";;],)).texts == ["t";;]
+        @test convert(MatrixHoverValues, ([1;;], "v")).title == "v"
+        @test convert(NumberFormat, (2,)).digits == 2
+        @test convert(PercentFormat, (nothing,)).digits === nothing
+        @test convert(LogFormat, (NumberFormat(), 2)).log_base == 2
         placement = convert(Placement, ([1], nothing, Box(), slow, [1.0], complete))
         @test placement.status == complete
         @test convert(Drawn, (placement,)).placement === placement
@@ -766,6 +884,27 @@ end
                 wire_message = JSON.json(envelope(Dict{String, Any}(), [description]))
                 error_message = "value: the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
                 @test_throws error_message from_wire(Box, wire_message, [UInt8[]])
+            end
+            graph = PointsGraph(;
+                data = PointsGraphData(; hover_lines = [["a"]], matrix_hover_lines = [["b";;]]),
+                configuration = PointsGraphConfiguration(; hover_format = PercentFormat()),
+            )
+            text, buffers = to_wire(graph)
+            @test from_wire(PointsGraph, text, buffers).configuration.hover_format isa PercentFormat
+            for (keys, union_name) in (
+                (("data", "hover_lines", 1), "HoverLine"),
+                (("data", "matrix_hover_lines", 1), "MatrixHoverLine"),
+                (("configuration", "hover_format"), "HoverFormat"),
+            )
+                json = message_json(text)
+                container = json["value"]
+                for key in keys
+                    container = container[key]
+                end
+                container["kind"] = "Box"
+                path = julia_path([key isa Integer ? key - 1 : key for key in keys])
+                error_message = "$(path).kind: is not a kind of $(union_name): \"Box\""
+                @test_throws error_message from_wire(PointsGraph, JSON.json(json), buffers)
             end
             @test_throws "x: does not fit in an int64" SomeGraphsSchema.read_integer(big(2)^70, "x")
             @test SomeGraphsSchema.read_number(big(2)^70, "x") == 2.0^70

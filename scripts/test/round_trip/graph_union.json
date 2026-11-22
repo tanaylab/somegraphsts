@@ -16,6 +16,8 @@
             "marks": null,
             "hovers": null,
             "cell_hovers": null,
+            "hover_lines": [],
+            "matrix_hover_lines": [],
             "selection": null,
             "tree": null
         },
@@ -28,7 +30,8 @@
             "size": { "width": 400, "height": 300 },
             "width": null,
             "is_shown": true,
-            "title": "Points of \"$x\""
+            "title": "Points of \"$x\"",
+            "hover_format": { "kind": "NumberFormat", "digits": null }
         }
     },
     "buffers": [

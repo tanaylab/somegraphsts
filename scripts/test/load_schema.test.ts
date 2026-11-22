@@ -75,7 +75,7 @@ const BASE_DEFINITIONS: Json = {
     Shape: { description: "A {Circle} or a {Polygon}.", oneOf: [ref("Circle"), ref("Polygon")] },
     Polygon: { description: "A polygon.", oneOf: [ref("Square")] },
     Circle: member("Circle", { radius: field(NUMBER, 1) }),
-    Square: member("Square", { side: field(NUMBER, 1) }),
+    Square: member("Square", { side: field({ type: "integer" }, 1) }),
     Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] },
     Box: struct(
         { x0: field(NUMBER, 0), x1: field(NUMBER, 1) },
@@ -155,7 +155,7 @@ describe("load_schema", () => {
             role: "input",
             name: "Square",
             doc: ["A struct."],
-            fields: [{ name: "side", type: { kind: "scalar", scalar: "number" }, default: 1, doc: ["A field."] }],
+            fields: [{ name: "side", type: { kind: "scalar", scalar: "integer" }, default: 1, doc: ["A field."] }],
             parent: "Polygon",
         });
     });

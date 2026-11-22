@@ -1889,6 +1889,21 @@ function checked_nullable_strings(values::CategoricalArrays.CategoricalArray{<:U
     end
 end
 
+# The value of a field of a vector of a union. A vector of other values becomes a vector of the union, converting each
+# element, so each may be a shorthand. A vector of the union stays as it is. Any other value is left for the field to
+# check.
+function checked_elements(::Type, value)
+    return value
+end
+
+function checked_elements(::Type{T}, values::AbstractVector)::Vector{T} where {T}
+    return T[convert(T, value) for value in values]
+end
+
+function checked_elements(::Type{T}, values::AbstractVector{<:T})::AbstractVector{<:T} where {T}
+    return values
+end
+
 # The bytes of a buffer of strings: each in UTF-8, followed by a NUL. The strings may be those of a matrix of a `shape`
 # (rows and columns), in row-major or column-major order.
 function string_bytes(

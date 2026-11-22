@@ -135,6 +135,80 @@ export interface Box {
     readonly x1: number;
 }
 
+/** A line of the hover of each point: {@link HoverTexts} or {@link HoverValues}. */
+export type HoverLine = HoverTexts | HoverValues;
+
+/** The text of each point. */
+export interface HoverTexts {
+    /** Identifies this member of {@link HoverLine}. */
+    readonly kind: "HoverTexts";
+    /** The texts. */
+    readonly texts: readonly string[] | Buffer;
+}
+
+/** The value of each point, numbers or strings, with a title. */
+export interface HoverValues {
+    /** Identifies this member of {@link HoverLine}. */
+    readonly kind: "HoverValues";
+    /** The values. */
+    readonly values: readonly number[] | readonly string[] | Buffer;
+    /** The title of the values. */
+    readonly title: string;
+}
+
+/** A line of the hover of each cell: {@link MatrixHoverTexts} or {@link MatrixHoverValues}. */
+export type MatrixHoverLine = MatrixHoverTexts | MatrixHoverValues;
+
+/** The text of each cell. */
+export interface MatrixHoverTexts {
+    /** Identifies this member of {@link MatrixHoverLine}. */
+    readonly kind: "MatrixHoverTexts";
+    /** The texts. */
+    readonly texts: readonly (readonly string[])[] | Buffer;
+}
+
+/** The value of each cell, numbers or strings, with a title. */
+export interface MatrixHoverValues {
+    /** Identifies this member of {@link MatrixHoverLine}. */
+    readonly kind: "MatrixHoverValues";
+    /** The values. */
+    readonly values: readonly (readonly number[])[] | readonly (readonly string[])[] | Buffer;
+    /** The title of the values. */
+    readonly title: string;
+}
+
+/** How to print a number in a hover: a {@link BaseHoverFormat} or a {@link LogFormat}. */
+export type HoverFormat = BaseHoverFormat | LogFormat;
+
+/** How to print a number which isn't a log: a {@link NumberFormat} or a {@link PercentFormat}. */
+export type BaseHoverFormat = NumberFormat | PercentFormat;
+
+/** Print a plain number. */
+export interface NumberFormat {
+    /** Identifies this member of {@link BaseHoverFormat}. */
+    readonly kind: "NumberFormat";
+    /** The number of digits after the point, if fixed. */
+    readonly digits: number | null;
+}
+
+/** Print a percent. */
+export interface PercentFormat {
+    /** Identifies this member of {@link BaseHoverFormat}. */
+    readonly kind: "PercentFormat";
+    /** The number of digits after the point, if fixed. */
+    readonly digits: number | null;
+}
+
+/** Print the log of a number, in a {@link BaseHoverFormat}. */
+export interface LogFormat {
+    /** Identifies this member of {@link HoverFormat}. */
+    readonly kind: "LogFormat";
+    /** The format of the log. */
+    readonly format: BaseHoverFormat;
+    /** The base of the log. */
+    readonly log_base: number;
+}
+
 /** The data of any graph. */
 export type AbstractGraphData = PointsGraphData;
 
@@ -169,6 +243,10 @@ export interface PointsGraphData {
     readonly hovers: readonly number[] | readonly string[] | Buffer | null;
     /** The hover value of each cell of the `matrix`, numbers or strings, if any. */
     readonly cell_hovers: readonly (readonly number[])[] | readonly (readonly string[])[] | Buffer | null;
+    /** The lines of the hover of each point, a {@link HoverLine} each. */
+    readonly hover_lines: readonly HoverLine[];
+    /** The lines of the hover of each cell of the `matrix`, a {@link MatrixHoverLine} each. */
+    readonly matrix_hover_lines: readonly MatrixHoverLine[];
     /** The selected {@link Box}, if any. */
     readonly selection: Box | null;
     /** The {@link Tree} of the points, if any. */
@@ -195,6 +273,8 @@ export interface PointsGraphConfiguration {
     readonly is_shown: boolean;
     /** The title. */
     readonly title: string;
+    /** How to print the numbers in the hovers. */
+    readonly hover_format: HoverFormat;
 }
 
 /** Any graph. */

@@ -445,6 +445,82 @@ test_that("wire inline numbers or strings", {
     expect_failure_message(read_inline_field("cell_hovers", list("a")), "value$cell_hovers[1]: expected an array")
 })
 
+test_that("lists of unions and their array shorthands", {
+    data <- PointsGraphData(hover_lines = list(c("a", "b"), HoverValues(values = c(1, 2), title = "T"), "c"))
+    expect_identical(data$hover_lines[[1]], HoverTexts(texts = c("a", "b")))
+    expect_s3_class(data$hover_lines[[2]], "HoverValues")
+    expect_identical(data$hover_lines[[3]], HoverTexts(texts = "c"))
+    data$hover_lines <- list(factor(c("x", "y")), c(first = "z"))
+    expect_identical(data$hover_lines, list(HoverTexts(texts = c("x", "y")), HoverTexts(texts = "z")))
+    data$matrix_hover_lines <- list(matrix(c("a", "b"), nrow = 1), MatrixHoverValues(values = matrix(1:2, nrow = 1)))
+    expect_identical(data$matrix_hover_lines[[1]], MatrixHoverTexts(texts = matrix(c("a", "b"), nrow = 1)))
+    expect_s3_class(data$matrix_hover_lines[[2]], "MatrixHoverValues")
+    grid <- factor(c("a", "b"))
+    dim(grid) <- c(1, 2)
+    data$matrix_hover_lines <- list(grid)
+    expect_identical(data$matrix_hover_lines, list(MatrixHoverTexts(texts = matrix(c("a", "b"), nrow = 1))))
+    back <- round_trip("PointsGraphData", data)
+    expect_identical(back$hover_lines[[1]]$texts, structure(c("x", "y"), somegraphs_dtype = "string"))
+    expect_identical(
+        back$matrix_hover_lines[[1]]$texts,
+        structure(matrix(c("a", "b"), nrow = 1), somegraphs_dtype = "string")
+    )
+    expect_failure_message(
+        data$hover_lines <- list(c("a", NA)),
+        "HoverTexts$texts[2]: expected a string, got character: NA"
+    )
+    expect_failure_message(
+        data$hover_lines <- list(c(NA, NA)),
+        "HoverTexts$texts[1]: expected a string, got logical: NA"
+    )
+    expect_failure_message(
+        data$hover_lines <- list("a", 1),
+        "PointsGraphData$hover_lines[2]: expected a HoverLine (or one of its shorthands), got numeric: 1"
+    )
+    expect_failure_message(
+        data$hover_lines <- list(list("a")),
+        "PointsGraphData$hover_lines[1]: expected a HoverLine (or one of its shorthands), got list of length 1"
+    )
+    expect_failure_message(
+        data$hover_lines <- list(matrix(c("a", "b"), nrow = 1)),
+        "PointsGraphData$hover_lines[1]: expected a HoverLine (or one of its shorthands), got matrix of length 2"
+    )
+    expect_failure_message(
+        data$matrix_hover_lines <- list(c("a", "b")),
+        paste0(
+            "PointsGraphData$matrix_hover_lines[1]: expected a MatrixHoverLine (or one of its shorthands), ",
+            "got character of length 2"
+        )
+    )
+    expect_failure_message(
+        data$matrix_hover_lines <- list(matrix(1)),
+        "PointsGraphData$matrix_hover_lines[1]: expected a MatrixHoverLine (or one of its shorthands), got matrix: 1"
+    )
+    expect_failure_message(
+        data$hover_lines <- c("a", "b"),
+        "PointsGraphData$hover_lines: expected a list, got character of length 2"
+    )
+})
+
+test_that("nested unions", {
+    configuration <- PointsGraphConfiguration()
+    expect_identical(configuration$hover_format, NumberFormat())
+    configuration$hover_format <- LogFormat(format = PercentFormat(digits = 1))
+    expect_s3_class(configuration$hover_format, c("LogFormat", "HoverFormat", "SchemaStruct"), exact = TRUE)
+    expect_s3_class(
+        configuration$hover_format$format,
+        c("PercentFormat", "BaseHoverFormat", "HoverFormat", "SchemaStruct"),
+        exact = TRUE
+    )
+    expect_identical(configuration$hover_format$log_base, 10)
+    expect_identical(round_trip("PointsGraphConfiguration", configuration)$hover_format, configuration$hover_format)
+    expect_error(LogFormat(), "\"format\" is missing")
+    expect_failure_message(
+        LogFormat(format = LogFormat(format = NumberFormat())),
+        "LogFormat$format: expected a BaseHoverFormat (or one of its shorthands), got LogFormat of length 2"
+    )
+})
+
 test_that("wire empty arrays", {
     expect_failure_message(to_wire(PointsGraphData(xs = numeric(0))), "value$xs: is empty")
     expect_failure_message(to_wire(PointsGraphData(order = integer(0))), "value$order: is empty")
@@ -790,6 +866,10 @@ test_that("unused helpers", {
     )
     expect_identical(.write_index(3L, NULL, "path"), 2L)
     expect_identical(.check_enums(c("a", "b"))(FALSE)("a", "path"), "a")
+    expect_true(.is_shorthand_array(c(1, 2), FALSE, .is_numeric_or_character))
+    expect_true(.is_shorthand_array(matrix(c("a", "b"), nrow = 1), TRUE, .is_numeric_or_character))
+    expect_false(.is_shorthand_array(TRUE, TRUE, .is_numeric_or_character))
+    expect_false(.is_shorthand_array(NULL, FALSE, is.logical))
     wide <- structure(matrix(c(1, 2^40), nrow = 1), somegraphs_dtype = "int64")
     expect_identical(.check_typed_matrix_integers(wide, "path"), wide)
     expect_identical(.check_typed_matrix_integers(matrix(c(1, 2), nrow = 1), "path"), matrix(c(1L, 2L), nrow = 1))

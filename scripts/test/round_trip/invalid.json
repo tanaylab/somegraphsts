@@ -18,6 +18,40 @@
         "error": { "path": ["data", "names"], "message": "is missing" }
     },
     {
+        "name": "a log format without its format",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["configuration", "hover_format"], "to": { "kind": "LogFormat", "log_base": 10 } }],
+        "error": { "path": ["configuration", "hover_format", "format"], "message": "is missing" }
+    },
+    {
+        "name": "a log format of a log format",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["configuration", "hover_format"],
+                "to": {
+                    "kind": "LogFormat",
+                    "format": {
+                        "kind": "LogFormat",
+                        "format": { "kind": "NumberFormat", "digits": null },
+                        "log_base": 10
+                    },
+                    "log_base": 10
+                }
+            }
+        ],
+        "error": {
+            "path": ["configuration", "hover_format", "format", "kind"],
+            "message": "is not a kind of BaseHoverFormat: \"LogFormat\""
+        }
+    },
+    {
+        "name": "a hover line without its texts",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "hover_lines"], "to": [{ "kind": "HoverTexts" }] }],
+        "error": { "path": ["data", "hover_lines", 0, "texts"], "message": "is missing" }
+    },
+    {
         "name": "an unknown field",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "sise"], "to": 1 }],

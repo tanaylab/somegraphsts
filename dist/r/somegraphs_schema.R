@@ -411,11 +411,31 @@
     }
 }
 
+# Whether a value is a numeric or a character vector (or matrix), as are the arrays of numbers or strings.
+.is_numeric_or_character <- function(value) {
+    is.numeric(value) || is.character(value)
+}
+
+# Whether a value is an atomic array which an array shorthand stands for: a matrix (if `is_matrix`) or else a vector,
+# whose type is `is_type`. An all-`NA` logical vector is a vector of any type, as the checks of vectors accept it.
+.is_shorthand_array <- function(value, is_matrix, is_type) {
+    if (!is.atomic(value) || is.null(value)) {
+        return(FALSE)
+    }
+    if (is_matrix) {
+        is.matrix(value) && is_type(value)
+    } else {
+        is.null(dim(value)) && (is_type(value) || (is.logical(value) && all(.is_missing(value))))
+    }
+}
+
 # The check of a union field, which also accepts its shorthands. Each of the `scalar_members` is a list of a predicate
-# of a scalar (`is_scalar`), the union member it stands for (`member`), and that member's field (`field`). The
-# `map_member` (if not `NULL`) is a list of the union member a named vector or list stands for (`member`), and its
-# fields of the names (`keys`) and of the elements (`values`).
-.to_union <- function(union_name, scalar_members, map_member) {
+# of a scalar (`is_scalar`), the union member it stands for (`member`), and that member's field (`field`). Each of the
+# `array_members` is a list of whether its array is a matrix (`is_matrix`), the predicate of the array's type
+# (`is_type`), the union member it stands for (`member`), and that member's field (`field`). The `map_member` (if not
+# `NULL`) is a list of the union member a named vector or list stands for (`member`), and its fields of the names
+# (`keys`) and of the elements (`values`).
+.to_union <- function(union_name, scalar_members, array_members, map_member) {
     function(value, path) { # ONLY SEEMS TESTED
         if (inherits(value, union_name)) { # ONLY SEEMS TESTED
             return(value) # ONLY SEEMS TESTED
@@ -433,6 +453,12 @@
         }
         for (shorthand in scalar_members) { # ONLY SEEMS TESTED
             if (shorthand$is_scalar(value)) { # ONLY SEEMS TESTED
+                arguments <- stats::setNames(list(value), shorthand$field) # ONLY SEEMS TESTED
+                return(do.call(get(shorthand$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
+            }
+        }
+        for (shorthand in array_members) { # ONLY SEEMS TESTED
+            if (.is_shorthand_array(value, shorthand$is_matrix, shorthand$is_type)) { # ONLY SEEMS TESTED
                 arguments <- stats::setNames(list(value), shorthand$field) # ONLY SEEMS TESTED
                 return(do.call(get(shorthand$member, mode = "function"), arguments)) # ONLY SEEMS TESTED
             }
@@ -2174,6 +2200,7 @@ ColorsConfiguration <- function(
         .to_union(
             "Palette",
             list(list(is_scalar = .is_string_scalar, member = "NamedPalette", field = "name")),
+            list(),
             list(member = "CategoricalPalette", keys = "keys", values = "colors")
         )
     ),
