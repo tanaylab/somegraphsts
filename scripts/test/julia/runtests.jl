@@ -438,6 +438,25 @@ end
             )
         end
 
+        @testset "failures to write non-finite numbers" begin
+            @test_throws "value.x0: is not finite: Inf" to_wire(Box(; x0 = Inf))
+            @test_throws "value.xs[2]: is not finite: NaN" to_wire(PointsGraphData(; xs = Float32[1, NaN32]))
+            @test_throws "value.xs[1]: is not finite: -Inf" to_wire(PointsGraphData(; xs = [-Inf, 1.0]))
+            @test_throws "value.xs[2]: is not finite: Inf" to_wire(PointsGraphData(; xs = Real[1, Inf]))
+            @test_throws "value.matrix[2, 1]: is not finite: Inf" to_wire(
+                PointsGraphData(; matrix = Float32[1 2; Inf32 4]),
+            )
+            @test_throws "value.matrix[2, 1]: is not finite: NaN" to_wire(
+                PointsGraphData(; matrix = transpose(Float64[1 NaN; 3 4])),
+            )
+            @test_throws "value.matrix[1, 2]: is not finite: -Inf" to_wire(
+                PointsGraphData(; matrix = SparseArrays.sparse([0.0 -Inf; 1.0 0.0])),
+            )
+            @test_throws "value.matrix[2, 1]: is not finite: -Inf" to_wire(
+                PointsGraphData(; matrix = transpose(SparseArrays.sparse([0.0 -Inf; 1.0 0.0]))),
+            )
+        end
+
         @testset "buffer dtypes" begin
             text, buffers = to_wire(
                 PointsGraphData(;

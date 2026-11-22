@@ -445,6 +445,31 @@ describe("validate_message", () => {
         ]);
     });
 
+    it("rejects the first number in a buffer which isn't finite", () => {
+        const cases: [DescribedBuffer, string][] = [
+            [{ dtype: "float32", length: 3, bytes: new Float32Array([1, NaN, Infinity]) }, "xs[1]: is not finite: NaN"],
+            [{ dtype: "float32", length: 2, bytes: new Float32Array([Infinity, 1]) }, "xs[0]: is not finite: Inf"],
+            [{ dtype: "float64", length: 2, bytes: new Float64Array([1, -Infinity]) }, "xs[1]: is not finite: -Inf"],
+        ];
+        for (const [buffer, problem] of cases) {
+            assert.deepEqual(problems_of(graph_with(), [buffer]), [`graph.data.${problem}`]);
+        }
+    });
+
+    it("gives the row and column of a number in a matrix buffer which isn't finite, by its layout", () => {
+        const numbers = new Float32Array([1, 1, 1, 1, NaN, 1]);
+        const cases: [string, string][] = [
+            ["row_major", "graph.data.matrix[1, 1]"],
+            ["column_major", "graph.data.matrix[0, 2]"],
+        ];
+        for (const [layout, path] of cases) {
+            const matrix = matrix_buffer("float32", 2, 3, layout, numbers);
+            assert.deepEqual(problems_of(graph_with({ matrix: { $buffer: 1 } }), [...BUFFERS, matrix]), [
+                `${path}: is not finite: NaN`,
+            ]);
+        }
+    });
+
     it("rejects a string buffer without a final NUL", () => {
         const names = { $buffer: 1 };
         assert.deepEqual(problems_of(graph_with({ names }), [...BUFFERS, bytes_buffer("string", 1, [97])]), [

@@ -292,6 +292,8 @@ _DTYPES: dict[str, np.dtype[Any]] = {
 
 _INTEGER_DTYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
 
+_FLOAT_DTYPES = ("float32", "float64")
+
 # The numpy dtype of an array of strings, numpy's `StringDType`.
 _STRING_DTYPE = np.dtype("T")
 
@@ -579,6 +581,19 @@ def _wire_error(path: str, message: str) -> ValueError:
     return ValueError(f"{path}: {message}")
 
 
+# The error of a number which isn't finite. Every language spells it `NaN`, `Inf` or `-Inf`.
+def _non_finite_error(path: str, number: float) -> ValueError:
+    text = "NaN" if math.isnan(number) else "Inf" if number > 0 else "-Inf"
+    return _wire_error(path, f"is not finite: {text}")
+
+
+# Fail unless an array of floats holds only finite numbers. Only a failure looks for the first one which isn't.
+def _check_finite(array: npt.NDArray[Any], path: str) -> None:
+    if not np.isfinite(array).all():
+        position = tuple(np.argwhere(~np.isfinite(array))[0])
+        raise _non_finite_error(_indexed_path(path, position), float(array[position]))
+
+
 # A writer which only checks the value.
 def _write_checked(check: Callable[[Any, str], Any]) -> _Writer:
     def write(value: Any, _writer: _WireWriter, path: str) -> Any:
@@ -596,7 +611,7 @@ _write_index = _write_checked(_check_index)
 def _write_float(value: Any, _writer: _WireWriter, path: str) -> float:
     number = _check_float(value, path)
     if not math.isfinite(number):
-        raise _wire_error(path, f"is not finite: {number}")
+        raise _non_finite_error(path, number)
     return number
 
 
@@ -655,8 +670,9 @@ def _write_matrix(elements: _Elements) -> _Writer:
 
 # Write the array of a value as a buffer of its own dtype, and return its reference. A contiguous little-endian array is
 # the buffer itself. A matrix is written in its own layout: `row_major` if it is C-contiguous, `column_major` if it is
-# only F-contiguous, and otherwise copied to `row_major`. The same array is written once: an array is identified by its
-# memory (its data pointer, shape, strides and dtype), and any other value by its identity.
+# only F-contiguous, and otherwise copied to `row_major`. Floats must be finite. The same array is written (and checked)
+# once: an array is identified by its memory (its data pointer, shape, strides and dtype), and any other value by its
+# identity.
 def _write_buffer(array: npt.NDArray[Any], value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
     if array.size == 0:
         raise _wire_error(path, "is empty")
@@ -668,6 +684,8 @@ def _write_buffer(array: npt.NDArray[Any], value: Any, writer: _WireWriter, path
     )
     index = writer.indices.get(key)
     if index is None:
+        if dtype in _FLOAT_DTYPES:
+            _check_finite(array, path)
         index = len(writer.buffers)
         writer.indices[key] = index
         description: dict[str, Any] = {"dtype": dtype}
@@ -734,7 +752,7 @@ def _read_float(json: Any, _reader: _WireReader, path: str) -> float:
     if not isinstance(json, (int, float)) or isinstance(json, bool):
         raise _wire_error(path, "expected a number")
     if not math.isfinite(json):
-        raise _wire_error(path, f"is not finite: {json}")
+        raise _non_finite_error(path, json)
     return float(json)
 
 
@@ -889,7 +907,7 @@ def _read_buffer(
     return rebased
 
 
-# The array of the values of a buffer, given its description. A matrix is in the buffer's layout.
+# The array of the values of a buffer, given its description. A matrix is in the buffer's layout. Floats must be finite.
 def _decoded_buffer(buffer: memoryview, index: int, description: _Description, path: str) -> npt.NDArray[Any]:
     dtype, shape, layout = description
     order: Literal["C", "F"] = "C" if layout is None else _LAYOUT_ORDERS[layout]
@@ -907,7 +925,10 @@ def _decoded_buffer(buffer: memoryview, index: int, description: _Description, p
         if len(bad) > 0:
             position = tuple(bad[0])
             raise _wire_error(_indexed_path(path, position), f"expected a bool byte (0 or 1): {raw[position]}")
-    return np.frombuffer(buffer, dtype=_DTYPES[dtype]).reshape(shape, order=order)
+    array = np.frombuffer(buffer, dtype=_DTYPES[dtype]).reshape(shape, order=order)
+    if dtype in _FLOAT_DTYPES:
+        _check_finite(array, path)
+    return array
 
 
 # Fail unless an array of integers holds only indices of a base (0 or 1).
@@ -932,7 +953,7 @@ def _read_strings(buffer: memoryview, index: int, n_values: int, path: str) -> n
     return np.asarray(text.split("\0")[:-1], dtype=_STRING_DTYPE)
 
 
-_NUMBERS = _Elements("numbers", ("float32", "float64", *_INTEGER_DTYPES), "float32", _check_float, _read_float)
+_NUMBERS = _Elements("numbers", (*_FLOAT_DTYPES, *_INTEGER_DTYPES), "float32", _check_float, _read_float)
 _INTEGERS = _Elements("integers", _INTEGER_DTYPES, "int32", _check_int, _read_int)
 _INDICES = _Elements("integers", _INTEGER_DTYPES, "int32", _check_index, _read_index)
 _BOOLEANS = _Elements("booleans", ("bool",), "bool", _check_bool, _read_bool)

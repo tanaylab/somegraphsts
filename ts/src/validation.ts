@@ -554,20 +554,43 @@ function check_buffer_reference(
         );
         return;
     }
+    const element_problem = (position: number, message: string) => {
+        context.problems.push({
+            path: dotted_path(
+                context.root,
+                "",
+                [...segments, ...element_segments(fields, position)],
+                context.index_base,
+            ),
+            message,
+        });
+    };
     if (dtype === "bool") {
         const bad = bytes.findIndex((byte) => byte > 1);
         if (bad >= 0) {
-            context.problems.push({
-                path: dotted_path(
-                    context.root,
-                    "",
-                    [...segments, ...element_segments(fields, bad)],
-                    context.index_base,
-                ),
-                message: `expected a bool byte (0 or 1): ${String(bytes[bad])}`,
-            });
+            element_problem(bad, `expected a bool byte (0 or 1): ${String(bytes[bad])}`);
+        }
+    } else if (dtype === "float32" || dtype === "float64") {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        for (let position = 0; position < length; position += 1) {
+            const number =
+                dtype === "float32"
+                    ? view.getFloat32(position * element_bytes, true)
+                    : view.getFloat64(position * element_bytes, true);
+            if (!Number.isFinite(number)) {
+                element_problem(position, `is not finite: ${non_finite_text(number)}`);
+                return;
+            }
         }
     }
+}
+
+// The wire's spelling of a number which isn't finite.
+function non_finite_text(number: number): string {
+    if (Number.isNaN(number)) {
+        return "NaN";
+    }
+    return number > 0 ? "Inf" : "-Inf";
 }
 
 // Check the bytes of a buffer of `length` strings: UTF-8, each followed by a NUL.

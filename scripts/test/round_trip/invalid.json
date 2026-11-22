@@ -271,6 +271,62 @@
         "error": { "path": ["data", "mask", 1], "message": "expected a bool byte (0 or 1): 2" }
     },
     {
+        "name": "a NaN in a float32 vector buffer",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "length": 2, "bytes": [0, 0, 128, 63, 0, 0, 192, 127] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+        ],
+        "error": { "path": ["data", "xs", 1], "message": "is not finite: NaN" }
+    },
+    {
+        "name": "a -Inf in a float64 vector buffer",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float64", "length": 2, "bytes": [0, 0, 0, 0, 0, 0, 240, 255, 0, 0, 0, 0, 0, 0, 240, 63] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
+        ],
+        "error": { "path": ["data", "xs", 0], "message": "is not finite: -Inf" }
+    },
+    {
+        "name": "an Inf in a column_major matrix buffer",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            {
+                "dtype": "float32",
+                "rows": 2,
+                "columns": 2,
+                "layout": "column_major",
+                "bytes": [0, 0, 128, 63, 0, 0, 128, 127, 0, 0, 128, 63, 0, 0, 128, 63]
+            }
+        ],
+        "error": { "path": ["data", "matrix", 1, 0], "message": "is not finite: Inf" }
+    },
+    {
+        "name": "a NaN in a row_major matrix buffer",
+        "base": "points_graph_defaults.json",
+        "buffers": [
+            { "dtype": "float32", "values": [0, 1] },
+            { "dtype": "int32", "values": [1, 1] },
+            { "dtype": "int32", "values": [0, 1] },
+            {
+                "dtype": "float32",
+                "rows": 2,
+                "columns": 2,
+                "layout": "row_major",
+                "bytes": [0, 0, 128, 63, 0, 0, 192, 127, 0, 0, 128, 63, 0, 0, 128, 63]
+            }
+        ],
+        "error": { "path": ["data", "matrix", 0, 1], "message": "is not finite: NaN" }
+    },
+    {
         "name": "a string buffer without a final NUL",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "names"], "to": { "$buffer": 4 } }],

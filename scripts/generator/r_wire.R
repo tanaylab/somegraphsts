@@ -194,12 +194,24 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     I(value)
 }
 
+# A vector of numbers, whose `NA` elements are null. Only the check of a vector of nullable numbers lets an `NA`
+# through. A NaN is never null, so it fails like an infinity.
 .write_numbers <- function(value, writer, path) {
-    invalid <- which(!is.na(value) & !is.finite(value))
-    if (length(invalid) > 0) {
-        .fail(.element_path(path, invalid[1]), paste0("is not finite: ", format(value[[invalid[1]]])))
+    is_invalid <- is.nan(value) | is.infinite(value)
+    if (any(is_invalid)) {
+        invalid <- which(is_invalid)[1]
+        .fail(.element_path(path, invalid), paste0("is not finite: ", format(value[[invalid]])))
     }
     I(value)
+}
+
+# Fail unless each number of a vector or a matrix is finite. The first which isn't is reported at its path, as `NaN`,
+# `Inf`, `-Inf` or `NA`.
+.check_finite <- function(value, path) {
+    if (!all(is.finite(value))) {
+        invalid <- which(!is.finite(value))[1]
+        .fail(.value_path(path, value, invalid), paste0("is not finite: ", format(value[[invalid]])))
+    }
 }
 
 .write_indices <- function(value, writer, path) {
@@ -236,9 +248,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     if (length(value) == 0) {
         .fail(path, "is empty")
     }
-    invalid <- which(is.numeric(value) & !is.finite(value))
-    if (length(invalid) > 0) {
-        .fail(.value_path(path, value, invalid[1]), paste0("is not finite: ", format(value[[invalid[1]]])))
+    if (is.numeric(value)) {
+        .check_finite(value, path)
     }
     lapply(seq_len(nrow(value)), function(row) I(value[row, ]))
 }
@@ -319,10 +330,11 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         return(writeBin(as.integer(values), raw(), size = 1))
     }
     if (dtype %in% c("float32", "float64")) {
+        .check_finite(value, path)
         size <- .dtype_sizes[[dtype]]
         bytes <- writeBin(as.double(values), raw(), size = size, endian = "little")
         written <- readBin(bytes, "double", length(values), size, endian = "little")
-        overflows <- which(is.finite(values) & !is.finite(written))
+        overflows <- which(!is.finite(written))
         if (length(overflows) > 0) {
             .fail(.value_path(path, value, overflows[1]), paste0("does not fit in a ", dtype))
         }
@@ -400,13 +412,14 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         size <- .wire_node_size(lefts[[index]], sizes, n_leaves) + .wire_node_size(rights[[index]], sizes, n_leaves)
         sizes <- c(sizes, size)
     }
-    heights <- .write_numbers(as.double(value[["height"]]), writer, .field_path(path, "height"))
+    heights <- as.double(value[["height"]])
+    .check_finite(heights, .field_path(path, "height"))
     order <- as.integer(order) - 1L
     .check_tree(lefts, rights, heights, sizes, order, path)
     list(
         lefts = I(lefts),
         rights = I(rights),
-        heights = heights,
+        heights = I(heights),
         sizes = I(sizes),
         order = I(order),
         linkage = value[["method"]]
@@ -763,14 +776,20 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 .read_matrix_buffer <- function(json, reader, path, kind) {
     index <- .read_reference(json, reader, path, "$buffer", kind, TRUE)$index
     description <- reader$descriptions[[index + 1]]
-    values <- .decoded_buffer(reader, index, path)
-    elements <- if (description$layout == "column_major") {
+    elements <- .shaped_values(.decoded_buffer(reader, index, path), description)
+    attr(elements, "somegraphs_dtype") <- description$dtype
+    elements
+}
+
+# The values of a buffer, shaped as its description says: a vector, or a matrix in its layout.
+.shaped_values <- function(values, description) {
+    if (is.null(description$layout)) {
+        values
+    } else if (description$layout == "column_major") {
         matrix(values, description$rows, description$columns)
     } else {
         t(matrix(values, description$columns, description$rows))
     }
-    attr(elements, "somegraphs_dtype") <- description$dtype
-    elements
 }
 
 # The values of a buffer reference, of the elements of a `kind`, with their dtype as an attribute. Indices are 1-based.
@@ -797,7 +816,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     values
 }
 
-# The values of a buffer, with their dtype as an attribute, decoded when it's first referenced (at the `path`).
+# The values of a buffer, with their dtype as an attribute, decoded when it's first referenced (at the `path`). Its
+# numbers must be finite.
 .decoded_buffer <- function(reader, index, path) {
     if (is.null(reader$decoded[[index + 1]])) {
         description <- reader$descriptions[[index + 1]]
@@ -806,6 +826,9 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
             .read_strings(bytes, description$length, index, path)
         } else {
             .read_fixed(bytes, description$dtype, description$length, index, path)
+        }
+        if (description$dtype %in% c("float32", "float64") && !all(is.finite(values))) {
+            .check_finite(.shaped_values(values, description), path)
         }
         attr(values, "somegraphs_dtype") <- description$dtype
         reader$decoded[[index + 1]] <- values

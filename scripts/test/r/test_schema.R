@@ -363,6 +363,30 @@ test_that("wire failures to write", {
     infinite <- bad_tree(c(-1L, -2L), 1:2)
     infinite$height <- Inf
     expect_failure_message(to_wire(PointsGraphData(tree = infinite)), "value$tree$height[1]: is not finite: Inf")
+    infinite$height <- NA_real_
+    expect_failure_message(to_wire(PointsGraphData(tree = infinite)), "value$tree$height[1]: is not finite: NA")
+    expect_failure_message(to_wire(PointsGraphData(xs = c(0, Inf))), "value$xs[2]: is not finite: Inf")
+    wide <- structure(c(-Inf, 1), somegraphs_dtype = "float64")
+    expect_failure_message(to_wire(PointsGraphData(xs = wide)), "value$xs[1]: is not finite: -Inf")
+    expect_failure_message(
+        to_wire(PointsGraphData(matrix = matrix(c(1, 1, -Inf, 1), nrow = 2))),
+        "value$matrix[1, 2]: is not finite: -Inf"
+    )
+    expect_failure_message(
+        to_wire(PointsGraphData(matrix = t(matrix(c(1, 1, Inf, 1), nrow = 2)))),
+        "value$matrix[2, 1]: is not finite: Inf"
+    )
+    expect_failure_message(to_wire(Box(x0 = NaN)), "value$x0: is not finite: NaN")
+    expect_failure_message(to_wire(PointsGraphData(xs = c(0, NaN))), "value$xs[2]: is not finite: NaN")
+    expect_failure_message(
+        to_wire(PointsGraphData(matrix = matrix(c(1, NaN, 1, 1), nrow = 2))),
+        "value$matrix[2, 1]: is not finite: NaN"
+    )
+    expect_failure_message(PointsGraphData(xs = c(0, NA)), "PointsGraphData$xs[2]: expected a number, got numeric: NA")
+    # The checks of the fields reject an NA in a vector of numbers which isn't nullable before writing it.
+    expect_failure_message(.write_buffer(matrix(c(1, NA), nrow = 1), NULL, "path"), "path[1, 2]: is not finite: NA")
+    expect_failure_message(.write_numbers(c(1, NA, NaN), NULL, "path"), "path[3]: is not finite: NaN")
+    expect_identical(.write_numbers(c(1, NA), NULL, "path"), I(c(1, NA)))
     data <- PointsGraphData()
     bypassed <- structure(within(unclass(data), order <- 0L), class = class(data))
     expect_failure_message(to_wire(bypassed), "value$order[1]: expected a (1-based) index, got integer: 0")

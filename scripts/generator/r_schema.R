@@ -86,8 +86,13 @@
     }
 }
 
+# Whether each of the values is missing: an `NA`. A NaN is a number, so it isn't missing. The writer rejects it.
+.is_missing <- function(values) {
+    if (is.double(values)) is.na(values) & !is.nan(values) else is.na(values)
+}
+
 .is_scalar <- function(value) {
-    is.atomic(value) && is.null(dim(value)) && length(value) == 1 && !is.na(value)
+    is.atomic(value) && is.null(dim(value)) && length(value) == 1 && !.is_missing(value)
 }
 
 .is_whole <- function(values) {
@@ -204,7 +209,7 @@
             if (!is.atomic(value) || !is.null(dim(value)) || is.null(value)) { # ONLY SEEMS TESTED
                 .type_fail(path, paste0("a ", vector_type, " vector"), value) # ONLY SEEMS TESTED
             }
-            is_missing <- is.na(value) # ONLY SEEMS TESTED
+            is_missing <- .is_missing(value) # ONLY SEEMS TESTED
             if (!is_type(value) && !(is.logical(value) && all(is_missing))) { # ONLY SEEMS TESTED
                 .type_fail(path, paste0("a ", vector_type, " vector"), value) # ONLY SEEMS TESTED
             }
@@ -287,14 +292,14 @@
 .check_typed_indices <- .check_typed(.check_indices(FALSE), .check_wide_indices(FALSE), "index")
 
 # The maker of checks of atomic matrices, whose type is `vector_type` and whose elements are each a `what`. The
-# matrix's type is `is_type`, each of its elements is `is_valid` (and not `NA`), and the matrix is held with the
+# matrix's type is `is_type`, each of its elements is `is_valid` (and not missing), and the matrix is held with the
 # `storage_mode`.
 .check_matrix <- function(vector_type, what, is_type, is_valid, storage_mode) {
     function(value, path) { # ONLY SEEMS TESTED
         if (!is.atomic(value) || !is.matrix(value) || !is_type(value)) { # ONLY SEEMS TESTED
             .type_fail(path, paste0("a ", vector_type, " matrix"), value) # ONLY SEEMS TESTED
         }
-        invalid <- which(!is_valid(value) | is.na(value), arr.ind = TRUE) # ONLY SEEMS TESTED
+        invalid <- which(!is_valid(value) | .is_missing(value), arr.ind = TRUE) # ONLY SEEMS TESTED
         if (nrow(invalid) > 0) { # ONLY SEEMS TESTED
             element_path <- .element_path(.element_path(path, invalid[1, 1]), invalid[1, 2]) # ONLY SEEMS TESTED
             .type_fail(element_path, what, value[[invalid[1, 1], invalid[1, 2]]]) # ONLY SEEMS TESTED

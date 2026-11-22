@@ -1479,7 +1479,7 @@ end
 # A number of a field, which JSON writes as the shortest decimal which reads back as the same `Float32`.
 function write_number(value::Float32, path::AbstractString)::Float32
     if !isfinite(value)
-        wire_error(path, "is not finite: $(value)")
+        wire_error(path, "is not finite: $(non_finite_text(value))")
     end
     return value
 end
@@ -1487,9 +1487,45 @@ end
 function write_number(value::Real, path::AbstractString)::Float64
     number = Float64(value)
     if !isfinite(number)
-        wire_error(path, "is not finite: $(value)")
+        wire_error(path, "is not finite: $(non_finite_text(number))")
     end
     return number
+end
+
+# The text of a number which isn't finite, which every language spells the same way.
+function non_finite_text(value::Real)::String
+    if isnan(value)
+        return "NaN"
+    elseif value > 0
+        return "Inf"
+    else
+        return "-Inf"
+    end
+end
+
+# Fail unless all the numbers of an array are finite, at the path of the first one which isn't. Integers and strings
+# need no check. The array may be the storage of a flipped matrix, whose `[row, column]` is the `[column, row]` of the
+# field.
+function check_finite(values::AbstractArray, path::AbstractString, is_flipped::Bool)::Nothing
+    if !(eltype(values) <: Union{Integer, AbstractString}) && !all(isfinite, values)  # NOJET
+        for (index, value) in pairs(IndexCartesian(), values)
+            if !isfinite(value)
+                element = finite_element_path(path, Tuple(index), is_flipped)
+                wire_error(element, "is not finite: $(non_finite_text(value))")
+            end
+        end
+    end
+    return nothing
+end
+
+# The path of the element at an index of an array: of a vector, or of the storage of a (maybe flipped) matrix.
+function finite_element_path(path::AbstractString, index::Tuple{Int}, ::Bool)::String
+    return element_path(path, index[1])
+end
+
+function finite_element_path(path::AbstractString, index::Tuple{Int, Int}, is_flipped::Bool)::String
+    row, column = is_flipped ? (index[2], index[1]) : index
+    return element_path(element_path(path, row), column)
 end
 
 function write_string(value::AbstractString, ::AbstractString)::String
@@ -1555,10 +1591,10 @@ const ELEMENT_NAMES = Dict{Symbol, String}(
     :string => "strings",
 )
 
-# Write a vector of elements of some `element` kind as a reference to a buffer, which fails if it is empty. A vector
-# whose element type isn't a dtype of its `element` kind is converted to the default dtype. A vector of indices keeps
-# its 1-based values, and its reference has the base 1. A vector already written with the same dtype isn't written
-# again.
+# Write a vector of elements of some `element` kind as a reference to a buffer, which fails if it is empty or if one of
+# its numbers isn't finite. A vector whose element type isn't a dtype of its `element` kind is converted to the default
+# dtype. A vector of indices keeps its 1-based values, and its reference has the base 1. A vector already written with
+# the same dtype isn't written again.
 function write_buffer(
     values::AbstractVector,
     writer::WireWriter,
@@ -1568,6 +1604,7 @@ function write_buffer(
     if isempty(values)
         wire_error(path, "is empty")
     end
+    check_finite(values, path, false)
     if element == :index
         for (index, value) in enumerate(values)
             if value < 1
@@ -1591,9 +1628,10 @@ function write_buffer(
     return reference
 end
 
-# Write a matrix of elements of some `element` kind as a reference to a buffer, which fails if it is empty. It is
-# written from its storage (see `matrix_storage`). A matrix whose element type isn't a dtype of its `element` kind is
-# converted to the default dtype. A matrix already written with the same dtype isn't written again.
+# Write a matrix of elements of some `element` kind as a reference to a buffer, which fails if it is empty or if one of
+# its numbers isn't finite. It is written from its storage (see `matrix_storage`). A matrix whose element type isn't a
+# dtype of its `element` kind is converted to the default dtype. A matrix already written with the same dtype isn't
+# written again.
 function write_buffer(
     values::AbstractMatrix,
     writer::WireWriter,
@@ -1607,7 +1645,7 @@ function write_buffer(
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
-        storage, is_row_major = matrix_storage(values)
+        storage, is_row_major = matrix_storage(values, path, false)
         push!(writer.buffers, buffer_bytes(vec(storage), dtype, path, size(values), is_row_major))
         n_rows, n_columns = size(values)
         layout = is_row_major ? "row_major" : "column_major"
@@ -1621,38 +1659,50 @@ end
 
 # The column-major storage of a matrix, and whether it holds the matrix in row-major order. The storage is the matrix
 # under the wrappers. Each flip (a transpose, or a permutation of the dimensions) toggles the order, and any other
-# wrapper keeps it. A `Matrix` is its own storage. Any other matrix is copied to a `Matrix` in its own order.
-function matrix_storage(values::Matrix{T})::Tuple{Matrix{T}, Bool} where {T}
-    return (values, false)
+# wrapper keeps it. A `Matrix` is its own storage. Any other matrix is copied to a `Matrix` in its own order. Either
+# way, the matrix under the wrappers is checked to be finite (see `check_finite`) before it is copied. The `is_flipped`
+# flag says whether the wrappers above `values` flip it.
+function matrix_storage(values::Matrix{T}, path::AbstractString, is_flipped::Bool)::Tuple{Matrix{T}, Bool} where {T}
+    check_finite(values, path, is_flipped)
+    return (values, is_flipped)
 end
 
 function matrix_storage(
     values::Union{LinearAlgebra.Transpose{T, <:AbstractMatrix}, LinearAlgebra.Adjoint{T, <:AbstractMatrix}},
+    path::AbstractString,
+    is_flipped::Bool,
 )::Tuple{Matrix{T}, Bool} where {T <: Real}
-    storage, is_row_major = matrix_storage(parent(values))
-    return (storage, !is_row_major)
+    return matrix_storage(parent(values), path, !is_flipped)
 end
 
 function matrix_storage(
     values::PermutedDimsArray{T, 2, P, IP, <:AbstractMatrix},
+    path::AbstractString,
+    is_flipped::Bool,
 )::Tuple{Matrix{T}, Bool} where {T, P, IP}
-    storage, is_row_major = matrix_storage(parent(values))
     if P == (1, 2)
-        return (storage, is_row_major)
+        return matrix_storage(parent(values), path, is_flipped)
     else
         @assert P == (2, 1)
-        return (storage, !is_row_major)
+        return matrix_storage(parent(values), path, !is_flipped)
     end
 end
 
 function matrix_storage(
     values::Union{NamedMatrix{T}, SparseArrays.ReadOnly{T, 2, <:AbstractMatrix}},
+    path::AbstractString,
+    is_flipped::Bool,
 )::Tuple{Matrix{T}, Bool} where {T}
-    return matrix_storage(parent(values))
+    return matrix_storage(parent(values), path, is_flipped)
 end
 
-function matrix_storage(values::AbstractMatrix{T})::Tuple{Matrix{T}, Bool} where {T}
-    return (Matrix{T}(values), false)
+function matrix_storage(
+    values::AbstractMatrix{T},
+    path::AbstractString,
+    is_flipped::Bool,
+)::Tuple{Matrix{T}, Bool} where {T}
+    check_finite(values, path, is_flipped)
+    return (Matrix{T}(values), is_flipped)
 end
 
 # The dtype a vector of an element type is written as, for an `element` kind: its own, if it is a dtype of the kind, or
@@ -2132,7 +2182,7 @@ function buffer_values(reader::WireReader, index::Int, path::AbstractString)::Ab
 end
 
 # The values of a buffer of the element type `T`: of a vector, or of a matrix of a `shape` (rows and columns), whose
-# elements are in row-major or column-major order.
+# elements are in row-major or column-major order. Its numbers must be finite.
 function read_typed(
     ::Type{T},
     bytes::AbstractVector{UInt8},
@@ -2159,7 +2209,13 @@ function read_typed(
         end
         return shaped(T[byte == 1 for byte in bytes], shape, is_row_major)
     end
-    return shaped(ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes)))), shape, is_row_major)
+    values = ltoh.(collect(reinterpret(T, Vector{UInt8}(bytes))))
+    if T <: AbstractFloat && !all(isfinite, values)
+        position = findfirst(!isfinite, values)::Int
+        element = buffer_element_path(path, position, shape, is_row_major)
+        wire_error(element, "is not finite: $(non_finite_text(values[position]))")
+    end
+    return shaped(values, shape, is_row_major)
 end
 
 # The values of a buffer as they are (for a vector), or as a matrix of a `shape` (rows and columns), whose values are in

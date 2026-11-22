@@ -481,8 +481,20 @@ def _tree_data(linkage_matrix: list[list[float]], order: list[int]) -> schema.Po
 
 def test_wire_write_failures() -> None:
     nan = float("nan")
+    inf = float("inf")
     cases: list[tuple[schema.SchemaStruct, str]] = [
-        (schema.Box(x0=nan), "value.x0: is not finite: nan"),
+        (schema.Box(x0=nan), "value.x0: is not finite: NaN"),
+        (schema.Box(x0=-inf), "value.x0: is not finite: -Inf"),
+        (schema.PointsGraphData(xs=[0, nan]), "value.xs[1]: is not finite: NaN"),
+        (schema.PointsGraphData(xs=np.array([inf, 0], dtype=np.float64)), "value.xs[0]: is not finite: Inf"),
+        (
+            schema.PointsGraphData(matrix=np.array([[1, 2], [inf, 3]], dtype=np.float32)),
+            "value.matrix[1, 0]: is not finite: Inf",
+        ),
+        (
+            schema.PointsGraphData(matrix=np.array([[1, -inf], [2, 3]], dtype=np.float32).T),
+            "value.matrix[1, 0]: is not finite: -Inf",
+        ),
         (
             _tree_data([[0, 0, 1, 2]], [0, 1]),
             "value.tree: expected merge 0 to join two earlier nodes which no other merge joins",
@@ -500,7 +512,7 @@ def test_wire_write_failures() -> None:
             _tree_data([[0.5, 1, 1, 2]], [0, 1]),
             "value.tree.linkage_matrix: expected whole numbers of nodes and of leaves",
         ),
-        (_tree_data([[0, 1, nan, 2]], [0, 1]), "value.tree.linkage_matrix[0, 2]: is not finite: nan"),
+        (_tree_data([[0, 1, nan, 2]], [0, 1]), "value.tree.linkage_matrix[0, 2]: is not finite: NaN"),
     ]
     for value, message in cases:
         with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
@@ -547,7 +559,7 @@ def test_wire_write_failures() -> None:
 def test_wire_read_failures() -> None:
     wire, buffers = schema.to_wire(schema.PointsGraphData())
     wire["value"]["matrix"] = [[float("inf")]]
-    with pytest.raises(ValueError, match=r"^value\.matrix\[0, 0\]: is not finite: inf$"):
+    with pytest.raises(ValueError, match=r"^value\.matrix\[0, 0\]: is not finite: Inf$"):
         schema.from_wire(schema.PointsGraphData, wire, buffers)
     with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
         schema.from_wire(int, {})  # type: ignore[type-var]
