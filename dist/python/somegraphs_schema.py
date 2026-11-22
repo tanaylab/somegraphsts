@@ -26,37 +26,55 @@ import numpy as np
 import numpy.typing as npt
 
 __all__ = [
+    "AnnotationData",
     "AnnotationSize",
+    "ArrangementData",
     "AutomaticColors",
     "AxisConfiguration",
     "BandConfiguration",
     "BandsConfiguration",
     "BandsData",
+    "BaseHoverFormat",
     "CategoricalPalette",
     "ColorsConfiguration",
     "ContinuousPalette",
     "FigureConfiguration",
     "GraphSizes",
     "HeatmapGraphPlacement",
+    "HoverFormat",
     "LegendConfiguration",
     "LineConfiguration",
     "LineStyle",
     "LogBase",
+    "LogFormat",
     "MarginsConfiguration",
+    "MatrixEntitiesData",
+    "MatrixHoverLine",
+    "MatrixHoverTexts",
+    "MatrixHoverValues",
+    "MatrixValuesData",
     "MaybePixelSize",
     "NamedPalette",
+    "NumberFormat",
     "Palette",
+    "PercentFormat",
     "PixelRectangle",
     "PixelSize",
     "SCHEMA_VERSION",
     "ScaleConfiguration",
     "SchemaEnum",
     "SchemaStruct",
+    "ScientificFormat",
     "SidePlacement",
     "SizesConfiguration",
     "Stacking",
     "Tree",
     "ValuesOrientation",
+    "VectorEntitiesData",
+    "VectorHoverLine",
+    "VectorHoverTexts",
+    "VectorHoverValues",
+    "VectorValuesData",
     "from_wire",
     "to_wire",
 ]
@@ -1284,6 +1302,42 @@ class Palette(SchemaStruct):
     __slots__ = ()
 
 
+class HoverFormat(SchemaStruct):
+    """
+    How to show each value as hover text (see ``SomeGraphs.Sources.put_vector_data!``): a :py:obj:`BaseHoverFormat`, or
+    a :py:obj:`LogFormat`, which adds the exponent of the value to one.
+    """
+
+    __slots__ = ()
+
+
+class BaseHoverFormat(HoverFormat):
+    """
+    How to show each value as hover text, without its exponent: a :py:obj:`NumberFormat`, a :py:obj:`PercentFormat` or a
+    :py:obj:`ScientificFormat`.
+    """
+
+    __slots__ = ()
+
+
+class VectorHoverLine(SchemaStruct):
+    """
+    A line of the hover of each of some :py:obj:`VectorEntitiesData`: either the text of each entity
+    (:py:obj:`VectorHoverTexts`), or :py:obj:`VectorHoverValues` to show as text.
+    """
+
+    __slots__ = ()
+
+
+class MatrixHoverLine(SchemaStruct):
+    """
+    A line of the hover of each of the cells of :py:obj:`MatrixEntitiesData`: either the text of each cell
+    (:py:obj:`MatrixHoverTexts`), or :py:obj:`MatrixHoverValues` to show as text.
+    """
+
+    __slots__ = ()
+
+
 class PixelSize(SchemaStruct):
     """
     A width and a height, in whole pixels, which are 1/96 of an inch.
@@ -1585,8 +1639,8 @@ class ScaleConfiguration(SchemaStruct):
     and is also what colors and sizes are mapped through, since neither of these is a drawn axis.
 
     Everything is optional; by default, the `minimum` and `maximum` are computed automatically from the data. Entities
-    hidden by a mask (see `VectorEntitiesData`) still take part in this computation, so hiding some of them does not
-    move the range. Set `include_hidden` to ``False`` to compute the range from the shown entities only.
+    hidden by a mask (see :py:obj:`VectorEntitiesData`) still take part in this computation, so hiding some of them does
+    not move the range. Set `include_hidden` to ``False`` to compute the range from the shown entities only.
 
     If `log_base` is specified, then the `log_regularization` is added to the value to avoid zero values, and the values
     are shown according to the :py:obj:`LogBase`. Otherwise, `log_regularization` must be 0.
@@ -2568,6 +2622,887 @@ class ColorsConfiguration(SchemaStruct):
         self._legend = _to_struct(value, "ColorsConfiguration.legend", LegendConfiguration)
 
 
+class VectorValuesData(SchemaStruct):
+    """
+    A value per entity for one role of a graph (the X coordinates of points, their colors, the names of bars, ...), and
+    the title of these values (which becomes the axis title, the colors title, ...). A role that is not in use has no
+    `vector`. Whether string values are allowed depends on the role.
+    """
+
+    __slots__ = ("title", "_vector")
+
+    _FIELD_NAMES = ("vector", "title")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "title": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("vector", _write_maybe(_write_array(_NUMBERS_OR_STRINGS)), _read_maybe(_read_array(_NUMBERS_OR_STRINGS))),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    title: str | None
+    """
+    The title of the values.
+    """
+
+    def __init__(self, *, vector: npt.ArrayLike | None = None, title: str | None = None) -> None:
+        setattr(self, "vector", vector)
+        setattr(self, "title", title)
+
+    @property
+    def vector(self) -> npt.NDArray[Any] | None:
+        """
+        The values, one per entity; either numbers or strings, depending on the role.
+        """
+        return self._vector
+
+    @vector.setter
+    def vector(self, value: npt.ArrayLike | None) -> None:
+        """
+        The values, one per entity; either numbers or strings, depending on the role.
+        """
+        self._vector = None if value is None else _to_array(value, "VectorValuesData.vector", _NUMBERS_OR_STRINGS)
+
+
+class NumberFormat(BaseHoverFormat):
+    """
+    Show each value as its ``SomeGraphs.NumberTexts.number_text`` with these fields. Exactly one of `digits` and
+    `sigdigits` must be given, as in `round`. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a
+    log scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.
+    """
+
+    __slots__ = ("digits", "sigdigits", "separated")
+
+    _FIELD_NAMES = ("digits", "sigdigits", "separated")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "digits": _check_maybe(_check_scalar_int),
+        "sigdigits": _check_maybe(_check_scalar_int),
+        "separated": _check_bool,
+    }
+
+    _KIND = "NumberFormat"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("digits", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
+        ("sigdigits", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
+        ("separated", _write_bool, _read_bool),
+    )
+
+    digits: int | None
+    """
+    The number of digits after the decimal point, if fixed.
+    """
+
+    sigdigits: int | None
+    """
+    The number of significant digits, if not fixed.
+    """
+
+    separated: bool
+    """
+    Group the digits by 3, with a narrow no-break space.
+    """
+
+    def __init__(self, *, digits: int | None = None, sigdigits: int | None = None, separated: bool = True) -> None:
+        setattr(self, "digits", digits)
+        setattr(self, "sigdigits", sigdigits)
+        setattr(self, "separated", separated)
+
+
+class PercentFormat(BaseHoverFormat):
+    """
+    Show each value (a fraction) as its ``SomeGraphs.NumberTexts.percent_text`` with these fields (e.g., `25.0%` for
+    `0.25` with 1 digit, or `0.123%` for `0.00123` with 3 significant digits). This matches an axis whose
+    `scale.percent` is set.
+    """
+
+    __slots__ = ("digits", "sigdigits", "separated")
+
+    _FIELD_NAMES = ("digits", "sigdigits", "separated")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "digits": _check_maybe(_check_scalar_int),
+        "sigdigits": _check_maybe(_check_scalar_int),
+        "separated": _check_bool,
+    }
+
+    _KIND = "PercentFormat"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("digits", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
+        ("sigdigits", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
+        ("separated", _write_bool, _read_bool),
+    )
+
+    digits: int | None
+    """
+    The number of digits after the decimal point, if fixed.
+    """
+
+    sigdigits: int | None
+    """
+    The number of significant digits, if not fixed.
+    """
+
+    separated: bool
+    """
+    Group the digits by 3, with a narrow no-break space.
+    """
+
+    def __init__(self, *, digits: int | None = None, sigdigits: int | None = None, separated: bool = True) -> None:
+        setattr(self, "digits", digits)
+        setattr(self, "sigdigits", sigdigits)
+        setattr(self, "separated", separated)
+
+
+class ScientificFormat(BaseHoverFormat):
+    """
+    Show each value as its ``SomeGraphs.NumberTexts.scientific_text`` with these fields (e.g., `1.23e-02` for `0.012345`
+    with 2 digits).
+    """
+
+    __slots__ = ("digits", "separated")
+
+    _FIELD_NAMES = ("digits", "separated")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "digits": _check_scalar_int,
+        "separated": _check_bool,
+    }
+
+    _KIND = "ScientificFormat"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("digits", _write_int, _read_scalar_int),
+        ("separated", _write_bool, _read_bool),
+    )
+
+    digits: int
+    """
+    The number of digits after the decimal point.
+    """
+
+    separated: bool
+    """
+    Group the digits by 3, with a narrow no-break space.
+    """
+
+    def __init__(self, *, digits: int, separated: bool = True) -> None:
+        setattr(self, "digits", digits)
+        setattr(self, "separated", separated)
+
+
+class LogFormat(HoverFormat):
+    """
+    Show each value by the `format`, followed by its exponent in the `log_base`, marked as the ticks of a `Log2Base`
+    axis are. This matches an axis or a color scale with this `log_base`. If `percent`, the exponent is of the percent
+    (`100` times the value), as for an axis whose `scale.percent` is set. The exponent has 2 digits after the decimal
+    point. A value which isn't positive has no exponent. Without a `log_base`, this is just the `format`.
+    """
+
+    __slots__ = ("log_base", "percent", "_format")
+
+    _FIELD_NAMES = ("format", "log_base", "percent")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "log_base": _check_maybe(_check_instance(LogBase)),
+        "percent": _check_bool,
+    }
+
+    _KIND = "LogFormat"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("format", _write_struct(BaseHoverFormat), _read_union(BaseHoverFormat)),
+        ("log_base", _write_maybe(_write_enum(LogBase)), _read_maybe(_read_enum(LogBase))),
+        ("percent", _write_bool, _read_bool),
+    )
+
+    log_base: LogBase | None
+    """
+    The base of the exponent, or ``None`` for none.
+    """
+
+    percent: bool
+    """
+    Show the exponent of the percent.
+    """
+
+    def __init__(self, *, format: BaseHoverFormat, log_base: LogBase | None, percent: bool = False) -> None:
+        setattr(self, "format", format)
+        setattr(self, "log_base", log_base)
+        setattr(self, "percent", percent)
+
+    @property
+    def format(self) -> BaseHoverFormat:
+        """
+        How to show the value itself.
+        """
+        return self._format
+
+    @format.setter
+    def format(self, value: BaseHoverFormat) -> None:
+        """
+        How to show the value itself.
+        """
+        self._format = _check_union(BaseHoverFormat, (), array_members=(), map_member=None, pairs_member=None)(
+            value, "LogFormat.format"
+        )
+
+
+class VectorHoverTexts(VectorHoverLine):
+    """
+    A line of the hover of each of some :py:obj:`VectorEntitiesData`: the text of each entity.
+    """
+
+    __slots__ = ("_texts",)
+
+    _FIELD_NAMES = ("texts",)
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "VectorHoverTexts"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("texts", _write_array(_STRINGS), _read_array(_STRINGS)),
+    )
+
+    def __init__(self, *, texts: npt.ArrayLike) -> None:
+        setattr(self, "texts", texts)
+
+    @property
+    def texts(self) -> npt.NDArray[Any]:
+        """
+        The text of each entity.
+        """
+        return self._texts
+
+    @texts.setter
+    def texts(self, value: npt.ArrayLike) -> None:
+        """
+        The text of each entity.
+        """
+        self._texts = _to_array(value, "VectorHoverTexts.texts", _STRINGS)
+
+
+class VectorHoverValues(VectorHoverLine):
+    """
+    A line of the hover of each of some :py:obj:`VectorEntitiesData`: its entry of the `values` as text, by the
+    `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating
+    point value has 3 significant digits, and any other value is as Julia prints it. The text is made when the figure is
+    built, so the line holds the `values` themselves.
+    """
+
+    __slots__ = ("title", "_values", "_hover_format")
+
+    _FIELD_NAMES = ("values", "title", "hover_format")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "title": _check_maybe_str,
+    }
+
+    _KIND = "VectorHoverValues"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values", _write_array(_NUMBERS_OR_STRINGS), _read_array(_NUMBERS_OR_STRINGS)),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("hover_format", _write_maybe(_write_struct(HoverFormat)), _read_maybe(_read_union(HoverFormat))),
+    )
+
+    title: str | None
+    """
+    The title of the line.
+    """
+
+    def __init__(
+        self, *, values: npt.ArrayLike, title: str | None = None, hover_format: HoverFormat | None = None
+    ) -> None:
+        setattr(self, "values", values)
+        setattr(self, "title", title)
+        setattr(self, "hover_format", hover_format)
+
+    @property
+    def values(self) -> npt.NDArray[Any]:
+        """
+        The value of each entity.
+        """
+        return self._values
+
+    @values.setter
+    def values(self, value: npt.ArrayLike) -> None:
+        """
+        The value of each entity.
+        """
+        self._values = _to_array(value, "VectorHoverValues.values", _NUMBERS_OR_STRINGS)
+
+    @property
+    def hover_format(self) -> HoverFormat | None:
+        """
+        How to show each value.
+        """
+        return self._hover_format
+
+    @hover_format.setter
+    def hover_format(self, value: HoverFormat | None) -> None:
+        """
+        How to show each value.
+        """
+        self._hover_format = (
+            None
+            if value is None
+            else _check_union(HoverFormat, (), array_members=(), map_member=None, pairs_member=None)(
+                value, "VectorHoverValues.hover_format"
+            )
+        )
+
+
+class MatrixHoverTexts(MatrixHoverLine):
+    """
+    A line of the hover of each of the cells of :py:obj:`MatrixEntitiesData`: the text of each cell.
+    """
+
+    __slots__ = ("_texts",)
+
+    _FIELD_NAMES = ("texts",)
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "MatrixHoverTexts"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("texts", _write_matrix(_STRINGS), _read_matrix(_STRINGS)),
+    )
+
+    def __init__(self, *, texts: npt.ArrayLike) -> None:
+        setattr(self, "texts", texts)
+
+    @property
+    def texts(self) -> npt.NDArray[Any]:
+        """
+        The text of each cell.
+        """
+        return self._texts
+
+    @texts.setter
+    def texts(self, value: npt.ArrayLike) -> None:
+        """
+        The text of each cell.
+        """
+        self._texts = _to_matrix(value, "MatrixHoverTexts.texts", _STRINGS)
+
+
+class MatrixHoverValues(MatrixHoverLine):
+    """
+    The :py:obj:`VectorHoverValues` of a matrix, a line of the hover of each of the cells of
+    :py:obj:`MatrixEntitiesData`.
+    """
+
+    __slots__ = ("title", "_values", "_hover_format")
+
+    _FIELD_NAMES = ("values", "title", "hover_format")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "title": _check_maybe_str,
+    }
+
+    _KIND = "MatrixHoverValues"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values", _write_matrix(_NUMBERS_OR_STRINGS), _read_matrix(_NUMBERS_OR_STRINGS)),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("hover_format", _write_maybe(_write_struct(HoverFormat)), _read_maybe(_read_union(HoverFormat))),
+    )
+
+    title: str | None
+    """
+    The title of the line.
+    """
+
+    def __init__(
+        self, *, values: npt.ArrayLike, title: str | None = None, hover_format: HoverFormat | None = None
+    ) -> None:
+        setattr(self, "values", values)
+        setattr(self, "title", title)
+        setattr(self, "hover_format", hover_format)
+
+    @property
+    def values(self) -> npt.NDArray[Any]:
+        """
+        The value of each cell.
+        """
+        return self._values
+
+    @values.setter
+    def values(self, value: npt.ArrayLike) -> None:
+        """
+        The value of each cell.
+        """
+        self._values = _to_matrix(value, "MatrixHoverValues.values", _NUMBERS_OR_STRINGS)
+
+    @property
+    def hover_format(self) -> HoverFormat | None:
+        """
+        How to show each value.
+        """
+        return self._hover_format
+
+    @hover_format.setter
+    def hover_format(self, value: HoverFormat | None) -> None:
+        """
+        How to show each value.
+        """
+        self._hover_format = (
+            None
+            if value is None
+            else _check_union(HoverFormat, (), array_members=(), map_member=None, pairs_member=None)(
+                value, "MatrixHoverValues.hover_format"
+            )
+        )
+
+
+class VectorEntitiesData(SchemaStruct):
+    """
+    The names, hovers, mask and order of one set of entities of a graph (the points of a points graph, the bars of a
+    bars graph, ...), shared by all the roles of these entities.
+
+    The `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of
+    their axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to
+    say about an entity *in addition* to its name. Each line is a :py:obj:`VectorHoverLine`, with an entry per entity.
+    They are joined when the figure is built, in their order, and a line which the hover of an entity already has is not
+    repeated. A put adds a line (see ``SomeGraphs.Sources.add_hovers!``). Hovers are only shown in interactive graphs
+    (or when saving an HTML file). Without any hover lines or names, an entity has no hover at all.
+
+    The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along
+    an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that
+    axis. Points (of a scatter or of a distribution) are titled by the `points_title` of the graph's configuration.
+    Without a title, the name line is just the name.
+
+    The mask hides an arbitrary subset of the entities. Hidden entities are still part of the data: they take part in
+    whatever is computed from it (axis ranges, clustering), unless the relevant configuration says otherwise (see
+    `include_hidden` in :py:obj:`ScaleConfiguration`). They are just not drawn.
+
+    The `order` is a permutation of the entities. What it means depends on the graph: the order the points of a scatter
+    graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a heatmap.
+    It describes all the entities, hidden ones included. A graph which has no use for an order of some entities rejects
+    it rather than ignoring it.
+    """
+
+    __slots__ = ("_names", "_hover_lines", "_mask", "_order")
+
+    _FIELD_NAMES = ("names", "hover_lines", "mask", "order")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("names", _write_maybe(_write_array(_STRINGS)), _read_maybe(_read_array(_STRINGS))),
+        ("hover_lines", _write_sequence(_write_struct(VectorHoverLine)), _read_sequence(_read_union(VectorHoverLine))),
+        ("mask", _write_maybe(_write_array(_BOOLEANS)), _read_maybe(_read_array(_BOOLEANS))),
+        ("order", _write_maybe(_write_array(_INDICES)), _read_maybe(_read_array(_INDICES))),
+    )
+
+    def __init__(
+        self,
+        *,
+        names: npt.ArrayLike | None = None,
+        hover_lines: Sequence[VectorHoverLine | npt.ArrayLike] = (),
+        mask: npt.ArrayLike | None = None,
+        order: npt.ArrayLike | None = None,
+    ) -> None:
+        setattr(self, "names", names)
+        setattr(self, "hover_lines", hover_lines)
+        setattr(self, "mask", mask)
+        setattr(self, "order", order)
+
+    @property
+    def names(self) -> npt.NDArray[Any] | None:
+        """
+        The name of each entity.
+        """
+        return self._names
+
+    @names.setter
+    def names(self, value: npt.ArrayLike | None) -> None:
+        """
+        The name of each entity.
+        """
+        self._names = None if value is None else _to_array(value, "VectorEntitiesData.names", _STRINGS)
+
+    @property
+    def hover_lines(self) -> Sequence[VectorHoverLine]:
+        """
+        The lines of the hover of each entity, joined when the figure is built.
+        """
+        return self._hover_lines
+
+    @hover_lines.setter
+    def hover_lines(self, value: Sequence[VectorHoverLine | npt.ArrayLike]) -> None:
+        """
+        The lines of the hover of each entity, joined when the figure is built.
+        """
+        self._hover_lines = _check_sequence(
+            _check_union(
+                VectorHoverLine,
+                (),
+                array_members=((1, (_is_str,), VectorHoverTexts, "texts"),),
+                map_member=None,
+                pairs_member=None,
+            )
+        )(value, "VectorEntitiesData.hover_lines")
+
+    @property
+    def mask(self) -> npt.NDArray[np.bool_] | None:
+        """
+        Which entities to show.
+        """
+        return self._mask
+
+    @mask.setter
+    def mask(self, value: npt.ArrayLike | None) -> None:
+        """
+        Which entities to show.
+        """
+        self._mask = None if value is None else _to_array(value, "VectorEntitiesData.mask", _BOOLEANS)
+
+    @property
+    def order(self) -> npt.NDArray[np.integer[Any]] | None:
+        """
+        The order of the entities. What it means depends on the graph: the draw order of points and edges, the order of
+        bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
+        """
+        return self._order
+
+    @order.setter
+    def order(self, value: npt.ArrayLike | None) -> None:
+        """
+        The order of the entities. What it means depends on the graph: the draw order of points and edges, the order of
+        bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
+        """
+        self._order = None if value is None else _to_array(value, "VectorEntitiesData.order", _INDICES)
+
+
+class ArrangementData(SchemaStruct):
+    """
+    The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering
+    tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.
+
+    By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
+    specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
+    `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
+    dimension holds whatever features you want to cluster by, and need not match. For efficiency the rows `arrange_by`
+    matrix should be in row-major layout, but that's not critical.
+
+    Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see
+    `HeatmapSideConfiguration` for how they take part in the layout.
+
+    If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
+    different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
+    level of grouping nested in the groups. Neither has a title.
+
+    The `order_by` values (numbers, one per entry) give the order of the entities instead of their `order`. The entries
+    are ordered by ascending value, and entries with the same value keep their order. Specifying both `order_by` and the
+    `order` of the entities is an error. The `order_by` has no title.
+
+    The `arrange_by` matrix and the `order_by` values do different things. The matrix holds the features the entries are
+    clustered by, so it decides which entries end up next to each other. The values say where the entries should go.
+    When the side is clustered, the tree is built from the matrix, and then its branches are reordered to be as close as
+    possible to the `order_by` order. Otherwise the `order_by` order is the final order. The matrix then only shapes the
+    tree built around that order (an `OrderTree`), if there is one.
+    """
+
+    __slots__ = ("hclust", "_groups", "_subgroups", "_order_by", "_arrange_by")
+
+    _FIELD_NAMES = ("hclust", "groups", "subgroups", "order_by", "arrange_by")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "hclust": _check_maybe(_check_instance(Tree)),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("hclust", _write_maybe(_write_tree), _read_maybe(_read_tree)),
+        ("groups", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("subgroups", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("order_by", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("arrange_by", _write_maybe(_write_matrix(_NUMBERS)), _read_maybe(_read_matrix(_NUMBERS))),
+    )
+
+    hclust: Tree | None
+    """
+    A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph).
+    """
+
+    def __init__(
+        self,
+        *,
+        hclust: Tree | None = None,
+        groups: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        subgroups: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        order_by: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        arrange_by: npt.ArrayLike | None = None,
+    ) -> None:
+        setattr(self, "hclust", hclust)
+        setattr(self, "groups", VectorValuesData() if isinstance(groups, EllipsisType) else groups)
+        setattr(self, "subgroups", VectorValuesData() if isinstance(subgroups, EllipsisType) else subgroups)
+        setattr(self, "order_by", VectorValuesData() if isinstance(order_by, EllipsisType) else order_by)
+        setattr(self, "arrange_by", arrange_by)
+
+    @property
+    def groups(self) -> VectorValuesData:
+        """
+        The group of each entry, either numbers or names. The groups have no title.
+        """
+        return self._groups
+
+    @groups.setter
+    def groups(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        The group of each entry, either numbers or names. The groups have no title.
+        """
+        self._groups = _to_struct(value, "ArrangementData.groups", VectorValuesData)
+
+    @property
+    def subgroups(self) -> VectorValuesData:
+        """
+        The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
+        another group, so the subgroups need not be unique. The subgroups have no title.
+        """
+        return self._subgroups
+
+    @subgroups.setter
+    def subgroups(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
+        another group, so the subgroups need not be unique. The subgroups have no title.
+        """
+        self._subgroups = _to_struct(value, "ArrangementData.subgroups", VectorValuesData)
+
+    @property
+    def order_by(self) -> VectorValuesData:
+        """
+        The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with
+        the same number keep their order. The values have no title.
+        """
+        return self._order_by
+
+    @order_by.setter
+    def order_by(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with
+        the same number keep their order. The values have no title.
+        """
+        self._order_by = _to_struct(value, "ArrangementData.order_by", VectorValuesData)
+
+    @property
+    def arrange_by(self) -> npt.NDArray[np.number[Any]] | None:
+        """
+        The features to cluster the entries by, instead of the entries values.
+        """
+        return self._arrange_by
+
+    @arrange_by.setter
+    def arrange_by(self, value: npt.ArrayLike | None) -> None:
+        """
+        The features to cluster the entries by, instead of the entries values.
+        """
+        self._arrange_by = None if value is None else _to_matrix(value, "ArrangementData.arrange_by", _NUMBERS)
+
+
+class MatrixValuesData(SchemaStruct):
+    """
+    A value per row per column of a graph (the entries of a heatmap), and the title of these values (which becomes the
+    colors title).
+    """
+
+    __slots__ = ("title", "_matrix")
+
+    _FIELD_NAMES = ("matrix", "title")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "title": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("matrix", _write_maybe(_write_matrix(_NUMBERS)), _read_maybe(_read_matrix(_NUMBERS))),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    title: str | None
+    """
+    The title of the values.
+    """
+
+    def __init__(self, *, matrix: npt.ArrayLike | None = None, title: str | None = None) -> None:
+        setattr(self, "matrix", matrix)
+        setattr(self, "title", title)
+
+    @property
+    def matrix(self) -> npt.NDArray[np.number[Any]] | None:
+        """
+        The values, a row per row and a column per column.
+        """
+        return self._matrix
+
+    @matrix.setter
+    def matrix(self, value: npt.ArrayLike | None) -> None:
+        """
+        The values, a row per row and a column per column.
+        """
+        self._matrix = None if value is None else _to_matrix(value, "MatrixValuesData.matrix", _NUMBERS)
+
+
+class MatrixEntitiesData(SchemaStruct):
+    """
+    The hovers of the entities of a graph which are arranged in rows and columns (the cells of a heatmap). Each line is
+    a :py:obj:`MatrixHoverLine`, with an entry per cell. They are joined as the lines of :py:obj:`VectorEntitiesData`
+    are. Hovers are only shown in interactive graphs (or when saving an HTML file).
+
+    There's no mask here, unlike :py:obj:`VectorEntitiesData`. A cell always occupies the slot of its row and its
+    column, so there's nothing to hide; to drop a cell, hide its whole row or column.
+    """
+
+    __slots__ = ("_hover_lines",)
+
+    _FIELD_NAMES = ("hover_lines",)
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("hover_lines", _write_sequence(_write_struct(MatrixHoverLine)), _read_sequence(_read_union(MatrixHoverLine))),
+    )
+
+    def __init__(self, *, hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] = ()) -> None:
+        setattr(self, "hover_lines", hover_lines)
+
+    @property
+    def hover_lines(self) -> Sequence[MatrixHoverLine]:
+        """
+        The lines of the hover of each entity, joined when the figure is built.
+        """
+        return self._hover_lines
+
+    @hover_lines.setter
+    def hover_lines(self, value: Sequence[MatrixHoverLine | npt.ArrayLike]) -> None:
+        """
+        The lines of the hover of each entity, joined when the figure is built.
+        """
+        self._hover_lines = _check_sequence(
+            _check_union(
+                MatrixHoverLine,
+                (),
+                array_members=((2, (_is_str,), MatrixHoverTexts, "texts"),),
+                map_member=None,
+                pairs_member=None,
+            )
+        )(value, "MatrixEntitiesData.hover_lines")
+
+
+class AnnotationData(SchemaStruct):
+    """
+    An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or
+    columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the
+    hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
+    ``SomeGraphs.Sources.put_vector_data!`` into ``SomeGraphs.Sources.rows_annotations_colors_vector_fields``) adds a
+    line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
+    `is_shown` is left out of the graph, and gives up its place in the row of annotations.
+
+    The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
+    annotation next to the axis, and titles its legend or color scale.
+
+    The `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones)
+    is tightly coupled with the data.
+
+    If you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of
+    at most two color scales in a graph, because "reasons".
+    """
+
+    __slots__ = ("is_shown", "_values", "_colors")
+
+    _FIELD_NAMES = ("values", "colors", "is_shown")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "is_shown": _check_bool,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("colors", _write_struct(ColorsConfiguration), _read_struct(ColorsConfiguration)),
+        ("is_shown", _write_bool, _read_bool),
+    )
+
+    is_shown: bool
+    """
+    Whether to show the annotation.
+    """
+
+    def __init__(
+        self,
+        *,
+        values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        colors: ColorsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        is_shown: bool = True,
+    ) -> None:
+        setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
+        setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
+        setattr(self, "is_shown", is_shown)
+
+    @property
+    def values(self) -> VectorValuesData:
+        """
+        A value per annotated entity, either numbers or category names; their title is the title of the annotation.
+        """
+        return self._values
+
+    @values.setter
+    def values(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        A value per annotated entity, either numbers or category names; their title is the title of the annotation.
+        """
+        self._values = _to_struct(value, "AnnotationData.values", VectorValuesData)
+
+    @property
+    def colors(self) -> ColorsConfiguration:
+        """
+        How to color the annotation values.
+        """
+        return self._colors
+
+    @colors.setter
+    def colors(self, value: ColorsConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to color the annotation values.
+        """
+        self._colors = _to_struct(value, "AnnotationData.colors", ColorsConfiguration)
+
+
 class AnnotationSize(SchemaStruct):
     """
     Specify the sizes of annotations shown to the side of an axis, with a gap between each other and the graph itself,
@@ -2887,3 +3822,16 @@ _UNION_MEMBERS[Palette] = {
     "ContinuousPalette": ContinuousPalette,
     "CategoricalPalette": CategoricalPalette,
 }
+_UNION_MEMBERS[HoverFormat] = {
+    "NumberFormat": NumberFormat,
+    "PercentFormat": PercentFormat,
+    "ScientificFormat": ScientificFormat,
+    "LogFormat": LogFormat,
+}
+_UNION_MEMBERS[BaseHoverFormat] = {
+    "NumberFormat": NumberFormat,
+    "PercentFormat": PercentFormat,
+    "ScientificFormat": ScientificFormat,
+}
+_UNION_MEMBERS[VectorHoverLine] = {"VectorHoverTexts": VectorHoverTexts, "VectorHoverValues": VectorHoverValues}
+_UNION_MEMBERS[MatrixHoverLine] = {"MatrixHoverTexts": MatrixHoverTexts, "MatrixHoverValues": MatrixHoverValues}

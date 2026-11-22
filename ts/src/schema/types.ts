@@ -157,8 +157,8 @@ export type LogBase = "Log10Base" | "Log2Base";
  * is also what colors and sizes are mapped through, since neither of these is a drawn axis.
  *
  * Everything is optional; by default, the `minimum` and `maximum` are computed automatically from the data. Entities
- * hidden by a mask (see `VectorEntitiesData`) still take part in this computation, so hiding some of them does not move
- * the range. Set `include_hidden` to `false` to compute the range from the shown entities only.
+ * hidden by a mask (see {@link VectorEntitiesData}) still take part in this computation, so hiding some of them does
+ * not move the range. Set `include_hidden` to `false` to compute the range from the shown entities only.
  *
  * If `log_base` is specified, then the `log_regularization` is added to the value to avoid zero values, and the values
  * are shown according to the {@link LogBase}. Otherwise, `log_regularization` must be 0.
@@ -507,6 +507,286 @@ export interface ColorsConfiguration {
  *     `scale` of the relevant {@link AxisConfiguration} to display percents.
  */
 export type Stacking = "StackValues" | "StackFractions";
+
+/**
+ * A value per entity for one role of a graph (the X coordinates of points, their colors, the names of bars, ...), and
+ * the title of these values (which becomes the axis title, the colors title, ...). A role that is not in use has no
+ * `vector`. Whether string values are allowed depends on the role.
+ */
+export interface VectorValuesData {
+    /** The values, one per entity; either numbers or strings, depending on the role. */
+    readonly vector: readonly number[] | readonly string[] | Buffer | null;
+    /** The title of the values. */
+    readonly title: string | null;
+}
+
+/**
+ * How to show each value as hover text (see `SomeGraphs.Sources.put_vector_data!`): a {@link BaseHoverFormat}, or a
+ * {@link LogFormat}, which adds the exponent of the value to one.
+ */
+export type HoverFormat = BaseHoverFormat | LogFormat;
+
+/**
+ * How to show each value as hover text, without its exponent: a {@link NumberFormat}, a {@link PercentFormat} or a
+ * {@link ScientificFormat}.
+ */
+export type BaseHoverFormat = NumberFormat | PercentFormat | ScientificFormat;
+
+/**
+ * Show each value as its `SomeGraphs.NumberTexts.number_text` with these fields. Exactly one of `digits` and
+ * `sigdigits` must be given, as in `round`. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a
+ * log scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.
+ */
+export interface NumberFormat {
+    /** Identifies this member of {@link BaseHoverFormat}. */
+    readonly kind: "NumberFormat";
+    /** The number of digits after the decimal point, if fixed. */
+    readonly digits: number | null;
+    /** The number of significant digits, if not fixed. */
+    readonly sigdigits: number | null;
+    /** Group the digits by 3, with a narrow no-break space. */
+    readonly separated: boolean;
+}
+
+/**
+ * Show each value (a fraction) as its `SomeGraphs.NumberTexts.percent_text` with these fields (e.g., `25.0%` for `0.25`
+ * with 1 digit, or `0.123%` for `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is
+ * set.
+ */
+export interface PercentFormat {
+    /** Identifies this member of {@link BaseHoverFormat}. */
+    readonly kind: "PercentFormat";
+    /** The number of digits after the decimal point, if fixed. */
+    readonly digits: number | null;
+    /** The number of significant digits, if not fixed. */
+    readonly sigdigits: number | null;
+    /** Group the digits by 3, with a narrow no-break space. */
+    readonly separated: boolean;
+}
+
+/**
+ * Show each value as its `SomeGraphs.NumberTexts.scientific_text` with these fields (e.g., `1.23e-02` for `0.012345`
+ * with 2 digits).
+ */
+export interface ScientificFormat {
+    /** Identifies this member of {@link BaseHoverFormat}. */
+    readonly kind: "ScientificFormat";
+    /** The number of digits after the decimal point. */
+    readonly digits: number;
+    /** Group the digits by 3, with a narrow no-break space. */
+    readonly separated: boolean;
+}
+
+/**
+ * Show each value by the `format`, followed by its exponent in the `log_base`, marked as the ticks of a `Log2Base` axis
+ * are. This matches an axis or a color scale with this `log_base`. If `percent`, the exponent is of the percent (`100`
+ * times the value), as for an axis whose `scale.percent` is set. The exponent has 2 digits after the decimal point. A
+ * value which isn't positive has no exponent. Without a `log_base`, this is just the `format`.
+ */
+export interface LogFormat {
+    /** Identifies this member of {@link HoverFormat}. */
+    readonly kind: "LogFormat";
+    /** How to show the value itself. */
+    readonly format: BaseHoverFormat;
+    /** The base of the exponent, or `null` for none. */
+    readonly log_base: LogBase | null;
+    /** Show the exponent of the percent. */
+    readonly percent: boolean;
+}
+
+/**
+ * A line of the hover of each of some {@link VectorEntitiesData}: either the text of each entity ({@link
+ * VectorHoverTexts}), or {@link VectorHoverValues} to show as text.
+ */
+export type VectorHoverLine = VectorHoverTexts | VectorHoverValues;
+
+/** A line of the hover of each of some {@link VectorEntitiesData}: the text of each entity. */
+export interface VectorHoverTexts {
+    /** Identifies this member of {@link VectorHoverLine}. */
+    readonly kind: "VectorHoverTexts";
+    /** The text of each entity. */
+    readonly texts: readonly string[] | Buffer;
+}
+
+/**
+ * A line of the hover of each of some {@link VectorEntitiesData}: its entry of the `values` as text, by the
+ * `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating
+ * point value has 3 significant digits, and any other value is as Julia prints it. The text is made when the figure is
+ * built, so the line holds the `values` themselves.
+ */
+export interface VectorHoverValues {
+    /** Identifies this member of {@link VectorHoverLine}. */
+    readonly kind: "VectorHoverValues";
+    /** The value of each entity. */
+    readonly values: readonly number[] | readonly string[] | Buffer;
+    /** The title of the line. */
+    readonly title: string | null;
+    /** How to show each value. */
+    readonly hover_format: HoverFormat | null;
+}
+
+/**
+ * A line of the hover of each of the cells of {@link MatrixEntitiesData}: either the text of each cell ({@link
+ * MatrixHoverTexts}), or {@link MatrixHoverValues} to show as text.
+ */
+export type MatrixHoverLine = MatrixHoverTexts | MatrixHoverValues;
+
+/** A line of the hover of each of the cells of {@link MatrixEntitiesData}: the text of each cell. */
+export interface MatrixHoverTexts {
+    /** Identifies this member of {@link MatrixHoverLine}. */
+    readonly kind: "MatrixHoverTexts";
+    /** The text of each cell. */
+    readonly texts: readonly (readonly string[])[] | Buffer;
+}
+
+/**
+ * The {@link VectorHoverValues} of a matrix, a line of the hover of each of the cells of {@link MatrixEntitiesData}.
+ */
+export interface MatrixHoverValues {
+    /** Identifies this member of {@link MatrixHoverLine}. */
+    readonly kind: "MatrixHoverValues";
+    /** The value of each cell. */
+    readonly values: readonly (readonly number[])[] | readonly (readonly string[])[] | Buffer;
+    /** The title of the line. */
+    readonly title: string | null;
+    /** How to show each value. */
+    readonly hover_format: HoverFormat | null;
+}
+
+/**
+ * The names, hovers, mask and order of one set of entities of a graph (the points of a points graph, the bars of a bars
+ * graph, ...), shared by all the roles of these entities.
+ *
+ * The `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of their
+ * axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to say
+ * about an entity *in addition* to its name. Each line is a {@link VectorHoverLine}, with an entry per entity. They are
+ * joined when the figure is built, in their order, and a line which the hover of an entity already has is not repeated.
+ * A put adds a line (see `SomeGraphs.Sources.add_hovers!`). Hovers are only shown in interactive graphs (or when saving
+ * an HTML file). Without any hover lines or names, an entity has no hover at all.
+ *
+ * The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along
+ * an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that
+ * axis. Points (of a scatter or of a distribution) are titled by the `points_title` of the graph's configuration.
+ * Without a title, the name line is just the name.
+ *
+ * The mask hides an arbitrary subset of the entities. Hidden entities are still part of the data: they take part in
+ * whatever is computed from it (axis ranges, clustering), unless the relevant configuration says otherwise (see
+ * `include_hidden` in {@link ScaleConfiguration}). They are just not drawn.
+ *
+ * The `order` is a permutation of the entities. What it means depends on the graph: the order the points of a scatter
+ * graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a heatmap.
+ * It describes all the entities, hidden ones included. A graph which has no use for an order of some entities rejects
+ * it rather than ignoring it.
+ */
+export interface VectorEntitiesData {
+    /** The name of each entity. */
+    readonly names: readonly string[] | Buffer | null;
+    /** The lines of the hover of each entity, joined when the figure is built. */
+    readonly hover_lines: readonly VectorHoverLine[];
+    /** Which entities to show. */
+    readonly mask: readonly boolean[] | Buffer | null;
+    /**
+     * The order of the entities. What it means depends on the graph: the draw order of points and edges, the order of
+     * bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
+     */
+    readonly order: readonly Index[] | Buffer | null;
+}
+
+/**
+ * The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering
+ * tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.
+ *
+ * By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
+ * specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
+ * `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
+ * dimension holds whatever features you want to cluster by, and need not match. For efficiency the rows `arrange_by`
+ * matrix should be in row-major layout, but that's not critical.
+ *
+ * Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see
+ * `HeatmapSideConfiguration` for how they take part in the layout.
+ *
+ * If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
+ * different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
+ * level of grouping nested in the groups. Neither has a title.
+ *
+ * The `order_by` values (numbers, one per entry) give the order of the entities instead of their `order`. The entries
+ * are ordered by ascending value, and entries with the same value keep their order. Specifying both `order_by` and the
+ * `order` of the entities is an error. The `order_by` has no title.
+ *
+ * The `arrange_by` matrix and the `order_by` values do different things. The matrix holds the features the entries are
+ * clustered by, so it decides which entries end up next to each other. The values say where the entries should go. When
+ * the side is clustered, the tree is built from the matrix, and then its branches are reordered to be as close as
+ * possible to the `order_by` order. Otherwise the `order_by` order is the final order. The matrix then only shapes the
+ * tree built around that order (an `OrderTree`), if there is one.
+ */
+export interface ArrangementData {
+    /** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
+    readonly hclust: Tree | null;
+    /** The group of each entry, either numbers or names. The groups have no title. */
+    readonly groups: VectorValuesData;
+    /**
+     * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
+     * another group, so the subgroups need not be unique. The subgroups have no title.
+     */
+    readonly subgroups: VectorValuesData;
+    /**
+     * The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with the
+     * same number keep their order. The values have no title.
+     */
+    readonly order_by: VectorValuesData;
+    /** The features to cluster the entries by, instead of the entries values. */
+    readonly arrange_by: readonly (readonly number[])[] | Buffer | null;
+}
+
+/**
+ * A value per row per column of a graph (the entries of a heatmap), and the title of these values (which becomes the
+ * colors title).
+ */
+export interface MatrixValuesData {
+    /** The values, a row per row and a column per column. */
+    readonly matrix: readonly (readonly number[])[] | Buffer | null;
+    /** The title of the values. */
+    readonly title: string | null;
+}
+
+/**
+ * The hovers of the entities of a graph which are arranged in rows and columns (the cells of a heatmap). Each line is a
+ * {@link MatrixHoverLine}, with an entry per cell. They are joined as the lines of {@link VectorEntitiesData} are.
+ * Hovers are only shown in interactive graphs (or when saving an HTML file).
+ *
+ * There's no mask here, unlike {@link VectorEntitiesData}. A cell always occupies the slot of its row and its column,
+ * so there's nothing to hide; to drop a cell, hide its whole row or column.
+ */
+export interface MatrixEntitiesData {
+    /** The lines of the hover of each entity, joined when the figure is built. */
+    readonly hover_lines: readonly MatrixHoverLine[];
+}
+
+/**
+ * An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or
+ * columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the
+ * hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
+ * `SomeGraphs.Sources.put_vector_data!` into `SomeGraphs.Sources.rows_annotations_colors_vector_fields`) adds a line of
+ * the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not `is_shown` is
+ * left out of the graph, and gives up its place in the row of annotations.
+ *
+ * The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
+ * annotation next to the axis, and titles its legend or color scale.
+ *
+ * The `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones) is
+ * tightly coupled with the data.
+ *
+ * If you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of
+ * at most two color scales in a graph, because "reasons".
+ */
+export interface AnnotationData {
+    /** A value per annotated entity, either numbers or category names; their title is the title of the annotation. */
+    readonly values: VectorValuesData;
+    /** How to color the annotation values. */
+    readonly colors: ColorsConfiguration;
+    /** Whether to show the annotation. */
+    readonly is_shown: boolean;
+}
 
 /**
  * Specify the sizes of annotations shown to the side of an axis, with a gap between each other and the graph itself, in

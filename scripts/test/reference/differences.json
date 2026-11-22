@@ -67,6 +67,87 @@
         "reason": "SomeGraphs.jl gives a categorical palette as a dictionary."
     },
     {
+        "language": "julia",
+        "name": "NumberFormat",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl's HoverFormat holds functions, made by number_format. They can't go on the wire."
+    },
+    {
+        "language": "julia",
+        "name": "PercentFormat",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl's HoverFormat holds functions, made by percent_format. They can't go on the wire."
+    },
+    {
+        "language": "julia",
+        "name": "ScientificFormat",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl's HoverFormat holds functions, made by scientific_format. They can't go on the wire."
+    },
+    {
+        "language": "julia",
+        "name": "LogFormat",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl's HoverFormat holds functions, made by log_hover_format. They can't go on the wire."
+    },
+    {
+        "language": "julia",
+        "name": "VectorHoverTexts",
+        "aspect": "only ours",
+        "reason": "The schema's unions hold only structs. SomeGraphs.jl gives these texts as a vector of strings."
+    },
+    {
+        "language": "julia",
+        "name": "MatrixHoverTexts",
+        "aspect": "only ours",
+        "reason": "The schema's unions hold only structs. SomeGraphs.jl gives these texts as a matrix of strings."
+    },
+    {
+        "language": "julia",
+        "name": "VectorEntitiesData",
+        "field": "hover_lines",
+        "aspect": "type",
+        "reference": "Vector{VectorHoverLine}",
+        "ours": "AbstractVector{<:VectorHoverLine}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "MatrixEntitiesData",
+        "field": "hover_lines",
+        "aspect": "type",
+        "reference": "Vector{MatrixHoverLine}",
+        "ours": "AbstractVector{<:MatrixHoverLine}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "VectorHoverValues",
+        "field": "values",
+        "aspect": "type",
+        "reference": "AbstractVector",
+        "ours": "Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}",
+        "reason": "The schema holds numbers or strings, where SomeGraphs.jl takes an array of anything."
+    },
+    {
+        "language": "julia",
+        "name": "MatrixHoverValues",
+        "field": "values",
+        "aspect": "type",
+        "reference": "AbstractMatrix",
+        "ours": "Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}",
+        "reason": "The schema holds numbers or strings, where SomeGraphs.jl takes an array of anything."
+    },
+    {
+        "language": "julia",
+        "name": "VectorEntitiesData",
+        "field": "mask",
+        "aspect": "type",
+        "reference": "Maybe{Union{AbstractVector{Bool}, BitVector}}",
+        "ours": "Maybe{AbstractVector{<:Bool}}",
+        "reason": "The same values, spelled differently: a BitVector is an AbstractVector{Bool}."
+    },
+    {
         "language": "python",
         "name": "Palette",
         "aspect": "only ours",
@@ -89,6 +170,165 @@
         "name": "CategoricalPalette",
         "aspect": "only ours",
         "reason": "somegraphspy gives a categorical palette as a dict."
+    },
+    {
+        "language": "python",
+        "name": "HoverFormat",
+        "aspect": "only ours",
+        "reason": "Our unions are base classes. somegraphspy's HoverFormat is a NewType, unseen by the reader."
+    },
+    {
+        "language": "python",
+        "name": "BaseHoverFormat",
+        "aspect": "only ours",
+        "reason": "Our unions are base classes. somegraphspy's HoverFormat is one opaque Julia object."
+    },
+    {
+        "language": "python",
+        "name": "NumberFormat",
+        "aspect": "only ours",
+        "reason": "somegraphspy's HoverFormat is an opaque Julia object of functions, made by number_format."
+    },
+    {
+        "language": "python",
+        "name": "PercentFormat",
+        "aspect": "only ours",
+        "reason": "somegraphspy's HoverFormat is an opaque Julia object of functions, made by percent_format."
+    },
+    {
+        "language": "python",
+        "name": "ScientificFormat",
+        "aspect": "only ours",
+        "reason": "somegraphspy's HoverFormat is an opaque Julia object of functions, made by scientific_format."
+    },
+    {
+        "language": "python",
+        "name": "LogFormat",
+        "aspect": "only ours",
+        "reason": "somegraphspy's HoverFormat is an opaque Julia object of functions, made by log_hover_format."
+    },
+    {
+        "language": "python",
+        "name": "VectorHoverLine",
+        "aspect": "only ours",
+        "reason": "Our unions are base classes. somegraphspy's VectorHoverLine is an alias, unseen by the reader."
+    },
+    {
+        "language": "python",
+        "name": "MatrixHoverLine",
+        "aspect": "only ours",
+        "reason": "Our unions are base classes. somegraphspy's MatrixHoverLine is an alias, unseen by the reader."
+    },
+    {
+        "language": "python",
+        "name": "VectorHoverTexts",
+        "aspect": "only ours",
+        "reason": "The schema's unions hold only structs. somegraphspy gives these texts as a vector of strings."
+    },
+    {
+        "language": "python",
+        "name": "MatrixHoverTexts",
+        "aspect": "only ours",
+        "reason": "The schema's unions hold only structs. somegraphspy gives these texts as a matrix of strings."
+    },
+    {
+        "language": "python",
+        "name": "VectorEntitiesData",
+        "field": "hover_lines",
+        "aspect": "type",
+        "reference": "list[VectorHoverLine]",
+        "ours": "Sequence[VectorHoverLine]",
+        "reason": "Our getters of lists are typed as Sequence, where somegraphspy has list."
+    },
+    {
+        "language": "python",
+        "name": "MatrixEntitiesData",
+        "field": "hover_lines",
+        "aspect": "type",
+        "reference": "list[MatrixHoverLine]",
+        "ours": "Sequence[MatrixHoverLine]",
+        "reason": "Our getters of lists are typed as Sequence, where somegraphspy has list."
+    },
+    {
+        "language": "python",
+        "name": "ArrangementData",
+        "field": "hclust",
+        "aspect": "type",
+        "reference": "LinkageMatrix | None",
+        "ours": "Tree | None",
+        "reason": "somegraphspy gives a tree as a SciPy linkage matrix. The schema gives it as a Tree."
+    },
+    {
+        "language": "python",
+        "name": "VectorValuesData",
+        "field": "vector",
+        "aspect": "type",
+        "reference": "NumbersVector | StringsVector | None",
+        "ours": "npt.NDArray[Any] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "VectorHoverValues",
+        "field": "values",
+        "aspect": "type",
+        "reference": "NumbersVector | StringsVector",
+        "ours": "npt.NDArray[Any]",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "MatrixHoverValues",
+        "field": "values",
+        "aspect": "type",
+        "reference": "NumbersMatrix | StringsMatrix",
+        "ours": "npt.NDArray[Any]",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "VectorEntitiesData",
+        "field": "names",
+        "aspect": "type",
+        "reference": "StringsVector | None",
+        "ours": "npt.NDArray[Any] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "VectorEntitiesData",
+        "field": "mask",
+        "aspect": "type",
+        "reference": "BoolsVector | None",
+        "ours": "npt.NDArray[np.bool_] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "VectorEntitiesData",
+        "field": "order",
+        "aspect": "type",
+        "reference": "IntegersVector | None",
+        "ours": "npt.NDArray[np.integer[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "MatrixValuesData",
+        "field": "matrix",
+        "aspect": "type",
+        "reference": "NumbersMatrix | None",
+        "ours": "npt.NDArray[np.number[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "ArrangementData",
+        "field": "arrange_by",
+        "aspect": "type",
+        "reference": "NumbersMatrix | None",
+        "ours": "npt.NDArray[np.number[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
     },
     {
         "language": "python",

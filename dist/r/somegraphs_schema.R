@@ -1624,8 +1624,8 @@ NULL
 #' is also what colors and sizes are mapped through, since neither of these is a drawn axis.
 #'
 #' Everything is optional; by default, the `minimum` and `maximum` are computed automatically from the data. Entities
-#' hidden by a mask (see `VectorEntitiesData`) still take part in this computation, so hiding some of them does not move
-#' the range. Set `include_hidden` to \code{FALSE} to compute the range from the shown entities only.
+#' hidden by a mask (see \link{VectorEntitiesData}) still take part in this computation, so hiding some of them does not
+#' move the range. Set `include_hidden` to \code{FALSE} to compute the range from the shown entities only.
 #'
 #' If `log_base` is specified, then the `log_regularization` is added to the value to avoid zero values, and the values
 #' are shown according to the \link{LogBase}. Otherwise, `log_regularization` must be 0.
@@ -2231,6 +2231,514 @@ ColorsConfiguration <- function(
 #'
 #' @name Stacking
 NULL
+
+#' A value per entity for one role of a graph (the X coordinates of points, their colors, the names of bars, ...), and
+#' the title of these values (which becomes the axis title, the colors title, ...). A role that is not in use has no
+#' `vector`. Whether string values are allowed depends on the role.
+#'
+#' @param vector The values, one per entity; either numbers or strings, depending on the role.
+#' @param title The title of the values.
+#' @return A new \code{VectorValuesData}.
+#' @export
+VectorValuesData <- function(vector = NULL, title = NULL) {
+    .new_struct(c("VectorValuesData", "SchemaStruct"), list(vector = vector, title = title))
+}
+
+.struct_fields$VectorValuesData <- list(
+    vector = .check_maybe(.check_typed_numbers_or_strings),
+    title = .check_maybe(.check_str)
+)
+
+.struct_wire$VectorValuesData <- list(
+    kind = NULL,
+    fields = list(
+        vector = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_numbers_or_strings)),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' How to show each value as hover text (see \code{SomeGraphs.Sources.put_vector_data!}): a \link{BaseHoverFormat}, or a
+#' \link{LogFormat}, which adds the exponent of the value to one.
+#'
+#' This is a union, which has no constructor. Its members are \link{NumberFormat}, \link{PercentFormat},
+#' \link{ScientificFormat}, \link{LogFormat}.
+#'
+#' @name HoverFormat
+NULL
+
+.union_members$HoverFormat <- c("NumberFormat", "PercentFormat", "ScientificFormat", "LogFormat")
+
+#' How to show each value as hover text, without its exponent: a \link{NumberFormat}, a \link{PercentFormat} or a
+#' \link{ScientificFormat}.
+#'
+#' This is a union, which has no constructor. Its members are \link{NumberFormat}, \link{PercentFormat},
+#' \link{ScientificFormat}.
+#'
+#' @name BaseHoverFormat
+NULL
+
+.union_members$BaseHoverFormat <- c("NumberFormat", "PercentFormat", "ScientificFormat")
+
+#' Show each value as its \code{SomeGraphs.NumberTexts.number_text} with these fields. Exactly one of `digits` and
+#' `sigdigits` must be given, as in `round`. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a
+#' log scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.
+#'
+#' @param digits The number of digits after the decimal point, if fixed.
+#' @param sigdigits The number of significant digits, if not fixed.
+#' @param separated Group the digits by 3, with a narrow no-break space.
+#' @return A new \code{NumberFormat}.
+#' @export
+NumberFormat <- function(digits = NULL, sigdigits = NULL, separated = TRUE) {
+    .new_struct(
+        c("NumberFormat", "BaseHoverFormat", "HoverFormat", "SchemaStruct"),
+        list(digits = digits, sigdigits = sigdigits, separated = separated)
+    )
+}
+
+.struct_fields$NumberFormat <- list(
+    digits = .check_maybe(.check_int),
+    sigdigits = .check_maybe(.check_int),
+    separated = .check_bool
+)
+
+.struct_wire$NumberFormat <- list(
+    kind = "NumberFormat",
+    fields = list(
+        digits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
+        sigdigits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
+        separated = list(write = .write_value, read = .read_bool)
+    )
+)
+
+#' Show each value (a fraction) as its \code{SomeGraphs.NumberTexts.percent_text} with these fields (e.g., `25.0\%` for
+#' `0.25` with 1 digit, or `0.123\%` for `0.00123` with 3 significant digits). This matches an axis whose
+#' `scale.percent` is set.
+#'
+#' @param digits The number of digits after the decimal point, if fixed.
+#' @param sigdigits The number of significant digits, if not fixed.
+#' @param separated Group the digits by 3, with a narrow no-break space.
+#' @return A new \code{PercentFormat}.
+#' @export
+PercentFormat <- function(digits = NULL, sigdigits = NULL, separated = TRUE) {
+    .new_struct(
+        c("PercentFormat", "BaseHoverFormat", "HoverFormat", "SchemaStruct"),
+        list(digits = digits, sigdigits = sigdigits, separated = separated)
+    )
+}
+
+.struct_fields$PercentFormat <- list(
+    digits = .check_maybe(.check_int),
+    sigdigits = .check_maybe(.check_int),
+    separated = .check_bool
+)
+
+.struct_wire$PercentFormat <- list(
+    kind = "PercentFormat",
+    fields = list(
+        digits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
+        sigdigits = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
+        separated = list(write = .write_value, read = .read_bool)
+    )
+)
+
+#' Show each value as its \code{SomeGraphs.NumberTexts.scientific_text} with these fields (e.g., `1.23e-02` for
+#' `0.012345` with 2 digits).
+#'
+#' @param digits The number of digits after the decimal point.
+#' @param separated Group the digits by 3, with a narrow no-break space.
+#' @return A new \code{ScientificFormat}.
+#' @export
+ScientificFormat <- function(digits, separated = TRUE) {
+    .new_struct(
+        c("ScientificFormat", "BaseHoverFormat", "HoverFormat", "SchemaStruct"),
+        list(digits = digits, separated = separated)
+    )
+}
+
+.struct_fields$ScientificFormat <- list(digits = .check_int, separated = .check_bool)
+
+.struct_wire$ScientificFormat <- list(
+    kind = "ScientificFormat",
+    fields = list(
+        digits = list(write = .write_value, read = .read_int),
+        separated = list(write = .write_value, read = .read_bool)
+    )
+)
+
+#' Show each value by the `format`, followed by its exponent in the `log_base`, marked as the ticks of a `Log2Base` axis
+#' are. This matches an axis or a color scale with this `log_base`. If `percent`, the exponent is of the percent (`100`
+#' times the value), as for an axis whose `scale.percent` is set. The exponent has 2 digits after the decimal point. A
+#' value which isn't positive has no exponent. Without a `log_base`, this is just the `format`.
+#'
+#' @param format How to show the value itself.
+#' @param log_base The base of the exponent, or \code{NULL} for none.
+#' @param percent Show the exponent of the percent.
+#' @return A new \code{LogFormat}.
+#' @export
+LogFormat <- function(format, log_base, percent = FALSE) {
+    .new_struct(
+        c("LogFormat", "HoverFormat", "SchemaStruct"),
+        list(format = format, log_base = log_base, percent = percent)
+    )
+}
+
+.struct_fields$LogFormat <- list(
+    format = .to_union("BaseHoverFormat", list(), list(), NULL),
+    log_base = .check_maybe(.check_enum(c("Log10Base", "Log2Base"))),
+    percent = .check_bool
+)
+
+.struct_wire$LogFormat <- list(
+    kind = "LogFormat",
+    fields = list(
+        format = list(write = .write_struct, read = .read_union("BaseHoverFormat")),
+        log_base = list(
+            write = .write_maybe(.write_value),
+            read = .read_maybe(.read_enum("LogBase", c("Log10Base", "Log2Base")))
+        ),
+        percent = list(write = .write_value, read = .read_bool)
+    )
+)
+
+#' A line of the hover of each of some \link{VectorEntitiesData}: either the text of each entity
+#' (\link{VectorHoverTexts}), or \link{VectorHoverValues} to show as text.
+#'
+#' This is a union, which has no constructor. Its members are \link{VectorHoverTexts}, \link{VectorHoverValues}.
+#'
+#' @name VectorHoverLine
+NULL
+
+.union_members$VectorHoverLine <- c("VectorHoverTexts", "VectorHoverValues")
+
+#' A line of the hover of each of some \link{VectorEntitiesData}: the text of each entity.
+#'
+#' @param texts The text of each entity.
+#' @return A new \code{VectorHoverTexts}.
+#' @export
+VectorHoverTexts <- function(texts) {
+    .new_struct(c("VectorHoverTexts", "VectorHoverLine", "SchemaStruct"), list(texts = texts))
+}
+
+.struct_fields$VectorHoverTexts <- list(texts = .check_typed_strings)
+
+.struct_wire$VectorHoverTexts <- list(
+    kind = "VectorHoverTexts",
+    fields = list(texts = list(write = .write_buffer, read = .read_typed_strings))
+)
+
+#' A line of the hover of each of some \link{VectorEntitiesData}: its entry of the `values` as text, by the
+#' `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating
+#' point value has 3 significant digits, and any other value is as Julia prints it. The text is made when the figure is
+#' built, so the line holds the `values` themselves.
+#'
+#' @param values The value of each entity.
+#' @param title The title of the line.
+#' @param hover_format How to show each value.
+#' @return A new \code{VectorHoverValues}.
+#' @export
+VectorHoverValues <- function(values, title = NULL, hover_format = NULL) {
+    .new_struct(
+        c("VectorHoverValues", "VectorHoverLine", "SchemaStruct"),
+        list(values = values, title = title, hover_format = hover_format)
+    )
+}
+
+.struct_fields$VectorHoverValues <- list(
+    values = .check_typed_numbers_or_strings,
+    title = .check_maybe(.check_str),
+    hover_format = .check_maybe(.to_union("HoverFormat", list(), list(), NULL))
+)
+
+.struct_wire$VectorHoverValues <- list(
+    kind = "VectorHoverValues",
+    fields = list(
+        values = list(write = .write_buffer, read = .read_typed_numbers_or_strings),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        hover_format = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_union("HoverFormat")))
+    )
+)
+
+#' A line of the hover of each of the cells of \link{MatrixEntitiesData}: either the text of each cell
+#' (\link{MatrixHoverTexts}), or \link{MatrixHoverValues} to show as text.
+#'
+#' This is a union, which has no constructor. Its members are \link{MatrixHoverTexts}, \link{MatrixHoverValues}.
+#'
+#' @name MatrixHoverLine
+NULL
+
+.union_members$MatrixHoverLine <- c("MatrixHoverTexts", "MatrixHoverValues")
+
+#' A line of the hover of each of the cells of \link{MatrixEntitiesData}: the text of each cell.
+#'
+#' @param texts The text of each cell.
+#' @return A new \code{MatrixHoverTexts}.
+#' @export
+MatrixHoverTexts <- function(texts) {
+    .new_struct(c("MatrixHoverTexts", "MatrixHoverLine", "SchemaStruct"), list(texts = texts))
+}
+
+.struct_fields$MatrixHoverTexts <- list(texts = .check_typed_matrix_strings)
+
+.struct_wire$MatrixHoverTexts <- list(
+    kind = "MatrixHoverTexts",
+    fields = list(texts = list(write = .write_buffer, read = .read_typed_matrix_strings))
+)
+
+#' The \link{VectorHoverValues} of a matrix, a line of the hover of each of the cells of \link{MatrixEntitiesData}.
+#'
+#' @param values The value of each cell.
+#' @param title The title of the line.
+#' @param hover_format How to show each value.
+#' @return A new \code{MatrixHoverValues}.
+#' @export
+MatrixHoverValues <- function(values, title = NULL, hover_format = NULL) {
+    .new_struct(
+        c("MatrixHoverValues", "MatrixHoverLine", "SchemaStruct"),
+        list(values = values, title = title, hover_format = hover_format)
+    )
+}
+
+.struct_fields$MatrixHoverValues <- list(
+    values = .check_typed_matrix_numbers_or_strings,
+    title = .check_maybe(.check_str),
+    hover_format = .check_maybe(.to_union("HoverFormat", list(), list(), NULL))
+)
+
+.struct_wire$MatrixHoverValues <- list(
+    kind = "MatrixHoverValues",
+    fields = list(
+        values = list(write = .write_buffer, read = .read_typed_matrix_numbers_or_strings),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        hover_format = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_union("HoverFormat")))
+    )
+)
+
+#' The names, hovers, mask and order of one set of entities of a graph (the points of a points graph, the bars of a bars
+#' graph, ...), shared by all the roles of these entities.
+#'
+#' The `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of their
+#' axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to say
+#' about an entity *in addition* to its name. Each line is a \link{VectorHoverLine}, with an entry per entity. They are
+#' joined when the figure is built, in their order, and a line which the hover of an entity already has is not repeated.
+#' A put adds a line (see \code{SomeGraphs.Sources.add_hovers!}). Hovers are only shown in interactive graphs (or when
+#' saving an HTML file). Without any hover lines or names, an entity has no hover at all.
+#'
+#' The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along
+#' an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that
+#' axis. Points (of a scatter or of a distribution) are titled by the `points_title` of the graph's configuration.
+#' Without a title, the name line is just the name.
+#'
+#' The mask hides an arbitrary subset of the entities. Hidden entities are still part of the data: they take part in
+#' whatever is computed from it (axis ranges, clustering), unless the relevant configuration says otherwise (see
+#' `include_hidden` in \link{ScaleConfiguration}). They are just not drawn.
+#'
+#' The `order` is a permutation of the entities. What it means depends on the graph: the order the points of a scatter
+#' graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a heatmap.
+#' It describes all the entities, hidden ones included. A graph which has no use for an order of some entities rejects
+#' it rather than ignoring it.
+#'
+#' @param names The name of each entity.
+#' @param hover_lines The lines of the hover of each entity, joined when the figure is built.
+#' @param mask Which entities to show.
+#' @param order The order of the entities. What it means depends on the graph: the draw order of points and edges, the
+#' order of bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
+#' @return A new \code{VectorEntitiesData}.
+#' @export
+VectorEntitiesData <- function(names = NULL, hover_lines = list(), mask = NULL, order = NULL) {
+    .new_struct(
+        c("VectorEntitiesData", "SchemaStruct"),
+        list(names = names, hover_lines = hover_lines, mask = mask, order = order)
+    )
+}
+
+.struct_fields$VectorEntitiesData <- list(
+    names = .check_maybe(.check_typed_strings),
+    hover_lines = .check_list(
+        .to_union(
+            "VectorHoverLine",
+            list(),
+            list(list(is_matrix = FALSE, is_type = is.character, member = "VectorHoverTexts", field = "texts")),
+            NULL
+        )
+    ),
+    mask = .check_maybe(.check_typed_logicals),
+    order = .check_maybe(.check_typed_indices)
+)
+
+.struct_wire$VectorEntitiesData <- list(
+    kind = NULL,
+    fields = list(
+        names = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_strings)),
+        hover_lines = list(write = .write_list(.write_struct), read = .read_list(.read_union("VectorHoverLine"))),
+        mask = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_logicals)),
+        order = list(write = .write_maybe(.write_index_buffer), read = .read_maybe(.read_typed_indices))
+    )
+)
+
+#' The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering
+#' tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.
+#'
+#' By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
+#' specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
+#' `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
+#' dimension holds whatever features you want to cluster by, and need not match. For efficiency the rows `arrange_by`
+#' matrix should be in row-major layout, but that's not critical.
+#'
+#' Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see
+#' `HeatmapSideConfiguration` for how they take part in the layout.
+#'
+#' If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
+#' different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
+#' level of grouping nested in the groups. Neither has a title.
+#'
+#' The `order_by` values (numbers, one per entry) give the order of the entities instead of their `order`. The entries
+#' are ordered by ascending value, and entries with the same value keep their order. Specifying both `order_by` and the
+#' `order` of the entities is an error. The `order_by` has no title.
+#'
+#' The `arrange_by` matrix and the `order_by` values do different things. The matrix holds the features the entries are
+#' clustered by, so it decides which entries end up next to each other. The values say where the entries should go. When
+#' the side is clustered, the tree is built from the matrix, and then its branches are reordered to be as close as
+#' possible to the `order_by` order. Otherwise the `order_by` order is the final order. The matrix then only shapes the
+#' tree built around that order (an `OrderTree`), if there is one.
+#'
+#' @param hclust A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated
+#' graph).
+#' @param groups The group of each entry, either numbers or names. The groups have no title.
+#' @param subgroups The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same
+#' subgroup of another group, so the subgroups need not be unique. The subgroups have no title.
+#' @param order_by The numbers to order the entries by, in ascending order, instead of the `order` of the entities.
+#' Entries with the same number keep their order. The values have no title.
+#' @param arrange_by The features to cluster the entries by, instead of the entries values.
+#' @return A new \code{ArrangementData}.
+#' @export
+ArrangementData <- function(
+    hclust = NULL,
+    groups = VectorValuesData(),
+    subgroups = VectorValuesData(),
+    order_by = VectorValuesData(),
+    arrange_by = NULL
+) {
+    .new_struct(
+        c("ArrangementData", "SchemaStruct"),
+        list(hclust = hclust, groups = groups, subgroups = subgroups, order_by = order_by, arrange_by = arrange_by)
+    )
+}
+
+.struct_fields$ArrangementData <- list(
+    hclust = .check_maybe(.check_instance("hclust")),
+    groups = .to_struct("VectorValuesData"),
+    subgroups = .to_struct("VectorValuesData"),
+    order_by = .to_struct("VectorValuesData"),
+    arrange_by = .check_maybe(.check_typed_matrix_doubles)
+)
+
+.struct_wire$ArrangementData <- list(
+    kind = NULL,
+    fields = list(
+        hclust = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree)),
+        groups = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        subgroups = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        order_by = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        arrange_by = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_matrix_doubles))
+    )
+)
+
+#' A value per row per column of a graph (the entries of a heatmap), and the title of these values (which becomes the
+#' colors title).
+#'
+#' @param matrix The values, a row per row and a column per column.
+#' @param title The title of the values.
+#' @return A new \code{MatrixValuesData}.
+#' @export
+MatrixValuesData <- function(matrix = NULL, title = NULL) {
+    .new_struct(c("MatrixValuesData", "SchemaStruct"), list(matrix = matrix, title = title))
+}
+
+.struct_fields$MatrixValuesData <- list(
+    matrix = .check_maybe(.check_typed_matrix_doubles),
+    title = .check_maybe(.check_str)
+)
+
+.struct_wire$MatrixValuesData <- list(
+    kind = NULL,
+    fields = list(
+        matrix = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_matrix_doubles)),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' The hovers of the entities of a graph which are arranged in rows and columns (the cells of a heatmap). Each line is a
+#' \link{MatrixHoverLine}, with an entry per cell. They are joined as the lines of \link{VectorEntitiesData} are. Hovers
+#' are only shown in interactive graphs (or when saving an HTML file).
+#'
+#' There's no mask here, unlike \link{VectorEntitiesData}. A cell always occupies the slot of its row and its column, so
+#' there's nothing to hide; to drop a cell, hide its whole row or column.
+#'
+#' @param hover_lines The lines of the hover of each entity, joined when the figure is built.
+#' @return A new \code{MatrixEntitiesData}.
+#' @export
+MatrixEntitiesData <- function(hover_lines = list()) {
+    .new_struct(c("MatrixEntitiesData", "SchemaStruct"), list(hover_lines = hover_lines))
+}
+
+.struct_fields$MatrixEntitiesData <- list(
+    hover_lines = .check_list(
+        .to_union(
+            "MatrixHoverLine",
+            list(),
+            list(list(is_matrix = TRUE, is_type = is.character, member = "MatrixHoverTexts", field = "texts")),
+            NULL
+        )
+    )
+)
+
+.struct_wire$MatrixEntitiesData <- list(
+    kind = NULL,
+    fields = list(
+        hover_lines = list(write = .write_list(.write_struct), read = .read_list(.read_union("MatrixHoverLine")))
+    )
+)
+
+#' An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or
+#' columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the
+#' hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
+#' \code{SomeGraphs.Sources.put_vector_data!} into \code{SomeGraphs.Sources.rows_annotations_colors_vector_fields}) adds
+#' a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
+#' `is_shown` is left out of the graph, and gives up its place in the row of annotations.
+#'
+#' The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
+#' annotation next to the axis, and titles its legend or color scale.
+#'
+#' The `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones) is
+#' tightly coupled with the data.
+#'
+#' If you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of
+#' at most two color scales in a graph, because "reasons".
+#'
+#' @param values A value per annotated entity, either numbers or category names; their title is the title of the
+#' annotation.
+#' @param colors How to color the annotation values.
+#' @param is_shown Whether to show the annotation.
+#' @return A new \code{AnnotationData}.
+#' @export
+AnnotationData <- function(values = VectorValuesData(), colors = ColorsConfiguration(), is_shown = TRUE) {
+    .new_struct(c("AnnotationData", "SchemaStruct"), list(values = values, colors = colors, is_shown = is_shown))
+}
+
+.struct_fields$AnnotationData <- list(
+    values = .to_struct("VectorValuesData"),
+    colors = .to_struct("ColorsConfiguration"),
+    is_shown = .check_bool
+)
+
+.struct_wire$AnnotationData <- list(
+    kind = NULL,
+    fields = list(
+        values = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        colors = list(write = .write_struct, read = .read_struct("ColorsConfiguration")),
+        is_shown = list(write = .write_value, read = .read_bool)
+    )
+)
 
 #' Specify the sizes of annotations shown to the side of an axis, with a gap between each other and the graph itself, in
 #' pixels. By default, an annotation is as tall as its title (a 12 pixels font with 2 pixels of padding on each side),
