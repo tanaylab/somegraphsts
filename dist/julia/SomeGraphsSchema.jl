@@ -1436,9 +1436,8 @@ function WireReader(
 end
 
 # The number of elements of a buffer, the shape (rows and columns) of a matrix (or `nothing` for a vector), and whether
-# a matrix is in row-major order, from a description which is exactly `{dtype, length}` or
-# `{dtype, rows, columns, layout}`. Its sizes must be positive, and its layout `row_major` or `column_major`. Otherwise,
-# `nothing`.
+# a matrix is in row-major order, from a description which is exactly `{dtype, length}` or `{dtype, rows, columns,
+# layout}`. Its sizes must be positive, and its layout `row_major` or `column_major`. Otherwise, `nothing`.
 function buffer_size(@nospecialize(description))::Maybe{Tuple{Int, Maybe{Tuple{Int, Int}}, Bool}}
     if !(description isa Dict{String, Any}) || !(get(description, "dtype", nothing) isa String)
         return nothing

@@ -518,7 +518,11 @@ def from_wire(
     """
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
-    if not isinstance(json, dict) or set(json) != {"version", "buffers", "value"} or not isinstance(json["buffers"], list):
+    if (
+        not isinstance(json, dict)
+        or set(json) != {"version", "buffers", "value"}
+        or not isinstance(json["buffers"], list)
+    ):
         raise _wire_error(name, "expected {version, buffers, value}")
     if json["version"] != SCHEMA_VERSION:
         raise _wire_error(name, f'has the schema version "{json["version"]}", not "{SCHEMA_VERSION}"')

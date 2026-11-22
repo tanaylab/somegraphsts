@@ -85,6 +85,18 @@ describe("python_module emits", () => {
         assert.match(boxes, /"boxes": _check_sequence\(_check_instance\(Box\)\),/);
     });
 
+    it("the default of an array of structs, which each instance builds anew", () => {
+        const boxes = python_of({
+            Box: struct({ x0: field(NUMBER, 0) }),
+            Boxes: struct({ boxes: field({ type: "array", items: ref("Box") }, [{ x0: 1 }]) }),
+        });
+        assert.match(boxes, /def __init__\(self, \*, boxes: Sequence\[Box\] \| EllipsisType = \.\.\.\) -> None:/);
+        assert.match(
+            boxes,
+            /setattr\(self, "boxes", \(Box\(x0=1\),\) if isinstance\(boxes, EllipsisType\) else boxes\)/,
+        );
+    });
+
     it("the array shorthands of a union, which also apply to each element of a list of unions", () => {
         const lines = python_of({
             Buffer: BUFFER,

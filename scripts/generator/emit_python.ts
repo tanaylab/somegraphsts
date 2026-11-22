@@ -433,10 +433,16 @@ function needs_property(type: FieldType): boolean {
     }
 }
 
-// Whether the default of a field is a struct (or a union member), which is mutable. Then its parameter defaults to
-// `...` and `__init__` builds the default object. Other defaults are immutable literals (sequences are tuples).
+// Whether the default of a field holds a struct (or a union member), which is mutable, maybe as an element of a list.
+// Then its parameter defaults to `...` and `__init__` builds the default objects, so no two instances share them. Other
+// defaults are immutable literals (sequences are tuples).
 function needs_ellipsis_default(field: Field): boolean {
-    return is_json_object(field.default);
+    return holds_object(field.default);
+}
+
+// Whether a JSON value is an object, or an array holding one.
+function holds_object(value: JsonValue | undefined): boolean {
+    return is_json_object(value) || (Array.isArray(value) && value.some(holds_object));
 }
 
 // The class of a struct.

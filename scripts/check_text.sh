@@ -1,12 +1,13 @@
 #!/bin/bash
 # Check the plain text of every tracked source file: no trailing spaces, no tabs, a final newline, and at most 120
-# characters per line. Generated and vendored files (package-lock.json, dist/, docs/) are not checked. Schema files are
-# exempt from the line length: a JSON string can't be split across lines, and each description is one string. So are
-# the snapshots of the reference packages, whose strings are source text.
+# characters per line. Generated and vendored files (package-lock.json, dist/, docs/, and the Julia packages' toolchain
+# in julia/deps/) are not checked. Schema files are exempt from the line length: a JSON string can't be split across
+# lines, and each description is one string. So are the snapshots of the reference packages, whose strings are source
+# text.
 set -e -u -o pipefail
 
-SOURCES='\.(ts|js|c|h|sh|json|yml|md|html)$|(^|/)(Makefile|Doxyfile|\.clang-format|\.clang-tidy)$'
-GENERATED='(^|/)package-lock\.json$|^dist/|^docs/'
+SOURCES='\.(ts|js|c|h|sh|py|jl|R|json|yml|md|html)$|(^|/)(Makefile|Doxyfile|\.clang-format|\.clang-tidy)$'
+GENERATED='(^|/)package-lock\.json$|^dist/|^docs/|^julia/deps/'
 LONG_STRINGS='\.schema\.json$|^scripts/test/reference/(somegraphs_jl|somegraphspy)\.json$'
 LONG_LINES='length($0) > 120 { print FILENAME ":" FNR ": " length($0) " characters"; found = 1 } END { exit !found }'
 

@@ -42,7 +42,8 @@ A vector or a matrix sent as a buffer keeps the buffer's dtype. A matrix in colu
 buffer's values, and one in row-major order is a `PermutedDimsArray` of them. A vector or a matrix sent inline (as a
 JSON array, of rows for a matrix) gets the default dtype of its field: `Float32` for numbers, `Int32` for integers and
 indices. An inline vector or matrix of numbers or strings is all `Float32` numbers or all `String`s, as its first
-element is. A number field is a `Float32`. The references which read a buffer the same way get the same vector or matrix.
+element is. A number field is a `Float32`. The references which read a buffer the same way get the same vector or
+matrix.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of anything which doesn't fit the type, if the
 message is of another version of the schema, and if a buffer isn't described or isn't referenced.
@@ -159,8 +160,8 @@ function WireReader(
     )
 end
 
-# The number of elements of a buffer, the shape (rows and columns) of a matrix (or `nothing` for a vector), and whether a
-# matrix is in row-major order, from a description which is exactly `{dtype, length}` or `{dtype, rows, columns,
+# The number of elements of a buffer, the shape (rows and columns) of a matrix (or `nothing` for a vector), and whether
+# a matrix is in row-major order, from a description which is exactly `{dtype, length}` or `{dtype, rows, columns,
 # layout}`. Its sizes must be positive, and its layout `row_major` or `column_major`. Otherwise, `nothing`.
 function buffer_size(@nospecialize(description))::Maybe{Tuple{Int, Maybe{Tuple{Int, Int}}, Bool}}
     if !(description isa Dict{String, Any}) || !(get(description, "dtype", nothing) isa String)
@@ -259,8 +260,9 @@ function non_finite_text(value::Real)::String
     end
 end
 
-# Fail unless all the numbers of an array are finite, at the path of the first one which isn't. Integers and strings need
-# no check. The array may be the storage of a flipped matrix, whose `[row, column]` is the `[column, row]` of the field.
+# Fail unless all the numbers of an array are finite, at the path of the first one which isn't. Integers and strings
+# need no check. The array may be the storage of a flipped matrix, whose `[row, column]` is the `[column, row]` of the
+# field.
 function check_finite(values::AbstractArray, path::AbstractString, is_flipped::Bool)::Nothing
     if !(eltype(values) <: Union{Integer, AbstractString}) && !all(isfinite, values)  # NOJET
         for (index, value) in pairs(IndexCartesian(), values)
@@ -420,10 +422,10 @@ function write_buffer(
 end
 
 # The column-major storage of a matrix, and whether it holds the matrix in row-major order. The storage is the matrix
-# under the wrappers. Each flip (a transpose, or a permutation of the dimensions) toggles the order, and any other wrapper
-# keeps it. A `Matrix` is its own storage. Any other matrix is copied to a `Matrix` in its own order. Either way, the
-# matrix under the wrappers is checked to be finite (see `check_finite`) before it is copied. The `is_flipped` flag
-# says whether the wrappers above `values` flip it.
+# under the wrappers. Each flip (a transpose, or a permutation of the dimensions) toggles the order, and any other
+# wrapper keeps it. A `Matrix` is its own storage. Any other matrix is copied to a `Matrix` in its own order. Either
+# way, the matrix under the wrappers is checked to be finite (see `check_finite`) before it is copied. The `is_flipped`
+# flag says whether the wrappers above `values` flip it.
 function matrix_storage(values::Matrix{T}, path::AbstractString, is_flipped::Bool)::Tuple{Matrix{T}, Bool} where {T}
     check_finite(values, path, is_flipped)
     return (values, is_flipped)

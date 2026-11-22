@@ -882,7 +882,8 @@ end
             end
             for description in (5, Dict("dtype" => "int32", "rows" => 2^62, "columns" => 4, "layout" => "row_major"))
                 wire_message = JSON.json(envelope(Dict{String, Any}(), [description]))
-                error_message = "value: the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
+                error_message =
+                    "value: the buffer 0 isn't described as " * "{dtype, length} or {dtype, rows, columns, layout}"
                 @test_throws error_message from_wire(Box, wire_message, [UInt8[]])
             end
             graph = PointsGraph(;
