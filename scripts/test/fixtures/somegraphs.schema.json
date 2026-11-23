@@ -48,6 +48,7 @@
             }
         },
         "Mode": { "description": "How to draw the points.", "type": "string", "enum": ["fast", "slow"] },
+        "LineStyle": { "description": "The style of a line.", "type": "string", "enum": ["SolidLine", "DashLine"] },
         "Shape": {
             "description": "The shape of the points: a {Circle} or a {Polygon}.",
             "oneOf": [{ "$ref": "#/$defs/Circle" }, { "$ref": "#/$defs/Polygon" }]
@@ -314,6 +315,69 @@
                 "log_base": { "description": "The base of the log.", "type": "number", "default": 10 }
             }
         },
+        "Point": {
+            "description": "A point in data coordinates.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y"],
+            "properties": {
+                "x": { "description": "The x.", "type": "number" },
+                "y": { "description": "The y.", "type": "number" }
+            }
+        },
+        "Edge": {
+            "description": "An edge between two points.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "target"],
+            "properties": {
+                "source": { "description": "The index of one point.", "$ref": "#/$defs/Index" },
+                "target": { "description": "The index of the other point.", "$ref": "#/$defs/Index" }
+            }
+        },
+        "LineData": {
+            "description": "The data of one line.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "ys": {
+                    "description": "The y of each point of the line.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "number" } },
+                        { "$ref": "#/$defs/Buffer" }
+                    ],
+                    "default": [0, 1]
+                },
+                "name": {
+                    "description": "The name of the line, if any.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "SizesConfiguration": {
+            "description": "How to size the points.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "smallest": { "description": "The size of the smallest point.", "type": "number", "default": 6 },
+                "span": { "description": "The span of the sizes.", "type": "number", "default": 12 },
+                "title": {
+                    "description": "The title of the sizes, if any.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "ScattersConfiguration": {
+            "description": "How to draw some points.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "sizes": { "description": "The sizes.", "$ref": "#/$defs/SizesConfiguration", "default": {} },
+                "outline_width": { "description": "The width of the outline.", "type": "number", "default": 1 }
+            }
+        },
         "AbstractGraphData": {
             "description": "The data of any graph.",
             "oneOf": [{ "$ref": "#/$defs/PointsGraphData" }]
@@ -471,6 +535,33 @@
                     "description": "The {Tree} of the points, if any.",
                     "oneOf": [{ "$ref": "#/$defs/Tree" }, { "type": "null" }],
                     "default": null
+                },
+                "polygon": {
+                    "description": "The selected polygon, a {Point} per vertex, if any.",
+                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/Point" } }, { "type": "null" }],
+                    "default": null
+                },
+                "edges": {
+                    "description": "The edges between the points, an {Edge} each, if any.",
+                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/Edge" } }, { "type": "null" }],
+                    "default": null
+                },
+                "edge_styles": {
+                    "description": "The {LineStyle} of each edge, if any.",
+                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/LineStyle" } }, { "type": "null" }],
+                    "default": null
+                },
+                "styles": {
+                    "description": "The {LineStyle} of each line.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/LineStyle" },
+                    "default": ["SolidLine"]
+                },
+                "lines": {
+                    "description": "The lines, a {LineData} each.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/LineData" },
+                    "default": []
                 }
             }
         },
@@ -509,6 +600,11 @@
                     "description": "How to print the numbers in the hovers.",
                     "$ref": "#/$defs/HoverFormat",
                     "default": { "kind": "NumberFormat" }
+                },
+                "borders": {
+                    "description": "How to draw the borders of the points.",
+                    "$ref": "#/$defs/ScattersConfiguration",
+                    "default": { "sizes": { "smallest": 2, "span": 8 } }
                 }
             }
         },

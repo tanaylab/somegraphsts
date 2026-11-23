@@ -17,7 +17,12 @@
         "hover_lines": [{ "kind": "HoverValues", "values": { "$buffer": 0 }, "title": "" }],
         "matrix_hover_lines": [],
         "selection": null,
-        "tree": null
+        "tree": null,
+        "polygon": null,
+        "edges": null,
+        "edge_styles": null,
+        "styles": ["SolidLine"],
+        "lines": [{ "ys": { "$buffer": 0 }, "name": null }]
     },
     "buffers": [
         { "dtype": "float64", "values": [0.5, 2] },

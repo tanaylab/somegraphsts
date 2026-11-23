@@ -1445,6 +1445,13 @@ schema_version <- "1.0"
 #' @name Mode
 NULL
 
+#' The style of a line.
+#'
+#' Its value is one of \code{"SolidLine"}, \code{"DashLine"}.
+#'
+#' @name LineStyle
+NULL
+
 #' The shape of the points: a \link{Circle} or a \link{Polygon}.
 #'
 #' This is a union, which has no constructor. Its members are \link{Circle}, \link{Square}, \link{Triangle}.
@@ -1802,6 +1809,112 @@ LogFormat <- function(format, log_base = 10) {
     )
 )
 
+#' A point in data coordinates.
+#'
+#' @param x The x.
+#' @param y The y.
+#' @return A new \code{Point}.
+#' @export
+Point <- function(x, y) {
+    .new_struct(c("Point", "SchemaStruct"), list(x = x, y = y))
+}
+
+.struct_fields$Point <- list(x = .check_float, y = .check_float)
+
+.struct_wire$Point <- list(
+    kind = NULL,
+    fields = list(
+        x = list(write = .write_number, read = .read_float),
+        y = list(write = .write_number, read = .read_float)
+    )
+)
+
+#' An edge between two points.
+#'
+#' @param source The index of one point.
+#' @param target The index of the other point.
+#' @return A new \code{Edge}.
+#' @export
+Edge <- function(source, target) {
+    .new_struct(c("Edge", "SchemaStruct"), list(source = source, target = target))
+}
+
+.struct_fields$Edge <- list(source = .check_index, target = .check_index)
+
+.struct_wire$Edge <- list(
+    kind = NULL,
+    fields = list(
+        source = list(write = .write_index, read = .read_index),
+        target = list(write = .write_index, read = .read_index)
+    )
+)
+
+#' The data of one line.
+#'
+#' @param ys The y of each point of the line.
+#' @param name The name of the line, if any.
+#' @return A new \code{LineData}.
+#' @export
+LineData <- function(ys = c(0, 1), name = NULL) {
+    .new_struct(c("LineData", "SchemaStruct"), list(ys = ys, name = name))
+}
+
+.struct_fields$LineData <- list(ys = .check_typed_doubles, name = .check_maybe(.check_str))
+
+.struct_wire$LineData <- list(
+    kind = NULL,
+    fields = list(
+        ys = list(write = .write_buffer, read = .read_typed_doubles),
+        name = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' How to size the points.
+#'
+#' @param smallest The size of the smallest point.
+#' @param span The span of the sizes.
+#' @param title The title of the sizes, if any.
+#' @return A new \code{SizesConfiguration}.
+#' @export
+SizesConfiguration <- function(smallest = 6, span = 12, title = NULL) {
+    .new_struct(c("SizesConfiguration", "SchemaStruct"), list(smallest = smallest, span = span, title = title))
+}
+
+.struct_fields$SizesConfiguration <- list(
+    smallest = .check_float,
+    span = .check_float,
+    title = .check_maybe(.check_str)
+)
+
+.struct_wire$SizesConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        smallest = list(write = .write_number, read = .read_float),
+        span = list(write = .write_number, read = .read_float),
+        title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' How to draw some points.
+#'
+#' @param sizes The sizes.
+#' @param outline_width The width of the outline.
+#' @return A new \code{ScattersConfiguration}.
+#' @export
+ScattersConfiguration <- function(sizes = SizesConfiguration(), outline_width = 1) {
+    .new_struct(c("ScattersConfiguration", "SchemaStruct"), list(sizes = sizes, outline_width = outline_width))
+}
+
+.struct_fields$ScattersConfiguration <- list(sizes = .to_struct("SizesConfiguration"), outline_width = .check_float)
+
+.struct_wire$ScattersConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        sizes = list(write = .write_struct, read = .read_struct("SizesConfiguration")),
+        outline_width = list(write = .write_number, read = .read_float)
+    )
+)
+
 #' The data of any graph.
 #'
 #' This is a union, which has no constructor. Its members are \link{PointsGraphData}.
@@ -1838,6 +1951,11 @@ NULL
 #' @param matrix_hover_lines The lines of the hover of each cell of the `matrix`, a \link{MatrixHoverLine} each.
 #' @param selection The selected \link{Box}, if any.
 #' @param tree The \code{hclust} of the points, if any.
+#' @param polygon The selected polygon, a \link{Point} per vertex, if any.
+#' @param edges The edges between the points, an \link{Edge} each, if any.
+#' @param edge_styles The \link{LineStyle} of each edge, if any.
+#' @param styles The \link{LineStyle} of each line.
+#' @param lines The lines, a \link{LineData} each.
 #' @return A new \code{PointsGraphData}.
 #' @export
 PointsGraphData <- function(
@@ -1856,7 +1974,12 @@ PointsGraphData <- function(
     hover_lines = list(),
     matrix_hover_lines = list(),
     selection = NULL,
-    tree = NULL
+    tree = NULL,
+    polygon = NULL,
+    edges = NULL,
+    edge_styles = NULL,
+    styles = c("SolidLine"),
+    lines = list()
 ) {
     .new_struct(
         c("PointsGraphData", "AbstractGraphData", "SchemaStruct"),
@@ -1876,7 +1999,12 @@ PointsGraphData <- function(
             hover_lines = hover_lines,
             matrix_hover_lines = matrix_hover_lines,
             selection = selection,
-            tree = tree
+            tree = tree,
+            polygon = polygon,
+            edges = edges,
+            edge_styles = edge_styles,
+            styles = styles,
+            lines = lines
         )
     )
 }
@@ -1911,7 +2039,12 @@ PointsGraphData <- function(
         )
     ),
     selection = .check_maybe(.to_struct("Box")),
-    tree = .check_maybe(.check_instance("hclust"))
+    tree = .check_maybe(.check_instance("hclust")),
+    polygon = .check_maybe(.check_list(.to_struct("Point"))),
+    edges = .check_maybe(.check_list(.to_struct("Edge"))),
+    edge_styles = .check_maybe(.check_enums(c("SolidLine", "DashLine"))(FALSE)),
+    styles = .check_enums(c("SolidLine", "DashLine"))(FALSE),
+    lines = .check_list(.to_struct("LineData"))
 )
 
 .struct_wire$PointsGraphData <- list(
@@ -1941,7 +2074,24 @@ PointsGraphData <- function(
             read = .read_list(.read_union("MatrixHoverLine"))
         ),
         selection = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_struct("Box"))),
-        tree = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree))
+        tree = list(write = .write_maybe(.write_tree), read = .read_maybe(.read_tree)),
+        polygon = list(
+            write = .write_maybe(.write_list(.write_struct)),
+            read = .read_maybe(.read_list(.read_struct("Point")))
+        ),
+        edges = list(
+            write = .write_maybe(.write_list(.write_struct)),
+            read = .read_maybe(.read_list(.read_struct("Edge")))
+        ),
+        edge_styles = list(
+            write = .write_maybe(.write_values),
+            read = .read_maybe(.read_vector(.read_enum("LineStyle", c("SolidLine", "DashLine")), character(1)))
+        ),
+        styles = list(
+            write = .write_values,
+            read = .read_vector(.read_enum("LineStyle", c("SolidLine", "DashLine")), character(1))
+        ),
+        lines = list(write = .write_list(.write_struct), read = .read_list(.read_struct("LineData")))
     )
 )
 
@@ -1956,6 +2106,7 @@ PointsGraphData <- function(
 #' @param is_shown Show the points (\code{TRUE}) or hide them (\code{FALSE}).
 #' @param title The title.
 #' @param hover_format How to print the numbers in the hovers.
+#' @param borders How to draw the borders of the points.
 #' @return A new \code{PointsGraphConfiguration}.
 #' @export
 PointsGraphConfiguration <- function(
@@ -1967,7 +2118,8 @@ PointsGraphConfiguration <- function(
     width = NULL,
     is_shown = TRUE,
     title = "Points of \"$x\"",
-    hover_format = NumberFormat()
+    hover_format = NumberFormat(),
+    borders = ScattersConfiguration(sizes = SizesConfiguration(smallest = 2, span = 8))
 ) {
     .new_struct(
         c("PointsGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
@@ -1980,7 +2132,8 @@ PointsGraphConfiguration <- function(
             width = width,
             is_shown = is_shown,
             title = title,
-            hover_format = hover_format
+            hover_format = hover_format,
+            borders = borders
         )
     )
 }
@@ -2004,7 +2157,8 @@ PointsGraphConfiguration <- function(
     width = .check_maybe(.check_int),
     is_shown = .check_bool,
     title = .check_str,
-    hover_format = .to_union("HoverFormat", list(), list(), NULL)
+    hover_format = .to_union("HoverFormat", list(), list(), NULL),
+    borders = .to_struct("ScattersConfiguration")
 )
 
 .struct_wire$PointsGraphConfiguration <- list(
@@ -2018,7 +2172,8 @@ PointsGraphConfiguration <- function(
         width = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
         is_shown = list(write = .write_value, read = .read_bool),
         title = list(write = .write_value, read = .read_str),
-        hover_format = list(write = .write_struct, read = .read_union("HoverFormat"))
+        hover_format = list(write = .write_struct, read = .read_union("HoverFormat")),
+        borders = list(write = .write_struct, read = .read_struct("ScattersConfiguration"))
     )
 )
 

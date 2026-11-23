@@ -17,7 +17,12 @@
         "hover_lines": [],
         "matrix_hover_lines": [],
         "selection": null,
-        "tree": { "lefts": [], "rights": [], "heights": [], "sizes": [], "order": [0], "linkage": "single" }
+        "tree": { "lefts": [], "rights": [], "heights": [], "sizes": [], "order": [0], "linkage": "single" },
+        "polygon": null,
+        "edges": null,
+        "edge_styles": null,
+        "styles": ["SolidLine"],
+        "lines": []
     },
     "buffers": [
         { "dtype": "float32", "values": [0] },

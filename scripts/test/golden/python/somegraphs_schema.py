@@ -35,12 +35,15 @@ __all__ = [
     "Circle",
     "ContinuousPalette",
     "Drawn",
+    "Edge",
     "Failed",
     "Graph",
     "HoverFormat",
     "HoverLine",
     "HoverTexts",
     "HoverValues",
+    "LineData",
+    "LineStyle",
     "LogFormat",
     "MatrixHoverLine",
     "MatrixHoverTexts",
@@ -52,15 +55,18 @@ __all__ = [
     "Palette",
     "PercentFormat",
     "Placement",
+    "Point",
     "PointsGraph",
     "PointsGraphConfiguration",
     "PointsGraphData",
     "Polygon",
     "SCHEMA_VERSION",
+    "ScattersConfiguration",
     "SchemaEnum",
     "SchemaStruct",
     "Shape",
     "Size",
+    "SizesConfiguration",
     "Square",
     "Status",
     "Tree",
@@ -1227,6 +1233,16 @@ class Mode(SchemaEnum):
     slow = "slow"
 
 
+class LineStyle(SchemaEnum):
+    """
+    The style of a line.
+    """
+
+    # pylint: disable=invalid-name
+    SolidLine = "SolidLine"
+    DashLine = "DashLine"
+
+
 class Status(SchemaEnum):
     """
     How the drawing went.
@@ -1928,6 +1944,212 @@ class LogFormat(HoverFormat):
         )
 
 
+class Point(SchemaStruct):
+    """
+    A point in data coordinates.
+    """
+
+    __slots__ = ("x", "y")
+
+    _FIELD_NAMES = ("x", "y")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "x": _check_scalar_float,
+        "y": _check_scalar_float,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("x", _write_float, _read_scalar_float),
+        ("y", _write_float, _read_scalar_float),
+    )
+
+    x: float
+    """
+    The x.
+    """
+
+    y: float
+    """
+    The y.
+    """
+
+    def __init__(self, *, x: float, y: float) -> None:
+        setattr(self, "x", x)
+        setattr(self, "y", y)
+
+
+class Edge(SchemaStruct):
+    """
+    An edge between two points.
+    """
+
+    __slots__ = ("source", "target")
+
+    _FIELD_NAMES = ("source", "target")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "source": _check_scalar_index,
+        "target": _check_scalar_index,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("source", _write_index, _read_scalar_index),
+        ("target", _write_index, _read_scalar_index),
+    )
+
+    source: int
+    """
+    The index of one point.
+    """
+
+    target: int
+    """
+    The index of the other point.
+    """
+
+    def __init__(self, *, source: int, target: int) -> None:
+        setattr(self, "source", source)
+        setattr(self, "target", target)
+
+
+class LineData(SchemaStruct):
+    """
+    The data of one line.
+    """
+
+    __slots__ = ("name", "_ys")
+
+    _FIELD_NAMES = ("ys", "name")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "name": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("ys", _write_array(_NUMBERS), _read_array(_NUMBERS)),
+        ("name", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    name: str | None
+    """
+    The name of the line, if any.
+    """
+
+    def __init__(self, *, ys: npt.ArrayLike = (0, 1), name: str | None = None) -> None:
+        setattr(self, "ys", ys)
+        setattr(self, "name", name)
+
+    @property
+    def ys(self) -> npt.NDArray[np.number[Any]]:
+        """
+        The y of each point of the line.
+        """
+        return self._ys
+
+    @ys.setter
+    def ys(self, value: npt.ArrayLike) -> None:
+        """
+        The y of each point of the line.
+        """
+        self._ys = _to_array(value, "LineData.ys", _NUMBERS)
+
+
+class SizesConfiguration(SchemaStruct):
+    """
+    How to size the points.
+    """
+
+    __slots__ = ("smallest", "span", "title")
+
+    _FIELD_NAMES = ("smallest", "span", "title")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "smallest": _check_scalar_float,
+        "span": _check_scalar_float,
+        "title": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("smallest", _write_float, _read_scalar_float),
+        ("span", _write_float, _read_scalar_float),
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    smallest: float
+    """
+    The size of the smallest point.
+    """
+
+    span: float
+    """
+    The span of the sizes.
+    """
+
+    title: str | None
+    """
+    The title of the sizes, if any.
+    """
+
+    def __init__(self, *, smallest: float = 6, span: float = 12, title: str | None = None) -> None:
+        setattr(self, "smallest", smallest)
+        setattr(self, "span", span)
+        setattr(self, "title", title)
+
+
+class ScattersConfiguration(SchemaStruct):
+    """
+    How to draw some points.
+    """
+
+    __slots__ = ("outline_width", "_sizes")
+
+    _FIELD_NAMES = ("sizes", "outline_width")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "outline_width": _check_scalar_float,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("sizes", _write_struct(SizesConfiguration), _read_struct(SizesConfiguration)),
+        ("outline_width", _write_float, _read_scalar_float),
+    )
+
+    outline_width: float
+    """
+    The width of the outline.
+    """
+
+    def __init__(
+        self, *, sizes: SizesConfiguration | tuple[Any, ...] | EllipsisType = ..., outline_width: float = 1
+    ) -> None:
+        setattr(self, "sizes", SizesConfiguration() if isinstance(sizes, EllipsisType) else sizes)
+        setattr(self, "outline_width", outline_width)
+
+    @property
+    def sizes(self) -> SizesConfiguration:
+        """
+        The sizes.
+        """
+        return self._sizes
+
+    @sizes.setter
+    def sizes(self, value: SizesConfiguration | tuple[Any, ...]) -> None:
+        """
+        The sizes.
+        """
+        self._sizes = _to_struct(value, "ScattersConfiguration.sizes", SizesConfiguration)
+
+
 class PointsGraphData(AbstractGraphData):
     """
     The data of a :py:obj:`PointsGraph`.
@@ -1936,6 +2158,11 @@ class PointsGraphData(AbstractGraphData):
     __slots__ = (
         "highlighted",
         "tree",
+        "polygon",
+        "edges",
+        "edge_styles",
+        "styles",
+        "lines",
         "_xs",
         "_sizes",
         "_counts",
@@ -1969,11 +2196,21 @@ class PointsGraphData(AbstractGraphData):
         "matrix_hover_lines",
         "selection",
         "tree",
+        "polygon",
+        "edges",
+        "edge_styles",
+        "styles",
+        "lines",
     )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "highlighted": _check_maybe(_check_scalar_index),
         "tree": _check_maybe(_check_instance(Tree)),
+        "polygon": _check_maybe(_check_sequence(_check_instance(Point))),
+        "edges": _check_maybe(_check_sequence(_check_instance(Edge))),
+        "edge_styles": _check_maybe(_check_sequence(_check_instance(LineStyle))),
+        "styles": _check_sequence(_check_instance(LineStyle)),
+        "lines": _check_sequence(_check_instance(LineData)),
     }
 
     _KIND = "PointsGraphData"
@@ -2009,6 +2246,19 @@ class PointsGraphData(AbstractGraphData):
         ),
         ("selection", _write_maybe(_write_struct(Box)), _read_maybe(_read_struct(Box))),
         ("tree", _write_maybe(_write_tree), _read_maybe(_read_tree)),
+        (
+            "polygon",
+            _write_maybe(_write_sequence(_write_struct(Point))),
+            _read_maybe(_read_sequence(_read_struct(Point))),
+        ),
+        ("edges", _write_maybe(_write_sequence(_write_struct(Edge))), _read_maybe(_read_sequence(_read_struct(Edge)))),
+        (
+            "edge_styles",
+            _write_maybe(_write_sequence(_write_enum(LineStyle))),
+            _read_maybe(_read_sequence(_read_enum(LineStyle))),
+        ),
+        ("styles", _write_sequence(_write_enum(LineStyle)), _read_sequence(_read_enum(LineStyle))),
+        ("lines", _write_sequence(_write_struct(LineData)), _read_sequence(_read_struct(LineData))),
     )
 
     highlighted: int | None
@@ -2019,6 +2269,31 @@ class PointsGraphData(AbstractGraphData):
     tree: Tree | None
     """
     The :py:obj:`Tree` of the points, if any.
+    """
+
+    polygon: Sequence[Point] | None
+    """
+    The selected polygon, a :py:obj:`Point` per vertex, if any.
+    """
+
+    edges: Sequence[Edge] | None
+    """
+    The edges between the points, an :py:obj:`Edge` each, if any.
+    """
+
+    edge_styles: Sequence[LineStyle] | None
+    """
+    The :py:obj:`LineStyle` of each edge, if any.
+    """
+
+    styles: Sequence[LineStyle]
+    """
+    The :py:obj:`LineStyle` of each line.
+    """
+
+    lines: Sequence[LineData]
+    """
+    The lines, a :py:obj:`LineData` each.
     """
 
     def __init__(
@@ -2040,6 +2315,11 @@ class PointsGraphData(AbstractGraphData):
         matrix_hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] = (),
         selection: Box | tuple[Any, ...] | None = None,
         tree: Tree | None = None,
+        polygon: Sequence[Point] | None = None,
+        edges: Sequence[Edge] | None = None,
+        edge_styles: Sequence[LineStyle] | None = None,
+        styles: Sequence[LineStyle] = (LineStyle.SolidLine,),
+        lines: Sequence[LineData] = (),
     ) -> None:
         setattr(self, "xs", xs)
         setattr(self, "sizes", sizes)
@@ -2057,6 +2337,11 @@ class PointsGraphData(AbstractGraphData):
         setattr(self, "matrix_hover_lines", matrix_hover_lines)
         setattr(self, "selection", selection)
         setattr(self, "tree", tree)
+        setattr(self, "polygon", polygon)
+        setattr(self, "edges", edges)
+        setattr(self, "edge_styles", edge_styles)
+        setattr(self, "styles", styles)
+        setattr(self, "lines", lines)
 
     @property
     def xs(self) -> npt.NDArray[np.number[Any]]:
@@ -2274,9 +2559,20 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
     How to draw a :py:obj:`PointsGraph`.
     """
 
-    __slots__ = ("mode", "width", "is_shown", "title", "_shape", "_palette", "_box", "_size", "_hover_format")
+    __slots__ = (
+        "mode",
+        "width",
+        "is_shown",
+        "title",
+        "_shape",
+        "_palette",
+        "_box",
+        "_size",
+        "_hover_format",
+        "_borders",
+    )
 
-    _FIELD_NAMES = ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title", "hover_format")
+    _FIELD_NAMES = ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title", "hover_format", "borders")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "mode": _check_instance(Mode),
@@ -2299,6 +2595,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         ("is_shown", _write_bool, _read_bool),
         ("title", _write_str, _read_str),
         ("hover_format", _write_struct(HoverFormat), _read_union(HoverFormat)),
+        ("borders", _write_struct(ScattersConfiguration), _read_struct(ScattersConfiguration)),
     )
 
     mode: Mode
@@ -2333,6 +2630,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         is_shown: bool = True,
         title: str = 'Points of "$x"',
         hover_format: HoverFormat | EllipsisType = ...,
+        borders: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "mode", mode)
         setattr(self, "shape", Square() if isinstance(shape, EllipsisType) else shape)
@@ -2343,6 +2641,15 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         setattr(self, "is_shown", is_shown)
         setattr(self, "title", title)
         setattr(self, "hover_format", NumberFormat() if isinstance(hover_format, EllipsisType) else hover_format)
+        setattr(
+            self,
+            "borders",
+            (
+                ScattersConfiguration(sizes=SizesConfiguration(smallest=2, span=8))
+                if isinstance(borders, EllipsisType)
+                else borders
+            ),
+        )
 
     @property
     def shape(self) -> Shape:
@@ -2423,6 +2730,20 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         self._hover_format = _check_union(HoverFormat, (), array_members=(), map_member=None, pairs_member=None)(
             value, "PointsGraphConfiguration.hover_format"
         )
+
+    @property
+    def borders(self) -> ScattersConfiguration:
+        """
+        How to draw the borders of the points.
+        """
+        return self._borders
+
+    @borders.setter
+    def borders(self, value: ScattersConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to draw the borders of the points.
+        """
+        self._borders = _to_struct(value, "PointsGraphConfiguration.borders", ScattersConfiguration)
 
 
 class PointsGraph(Graph):

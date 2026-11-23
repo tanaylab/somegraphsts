@@ -17,7 +17,12 @@
         "hover_lines": [],
         "matrix_hover_lines": [],
         "selection": null,
-        "tree": null
+        "tree": null,
+        "polygon": null,
+        "edges": null,
+        "edge_styles": null,
+        "styles": ["SolidLine"],
+        "lines": []
     },
     "buffers": [
         { "dtype": "int8", "values": [-128] },

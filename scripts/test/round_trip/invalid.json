@@ -704,5 +704,59 @@
         "value": { "kind": "Box" },
         "buffers": [],
         "error": { "path": ["kind"], "message": "is not a kind of AbstractGraphConfiguration: \"Box\"" }
+    },
+    {
+        "name": "an unknown enum value in a list of enums",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "styles"], "to": ["SolidLine", "Wavy"] }],
+        "error": { "path": ["data", "styles", 1], "message": "is not a LineStyle: \"Wavy\"" }
+    },
+    {
+        "name": "an unknown enum value in a nullable list of enums",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "edge_styles"], "to": ["Wavy"] }],
+        "error": { "path": ["data", "edge_styles", 0], "message": "is not a LineStyle: \"Wavy\"" }
+    },
+    {
+        "name": "a list of structs which isn't an array",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "lines"], "to": { "ys": [1], "name": null } }],
+        "error": { "path": ["data", "lines"], "message": "expected an array" }
+    },
+    {
+        "name": "a wrong field of a struct in a list",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "lines"], "to": [{ "ys": [1], "name": 5 }] }],
+        "error": { "path": ["data", "lines", 0, "name"], "message": "expected a string" }
+    },
+    {
+        "name": "a missing field of a struct in a nullable list",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "polygon"], "to": [{ "x": 1, "y": 2 }, { "x": 1 }] }],
+        "error": { "path": ["data", "polygon", 1, "y"], "message": "is missing" }
+    },
+    {
+        "name": "an element of a list of structs which isn't an object",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "polygon"], "to": [1] }],
+        "error": { "path": ["data", "polygon", 0], "message": "expected an object" }
+    },
+    {
+        "name": "a negative index in a struct in a list",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "edges"], "to": [{ "source": -1, "target": 0 }] }],
+        "error": { "path": ["data", "edges", 0, "source"], "message": "expected a (0-based) index" }
+    },
+    {
+        "name": "a buffer of a struct in a list which isn't described",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "lines"], "to": [{ "ys": { "$buffer": 9 }, "name": null }] }],
+        "error": { "path": ["data", "lines", 0, "ys"], "message": "refers to the buffer 9, but there are only 4" }
+    },
+    {
+        "name": "a missing field of a nested partial default",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "remove": ["configuration", "borders", "sizes", "span"] }],
+        "error": { "path": ["configuration", "borders", "sizes", "span"], "message": "is missing" }
     }
 ]

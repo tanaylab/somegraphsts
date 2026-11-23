@@ -301,6 +301,34 @@ end
         log_format.log_base = 2
         @test log_format.log_base === 2.0f0
         @test_throws "LogFormat.log_base: does not fit in a float32" log_format.log_base = 1e39
+        point = Point(; x = 1, y = 2)
+        point.x = 3
+        point.y = 4
+        @test point.x === 3.0f0
+        @test point.y === 4.0f0
+        @test_throws "Point.y: does not fit in a float32" point.y = 1e39
+        @test_throws FieldError point.z = 1
+        edge = Edge(; source = 1, target = 2)
+        edge.source = 3
+        edge.target = 4
+        @test edge.source === 3
+        @test edge.target === 4
+        @test_throws "Edge.target: does not fit in an int32" edge.target = 2^31
+        @test_throws FieldError edge.weight = 1
+        sizes = SizesConfiguration()
+        sizes.smallest = 1
+        sizes.span = 2
+        sizes.title = "S"
+        @test sizes.smallest === 1.0f0
+        @test sizes.span === 2.0f0
+        @test sizes.title == "S"
+        @test_throws "SizesConfiguration.span: does not fit in a float32" sizes.span = 1e39
+        scatters = ScattersConfiguration()
+        scatters.sizes = sizes
+        scatters.outline_width = 2
+        @test scatters.sizes === sizes
+        @test scatters.outline_width === 2.0f0
+        @test_throws "ScattersConfiguration.outline_width: does not fit in a float32" scatters.outline_width = 1e39
     end
 
     @testset "categorical values" begin
@@ -539,6 +567,11 @@ end
                 [],
                 nothing,
                 nothing,
+                [Point(; x = 1, y = 2)],
+                nothing,
+                nothing,
+                [DashLine],
+                [LineData()],
             ),
         )
         @test data.order == [1]
@@ -547,6 +580,9 @@ end
         @test data.hovers == ["h"]
         @test data.hover_lines[1].texts == ["l"]
         @test data.matrix_hover_lines isa Vector{MatrixHoverLine}
+        @test data.polygon[1].y == 2
+        @test data.styles == [DashLine]
+        @test data.lines[1].name === nothing
         configuration = convert(
             PointsGraphConfiguration,
             (
@@ -559,9 +595,11 @@ end
                 true,
                 "T",
                 PercentFormat(),
+                ScattersConfiguration(),
             ),
         )
         @test configuration.title == "T"
+        @test configuration.borders.sizes.smallest == 6
         @test configuration.hover_format isa PercentFormat
         @test convert(HoverTexts, (["t"],)).texts == ["t"]
         @test convert(HoverValues, ([1], "v")).title == "v"
@@ -574,6 +612,11 @@ end
         @test placement.status == complete
         @test convert(Drawn, (placement,)).placement === placement
         @test convert(Failed, ("oops",)).message == "oops"
+        @test convert(Point, (1, 2)).y == 2
+        @test convert(Edge, (1, 2)).target == 2
+        @test convert(LineData, ([1], "L")).name == "L"
+        @test convert(SizesConfiguration, (1, 2, "S")).title == "S"
+        @test convert(ScattersConfiguration, (SizesConfiguration(), 2)).outline_width == 2
     end
 
     @testset "outputs" begin

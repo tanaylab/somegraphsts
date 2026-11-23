@@ -10,7 +10,8 @@
         "width": null,
         "is_shown": true,
         "title": "T",
-        "hover_format": { "kind": "LogFormat", "format": { "kind": "NumberFormat", "digits": null }, "log_base": 10 }
+        "hover_format": { "kind": "LogFormat", "format": { "kind": "NumberFormat", "digits": null }, "log_base": 10 },
+        "borders": { "sizes": { "smallest": 6, "span": 12, "title": null }, "outline_width": 2 }
     },
     "buffers": []
 }

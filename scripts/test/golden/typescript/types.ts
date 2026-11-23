@@ -33,6 +33,9 @@ export interface Buffer {
 /** How to draw the points. */
 export type Mode = "fast" | "slow";
 
+/** The style of a line. */
+export type LineStyle = "SolidLine" | "DashLine";
+
 /** The shape of the points: a {@link Circle} or a {@link Polygon}. */
 export type Shape = Circle | Polygon;
 
@@ -209,6 +212,48 @@ export interface LogFormat {
     log_base: number;
 }
 
+/** A point in data coordinates. */
+export interface Point {
+    /** The x. */
+    x: number;
+    /** The y. */
+    y: number;
+}
+
+/** An edge between two points. */
+export interface Edge {
+    /** The index of one point. */
+    source: Index;
+    /** The index of the other point. */
+    target: Index;
+}
+
+/** The data of one line. */
+export interface LineData {
+    /** The y of each point of the line. */
+    ys: number[] | Buffer;
+    /** The name of the line, if any. */
+    name: string | null;
+}
+
+/** How to size the points. */
+export interface SizesConfiguration {
+    /** The size of the smallest point. */
+    smallest: number;
+    /** The span of the sizes. */
+    span: number;
+    /** The title of the sizes, if any. */
+    title: string | null;
+}
+
+/** How to draw some points. */
+export interface ScattersConfiguration {
+    /** The sizes. */
+    sizes: SizesConfiguration;
+    /** The width of the outline. */
+    outline_width: number;
+}
+
 /** The data of any graph. */
 export type AbstractGraphData = PointsGraphData;
 
@@ -251,6 +296,16 @@ export interface PointsGraphData {
     selection: Box | null;
     /** The {@link Tree} of the points, if any. */
     tree: Tree | null;
+    /** The selected polygon, a {@link Point} per vertex, if any. */
+    polygon: Point[] | null;
+    /** The edges between the points, an {@link Edge} each, if any. */
+    edges: Edge[] | null;
+    /** The {@link LineStyle} of each edge, if any. */
+    edge_styles: LineStyle[] | null;
+    /** The {@link LineStyle} of each line. */
+    styles: LineStyle[];
+    /** The lines, a {@link LineData} each. */
+    lines: LineData[];
 }
 
 /** How to draw a {@link PointsGraph}. */
@@ -275,6 +330,8 @@ export interface PointsGraphConfiguration {
     title: string;
     /** How to print the numbers in the hovers. */
     hover_format: HoverFormat;
+    /** How to draw the borders of the points. */
+    borders: ScattersConfiguration;
 }
 
 /** Any graph. */

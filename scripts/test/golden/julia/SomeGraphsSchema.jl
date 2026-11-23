@@ -13,13 +13,17 @@ export Box
 export CategoricalPalette
 export Circle
 export ContinuousPalette
+export DashLine
 export Drawn
+export Edge
 export Failed
 export Graph
 export HoverFormat
 export HoverLine
 export HoverTexts
 export HoverValues
+export LineData
+export LineStyle
 export LogFormat
 export MatrixHoverLine
 export MatrixHoverTexts
@@ -31,13 +35,17 @@ export Outcome
 export Palette
 export PercentFormat
 export Placement
+export Point
 export PointsGraph
 export PointsGraphConfiguration
 export PointsGraphData
 export Polygon
 export SCHEMA_VERSION
+export ScattersConfiguration
 export Shape
 export Size
+export SizesConfiguration
+export SolidLine
 export Square
 export Status
 export Triangle
@@ -144,6 +152,13 @@ abstract type Outcome end
 How to draw the points.
 """
 @enum Mode fast slow
+
+"""
+    @enum LineStyle SolidLine DashLine
+
+The style of a line.
+"""
+@enum LineStyle SolidLine DashLine
 
 """
     @enum Status complete partial
@@ -566,6 +581,146 @@ function Base.setproperty!(value::LogFormat, name::Symbol, field_value)
 end
 
 """
+    @kwdef mutable struct Point
+        x::Float32
+        y::Float32
+    end
+
+A point in data coordinates.
+
+  - `x`: The x.
+  - `y`: The y.
+"""
+@kwdef mutable struct Point
+    x::Float32
+    y::Float32
+
+    function Point(x, y)
+        return new(checked_number(x, "Point.x"), checked_number(y, "Point.y"))
+    end
+end
+
+function Base.setproperty!(value::Point, name::Symbol, field_value)
+    if name === :x
+        return setfield!(value, :x, checked_number(field_value, "Point.x"))
+    end
+    if name === :y
+        return setfield!(value, :y, checked_number(field_value, "Point.y"))
+    end
+    return setfield!(value, name, convert(fieldtype(Point, name), field_value))
+end
+
+"""
+    @kwdef mutable struct Edge
+        source::Int
+        target::Int
+    end
+
+An edge between two points.
+
+  - `source`: The index of one point.
+  - `target`: The index of the other point.
+"""
+@kwdef mutable struct Edge
+    source::Int
+    target::Int
+
+    function Edge(source, target)
+        return new(checked_integer(source, "Edge.source"), checked_integer(target, "Edge.target"))
+    end
+end
+
+function Base.setproperty!(value::Edge, name::Symbol, field_value)
+    if name === :source
+        return setfield!(value, :source, checked_integer(field_value, "Edge.source"))
+    end
+    if name === :target
+        return setfield!(value, :target, checked_integer(field_value, "Edge.target"))
+    end
+    return setfield!(value, name, convert(fieldtype(Edge, name), field_value))
+end
+
+"""
+    @kwdef mutable struct LineData
+        ys::AbstractVector{<:Real} = Float32[0, 1]
+        name::Maybe{String} = nothing
+    end
+
+The data of one line.
+
+  - `ys`: The y of each point of the line.
+  - `name`: The name of the line, if any.
+"""
+@kwdef mutable struct LineData
+    ys::AbstractVector{<:Real} = Float32[0, 1]
+    name::Maybe{String} = nothing
+end
+
+"""
+    @kwdef mutable struct SizesConfiguration
+        smallest::Float32 = 6
+        span::Float32 = 12
+        title::Maybe{String} = nothing
+    end
+
+How to size the points.
+
+  - `smallest`: The size of the smallest point.
+  - `span`: The span of the sizes.
+  - `title`: The title of the sizes, if any.
+"""
+@kwdef mutable struct SizesConfiguration
+    smallest::Float32 = 6
+    span::Float32 = 12
+    title::Maybe{String} = nothing
+
+    function SizesConfiguration(smallest, span, title)
+        return new(
+            checked_number(smallest, "SizesConfiguration.smallest"),
+            checked_number(span, "SizesConfiguration.span"),
+            title,
+        )
+    end
+end
+
+function Base.setproperty!(value::SizesConfiguration, name::Symbol, field_value)
+    if name === :smallest
+        return setfield!(value, :smallest, checked_number(field_value, "SizesConfiguration.smallest"))
+    end
+    if name === :span
+        return setfield!(value, :span, checked_number(field_value, "SizesConfiguration.span"))
+    end
+    return setfield!(value, name, convert(fieldtype(SizesConfiguration, name), field_value))
+end
+
+"""
+    @kwdef mutable struct ScattersConfiguration
+        sizes::SizesConfiguration = SizesConfiguration()
+        outline_width::Float32 = 1
+    end
+
+How to draw some points.
+
+  - `sizes`: The sizes.
+  - `outline_width`: The width of the outline.
+"""
+@kwdef mutable struct ScattersConfiguration
+    sizes::SizesConfiguration = SizesConfiguration()
+    outline_width::Float32 = 1
+
+    function ScattersConfiguration(sizes, outline_width)
+        return new(sizes, checked_number(outline_width, "ScattersConfiguration.outline_width"))
+    end
+end
+
+function Base.setproperty!(value::ScattersConfiguration, name::Symbol, field_value)
+    if name === :outline_width
+        return setfield!(value, :outline_width, checked_number(field_value, "ScattersConfiguration.outline_width"))
+    end
+    return setfield!(value, name, convert(fieldtype(ScattersConfiguration, name), field_value))
+end
+
+"""
     @kwdef mutable struct PointsGraphData <: AbstractGraphData
         xs::AbstractVector{<:Real} = Float32[0, 1]
         sizes::Maybe{AbstractVector{<:Real}} = nothing
@@ -583,6 +738,11 @@ end
         matrix_hover_lines::AbstractVector{<:MatrixHoverLine} = MatrixHoverLine[]
         selection::Maybe{Box} = nothing
         tree::Maybe{Hclust} = nothing
+        polygon::Maybe{AbstractVector{<:Point}} = nothing
+        edges::Maybe{AbstractVector{<:Edge}} = nothing
+        edge_styles::Maybe{AbstractVector{<:LineStyle}} = nothing
+        styles::AbstractVector{<:LineStyle} = LineStyle[SolidLine]
+        lines::AbstractVector{<:LineData} = LineData[]
     end
 
 The data of a [`PointsGraph`](@ref).
@@ -603,6 +763,11 @@ The data of a [`PointsGraph`](@ref).
   - `matrix_hover_lines`: The lines of the hover of each cell of the `matrix`, a [`MatrixHoverLine`](@ref) each.
   - `selection`: The selected [`Box`](@ref), if any.
   - `tree`: The `Hclust` of the points, if any.
+  - `polygon`: The selected polygon, a [`Point`](@ref) per vertex, if any.
+  - `edges`: The edges between the points, an [`Edge`](@ref) each, if any.
+  - `edge_styles`: The [`LineStyle`](@ref) of each edge, if any.
+  - `styles`: The [`LineStyle`](@ref) of each line.
+  - `lines`: The lines, a [`LineData`](@ref) each.
 """
 @kwdef mutable struct PointsGraphData <: AbstractGraphData
     xs::AbstractVector{<:Real} = Float32[0, 1]
@@ -621,6 +786,11 @@ The data of a [`PointsGraph`](@ref).
     matrix_hover_lines::AbstractVector{<:MatrixHoverLine} = MatrixHoverLine[]
     selection::Maybe{Box} = nothing
     tree::Maybe{Hclust} = nothing
+    polygon::Maybe{AbstractVector{<:Point}} = nothing
+    edges::Maybe{AbstractVector{<:Edge}} = nothing
+    edge_styles::Maybe{AbstractVector{<:LineStyle}} = nothing
+    styles::AbstractVector{<:LineStyle} = LineStyle[SolidLine]
+    lines::AbstractVector{<:LineData} = LineData[]
 
     function PointsGraphData(
         xs,
@@ -639,6 +809,11 @@ The data of a [`PointsGraph`](@ref).
         matrix_hover_lines,
         selection,
         tree,
+        polygon,
+        edges,
+        edge_styles,
+        styles,
+        lines,
     )
         return new(
             xs,
@@ -657,6 +832,11 @@ The data of a [`PointsGraph`](@ref).
             checked_elements(MatrixHoverLine, matrix_hover_lines),
             selection,
             tree,
+            polygon,
+            edges,
+            edge_styles,
+            styles,
+            lines,
         )
     end
 end
@@ -747,6 +927,7 @@ end
         is_shown::Bool = true
         title::String = "Points of \\"\\\$x\\""
         hover_format::HoverFormat = NumberFormat()
+        borders::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
     end
 
 How to draw a [`PointsGraph`](@ref).
@@ -760,6 +941,7 @@ How to draw a [`PointsGraph`](@ref).
   - `is_shown`: Show the points (`true`) or hide them (`false`).
   - `title`: The title.
   - `hover_format`: How to print the numbers in the hovers.
+  - `borders`: How to draw the borders of the points.
 """
 @kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration
     mode::Mode = fast
@@ -771,8 +953,9 @@ How to draw a [`PointsGraph`](@ref).
     is_shown::Bool = true
     title::String = "Points of \"\$x\""
     hover_format::HoverFormat = NumberFormat()
+    borders::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
 
-    function PointsGraphConfiguration(mode, shape, palette, box, size, width, is_shown, title, hover_format)
+    function PointsGraphConfiguration(mode, shape, palette, box, size, width, is_shown, title, hover_format, borders)
         return new(
             mode,
             shape,
@@ -783,6 +966,7 @@ How to draw a [`PointsGraph`](@ref).
             is_shown,
             title,
             hover_format,
+            borders,
         )
     end
 end
@@ -977,9 +1161,51 @@ function Base.convert(::Type{LogFormat}, value::Tuple{Any, Any})::LogFormat
     return LogFormat(; format = value[1], log_base = value[2])
 end
 
+function Base.convert(::Type{Point}, value::Tuple{Any, Any})::Point
+    return Point(; x = value[1], y = value[2])
+end
+
+function Base.convert(::Type{Edge}, value::Tuple{Any, Any})::Edge
+    return Edge(; source = value[1], target = value[2])
+end
+
+function Base.convert(::Type{LineData}, value::Tuple{Any, Any})::LineData
+    return LineData(; ys = value[1], name = value[2])
+end
+
+function Base.convert(::Type{SizesConfiguration}, value::Tuple{Any, Any, Any})::SizesConfiguration
+    return SizesConfiguration(; smallest = value[1], span = value[2], title = value[3])
+end
+
+function Base.convert(::Type{ScattersConfiguration}, value::Tuple{Any, Any})::ScattersConfiguration
+    return ScattersConfiguration(; sizes = value[1], outline_width = value[2])
+end
+
 function Base.convert(
     ::Type{PointsGraphData},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+        Any,
+    },
 )::PointsGraphData
     return PointsGraphData(;
         xs = value[1],
@@ -998,12 +1224,17 @@ function Base.convert(
         matrix_hover_lines = value[14],
         selection = value[15],
         tree = value[16],
+        polygon = value[17],
+        edges = value[18],
+        edge_styles = value[19],
+        styles = value[20],
+        lines = value[21],
     )
 end
 
 function Base.convert(
     ::Type{PointsGraphConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::PointsGraphConfiguration
     return PointsGraphConfiguration(;
         mode = value[1],
@@ -1015,6 +1246,7 @@ function Base.convert(
         is_shown = value[7],
         title = value[8],
         hover_format = value[9],
+        borders = value[10],
     )
 end
 
@@ -2569,6 +2801,96 @@ function read_struct(::Type{LogFormat}, @nospecialize(json), reader::WireReader,
     )
 end
 
+function write_struct(value::Point, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}("x" => write_number(value.x, "$(path).x"), "y" => write_number(value.y, "$(path).y"))
+end
+
+function read_struct(::Type{Point}, @nospecialize(json), ::WireReader, path::AbstractString)::Point
+    object = read_object(json, path, ("x", "y"), nothing)
+    return Point(read_float32(object["x"], "$(path).x"), read_float32(object["y"], "$(path).y"))
+end
+
+function write_struct(value::Edge, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "source" => write_index(value.source, "$(path).source"),
+        "target" => write_index(value.target, "$(path).target"),
+    )
+end
+
+function read_struct(::Type{Edge}, @nospecialize(json), ::WireReader, path::AbstractString)::Edge
+    object = read_object(json, path, ("source", "target"), nothing)
+    return Edge(
+        read_field_index(object["source"], "$(path).source"),
+        read_field_index(object["target"], "$(path).target"),
+    )
+end
+
+function write_struct(value::LineData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "ys" => Core.invokelatest(write_buffer, value.ys, writer, "$(path).ys", :number)::Dict{String, Any},
+        "name" => (
+            let maybe_0 = value.name
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).name")
+            end
+        ),
+    )
+end
+
+function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineData
+    object = read_object(json, path, ("ys", "name"), nothing)
+    return Core.invokelatest(
+        LineData,
+        read_bufferable(object["ys"], reader, "$(path).ys", :number),
+        (object["name"] === nothing ? nothing : read_string(object["name"], "$(path).name")),
+    )::LineData
+end
+
+function write_struct(value::SizesConfiguration, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "smallest" => write_number(value.smallest, "$(path).smallest"),
+        "span" => write_number(value.span, "$(path).span"),
+        "title" => (
+            let maybe_0 = value.title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).title")
+            end
+        ),
+    )
+end
+
+function read_struct(
+    ::Type{SizesConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::SizesConfiguration
+    object = read_object(json, path, ("smallest", "span", "title"), nothing)
+    return SizesConfiguration(
+        read_float32(object["smallest"], "$(path).smallest"),
+        read_float32(object["span"], "$(path).span"),
+        (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
+    )
+end
+
+function write_struct(value::ScattersConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "sizes" => write_struct(value.sizes, writer, "$(path).sizes"),
+        "outline_width" => write_number(value.outline_width, "$(path).outline_width"),
+    )
+end
+
+function read_struct(
+    ::Type{ScattersConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::ScattersConfiguration
+    object = read_object(json, path, ("sizes", "outline_width"), nothing)
+    return ScattersConfiguration(
+        read_struct(SizesConfiguration, object["sizes"], reader, "$(path).sizes"),
+        read_float32(object["outline_width"], "$(path).outline_width"),
+    )
+end
+
 function read_struct(
     ::Type{AbstractGraphData},
     @nospecialize(json),
@@ -2723,6 +3045,65 @@ function write_struct(value::PointsGraphData, writer::WireWriter, path::Abstract
                 end
             end
         ),
+        "polygon" => (
+            let maybe_0 = value.polygon
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        Dict{String, Any},
+                        (element_0, path_0) -> write_struct(element_0, writer, path_0),
+                        maybe_0,
+                        "$(path).polygon",
+                    )::Vector{Dict{String, Any}}
+                end
+            end
+        ),
+        "edges" => (
+            let maybe_0 = value.edges
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        Dict{String, Any},
+                        (element_0, path_0) -> write_struct(element_0, writer, path_0),
+                        maybe_0,
+                        "$(path).edges",
+                    )::Vector{Dict{String, Any}}
+                end
+            end
+        ),
+        "edge_styles" => (
+            let maybe_0 = value.edge_styles
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        String,
+                        (element_0, path_0) -> string(element_0),
+                        maybe_0,
+                        "$(path).edge_styles",
+                    )::Vector{String}
+                end
+            end
+        ),
+        "styles" => Core.invokelatest(
+            write_vector,
+            String,
+            (element_0, path_0) -> string(element_0),
+            value.styles,
+            "$(path).styles",
+        )::Vector{String},
+        "lines" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.lines,
+            "$(path).lines",
+        )::Vector{Dict{String, Any}},
     )
 end
 
@@ -2752,6 +3133,11 @@ function read_struct(
             "matrix_hover_lines",
             "selection",
             "tree",
+            "polygon",
+            "edges",
+            "edge_styles",
+            "styles",
+            "lines",
         ),
         "PointsGraphData",
     )
@@ -2818,6 +3204,54 @@ function read_struct(
             end
         ),
         (object["tree"] === nothing ? nothing : read_tree(object["tree"], "$(path).tree")),
+        (
+            if object["polygon"] === nothing
+                nothing
+            else
+                read_vector(
+                    Point,
+                    (element_0, path_0) -> read_struct(Point, element_0, reader, path_0),
+                    object["polygon"],
+                    "$(path).polygon",
+                )
+            end
+        ),
+        (
+            if object["edges"] === nothing
+                nothing
+            else
+                read_vector(
+                    Edge,
+                    (element_0, path_0) -> read_struct(Edge, element_0, reader, path_0),
+                    object["edges"],
+                    "$(path).edges",
+                )
+            end
+        ),
+        (
+            if object["edge_styles"] === nothing
+                nothing
+            else
+                read_vector(
+                    LineStyle,
+                    (element_0, path_0) -> read_enum(LineStyle, element_0, path_0),
+                    object["edge_styles"],
+                    "$(path).edge_styles",
+                )
+            end
+        ),
+        read_vector(
+            LineStyle,
+            (element_0, path_0) -> read_enum(LineStyle, element_0, path_0),
+            object["styles"],
+            "$(path).styles",
+        ),
+        read_vector(
+            LineData,
+            (element_0, path_0) -> read_struct(LineData, element_0, reader, path_0),
+            object["lines"],
+            "$(path).lines",
+        ),
     )::PointsGraphData
 end
 
@@ -2838,6 +3272,7 @@ function write_struct(value::PointsGraphConfiguration, writer::WireWriter, path:
         "title" => write_string(value.title, "$(path).title"),
         "hover_format" =>
             Core.invokelatest(write_struct, value.hover_format, writer, "$(path).hover_format")::Dict{String, Any},
+        "borders" => write_struct(value.borders, writer, "$(path).borders"),
     )
 end
 
@@ -2850,7 +3285,7 @@ function read_struct(
     object = read_object(
         json,
         path,
-        ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title", "hover_format"),
+        ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title", "hover_format", "borders"),
         "PointsGraphConfiguration",
     )
     return PointsGraphConfiguration(
@@ -2863,6 +3298,7 @@ function read_struct(
         read_boolean(object["is_shown"], "$(path).is_shown"),
         read_string(object["title"], "$(path).title"),
         read_struct(HoverFormat, object["hover_format"], reader, "$(path).hover_format"),
+        read_struct(ScattersConfiguration, object["borders"], reader, "$(path).borders"),
     )
 end
 

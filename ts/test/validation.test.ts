@@ -39,6 +39,11 @@ const DATA: Json = {
     matrix_hover_lines: [],
     selection: null,
     tree: null,
+    polygon: null,
+    edges: null,
+    edge_styles: null,
+    styles: ["SolidLine"],
+    lines: [],
 };
 
 const CONFIGURATION: Json = {
@@ -52,6 +57,7 @@ const CONFIGURATION: Json = {
     is_shown: true,
     title: "",
     hover_format: { kind: "NumberFormat", digits: null },
+    borders: { sizes: { smallest: 2, span: 8, title: null }, outline_width: 1 },
 };
 
 const BUFFERS: readonly DescribedBuffer[] = [{ dtype: "float32", length: 2, bytes: new Float32Array(2) }];
@@ -285,6 +291,39 @@ describe("validate_message", () => {
         ];
         assert.deepEqual(problems_of(graph_with({ hover_lines })), [
             'graph.data.hover_lines[1].texts: is not a dtype of strings: "float32"',
+        ]);
+    });
+
+    it("checks each element of a list of structs", () => {
+        const lines = [
+            { ys: [1], name: null },
+            { ys: { $buffer: 0 }, name: 5 },
+        ];
+        assert.deepEqual(problems_of(graph_with({ lines })), ["graph.data.lines[1].name: must be string or null"]);
+    });
+
+    it("checks each element of a nullable list of structs", () => {
+        const edges = [
+            { source: 0, target: 1 },
+            { source: -1, target: 0 },
+        ];
+        assert.deepEqual(problems_of(graph_with({ edges })), ["graph.data.edges[1].source: must be >= 0"]);
+        assert.deepEqual(problems_of(graph_with({ polygon: [{ x: 1 }] })), ["graph.data.polygon[0].y: is missing"]);
+    });
+
+    it("checks each element of a list of enums", () => {
+        assert.deepEqual(problems_of(graph_with({ styles: ["SolidLine", "Wavy"] })), [
+            'graph.data.styles[1]: must be one of: ["SolidLine","DashLine"]',
+        ]);
+        assert.deepEqual(problems_of(graph_with({ edge_styles: ["Wavy"] })), [
+            'graph.data.edge_styles[0]: must be one of: ["SolidLine","DashLine"]',
+        ]);
+    });
+
+    it("checks a nested partial default's fields", () => {
+        const borders = { sizes: { smallest: 2, title: null }, outline_width: 1 };
+        assert.deepEqual(problems_of(graph_with({}, { borders })), [
+            "graph.configuration.borders.sizes.span: is missing",
         ]);
     });
 

@@ -19,7 +19,12 @@
             "hover_lines": [],
             "matrix_hover_lines": [],
             "selection": null,
-            "tree": null
+            "tree": null,
+            "polygon": null,
+            "edges": null,
+            "edge_styles": null,
+            "styles": ["SolidLine"],
+            "lines": []
         },
         "configuration": {
             "kind": "PointsGraphConfiguration",
@@ -31,7 +36,8 @@
             "width": null,
             "is_shown": true,
             "title": "Points of \"$x\"",
-            "hover_format": { "kind": "NumberFormat", "digits": null }
+            "hover_format": { "kind": "NumberFormat", "digits": null },
+            "borders": { "sizes": { "smallest": 2, "span": 8, "title": null }, "outline_width": 1 }
         }
     },
     "buffers": [

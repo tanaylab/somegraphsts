@@ -24,7 +24,12 @@
             "sizes": [2, 2, 4],
             "order": [2, 3, 0, 1],
             "linkage": "ward"
-        }
+        },
+        "polygon": null,
+        "edges": null,
+        "edge_styles": null,
+        "styles": ["SolidLine"],
+        "lines": []
     },
     "buffers": [
         { "dtype": "float32", "values": [0] },

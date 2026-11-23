@@ -32,7 +32,22 @@
                 "sizes": [2, 3],
                 "order": [2, 0, 1],
                 "linkage": "average"
-            }
+            },
+            "polygon": [
+                { "x": 0, "y": 0 },
+                { "x": 1.5, "y": -2 },
+                { "x": 3, "y": 0.25 }
+            ],
+            "edges": [
+                { "source": 0, "target": 2 },
+                { "source": 2, "target": 1 }
+            ],
+            "edge_styles": ["SolidLine", "DashLine"],
+            "styles": ["DashLine"],
+            "lines": [
+                { "ys": { "$buffer": 13 }, "name": "first" },
+                { "ys": { "$buffer": 14 }, "name": null }
+            ]
         },
         "configuration": {
             "kind": "PointsGraphConfiguration",
@@ -44,7 +59,8 @@
             "width": 600,
             "is_shown": false,
             "title": "Points of \"$x\" in \u00e9t\u00e9",
-            "hover_format": { "kind": "LogFormat", "format": { "kind": "PercentFormat", "digits": 2 }, "log_base": 2 }
+            "hover_format": { "kind": "LogFormat", "format": { "kind": "PercentFormat", "digits": 2 }, "log_base": 2 },
+            "borders": { "sizes": { "smallest": 1, "span": 3, "title": "S" }, "outline_width": 0.5 }
         }
     },
     "buffers": [
@@ -72,6 +88,8 @@
             "layout": "column_major",
             "values": ["a", "b", "c", "d", "e", "f"]
         },
-        { "dtype": "string", "rows": 3, "columns": 2, "layout": "row_major", "values": ["1", "2", "3", "4", "5", "6"] }
+        { "dtype": "string", "rows": 3, "columns": 2, "layout": "row_major", "values": ["1", "2", "3", "4", "5", "6"] },
+        { "dtype": "float32", "values": [0.25, 4] },
+        { "dtype": "int16", "values": [-1, 7, 9] }
     ]
 }

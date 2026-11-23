@@ -23,7 +23,15 @@
         "hover_lines": [],
         "matrix_hover_lines": [],
         "selection": null,
-        "tree": null
+        "tree": null,
+        "polygon": [
+            { "x": 0.5, "y": -1 },
+            { "x": 2, "y": 3 }
+        ],
+        "edges": [{ "source": 0, "target": 1 }],
+        "edge_styles": ["DashLine"],
+        "styles": ["DashLine", "SolidLine"],
+        "lines": [{ "ys": [3, 4.5], "name": "l" }]
     },
     "buffers": [],
     "written": {
@@ -44,7 +52,15 @@
             "hover_lines": [],
             "matrix_hover_lines": [],
             "selection": null,
-            "tree": null
+            "tree": null,
+            "polygon": [
+                { "x": 0.5, "y": -1 },
+                { "x": 2, "y": 3 }
+            ],
+            "edges": [{ "source": 0, "target": 1 }],
+            "edge_styles": ["DashLine"],
+            "styles": ["DashLine", "SolidLine"],
+            "lines": [{ "ys": { "$buffer": 10 }, "name": "l" }]
         },
         "buffers": [
             { "dtype": "float32", "values": [1.5, -0.1] },
@@ -56,7 +72,8 @@
             { "dtype": "float32", "rows": 2, "columns": 3, "layout": "row_major", "values": [1.5, -2, 3, 4, 5, -0.1] },
             { "dtype": "string", "rows": 2, "columns": 1, "layout": "row_major", "values": ["a", "\u00e9"] },
             { "dtype": "float32", "values": [1, 2.5] },
-            { "dtype": "string", "rows": 2, "columns": 2, "layout": "row_major", "values": ["x", "y", "z", ""] }
+            { "dtype": "string", "rows": 2, "columns": 2, "layout": "row_major", "values": ["x", "y", "z", ""] },
+            { "dtype": "float32", "values": [3, 4.5] }
         ]
     }
 }

@@ -26,7 +26,12 @@
             { "kind": "MatrixHoverTexts", "texts": [["k", "l"]] }
         ],
         "selection": null,
-        "tree": null
+        "tree": null,
+        "polygon": null,
+        "edges": null,
+        "edge_styles": null,
+        "styles": ["SolidLine"],
+        "lines": []
     },
     "buffers": [
         { "dtype": "float32", "values": [0, 1] },
@@ -58,7 +63,12 @@
                 { "kind": "MatrixHoverTexts", "texts": { "$buffer": 9 } }
             ],
             "selection": null,
-            "tree": null
+            "tree": null,
+            "polygon": null,
+            "edges": null,
+            "edge_styles": null,
+            "styles": ["SolidLine"],
+            "lines": []
         },
         "buffers": [
             { "dtype": "float32", "values": [0, 1] },
