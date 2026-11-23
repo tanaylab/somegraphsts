@@ -49,6 +49,18 @@
         },
         "Mode": { "description": "How to draw the points.", "type": "string", "enum": ["fast", "slow"] },
         "LineStyle": { "description": "The style of a line.", "type": "string", "enum": ["SolidLine", "DashLine"] },
+        "DistributionStyle": {
+            "description": "How to show a distribution, with values too long to declare on one line.",
+            "type": "string",
+            "enum": [
+                "CurveDistribution",
+                "ViolinDistribution",
+                "BoxDistribution",
+                "BoxOutliersDistribution",
+                "CurveBoxDistribution",
+                "ViolinBoxDistribution"
+            ]
+        },
         "Shape": {
             "description": "The shape of the points: a {Circle} or a {Polygon}.",
             "oneOf": [{ "$ref": "#/$defs/Circle" }, { "$ref": "#/$defs/Polygon" }]
@@ -352,6 +364,17 @@
                     "description": "The name of the line, if any.",
                     "oneOf": [{ "type": "string" }, { "type": "null" }],
                     "default": null
+                },
+                "distribution": {
+                    "description": "How to show the distribution of the y of the line.",
+                    "$ref": "#/$defs/DistributionStyle",
+                    "default": "CurveDistribution"
+                },
+                "distributions": {
+                    "description": "Other ways to show the distribution of the y of the line.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/DistributionStyle" },
+                    "default": ["CurveDistribution"]
                 }
             }
         },

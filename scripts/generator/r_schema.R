@@ -365,10 +365,10 @@
     .check_typed_matrix_strings
 )
 
-# The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
-.check_enums <- function(values) {
+# The check of a vector of the values of an enum, each of which is one of the `values` (or `NA`, if `is_nullable`).
+.check_enums <- function(values, is_nullable) {
     what <- paste0("one of ", paste0("\"", values, "\"", collapse = ", "))
-    .check_vector("character", what, is.character, function(elements) elements %in% values, as.character)
+    .check_vector("character", what, is.character, function(elements) elements %in% values, as.character)(is_nullable)
 }
 
 # The check of a list, each of whose elements is checked by `check_element`.

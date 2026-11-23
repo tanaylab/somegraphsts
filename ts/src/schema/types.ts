@@ -56,7 +56,9 @@ export type AbstractGraphConfiguration =
     | LineGraphConfiguration
     | LinesGraphConfiguration
     | BarsGraphConfiguration
-    | SeriesBarsGraphConfiguration;
+    | SeriesBarsGraphConfiguration
+    | DistributionGraphConfiguration
+    | DistributionsGraphConfiguration;
 
 /**
  * Some data of a {@link Graph} specifies what to display the data while being (as much as possible) independent of how
@@ -64,13 +66,21 @@ export type AbstractGraphConfiguration =
  * multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
  * for specific entities in the data.
  */
-export type AbstractGraphData = PointsGraphData | LineGraphData | LinesGraphData | BarsGraphData | SeriesBarsGraphData;
+export type AbstractGraphData =
+    | PointsGraphData
+    | LineGraphData
+    | LinesGraphData
+    | BarsGraphData
+    | SeriesBarsGraphData
+    | DistributionGraphData
+    | DistributionsGraphData;
 
 /**
  * The type of a figure we can display. This is a combination of some {@link AbstractGraphData} and {@link
  * AbstractGraphConfiguration}.
  */
-export type Graph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph;
+export type Graph =
+    PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph;
 
 /** A width and a height, in whole pixels, which are 1/96 of an inch. */
 export interface PixelSize {
@@ -1485,6 +1495,223 @@ export interface SeriesBarsGraph {
     data: SeriesBarsGraphData;
     /** How to display it. */
     configuration: SeriesBarsGraphConfiguration;
+}
+
+/**
+ * Possible styles for visualizing a distribution:
+ *
+ *   - `CurveDistribution` draws a density curve (the default).
+ *   - `ViolinDistribution` draws a density curve, mirrored below the values axis.
+ *   - `BoxDistribution` draws a box with whiskers to show important distribution values.
+ *   - `BoxOutliersDistribution` draws a box with outlier points and whiskers to show important distribution values.
+ *   - `CurveBoxDistribution` combines a curve and a box.
+ *   - `ViolinBoxDistribution` combines a violin and a box.
+ *   - `HistogramDistribution` draws a histogram of the distribution.
+ *   - `CumulativeDistribution` draws a cumulative distribution (aka "CDF"). This one allows for additional
+ *     configuration options.
+ */
+export type DistributionStyle =
+    | "CurveDistribution"
+    | "ViolinDistribution"
+    | "BoxDistribution"
+    | "BoxOutliersDistribution"
+    | "CurveBoxDistribution"
+    | "ViolinBoxDistribution"
+    | "HistogramDistribution"
+    | "CumulativeDistribution";
+
+/**
+ * Configure the style of the distribution(s) in a graph.
+ *
+ * The `values_orientation` will determine the overall orientation of the graph.
+ *
+ * The `line.color` is chosen automatically by default. You can override it by the `color` of the {@link
+ * DistributionData} (per distribution, when showing multiple ones). By default, the distribution is filled. Plotly only
+ * allows for solid lines for distributions, and always fills histogram plots without any line.
+ *
+ * If `normalize` is set, the density axis shows the fraction of the entries instead of their count; this is only
+ * allowed for `HistogramDistribution` and `CumulativeDistribution`. For a `CumulativeDistribution`, if
+ * `cumulative_descending` is set, we count the entries down to some value (so the graph is descending) instead of up to
+ * some value (so the graph is ascending).
+ *
+ * The `points_title` (if any) titles the names of the values drawn as points in their hovers, as `title: name`.
+ */
+export interface DistributionConfiguration {
+    /** Whether the values are shown in the vertical or the horizontal axis. */
+    values_orientation: ValuesOrientation;
+    /** The style used to show the distribution. */
+    style: DistributionStyle;
+    /** How to show the outline of the distribution. */
+    line: LineConfiguration;
+    /** Normalize the density (or the histogram counts). */
+    normalize: boolean;
+    /** Show the cumulative distribution in descending order. */
+    cumulative_descending: boolean;
+    /** The title of the names of the values drawn as points in their hovers, as `title: name`. */
+    points_title: string | null;
+}
+
+/**
+ * Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
+ * counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its
+ * default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`, and
+ * its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style`
+ * is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
+ * `distribution.normalize` and `density_axis.scale.percent` settings.
+ */
+export interface DistributionGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "DistributionGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** How to show the distribution. */
+    distribution: DistributionConfiguration;
+    /** The axis showing the values. */
+    value_axis: AxisConfiguration;
+    /** Bands partitioning the graph by the value axis. */
+    value_bands: BandsConfiguration;
+    /** The axis showing the density. */
+    density_axis: AxisConfiguration;
+    /** Bands partitioning the graph by the cumulative axis. */
+    cumulative_bands: BandsConfiguration;
+}
+
+/**
+ * Configure a graph for showing multiple distributions.
+ *
+ * This is similar to {@link DistributionGraphConfiguration}, with additions to deal with having multiple distributions.
+ * The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The
+ * inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the
+ * `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a
+ * `series_axis.title`.
+ *
+ * By default, the distributions are plotted next to each other, each in its own sub-graph (see {@link
+ * SubGraphsConfiguration}). If `sub_graphs.separate` is false, overlay the distributions on top of each other; this
+ * can't be done for the box styles.
+ *
+ * With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
+ * to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
+ * parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not
+ * applicable. Otherwise, the `series_axis` must be left at its default.
+ */
+export interface DistributionsGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "DistributionsGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** How to show each distribution. */
+    distribution: DistributionConfiguration;
+    /** The axis showing the values. */
+    value_axis: AxisConfiguration;
+    /** Bands partitioning the graph by the value axis. */
+    value_bands: BandsConfiguration;
+    /** The axis showing the density. */
+    density_axis: AxisConfiguration;
+    /** The axis listing the distributions. */
+    series_axis: AxisConfiguration;
+    /** Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size. */
+    sub_graphs: SubGraphsConfiguration;
+}
+
+/**
+ * One distribution of a {@link DistributionGraphData} or a {@link DistributionsGraphData}. The `values` are required
+ * and numeric; their title is the value axis title (shared by all the distributions of a multiple distributions graph).
+ * The `points` hold the hovers and mask of these values; masked values are left out of the distribution. Hovers are
+ * shown for the values that are drawn as points (along the cumulative curve, or the outliers of a box). The `hover` (if
+ * any) is prefixed to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple
+ * distributions graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out
+ * of a multiple distributions graph. The `color` overrides the configuration for this distribution; a `null` means the
+ * configuration default is used.
+ */
+export interface DistributionData {
+    /** The values whose distribution is shown; their title is the value axis title. */
+    values: VectorValuesData;
+    /** The names, hovers and mask of the values. */
+    points: VectorEntitiesData;
+    /** The name of the distribution. */
+    name: string | null;
+    /** Prefixed to the hover of each value. */
+    hover: string | null;
+    /** Whether to show the distribution at all (in a graph of multiple distributions). */
+    is_shown: boolean;
+    /** The color of the distribution. */
+    color: string | null;
+}
+
+/**
+ * The data for a single distribution graph: the `distribution` (see {@link DistributionData}), whose `is_shown` must be
+ * `true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify the
+ * `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph. This
+ * will override whatever is specified in the configuration.
+ *
+ * The `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.
+ */
+export interface DistributionGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "DistributionGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The distribution to show. */
+    distribution: DistributionData;
+    /** Override the offsets of the value bands. */
+    value_bands: BandsData;
+    /** Override the offsets of the cumulative bands. */
+    cumulative_bands: BandsData;
+}
+
+/**
+ * The data for a multiple distributions graph, a {@link DistributionData} per distribution. By default, all the titles
+ * are empty. You can specify the overall `figure_title`. The value axis title is the title of the `values` of the
+ * distributions: all the distributions that give one must give the same.
+ *
+ * If `order` is specified, we reorder the distributions accordingly. This allows controlling which distributions will
+ * appear on top of the others.
+ *
+ * The `density_axis_title` titles the inner density axis. The `series_axis_title` titles the cross-series names axis
+ * and may only be specified with separate sub-graphs (`sub_graphs.separate`). At most one of the two may be specified;
+ * with separate sub-graphs, whichever is given is used to title the series axis.
+ */
+export interface DistributionsGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "DistributionsGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The distributions to show. */
+    distributions: DistributionData[];
+    /** The order to show the distributions in. */
+    order: Index[] | Buffer | null;
+    /** The title of the axis showing the density. */
+    density_axis_title: string | null;
+    /** The title of the axis listing the distributions. */
+    series_axis_title: string | null;
+    /** Override the offsets of the value bands. */
+    value_bands: BandsData;
+}
+
+/**
+ * A graph for visualizing a single distribution. See {@link DistributionGraphData} and {@link
+ * DistributionGraphConfiguration}.
+ */
+export interface DistributionGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "DistributionGraph";
+    /** What to display. */
+    data: DistributionGraphData;
+    /** How to display it. */
+    configuration: DistributionGraphConfiguration;
+}
+
+/**
+ * A graph for visualizing multiple distributions. See {@link DistributionsGraphData} and {@link
+ * DistributionsGraphConfiguration}.
+ */
+export interface DistributionsGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "DistributionsGraph";
+    /** What to display. */
+    data: DistributionsGraphData;
+    /** How to display it. */
+    configuration: DistributionsGraphConfiguration;
 }
 
 /** A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner. */

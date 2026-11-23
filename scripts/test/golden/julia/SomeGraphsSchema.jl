@@ -10,10 +10,15 @@ export AbstractGraphData
 export AutomaticColors
 export BaseHoverFormat
 export Box
+export BoxDistribution
+export BoxOutliersDistribution
 export CategoricalPalette
 export Circle
 export ContinuousPalette
+export CurveBoxDistribution
+export CurveDistribution
 export DashLine
+export DistributionStyle
 export Drawn
 export Edge
 export Failed
@@ -49,6 +54,8 @@ export SolidLine
 export Square
 export Status
 export Triangle
+export ViolinBoxDistribution
+export ViolinDistribution
 export complete
 export fast
 export from_wire
@@ -159,6 +166,27 @@ How to draw the points.
 The style of a line.
 """
 @enum LineStyle SolidLine DashLine
+
+"""
+    @enum DistributionStyle begin
+        CurveDistribution
+        ViolinDistribution
+        BoxDistribution
+        BoxOutliersDistribution
+        CurveBoxDistribution
+        ViolinBoxDistribution
+    end
+
+How to show a distribution, with values too long to declare on one line.
+"""
+@enum DistributionStyle begin
+    CurveDistribution
+    ViolinDistribution
+    BoxDistribution
+    BoxOutliersDistribution
+    CurveBoxDistribution
+    ViolinBoxDistribution
+end
 
 """
     @enum Status complete partial
@@ -644,16 +672,22 @@ end
     @kwdef mutable struct LineData
         ys::AbstractVector{<:Real} = Float32[0, 1]
         name::Maybe{String} = nothing
+        distribution::DistributionStyle = CurveDistribution
+        distributions::AbstractVector{<:DistributionStyle} = DistributionStyle[CurveDistribution]
     end
 
 The data of one line.
 
   - `ys`: The y of each point of the line.
   - `name`: The name of the line, if any.
+  - `distribution`: How to show the distribution of the y of the line.
+  - `distributions`: Other ways to show the distribution of the y of the line.
 """
 @kwdef mutable struct LineData
     ys::AbstractVector{<:Real} = Float32[0, 1]
     name::Maybe{String} = nothing
+    distribution::DistributionStyle = CurveDistribution
+    distributions::AbstractVector{<:DistributionStyle} = DistributionStyle[CurveDistribution]
 end
 
 """
@@ -1169,8 +1203,8 @@ function Base.convert(::Type{Edge}, value::Tuple{Any, Any})::Edge
     return Edge(; source = value[1], target = value[2])
 end
 
-function Base.convert(::Type{LineData}, value::Tuple{Any, Any})::LineData
-    return LineData(; ys = value[1], name = value[2])
+function Base.convert(::Type{LineData}, value::Tuple{Any, Any, Any, Any})::LineData
+    return LineData(; ys = value[1], name = value[2], distribution = value[3], distributions = value[4])
 end
 
 function Base.convert(::Type{SizesConfiguration}, value::Tuple{Any, Any, Any})::SizesConfiguration
@@ -2833,15 +2867,30 @@ function write_struct(value::LineData, writer::WireWriter, path::AbstractString)
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).name")
             end
         ),
+        "distribution" => string(value.distribution),
+        "distributions" => Core.invokelatest(
+            write_vector,
+            String,
+            (element_0, path_0) -> string(element_0),
+            value.distributions,
+            "$(path).distributions",
+        )::Vector{String},
     )
 end
 
 function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineData
-    object = read_object(json, path, ("ys", "name"), nothing)
+    object = read_object(json, path, ("ys", "name", "distribution", "distributions"), nothing)
     return Core.invokelatest(
         LineData,
         read_bufferable(object["ys"], reader, "$(path).ys", :number),
         (object["name"] === nothing ? nothing : read_string(object["name"], "$(path).name")),
+        read_enum(DistributionStyle, object["distribution"], "$(path).distribution"),
+        read_vector(
+            DistributionStyle,
+            (element_0, path_0) -> read_enum(DistributionStyle, element_0, path_0),
+            object["distributions"],
+            "$(path).distributions",
+        ),
     )::LineData
 end
 

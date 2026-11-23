@@ -296,8 +296,8 @@ describe("validate_message", () => {
 
     it("checks each element of a list of structs", () => {
         const lines = [
-            { ys: [1], name: null },
-            { ys: { $buffer: 0 }, name: 5 },
+            { ys: [1], name: null, distribution: "CurveDistribution", distributions: [] },
+            { ys: { $buffer: 0 }, name: 5, distribution: "BoxDistribution", distributions: ["ViolinDistribution"] },
         ];
         assert.deepEqual(problems_of(graph_with({ lines })), ["graph.data.lines[1].name: must be string or null"]);
     });

@@ -726,7 +726,12 @@
     {
         "name": "a wrong field of a struct in a list",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "lines"], "to": [{ "ys": [1], "name": 5 }] }],
+        "patches": [
+            {
+                "set": ["data", "lines"],
+                "to": [{ "ys": [1], "name": 5, "distribution": "CurveDistribution", "distributions": [] }]
+            }
+        ],
         "error": { "path": ["data", "lines", 0, "name"], "message": "expected a string" }
     },
     {
@@ -750,7 +755,14 @@
     {
         "name": "a buffer of a struct in a list which isn't described",
         "base": "points_graph_defaults.json",
-        "patches": [{ "set": ["data", "lines"], "to": [{ "ys": { "$buffer": 9 }, "name": null }] }],
+        "patches": [
+            {
+                "set": ["data", "lines"],
+                "to": [
+                    { "ys": { "$buffer": 9 }, "name": null, "distribution": "CurveDistribution", "distributions": [] }
+                ]
+            }
+        ],
         "error": { "path": ["data", "lines", 0, "ys"], "message": "refers to the buffer 9, but there are only 4" }
     },
     {

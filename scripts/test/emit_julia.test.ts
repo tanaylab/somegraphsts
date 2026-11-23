@@ -146,6 +146,15 @@ describe("julia_module emits", () => {
         assert.ok(julia.includes(`${write}::Vector{String}`));
     });
 
+    it("declares an enum on one line, or in a block with a value per line if that line is too long", () => {
+        assert.match(julia, /^ {4}@enum Mode fast slow$/m);
+        assert.match(julia, /^@enum Mode fast slow$/m);
+        const values = Array.from({ length: 8 }, (_, index) => `LongValueNumber${String(index)}`);
+        const long = julia_of({ Style: { description: "A style.", type: "string", enum: values } });
+        assert.ok(long.includes(`\n    @enum Style begin\n        ${values.join("\n        ")}\n    end\n`));
+        assert.ok(long.includes(`\n@enum Style begin\n    ${values.join("\n    ")}\nend\n`));
+    });
+
     it("converts arrays into the members of their unions, also as the elements of vectors of a union", () => {
         const shorthands = julia_of({
             Index: INDEX,

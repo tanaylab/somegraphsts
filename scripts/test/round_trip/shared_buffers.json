@@ -22,7 +22,14 @@
         "edges": null,
         "edge_styles": null,
         "styles": ["SolidLine"],
-        "lines": [{ "ys": { "$buffer": 0 }, "name": null }]
+        "lines": [
+            {
+                "ys": { "$buffer": 0 },
+                "name": null,
+                "distribution": "CurveDistribution",
+                "distributions": ["CurveDistribution"]
+            }
+        ]
     },
     "buffers": [
         { "dtype": "float64", "values": [0.5, 2] },

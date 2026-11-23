@@ -367,10 +367,10 @@
     .check_typed_matrix_strings
 )
 
-# The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
-.check_enums <- function(values) {
+# The check of a vector of the values of an enum, each of which is one of the `values` (or `NA`, if `is_nullable`).
+.check_enums <- function(values, is_nullable) {
     what <- paste0("one of ", paste0("\"", values, "\"", collapse = ", "))
-    .check_vector("character", what, is.character, function(elements) elements %in% values, as.character)
+    .check_vector("character", what, is.character, function(elements) elements %in% values, as.character)(is_nullable)
 }
 
 # The check of a list, each of whose elements is checked by `check_element`.
@@ -1452,6 +1452,14 @@ NULL
 #' @name LineStyle
 NULL
 
+#' How to show a distribution, with values too long to declare on one line.
+#'
+#' Its value is one of \code{"CurveDistribution"}, \code{"ViolinDistribution"}, \code{"BoxDistribution"},
+#' \code{"BoxOutliersDistribution"}, \code{"CurveBoxDistribution"}, \code{"ViolinBoxDistribution"}.
+#'
+#' @name DistributionStyle
+NULL
+
 #' The shape of the points: a \link{Circle} or a \link{Polygon}.
 #'
 #' This is a union, which has no constructor. Its members are \link{Circle}, \link{Square}, \link{Triangle}.
@@ -1853,19 +1861,84 @@ Edge <- function(source, target) {
 #'
 #' @param ys The y of each point of the line.
 #' @param name The name of the line, if any.
+#' @param distribution How to show the distribution of the y of the line.
+#' @param distributions Other ways to show the distribution of the y of the line.
 #' @return A new \code{LineData}.
 #' @export
-LineData <- function(ys = c(0, 1), name = NULL) {
-    .new_struct(c("LineData", "SchemaStruct"), list(ys = ys, name = name))
+LineData <- function(
+    ys = c(0, 1),
+    name = NULL,
+    distribution = "CurveDistribution",
+    distributions = c("CurveDistribution")
+) {
+    .new_struct(
+        c("LineData", "SchemaStruct"),
+        list(ys = ys, name = name, distribution = distribution, distributions = distributions)
+    )
 }
 
-.struct_fields$LineData <- list(ys = .check_typed_doubles, name = .check_maybe(.check_str))
+.struct_fields$LineData <- list(
+    ys = .check_typed_doubles,
+    name = .check_maybe(.check_str),
+    distribution = .check_enum(
+        c(
+            "CurveDistribution",
+            "ViolinDistribution",
+            "BoxDistribution",
+            "BoxOutliersDistribution",
+            "CurveBoxDistribution",
+            "ViolinBoxDistribution"
+        )
+    ),
+    distributions = .check_enums(
+        c(
+            "CurveDistribution",
+            "ViolinDistribution",
+            "BoxDistribution",
+            "BoxOutliersDistribution",
+            "CurveBoxDistribution",
+            "ViolinBoxDistribution"
+        ),
+        FALSE
+    )
+)
 
 .struct_wire$LineData <- list(
     kind = NULL,
     fields = list(
         ys = list(write = .write_buffer, read = .read_typed_doubles),
-        name = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+        name = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        distribution = list(
+            write = .write_value,
+            read = .read_enum(
+                "DistributionStyle",
+                c(
+                    "CurveDistribution",
+                    "ViolinDistribution",
+                    "BoxDistribution",
+                    "BoxOutliersDistribution",
+                    "CurveBoxDistribution",
+                    "ViolinBoxDistribution"
+                )
+            )
+        ),
+        distributions = list(
+            write = .write_values,
+            read = .read_vector(
+                .read_enum(
+                    "DistributionStyle",
+                    c(
+                        "CurveDistribution",
+                        "ViolinDistribution",
+                        "BoxDistribution",
+                        "BoxOutliersDistribution",
+                        "CurveBoxDistribution",
+                        "ViolinBoxDistribution"
+                    )
+                ),
+                character(1)
+            )
+        )
     )
 )
 
@@ -2042,8 +2115,8 @@ PointsGraphData <- function(
     tree = .check_maybe(.check_instance("hclust")),
     polygon = .check_maybe(.check_list(.to_struct("Point"))),
     edges = .check_maybe(.check_list(.to_struct("Edge"))),
-    edge_styles = .check_maybe(.check_enums(c("SolidLine", "DashLine"))(FALSE)),
-    styles = .check_enums(c("SolidLine", "DashLine"))(FALSE),
+    edge_styles = .check_maybe(.check_enums(c("SolidLine", "DashLine"), FALSE)),
+    styles = .check_enums(c("SolidLine", "DashLine"), FALSE),
     lines = .check_list(.to_struct("LineData"))
 )
 

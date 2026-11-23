@@ -717,10 +717,15 @@ function read_expression(type: FieldType, json: string, path: string, depth: num
     }
 }
 
-// The declaration of an enum, with its docstring.
+// The declaration of an enum, with its docstring. It is one line, unless that line (indented in the docstring) is too
+// long, and then it is a `begin` block with a value per line.
 function enum_declaration(definition: EnumDefinition): string {
-    const declaration = `@enum ${definition.name} ${definition.values.join(" ")}`;
-    return docstring([declaration], definition.doc, []) + declaration;
+    const line = `@enum ${definition.name} ${definition.values.join(" ")}`;
+    const lines =
+        INDENT.length + line.length <= LINE_WIDTH
+            ? [line]
+            : [`@enum ${definition.name} begin`, ...definition.values.map((value) => `${INDENT}${value}`), "end"];
+    return docstring(lines, definition.doc, []) + lines.join("\n");
 }
 
 // The declaration of `Graph{D, C}`, with its docstring.

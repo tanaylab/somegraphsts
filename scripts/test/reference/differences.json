@@ -275,6 +275,24 @@
     },
     {
         "language": "julia",
+        "name": "DistributionsGraphData",
+        "field": "distributions",
+        "aspect": "type",
+        "reference": "Vector{DistributionData}",
+        "ours": "AbstractVector{<:DistributionData}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "DistributionsGraphData",
+        "field": "order",
+        "aspect": "type",
+        "reference": "Maybe{Vector{Int32}}",
+        "ours": "Maybe{AbstractVector{<:Integer}}",
+        "reason": "It holds indices of distributions, so it is an Index vector, like the order of VectorEntitiesData."
+    },
+    {
+        "language": "julia",
         "name": "EdgesData",
         "field": "styles",
         "aspect": "type",
@@ -647,6 +665,15 @@
         "language": "python",
         "name": "SeriesBarsGraphData",
         "field": "annotations_order",
+        "aspect": "type",
+        "reference": "IntegersVector | None",
+        "ours": "npt.NDArray[np.integer[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "DistributionsGraphData",
+        "field": "order",
         "aspect": "type",
         "reference": "IntegersVector | None",
         "ours": "npt.NDArray[np.integer[Any]] | None",

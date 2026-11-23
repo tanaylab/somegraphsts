@@ -22,11 +22,25 @@ export BarsGraphData
 export BaseHoverFormat
 export BordersData
 export Box
+export BoxDistribution
+export BoxOutliersDistribution
 export CategoricalPalette
 export ColorsConfiguration
 export ContinuousPalette
+export CumulativeDistribution
+export CurveBoxDistribution
+export CurveDistribution
 export DashDotLine
 export DashLine
+export DistributionConfiguration
+export DistributionData
+export DistributionGraph
+export DistributionGraphConfiguration
+export DistributionGraphData
+export DistributionStyle
+export DistributionsGraph
+export DistributionsGraphConfiguration
+export DistributionsGraphData
 export DotLine
 export Edge
 export EdgesData
@@ -34,6 +48,7 @@ export FigureConfiguration
 export Graph
 export GraphSizes
 export HeatmapGraphPlacement
+export HistogramDistribution
 export HorizontalValues
 export HoverFormat
 export LegendConfiguration
@@ -91,6 +106,8 @@ export VectorHoverTexts
 export VectorHoverValues
 export VectorValuesData
 export VerticalValues
+export ViolinBoxDistribution
+export ViolinDistribution
 export from_wire
 export precompile_wire
 export to_wire
@@ -223,6 +240,41 @@ If stacking elements, how to do so:
 @enum Stacking StackValues StackFractions
 
 """
+    @enum DistributionStyle begin
+        CurveDistribution
+        ViolinDistribution
+        BoxDistribution
+        BoxOutliersDistribution
+        CurveBoxDistribution
+        ViolinBoxDistribution
+        HistogramDistribution
+        CumulativeDistribution
+    end
+
+Possible styles for visualizing a distribution:
+
+  - `CurveDistribution` draws a density curve (the default).
+  - `ViolinDistribution` draws a density curve, mirrored below the values axis.
+  - `BoxDistribution` draws a box with whiskers to show important distribution values.
+  - `BoxOutliersDistribution` draws a box with outlier points and whiskers to show important distribution values.
+  - `CurveBoxDistribution` combines a curve and a box.
+  - `ViolinBoxDistribution` combines a violin and a box.
+  - `HistogramDistribution` draws a histogram of the distribution.
+  - `CumulativeDistribution` draws a cumulative distribution (aka "CDF"). This one allows for additional configuration
+    options.
+"""
+@enum DistributionStyle begin
+    CurveDistribution
+    ViolinDistribution
+    BoxDistribution
+    BoxOutliersDistribution
+    CurveBoxDistribution
+    ViolinBoxDistribution
+    HistogramDistribution
+    CumulativeDistribution
+end
+
+"""
     mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
         data::D
         configuration::C
@@ -231,8 +283,8 @@ If stacking elements, how to do so:
 The type of a figure we can display. This is a combination of some [`AbstractGraphData`](@ref) and
 [`AbstractGraphConfiguration`](@ref).
 
-Each kind of graph is an alias: [`PointsGraph`](@ref), [`LineGraph`](@ref), [`LinesGraph`](@ref), [`BarsGraph`](@ref)
-and [`SeriesBarsGraph`](@ref).
+Each kind of graph is an alias: [`PointsGraph`](@ref), [`LineGraph`](@ref), [`LinesGraph`](@ref), [`BarsGraph`](@ref),
+[`SeriesBarsGraph`](@ref), [`DistributionGraph`](@ref) and [`DistributionsGraph`](@ref).
 """
 mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
     data::D
@@ -2727,6 +2779,260 @@ function SeriesBarsGraph(;  # NOLINT
 end
 
 """
+    @kwdef mutable struct DistributionConfiguration
+        values_orientation::ValuesOrientation = HorizontalValues
+        style::DistributionStyle = CurveDistribution
+        line::LineConfiguration = LineConfiguration(; is_filled = true)
+        normalize::Bool = false
+        cumulative_descending::Bool = false
+        points_title::Maybe{String} = nothing
+    end
+
+Configure the style of the distribution(s) in a graph.
+
+The `values_orientation` will determine the overall orientation of the graph.
+
+The `line.color` is chosen automatically by default. You can override it by the `color` of the
+[`DistributionData`](@ref) (per distribution, when showing multiple ones). By default, the distribution is filled.
+Plotly only allows for solid lines for distributions, and always fills histogram plots without any line.
+
+If `normalize` is set, the density axis shows the fraction of the entries instead of their count; this is only allowed
+for `HistogramDistribution` and `CumulativeDistribution`. For a `CumulativeDistribution`, if `cumulative_descending` is
+set, we count the entries down to some value (so the graph is descending) instead of up to some value (so the graph is
+ascending).
+
+The `points_title` (if any) titles the names of the values drawn as points in their hovers, as `title: name`.
+
+  - `values_orientation`: Whether the values are shown in the vertical or the horizontal axis.
+  - `style`: The style used to show the distribution.
+  - `line`: How to show the outline of the distribution.
+  - `normalize`: Normalize the density (or the histogram counts).
+  - `cumulative_descending`: Show the cumulative distribution in descending order.
+  - `points_title`: The title of the names of the values drawn as points in their hovers, as `title: name`.
+"""
+@kwdef mutable struct DistributionConfiguration
+    values_orientation::ValuesOrientation = HorizontalValues
+    style::DistributionStyle = CurveDistribution
+    line::LineConfiguration = LineConfiguration(; is_filled = true)
+    normalize::Bool = false
+    cumulative_descending::Bool = false
+    points_title::Maybe{String} = nothing
+end
+
+"""
+    @kwdef mutable struct DistributionGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        distribution::DistributionConfiguration = DistributionConfiguration()
+        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        value_bands::BandsConfiguration = BandsConfiguration()
+        density_axis::AxisConfiguration = AxisConfiguration()
+        cumulative_bands::BandsConfiguration = BandsConfiguration()
+    end
+
+Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
+counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its
+default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`, and
+its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style` is
+`CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
+`distribution.normalize` and `density_axis.scale.percent` settings.
+
+  - `figure`: How to size the overall figure.
+  - `distribution`: How to show the distribution.
+  - `value_axis`: The axis showing the values.
+  - `value_bands`: Bands partitioning the graph by the value axis.
+  - `density_axis`: The axis showing the density.
+  - `cumulative_bands`: Bands partitioning the graph by the cumulative axis.
+"""
+@kwdef mutable struct DistributionGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    distribution::DistributionConfiguration = DistributionConfiguration()
+    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    value_bands::BandsConfiguration = BandsConfiguration()
+    density_axis::AxisConfiguration = AxisConfiguration()
+    cumulative_bands::BandsConfiguration = BandsConfiguration()
+end
+
+"""
+    @kwdef mutable struct DistributionsGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        distribution::DistributionConfiguration = DistributionConfiguration()
+        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        value_bands::BandsConfiguration = BandsConfiguration()
+        density_axis::AxisConfiguration = AxisConfiguration()
+        series_axis::AxisConfiguration = AxisConfiguration()
+        sub_graphs::SubGraphsConfiguration = SubGraphsConfiguration(; separate = true)
+    end
+
+Configure a graph for showing multiple distributions.
+
+This is similar to [`DistributionGraphConfiguration`](@ref), with additions to deal with having multiple distributions.
+The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The
+inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the `density_axis.title`
+is a fallback title of the cross-series names axis instead, so it can't be combined with a `series_axis.title`.
+
+By default, the distributions are plotted next to each other, each in its own sub-graph (see
+[`SubGraphsConfiguration`](@ref)). If `sub_graphs.separate` is false, overlay the distributions on top of each other;
+this can't be done for the box styles.
+
+With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next to
+the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
+parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not applicable.
+Otherwise, the `series_axis` must be left at its default.
+
+  - `figure`: How to size the overall figure.
+  - `distribution`: How to show each distribution.
+  - `value_axis`: The axis showing the values.
+  - `value_bands`: Bands partitioning the graph by the value axis.
+  - `density_axis`: The axis showing the density.
+  - `series_axis`: The axis listing the distributions.
+  - `sub_graphs`: Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size.
+"""
+@kwdef mutable struct DistributionsGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    distribution::DistributionConfiguration = DistributionConfiguration()
+    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    value_bands::BandsConfiguration = BandsConfiguration()
+    density_axis::AxisConfiguration = AxisConfiguration()
+    series_axis::AxisConfiguration = AxisConfiguration()
+    sub_graphs::SubGraphsConfiguration = SubGraphsConfiguration(; separate = true)
+end
+
+"""
+    @kwdef mutable struct DistributionData
+        values::VectorValuesData = VectorValuesData()
+        points::VectorEntitiesData = VectorEntitiesData()
+        name::Maybe{String} = nothing
+        hover::Maybe{String} = nothing
+        is_shown::Bool = true
+        color::Maybe{String} = nothing
+    end
+
+One distribution of a [`DistributionGraphData`](@ref) or a [`DistributionsGraphData`](@ref). The `values` are required
+and numeric; their title is the value axis title (shared by all the distributions of a multiple distributions graph).
+The `points` hold the hovers and mask of these values; masked values are left out of the distribution. Hovers are shown
+for the values that are drawn as points (along the cumulative curve, or the outliers of a box). The `hover` (if any) is
+prefixed to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple distributions
+graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out of a multiple
+distributions graph. The `color` overrides the configuration for this distribution; a `nothing` means the configuration
+default is used.
+
+  - `values`: The values whose distribution is shown; their title is the value axis title.
+  - `points`: The names, hovers and mask of the values.
+  - `name`: The name of the distribution.
+  - `hover`: Prefixed to the hover of each value.
+  - `is_shown`: Whether to show the distribution at all (in a graph of multiple distributions).
+  - `color`: The color of the distribution.
+"""
+@kwdef mutable struct DistributionData
+    values::VectorValuesData = VectorValuesData()
+    points::VectorEntitiesData = VectorEntitiesData()
+    name::Maybe{String} = nothing
+    hover::Maybe{String} = nothing
+    is_shown::Bool = true
+    color::Maybe{String} = nothing
+end
+
+"""
+    @kwdef mutable struct DistributionGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        distribution::DistributionData = DistributionData()
+        value_bands::BandsData = BandsData()
+        cumulative_bands::BandsData = BandsData()
+    end
+
+The data for a single distribution graph: the `distribution` (see [`DistributionData`](@ref)), whose `is_shown` must be
+`true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify the
+`value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph. This will
+override whatever is specified in the configuration.
+
+The `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.
+
+  - `figure_title`: The title of the figure.
+  - `distribution`: The distribution to show.
+  - `value_bands`: Override the offsets of the value bands.
+  - `cumulative_bands`: Override the offsets of the cumulative bands.
+"""
+@kwdef mutable struct DistributionGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    distribution::DistributionData = DistributionData()
+    value_bands::BandsData = BandsData()
+    cumulative_bands::BandsData = BandsData()
+end
+
+"""
+    @kwdef mutable struct DistributionsGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        distributions::AbstractVector{<:DistributionData} = DistributionData[]
+        order::Maybe{AbstractVector{<:Integer}} = nothing
+        density_axis_title::Maybe{String} = nothing
+        series_axis_title::Maybe{String} = nothing
+        value_bands::BandsData = BandsData()
+    end
+
+The data for a multiple distributions graph, a [`DistributionData`](@ref) per distribution. By default, all the titles
+are empty. You can specify the overall `figure_title`. The value axis title is the title of the `values` of the
+distributions: all the distributions that give one must give the same.
+
+If `order` is specified, we reorder the distributions accordingly. This allows controlling which distributions will
+appear on top of the others.
+
+The `density_axis_title` titles the inner density axis. The `series_axis_title` titles the cross-series names axis and
+may only be specified with separate sub-graphs (`sub_graphs.separate`). At most one of the two may be specified; with
+separate sub-graphs, whichever is given is used to title the series axis.
+
+  - `figure_title`: The title of the figure.
+  - `distributions`: The distributions to show.
+  - `order`: The order to show the distributions in.
+  - `density_axis_title`: The title of the axis showing the density.
+  - `series_axis_title`: The title of the axis listing the distributions.
+  - `value_bands`: Override the offsets of the value bands.
+"""
+@kwdef mutable struct DistributionsGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    distributions::AbstractVector{<:DistributionData} = DistributionData[]
+    order::Maybe{AbstractVector{<:Integer}} = nothing
+    density_axis_title::Maybe{String} = nothing
+    series_axis_title::Maybe{String} = nothing
+    value_bands::BandsData = BandsData()
+end
+
+"""
+    DistributionGraph = Graph{DistributionGraphData, DistributionGraphConfiguration}
+
+A graph for visualizing a single distribution. See [`DistributionGraphData`](@ref) and
+[`DistributionGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const DistributionGraph = Graph{DistributionGraphData, DistributionGraphConfiguration}
+
+function DistributionGraph(;  # NOLINT
+    data = DistributionGraphData(),
+    configuration = DistributionGraphConfiguration(),
+)::DistributionGraph
+    return DistributionGraph(data, configuration)
+end
+
+"""
+    DistributionsGraph = Graph{DistributionsGraphData, DistributionsGraphConfiguration}
+
+A graph for visualizing multiple distributions. See [`DistributionsGraphData`](@ref) and
+[`DistributionsGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const DistributionsGraph = Graph{DistributionsGraphData, DistributionsGraphConfiguration}
+
+function DistributionsGraph(;  # NOLINT
+    data = DistributionsGraphData(),
+    configuration = DistributionsGraphConfiguration(),
+)::DistributionsGraph
+    return DistributionsGraph(data, configuration)
+end
+
+"""
     @kwdef mutable struct PixelRectangle
         left::Int
         top::Int
@@ -3286,6 +3592,83 @@ function Base.convert(::Type{SeriesBarsGraphData}, value::Tuple{Any, Any, Any, A
         bars = value[4],
         annotations = value[5],
         annotations_order = value[6],
+    )
+end
+
+function Base.convert(
+    ::Type{DistributionConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any},
+)::DistributionConfiguration
+    return DistributionConfiguration(;
+        values_orientation = value[1],
+        style = value[2],
+        line = value[3],
+        normalize = value[4],
+        cumulative_descending = value[5],
+        points_title = value[6],
+    )
+end
+
+function Base.convert(
+    ::Type{DistributionGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any},
+)::DistributionGraphConfiguration
+    return DistributionGraphConfiguration(;
+        figure = value[1],
+        distribution = value[2],
+        value_axis = value[3],
+        value_bands = value[4],
+        density_axis = value[5],
+        cumulative_bands = value[6],
+    )
+end
+
+function Base.convert(
+    ::Type{DistributionsGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any},
+)::DistributionsGraphConfiguration
+    return DistributionsGraphConfiguration(;
+        figure = value[1],
+        distribution = value[2],
+        value_axis = value[3],
+        value_bands = value[4],
+        density_axis = value[5],
+        series_axis = value[6],
+        sub_graphs = value[7],
+    )
+end
+
+function Base.convert(::Type{DistributionData}, value::Tuple{Any, Any, Any, Any, Any, Any})::DistributionData
+    return DistributionData(;
+        values = value[1],
+        points = value[2],
+        name = value[3],
+        hover = value[4],
+        is_shown = value[5],
+        color = value[6],
+    )
+end
+
+function Base.convert(::Type{DistributionGraphData}, value::Tuple{Any, Any, Any, Any})::DistributionGraphData
+    return DistributionGraphData(;
+        figure_title = value[1],
+        distribution = value[2],
+        value_bands = value[3],
+        cumulative_bands = value[4],
+    )
+end
+
+function Base.convert(
+    ::Type{DistributionsGraphData},
+    value::Tuple{Any, Any, Any, Any, Any, Any},
+)::DistributionsGraphData
+    return DistributionsGraphData(;
+        figure_title = value[1],
+        distributions = value[2],
+        order = value[3],
+        density_axis_title = value[4],
+        series_axis_title = value[5],
+        value_bands = value[6],
     )
 end
 
@@ -4507,6 +4890,10 @@ function read_struct(
         return read_struct(BarsGraphConfiguration, json, reader, path)
     elseif kind == "SeriesBarsGraphConfiguration"
         return read_struct(SeriesBarsGraphConfiguration, json, reader, path)
+    elseif kind == "DistributionGraphConfiguration"
+        return read_struct(DistributionGraphConfiguration, json, reader, path)
+    elseif kind == "DistributionsGraphConfiguration"
+        return read_struct(DistributionsGraphConfiguration, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of AbstractGraphConfiguration: $(repr(kind))")
     end
@@ -4529,6 +4916,10 @@ function read_struct(
         return read_struct(BarsGraphData, json, reader, path)
     elseif kind == "SeriesBarsGraphData"
         return read_struct(SeriesBarsGraphData, json, reader, path)
+    elseif kind == "DistributionGraphData"
+        return read_struct(DistributionGraphData, json, reader, path)
+    elseif kind == "DistributionsGraphData"
+        return read_struct(DistributionsGraphData, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of AbstractGraphData: $(repr(kind))")
     end
@@ -4546,6 +4937,10 @@ function read_struct(::Type{Graph}, @nospecialize(json), reader::WireReader, pat
         return read_struct(BarsGraph, json, reader, path)
     elseif kind == "SeriesBarsGraph"
         return read_struct(SeriesBarsGraph, json, reader, path)
+    elseif kind == "DistributionGraph"
+        return read_struct(DistributionGraph, json, reader, path)
+    elseif kind == "DistributionsGraph"
+        return read_struct(DistributionsGraph, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of Graph: $(repr(kind))")
     end
@@ -6695,6 +7090,315 @@ function read_struct(
     )
 end
 
+function write_struct(value::DistributionConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "values_orientation" => string(value.values_orientation),
+        "style" => string(value.style),
+        "line" => write_struct(value.line, writer, "$(path).line"),
+        "normalize" => write_boolean(value.normalize, "$(path).normalize"),
+        "cumulative_descending" => write_boolean(value.cumulative_descending, "$(path).cumulative_descending"),
+        "points_title" => (
+            let maybe_0 = value.points_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_title")
+            end
+        ),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionConfiguration
+    object = read_object(
+        json,
+        path,
+        ("values_orientation", "style", "line", "normalize", "cumulative_descending", "points_title"),
+        nothing,
+    )
+    return DistributionConfiguration(
+        read_enum(ValuesOrientation, object["values_orientation"], "$(path).values_orientation"),
+        read_enum(DistributionStyle, object["style"], "$(path).style"),
+        read_struct(LineConfiguration, object["line"], reader, "$(path).line"),
+        read_boolean(object["normalize"], "$(path).normalize"),
+        read_boolean(object["cumulative_descending"], "$(path).cumulative_descending"),
+        (object["points_title"] === nothing ? nothing : read_string(object["points_title"], "$(path).points_title")),
+    )
+end
+
+function write_struct(
+    value::DistributionGraphConfiguration,
+    writer::WireWriter,
+    path::AbstractString,
+)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "DistributionGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "distribution" => write_struct(value.distribution, writer, "$(path).distribution"),
+        "value_axis" => write_struct(value.value_axis, writer, "$(path).value_axis"),
+        "value_bands" => write_struct(value.value_bands, writer, "$(path).value_bands"),
+        "density_axis" => write_struct(value.density_axis, writer, "$(path).density_axis"),
+        "cumulative_bands" => write_struct(value.cumulative_bands, writer, "$(path).cumulative_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionGraphConfiguration
+    object = read_object(
+        json,
+        path,
+        ("figure", "distribution", "value_axis", "value_bands", "density_axis", "cumulative_bands"),
+        "DistributionGraphConfiguration",
+    )
+    return DistributionGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(DistributionConfiguration, object["distribution"], reader, "$(path).distribution"),
+        read_struct(AxisConfiguration, object["value_axis"], reader, "$(path).value_axis"),
+        read_struct(BandsConfiguration, object["value_bands"], reader, "$(path).value_bands"),
+        read_struct(AxisConfiguration, object["density_axis"], reader, "$(path).density_axis"),
+        read_struct(BandsConfiguration, object["cumulative_bands"], reader, "$(path).cumulative_bands"),
+    )
+end
+
+function write_struct(
+    value::DistributionsGraphConfiguration,
+    writer::WireWriter,
+    path::AbstractString,
+)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "DistributionsGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "distribution" => write_struct(value.distribution, writer, "$(path).distribution"),
+        "value_axis" => write_struct(value.value_axis, writer, "$(path).value_axis"),
+        "value_bands" => write_struct(value.value_bands, writer, "$(path).value_bands"),
+        "density_axis" => write_struct(value.density_axis, writer, "$(path).density_axis"),
+        "series_axis" => write_struct(value.series_axis, writer, "$(path).series_axis"),
+        "sub_graphs" => write_struct(value.sub_graphs, writer, "$(path).sub_graphs"),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionsGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionsGraphConfiguration
+    object = read_object(
+        json,
+        path,
+        ("figure", "distribution", "value_axis", "value_bands", "density_axis", "series_axis", "sub_graphs"),
+        "DistributionsGraphConfiguration",
+    )
+    return DistributionsGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(DistributionConfiguration, object["distribution"], reader, "$(path).distribution"),
+        read_struct(AxisConfiguration, object["value_axis"], reader, "$(path).value_axis"),
+        read_struct(BandsConfiguration, object["value_bands"], reader, "$(path).value_bands"),
+        read_struct(AxisConfiguration, object["density_axis"], reader, "$(path).density_axis"),
+        read_struct(AxisConfiguration, object["series_axis"], reader, "$(path).series_axis"),
+        read_struct(SubGraphsConfiguration, object["sub_graphs"], reader, "$(path).sub_graphs"),
+    )
+end
+
+function write_struct(value::DistributionData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "values" => write_struct(value.values, writer, "$(path).values"),
+        "points" => write_struct(value.points, writer, "$(path).points"),
+        "name" => (
+            let maybe_0 = value.name
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).name")
+            end
+        ),
+        "hover" => (
+            let maybe_0 = value.hover
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).hover")
+            end
+        ),
+        "is_shown" => write_boolean(value.is_shown, "$(path).is_shown"),
+        "color" => (
+            let maybe_0 = value.color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).color")
+            end
+        ),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionData
+    object = read_object(json, path, ("values", "points", "name", "hover", "is_shown", "color"), nothing)
+    return DistributionData(
+        read_struct(VectorValuesData, object["values"], reader, "$(path).values"),
+        read_struct(VectorEntitiesData, object["points"], reader, "$(path).points"),
+        (object["name"] === nothing ? nothing : read_string(object["name"], "$(path).name")),
+        (object["hover"] === nothing ? nothing : read_string(object["hover"], "$(path).hover")),
+        read_boolean(object["is_shown"], "$(path).is_shown"),
+        (object["color"] === nothing ? nothing : read_string(object["color"], "$(path).color")),
+    )
+end
+
+function write_struct(value::DistributionGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "DistributionGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "distribution" => write_struct(value.distribution, writer, "$(path).distribution"),
+        "value_bands" => write_struct(value.value_bands, writer, "$(path).value_bands"),
+        "cumulative_bands" => write_struct(value.cumulative_bands, writer, "$(path).cumulative_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionGraphData
+    object = read_object(
+        json,
+        path,
+        ("figure_title", "distribution", "value_bands", "cumulative_bands"),
+        "DistributionGraphData",
+    )
+    return DistributionGraphData(
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_struct(DistributionData, object["distribution"], reader, "$(path).distribution"),
+        read_struct(BandsData, object["value_bands"], reader, "$(path).value_bands"),
+        read_struct(BandsData, object["cumulative_bands"], reader, "$(path).cumulative_bands"),
+    )
+end
+
+function write_struct(value::DistributionsGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "DistributionsGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "distributions" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.distributions,
+            "$(path).distributions",
+        )::Vector{Dict{String, Any}},
+        "order" => (
+            let maybe_0 = value.order
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_buffer, maybe_0, writer, "$(path).order", :index)::Dict{String, Any}
+                end
+            end
+        ),
+        "density_axis_title" => (
+            let maybe_0 = value.density_axis_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).density_axis_title")
+            end
+        ),
+        "series_axis_title" => (
+            let maybe_0 = value.series_axis_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).series_axis_title")
+            end
+        ),
+        "value_bands" => write_struct(value.value_bands, writer, "$(path).value_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionsGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionsGraphData
+    object = read_object(
+        json,
+        path,
+        ("figure_title", "distributions", "order", "density_axis_title", "series_axis_title", "value_bands"),
+        "DistributionsGraphData",
+    )
+    return Core.invokelatest(
+        DistributionsGraphData,
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_vector(
+            DistributionData,
+            (element_0, path_0) -> read_struct(DistributionData, element_0, reader, path_0),
+            object["distributions"],
+            "$(path).distributions",
+        ),
+        (object["order"] === nothing ? nothing : read_bufferable(object["order"], reader, "$(path).order", :index)),
+        (
+            if object["density_axis_title"] === nothing
+                nothing
+            else
+                read_string(object["density_axis_title"], "$(path).density_axis_title")
+            end
+        ),
+        (
+            if object["series_axis_title"] === nothing
+                nothing
+            else
+                read_string(object["series_axis_title"], "$(path).series_axis_title")
+            end
+        ),
+        read_struct(BandsData, object["value_bands"], reader, "$(path).value_bands"),
+    )::DistributionsGraphData
+end
+
+function write_struct(value::DistributionGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "DistributionGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionGraph},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionGraph
+    object = read_object(json, path, ("data", "configuration"), "DistributionGraph")
+    return DistributionGraph(
+        read_struct(DistributionGraphData, object["data"], reader, "$(path).data"),
+        read_struct(DistributionGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
+function write_struct(value::DistributionsGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "DistributionsGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(
+    ::Type{DistributionsGraph},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::DistributionsGraph
+    object = read_object(json, path, ("data", "configuration"), "DistributionsGraph")
+    return DistributionsGraph(
+        read_struct(DistributionsGraphData, object["data"], reader, "$(path).data"),
+        read_struct(DistributionsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
 function write_struct(value::PixelRectangle, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "left" => write_integer(value.left, "$(path).left"),
@@ -6790,6 +7494,8 @@ PrecompileTools.@compile_workload begin
     precompile_wire(LinesGraph())
     precompile_wire(BarsGraph())
     precompile_wire(SeriesBarsGraph())
+    precompile_wire(DistributionGraph())
+    precompile_wire(DistributionsGraph())
     for (values, element) in (
         (Float32[1], :number),
         (Int32[1], :integer),

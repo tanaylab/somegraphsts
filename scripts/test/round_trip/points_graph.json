@@ -45,8 +45,18 @@
             "edge_styles": ["SolidLine", "DashLine"],
             "styles": ["DashLine"],
             "lines": [
-                { "ys": { "$buffer": 13 }, "name": "first" },
-                { "ys": { "$buffer": 14 }, "name": null }
+                {
+                    "ys": { "$buffer": 13 },
+                    "name": "first",
+                    "distribution": "BoxOutliersDistribution",
+                    "distributions": ["ViolinBoxDistribution", "CurveBoxDistribution"]
+                },
+                {
+                    "ys": { "$buffer": 14 },
+                    "name": null,
+                    "distribution": "CurveDistribution",
+                    "distributions": []
+                }
             ]
         },
         "configuration": {

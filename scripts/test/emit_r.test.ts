@@ -101,7 +101,7 @@ describe("r_module emits", () => {
         assert.match(r, /at = \.check_index/);
         assert.match(r, /maybe_boxes = list\(NULL\)/);
         assert.match(r, /boxes = \.check_list\(\.to_struct\("Box"\)\)/);
-        assert.match(r, /modes = \.check_enums\(c\("fast", "slow"\)\)\(FALSE\)/);
+        assert.match(r, /modes = \.check_enums\(c\("fast", "slow"\), FALSE\)/);
         assert.match(r, /labels = \.check_strings\(TRUE\)/);
         assert.match(r, /flags = \.check_typed_logicals/);
         assert.match(r, /counts = \.check_typed_integers/);
@@ -138,6 +138,23 @@ describe("r_module emits", () => {
 
     it("the reader of a number field, which must fit in a float32", () => {
         assert.match(r, /x0 = list\(write = \.write_number, read = \.read_float\)/);
+    });
+
+    it("the checks and the reader of enum fields, with a value per line if they are too long", () => {
+        const values = Array.from({ length: 8 }, (_, index) => `LongValueNumber${String(index)}`);
+        const long = r_of({
+            Mode: definitions.Mode,
+            Style: { description: "A style.", type: "string", enum: values },
+            Holder: struct({
+                mode: field(ref("Mode"), "fast"),
+                style: field(ref("Style"), "LongValueNumber0"),
+                styles: field({ type: "array", items: ref("Style") }, []),
+            }),
+        });
+        assert.match(long, /^ {4}mode = \.check_enum\(c\("fast", "slow"\)\),$/m);
+        assert.match(long, /^ {4}style = \.check_enum\(\n {8}c\(\n {12}"LongValueNumber0",$/m);
+        assert.match(long, /^ {4}styles = \.check_enums\(\n {8}c\(\n {12}"LongValueNumber0",$/m);
+        assert.match(long, /^ {12}read = \.read_enum\(\n {16}"Style",\n {16}c\(\n {20}"LongValueNumber0",$/m);
     });
 
     it("the version of the schema", () => {

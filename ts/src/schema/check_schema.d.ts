@@ -29,3 +29,9 @@ export declare const check_bars_graph: SchemaCheck;
 
 /** Check a complete `SeriesBarsGraph` value. */
 export declare const check_series_bars_graph: SchemaCheck;
+
+/** Check a complete `DistributionGraph` value. */
+export declare const check_distribution_graph: SchemaCheck;
+
+/** Check a complete `DistributionsGraph` value. */
+export declare const check_distributions_graph: SchemaCheck;

@@ -36,6 +36,7 @@ __all__ = [
     "CategoricalPalette",
     "Circle",
     "ContinuousPalette",
+    "DistributionStyle",
     "Drawn",
     "Edge",
     "Failed",
@@ -1243,6 +1244,20 @@ class LineStyle(SchemaEnum):
     # pylint: disable=invalid-name
     SolidLine = "SolidLine"
     DashLine = "DashLine"
+
+
+class DistributionStyle(SchemaEnum):
+    """
+    How to show a distribution, with values too long to declare on one line.
+    """
+
+    # pylint: disable=invalid-name
+    CurveDistribution = "CurveDistribution"
+    ViolinDistribution = "ViolinDistribution"
+    BoxDistribution = "BoxDistribution"
+    BoxOutliersDistribution = "BoxOutliersDistribution"
+    CurveBoxDistribution = "CurveBoxDistribution"
+    ViolinBoxDistribution = "ViolinBoxDistribution"
 
 
 class Status(SchemaEnum):
@@ -2485,12 +2500,14 @@ class LineData(SchemaStruct):
     The data of one line.
     """
 
-    __slots__ = ("name", "_ys")
+    __slots__ = ("name", "distribution", "distributions", "_ys")
 
-    _FIELD_NAMES = ("ys", "name")
+    _FIELD_NAMES = ("ys", "name", "distribution", "distributions")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_maybe_str,
+        "distribution": _check_instance(DistributionStyle),
+        "distributions": _check_sequence(_check_instance(DistributionStyle)),
     }
 
     _IS_ABSTRACT = False
@@ -2498,6 +2515,12 @@ class LineData(SchemaStruct):
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("ys", _write_array(_NUMBERS), _read_array(_NUMBERS)),
         ("name", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("distribution", _write_enum(DistributionStyle), _read_enum(DistributionStyle)),
+        (
+            "distributions",
+            _write_sequence(_write_enum(DistributionStyle)),
+            _read_sequence(_read_enum(DistributionStyle)),
+        ),
     )
 
     name: str | None
@@ -2505,9 +2528,28 @@ class LineData(SchemaStruct):
     The name of the line, if any.
     """
 
-    def __init__(self, *, ys: npt.ArrayLike = (0, 1), name: str | None = None) -> None:
+    distribution: DistributionStyle
+    """
+    How to show the distribution of the y of the line.
+    """
+
+    distributions: Sequence[DistributionStyle]
+    """
+    Other ways to show the distribution of the y of the line.
+    """
+
+    def __init__(
+        self,
+        *,
+        ys: npt.ArrayLike = (0, 1),
+        name: str | None = None,
+        distribution: DistributionStyle = DistributionStyle.CurveDistribution,
+        distributions: Sequence[DistributionStyle] = (DistributionStyle.CurveDistribution,),
+    ) -> None:
         setattr(self, "ys", ys)
         setattr(self, "name", name)
+        setattr(self, "distribution", distribution)
+        setattr(self, "distributions", distributions)
 
     @property
     def ys(self) -> npt.NDArray[np.number[Any]]:

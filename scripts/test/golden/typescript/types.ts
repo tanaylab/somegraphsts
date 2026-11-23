@@ -36,6 +36,15 @@ export type Mode = "fast" | "slow";
 /** The style of a line. */
 export type LineStyle = "SolidLine" | "DashLine";
 
+/** How to show a distribution, with values too long to declare on one line. */
+export type DistributionStyle =
+    | "CurveDistribution"
+    | "ViolinDistribution"
+    | "BoxDistribution"
+    | "BoxOutliersDistribution"
+    | "CurveBoxDistribution"
+    | "ViolinBoxDistribution";
+
 /** The shape of the points: a {@link Circle} or a {@link Polygon}. */
 export type Shape = Circle | Polygon;
 
@@ -234,6 +243,10 @@ export interface LineData {
     ys: number[] | Buffer;
     /** The name of the line, if any. */
     name: string | null;
+    /** How to show the distribution of the y of the line. */
+    distribution: DistributionStyle;
+    /** Other ways to show the distribution of the y of the line. */
+    distributions: DistributionStyle[];
 }
 
 /** How to size the points. */

@@ -70,7 +70,9 @@
                 { "$ref": "#/$defs/LineGraphConfiguration" },
                 { "$ref": "#/$defs/LinesGraphConfiguration" },
                 { "$ref": "#/$defs/BarsGraphConfiguration" },
-                { "$ref": "#/$defs/SeriesBarsGraphConfiguration" }
+                { "$ref": "#/$defs/SeriesBarsGraphConfiguration" },
+                { "$ref": "#/$defs/DistributionGraphConfiguration" },
+                { "$ref": "#/$defs/DistributionsGraphConfiguration" }
             ]
         },
         "AbstractGraphData": {
@@ -80,7 +82,9 @@
                 { "$ref": "#/$defs/LineGraphData" },
                 { "$ref": "#/$defs/LinesGraphData" },
                 { "$ref": "#/$defs/BarsGraphData" },
-                { "$ref": "#/$defs/SeriesBarsGraphData" }
+                { "$ref": "#/$defs/SeriesBarsGraphData" },
+                { "$ref": "#/$defs/DistributionGraphData" },
+                { "$ref": "#/$defs/DistributionsGraphData" }
             ]
         },
         "Graph": {
@@ -90,7 +94,9 @@
                 { "$ref": "#/$defs/LineGraph" },
                 { "$ref": "#/$defs/LinesGraph" },
                 { "$ref": "#/$defs/BarsGraph" },
-                { "$ref": "#/$defs/SeriesBarsGraph" }
+                { "$ref": "#/$defs/SeriesBarsGraph" },
+                { "$ref": "#/$defs/DistributionGraph" },
+                { "$ref": "#/$defs/DistributionsGraph" }
             ]
         },
         "PixelSize": {
@@ -1800,6 +1806,288 @@
                     "description": "How to display it.",
                     "$ref": "#/$defs/SeriesBarsGraphConfiguration",
                     "default": { "kind": "SeriesBarsGraphConfiguration" }
+                }
+            }
+        },
+        "DistributionStyle": {
+            "description": "Possible styles for visualizing a distribution:\n\n  - `CurveDistribution` draws a density curve (the default).\n  - `ViolinDistribution` draws a density curve, mirrored below the values axis.\n  - `BoxDistribution` draws a box with whiskers to show important distribution values.\n  - `BoxOutliersDistribution` draws a box with outlier points and whiskers to show important distribution values.\n  - `CurveBoxDistribution` combines a curve and a box.\n  - `ViolinBoxDistribution` combines a violin and a box.\n  - `HistogramDistribution` draws a histogram of the distribution.\n  - `CumulativeDistribution` draws a cumulative distribution (aka \"CDF\"). This one allows for additional configuration options.",
+            "type": "string",
+            "enum": [
+                "CurveDistribution",
+                "ViolinDistribution",
+                "BoxDistribution",
+                "BoxOutliersDistribution",
+                "CurveBoxDistribution",
+                "ViolinBoxDistribution",
+                "HistogramDistribution",
+                "CumulativeDistribution"
+            ]
+        },
+        "DistributionConfiguration": {
+            "description": "Configure the style of the distribution(s) in a graph.\n\nThe `values_orientation` will determine the overall orientation of the graph.\n\nThe `line.color` is chosen automatically by default. You can override it by the `color` of the {DistributionData} (per distribution, when showing multiple ones). By default, the distribution is filled. Plotly only allows for solid lines for distributions, and always fills histogram plots without any line.\n\nIf `normalize` is set, the density axis shows the fraction of the entries instead of their count; this is only allowed for `HistogramDistribution` and `CumulativeDistribution`. For a `CumulativeDistribution`, if `cumulative_descending` is set, we count the entries down to some value (so the graph is descending) instead of up to some value (so the graph is ascending).\n\nThe `points_title` (if any) titles the names of the values drawn as points in their hovers, as `title: name`.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "values_orientation": {
+                    "description": "Whether the values are shown in the vertical or the horizontal axis.",
+                    "$ref": "#/$defs/ValuesOrientation",
+                    "default": "HorizontalValues"
+                },
+                "style": {
+                    "description": "The style used to show the distribution.",
+                    "$ref": "#/$defs/DistributionStyle",
+                    "default": "CurveDistribution"
+                },
+                "line": {
+                    "description": "How to show the outline of the distribution.",
+                    "$ref": "#/$defs/LineConfiguration",
+                    "default": { "is_filled": true }
+                },
+                "normalize": {
+                    "description": "Normalize the density (or the histogram counts).",
+                    "type": "boolean",
+                    "default": false
+                },
+                "cumulative_descending": {
+                    "description": "Show the cumulative distribution in descending order.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "points_title": {
+                    "description": "The title of the names of the values drawn as points in their hovers, as `title: name`.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "DistributionGraphConfiguration": {
+            "description": "Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`, and its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style` is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the `distribution.normalize` and `density_axis.scale.percent` settings.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "DistributionGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "distribution": {
+                    "description": "How to show the distribution.",
+                    "$ref": "#/$defs/DistributionConfiguration",
+                    "default": {}
+                },
+                "value_axis": {
+                    "description": "The axis showing the values.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "value_bands": {
+                    "description": "Bands partitioning the graph by the value axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "density_axis": {
+                    "description": "The axis showing the density.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": {}
+                },
+                "cumulative_bands": {
+                    "description": "Bands partitioning the graph by the cumulative axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                }
+            }
+        },
+        "DistributionsGraphConfiguration": {
+            "description": "Configure a graph for showing multiple distributions.\n\nThis is similar to {DistributionGraphConfiguration}, with additions to deal with having multiple distributions. The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a `series_axis.title`.\n\nBy default, the distributions are plotted next to each other, each in its own sub-graph (see {SubGraphsConfiguration}). If `sub_graphs.separate` is false, overlay the distributions on top of each other; this can't be done for the box styles.\n\nWith separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not applicable. Otherwise, the `series_axis` must be left at its default.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "DistributionsGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "distribution": {
+                    "description": "How to show each distribution.",
+                    "$ref": "#/$defs/DistributionConfiguration",
+                    "default": {}
+                },
+                "value_axis": {
+                    "description": "The axis showing the values.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "value_bands": {
+                    "description": "Bands partitioning the graph by the value axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "density_axis": {
+                    "description": "The axis showing the density.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": {}
+                },
+                "series_axis": {
+                    "description": "The axis listing the distributions.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": {}
+                },
+                "sub_graphs": {
+                    "description": "Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size.",
+                    "$ref": "#/$defs/SubGraphsConfiguration",
+                    "default": { "separate": true }
+                }
+            }
+        },
+        "DistributionData": {
+            "description": "One distribution of a {DistributionGraphData} or a {DistributionsGraphData}. The `values` are required and numeric; their title is the value axis title (shared by all the distributions of a multiple distributions graph). The `points` hold the hovers and mask of these values; masked values are left out of the distribution. Hovers are shown for the values that are drawn as points (along the cumulative curve, or the outliers of a box). The `hover` (if any) is prefixed to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple distributions graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out of a multiple distributions graph. The `color` overrides the configuration for this distribution; a {null} means the configuration default is used.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "values": {
+                    "description": "The values whose distribution is shown; their title is the value axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "points": {
+                    "description": "The names, hovers and mask of the values.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                },
+                "name": {
+                    "description": "The name of the distribution.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "hover": {
+                    "description": "Prefixed to the hover of each value.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "is_shown": {
+                    "description": "Whether to show the distribution at all (in a graph of multiple distributions).",
+                    "type": "boolean",
+                    "default": true
+                },
+                "color": {
+                    "description": "The color of the distribution.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "DistributionGraphData": {
+            "description": "The data for a single distribution graph: the `distribution` (see {DistributionData}), whose `is_shown` must be `true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify the `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph. This will override whatever is specified in the configuration.\n\nThe `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "DistributionGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "distribution": {
+                    "description": "The distribution to show.",
+                    "$ref": "#/$defs/DistributionData",
+                    "default": {}
+                },
+                "value_bands": {
+                    "description": "Override the offsets of the value bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "cumulative_bands": {
+                    "description": "Override the offsets of the cumulative bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                }
+            }
+        },
+        "DistributionsGraphData": {
+            "description": "The data for a multiple distributions graph, a {DistributionData} per distribution. By default, all the titles are empty. You can specify the overall `figure_title`. The value axis title is the title of the `values` of the distributions: all the distributions that give one must give the same.\n\nIf `order` is specified, we reorder the distributions accordingly. This allows controlling which distributions will appear on top of the others.\n\nThe `density_axis_title` titles the inner density axis. The `series_axis_title` titles the cross-series names axis and may only be specified with separate sub-graphs (`sub_graphs.separate`). At most one of the two may be specified; with separate sub-graphs, whichever is given is used to title the series axis.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "DistributionsGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "distributions": {
+                    "description": "The distributions to show.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/DistributionData" },
+                    "default": []
+                },
+                "order": {
+                    "description": "The order to show the distributions in.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Index" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
+                "density_axis_title": {
+                    "description": "The title of the axis showing the density.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "series_axis_title": {
+                    "description": "The title of the axis listing the distributions.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "value_bands": {
+                    "description": "Override the offsets of the value bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                }
+            }
+        },
+        "DistributionGraph": {
+            "description": "A graph for visualizing a single distribution. See {DistributionGraphData} and {DistributionGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "DistributionGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/DistributionGraphData",
+                    "default": { "kind": "DistributionGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/DistributionGraphConfiguration",
+                    "default": { "kind": "DistributionGraphConfiguration" }
+                }
+            }
+        },
+        "DistributionsGraph": {
+            "description": "A graph for visualizing multiple distributions. See {DistributionsGraphData} and {DistributionsGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "DistributionsGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/DistributionsGraphData",
+                    "default": { "kind": "DistributionsGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/DistributionsGraphConfiguration",
+                    "default": { "kind": "DistributionsGraphConfiguration" }
                 }
             }
         }

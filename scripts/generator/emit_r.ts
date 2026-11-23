@@ -386,7 +386,7 @@ function check_expression(type: FieldType, model: Model): RExpression {
         case "tree":
             return '.check_instance("hclust")';
         case "enum":
-            return r_call(".check_enum", [enum_values(type.name, model)]);
+            return { call: ".check_enum", arguments: [enum_values(type.name, model)] };
         case "struct":
             return `.to_struct("${type.name}")`;
         case "union":
@@ -409,7 +409,7 @@ function check_expression(type: FieldType, model: Model): RExpression {
                 case "index":
                     return `.check_${vector_name(element)}(${nullable_text})`;
                 case "enum":
-                    return `.check_enums(${enum_values(element.name, model)})(${nullable_text})`;
+                    return { call: ".check_enums", arguments: [enum_values(element.name, model), nullable_text] };
                 default:
                     throw new Error(`internal error: a ${element.kind} isn't a vector element`); // ONLY SEEMS TESTED
             }
@@ -486,7 +486,7 @@ function read_expression(type: FieldType, model: Model): RExpression {
         case "index":
             return ".read_index";
         case "enum":
-            return r_call(".read_enum", [`"${type.name}"`, enum_values(type.name, model)]);
+            return { call: ".read_enum", arguments: [`"${type.name}"`, enum_values(type.name, model)] };
         case "tree":
             return ".read_tree";
         case "struct":
@@ -561,12 +561,15 @@ function vector_value(type: FieldType, which: "na" | "prototype"): string {
 }
 
 // The R vector of the values of an enum.
-function enum_values(name: string, model: Model): string {
+function enum_values(name: string, model: Model): RExpression {
     const definition = model.definitions.get(name);
     if (definition?.kind !== "enum") {
         throw new Error(`internal error: ${name} isn't an enum`); // UNTESTED
     }
-    return `c(${definition.values.map((value) => JSON.stringify(value)).join(", ")})`;
+    return r_call(
+        "c",
+        definition.values.map((value) => JSON.stringify(value)),
+    );
 }
 
 // The check of a union field, which converts its shorthands. R has no pairs, so it has no pairs shorthand.

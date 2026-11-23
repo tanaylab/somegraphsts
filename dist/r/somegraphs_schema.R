@@ -367,10 +367,10 @@
     .check_typed_matrix_strings
 )
 
-# The maker of checks of vectors of the values of an enum, each of which is one of the `values`.
-.check_enums <- function(values) {
+# The check of a vector of the values of an enum, each of which is one of the `values` (or `NA`, if `is_nullable`).
+.check_enums <- function(values, is_nullable) {
     what <- paste0("one of ", paste0("\"", values, "\"", collapse = ", "))
-    .check_vector("character", what, is.character, function(elements) elements %in% values, as.character)
+    .check_vector("character", what, is.character, function(elements) elements %in% values, as.character)(is_nullable)
 }
 
 # The check of a list, each of whose elements is checked by `check_element`.
@@ -1445,7 +1445,7 @@ schema_version <- "1.0"
 #'
 #' This is a union, which has no constructor. Its members are \link{PointsGraphConfiguration},
 #' \link{LineGraphConfiguration}, \link{LinesGraphConfiguration}, \link{BarsGraphConfiguration},
-#' \link{SeriesBarsGraphConfiguration}.
+#' \link{SeriesBarsGraphConfiguration}, \link{DistributionGraphConfiguration}, \link{DistributionsGraphConfiguration}.
 #'
 #' @name AbstractGraphConfiguration
 NULL
@@ -1455,7 +1455,9 @@ NULL
     "LineGraphConfiguration",
     "LinesGraphConfiguration",
     "BarsGraphConfiguration",
-    "SeriesBarsGraphConfiguration"
+    "SeriesBarsGraphConfiguration",
+    "DistributionGraphConfiguration",
+    "DistributionsGraphConfiguration"
 )
 
 #' Some data of a \link{Graph} specifies what to display the data while being (as much as possible) independent of how
@@ -1464,7 +1466,8 @@ NULL
 #' for specific entities in the data.
 #'
 #' This is a union, which has no constructor. Its members are \link{PointsGraphData}, \link{LineGraphData},
-#' \link{LinesGraphData}, \link{BarsGraphData}, \link{SeriesBarsGraphData}.
+#' \link{LinesGraphData}, \link{BarsGraphData}, \link{SeriesBarsGraphData}, \link{DistributionGraphData},
+#' \link{DistributionsGraphData}.
 #'
 #' @name AbstractGraphData
 NULL
@@ -1474,19 +1477,29 @@ NULL
     "LineGraphData",
     "LinesGraphData",
     "BarsGraphData",
-    "SeriesBarsGraphData"
+    "SeriesBarsGraphData",
+    "DistributionGraphData",
+    "DistributionsGraphData"
 )
 
 #' The type of a figure we can display. This is a combination of some \link{AbstractGraphData} and
 #' \link{AbstractGraphConfiguration}.
 #'
 #' This is a union, which has no constructor. Its members are \link{PointsGraph}, \link{LineGraph}, \link{LinesGraph},
-#' \link{BarsGraph}, \link{SeriesBarsGraph}.
+#' \link{BarsGraph}, \link{SeriesBarsGraph}, \link{DistributionGraph}, \link{DistributionsGraph}.
 #'
 #' @name Graph
 NULL
 
-.union_members$Graph <- c("PointsGraph", "LineGraph", "LinesGraph", "BarsGraph", "SeriesBarsGraph")
+.union_members$Graph <- c(
+    "PointsGraph",
+    "LineGraph",
+    "LinesGraph",
+    "BarsGraph",
+    "SeriesBarsGraph",
+    "DistributionGraph",
+    "DistributionsGraph"
+)
 
 #' A width and a height, in whole pixels, which are 1/96 of an inch.
 #'
@@ -3120,7 +3133,7 @@ EdgesData <- function(
     points = .check_maybe(.check_list(.to_struct("Edge"))),
     colors = .to_struct("VectorValuesData"),
     sizes = .to_struct("VectorValuesData"),
-    styles = .check_maybe(.check_enums(c("SolidLine", "DashLine", "DotLine", "DashDotLine"))(FALSE)),
+    styles = .check_maybe(.check_enums(c("SolidLine", "DashLine", "DotLine", "DashDotLine"), FALSE)),
     entities = .to_struct("VectorEntitiesData")
 )
 
@@ -4199,6 +4212,456 @@ SeriesBarsGraph <- function(data = SeriesBarsGraphData(), configuration = Series
     fields = list(
         data = list(write = .write_struct, read = .read_struct("SeriesBarsGraphData")),
         configuration = list(write = .write_struct, read = .read_struct("SeriesBarsGraphConfiguration"))
+    )
+)
+
+#' Possible styles for visualizing a distribution:
+#'
+#'   - `CurveDistribution` draws a density curve (the default).
+#'   - `ViolinDistribution` draws a density curve, mirrored below the values axis.
+#'   - `BoxDistribution` draws a box with whiskers to show important distribution values.
+#'   - `BoxOutliersDistribution` draws a box with outlier points and whiskers to show important distribution values.
+#'   - `CurveBoxDistribution` combines a curve and a box.
+#'   - `ViolinBoxDistribution` combines a violin and a box.
+#'   - `HistogramDistribution` draws a histogram of the distribution.
+#'   - `CumulativeDistribution` draws a cumulative distribution (aka "CDF"). This one allows for additional
+#'     configuration options.
+#'
+#' Its value is one of \code{"CurveDistribution"}, \code{"ViolinDistribution"}, \code{"BoxDistribution"},
+#' \code{"BoxOutliersDistribution"}, \code{"CurveBoxDistribution"}, \code{"ViolinBoxDistribution"},
+#' \code{"HistogramDistribution"}, \code{"CumulativeDistribution"}.
+#'
+#' @name DistributionStyle
+NULL
+
+#' Configure the style of the distribution(s) in a graph.
+#'
+#' The `values_orientation` will determine the overall orientation of the graph.
+#'
+#' The `line.color` is chosen automatically by default. You can override it by the `color` of the
+#' \link{DistributionData} (per distribution, when showing multiple ones). By default, the distribution is filled.
+#' Plotly only allows for solid lines for distributions, and always fills histogram plots without any line.
+#'
+#' If `normalize` is set, the density axis shows the fraction of the entries instead of their count; this is only
+#' allowed for `HistogramDistribution` and `CumulativeDistribution`. For a `CumulativeDistribution`, if
+#' `cumulative_descending` is set, we count the entries down to some value (so the graph is descending) instead of up to
+#' some value (so the graph is ascending).
+#'
+#' The `points_title` (if any) titles the names of the values drawn as points in their hovers, as `title: name`.
+#'
+#' @param values_orientation Whether the values are shown in the vertical or the horizontal axis.
+#' @param style The style used to show the distribution.
+#' @param line How to show the outline of the distribution.
+#' @param normalize Normalize the density (or the histogram counts).
+#' @param cumulative_descending Show the cumulative distribution in descending order.
+#' @param points_title The title of the names of the values drawn as points in their hovers, as `title: name`.
+#' @return A new \code{DistributionConfiguration}.
+#' @export
+DistributionConfiguration <- function(
+    values_orientation = "HorizontalValues",
+    style = "CurveDistribution",
+    line = LineConfiguration(is_filled = TRUE),
+    normalize = FALSE,
+    cumulative_descending = FALSE,
+    points_title = NULL
+) {
+    .new_struct(
+        c("DistributionConfiguration", "SchemaStruct"),
+        list(
+            values_orientation = values_orientation,
+            style = style,
+            line = line,
+            normalize = normalize,
+            cumulative_descending = cumulative_descending,
+            points_title = points_title
+        )
+    )
+}
+
+.struct_fields$DistributionConfiguration <- list(
+    values_orientation = .check_enum(c("HorizontalValues", "VerticalValues")),
+    style = .check_enum(
+        c(
+            "CurveDistribution",
+            "ViolinDistribution",
+            "BoxDistribution",
+            "BoxOutliersDistribution",
+            "CurveBoxDistribution",
+            "ViolinBoxDistribution",
+            "HistogramDistribution",
+            "CumulativeDistribution"
+        )
+    ),
+    line = .to_struct("LineConfiguration"),
+    normalize = .check_bool,
+    cumulative_descending = .check_bool,
+    points_title = .check_maybe(.check_str)
+)
+
+.struct_wire$DistributionConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        values_orientation = list(
+            write = .write_value,
+            read = .read_enum("ValuesOrientation", c("HorizontalValues", "VerticalValues"))
+        ),
+        style = list(
+            write = .write_value,
+            read = .read_enum(
+                "DistributionStyle",
+                c(
+                    "CurveDistribution",
+                    "ViolinDistribution",
+                    "BoxDistribution",
+                    "BoxOutliersDistribution",
+                    "CurveBoxDistribution",
+                    "ViolinBoxDistribution",
+                    "HistogramDistribution",
+                    "CumulativeDistribution"
+                )
+            )
+        ),
+        line = list(write = .write_struct, read = .read_struct("LineConfiguration")),
+        normalize = list(write = .write_value, read = .read_bool),
+        cumulative_descending = list(write = .write_value, read = .read_bool),
+        points_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
+#' counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its
+#' default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`, and
+#' its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style`
+#' is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
+#' `distribution.normalize` and `density_axis.scale.percent` settings.
+#'
+#' @param figure How to size the overall figure.
+#' @param distribution How to show the distribution.
+#' @param value_axis The axis showing the values.
+#' @param value_bands Bands partitioning the graph by the value axis.
+#' @param density_axis The axis showing the density.
+#' @param cumulative_bands Bands partitioning the graph by the cumulative axis.
+#' @return A new \code{DistributionGraphConfiguration}.
+#' @export
+DistributionGraphConfiguration <- function(
+    figure = FigureConfiguration(),
+    distribution = DistributionConfiguration(),
+    value_axis = AxisConfiguration(expand_fraction = 0.01),
+    value_bands = BandsConfiguration(),
+    density_axis = AxisConfiguration(),
+    cumulative_bands = BandsConfiguration()
+) {
+    .new_struct(
+        c("DistributionGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
+        list(
+            figure = figure,
+            distribution = distribution,
+            value_axis = value_axis,
+            value_bands = value_bands,
+            density_axis = density_axis,
+            cumulative_bands = cumulative_bands
+        )
+    )
+}
+
+.struct_fields$DistributionGraphConfiguration <- list(
+    figure = .to_struct("FigureConfiguration"),
+    distribution = .to_struct("DistributionConfiguration"),
+    value_axis = .to_struct("AxisConfiguration"),
+    value_bands = .to_struct("BandsConfiguration"),
+    density_axis = .to_struct("AxisConfiguration"),
+    cumulative_bands = .to_struct("BandsConfiguration")
+)
+
+.struct_wire$DistributionGraphConfiguration <- list(
+    kind = "DistributionGraphConfiguration",
+    fields = list(
+        figure = list(write = .write_struct, read = .read_struct("FigureConfiguration")),
+        distribution = list(write = .write_struct, read = .read_struct("DistributionConfiguration")),
+        value_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        value_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        density_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        cumulative_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration"))
+    )
+)
+
+#' Configure a graph for showing multiple distributions.
+#'
+#' This is similar to \link{DistributionGraphConfiguration}, with additions to deal with having multiple distributions.
+#' The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The
+#' inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the
+#' `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a
+#' `series_axis.title`.
+#'
+#' By default, the distributions are plotted next to each other, each in its own sub-graph (see
+#' \link{SubGraphsConfiguration}). If `sub_graphs.separate` is false, overlay the distributions on top of each other;
+#' this can't be done for the box styles.
+#'
+#' With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
+#' to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
+#' parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not
+#' applicable. Otherwise, the `series_axis` must be left at its default.
+#'
+#' @param figure How to size the overall figure.
+#' @param distribution How to show each distribution.
+#' @param value_axis The axis showing the values.
+#' @param value_bands Bands partitioning the graph by the value axis.
+#' @param density_axis The axis showing the density.
+#' @param series_axis The axis listing the distributions.
+#' @param sub_graphs Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size.
+#' @return A new \code{DistributionsGraphConfiguration}.
+#' @export
+DistributionsGraphConfiguration <- function(
+    figure = FigureConfiguration(),
+    distribution = DistributionConfiguration(),
+    value_axis = AxisConfiguration(expand_fraction = 0.01),
+    value_bands = BandsConfiguration(),
+    density_axis = AxisConfiguration(),
+    series_axis = AxisConfiguration(),
+    sub_graphs = SubGraphsConfiguration(separate = TRUE)
+) {
+    .new_struct(
+        c("DistributionsGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
+        list(
+            figure = figure,
+            distribution = distribution,
+            value_axis = value_axis,
+            value_bands = value_bands,
+            density_axis = density_axis,
+            series_axis = series_axis,
+            sub_graphs = sub_graphs
+        )
+    )
+}
+
+.struct_fields$DistributionsGraphConfiguration <- list(
+    figure = .to_struct("FigureConfiguration"),
+    distribution = .to_struct("DistributionConfiguration"),
+    value_axis = .to_struct("AxisConfiguration"),
+    value_bands = .to_struct("BandsConfiguration"),
+    density_axis = .to_struct("AxisConfiguration"),
+    series_axis = .to_struct("AxisConfiguration"),
+    sub_graphs = .to_struct("SubGraphsConfiguration")
+)
+
+.struct_wire$DistributionsGraphConfiguration <- list(
+    kind = "DistributionsGraphConfiguration",
+    fields = list(
+        figure = list(write = .write_struct, read = .read_struct("FigureConfiguration")),
+        distribution = list(write = .write_struct, read = .read_struct("DistributionConfiguration")),
+        value_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        value_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        density_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        series_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        sub_graphs = list(write = .write_struct, read = .read_struct("SubGraphsConfiguration"))
+    )
+)
+
+#' One distribution of a \link{DistributionGraphData} or a \link{DistributionsGraphData}. The `values` are required and
+#' numeric; their title is the value axis title (shared by all the distributions of a multiple distributions graph). The
+#' `points` hold the hovers and mask of these values; masked values are left out of the distribution. Hovers are shown
+#' for the values that are drawn as points (along the cumulative curve, or the outliers of a box). The `hover` (if any)
+#' is prefixed to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple
+#' distributions graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out
+#' of a multiple distributions graph. The `color` overrides the configuration for this distribution; a \code{NULL} means
+#' the configuration default is used.
+#'
+#' @param values The values whose distribution is shown; their title is the value axis title.
+#' @param points The names, hovers and mask of the values.
+#' @param name The name of the distribution.
+#' @param hover Prefixed to the hover of each value.
+#' @param is_shown Whether to show the distribution at all (in a graph of multiple distributions).
+#' @param color The color of the distribution.
+#' @return A new \code{DistributionData}.
+#' @export
+DistributionData <- function(
+    values = VectorValuesData(),
+    points = VectorEntitiesData(),
+    name = NULL,
+    hover = NULL,
+    is_shown = TRUE,
+    color = NULL
+) {
+    .new_struct(
+        c("DistributionData", "SchemaStruct"),
+        list(values = values, points = points, name = name, hover = hover, is_shown = is_shown, color = color)
+    )
+}
+
+.struct_fields$DistributionData <- list(
+    values = .to_struct("VectorValuesData"),
+    points = .to_struct("VectorEntitiesData"),
+    name = .check_maybe(.check_str),
+    hover = .check_maybe(.check_str),
+    is_shown = .check_bool,
+    color = .check_maybe(.check_str)
+)
+
+.struct_wire$DistributionData <- list(
+    kind = NULL,
+    fields = list(
+        values = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        points = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),
+        name = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        hover = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        is_shown = list(write = .write_value, read = .read_bool),
+        color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' The data for a single distribution graph: the `distribution` (see \link{DistributionData}), whose `is_shown` must be
+#' `true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify the
+#' `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph. This
+#' will override whatever is specified in the configuration.
+#'
+#' The `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.
+#'
+#' @param figure_title The title of the figure.
+#' @param distribution The distribution to show.
+#' @param value_bands Override the offsets of the value bands.
+#' @param cumulative_bands Override the offsets of the cumulative bands.
+#' @return A new \code{DistributionGraphData}.
+#' @export
+DistributionGraphData <- function(
+    figure_title = NULL,
+    distribution = DistributionData(),
+    value_bands = BandsData(),
+    cumulative_bands = BandsData()
+) {
+    .new_struct(
+        c("DistributionGraphData", "AbstractGraphData", "SchemaStruct"),
+        list(
+            figure_title = figure_title,
+            distribution = distribution,
+            value_bands = value_bands,
+            cumulative_bands = cumulative_bands
+        )
+    )
+}
+
+.struct_fields$DistributionGraphData <- list(
+    figure_title = .check_maybe(.check_str),
+    distribution = .to_struct("DistributionData"),
+    value_bands = .to_struct("BandsData"),
+    cumulative_bands = .to_struct("BandsData")
+)
+
+.struct_wire$DistributionGraphData <- list(
+    kind = "DistributionGraphData",
+    fields = list(
+        figure_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        distribution = list(write = .write_struct, read = .read_struct("DistributionData")),
+        value_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        cumulative_bands = list(write = .write_struct, read = .read_struct("BandsData"))
+    )
+)
+
+#' The data for a multiple distributions graph, a \link{DistributionData} per distribution. By default, all the titles
+#' are empty. You can specify the overall `figure_title`. The value axis title is the title of the `values` of the
+#' distributions: all the distributions that give one must give the same.
+#'
+#' If `order` is specified, we reorder the distributions accordingly. This allows controlling which distributions will
+#' appear on top of the others.
+#'
+#' The `density_axis_title` titles the inner density axis. The `series_axis_title` titles the cross-series names axis
+#' and may only be specified with separate sub-graphs (`sub_graphs.separate`). At most one of the two may be specified;
+#' with separate sub-graphs, whichever is given is used to title the series axis.
+#'
+#' @param figure_title The title of the figure.
+#' @param distributions The distributions to show.
+#' @param order The order to show the distributions in.
+#' @param density_axis_title The title of the axis showing the density.
+#' @param series_axis_title The title of the axis listing the distributions.
+#' @param value_bands Override the offsets of the value bands.
+#' @return A new \code{DistributionsGraphData}.
+#' @export
+DistributionsGraphData <- function(
+    figure_title = NULL,
+    distributions = list(),
+    order = NULL,
+    density_axis_title = NULL,
+    series_axis_title = NULL,
+    value_bands = BandsData()
+) {
+    .new_struct(
+        c("DistributionsGraphData", "AbstractGraphData", "SchemaStruct"),
+        list(
+            figure_title = figure_title,
+            distributions = distributions,
+            order = order,
+            density_axis_title = density_axis_title,
+            series_axis_title = series_axis_title,
+            value_bands = value_bands
+        )
+    )
+}
+
+.struct_fields$DistributionsGraphData <- list(
+    figure_title = .check_maybe(.check_str),
+    distributions = .check_list(.to_struct("DistributionData")),
+    order = .check_maybe(.check_typed_indices),
+    density_axis_title = .check_maybe(.check_str),
+    series_axis_title = .check_maybe(.check_str),
+    value_bands = .to_struct("BandsData")
+)
+
+.struct_wire$DistributionsGraphData <- list(
+    kind = "DistributionsGraphData",
+    fields = list(
+        figure_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        distributions = list(write = .write_list(.write_struct), read = .read_list(.read_struct("DistributionData"))),
+        order = list(write = .write_maybe(.write_index_buffer), read = .read_maybe(.read_typed_indices)),
+        density_axis_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        series_axis_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        value_bands = list(write = .write_struct, read = .read_struct("BandsData"))
+    )
+)
+
+#' A graph for visualizing a single distribution. See \link{DistributionGraphData} and
+#' \link{DistributionGraphConfiguration}.
+#'
+#' @param data What to display.
+#' @param configuration How to display it.
+#' @return A new \code{DistributionGraph}.
+#' @export
+DistributionGraph <- function(data = DistributionGraphData(), configuration = DistributionGraphConfiguration()) {
+    .new_struct(c("DistributionGraph", "Graph", "SchemaStruct"), list(data = data, configuration = configuration))
+}
+
+.struct_fields$DistributionGraph <- list(
+    data = .to_struct("DistributionGraphData"),
+    configuration = .to_struct("DistributionGraphConfiguration")
+)
+
+.struct_wire$DistributionGraph <- list(
+    kind = "DistributionGraph",
+    fields = list(
+        data = list(write = .write_struct, read = .read_struct("DistributionGraphData")),
+        configuration = list(write = .write_struct, read = .read_struct("DistributionGraphConfiguration"))
+    )
+)
+
+#' A graph for visualizing multiple distributions. See \link{DistributionsGraphData} and
+#' \link{DistributionsGraphConfiguration}.
+#'
+#' @param data What to display.
+#' @param configuration How to display it.
+#' @return A new \code{DistributionsGraph}.
+#' @export
+DistributionsGraph <- function(data = DistributionsGraphData(), configuration = DistributionsGraphConfiguration()) {
+    .new_struct(c("DistributionsGraph", "Graph", "SchemaStruct"), list(data = data, configuration = configuration))
+}
+
+.struct_fields$DistributionsGraph <- list(
+    data = .to_struct("DistributionsGraphData"),
+    configuration = .to_struct("DistributionsGraphConfiguration")
+)
+
+.struct_wire$DistributionsGraph <- list(
+    kind = "DistributionsGraph",
+    fields = list(
+        data = list(write = .write_struct, read = .read_struct("DistributionsGraphData")),
+        configuration = list(write = .write_struct, read = .read_struct("DistributionsGraphConfiguration"))
     )
 )
 

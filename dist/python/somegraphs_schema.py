@@ -48,6 +48,15 @@ __all__ = [
     "CategoricalPalette",
     "ColorsConfiguration",
     "ContinuousPalette",
+    "DistributionConfiguration",
+    "DistributionData",
+    "DistributionGraph",
+    "DistributionGraphConfiguration",
+    "DistributionGraphData",
+    "DistributionStyle",
+    "DistributionsGraph",
+    "DistributionsGraphConfiguration",
+    "DistributionsGraphData",
     "Edge",
     "EdgesData",
     "FigureConfiguration",
@@ -1323,6 +1332,32 @@ class Stacking(SchemaEnum):
     # pylint: disable=invalid-name
     StackValues = "StackValues"
     StackFractions = "StackFractions"
+
+
+class DistributionStyle(SchemaEnum):
+    """
+    Possible styles for visualizing a distribution:
+
+      - `CurveDistribution` draws a density curve (the default).
+      - `ViolinDistribution` draws a density curve, mirrored below the values axis.
+      - `BoxDistribution` draws a box with whiskers to show important distribution values.
+      - `BoxOutliersDistribution` draws a box with outlier points and whiskers to show important distribution values.
+      - `CurveBoxDistribution` combines a curve and a box.
+      - `ViolinBoxDistribution` combines a violin and a box.
+      - `HistogramDistribution` draws a histogram of the distribution.
+      - `CumulativeDistribution` draws a cumulative distribution (aka "CDF"). This one allows for additional
+        configuration options.
+    """
+
+    # pylint: disable=invalid-name
+    CurveDistribution = "CurveDistribution"
+    ViolinDistribution = "ViolinDistribution"
+    BoxDistribution = "BoxDistribution"
+    BoxOutliersDistribution = "BoxOutliersDistribution"
+    CurveBoxDistribution = "CurveBoxDistribution"
+    ViolinBoxDistribution = "ViolinBoxDistribution"
+    HistogramDistribution = "HistogramDistribution"
+    CumulativeDistribution = "CumulativeDistribution"
 
 
 class AbstractGraphConfiguration(SchemaStruct):
@@ -6766,6 +6801,859 @@ class SeriesBarsGraph(Graph):
         self._configuration = _to_struct(value, "SeriesBarsGraph.configuration", SeriesBarsGraphConfiguration)
 
 
+class DistributionConfiguration(SchemaStruct):
+    """
+    Configure the style of the distribution(s) in a graph.
+
+    The `values_orientation` will determine the overall orientation of the graph.
+
+    The `line.color` is chosen automatically by default. You can override it by the `color` of the
+    :py:obj:`DistributionData` (per distribution, when showing multiple ones). By default, the distribution is filled.
+    Plotly only allows for solid lines for distributions, and always fills histogram plots without any line.
+
+    If `normalize` is set, the density axis shows the fraction of the entries instead of their count; this is only
+    allowed for `HistogramDistribution` and `CumulativeDistribution`. For a `CumulativeDistribution`, if
+    `cumulative_descending` is set, we count the entries down to some value (so the graph is descending) instead of up
+    to some value (so the graph is ascending).
+
+    The `points_title` (if any) titles the names of the values drawn as points in their hovers, as `title: name`.
+    """
+
+    __slots__ = ("values_orientation", "style", "normalize", "cumulative_descending", "points_title", "_line")
+
+    _FIELD_NAMES = ("values_orientation", "style", "line", "normalize", "cumulative_descending", "points_title")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "values_orientation": _check_instance(ValuesOrientation),
+        "style": _check_instance(DistributionStyle),
+        "normalize": _check_bool,
+        "cumulative_descending": _check_bool,
+        "points_title": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values_orientation", _write_enum(ValuesOrientation), _read_enum(ValuesOrientation)),
+        ("style", _write_enum(DistributionStyle), _read_enum(DistributionStyle)),
+        ("line", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
+        ("normalize", _write_bool, _read_bool),
+        ("cumulative_descending", _write_bool, _read_bool),
+        ("points_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    values_orientation: ValuesOrientation
+    """
+    Whether the values are shown in the vertical or the horizontal axis.
+    """
+
+    style: DistributionStyle
+    """
+    The style used to show the distribution.
+    """
+
+    normalize: bool
+    """
+    Normalize the density (or the histogram counts).
+    """
+
+    cumulative_descending: bool
+    """
+    Show the cumulative distribution in descending order.
+    """
+
+    points_title: str | None
+    """
+    The title of the names of the values drawn as points in their hovers, as `title: name`.
+    """
+
+    def __init__(
+        self,
+        *,
+        values_orientation: ValuesOrientation = ValuesOrientation.HorizontalValues,
+        style: DistributionStyle = DistributionStyle.CurveDistribution,
+        line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        normalize: bool = False,
+        cumulative_descending: bool = False,
+        points_title: str | None = None,
+    ) -> None:
+        setattr(self, "values_orientation", values_orientation)
+        setattr(self, "style", style)
+        setattr(self, "line", LineConfiguration(is_filled=True) if isinstance(line, EllipsisType) else line)
+        setattr(self, "normalize", normalize)
+        setattr(self, "cumulative_descending", cumulative_descending)
+        setattr(self, "points_title", points_title)
+
+    @property
+    def line(self) -> LineConfiguration:
+        """
+        How to show the outline of the distribution.
+        """
+        return self._line
+
+    @line.setter
+    def line(self, value: LineConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the outline of the distribution.
+        """
+        self._line = _to_struct(value, "DistributionConfiguration.line", LineConfiguration)
+
+
+class DistributionGraphConfiguration(AbstractGraphConfiguration):
+    """
+    Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
+    counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its
+    default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`,
+    and its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the
+    `distribution.style` is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless
+    of the `distribution.normalize` and `density_axis.scale.percent` settings.
+    """
+
+    __slots__ = ("_figure", "_distribution", "_value_axis", "_value_bands", "_density_axis", "_cumulative_bands")
+
+    _FIELD_NAMES = ("figure", "distribution", "value_axis", "value_bands", "density_axis", "cumulative_bands")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "DistributionGraphConfiguration"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure", _write_struct(FigureConfiguration), _read_struct(FigureConfiguration)),
+        ("distribution", _write_struct(DistributionConfiguration), _read_struct(DistributionConfiguration)),
+        ("value_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("value_bands", _write_struct(BandsConfiguration), _read_struct(BandsConfiguration)),
+        ("density_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("cumulative_bands", _write_struct(BandsConfiguration), _read_struct(BandsConfiguration)),
+    )
+
+    def __init__(
+        self,
+        *,
+        figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        distribution: DistributionConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        value_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        value_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        density_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        cumulative_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
+        setattr(
+            self,
+            "distribution",
+            DistributionConfiguration() if isinstance(distribution, EllipsisType) else distribution,
+        )
+        setattr(
+            self,
+            "value_axis",
+            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
+        )
+        setattr(self, "value_bands", BandsConfiguration() if isinstance(value_bands, EllipsisType) else value_bands)
+        setattr(self, "density_axis", AxisConfiguration() if isinstance(density_axis, EllipsisType) else density_axis)
+        setattr(
+            self,
+            "cumulative_bands",
+            BandsConfiguration() if isinstance(cumulative_bands, EllipsisType) else cumulative_bands,
+        )
+
+    @property
+    def figure(self) -> FigureConfiguration:
+        """
+        How to size the overall figure.
+        """
+        return self._figure
+
+    @figure.setter
+    def figure(self, value: FigureConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to size the overall figure.
+        """
+        self._figure = _to_struct(value, "DistributionGraphConfiguration.figure", FigureConfiguration)
+
+    @property
+    def distribution(self) -> DistributionConfiguration:
+        """
+        How to show the distribution.
+        """
+        return self._distribution
+
+    @distribution.setter
+    def distribution(self, value: DistributionConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the distribution.
+        """
+        self._distribution = _to_struct(value, "DistributionGraphConfiguration.distribution", DistributionConfiguration)
+
+    @property
+    def value_axis(self) -> AxisConfiguration:
+        """
+        The axis showing the values.
+        """
+        return self._value_axis
+
+    @value_axis.setter
+    def value_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis showing the values.
+        """
+        self._value_axis = _to_struct(value, "DistributionGraphConfiguration.value_axis", AxisConfiguration)
+
+    @property
+    def value_bands(self) -> BandsConfiguration:
+        """
+        Bands partitioning the graph by the value axis.
+        """
+        return self._value_bands
+
+    @value_bands.setter
+    def value_bands(self, value: BandsConfiguration | tuple[Any, ...]) -> None:
+        """
+        Bands partitioning the graph by the value axis.
+        """
+        self._value_bands = _to_struct(value, "DistributionGraphConfiguration.value_bands", BandsConfiguration)
+
+    @property
+    def density_axis(self) -> AxisConfiguration:
+        """
+        The axis showing the density.
+        """
+        return self._density_axis
+
+    @density_axis.setter
+    def density_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis showing the density.
+        """
+        self._density_axis = _to_struct(value, "DistributionGraphConfiguration.density_axis", AxisConfiguration)
+
+    @property
+    def cumulative_bands(self) -> BandsConfiguration:
+        """
+        Bands partitioning the graph by the cumulative axis.
+        """
+        return self._cumulative_bands
+
+    @cumulative_bands.setter
+    def cumulative_bands(self, value: BandsConfiguration | tuple[Any, ...]) -> None:
+        """
+        Bands partitioning the graph by the cumulative axis.
+        """
+        self._cumulative_bands = _to_struct(
+            value, "DistributionGraphConfiguration.cumulative_bands", BandsConfiguration
+        )
+
+
+class DistributionsGraphConfiguration(AbstractGraphConfiguration):
+    """
+    Configure a graph for showing multiple distributions.
+
+    This is similar to :py:obj:`DistributionGraphConfiguration`, with additions to deal with having multiple
+    distributions. The `density_axis` configures the inner density axis as in the single-distribution graph, except for
+    its `title`. The inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the
+    `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a
+    `series_axis.title`.
+
+    By default, the distributions are plotted next to each other, each in its own sub-graph (see
+    :py:obj:`SubGraphsConfiguration`). If `sub_graphs.separate` is false, overlay the distributions on top of each
+    other; this can't be done for the box styles.
+
+    With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
+    to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
+    parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not
+    applicable. Otherwise, the `series_axis` must be left at its default.
+    """
+
+    __slots__ = (
+        "_figure",
+        "_distribution",
+        "_value_axis",
+        "_value_bands",
+        "_density_axis",
+        "_series_axis",
+        "_sub_graphs",
+    )
+
+    _FIELD_NAMES = ("figure", "distribution", "value_axis", "value_bands", "density_axis", "series_axis", "sub_graphs")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "DistributionsGraphConfiguration"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure", _write_struct(FigureConfiguration), _read_struct(FigureConfiguration)),
+        ("distribution", _write_struct(DistributionConfiguration), _read_struct(DistributionConfiguration)),
+        ("value_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("value_bands", _write_struct(BandsConfiguration), _read_struct(BandsConfiguration)),
+        ("density_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("series_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("sub_graphs", _write_struct(SubGraphsConfiguration), _read_struct(SubGraphsConfiguration)),
+    )
+
+    def __init__(
+        self,
+        *,
+        figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        distribution: DistributionConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        value_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        value_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        density_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        series_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        sub_graphs: SubGraphsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
+        setattr(
+            self,
+            "distribution",
+            DistributionConfiguration() if isinstance(distribution, EllipsisType) else distribution,
+        )
+        setattr(
+            self,
+            "value_axis",
+            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
+        )
+        setattr(self, "value_bands", BandsConfiguration() if isinstance(value_bands, EllipsisType) else value_bands)
+        setattr(self, "density_axis", AxisConfiguration() if isinstance(density_axis, EllipsisType) else density_axis)
+        setattr(self, "series_axis", AxisConfiguration() if isinstance(series_axis, EllipsisType) else series_axis)
+        setattr(
+            self,
+            "sub_graphs",
+            SubGraphsConfiguration(separate=True) if isinstance(sub_graphs, EllipsisType) else sub_graphs,
+        )
+
+    @property
+    def figure(self) -> FigureConfiguration:
+        """
+        How to size the overall figure.
+        """
+        return self._figure
+
+    @figure.setter
+    def figure(self, value: FigureConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to size the overall figure.
+        """
+        self._figure = _to_struct(value, "DistributionsGraphConfiguration.figure", FigureConfiguration)
+
+    @property
+    def distribution(self) -> DistributionConfiguration:
+        """
+        How to show each distribution.
+        """
+        return self._distribution
+
+    @distribution.setter
+    def distribution(self, value: DistributionConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show each distribution.
+        """
+        self._distribution = _to_struct(
+            value, "DistributionsGraphConfiguration.distribution", DistributionConfiguration
+        )
+
+    @property
+    def value_axis(self) -> AxisConfiguration:
+        """
+        The axis showing the values.
+        """
+        return self._value_axis
+
+    @value_axis.setter
+    def value_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis showing the values.
+        """
+        self._value_axis = _to_struct(value, "DistributionsGraphConfiguration.value_axis", AxisConfiguration)
+
+    @property
+    def value_bands(self) -> BandsConfiguration:
+        """
+        Bands partitioning the graph by the value axis.
+        """
+        return self._value_bands
+
+    @value_bands.setter
+    def value_bands(self, value: BandsConfiguration | tuple[Any, ...]) -> None:
+        """
+        Bands partitioning the graph by the value axis.
+        """
+        self._value_bands = _to_struct(value, "DistributionsGraphConfiguration.value_bands", BandsConfiguration)
+
+    @property
+    def density_axis(self) -> AxisConfiguration:
+        """
+        The axis showing the density.
+        """
+        return self._density_axis
+
+    @density_axis.setter
+    def density_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis showing the density.
+        """
+        self._density_axis = _to_struct(value, "DistributionsGraphConfiguration.density_axis", AxisConfiguration)
+
+    @property
+    def series_axis(self) -> AxisConfiguration:
+        """
+        The axis listing the distributions.
+        """
+        return self._series_axis
+
+    @series_axis.setter
+    def series_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis listing the distributions.
+        """
+        self._series_axis = _to_struct(value, "DistributionsGraphConfiguration.series_axis", AxisConfiguration)
+
+    @property
+    def sub_graphs(self) -> SubGraphsConfiguration:
+        """
+        Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size.
+        """
+        return self._sub_graphs
+
+    @sub_graphs.setter
+    def sub_graphs(self, value: SubGraphsConfiguration | tuple[Any, ...]) -> None:
+        """
+        Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size.
+        """
+        self._sub_graphs = _to_struct(value, "DistributionsGraphConfiguration.sub_graphs", SubGraphsConfiguration)
+
+
+class DistributionData(SchemaStruct):
+    """
+    One distribution of a :py:obj:`DistributionGraphData` or a :py:obj:`DistributionsGraphData`. The `values` are
+    required and numeric; their title is the value axis title (shared by all the distributions of a multiple
+    distributions graph). The `points` hold the hovers and mask of these values; masked values are left out of the
+    distribution. Hovers are shown for the values that are drawn as points (along the cumulative curve, or the outliers
+    of a box). The `hover` (if any) is prefixed to the hover of each value. The `name` is used as the name of the
+    density axis, or (in a multiple distributions graph) as the cross-series name or the legend entry. A distribution
+    which is not `is_shown` is left out of a multiple distributions graph. The `color` overrides the configuration for
+    this distribution; a ``None`` means the configuration default is used.
+    """
+
+    __slots__ = ("name", "hover", "is_shown", "color", "_values", "_points")
+
+    _FIELD_NAMES = ("values", "points", "name", "hover", "is_shown", "color")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "name": _check_maybe_str,
+        "hover": _check_maybe_str,
+        "is_shown": _check_bool,
+        "color": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("points", _write_struct(VectorEntitiesData), _read_struct(VectorEntitiesData)),
+        ("name", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("hover", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("is_shown", _write_bool, _read_bool),
+        ("color", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    name: str | None
+    """
+    The name of the distribution.
+    """
+
+    hover: str | None
+    """
+    Prefixed to the hover of each value.
+    """
+
+    is_shown: bool
+    """
+    Whether to show the distribution at all (in a graph of multiple distributions).
+    """
+
+    color: str | None
+    """
+    The color of the distribution.
+    """
+
+    def __init__(
+        self,
+        *,
+        values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        points: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
+        name: str | None = None,
+        hover: str | None = None,
+        is_shown: bool = True,
+        color: str | None = None,
+    ) -> None:
+        setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
+        setattr(self, "points", VectorEntitiesData() if isinstance(points, EllipsisType) else points)
+        setattr(self, "name", name)
+        setattr(self, "hover", hover)
+        setattr(self, "is_shown", is_shown)
+        setattr(self, "color", color)
+
+    @property
+    def values(self) -> VectorValuesData:
+        """
+        The values whose distribution is shown; their title is the value axis title.
+        """
+        return self._values
+
+    @values.setter
+    def values(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        The values whose distribution is shown; their title is the value axis title.
+        """
+        self._values = _to_struct(value, "DistributionData.values", VectorValuesData)
+
+    @property
+    def points(self) -> VectorEntitiesData:
+        """
+        The names, hovers and mask of the values.
+        """
+        return self._points
+
+    @points.setter
+    def points(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names, hovers and mask of the values.
+        """
+        self._points = _to_struct(value, "DistributionData.points", VectorEntitiesData)
+
+
+class DistributionGraphData(AbstractGraphData):
+    """
+    The data for a single distribution graph: the `distribution` (see :py:obj:`DistributionData`), whose `is_shown` must
+    be `true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify
+    the `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph.
+    This will override whatever is specified in the configuration.
+
+    The `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.
+    """
+
+    __slots__ = ("figure_title", "_distribution", "_value_bands", "_cumulative_bands")
+
+    _FIELD_NAMES = ("figure_title", "distribution", "value_bands", "cumulative_bands")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "figure_title": _check_maybe_str,
+    }
+
+    _KIND = "DistributionGraphData"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("distribution", _write_struct(DistributionData), _read_struct(DistributionData)),
+        ("value_bands", _write_struct(BandsData), _read_struct(BandsData)),
+        ("cumulative_bands", _write_struct(BandsData), _read_struct(BandsData)),
+    )
+
+    figure_title: str | None
+    """
+    The title of the figure.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure_title: str | None = None,
+        distribution: DistributionData | tuple[Any, ...] | EllipsisType = ...,
+        value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
+        cumulative_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "figure_title", figure_title)
+        setattr(self, "distribution", DistributionData() if isinstance(distribution, EllipsisType) else distribution)
+        setattr(self, "value_bands", BandsData() if isinstance(value_bands, EllipsisType) else value_bands)
+        setattr(
+            self, "cumulative_bands", BandsData() if isinstance(cumulative_bands, EllipsisType) else cumulative_bands
+        )
+
+    @property
+    def distribution(self) -> DistributionData:
+        """
+        The distribution to show.
+        """
+        return self._distribution
+
+    @distribution.setter
+    def distribution(self, value: DistributionData | tuple[Any, ...]) -> None:
+        """
+        The distribution to show.
+        """
+        self._distribution = _to_struct(value, "DistributionGraphData.distribution", DistributionData)
+
+    @property
+    def value_bands(self) -> BandsData:
+        """
+        Override the offsets of the value bands.
+        """
+        return self._value_bands
+
+    @value_bands.setter
+    def value_bands(self, value: BandsData | tuple[Any, ...]) -> None:
+        """
+        Override the offsets of the value bands.
+        """
+        self._value_bands = _to_struct(value, "DistributionGraphData.value_bands", BandsData)
+
+    @property
+    def cumulative_bands(self) -> BandsData:
+        """
+        Override the offsets of the cumulative bands.
+        """
+        return self._cumulative_bands
+
+    @cumulative_bands.setter
+    def cumulative_bands(self, value: BandsData | tuple[Any, ...]) -> None:
+        """
+        Override the offsets of the cumulative bands.
+        """
+        self._cumulative_bands = _to_struct(value, "DistributionGraphData.cumulative_bands", BandsData)
+
+
+class DistributionsGraphData(AbstractGraphData):
+    """
+    The data for a multiple distributions graph, a :py:obj:`DistributionData` per distribution. By default, all the
+    titles are empty. You can specify the overall `figure_title`. The value axis title is the title of the `values` of
+    the distributions: all the distributions that give one must give the same.
+
+    If `order` is specified, we reorder the distributions accordingly. This allows controlling which distributions will
+    appear on top of the others.
+
+    The `density_axis_title` titles the inner density axis. The `series_axis_title` titles the cross-series names axis
+    and may only be specified with separate sub-graphs (`sub_graphs.separate`). At most one of the two may be specified;
+    with separate sub-graphs, whichever is given is used to title the series axis.
+    """
+
+    __slots__ = ("figure_title", "distributions", "density_axis_title", "series_axis_title", "_order", "_value_bands")
+
+    _FIELD_NAMES = ("figure_title", "distributions", "order", "density_axis_title", "series_axis_title", "value_bands")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "figure_title": _check_maybe_str,
+        "distributions": _check_sequence(_check_instance(DistributionData)),
+        "density_axis_title": _check_maybe_str,
+        "series_axis_title": _check_maybe_str,
+    }
+
+    _KIND = "DistributionsGraphData"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        (
+            "distributions",
+            _write_sequence(_write_struct(DistributionData)),
+            _read_sequence(_read_struct(DistributionData)),
+        ),
+        ("order", _write_maybe(_write_array(_INDICES)), _read_maybe(_read_array(_INDICES))),
+        ("density_axis_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("series_axis_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("value_bands", _write_struct(BandsData), _read_struct(BandsData)),
+    )
+
+    figure_title: str | None
+    """
+    The title of the figure.
+    """
+
+    distributions: Sequence[DistributionData]
+    """
+    The distributions to show.
+    """
+
+    density_axis_title: str | None
+    """
+    The title of the axis showing the density.
+    """
+
+    series_axis_title: str | None
+    """
+    The title of the axis listing the distributions.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure_title: str | None = None,
+        distributions: Sequence[DistributionData] = (),
+        order: npt.ArrayLike | None = None,
+        density_axis_title: str | None = None,
+        series_axis_title: str | None = None,
+        value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "figure_title", figure_title)
+        setattr(self, "distributions", distributions)
+        setattr(self, "order", order)
+        setattr(self, "density_axis_title", density_axis_title)
+        setattr(self, "series_axis_title", series_axis_title)
+        setattr(self, "value_bands", BandsData() if isinstance(value_bands, EllipsisType) else value_bands)
+
+    @property
+    def order(self) -> npt.NDArray[np.integer[Any]] | None:
+        """
+        The order to show the distributions in.
+        """
+        return self._order
+
+    @order.setter
+    def order(self, value: npt.ArrayLike | None) -> None:
+        """
+        The order to show the distributions in.
+        """
+        self._order = None if value is None else _to_array(value, "DistributionsGraphData.order", _INDICES)
+
+    @property
+    def value_bands(self) -> BandsData:
+        """
+        Override the offsets of the value bands.
+        """
+        return self._value_bands
+
+    @value_bands.setter
+    def value_bands(self, value: BandsData | tuple[Any, ...]) -> None:
+        """
+        Override the offsets of the value bands.
+        """
+        self._value_bands = _to_struct(value, "DistributionsGraphData.value_bands", BandsData)
+
+
+class DistributionGraph(Graph):
+    """
+    A graph for visualizing a single distribution. See :py:obj:`DistributionGraphData` and
+    :py:obj:`DistributionGraphConfiguration`.
+    """
+
+    __slots__ = ("_data", "_configuration")
+
+    _FIELD_NAMES = ("data", "configuration")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "DistributionGraph"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("data", _write_struct(DistributionGraphData), _read_struct(DistributionGraphData)),
+        ("configuration", _write_struct(DistributionGraphConfiguration), _read_struct(DistributionGraphConfiguration)),
+    )
+
+    def __init__(
+        self,
+        *,
+        data: DistributionGraphData | tuple[Any, ...] | EllipsisType = ...,
+        configuration: DistributionGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "data", DistributionGraphData() if isinstance(data, EllipsisType) else data)
+        setattr(
+            self,
+            "configuration",
+            DistributionGraphConfiguration() if isinstance(configuration, EllipsisType) else configuration,
+        )
+
+    @property
+    def data(self) -> DistributionGraphData:
+        """
+        What to display.
+        """
+        return self._data
+
+    @data.setter
+    def data(self, value: DistributionGraphData | tuple[Any, ...]) -> None:
+        """
+        What to display.
+        """
+        self._data = _to_struct(value, "DistributionGraph.data", DistributionGraphData)
+
+    @property
+    def configuration(self) -> DistributionGraphConfiguration:
+        """
+        How to display it.
+        """
+        return self._configuration
+
+    @configuration.setter
+    def configuration(self, value: DistributionGraphConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to display it.
+        """
+        self._configuration = _to_struct(value, "DistributionGraph.configuration", DistributionGraphConfiguration)
+
+
+class DistributionsGraph(Graph):
+    """
+    A graph for visualizing multiple distributions. See :py:obj:`DistributionsGraphData` and
+    :py:obj:`DistributionsGraphConfiguration`.
+    """
+
+    __slots__ = ("_data", "_configuration")
+
+    _FIELD_NAMES = ("data", "configuration")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "DistributionsGraph"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("data", _write_struct(DistributionsGraphData), _read_struct(DistributionsGraphData)),
+        (
+            "configuration",
+            _write_struct(DistributionsGraphConfiguration),
+            _read_struct(DistributionsGraphConfiguration),
+        ),
+    )
+
+    def __init__(
+        self,
+        *,
+        data: DistributionsGraphData | tuple[Any, ...] | EllipsisType = ...,
+        configuration: DistributionsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "data", DistributionsGraphData() if isinstance(data, EllipsisType) else data)
+        setattr(
+            self,
+            "configuration",
+            DistributionsGraphConfiguration() if isinstance(configuration, EllipsisType) else configuration,
+        )
+
+    @property
+    def data(self) -> DistributionsGraphData:
+        """
+        What to display.
+        """
+        return self._data
+
+    @data.setter
+    def data(self, value: DistributionsGraphData | tuple[Any, ...]) -> None:
+        """
+        What to display.
+        """
+        self._data = _to_struct(value, "DistributionsGraph.data", DistributionsGraphData)
+
+    @property
+    def configuration(self) -> DistributionsGraphConfiguration:
+        """
+        How to display it.
+        """
+        return self._configuration
+
+    @configuration.setter
+    def configuration(self, value: DistributionsGraphConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to display it.
+        """
+        self._configuration = _to_struct(value, "DistributionsGraph.configuration", DistributionsGraphConfiguration)
+
+
 class PixelRectangle(SchemaStruct):
     """
     A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.
@@ -7047,6 +7935,8 @@ _UNION_MEMBERS[AbstractGraphConfiguration] = {
     "LinesGraphConfiguration": LinesGraphConfiguration,
     "BarsGraphConfiguration": BarsGraphConfiguration,
     "SeriesBarsGraphConfiguration": SeriesBarsGraphConfiguration,
+    "DistributionGraphConfiguration": DistributionGraphConfiguration,
+    "DistributionsGraphConfiguration": DistributionsGraphConfiguration,
 }
 _UNION_MEMBERS[AbstractGraphData] = {
     "PointsGraphData": PointsGraphData,
@@ -7054,6 +7944,8 @@ _UNION_MEMBERS[AbstractGraphData] = {
     "LinesGraphData": LinesGraphData,
     "BarsGraphData": BarsGraphData,
     "SeriesBarsGraphData": SeriesBarsGraphData,
+    "DistributionGraphData": DistributionGraphData,
+    "DistributionsGraphData": DistributionsGraphData,
 }
 _UNION_MEMBERS[Graph] = {
     "PointsGraph": PointsGraph,
@@ -7061,6 +7953,8 @@ _UNION_MEMBERS[Graph] = {
     "LinesGraph": LinesGraph,
     "BarsGraph": BarsGraph,
     "SeriesBarsGraph": SeriesBarsGraph,
+    "DistributionGraph": DistributionGraph,
+    "DistributionsGraph": DistributionsGraph,
 }
 _UNION_MEMBERS[Palette] = {
     "AutomaticColors": AutomaticColors,

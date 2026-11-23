@@ -119,9 +119,9 @@ test_that("factors", {
     )
     data$marks <- matrix(factor(c("a", "b")), nrow = 1)
     expect_identical(data$marks, matrix(c("a", "b"), nrow = 1))
-    expect_identical(.check_enums(c("a", "b"))(FALSE)(factor("b"), "path"), "b")
+    expect_identical(.check_enums(c("a", "b"), FALSE)(factor("b"), "path"), "b")
     expect_failure_message(
-        .check_enums(c("a", "b"))(FALSE)(factor("c"), "path"),
+        .check_enums(c("a", "b"), FALSE)(factor("c"), "path"),
         "path[1]: expected one of \"a\", \"b\", got character: c"
     )
     grid <- factor(c("a", "b", "c", "a"))
@@ -865,7 +865,7 @@ test_that("unused helpers", {
         "path: expected a (1-based) index within R's integer range, got numeric: 2147483648"
     )
     expect_identical(.write_index(3L, NULL, "path"), 2L)
-    expect_identical(.check_enums(c("a", "b"))(FALSE)("a", "path"), "a")
+    expect_identical(.check_enums(c("a", "b"), FALSE)("a", "path"), "a")
     expect_true(.is_shorthand_array(c(1, 2), FALSE, .is_numeric_or_character))
     expect_true(.is_shorthand_array(matrix(c("a", "b"), nrow = 1), TRUE, .is_numeric_or_character))
     expect_false(.is_shorthand_array(TRUE, TRUE, .is_numeric_or_character))
