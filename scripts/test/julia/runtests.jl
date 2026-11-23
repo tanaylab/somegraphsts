@@ -19,6 +19,14 @@ using Test
 # The canonical wire cases of every language.
 const ROUND_TRIP_DIRECTORY = joinpath(realpath(@__DIR__), "..", "round_trip")
 
+# The canonical wire cases of the real schema.
+const REAL_ROUND_TRIP_DIRECTORY = joinpath(realpath(@__DIR__), "..", "real_round_trip")
+
+# The module of the real schema, beside the golden one. Its types are distinct from the golden module's.
+module RealSchema
+include(joinpath(realpath(@__DIR__), "..", "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
+end
+
 # Parse JSON text into mutable dictionaries and vectors, as the tests modify them.
 function parsed(json)::Any
     return JSON.parse(JSON.json(json); dicttype = Dict{String, Any})
@@ -192,6 +200,27 @@ end
 # The JSON of a message, from its text.
 function message_json(text::AbstractString)::Any
     return JSON.parse(text; dicttype = Dict{String, Any})
+end
+
+# Test that a module of a schema reads a valid case and writes back the same values.
+function test_round_trip(schema::Module, path::AbstractString)::Nothing
+    case = read_case(path)
+    type = getfield(schema, Symbol(case["type"]))
+    descriptions, buffers = case_buffers(case["buffers"])
+    written = get(case, "written", case)
+    expected = resolved(written["value"], case_buffers(written["buffers"])...)
+    message = JSON.json(envelope(case["value"], descriptions; version = schema.SCHEMA_VERSION))
+    text, written_buffers = schema.to_wire(schema.from_wire(type, message, buffers))
+    json = message_json(text)
+    @test json["version"] == schema.SCHEMA_VERSION
+    @test resolved(json["value"], json["buffers"], written_buffers) == expected
+    if get(case, "is_default", false)
+        text, written_buffers = schema.to_wire(type())
+        json = message_json(text)
+        @test resolved(json["value"], json["buffers"], written_buffers) ==
+              resolved(case["value"], descriptions, buffers)
+    end
+    return nothing
 end
 
 @testset "SomeGraphsSchema" begin
@@ -986,22 +1015,15 @@ end
     @testset "round trip" begin
         for path in VALID_CASES
             @testset "$(basename(path))" begin
-                case = read_case(path)
-                type = getfield(SomeGraphsSchema, Symbol(case["type"]))
-                descriptions, buffers = case_buffers(case["buffers"])
-                written = get(case, "written", case)
-                expected = resolved(written["value"], case_buffers(written["buffers"])...)
-                text, written_buffers =
-                    to_wire(from_wire(type, JSON.json(envelope(case["value"], descriptions)), buffers))
-                json = message_json(text)
-                @test json["version"] == SCHEMA_VERSION
-                @test resolved(json["value"], json["buffers"], written_buffers) == expected
-                if get(case, "is_default", false)
-                    text, written_buffers = to_wire(type())
-                    json = message_json(text)
-                    @test resolved(json["value"], json["buffers"], written_buffers) ==
-                          resolved(case["value"], descriptions, buffers)
-                end
+                test_round_trip(SomeGraphsSchema, path)
+            end
+        end
+    end
+
+    @testset "real round trip" begin
+        for path in sort(readdir(REAL_ROUND_TRIP_DIRECTORY; join = true))
+            @testset "$(basename(path))" begin
+                test_round_trip(RealSchema.SomeGraphsSchema, path)
             end
         end
     end

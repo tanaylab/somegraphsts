@@ -10,6 +10,7 @@ import json
 import re
 from collections.abc import Sequence
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 from typing import Literal
 from typing import TypeVar
@@ -33,7 +34,23 @@ _VALID_CASES = sorted(path for path in _ROUND_TRIP.glob("*.json") if path.name !
 # The invalid cases, which every language fails to read with the same message, at the same path.
 _INVALID_CASES = json.loads((_ROUND_TRIP / "invalid.json").read_text())
 
+# The canonical wire cases of the real schema, one per graph kind.
+_REAL_CASES = sorted((Path(__file__).parents[1] / "real_round_trip").glob("*.json"))
+
 Struct = TypeVar("Struct", bound=schema.SchemaStruct)
+
+
+# The real module, loaded beside the golden one under its own name, so their classes are distinct.
+def _load_real_schema() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("real_somegraphs_schema", _REAL_SCHEMA)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+real_somegraphs_schema = _load_real_schema()
 
 
 def test_defaults() -> None:
@@ -95,7 +112,7 @@ def test_abstract_types() -> None:
     with pytest.raises(TypeError, match="^Shape is abstract: construct one of its members$"):
         schema.Shape()
     with pytest.raises(TypeError, match="^Graph is abstract"):
-        schema.Graph()
+        schema.Graph()  # type: ignore[abstract]
 
 
 def test_graphs() -> None:
@@ -105,6 +122,18 @@ def test_graphs() -> None:
     assert isinstance(graph.configuration, schema.PointsGraphConfiguration)
     titled = schema.PointsGraph(configuration=schema.PointsGraphConfiguration(title="T"))
     assert titled.configuration.title == "T"
+
+
+def test_shared_fields() -> None:
+    hover_formats: list[schema.BaseHoverFormat] = [schema.NumberFormat(), schema.PercentFormat(digits=1)]
+    for hover_format in hover_formats:
+        hover_format.digits = 3
+        assert hover_format.digits == 3
+    with pytest.raises(TypeError, match="NumberFormat.digits"):
+        hover_formats[0].digits = "a"  # type: ignore[assignment]
+    graphs: list[schema.Graph] = [schema.PointsGraph(configuration=schema.PointsGraphConfiguration(title="T"))]
+    assert graphs[0].configuration.title == "T"
+    assert list(graphs[0].data.xs) == [0, 1]
 
 
 def test_enums() -> None:
@@ -191,7 +220,7 @@ def test_nested_unions() -> None:
     with pytest.raises(TypeError, match=r"^LogFormat\.format: expected a BaseHoverFormat \(or one of its shorthands\)"):
         schema.LogFormat(format=schema.LogFormat(format=schema.NumberFormat()))  # type: ignore[arg-type]
     with pytest.raises(TypeError, match=r"^BaseHoverFormat is abstract: construct one of its members$"):
-        schema.BaseHoverFormat()
+        schema.BaseHoverFormat()  # type: ignore[abstract]
 
 
 def test_arrays() -> None:
@@ -812,19 +841,29 @@ def _resolved(value: Any, descriptions: list[dict[str, Any]], buffers: Sequence[
 
 @pytest.mark.parametrize("case_path", _VALID_CASES, ids=lambda path: path.stem)
 def test_round_trip(case_path: Path) -> None:
+    _check_round_trip(schema, case_path)
+
+
+@pytest.mark.parametrize("case_path", _REAL_CASES, ids=lambda path: path.stem)
+def test_real_round_trip(case_path: Path) -> None:
+    _check_round_trip(real_somegraphs_schema, case_path)
+
+
+# Read a valid case with a schema module, write it back, and compare.
+def _check_round_trip(module: ModuleType, case_path: Path) -> None:
     case = json.loads(case_path.read_text())
-    struct_type = getattr(schema, case["type"])
+    struct_type = getattr(module, case["type"])
     descriptions, buffers = _case_buffers(case["buffers"])
     written = case.get("written", case)
     expected = _resolved(written["value"], *_case_buffers(written["buffers"]))
-    message = {"version": schema.SCHEMA_VERSION, "buffers": descriptions, "value": case["value"]}
-    values = [schema.from_wire(struct_type, message, buffers)]
+    message = {"version": module.SCHEMA_VERSION, "buffers": descriptions, "value": case["value"]}
+    values = [module.from_wire(struct_type, message, buffers)]
     if case.get("is_default", False):
         values.append(struct_type())
     for value in values:
-        wire, written_buffers = schema.to_wire(value)
+        wire, written_buffers = module.to_wire(value)
         wire = json.loads(json.dumps(wire))
-        assert wire["version"] == schema.SCHEMA_VERSION
+        assert wire["version"] == module.SCHEMA_VERSION
         assert _resolved(wire["value"], wire["buffers"], written_buffers) == expected
 
 
@@ -894,9 +933,5 @@ def test_invalid(case: dict[str, Any]) -> None:
 
 
 def test_real_schema_loads() -> None:
-    spec = importlib.util.spec_from_file_location("real_somegraphs_schema", _REAL_SCHEMA)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert all(hasattr(module, name) for name in module.__all__)
+    assert all(hasattr(real_somegraphs_schema, name) for name in real_somegraphs_schema.__all__)
+    assert real_somegraphs_schema.PointsGraph is not schema.PointsGraph

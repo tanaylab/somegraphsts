@@ -14,3 +14,12 @@ export interface SchemaCheck {
     (value: unknown): boolean;
     readonly errors?: readonly SchemaCheckError[] | null;
 }
+
+/** Check a complete `PointsGraph` value. */
+export declare const check_points_graph: SchemaCheck;
+
+/** Check a complete `LineGraph` value. */
+export declare const check_line_graph: SchemaCheck;
+
+/** Check a complete `LinesGraph` value. */
+export declare const check_lines_graph: SchemaCheck;

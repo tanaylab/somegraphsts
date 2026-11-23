@@ -3,14 +3,30 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
+import {
+    check_line_graph,
+    check_lines_graph,
+    check_points_graph as check_real_points_graph,
+} from "../../ts/src/schema/check_schema.js";
+import { SCHEMA_VERSION as REAL_SCHEMA_VERSION } from "../../ts/src/schema/types.ts";
 import { type SchemaCheck, validate_message } from "../../ts/src/validation.ts";
 import { check_points_graph } from "./golden/typescript/check_schema.js";
 import { SCHEMA_VERSION } from "./golden/typescript/types.ts";
 
 const ROUND_TRIP = join(import.meta.dirname, "round_trip");
 
+// The canonical wire cases of the real schema.
+const REAL_ROUND_TRIP = join(import.meta.dirname, "real_round_trip");
+
 // The checks of the input types, by name. The other types are outputs, which JS doesn't validate.
 const CHECKS: Readonly<Record<string, SchemaCheck>> = { PointsGraph: check_points_graph };
+
+// The checks of the input types of the real schema, by name.
+const REAL_CHECKS: Readonly<Record<string, SchemaCheck>> = {
+    PointsGraph: check_real_points_graph,
+    LineGraph: check_line_graph,
+    LinesGraph: check_lines_graph,
+};
 
 // The invalid cases which only the readers of the wrappers reject, since the schema can't express their rules.
 const BEYOND_SCHEMA: ReadonlySet<string> = new Set([
@@ -70,9 +86,9 @@ interface InvalidCase {
     readonly error: { readonly path: CasePath; readonly message: string };
 }
 
-// A canonical case (or the list of the invalid cases), from its file.
-function read_case(name: string): unknown {
-    return JSON.parse(readFileSync(join(ROUND_TRIP, name), "utf8"));
+// A canonical case (or the list of the invalid cases), from its file in a directory of cases.
+function read_case(name: string, directory: string = ROUND_TRIP): unknown {
+    return JSON.parse(readFileSync(join(directory, name), "utf8"));
 }
 
 // The bytes of a buffer of a case: its raw bytes, or its encoded values. A buffer of no values is empty, whatever its
@@ -163,26 +179,36 @@ function patched(value: unknown, path: CasePath, new_value: unknown): void {
     }
 }
 
-describe("the canonical wire cases", () => {
-    const names = readdirSync(ROUND_TRIP)
+// The tests which validate the valid canonical cases of a directory, by the checks of their types and the version of
+// their schema. A case of a type without a check is an output, which isn't validated.
+function validate_cases(directory: string, checks: Readonly<Record<string, SchemaCheck>>, version: string): void {
+    const names = readdirSync(directory)
         .filter((name) => name.endsWith(".json") && name !== "invalid.json")
         .sort();
     it("exist", () => {
         assert.ok(names.length > 0);
     });
     for (const name of names) {
-        const valid_case = read_case(name) as ValidCase;
-        const check = CHECKS[valid_case.type];
+        const valid_case = read_case(name, directory) as ValidCase;
+        const check = checks[valid_case.type];
         if (check !== undefined) {
             for (const wire of [valid_case, ...(valid_case.written === undefined ? [] : [valid_case.written])]) {
                 it(`validate ${name}${wire === valid_case ? "" : " as written"}`, () => {
-                    const message = message_of(wire.value, descriptions_of(wire.buffers));
+                    const message = message_of(wire.value, descriptions_of(wire.buffers), version);
                     const buffers = wire.buffers.map(encoded_buffer);
-                    assert.deepEqual(validate_message(check, SCHEMA_VERSION, message, buffers, "value", 0), []);
+                    assert.deepEqual(validate_message(check, version, message, buffers, "value", 0), []);
                 });
             }
         }
     }
+}
+
+describe("the canonical wire cases of the real schema", () => {
+    validate_cases(REAL_ROUND_TRIP, REAL_CHECKS, REAL_SCHEMA_VERSION);
+});
+
+describe("the canonical wire cases", () => {
+    validate_cases(ROUND_TRIP, CHECKS, SCHEMA_VERSION);
 
     for (const invalid_case of read_case("invalid.json") as InvalidCase[]) {
         const base = invalid_case.base === undefined ? undefined : (read_case(invalid_case.base) as ValidCase);

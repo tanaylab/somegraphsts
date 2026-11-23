@@ -1438,6 +1438,46 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 #' @export
 schema_version <- "1.0"
 
+#' A configuration of a \link{Graph} specifies how to display the data while being (as much as possible) independent of
+#' the data itself. That is, it should be possible to apply the same configuration to multiple sets of data to generate
+#' multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
+#' for specific entities in the data.
+#'
+#' This is a union, which has no constructor. Its members are \link{PointsGraphConfiguration},
+#' \link{LineGraphConfiguration}, \link{LinesGraphConfiguration}.
+#'
+#' @name AbstractGraphConfiguration
+NULL
+
+.union_members$AbstractGraphConfiguration <- c(
+    "PointsGraphConfiguration",
+    "LineGraphConfiguration",
+    "LinesGraphConfiguration"
+)
+
+#' Some data of a \link{Graph} specifies what to display the data while being (as much as possible) independent of how
+#' to display it. That is, it should be possible to apply multiple sets of data to the same configuration to generate
+#' multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
+#' for specific entities in the data.
+#'
+#' This is a union, which has no constructor. Its members are \link{PointsGraphData}, \link{LineGraphData},
+#' \link{LinesGraphData}.
+#'
+#' @name AbstractGraphData
+NULL
+
+.union_members$AbstractGraphData <- c("PointsGraphData", "LineGraphData", "LinesGraphData")
+
+#' The type of a figure we can display. This is a combination of some \link{AbstractGraphData} and
+#' \link{AbstractGraphConfiguration}.
+#'
+#' This is a union, which has no constructor. Its members are \link{PointsGraph}, \link{LineGraph}, \link{LinesGraph}.
+#'
+#' @name Graph
+NULL
+
+.union_members$Graph <- c("PointsGraph", "LineGraph", "LinesGraph")
+
 #' A width and a height, in whole pixels, which are 1/96 of an inch.
 #'
 #' @param width The width.
@@ -2759,6 +2799,948 @@ AnnotationSize <- function(size = 16L, gap = 2L) {
     fields = list(
         size = list(write = .write_value, read = .read_int),
         gap = list(write = .write_value, read = .read_int)
+    )
+)
+
+#' Configure points (or borders, which are just larger points drawn under the actual points) or edges in a scatter
+#' graph. Point sizes are the diameter of the points. Border sizes are added to the point sizes. Edge sizes are the
+#' width of the lines. Points without size data are drawn in the middle of their range of sizes (12 pixels by default).
+#' Borders and edges without size data are drawn at the smallest size.
+#'
+#' Each point, border or edge is drawn with an outline of the `outline_width` (in pixels) and the `outline_color`. The
+#' outline separates overlapping points: each point's outline is drawn over the points drawn before it. An outline of an
+#' edge is a solid line under it, even if the edge is dashed. An `outline_width` of 0 draws no outlines.
+#'
+#' @param colors How to color the entities.
+#' @param sizes How to size the entities.
+#' @param outline_width The width (in pixels) of the outline of each entity, 0 for none.
+#' @param outline_color The color of the outline of each entity.
+#' @return A new \code{ScattersConfiguration}.
+#' @export
+ScattersConfiguration <- function(
+    colors = ColorsConfiguration(),
+    sizes = SizesConfiguration(),
+    outline_width = 1,
+    outline_color = "white"
+) {
+    .new_struct(
+        c("ScattersConfiguration", "SchemaStruct"),
+        list(colors = colors, sizes = sizes, outline_width = outline_width, outline_color = outline_color)
+    )
+}
+
+.struct_fields$ScattersConfiguration <- list(
+    colors = .to_struct("ColorsConfiguration"),
+    sizes = .to_struct("SizesConfiguration"),
+    outline_width = .check_float,
+    outline_color = .check_str
+)
+
+.struct_wire$ScattersConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        colors = list(write = .write_struct, read = .read_struct("ColorsConfiguration")),
+        sizes = list(write = .write_struct, read = .read_struct("SizesConfiguration")),
+        outline_width = list(write = .write_number, read = .read_float),
+        outline_color = list(write = .write_value, read = .read_str)
+    )
+)
+
+#' Configure a graph for showing a scatter of points and/or edges.
+#'
+#' The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+#'
+#' The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their
+#' sizes can draw.
+#'
+#' If `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted
+#' above the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.
+#'
+#' The `borders` is used if the \link{PointsGraphData} contains the `borders` colors, sizes and/or mask, or if the
+#' `borders` specifies a `fixed` color or size. This allows displaying some additional data per point.
+#'
+#' Using the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The
+#' `diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes
+#' have the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X +
+#' offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is
+#' a rare case where we must break orthogonality between flags, as switching between linear and log scales must be
+#' accompanied by patching the diagonal band offsets to match.
+#'
+#' If `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively.
+#' Plotly keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is
+#' given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the
+#' bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is
+#' laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the
+#' bottom. An HTML page of the graph (see \code{SomeGraphs.Common.graph_to_html}) does the same whatever its width. Like
+#' `diagonal_bands`, this requires both axes to have the same `log_base` and `percent`.
+#'
+#' A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
+#' real place.
+#'
+#' There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`,
+#' `borders` and/or `edges`. There's no way to create a legend for edge styles.
+#'
+#' Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+#' didn't find (m)any use cases for them.
+#'
+#' @param figure How to size the overall figure.
+#' @param x_axis The horizontal axis.
+#' @param y_axis The vertical axis.
+#' @param same_scale Give one unit the same length on both axes.
+#' @param points How to show the points.
+#' @param points_title The title of the names of the points in their hovers, as `title: name`.
+#' @param borders How to show the borders drawn under the points.
+#' @param edges How to show the edges between points.
+#' @param edges_style The style of the edges.
+#' @param edges_over_points Draw the edges above the points.
+#' @param vertical_bands Bands partitioning the graph by the horizontal axis.
+#' @param horizontal_bands Bands partitioning the graph by the vertical axis.
+#' @param diagonal_bands Bands partitioning the graph parallel to the X = Y line.
+#' @return A new \code{PointsGraphConfiguration}.
+#' @export
+PointsGraphConfiguration <- function(
+    figure = FigureConfiguration(),
+    x_axis = AxisConfiguration(expand_fraction = 0.01),
+    y_axis = AxisConfiguration(expand_fraction = 0.01),
+    same_scale = FALSE,
+    points = ScattersConfiguration(),
+    points_title = NULL,
+    borders = ScattersConfiguration(sizes = SizesConfiguration(smallest = 2, span = 8)),
+    edges = ScattersConfiguration(sizes = SizesConfiguration(smallest = 2, span = 8)),
+    edges_style = "SolidLine",
+    edges_over_points = TRUE,
+    vertical_bands = BandsConfiguration(),
+    horizontal_bands = BandsConfiguration(),
+    diagonal_bands = BandsConfiguration()
+) {
+    .new_struct(
+        c("PointsGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
+        list(
+            figure = figure,
+            x_axis = x_axis,
+            y_axis = y_axis,
+            same_scale = same_scale,
+            points = points,
+            points_title = points_title,
+            borders = borders,
+            edges = edges,
+            edges_style = edges_style,
+            edges_over_points = edges_over_points,
+            vertical_bands = vertical_bands,
+            horizontal_bands = horizontal_bands,
+            diagonal_bands = diagonal_bands
+        )
+    )
+}
+
+.struct_fields$PointsGraphConfiguration <- list(
+    figure = .to_struct("FigureConfiguration"),
+    x_axis = .to_struct("AxisConfiguration"),
+    y_axis = .to_struct("AxisConfiguration"),
+    same_scale = .check_bool,
+    points = .to_struct("ScattersConfiguration"),
+    points_title = .check_maybe(.check_str),
+    borders = .to_struct("ScattersConfiguration"),
+    edges = .to_struct("ScattersConfiguration"),
+    edges_style = .check_enum(c("SolidLine", "DashLine", "DotLine", "DashDotLine")),
+    edges_over_points = .check_bool,
+    vertical_bands = .to_struct("BandsConfiguration"),
+    horizontal_bands = .to_struct("BandsConfiguration"),
+    diagonal_bands = .to_struct("BandsConfiguration")
+)
+
+.struct_wire$PointsGraphConfiguration <- list(
+    kind = "PointsGraphConfiguration",
+    fields = list(
+        figure = list(write = .write_struct, read = .read_struct("FigureConfiguration")),
+        x_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        y_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        same_scale = list(write = .write_value, read = .read_bool),
+        points = list(write = .write_struct, read = .read_struct("ScattersConfiguration")),
+        points_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        borders = list(write = .write_struct, read = .read_struct("ScattersConfiguration")),
+        edges = list(write = .write_struct, read = .read_struct("ScattersConfiguration")),
+        edges_style = list(
+            write = .write_value,
+            read = .read_enum("LineStyle", c("SolidLine", "DashLine", "DotLine", "DashDotLine"))
+        ),
+        edges_over_points = list(write = .write_value, read = .read_bool),
+        vertical_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        horizontal_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        diagonal_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration"))
+    )
+)
+
+#' The per-point data of a \link{PointsGraphData}, other than the coordinates: the `colors` and `sizes` values, and the
+#' names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It mirrors
+#' the `points` of the \link{PointsGraphConfiguration}.
+#'
+#' @param colors The color of each point; their title is the legend title.
+#' @param sizes The size of each point; their title is the sizes legend title.
+#' @param entities The names, hovers, mask and draw order of the points.
+#' @return A new \code{PointsData}.
+#' @export
+PointsData <- function(colors = VectorValuesData(), sizes = VectorValuesData(), entities = VectorEntitiesData()) {
+    .new_struct(c("PointsData", "SchemaStruct"), list(colors = colors, sizes = sizes, entities = entities))
+}
+
+.struct_fields$PointsData <- list(
+    colors = .to_struct("VectorValuesData"),
+    sizes = .to_struct("VectorValuesData"),
+    entities = .to_struct("VectorEntitiesData")
+)
+
+.struct_wire$PointsData <- list(
+    kind = NULL,
+    fields = list(
+        colors = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        sizes = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        entities = list(write = .write_struct, read = .read_struct("VectorEntitiesData"))
+    )
+)
+
+#' The per-point data of the borders of a \link{PointsGraphData}: the `colors` and `sizes` values, and the `mask` of the
+#' borders. Borders share the hovers and order of the points. It mirrors the `borders` of the
+#' \link{PointsGraphConfiguration}.
+#'
+#' @param colors The color of the border of each point; their title is the legend title.
+#' @param sizes The size added to each point for its border; their title is the sizes legend title.
+#' @param mask Which borders to show.
+#' @return A new \code{BordersData}.
+#' @export
+BordersData <- function(colors = VectorValuesData(), sizes = VectorValuesData(), mask = NULL) {
+    .new_struct(c("BordersData", "SchemaStruct"), list(colors = colors, sizes = sizes, mask = mask))
+}
+
+.struct_fields$BordersData <- list(
+    colors = .to_struct("VectorValuesData"),
+    sizes = .to_struct("VectorValuesData"),
+    mask = .check_maybe(.check_typed_logicals)
+)
+
+.struct_wire$BordersData <- list(
+    kind = NULL,
+    fields = list(
+        colors = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        sizes = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        mask = list(write = .write_maybe(.write_buffer), read = .read_maybe(.read_typed_logicals))
+    )
+)
+
+#' An edge between two points, given by their indices.
+#'
+#' @param source The index of the point the edge starts at.
+#' @param target The index of the point the edge ends at.
+#' @return A new \code{Edge}.
+#' @export
+Edge <- function(source, target) {
+    .new_struct(c("Edge", "SchemaStruct"), list(source = source, target = target))
+}
+
+.struct_fields$Edge <- list(source = .check_index, target = .check_index)
+
+.struct_wire$Edge <- list(
+    kind = NULL,
+    fields = list(
+        source = list(write = .write_index, read = .read_index),
+        target = list(write = .write_index, read = .read_index)
+    )
+)
+
+#' The edges of a \link{PointsGraphData}: straight lines between pairs of `points` (given by their indices). The
+#' `colors` and `sizes` (widths) override the `edges`, and the `styles` override the `edges_style`, of the
+#' \link{PointsGraphConfiguration} per edge. The `entities` hold the names, mask and order of the edges; the order is
+#' the order the edges are drawn in. The hovers of the edges are ignored. Plotly hovers an edge only at its ends, where
+#' its points hide it.
+#'
+#' Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+#' didn't find (m)any use cases for them.
+#'
+#' @param points The pairs of point indices to draw edges between, an \link{Edge} each.
+#' @param colors The color of each edge; their title is the legend title.
+#' @param sizes The width of each edge; their title is the sizes legend title.
+#' @param styles The style of each edge.
+#' @param entities The names, mask and draw order of the edges. Their hovers are ignored.
+#' @return A new \code{EdgesData}.
+#' @export
+EdgesData <- function(
+    points = NULL,
+    colors = VectorValuesData(),
+    sizes = VectorValuesData(),
+    styles = NULL,
+    entities = VectorEntitiesData()
+) {
+    .new_struct(
+        c("EdgesData", "SchemaStruct"),
+        list(points = points, colors = colors, sizes = sizes, styles = styles, entities = entities)
+    )
+}
+
+.struct_fields$EdgesData <- list(
+    points = .check_maybe(.check_list(.to_struct("Edge"))),
+    colors = .to_struct("VectorValuesData"),
+    sizes = .to_struct("VectorValuesData"),
+    styles = .check_maybe(.check_enums(c("SolidLine", "DashLine", "DotLine", "DashDotLine"))(FALSE)),
+    entities = .to_struct("VectorEntitiesData")
+)
+
+.struct_wire$EdgesData <- list(
+    kind = NULL,
+    fields = list(
+        points = list(
+            write = .write_maybe(.write_list(.write_struct)),
+            read = .read_maybe(.read_list(.read_struct("Edge")))
+        ),
+        colors = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        sizes = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        styles = list(
+            write = .write_maybe(.write_values),
+            read = .read_maybe(
+                .read_vector(
+                    .read_enum("LineStyle", c("SolidLine", "DashLine", "DotLine", "DashDotLine")),
+                    character(1)
+                )
+            )
+        ),
+        entities = list(write = .write_struct, read = .read_struct("VectorEntitiesData"))
+    )
+)
+
+#' A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right
+#' corner is (`x1`, `y1`).
+#'
+#' @param x0 The minimal X.
+#' @param y0 The minimal Y.
+#' @param x1 The maximal X.
+#' @param y1 The maximal Y.
+#' @return A new \code{Box}.
+#' @export
+Box <- function(x0, y0, x1, y1) {
+    .new_struct(c("Box", "SchemaStruct"), list(x0 = x0, y0 = y0, x1 = x1, y1 = y1))
+}
+
+.struct_fields$Box <- list(x0 = .check_float, y0 = .check_float, x1 = .check_float, y1 = .check_float)
+
+.struct_wire$Box <- list(
+    kind = NULL,
+    fields = list(
+        x0 = list(write = .write_number, read = .read_float),
+        y0 = list(write = .write_number, read = .read_float),
+        x1 = list(write = .write_number, read = .read_float),
+        y1 = list(write = .write_number, read = .read_float)
+    )
+)
+
+#' A point in the units of the `x` and `y` data of a graph.
+#'
+#' @param x The X of the point.
+#' @param y The Y of the point.
+#' @return A new \code{Point}.
+#' @export
+Point <- function(x, y) {
+    .new_struct(c("Point", "SchemaStruct"), list(x = x, y = y))
+}
+
+.struct_fields$Point <- list(x = .check_float, y = .check_float)
+
+.struct_wire$Point <- list(
+    kind = NULL,
+    fields = list(
+        x = list(write = .write_number, read = .read_float),
+        y = list(write = .write_number, read = .read_float)
+    )
+)
+
+#' The selection of a \link{PointsGraphData}: an area of the graph. The area is either a `box` (a \link{Box}), or a
+#' `polygon` (a \link{Point} per vertex), but not both. The coordinates are in the same units as the `x` and `y` data,
+#' like the offsets of \link{BandsData}.
+#'
+#' The area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A
+#' polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in
+#' log scale.
+#'
+#' Selecting points in an interactive figure does not change this field; the new selection is available through the
+#' interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).
+#'
+#' @param box A selected box, in the units of the `x` and `y` data.
+#' @param polygon A selected polygon, in the units of the `x` and `y` data.
+#' @return A new \code{SelectionData}.
+#' @export
+SelectionData <- function(box = NULL, polygon = NULL) {
+    .new_struct(c("SelectionData", "SchemaStruct"), list(box = box, polygon = polygon))
+}
+
+.struct_fields$SelectionData <- list(
+    box = .check_maybe(.to_struct("Box")),
+    polygon = .check_maybe(.check_list(.to_struct("Point")))
+)
+
+.struct_wire$SelectionData <- list(
+    kind = NULL,
+    fields = list(
+        box = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_struct("Box"))),
+        polygon = list(
+            write = .write_maybe(.write_list(.write_struct)),
+            read = .read_maybe(.read_list(.read_struct("Point")))
+        )
+    )
+)
+
+#' The data for a scatter graph of points.
+#'
+#' The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+#' titles. If specified, the `points` and `borders` colors and sizes values must also be of the same size, as must the
+#' hovers and masks. Colors can be explicit color names if no `palette` is specified in the configuration; otherwise,
+#' they are either numeric values or category names depending on the type of palette specified. Sizes are the diameter
+#' in pixels (1/96th of an inch); border sizes are added to the point sizes. The colors titles are used for the legends,
+#' if the `legend` of the relevant colors configuration is shown (you can't show it if the colors data contains explicit
+#' color names). Similarly, the sizes titles are used for the legends of sizes, if the `legend` of the relevant sizes
+#' configuration is shown.
+#'
+#' The `edges` draw straight lines between pairs of points; see \link{EdgesData}.
+#'
+#' The `selection` marks an area of the graph and the points inside it; see \link{SelectionData}.
+#'
+#' The masks of the points, borders and edges allow disabling an arbitrary subset of them. This is often more convenient
+#' than excluding the data from the arrays. This is also useful for defining points which are only used to draw edges
+#' between them and aren't drawn as actual points. The properties of excluded entities, other than their coordinates,
+#' are ignored (e.g., the colors of masked points need not be valid color names). Numeric values are the exception: they
+#' must be finite whether the entity is drawn or not.
+#'
+#' If the points and/or edges `order` is specified, we reorder the points and/or edges accordingly. This allows
+#' controlling which points and/or edges will appear on top of the others. Due to Plotly limitations, when using
+#' categorical colors, all the points (or edges) of one category must all be either above or below all the points of
+#' each other category. We therefore compute an overall priority for each category as the mean reordered index of all
+#' the points (or edges) of that category, and reorder the categories based on that.
+#'
+#' @param figure_title The title of the figure.
+#' @param x The horizontal coordinate of each point; their title is the horizontal axis title.
+#' @param y The vertical coordinate of each point; their title is the vertical axis title.
+#' @param points The colors, sizes, hovers, mask and order of the points.
+#' @param borders The colors, sizes and mask of the borders of the points.
+#' @param edges The edges between the points.
+#' @param vertical_bands Override the offsets of the vertical bands.
+#' @param horizontal_bands Override the offsets of the horizontal bands.
+#' @param diagonal_bands Override the offsets of the diagonal bands.
+#' @param selection The selected area, which Plotly shows as selected.
+#' @return A new \code{PointsGraphData}.
+#' @export
+PointsGraphData <- function(
+    figure_title = NULL,
+    x = VectorValuesData(),
+    y = VectorValuesData(),
+    points = PointsData(),
+    borders = BordersData(),
+    edges = EdgesData(),
+    vertical_bands = BandsData(),
+    horizontal_bands = BandsData(),
+    diagonal_bands = BandsData(),
+    selection = SelectionData()
+) {
+    .new_struct(
+        c("PointsGraphData", "AbstractGraphData", "SchemaStruct"),
+        list(
+            figure_title = figure_title,
+            x = x,
+            y = y,
+            points = points,
+            borders = borders,
+            edges = edges,
+            vertical_bands = vertical_bands,
+            horizontal_bands = horizontal_bands,
+            diagonal_bands = diagonal_bands,
+            selection = selection
+        )
+    )
+}
+
+.struct_fields$PointsGraphData <- list(
+    figure_title = .check_maybe(.check_str),
+    x = .to_struct("VectorValuesData"),
+    y = .to_struct("VectorValuesData"),
+    points = .to_struct("PointsData"),
+    borders = .to_struct("BordersData"),
+    edges = .to_struct("EdgesData"),
+    vertical_bands = .to_struct("BandsData"),
+    horizontal_bands = .to_struct("BandsData"),
+    diagonal_bands = .to_struct("BandsData"),
+    selection = .to_struct("SelectionData")
+)
+
+.struct_wire$PointsGraphData <- list(
+    kind = "PointsGraphData",
+    fields = list(
+        figure_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        x = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        y = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        points = list(write = .write_struct, read = .read_struct("PointsData")),
+        borders = list(write = .write_struct, read = .read_struct("BordersData")),
+        edges = list(write = .write_struct, read = .read_struct("EdgesData")),
+        vertical_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        horizontal_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        diagonal_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        selection = list(write = .write_struct, read = .read_struct("SelectionData"))
+    )
+)
+
+#' A graph visualizing scattered points (possibly with edges between them). See \link{PointsGraphData} and
+#' \link{PointsGraphConfiguration}.
+#'
+#' @param data What to display.
+#' @param configuration How to display it.
+#' @return A new \code{PointsGraph}.
+#' @export
+PointsGraph <- function(data = PointsGraphData(), configuration = PointsGraphConfiguration()) {
+    .new_struct(c("PointsGraph", "Graph", "SchemaStruct"), list(data = data, configuration = configuration))
+}
+
+.struct_fields$PointsGraph <- list(
+    data = .to_struct("PointsGraphData"),
+    configuration = .to_struct("PointsGraphConfiguration")
+)
+
+.struct_wire$PointsGraph <- list(
+    kind = "PointsGraph",
+    fields = list(
+        data = list(write = .write_struct, read = .read_struct("PointsGraphData")),
+        configuration = list(write = .write_struct, read = .read_struct("PointsGraphConfiguration"))
+    )
+)
+
+#' Configure a graph for showing a single line.
+#'
+#' If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
+#' `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale`
+#' are similar to \link{PointsGraphConfiguration}.
+#'
+#' @param figure How to size the overall figure.
+#' @param x_axis The horizontal axis.
+#' @param y_axis The vertical axis.
+#' @param same_scale Give one unit the same length on both axes.
+#' @param line How to show the line.
+#' @param show_points Show a point at each of the line's coordinates.
+#' @param points_size The diameter of the points, in pixels.
+#' @param points_color The color of the points.
+#' @param points_title The title of the names of the points in their hovers, as `title: name`.
+#' @param vertical_bands Bands partitioning the graph by the horizontal axis.
+#' @param horizontal_bands Bands partitioning the graph by the vertical axis.
+#' @param diagonal_bands Bands partitioning the graph parallel to the X = Y line.
+#' @return A new \code{LineGraphConfiguration}.
+#' @export
+LineGraphConfiguration <- function(
+    figure = FigureConfiguration(),
+    x_axis = AxisConfiguration(expand_fraction = 0.01),
+    y_axis = AxisConfiguration(expand_fraction = 0.01),
+    same_scale = FALSE,
+    line = LineConfiguration(),
+    show_points = FALSE,
+    points_size = NULL,
+    points_color = NULL,
+    points_title = NULL,
+    vertical_bands = BandsConfiguration(),
+    horizontal_bands = BandsConfiguration(),
+    diagonal_bands = BandsConfiguration()
+) {
+    .new_struct(
+        c("LineGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
+        list(
+            figure = figure,
+            x_axis = x_axis,
+            y_axis = y_axis,
+            same_scale = same_scale,
+            line = line,
+            show_points = show_points,
+            points_size = points_size,
+            points_color = points_color,
+            points_title = points_title,
+            vertical_bands = vertical_bands,
+            horizontal_bands = horizontal_bands,
+            diagonal_bands = diagonal_bands
+        )
+    )
+}
+
+.struct_fields$LineGraphConfiguration <- list(
+    figure = .to_struct("FigureConfiguration"),
+    x_axis = .to_struct("AxisConfiguration"),
+    y_axis = .to_struct("AxisConfiguration"),
+    same_scale = .check_bool,
+    line = .to_struct("LineConfiguration"),
+    show_points = .check_bool,
+    points_size = .check_maybe(.check_float),
+    points_color = .check_maybe(.check_str),
+    points_title = .check_maybe(.check_str),
+    vertical_bands = .to_struct("BandsConfiguration"),
+    horizontal_bands = .to_struct("BandsConfiguration"),
+    diagonal_bands = .to_struct("BandsConfiguration")
+)
+
+.struct_wire$LineGraphConfiguration <- list(
+    kind = "LineGraphConfiguration",
+    fields = list(
+        figure = list(write = .write_struct, read = .read_struct("FigureConfiguration")),
+        x_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        y_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        same_scale = list(write = .write_value, read = .read_bool),
+        line = list(write = .write_struct, read = .read_struct("LineConfiguration")),
+        show_points = list(write = .write_value, read = .read_bool),
+        points_size = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        points_color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        points_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        vertical_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        horizontal_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        diagonal_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration"))
+    )
+)
+
+#' The data for a single line graph.
+#'
+#' The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+#' titles. The `points` hold the hovers and mask of the points, which must be of the same size if specified. Masked
+#' points are left out of the line.
+#'
+#' @param figure_title The title of the figure.
+#' @param x The horizontal coordinate of each point of the line; their title is the horizontal axis title.
+#' @param y The vertical coordinate of each point of the line; their title is the vertical axis title.
+#' @param points The names, hovers and mask of the points of the line.
+#' @param vertical_bands Override the offsets of the vertical bands.
+#' @param horizontal_bands Override the offsets of the horizontal bands.
+#' @param diagonal_bands Override the offsets of the diagonal bands.
+#' @return A new \code{LineGraphData}.
+#' @export
+LineGraphData <- function(
+    figure_title = NULL,
+    x = VectorValuesData(),
+    y = VectorValuesData(),
+    points = VectorEntitiesData(),
+    vertical_bands = BandsData(),
+    horizontal_bands = BandsData(),
+    diagonal_bands = BandsData()
+) {
+    .new_struct(
+        c("LineGraphData", "AbstractGraphData", "SchemaStruct"),
+        list(
+            figure_title = figure_title,
+            x = x,
+            y = y,
+            points = points,
+            vertical_bands = vertical_bands,
+            horizontal_bands = horizontal_bands,
+            diagonal_bands = diagonal_bands
+        )
+    )
+}
+
+.struct_fields$LineGraphData <- list(
+    figure_title = .check_maybe(.check_str),
+    x = .to_struct("VectorValuesData"),
+    y = .to_struct("VectorValuesData"),
+    points = .to_struct("VectorEntitiesData"),
+    vertical_bands = .to_struct("BandsData"),
+    horizontal_bands = .to_struct("BandsData"),
+    diagonal_bands = .to_struct("BandsData")
+)
+
+.struct_wire$LineGraphData <- list(
+    kind = "LineGraphData",
+    fields = list(
+        figure_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        x = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        y = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        points = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),
+        vertical_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        horizontal_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        diagonal_bands = list(write = .write_struct, read = .read_struct("BandsData"))
+    )
+)
+
+#' A graph showing a single line. See \link{LineGraphData} and \link{LineGraphConfiguration}.
+#'
+#' @param data What to display.
+#' @param configuration How to display it.
+#' @return A new \code{LineGraph}.
+#' @export
+LineGraph <- function(data = LineGraphData(), configuration = LineGraphConfiguration()) {
+    .new_struct(c("LineGraph", "Graph", "SchemaStruct"), list(data = data, configuration = configuration))
+}
+
+.struct_fields$LineGraph <- list(
+    data = .to_struct("LineGraphData"),
+    configuration = .to_struct("LineGraphConfiguration")
+)
+
+.struct_wire$LineGraph <- list(
+    kind = "LineGraph",
+    fields = list(
+        data = list(write = .write_struct, read = .read_struct("LineGraphData")),
+        configuration = list(write = .write_struct, read = .read_struct("LineGraphConfiguration"))
+    )
+)
+
+#' Configure a graph for showing multiple lines.
+#'
+#' This is similar to \link{LineGraphConfiguration}, with the addition of the `legend`. If it is shown, then the data
+#' must specify the `name` of each shown line.
+#'
+#' If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log `y_axis`.
+#' Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With `StackFractions`,
+#' the (scaled) values must not be negative.
+#'
+#' @param figure How to size the overall figure.
+#' @param x_axis The horizontal axis.
+#' @param y_axis The vertical axis.
+#' @param same_scale Give one unit the same length on both axes.
+#' @param line How to show the lines.
+#' @param show_points Show a point at each of the lines' coordinates.
+#' @param points_size The diameter of the points, in pixels.
+#' @param points_color The color of the points.
+#' @param points_title The title of the names of the points in their hovers, as `title: name`.
+#' @param vertical_bands Bands partitioning the graph by the horizontal axis.
+#' @param horizontal_bands Bands partitioning the graph by the vertical axis.
+#' @param diagonal_bands Bands partitioning the graph parallel to the X = Y line.
+#' @param legend The legend of the lines.
+#' @param stacking Stack the lines on top of each other.
+#' @return A new \code{LinesGraphConfiguration}.
+#' @export
+LinesGraphConfiguration <- function(
+    figure = FigureConfiguration(),
+    x_axis = AxisConfiguration(expand_fraction = 0.01),
+    y_axis = AxisConfiguration(expand_fraction = 0.01),
+    same_scale = FALSE,
+    line = LineConfiguration(),
+    show_points = FALSE,
+    points_size = NULL,
+    points_color = NULL,
+    points_title = NULL,
+    vertical_bands = BandsConfiguration(),
+    horizontal_bands = BandsConfiguration(),
+    diagonal_bands = BandsConfiguration(),
+    legend = LegendConfiguration(),
+    stacking = NULL
+) {
+    .new_struct(
+        c("LinesGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
+        list(
+            figure = figure,
+            x_axis = x_axis,
+            y_axis = y_axis,
+            same_scale = same_scale,
+            line = line,
+            show_points = show_points,
+            points_size = points_size,
+            points_color = points_color,
+            points_title = points_title,
+            vertical_bands = vertical_bands,
+            horizontal_bands = horizontal_bands,
+            diagonal_bands = diagonal_bands,
+            legend = legend,
+            stacking = stacking
+        )
+    )
+}
+
+.struct_fields$LinesGraphConfiguration <- list(
+    figure = .to_struct("FigureConfiguration"),
+    x_axis = .to_struct("AxisConfiguration"),
+    y_axis = .to_struct("AxisConfiguration"),
+    same_scale = .check_bool,
+    line = .to_struct("LineConfiguration"),
+    show_points = .check_bool,
+    points_size = .check_maybe(.check_float),
+    points_color = .check_maybe(.check_str),
+    points_title = .check_maybe(.check_str),
+    vertical_bands = .to_struct("BandsConfiguration"),
+    horizontal_bands = .to_struct("BandsConfiguration"),
+    diagonal_bands = .to_struct("BandsConfiguration"),
+    legend = .to_struct("LegendConfiguration"),
+    stacking = .check_maybe(.check_enum(c("StackValues", "StackFractions")))
+)
+
+.struct_wire$LinesGraphConfiguration <- list(
+    kind = "LinesGraphConfiguration",
+    fields = list(
+        figure = list(write = .write_struct, read = .read_struct("FigureConfiguration")),
+        x_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        y_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        same_scale = list(write = .write_value, read = .read_bool),
+        line = list(write = .write_struct, read = .read_struct("LineConfiguration")),
+        show_points = list(write = .write_value, read = .read_bool),
+        points_size = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        points_color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        points_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        vertical_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        horizontal_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        diagonal_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        legend = list(write = .write_struct, read = .read_struct("LegendConfiguration")),
+        stacking = list(
+            write = .write_maybe(.write_value),
+            read = .read_maybe(.read_enum("Stacking", c("StackValues", "StackFractions")))
+        )
+    )
+)
+
+#' One line of a \link{LinesGraphData}. The `x` and `y` values are required, numeric, and of the same size (the number
+#' of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of the
+#' line. The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover of each point. A line which is
+#' not `is_shown` is left out of the graph. The `color`, `width`, `style`, `points_size` and `points_color` override the
+#' \link{LinesGraphConfiguration} for this line; a \code{NULL} means the configuration default is used.
+#'
+#' @param x The horizontal coordinate of each point of the line; their title is the horizontal axis title.
+#' @param y The vertical coordinate of each point of the line; their title is the vertical axis title.
+#' @param points The names, hovers and mask of the points of the line.
+#' @param name The name of the line, shown in the legend.
+#' @param hover Prefixed to the hover of each point of the line.
+#' @param is_shown Whether to show the line at all.
+#' @param color The color of the line.
+#' @param width The width of the line, in pixels.
+#' @param style The style of the line.
+#' @param points_size The diameter of the points of the line, in pixels.
+#' @param points_color The color of the points of the line.
+#' @return A new \code{LineData}.
+#' @export
+LineData <- function(
+    x = VectorValuesData(),
+    y = VectorValuesData(),
+    points = VectorEntitiesData(),
+    name = NULL,
+    hover = NULL,
+    is_shown = TRUE,
+    color = NULL,
+    width = NULL,
+    style = NULL,
+    points_size = NULL,
+    points_color = NULL
+) {
+    .new_struct(
+        c("LineData", "SchemaStruct"),
+        list(
+            x = x,
+            y = y,
+            points = points,
+            name = name,
+            hover = hover,
+            is_shown = is_shown,
+            color = color,
+            width = width,
+            style = style,
+            points_size = points_size,
+            points_color = points_color
+        )
+    )
+}
+
+.struct_fields$LineData <- list(
+    x = .to_struct("VectorValuesData"),
+    y = .to_struct("VectorValuesData"),
+    points = .to_struct("VectorEntitiesData"),
+    name = .check_maybe(.check_str),
+    hover = .check_maybe(.check_str),
+    is_shown = .check_bool,
+    color = .check_maybe(.check_str),
+    width = .check_maybe(.check_float),
+    style = .check_maybe(.check_enum(c("SolidLine", "DashLine", "DotLine", "DashDotLine"))),
+    points_size = .check_maybe(.check_float),
+    points_color = .check_maybe(.check_str)
+)
+
+.struct_wire$LineData <- list(
+    kind = NULL,
+    fields = list(
+        x = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        y = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        points = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),
+        name = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        hover = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        is_shown = list(write = .write_value, read = .read_bool),
+        color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        width = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        style = list(
+            write = .write_maybe(.write_value),
+            read = .read_maybe(.read_enum("LineStyle", c("SolidLine", "DashLine", "DotLine", "DashDotLine")))
+        ),
+        points_size = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        points_color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' The data for a multi-line graph, a \link{LineData} per line.
+#'
+#' The axes titles are the titles of the `x` (and `y`) values of the lines: all the lines that give one must give the
+#' same. The `name` of every shown line is required if the `legend` of the \link{LinesGraphConfiguration} is shown.
+#'
+#' If `order` is specified, we draw the lines in that order, so later lines appear on top of (or, when stacking, above)
+#' earlier ones.
+#'
+#' @param figure_title The title of the figure.
+#' @param lines The lines to show.
+#' @param order The order to draw the lines in, controlling which are on top.
+#' @param vertical_bands Override the offsets of the vertical bands.
+#' @param horizontal_bands Override the offsets of the horizontal bands.
+#' @param diagonal_bands Override the offsets of the diagonal bands.
+#' @return A new \code{LinesGraphData}.
+#' @export
+LinesGraphData <- function(
+    figure_title = NULL,
+    lines = list(),
+    order = NULL,
+    vertical_bands = BandsData(),
+    horizontal_bands = BandsData(),
+    diagonal_bands = BandsData()
+) {
+    .new_struct(
+        c("LinesGraphData", "AbstractGraphData", "SchemaStruct"),
+        list(
+            figure_title = figure_title,
+            lines = lines,
+            order = order,
+            vertical_bands = vertical_bands,
+            horizontal_bands = horizontal_bands,
+            diagonal_bands = diagonal_bands
+        )
+    )
+}
+
+.struct_fields$LinesGraphData <- list(
+    figure_title = .check_maybe(.check_str),
+    lines = .check_list(.to_struct("LineData")),
+    order = .check_maybe(.check_typed_indices),
+    vertical_bands = .to_struct("BandsData"),
+    horizontal_bands = .to_struct("BandsData"),
+    diagonal_bands = .to_struct("BandsData")
+)
+
+.struct_wire$LinesGraphData <- list(
+    kind = "LinesGraphData",
+    fields = list(
+        figure_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        lines = list(write = .write_list(.write_struct), read = .read_list(.read_struct("LineData"))),
+        order = list(write = .write_maybe(.write_index_buffer), read = .read_maybe(.read_typed_indices)),
+        vertical_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        horizontal_bands = list(write = .write_struct, read = .read_struct("BandsData")),
+        diagonal_bands = list(write = .write_struct, read = .read_struct("BandsData"))
+    )
+)
+
+#' A graph showing multiple lines. See \link{LinesGraphData} and \link{LinesGraphConfiguration}.
+#'
+#' @param data What to display.
+#' @param configuration How to display it.
+#' @return A new \code{LinesGraph}.
+#' @export
+LinesGraph <- function(data = LinesGraphData(), configuration = LinesGraphConfiguration()) {
+    .new_struct(c("LinesGraph", "Graph", "SchemaStruct"), list(data = data, configuration = configuration))
+}
+
+.struct_fields$LinesGraph <- list(
+    data = .to_struct("LinesGraphData"),
+    configuration = .to_struct("LinesGraphConfiguration")
+)
+
+.struct_wire$LinesGraph <- list(
+    kind = "LinesGraph",
+    fields = list(
+        data = list(write = .write_struct, read = .read_struct("LinesGraphData")),
+        configuration = list(write = .write_struct, read = .read_struct("LinesGraphConfiguration"))
     )
 )
 

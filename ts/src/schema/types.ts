@@ -45,6 +45,28 @@ export interface Buffer {
     base?: 0 | 1;
 }
 
+/**
+ * A configuration of a {@link Graph} specifies how to display the data while being (as much as possible) independent of
+ * the data itself. That is, it should be possible to apply the same configuration to multiple sets of data to generate
+ * multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
+ * for specific entities in the data.
+ */
+export type AbstractGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration | LinesGraphConfiguration;
+
+/**
+ * Some data of a {@link Graph} specifies what to display the data while being (as much as possible) independent of how
+ * to display it. That is, it should be possible to apply multiple sets of data to the same configuration to generate
+ * multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
+ * for specific entities in the data.
+ */
+export type AbstractGraphData = PointsGraphData | LineGraphData | LinesGraphData;
+
+/**
+ * The type of a figure we can display. This is a combination of some {@link AbstractGraphData} and {@link
+ * AbstractGraphConfiguration}.
+ */
+export type Graph = PointsGraph | LineGraph | LinesGraph;
+
 /** A width and a height, in whole pixels, which are 1/96 of an inch. */
 export interface PixelSize {
     /** The width. */
@@ -798,6 +820,446 @@ export interface AnnotationSize {
     size: number;
     /** The gap between annotations, in pixels. */
     gap: number;
+}
+
+/**
+ * Configure points (or borders, which are just larger points drawn under the actual points) or edges in a scatter
+ * graph. Point sizes are the diameter of the points. Border sizes are added to the point sizes. Edge sizes are the
+ * width of the lines. Points without size data are drawn in the middle of their range of sizes (12 pixels by default).
+ * Borders and edges without size data are drawn at the smallest size.
+ *
+ * Each point, border or edge is drawn with an outline of the `outline_width` (in pixels) and the `outline_color`. The
+ * outline separates overlapping points: each point's outline is drawn over the points drawn before it. An outline of an
+ * edge is a solid line under it, even if the edge is dashed. An `outline_width` of 0 draws no outlines.
+ */
+export interface ScattersConfiguration {
+    /** How to color the entities. */
+    colors: ColorsConfiguration;
+    /** How to size the entities. */
+    sizes: SizesConfiguration;
+    /** The width (in pixels) of the outline of each entity, 0 for none. */
+    outline_width: number;
+    /** The color of the outline of each entity. */
+    outline_color: string;
+}
+
+/**
+ * Configure a graph for showing a scatter of points and/or edges.
+ *
+ * The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+ *
+ * The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their
+ * sizes can draw.
+ *
+ * If `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted
+ * above the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.
+ *
+ * The `borders` is used if the {@link PointsGraphData} contains the `borders` colors, sizes and/or mask, or if the
+ * `borders` specifies a `fixed` color or size. This allows displaying some additional data per point.
+ *
+ * Using the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The
+ * `diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes
+ * have the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X +
+ * offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is
+ * a rare case where we must break orthogonality between flags, as switching between linear and log scales must be
+ * accompanied by patching the diagonal band offsets to match.
+ *
+ * If `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively.
+ * Plotly keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is
+ * given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the
+ * bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is
+ * laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the
+ * bottom. An HTML page of the graph (see `SomeGraphs.Common.graph_to_html`) does the same whatever its width. Like
+ * `diagonal_bands`, this requires both axes to have the same `log_base` and `percent`.
+ *
+ * A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
+ * real place.
+ *
+ * There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`,
+ * `borders` and/or `edges`. There's no way to create a legend for edge styles.
+ *
+ * Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+ * didn't find (m)any use cases for them.
+ */
+export interface PointsGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "PointsGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** The horizontal axis. */
+    x_axis: AxisConfiguration;
+    /** The vertical axis. */
+    y_axis: AxisConfiguration;
+    /** Give one unit the same length on both axes. */
+    same_scale: boolean;
+    /** How to show the points. */
+    points: ScattersConfiguration;
+    /** The title of the names of the points in their hovers, as `title: name`. */
+    points_title: string | null;
+    /** How to show the borders drawn under the points. */
+    borders: ScattersConfiguration;
+    /** How to show the edges between points. */
+    edges: ScattersConfiguration;
+    /** The style of the edges. */
+    edges_style: LineStyle;
+    /** Draw the edges above the points. */
+    edges_over_points: boolean;
+    /** Bands partitioning the graph by the horizontal axis. */
+    vertical_bands: BandsConfiguration;
+    /** Bands partitioning the graph by the vertical axis. */
+    horizontal_bands: BandsConfiguration;
+    /** Bands partitioning the graph parallel to the X = Y line. */
+    diagonal_bands: BandsConfiguration;
+}
+
+/**
+ * The per-point data of a {@link PointsGraphData}, other than the coordinates: the `colors` and `sizes` values, and the
+ * names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It mirrors
+ * the `points` of the {@link PointsGraphConfiguration}.
+ */
+export interface PointsData {
+    /** The color of each point; their title is the legend title. */
+    colors: VectorValuesData;
+    /** The size of each point; their title is the sizes legend title. */
+    sizes: VectorValuesData;
+    /** The names, hovers, mask and draw order of the points. */
+    entities: VectorEntitiesData;
+}
+
+/**
+ * The per-point data of the borders of a {@link PointsGraphData}: the `colors` and `sizes` values, and the `mask` of
+ * the borders. Borders share the hovers and order of the points. It mirrors the `borders` of the {@link
+ * PointsGraphConfiguration}.
+ */
+export interface BordersData {
+    /** The color of the border of each point; their title is the legend title. */
+    colors: VectorValuesData;
+    /** The size added to each point for its border; their title is the sizes legend title. */
+    sizes: VectorValuesData;
+    /** Which borders to show. */
+    mask: boolean[] | Buffer | null;
+}
+
+/** An edge between two points, given by their indices. */
+export interface Edge {
+    /** The index of the point the edge starts at. */
+    source: Index;
+    /** The index of the point the edge ends at. */
+    target: Index;
+}
+
+/**
+ * The edges of a {@link PointsGraphData}: straight lines between pairs of `points` (given by their indices). The
+ * `colors` and `sizes` (widths) override the `edges`, and the `styles` override the `edges_style`, of the {@link
+ * PointsGraphConfiguration} per edge. The `entities` hold the names, mask and order of the edges; the order is the
+ * order the edges are drawn in. The hovers of the edges are ignored. Plotly hovers an edge only at its ends, where its
+ * points hide it.
+ *
+ * Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+ * didn't find (m)any use cases for them.
+ */
+export interface EdgesData {
+    /** The pairs of point indices to draw edges between, an {@link Edge} each. */
+    points: Edge[] | null;
+    /** The color of each edge; their title is the legend title. */
+    colors: VectorValuesData;
+    /** The width of each edge; their title is the sizes legend title. */
+    sizes: VectorValuesData;
+    /** The style of each edge. */
+    styles: LineStyle[] | null;
+    /** The names, mask and draw order of the edges. Their hovers are ignored. */
+    entities: VectorEntitiesData;
+}
+
+/**
+ * A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right
+ * corner is (`x1`, `y1`).
+ */
+export interface Box {
+    /** The minimal X. */
+    x0: number;
+    /** The minimal Y. */
+    y0: number;
+    /** The maximal X. */
+    x1: number;
+    /** The maximal Y. */
+    y1: number;
+}
+
+/** A point in the units of the `x` and `y` data of a graph. */
+export interface Point {
+    /** The X of the point. */
+    x: number;
+    /** The Y of the point. */
+    y: number;
+}
+
+/**
+ * The selection of a {@link PointsGraphData}: an area of the graph. The area is either a `box` (a {@link Box}), or a
+ * `polygon` (a {@link Point} per vertex), but not both. The coordinates are in the same units as the `x` and `y` data,
+ * like the offsets of {@link BandsData}.
+ *
+ * The area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A
+ * polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in
+ * log scale.
+ *
+ * Selecting points in an interactive figure does not change this field; the new selection is available through the
+ * interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).
+ */
+export interface SelectionData {
+    /** A selected box, in the units of the `x` and `y` data. */
+    box: Box | null;
+    /** A selected polygon, in the units of the `x` and `y` data. */
+    polygon: Point[] | null;
+}
+
+/**
+ * The data for a scatter graph of points.
+ *
+ * The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+ * titles. If specified, the `points` and `borders` colors and sizes values must also be of the same size, as must the
+ * hovers and masks. Colors can be explicit color names if no `palette` is specified in the configuration; otherwise,
+ * they are either numeric values or category names depending on the type of palette specified. Sizes are the diameter
+ * in pixels (1/96th of an inch); border sizes are added to the point sizes. The colors titles are used for the legends,
+ * if the `legend` of the relevant colors configuration is shown (you can't show it if the colors data contains explicit
+ * color names). Similarly, the sizes titles are used for the legends of sizes, if the `legend` of the relevant sizes
+ * configuration is shown.
+ *
+ * The `edges` draw straight lines between pairs of points; see {@link EdgesData}.
+ *
+ * The `selection` marks an area of the graph and the points inside it; see {@link SelectionData}.
+ *
+ * The masks of the points, borders and edges allow disabling an arbitrary subset of them. This is often more convenient
+ * than excluding the data from the arrays. This is also useful for defining points which are only used to draw edges
+ * between them and aren't drawn as actual points. The properties of excluded entities, other than their coordinates,
+ * are ignored (e.g., the colors of masked points need not be valid color names). Numeric values are the exception: they
+ * must be finite whether the entity is drawn or not.
+ *
+ * If the points and/or edges `order` is specified, we reorder the points and/or edges accordingly. This allows
+ * controlling which points and/or edges will appear on top of the others. Due to Plotly limitations, when using
+ * categorical colors, all the points (or edges) of one category must all be either above or below all the points of
+ * each other category. We therefore compute an overall priority for each category as the mean reordered index of all
+ * the points (or edges) of that category, and reorder the categories based on that.
+ */
+export interface PointsGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "PointsGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The horizontal coordinate of each point; their title is the horizontal axis title. */
+    x: VectorValuesData;
+    /** The vertical coordinate of each point; their title is the vertical axis title. */
+    y: VectorValuesData;
+    /** The colors, sizes, hovers, mask and order of the points. */
+    points: PointsData;
+    /** The colors, sizes and mask of the borders of the points. */
+    borders: BordersData;
+    /** The edges between the points. */
+    edges: EdgesData;
+    /** Override the offsets of the vertical bands. */
+    vertical_bands: BandsData;
+    /** Override the offsets of the horizontal bands. */
+    horizontal_bands: BandsData;
+    /** Override the offsets of the diagonal bands. */
+    diagonal_bands: BandsData;
+    /** The selected area, which Plotly shows as selected. */
+    selection: SelectionData;
+}
+
+/**
+ * A graph visualizing scattered points (possibly with edges between them). See {@link PointsGraphData} and {@link
+ * PointsGraphConfiguration}.
+ */
+export interface PointsGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "PointsGraph";
+    /** What to display. */
+    data: PointsGraphData;
+    /** How to display it. */
+    configuration: PointsGraphConfiguration;
+}
+
+/**
+ * Configure a graph for showing a single line.
+ *
+ * If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
+ * `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale`
+ * are similar to {@link PointsGraphConfiguration}.
+ */
+export interface LineGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "LineGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** The horizontal axis. */
+    x_axis: AxisConfiguration;
+    /** The vertical axis. */
+    y_axis: AxisConfiguration;
+    /** Give one unit the same length on both axes. */
+    same_scale: boolean;
+    /** How to show the line. */
+    line: LineConfiguration;
+    /** Show a point at each of the line's coordinates. */
+    show_points: boolean;
+    /** The diameter of the points, in pixels. */
+    points_size: number | null;
+    /** The color of the points. */
+    points_color: string | null;
+    /** The title of the names of the points in their hovers, as `title: name`. */
+    points_title: string | null;
+    /** Bands partitioning the graph by the horizontal axis. */
+    vertical_bands: BandsConfiguration;
+    /** Bands partitioning the graph by the vertical axis. */
+    horizontal_bands: BandsConfiguration;
+    /** Bands partitioning the graph parallel to the X = Y line. */
+    diagonal_bands: BandsConfiguration;
+}
+
+/**
+ * The data for a single line graph.
+ *
+ * The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+ * titles. The `points` hold the hovers and mask of the points, which must be of the same size if specified. Masked
+ * points are left out of the line.
+ */
+export interface LineGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "LineGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The horizontal coordinate of each point of the line; their title is the horizontal axis title. */
+    x: VectorValuesData;
+    /** The vertical coordinate of each point of the line; their title is the vertical axis title. */
+    y: VectorValuesData;
+    /** The names, hovers and mask of the points of the line. */
+    points: VectorEntitiesData;
+    /** Override the offsets of the vertical bands. */
+    vertical_bands: BandsData;
+    /** Override the offsets of the horizontal bands. */
+    horizontal_bands: BandsData;
+    /** Override the offsets of the diagonal bands. */
+    diagonal_bands: BandsData;
+}
+
+/** A graph showing a single line. See {@link LineGraphData} and {@link LineGraphConfiguration}. */
+export interface LineGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "LineGraph";
+    /** What to display. */
+    data: LineGraphData;
+    /** How to display it. */
+    configuration: LineGraphConfiguration;
+}
+
+/**
+ * Configure a graph for showing multiple lines.
+ *
+ * This is similar to {@link LineGraphConfiguration}, with the addition of the `legend`. If it is shown, then the data
+ * must specify the `name` of each shown line.
+ *
+ * If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log `y_axis`.
+ * Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With `StackFractions`,
+ * the (scaled) values must not be negative.
+ */
+export interface LinesGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "LinesGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** The horizontal axis. */
+    x_axis: AxisConfiguration;
+    /** The vertical axis. */
+    y_axis: AxisConfiguration;
+    /** Give one unit the same length on both axes. */
+    same_scale: boolean;
+    /** How to show the lines. */
+    line: LineConfiguration;
+    /** Show a point at each of the lines' coordinates. */
+    show_points: boolean;
+    /** The diameter of the points, in pixels. */
+    points_size: number | null;
+    /** The color of the points. */
+    points_color: string | null;
+    /** The title of the names of the points in their hovers, as `title: name`. */
+    points_title: string | null;
+    /** Bands partitioning the graph by the horizontal axis. */
+    vertical_bands: BandsConfiguration;
+    /** Bands partitioning the graph by the vertical axis. */
+    horizontal_bands: BandsConfiguration;
+    /** Bands partitioning the graph parallel to the X = Y line. */
+    diagonal_bands: BandsConfiguration;
+    /** The legend of the lines. */
+    legend: LegendConfiguration;
+    /** Stack the lines on top of each other. */
+    stacking: Stacking | null;
+}
+
+/**
+ * One line of a {@link LinesGraphData}. The `x` and `y` values are required, numeric, and of the same size (the number
+ * of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of the
+ * line. The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover of each point. A line which is
+ * not `is_shown` is left out of the graph. The `color`, `width`, `style`, `points_size` and `points_color` override the
+ * {@link LinesGraphConfiguration} for this line; a `null` means the configuration default is used.
+ */
+export interface LineData {
+    /** The horizontal coordinate of each point of the line; their title is the horizontal axis title. */
+    x: VectorValuesData;
+    /** The vertical coordinate of each point of the line; their title is the vertical axis title. */
+    y: VectorValuesData;
+    /** The names, hovers and mask of the points of the line. */
+    points: VectorEntitiesData;
+    /** The name of the line, shown in the legend. */
+    name: string | null;
+    /** Prefixed to the hover of each point of the line. */
+    hover: string | null;
+    /** Whether to show the line at all. */
+    is_shown: boolean;
+    /** The color of the line. */
+    color: string | null;
+    /** The width of the line, in pixels. */
+    width: number | null;
+    /** The style of the line. */
+    style: LineStyle | null;
+    /** The diameter of the points of the line, in pixels. */
+    points_size: number | null;
+    /** The color of the points of the line. */
+    points_color: string | null;
+}
+
+/**
+ * The data for a multi-line graph, a {@link LineData} per line.
+ *
+ * The axes titles are the titles of the `x` (and `y`) values of the lines: all the lines that give one must give the
+ * same. The `name` of every shown line is required if the `legend` of the {@link LinesGraphConfiguration} is shown.
+ *
+ * If `order` is specified, we draw the lines in that order, so later lines appear on top of (or, when stacking, above)
+ * earlier ones.
+ */
+export interface LinesGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "LinesGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The lines to show. */
+    lines: LineData[];
+    /** The order to draw the lines in, controlling which are on top. */
+    order: Index[] | Buffer | null;
+    /** Override the offsets of the vertical bands. */
+    vertical_bands: BandsData;
+    /** Override the offsets of the horizontal bands. */
+    horizontal_bands: BandsData;
+    /** Override the offsets of the diagonal bands. */
+    diagonal_bands: BandsData;
+}
+
+/** A graph showing multiple lines. See {@link LinesGraphData} and {@link LinesGraphConfiguration}. */
+export interface LinesGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "LinesGraph";
+    /** What to display. */
+    data: LinesGraphData;
+    /** How to display it. */
+    configuration: LinesGraphConfiguration;
 }
 
 /** A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner. */

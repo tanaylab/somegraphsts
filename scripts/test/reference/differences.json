@@ -148,6 +148,105 @@
         "reason": "The same values, spelled differently: a BitVector is an AbstractVector{Bool}."
     },
     {
+        "language": "julia",
+        "name": "Box",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives a selected box as a tuple."
+    },
+    {
+        "language": "julia",
+        "name": "Point",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives a vertex of a selected polygon as a tuple."
+    },
+    {
+        "language": "julia",
+        "name": "Edge",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives an edge as a tuple of point indices."
+    },
+    {
+        "language": "julia",
+        "name": "SelectionData",
+        "field": "box",
+        "aspect": "type",
+        "reference": "Maybe{Tuple{Float32, Float32, Float32, Float32}}",
+        "ours": "Maybe{Box}",
+        "reason": "The schema has a Box struct, where SomeGraphs.jl has a tuple: the X range, then the Y range."
+    },
+    {
+        "language": "julia",
+        "name": "SelectionData",
+        "field": "polygon",
+        "aspect": "type",
+        "reference": "Maybe{Vector{Tuple{Float32, Float32}}}",
+        "ours": "Maybe{AbstractVector{<:Point}}",
+        "reason": "The schema has a Point struct per vertex, in an abstract vector, where SomeGraphs.jl has tuples."
+    },
+    {
+        "language": "julia",
+        "name": "EdgesData",
+        "field": "points",
+        "aspect": "type",
+        "reference": "Maybe{AbstractVector{<:Tuple{Integer, Integer}}}",
+        "ours": "Maybe{AbstractVector{<:Edge}}",
+        "reason": "The schema has an Edge struct per edge, where SomeGraphs.jl has a tuple."
+    },
+    {
+        "language": "julia",
+        "name": "LinesGraphData",
+        "field": "lines",
+        "aspect": "type",
+        "reference": "Vector{LineData}",
+        "ours": "AbstractVector{<:LineData}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "BordersData",
+        "field": "mask",
+        "aspect": "type",
+        "reference": "Maybe{Union{AbstractVector{Bool}, BitVector}}",
+        "ours": "Maybe{AbstractVector{<:Bool}}",
+        "reason": "The same values, spelled differently: a BitVector is an AbstractVector{Bool}."
+    },
+    {
+        "language": "julia",
+        "name": "LinesGraphData",
+        "field": "order",
+        "aspect": "type",
+        "reference": "Maybe{Vector{Int32}}",
+        "ours": "Maybe{AbstractVector{<:Integer}}",
+        "reason": "It holds indices of the lines, so it is an Index vector, like the order of VectorEntitiesData."
+    },
+    {
+        "language": "julia",
+        "name": "EdgesData",
+        "field": "styles",
+        "aspect": "type",
+        "reference": "Maybe{AbstractVector{LineStyle}}",
+        "ours": "Maybe{AbstractVector{<:LineStyle}}",
+        "reason": "Every array is an AbstractVector{<:T}. For an enum, both accept the same values."
+    },
+    {
+        "language": "julia",
+        "name": "Graph",
+        "field": "data",
+        "aspect": "default",
+        "reference": "D()",
+        "ours": null,
+        "reason": "Each alias has a keyword constructor with the defaults, so PointsGraph() works the same."
+    },
+    {
+        "language": "julia",
+        "name": "Graph",
+        "field": "configuration",
+        "aspect": "default",
+        "reference": "C()",
+        "ours": null,
+        "reason": "Each alias has a keyword constructor with the defaults, so PointsGraph() works the same."
+    },
+    {
         "language": "python",
         "name": "Palette",
         "aspect": "only ours",
@@ -408,6 +507,195 @@
         "reference": "LinkageMatrix | None",
         "ours": "Tree | None",
         "reason": "somegraphspy gives a tree as a SciPy linkage matrix. The schema gives it as a Tree."
+    },
+    {
+        "language": "python",
+        "name": "Box",
+        "aspect": "only ours",
+        "reason": "somegraphspy gives a selected box as a tuple."
+    },
+    {
+        "language": "python",
+        "name": "Point",
+        "aspect": "only ours",
+        "reason": "somegraphspy gives a vertex of a selected polygon as a tuple."
+    },
+    {
+        "language": "python",
+        "name": "Edge",
+        "aspect": "only ours",
+        "reason": "somegraphspy gives an edge as a tuple of point indices."
+    },
+    {
+        "language": "python",
+        "name": "SelectionData",
+        "field": "box",
+        "aspect": "type",
+        "reference": "SelectionBox | None",
+        "ours": "Box | None",
+        "reason": "The schema has a Box struct, where somegraphspy has a tuple: the X range, then the Y range."
+    },
+    {
+        "language": "python",
+        "name": "SelectionData",
+        "field": "polygon",
+        "aspect": "type",
+        "reference": "SelectionPolygon | None",
+        "ours": "Sequence[Point] | None",
+        "reason": "The schema has a Point struct per vertex, where somegraphspy has a tuple."
+    },
+    {
+        "language": "python",
+        "name": "EdgesData",
+        "field": "points",
+        "aspect": "type",
+        "reference": "EdgesVector | None",
+        "ours": "Sequence[Edge] | None",
+        "reason": "The schema has an Edge struct per edge, where somegraphspy has a tuple."
+    },
+    {
+        "language": "python",
+        "name": "BordersData",
+        "field": "mask",
+        "aspect": "type",
+        "reference": "BoolsVector | None",
+        "ours": "npt.NDArray[np.bool_] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "LinesGraphData",
+        "field": "order",
+        "aspect": "type",
+        "reference": "IntegersVector | None",
+        "ours": "npt.NDArray[np.integer[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "json",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "scripted_json",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "svg",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "png",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "html",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "standalone_html",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "sizes",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "Graph",
+        "field": "fig",
+        "aspect": "missing field",
+        "reason": "It is a result of drawing the graph, which belongs to the renderer."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphConfiguration",
+        "field": "x_axis",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphConfiguration",
+        "field": "y_axis",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphConfiguration",
+        "field": "same_scale",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphConfiguration",
+        "field": "points_title",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphConfiguration",
+        "field": "vertical_bands",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphConfiguration",
+        "field": "horizontal_bands",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphConfiguration",
+        "field": "diagonal_bands",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphData",
+        "field": "vertical_bands",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphData",
+        "field": "horizontal_bands",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
+    },
+    {
+        "language": "python",
+        "name": "AbstractGraphData",
+        "field": "diagonal_bands",
+        "aspect": "extra field",
+        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
     },
     {
         "language": "python",

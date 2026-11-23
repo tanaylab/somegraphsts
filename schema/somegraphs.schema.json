@@ -63,6 +63,30 @@
                 }
             }
         },
+        "AbstractGraphConfiguration": {
+            "description": "A configuration of a {Graph} specifies how to display the data while being (as much as possible) independent of the data itself. That is, it should be possible to apply the same configuration to multiple sets of data to generate multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it for specific entities in the data.",
+            "oneOf": [
+                { "$ref": "#/$defs/PointsGraphConfiguration" },
+                { "$ref": "#/$defs/LineGraphConfiguration" },
+                { "$ref": "#/$defs/LinesGraphConfiguration" }
+            ]
+        },
+        "AbstractGraphData": {
+            "description": "Some data of a {Graph} specifies what to display the data while being (as much as possible) independent of how to display it. That is, it should be possible to apply multiple sets of data to the same configuration to generate multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it for specific entities in the data.",
+            "oneOf": [
+                { "$ref": "#/$defs/PointsGraphData" },
+                { "$ref": "#/$defs/LineGraphData" },
+                { "$ref": "#/$defs/LinesGraphData" }
+            ]
+        },
+        "Graph": {
+            "description": "The type of a figure we can display. This is a combination of some {AbstractGraphData} and {AbstractGraphConfiguration}.",
+            "oneOf": [
+                { "$ref": "#/$defs/PointsGraph" },
+                { "$ref": "#/$defs/LineGraph" },
+                { "$ref": "#/$defs/LinesGraph" }
+            ]
+        },
         "PixelSize": {
             "description": "A width and a height, in whole pixels, which are 1/96 of an inch.",
             "type": "object",
@@ -845,6 +869,630 @@
             "properties": {
                 "size": { "description": "The size of each annotation, in pixels.", "type": "integer", "default": 16 },
                 "gap": { "description": "The gap between annotations, in pixels.", "type": "integer", "default": 2 }
+            }
+        },
+        "ScattersConfiguration": {
+            "description": "Configure points (or borders, which are just larger points drawn under the actual points) or edges in a scatter graph. Point sizes are the diameter of the points. Border sizes are added to the point sizes. Edge sizes are the width of the lines. Points without size data are drawn in the middle of their range of sizes (12 pixels by default). Borders and edges without size data are drawn at the smallest size.\n\nEach point, border or edge is drawn with an outline of the `outline_width` (in pixels) and the `outline_color`. The outline separates overlapping points: each point's outline is drawn over the points drawn before it. An outline of an edge is a solid line under it, even if the edge is dashed. An `outline_width` of 0 draws no outlines.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "colors": {
+                    "description": "How to color the entities.",
+                    "$ref": "#/$defs/ColorsConfiguration",
+                    "default": {}
+                },
+                "sizes": { "description": "How to size the entities.", "$ref": "#/$defs/SizesConfiguration", "default": {} },
+                "outline_width": {
+                    "description": "The width (in pixels) of the outline of each entity, 0 for none.",
+                    "type": "number",
+                    "default": 1
+                },
+                "outline_color": {
+                    "description": "The color of the outline of each entity.",
+                    "type": "string",
+                    "default": "white"
+                }
+            }
+        },
+        "PointsGraphConfiguration": {
+            "description": "Configure a graph for showing a scatter of points and/or edges.\n\nThe `points_title` (if any) titles the names of the points in their hovers, as `title: name`.\n\nThe sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their sizes can draw.\n\nIf `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted above the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.\n\nThe `borders` is used if the {PointsGraphData} contains the `borders` colors, sizes and/or mask, or if the `borders` specifies a `fixed` color or size. This allows displaying some additional data per point.\n\nUsing the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The `diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes have the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X + offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is a rare case where we must break orthogonality between flags, as switching between linear and log scales must be accompanied by patching the diagonal band offsets to match.\n\nIf `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively. Plotly keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the bottom. An HTML page of the graph (see {SomeGraphs.Common.graph_to_html}) does the same whatever its width. Like `diagonal_bands`, this requires both axes to have the same `log_base` and `percent`.\n\nA point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its real place.\n\nThere is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`, `borders` and/or `edges`. There's no way to create a legend for edge styles.\n\nContinuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we didn't find (m)any use cases for them.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "PointsGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "x_axis": {
+                    "description": "The horizontal axis.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "y_axis": {
+                    "description": "The vertical axis.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "same_scale": {
+                    "description": "Give one unit the same length on both axes.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "points": {
+                    "description": "How to show the points.",
+                    "$ref": "#/$defs/ScattersConfiguration",
+                    "default": {}
+                },
+                "points_title": {
+                    "description": "The title of the names of the points in their hovers, as `title: name`.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "borders": {
+                    "description": "How to show the borders drawn under the points.",
+                    "$ref": "#/$defs/ScattersConfiguration",
+                    "default": { "sizes": { "smallest": 2, "span": 8 } }
+                },
+                "edges": {
+                    "description": "How to show the edges between points.",
+                    "$ref": "#/$defs/ScattersConfiguration",
+                    "default": { "sizes": { "smallest": 2, "span": 8 } }
+                },
+                "edges_style": {
+                    "description": "The style of the edges.",
+                    "$ref": "#/$defs/LineStyle",
+                    "default": "SolidLine"
+                },
+                "edges_over_points": {
+                    "description": "Draw the edges above the points.",
+                    "type": "boolean",
+                    "default": true
+                },
+                "vertical_bands": {
+                    "description": "Bands partitioning the graph by the horizontal axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "horizontal_bands": {
+                    "description": "Bands partitioning the graph by the vertical axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "diagonal_bands": {
+                    "description": "Bands partitioning the graph parallel to the X = Y line.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                }
+            }
+        },
+        "PointsData": {
+            "description": "The per-point data of a {PointsGraphData}, other than the coordinates: the `colors` and `sizes` values, and the names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It mirrors the `points` of the {PointsGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "colors": {
+                    "description": "The color of each point; their title is the legend title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "sizes": {
+                    "description": "The size of each point; their title is the sizes legend title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "entities": {
+                    "description": "The names, hovers, mask and draw order of the points.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                }
+            }
+        },
+        "BordersData": {
+            "description": "The per-point data of the borders of a {PointsGraphData}: the `colors` and `sizes` values, and the `mask` of the borders. Borders share the hovers and order of the points. It mirrors the `borders` of the {PointsGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "colors": {
+                    "description": "The color of the border of each point; their title is the legend title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "sizes": {
+                    "description": "The size added to each point for its border; their title is the sizes legend title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "mask": {
+                    "description": "Which borders to show.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "type": "boolean" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                }
+            }
+        },
+        "Edge": {
+            "description": "An edge between two points, given by their indices.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "target"],
+            "properties": {
+                "source": { "description": "The index of the point the edge starts at.", "$ref": "#/$defs/Index" },
+                "target": { "description": "The index of the point the edge ends at.", "$ref": "#/$defs/Index" }
+            }
+        },
+        "EdgesData": {
+            "description": "The edges of a {PointsGraphData}: straight lines between pairs of `points` (given by their indices). The `colors` and `sizes` (widths) override the `edges`, and the `styles` override the `edges_style`, of the {PointsGraphConfiguration} per edge. The `entities` hold the names, mask and order of the edges; the order is the order the edges are drawn in. The hovers of the edges are ignored. Plotly hovers an edge only at its ends, where its points hide it.\n\nContinuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we didn't find (m)any use cases for them.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "points": {
+                    "description": "The pairs of point indices to draw edges between, an {Edge} each.",
+                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/Edge" } }, { "type": "null" }],
+                    "default": null
+                },
+                "colors": {
+                    "description": "The color of each edge; their title is the legend title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "sizes": {
+                    "description": "The width of each edge; their title is the sizes legend title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "styles": {
+                    "description": "The style of each edge.",
+                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/LineStyle" } }, { "type": "null" }],
+                    "default": null
+                },
+                "entities": {
+                    "description": "The names, mask and draw order of the edges. Their hovers are ignored.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                }
+            }
+        },
+        "Box": {
+            "description": "A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x0", "y0", "x1", "y1"],
+            "properties": {
+                "x0": { "description": "The minimal X.", "type": "number" },
+                "y0": { "description": "The minimal Y.", "type": "number" },
+                "x1": { "description": "The maximal X.", "type": "number" },
+                "y1": { "description": "The maximal Y.", "type": "number" }
+            }
+        },
+        "Point": {
+            "description": "A point in the units of the `x` and `y` data of a graph.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y"],
+            "properties": {
+                "x": { "description": "The X of the point.", "type": "number" },
+                "y": { "description": "The Y of the point.", "type": "number" }
+            }
+        },
+        "SelectionData": {
+            "description": "The selection of a {PointsGraphData}: an area of the graph. The area is either a `box` (a {Box}), or a `polygon` (a {Point} per vertex), but not both. The coordinates are in the same units as the `x` and `y` data, like the offsets of {BandsData}.\n\nThe area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in log scale.\n\nSelecting points in an interactive figure does not change this field; the new selection is available through the interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "box": {
+                    "description": "A selected box, in the units of the `x` and `y` data.",
+                    "oneOf": [{ "$ref": "#/$defs/Box" }, { "type": "null" }],
+                    "default": null
+                },
+                "polygon": {
+                    "description": "A selected polygon, in the units of the `x` and `y` data.",
+                    "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/Point" } }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "PointsGraphData": {
+            "description": "The data for a scatter graph of points.\n\nThe `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis titles. If specified, the `points` and `borders` colors and sizes values must also be of the same size, as must the hovers and masks. Colors can be explicit color names if no `palette` is specified in the configuration; otherwise, they are either numeric values or category names depending on the type of palette specified. Sizes are the diameter in pixels (1/96th of an inch); border sizes are added to the point sizes. The colors titles are used for the legends, if the `legend` of the relevant colors configuration is shown (you can't show it if the colors data contains explicit color names). Similarly, the sizes titles are used for the legends of sizes, if the `legend` of the relevant sizes configuration is shown.\n\nThe `edges` draw straight lines between pairs of points; see {EdgesData}.\n\nThe `selection` marks an area of the graph and the points inside it; see {SelectionData}.\n\nThe masks of the points, borders and edges allow disabling an arbitrary subset of them. This is often more convenient than excluding the data from the arrays. This is also useful for defining points which are only used to draw edges between them and aren't drawn as actual points. The properties of excluded entities, other than their coordinates, are ignored (e.g., the colors of masked points need not be valid color names). Numeric values are the exception: they must be finite whether the entity is drawn or not.\n\nIf the points and/or edges `order` is specified, we reorder the points and/or edges accordingly. This allows controlling which points and/or edges will appear on top of the others. Due to Plotly limitations, when using categorical colors, all the points (or edges) of one category must all be either above or below all the points of each other category. We therefore compute an overall priority for each category as the mean reordered index of all the points (or edges) of that category, and reorder the categories based on that.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "PointsGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "x": {
+                    "description": "The horizontal coordinate of each point; their title is the horizontal axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "y": {
+                    "description": "The vertical coordinate of each point; their title is the vertical axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "points": {
+                    "description": "The colors, sizes, hovers, mask and order of the points.",
+                    "$ref": "#/$defs/PointsData",
+                    "default": {}
+                },
+                "borders": {
+                    "description": "The colors, sizes and mask of the borders of the points.",
+                    "$ref": "#/$defs/BordersData",
+                    "default": {}
+                },
+                "edges": { "description": "The edges between the points.", "$ref": "#/$defs/EdgesData", "default": {} },
+                "vertical_bands": {
+                    "description": "Override the offsets of the vertical bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "horizontal_bands": {
+                    "description": "Override the offsets of the horizontal bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "diagonal_bands": {
+                    "description": "Override the offsets of the diagonal bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "selection": {
+                    "description": "The selected area, which Plotly shows as selected.",
+                    "$ref": "#/$defs/SelectionData",
+                    "default": {}
+                }
+            }
+        },
+        "PointsGraph": {
+            "description": "A graph visualizing scattered points (possibly with edges between them). See {PointsGraphData} and {PointsGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "PointsGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/PointsGraphData",
+                    "default": { "kind": "PointsGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/PointsGraphConfiguration",
+                    "default": { "kind": "PointsGraphConfiguration" }
+                }
+            }
+        },
+        "LineGraphConfiguration": {
+            "description": "Configure a graph for showing a single line.\n\nIf `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale` are similar to {PointsGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "LineGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "x_axis": {
+                    "description": "The horizontal axis.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "y_axis": {
+                    "description": "The vertical axis.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "same_scale": {
+                    "description": "Give one unit the same length on both axes.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "line": { "description": "How to show the line.", "$ref": "#/$defs/LineConfiguration", "default": {} },
+                "show_points": {
+                    "description": "Show a point at each of the line's coordinates.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "points_size": {
+                    "description": "The diameter of the points, in pixels.",
+                    "oneOf": [{ "type": "number" }, { "type": "null" }],
+                    "default": null
+                },
+                "points_color": {
+                    "description": "The color of the points.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "points_title": {
+                    "description": "The title of the names of the points in their hovers, as `title: name`.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "vertical_bands": {
+                    "description": "Bands partitioning the graph by the horizontal axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "horizontal_bands": {
+                    "description": "Bands partitioning the graph by the vertical axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "diagonal_bands": {
+                    "description": "Bands partitioning the graph parallel to the X = Y line.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                }
+            }
+        },
+        "LineGraphData": {
+            "description": "The data for a single line graph.\n\nThe `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis titles. The `points` hold the hovers and mask of the points, which must be of the same size if specified. Masked points are left out of the line.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "LineGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "x": {
+                    "description": "The horizontal coordinate of each point of the line; their title is the horizontal axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "y": {
+                    "description": "The vertical coordinate of each point of the line; their title is the vertical axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "points": {
+                    "description": "The names, hovers and mask of the points of the line.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                },
+                "vertical_bands": {
+                    "description": "Override the offsets of the vertical bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "horizontal_bands": {
+                    "description": "Override the offsets of the horizontal bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "diagonal_bands": {
+                    "description": "Override the offsets of the diagonal bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                }
+            }
+        },
+        "LineGraph": {
+            "description": "A graph showing a single line. See {LineGraphData} and {LineGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "LineGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/LineGraphData",
+                    "default": { "kind": "LineGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/LineGraphConfiguration",
+                    "default": { "kind": "LineGraphConfiguration" }
+                }
+            }
+        },
+        "LinesGraphConfiguration": {
+            "description": "Configure a graph for showing multiple lines.\n\nThis is similar to {LineGraphConfiguration}, with the addition of the `legend`. If it is shown, then the data must specify the `name` of each shown line.\n\nIf `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log `y_axis`. Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With `StackFractions`, the (scaled) values must not be negative.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "LinesGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "x_axis": {
+                    "description": "The horizontal axis.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "y_axis": {
+                    "description": "The vertical axis.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "same_scale": {
+                    "description": "Give one unit the same length on both axes.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "line": { "description": "How to show the lines.", "$ref": "#/$defs/LineConfiguration", "default": {} },
+                "show_points": {
+                    "description": "Show a point at each of the lines' coordinates.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "points_size": {
+                    "description": "The diameter of the points, in pixels.",
+                    "oneOf": [{ "type": "number" }, { "type": "null" }],
+                    "default": null
+                },
+                "points_color": {
+                    "description": "The color of the points.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "points_title": {
+                    "description": "The title of the names of the points in their hovers, as `title: name`.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "vertical_bands": {
+                    "description": "Bands partitioning the graph by the horizontal axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "horizontal_bands": {
+                    "description": "Bands partitioning the graph by the vertical axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "diagonal_bands": {
+                    "description": "Bands partitioning the graph parallel to the X = Y line.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "legend": {
+                    "description": "The legend of the lines.",
+                    "$ref": "#/$defs/LegendConfiguration",
+                    "default": {}
+                },
+                "stacking": {
+                    "description": "Stack the lines on top of each other.",
+                    "oneOf": [{ "$ref": "#/$defs/Stacking" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "LineData": {
+            "description": "One line of a {LinesGraphData}. The `x` and `y` values are required, numeric, and of the same size (the number of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of the line. The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover of each point. A line which is not `is_shown` is left out of the graph. The `color`, `width`, `style`, `points_size` and `points_color` override the {LinesGraphConfiguration} for this line; a {null} means the configuration default is used.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "x": {
+                    "description": "The horizontal coordinate of each point of the line; their title is the horizontal axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "y": {
+                    "description": "The vertical coordinate of each point of the line; their title is the vertical axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "points": {
+                    "description": "The names, hovers and mask of the points of the line.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                },
+                "name": {
+                    "description": "The name of the line, shown in the legend.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "hover": {
+                    "description": "Prefixed to the hover of each point of the line.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "is_shown": { "description": "Whether to show the line at all.", "type": "boolean", "default": true },
+                "color": {
+                    "description": "The color of the line.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "width": {
+                    "description": "The width of the line, in pixels.",
+                    "oneOf": [{ "type": "number" }, { "type": "null" }],
+                    "default": null
+                },
+                "style": {
+                    "description": "The style of the line.",
+                    "oneOf": [{ "$ref": "#/$defs/LineStyle" }, { "type": "null" }],
+                    "default": null
+                },
+                "points_size": {
+                    "description": "The diameter of the points of the line, in pixels.",
+                    "oneOf": [{ "type": "number" }, { "type": "null" }],
+                    "default": null
+                },
+                "points_color": {
+                    "description": "The color of the points of the line.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "LinesGraphData": {
+            "description": "The data for a multi-line graph, a {LineData} per line.\n\nThe axes titles are the titles of the `x` (and `y`) values of the lines: all the lines that give one must give the same. The `name` of every shown line is required if the `legend` of the {LinesGraphConfiguration} is shown.\n\nIf `order` is specified, we draw the lines in that order, so later lines appear on top of (or, when stacking, above) earlier ones.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "LinesGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "lines": {
+                    "description": "The lines to show.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/LineData" },
+                    "default": []
+                },
+                "order": {
+                    "description": "The order to draw the lines in, controlling which are on top.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Index" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
+                "vertical_bands": {
+                    "description": "Override the offsets of the vertical bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "horizontal_bands": {
+                    "description": "Override the offsets of the horizontal bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                },
+                "diagonal_bands": {
+                    "description": "Override the offsets of the diagonal bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                }
+            }
+        },
+        "LinesGraph": {
+            "description": "A graph showing multiple lines. See {LinesGraphData} and {LinesGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "LinesGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/LinesGraphData",
+                    "default": { "kind": "LinesGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/LinesGraphConfiguration",
+                    "default": { "kind": "LinesGraphConfiguration" }
+                }
             }
         }
     }

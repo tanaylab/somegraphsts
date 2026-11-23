@@ -42,6 +42,40 @@ describe("python_module emits", () => {
         assert.match(python, /^class PointsGraph\(Graph\):$/m);
     });
 
+    it("the read-only data and configuration of the Graph base class, typed by their unions", () => {
+        const graph_class = python.slice(python.indexOf("class Graph("));
+        const graph_body = graph_class.slice(0, graph_class.indexOf("\n\n\nclass "));
+        assert.match(graph_body, /@property\n {4}@abstractmethod\n {4}def data\(self\) -> Data:/);
+        assert.match(graph_body, /@property\n {4}@abstractmethod\n {4}def configuration\(self\) -> Configuration:/);
+        assert.doesNotMatch(graph_body, /\.setter/);
+        assert.match(python, /^from abc import abstractmethod$/m);
+    });
+
+    it("the fields which every member of a union has, on its base class", () => {
+        const shared = python_of({
+            Mark: union("Dot", "Ring", "Marks"),
+            Dot: member("Dot", { size: field(NUMBER, 1), name: field(STRING, "a") }),
+            Ring: member("Ring", { name: field(INTEGER, 0), size: field(NUMBER, 2) }),
+            Marks: union("Star", "Cross"),
+            Star: member("Star", { size: field(NUMBER, 3), points: field(INTEGER, 5) }),
+            Cross: member("Cross", { angle: field(NUMBER, 0), size: field(NUMBER, 4) }),
+        });
+        const property = /@property\n {4}@abstractmethod\n {4}def size\(self\) -> float:/g;
+        assert.equal(shared.match(property)?.length, 2);
+        assert.match(shared, /class Mark\(SchemaStruct\):[^]*?def size\(self\) -> float:[^]*?class Marks\(Mark\):/);
+        assert.match(shared, /@size\.setter\n {4}@abstractmethod\n {4}def size\(self, value: float\) -> None:/);
+        assert.doesNotMatch(shared, /def (name|points|angle)\(self/);
+    });
+
+    it("no abstract fields when no union shares a field", () => {
+        const plain = python_of({
+            Shape: union("Circle", "Square"),
+            Circle: member("Circle", { radius: field(NUMBER, 1), name: field(STRING, "c") }),
+            Square: member("Square", { side: field(NUMBER, 1), name: field(INTEGER, 0) }),
+        });
+        assert.doesNotMatch(plain, /abstractmethod/);
+    });
+
     it("an index documented as an int", () => {
         assert.match(python, /A box at an ``int``\./);
     });
@@ -166,6 +200,18 @@ describe("python_module rejects", () => {
             name: "an enum value which isn't an identifier",
             definitions: { Mode: { description: "A mode.", type: "string", enum: ["very fast"] } },
             message: /the value very fast of the enum Mode isn't a Python identifier/,
+        },
+        {
+            name: "graph kinds whose data isn't a union member",
+            definitions: {
+                PointsGraph: struct({
+                    data: field(ref("PointsGraphData"), {}),
+                    configuration: field(ref("PointsGraphConfiguration"), {}),
+                }),
+                PointsGraphData: struct({}),
+                PointsGraphConfiguration: struct({}),
+            },
+            message: /the data of the graph kinds must be members of one union, and so must their configurations/,
         },
         {
             name: "a tree default which isn't null",

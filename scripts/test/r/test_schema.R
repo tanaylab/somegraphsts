@@ -1,6 +1,6 @@
-# Tests of the generated R code: the golden file of the fixture schema (in scripts/test/golden/r), and that the file of
-# the real schema (in dist/r) loads. scripts/test_r.R runs them in the directory of this file, after it sources the
-# golden file (so it can measure its coverage).
+# Tests of the generated R code: the golden file of the fixture schema (in scripts/test/golden/r), and the file of the
+# real schema (in dist/r) on its canonical wire cases. scripts/test_r.R runs them in the directory of this file, after
+# it sources the golden file (so it can measure its coverage).
 
 # The completions R offers for a line of input (as a console or RStudio would), of the objects in the global
 # environment.
@@ -628,8 +628,8 @@ test_that("wire failures to read", {
 round_trip_directory <- file.path("..", "round_trip")
 
 # A canonical case (or the list of the invalid cases), from its file.
-read_case <- function(name) {
-    parsed(paste(readLines(file.path(round_trip_directory, name), warn = FALSE), collapse = "\n"))
+read_case <- function(name, directory = round_trip_directory) {
+    parsed(paste(readLines(file.path(directory, name), warn = FALSE), collapse = "\n"))
 }
 
 # The little-endian bytes of a whole number, in two's complement of a size (in bytes).
@@ -888,8 +888,22 @@ test_that("unused helpers", {
     expect_failure_message(.write_rows(matrix(c(1, Inf), nrow = 1), NULL, "path"), "path[1, 2]: is not finite: Inf")
 })
 
+# The file of the real schema, in its own environment, since it defines the same names as the golden file.
+real <- new.env()
+sys.source(file.path("..", "..", "..", "dist", "r", "somegraphs_schema.R"), envir = real)
+
 test_that("the real schema loads", {
-    real <- new.env()
-    sys.source(file.path("..", "..", "..", "dist", "r", "somegraphs_schema.R"), envir = real)
     expect_identical(real$PixelSize(width = 1, height = 2)$height, 2L)
+})
+
+# The canonical wire cases of the real schema, which every language reads and writes back as the same values.
+test_that("real round trip", {
+    directory <- file.path("..", "real_round_trip")
+    for (name in sort(list.files(directory, pattern = "\\.json$"))) {
+        case <- read_case(name, directory)
+        buffers <- case_buffers(case[["buffers"]])
+        descriptions <- case_descriptions(case[["buffers"]])
+        read <- real$from_wire(case$type, case_json(case$value, descriptions), buffers)
+        expect_wire(real$to_wire(read), resolved(case$value, descriptions, buffers), name)
+    }
 })

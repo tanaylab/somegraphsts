@@ -5,6 +5,8 @@ The types of the graphs and of the results of drawing them, generated from the S
 """
 module SomeGraphsSchema
 
+export AbstractGraphConfiguration
+export AbstractGraphData
 export AnnotationData
 export AnnotationSize
 export ArrangementData
@@ -14,20 +16,32 @@ export BandConfiguration
 export BandsConfiguration
 export BandsData
 export BaseHoverFormat
+export BordersData
+export Box
 export CategoricalPalette
 export ColorsConfiguration
 export ContinuousPalette
 export DashDotLine
 export DashLine
 export DotLine
+export Edge
+export EdgesData
 export FigureConfiguration
+export Graph
 export GraphSizes
 export HeatmapGraphPlacement
 export HorizontalValues
 export HoverFormat
 export LegendConfiguration
 export LineConfiguration
+export LineData
+export LineGraph
+export LineGraphConfiguration
+export LineGraphData
 export LineStyle
+export LinesGraph
+export LinesGraphConfiguration
+export LinesGraphData
 export Log10Base
 export Log2Base
 export LogBase
@@ -45,9 +59,16 @@ export Palette
 export PercentFormat
 export PixelRectangle
 export PixelSize
+export Point
+export PointsData
+export PointsGraph
+export PointsGraphConfiguration
+export PointsGraphData
 export SCHEMA_VERSION
 export ScaleConfiguration
+export ScattersConfiguration
 export ScientificFormat
+export SelectionData
 export SidePlacement
 export SizesConfiguration
 export SolidLine
@@ -82,6 +103,26 @@ const Maybe = Union{T, Nothing} where {T}
 The version of the schema, which every message on the wire carries (see `to_wire` and `from_wire`).
 """
 const SCHEMA_VERSION = "1.0"
+
+"""
+    abstract type AbstractGraphConfiguration end
+
+A configuration of a [`Graph`](@ref) specifies how to display the data while being (as much as possible) independent of
+the data itself. That is, it should be possible to apply the same configuration to multiple sets of data to generate
+multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it for
+specific entities in the data.
+"""
+abstract type AbstractGraphConfiguration end
+
+"""
+    abstract type AbstractGraphData end
+
+Some data of a [`Graph`](@ref) specifies what to display the data while being (as much as possible) independent of how
+to display it. That is, it should be possible to apply multiple sets of data to the same configuration to generate
+multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it for
+specific entities in the data.
+"""
+abstract type AbstractGraphData end
 
 """
     abstract type Palette end
@@ -171,6 +212,22 @@ If stacking elements, how to do so:
     `scale` of the relevant [`AxisConfiguration`](@ref) to display percents.
 """
 @enum Stacking StackValues StackFractions
+
+"""
+    mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
+        data::D
+        configuration::C
+    end
+
+The type of a figure we can display. This is a combination of some [`AbstractGraphData`](@ref) and
+[`AbstractGraphConfiguration`](@ref).
+
+Each kind of graph is an alias: [`PointsGraph`](@ref), [`LineGraph`](@ref) and [`LinesGraph`](@ref).
+"""
+mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
+    data::D
+    configuration::C
+end
 
 """
     @kwdef mutable struct PixelSize
@@ -1562,6 +1619,789 @@ function Base.setproperty!(value::AnnotationSize, name::Symbol, field_value)
 end
 
 """
+    @kwdef mutable struct ScattersConfiguration
+        colors::ColorsConfiguration = ColorsConfiguration()
+        sizes::SizesConfiguration = SizesConfiguration()
+        outline_width::Float32 = 1
+        outline_color::String = "white"
+    end
+
+Configure points (or borders, which are just larger points drawn under the actual points) or edges in a scatter graph.
+Point sizes are the diameter of the points. Border sizes are added to the point sizes. Edge sizes are the width of the
+lines. Points without size data are drawn in the middle of their range of sizes (12 pixels by default). Borders and
+edges without size data are drawn at the smallest size.
+
+Each point, border or edge is drawn with an outline of the `outline_width` (in pixels) and the `outline_color`. The
+outline separates overlapping points: each point's outline is drawn over the points drawn before it. An outline of an
+edge is a solid line under it, even if the edge is dashed. An `outline_width` of 0 draws no outlines.
+
+  - `colors`: How to color the entities.
+  - `sizes`: How to size the entities.
+  - `outline_width`: The width (in pixels) of the outline of each entity, 0 for none.
+  - `outline_color`: The color of the outline of each entity.
+"""
+@kwdef mutable struct ScattersConfiguration
+    colors::ColorsConfiguration = ColorsConfiguration()
+    sizes::SizesConfiguration = SizesConfiguration()
+    outline_width::Float32 = 1
+    outline_color::String = "white"
+
+    function ScattersConfiguration(colors, sizes, outline_width, outline_color)
+        return new(colors, sizes, checked_number(outline_width, "ScattersConfiguration.outline_width"), outline_color)
+    end
+end
+
+function Base.setproperty!(value::ScattersConfiguration, name::Symbol, field_value)
+    if name === :outline_width
+        return setfield!(value, :outline_width, checked_number(field_value, "ScattersConfiguration.outline_width"))
+    end
+    return setfield!(value, name, convert(fieldtype(ScattersConfiguration, name), field_value))
+end
+
+"""
+    @kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        same_scale::Bool = false
+        points::ScattersConfiguration = ScattersConfiguration()
+        points_title::Maybe{String} = nothing
+        borders::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
+        edges::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
+        edges_style::LineStyle = SolidLine
+        edges_over_points::Bool = true
+        vertical_bands::BandsConfiguration = BandsConfiguration()
+        horizontal_bands::BandsConfiguration = BandsConfiguration()
+        diagonal_bands::BandsConfiguration = BandsConfiguration()
+    end
+
+Configure a graph for showing a scatter of points and/or edges.
+
+The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+
+The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their sizes
+can draw.
+
+If `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted above
+the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.
+
+The `borders` is used if the [`PointsGraphData`](@ref) contains the `borders` colors, sizes and/or mask, or if the
+`borders` specifies a `fixed` color or size. This allows displaying some additional data per point.
+
+Using the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The
+`diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes have
+the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X + offset). For
+log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is a rare case
+where we must break orthogonality between flags, as switching between linear and log scales must be accompanied by
+patching the diagonal band offsets to match.
+
+If `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively. Plotly
+keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is given), or
+else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the bottom). If
+both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is laid out at its
+final size instead, so the space is wasted to the right of the legends and color scales, or at the bottom. An HTML page
+of the graph (see [`SomeGraphs.Common.graph_to_html`](@ref)) does the same whatever its width. Like `diagonal_bands`,
+this requires both axes to have the same `log_base` and `percent`.
+
+A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its real
+place.
+
+There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`,
+`borders` and/or `edges`. There's no way to create a legend for edge styles.
+
+Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+didn't find (m)any use cases for them.
+
+  - `figure`: How to size the overall figure.
+  - `x_axis`: The horizontal axis.
+  - `y_axis`: The vertical axis.
+  - `same_scale`: Give one unit the same length on both axes.
+  - `points`: How to show the points.
+  - `points_title`: The title of the names of the points in their hovers, as `title: name`.
+  - `borders`: How to show the borders drawn under the points.
+  - `edges`: How to show the edges between points.
+  - `edges_style`: The style of the edges.
+  - `edges_over_points`: Draw the edges above the points.
+  - `vertical_bands`: Bands partitioning the graph by the horizontal axis.
+  - `horizontal_bands`: Bands partitioning the graph by the vertical axis.
+  - `diagonal_bands`: Bands partitioning the graph parallel to the X = Y line.
+"""
+@kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    same_scale::Bool = false
+    points::ScattersConfiguration = ScattersConfiguration()
+    points_title::Maybe{String} = nothing
+    borders::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
+    edges::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
+    edges_style::LineStyle = SolidLine
+    edges_over_points::Bool = true
+    vertical_bands::BandsConfiguration = BandsConfiguration()
+    horizontal_bands::BandsConfiguration = BandsConfiguration()
+    diagonal_bands::BandsConfiguration = BandsConfiguration()
+end
+
+"""
+    @kwdef mutable struct PointsData
+        colors::VectorValuesData = VectorValuesData()
+        sizes::VectorValuesData = VectorValuesData()
+        entities::VectorEntitiesData = VectorEntitiesData()
+    end
+
+The per-point data of a [`PointsGraphData`](@ref), other than the coordinates: the `colors` and `sizes` values, and the
+names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It mirrors the
+`points` of the [`PointsGraphConfiguration`](@ref).
+
+  - `colors`: The color of each point; their title is the legend title.
+  - `sizes`: The size of each point; their title is the sizes legend title.
+  - `entities`: The names, hovers, mask and draw order of the points.
+"""
+@kwdef mutable struct PointsData
+    colors::VectorValuesData = VectorValuesData()
+    sizes::VectorValuesData = VectorValuesData()
+    entities::VectorEntitiesData = VectorEntitiesData()
+end
+
+"""
+    @kwdef mutable struct BordersData
+        colors::VectorValuesData = VectorValuesData()
+        sizes::VectorValuesData = VectorValuesData()
+        mask::Maybe{AbstractVector{<:Bool}} = nothing
+    end
+
+The per-point data of the borders of a [`PointsGraphData`](@ref): the `colors` and `sizes` values, and the `mask` of the
+borders. Borders share the hovers and order of the points. It mirrors the `borders` of the
+[`PointsGraphConfiguration`](@ref).
+
+  - `colors`: The color of the border of each point; their title is the legend title.
+  - `sizes`: The size added to each point for its border; their title is the sizes legend title.
+  - `mask`: Which borders to show.
+"""
+@kwdef mutable struct BordersData
+    colors::VectorValuesData = VectorValuesData()
+    sizes::VectorValuesData = VectorValuesData()
+    mask::Maybe{AbstractVector{<:Bool}} = nothing
+end
+
+"""
+    @kwdef mutable struct Edge
+        source::Int
+        target::Int
+    end
+
+An edge between two points, given by their indices.
+
+  - `source`: The index of the point the edge starts at.
+  - `target`: The index of the point the edge ends at.
+"""
+@kwdef mutable struct Edge
+    source::Int
+    target::Int
+
+    function Edge(source, target)
+        return new(checked_integer(source, "Edge.source"), checked_integer(target, "Edge.target"))
+    end
+end
+
+function Base.setproperty!(value::Edge, name::Symbol, field_value)
+    if name === :source
+        return setfield!(value, :source, checked_integer(field_value, "Edge.source"))
+    end
+    if name === :target
+        return setfield!(value, :target, checked_integer(field_value, "Edge.target"))
+    end
+    return setfield!(value, name, convert(fieldtype(Edge, name), field_value))
+end
+
+"""
+    @kwdef mutable struct EdgesData
+        points::Maybe{AbstractVector{<:Edge}} = nothing
+        colors::VectorValuesData = VectorValuesData()
+        sizes::VectorValuesData = VectorValuesData()
+        styles::Maybe{AbstractVector{<:LineStyle}} = nothing
+        entities::VectorEntitiesData = VectorEntitiesData()
+    end
+
+The edges of a [`PointsGraphData`](@ref): straight lines between pairs of `points` (given by their indices). The
+`colors` and `sizes` (widths) override the `edges`, and the `styles` override the `edges_style`, of the
+[`PointsGraphConfiguration`](@ref) per edge. The `entities` hold the names, mask and order of the edges; the order is
+the order the edges are drawn in. The hovers of the edges are ignored. Plotly hovers an edge only at its ends, where its
+points hide it.
+
+Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+didn't find (m)any use cases for them.
+
+  - `points`: The pairs of point indices to draw edges between, an [`Edge`](@ref) each.
+  - `colors`: The color of each edge; their title is the legend title.
+  - `sizes`: The width of each edge; their title is the sizes legend title.
+  - `styles`: The style of each edge.
+  - `entities`: The names, mask and draw order of the edges. Their hovers are ignored.
+"""
+@kwdef mutable struct EdgesData
+    points::Maybe{AbstractVector{<:Edge}} = nothing
+    colors::VectorValuesData = VectorValuesData()
+    sizes::VectorValuesData = VectorValuesData()
+    styles::Maybe{AbstractVector{<:LineStyle}} = nothing
+    entities::VectorEntitiesData = VectorEntitiesData()
+end
+
+"""
+    @kwdef mutable struct Box
+        x0::Float32
+        y0::Float32
+        x1::Float32
+        y1::Float32
+    end
+
+A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right corner
+is (`x1`, `y1`).
+
+  - `x0`: The minimal X.
+  - `y0`: The minimal Y.
+  - `x1`: The maximal X.
+  - `y1`: The maximal Y.
+"""
+@kwdef mutable struct Box
+    x0::Float32
+    y0::Float32
+    x1::Float32
+    y1::Float32
+
+    function Box(x0, y0, x1, y1)
+        return new(
+            checked_number(x0, "Box.x0"),
+            checked_number(y0, "Box.y0"),
+            checked_number(x1, "Box.x1"),
+            checked_number(y1, "Box.y1"),
+        )
+    end
+end
+
+function Base.setproperty!(value::Box, name::Symbol, field_value)
+    if name === :x0
+        return setfield!(value, :x0, checked_number(field_value, "Box.x0"))
+    end
+    if name === :y0
+        return setfield!(value, :y0, checked_number(field_value, "Box.y0"))
+    end
+    if name === :x1
+        return setfield!(value, :x1, checked_number(field_value, "Box.x1"))
+    end
+    if name === :y1
+        return setfield!(value, :y1, checked_number(field_value, "Box.y1"))
+    end
+    return setfield!(value, name, convert(fieldtype(Box, name), field_value))
+end
+
+"""
+    @kwdef mutable struct Point
+        x::Float32
+        y::Float32
+    end
+
+A point in the units of the `x` and `y` data of a graph.
+
+  - `x`: The X of the point.
+  - `y`: The Y of the point.
+"""
+@kwdef mutable struct Point
+    x::Float32
+    y::Float32
+
+    function Point(x, y)
+        return new(checked_number(x, "Point.x"), checked_number(y, "Point.y"))
+    end
+end
+
+function Base.setproperty!(value::Point, name::Symbol, field_value)
+    if name === :x
+        return setfield!(value, :x, checked_number(field_value, "Point.x"))
+    end
+    if name === :y
+        return setfield!(value, :y, checked_number(field_value, "Point.y"))
+    end
+    return setfield!(value, name, convert(fieldtype(Point, name), field_value))
+end
+
+"""
+    @kwdef mutable struct SelectionData
+        box::Maybe{Box} = nothing
+        polygon::Maybe{AbstractVector{<:Point}} = nothing
+    end
+
+The selection of a [`PointsGraphData`](@ref): an area of the graph. The area is either a `box` (a [`Box`](@ref)), or a
+`polygon` (a [`Point`](@ref) per vertex), but not both. The coordinates are in the same units as the `x` and `y` data,
+like the offsets of [`BandsData`](@ref).
+
+The area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A polygon's
+edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in log scale.
+
+Selecting points in an interactive figure does not change this field; the new selection is available through the
+interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).
+
+  - `box`: A selected box, in the units of the `x` and `y` data.
+  - `polygon`: A selected polygon, in the units of the `x` and `y` data.
+"""
+@kwdef mutable struct SelectionData
+    box::Maybe{Box} = nothing
+    polygon::Maybe{AbstractVector{<:Point}} = nothing
+end
+
+"""
+    @kwdef mutable struct PointsGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        x::VectorValuesData = VectorValuesData()
+        y::VectorValuesData = VectorValuesData()
+        points::PointsData = PointsData()
+        borders::BordersData = BordersData()
+        edges::EdgesData = EdgesData()
+        vertical_bands::BandsData = BandsData()
+        horizontal_bands::BandsData = BandsData()
+        diagonal_bands::BandsData = BandsData()
+        selection::SelectionData = SelectionData()
+    end
+
+The data for a scatter graph of points.
+
+The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+titles. If specified, the `points` and `borders` colors and sizes values must also be of the same size, as must the
+hovers and masks. Colors can be explicit color names if no `palette` is specified in the configuration; otherwise, they
+are either numeric values or category names depending on the type of palette specified. Sizes are the diameter in pixels
+(1/96th of an inch); border sizes are added to the point sizes. The colors titles are used for the legends, if the
+`legend` of the relevant colors configuration is shown (you can't show it if the colors data contains explicit color
+names). Similarly, the sizes titles are used for the legends of sizes, if the `legend` of the relevant sizes
+configuration is shown.
+
+The `edges` draw straight lines between pairs of points; see [`EdgesData`](@ref).
+
+The `selection` marks an area of the graph and the points inside it; see [`SelectionData`](@ref).
+
+The masks of the points, borders and edges allow disabling an arbitrary subset of them. This is often more convenient
+than excluding the data from the arrays. This is also useful for defining points which are only used to draw edges
+between them and aren't drawn as actual points. The properties of excluded entities, other than their coordinates, are
+ignored (e.g., the colors of masked points need not be valid color names). Numeric values are the exception: they must
+be finite whether the entity is drawn or not.
+
+If the points and/or edges `order` is specified, we reorder the points and/or edges accordingly. This allows controlling
+which points and/or edges will appear on top of the others. Due to Plotly limitations, when using categorical colors,
+all the points (or edges) of one category must all be either above or below all the points of each other category. We
+therefore compute an overall priority for each category as the mean reordered index of all the points (or edges) of that
+category, and reorder the categories based on that.
+
+  - `figure_title`: The title of the figure.
+  - `x`: The horizontal coordinate of each point; their title is the horizontal axis title.
+  - `y`: The vertical coordinate of each point; their title is the vertical axis title.
+  - `points`: The colors, sizes, hovers, mask and order of the points.
+  - `borders`: The colors, sizes and mask of the borders of the points.
+  - `edges`: The edges between the points.
+  - `vertical_bands`: Override the offsets of the vertical bands.
+  - `horizontal_bands`: Override the offsets of the horizontal bands.
+  - `diagonal_bands`: Override the offsets of the diagonal bands.
+  - `selection`: The selected area, which Plotly shows as selected.
+"""
+@kwdef mutable struct PointsGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    x::VectorValuesData = VectorValuesData()
+    y::VectorValuesData = VectorValuesData()
+    points::PointsData = PointsData()
+    borders::BordersData = BordersData()
+    edges::EdgesData = EdgesData()
+    vertical_bands::BandsData = BandsData()
+    horizontal_bands::BandsData = BandsData()
+    diagonal_bands::BandsData = BandsData()
+    selection::SelectionData = SelectionData()
+end
+
+"""
+    PointsGraph = Graph{PointsGraphData, PointsGraphConfiguration}
+
+A graph visualizing scattered points (possibly with edges between them). See [`PointsGraphData`](@ref) and
+[`PointsGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const PointsGraph = Graph{PointsGraphData, PointsGraphConfiguration}
+
+function PointsGraph(; data = PointsGraphData(), configuration = PointsGraphConfiguration())::PointsGraph  # NOLINT
+    return PointsGraph(data, configuration)
+end
+
+"""
+    @kwdef mutable struct LineGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        same_scale::Bool = false
+        line::LineConfiguration = LineConfiguration()
+        show_points::Bool = false
+        points_size::Maybe{Float32} = nothing
+        points_color::Maybe{String} = nothing
+        points_title::Maybe{String} = nothing
+        vertical_bands::BandsConfiguration = BandsConfiguration()
+        horizontal_bands::BandsConfiguration = BandsConfiguration()
+        diagonal_bands::BandsConfiguration = BandsConfiguration()
+    end
+
+Configure a graph for showing a single line.
+
+If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
+`points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale` are
+similar to [`PointsGraphConfiguration`](@ref).
+
+  - `figure`: How to size the overall figure.
+  - `x_axis`: The horizontal axis.
+  - `y_axis`: The vertical axis.
+  - `same_scale`: Give one unit the same length on both axes.
+  - `line`: How to show the line.
+  - `show_points`: Show a point at each of the line's coordinates.
+  - `points_size`: The diameter of the points, in pixels.
+  - `points_color`: The color of the points.
+  - `points_title`: The title of the names of the points in their hovers, as `title: name`.
+  - `vertical_bands`: Bands partitioning the graph by the horizontal axis.
+  - `horizontal_bands`: Bands partitioning the graph by the vertical axis.
+  - `diagonal_bands`: Bands partitioning the graph parallel to the X = Y line.
+"""
+@kwdef mutable struct LineGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    same_scale::Bool = false
+    line::LineConfiguration = LineConfiguration()
+    show_points::Bool = false
+    points_size::Maybe{Float32} = nothing
+    points_color::Maybe{String} = nothing
+    points_title::Maybe{String} = nothing
+    vertical_bands::BandsConfiguration = BandsConfiguration()
+    horizontal_bands::BandsConfiguration = BandsConfiguration()
+    diagonal_bands::BandsConfiguration = BandsConfiguration()
+
+    function LineGraphConfiguration(
+        figure,
+        x_axis,
+        y_axis,
+        same_scale,
+        line,
+        show_points,
+        points_size,
+        points_color,
+        points_title,
+        vertical_bands,
+        horizontal_bands,
+        diagonal_bands,
+    )
+        return new(
+            figure,
+            x_axis,
+            y_axis,
+            same_scale,
+            line,
+            show_points,
+            (points_size === nothing ? nothing : checked_number(points_size, "LineGraphConfiguration.points_size")),
+            points_color,
+            points_title,
+            vertical_bands,
+            horizontal_bands,
+            diagonal_bands,
+        )
+    end
+end
+
+function Base.setproperty!(value::LineGraphConfiguration, name::Symbol, field_value)
+    if name === :points_size
+        return setfield!(
+            value,
+            :points_size,
+            (field_value === nothing ? nothing : checked_number(field_value, "LineGraphConfiguration.points_size")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(LineGraphConfiguration, name), field_value))
+end
+
+"""
+    @kwdef mutable struct LineGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        x::VectorValuesData = VectorValuesData()
+        y::VectorValuesData = VectorValuesData()
+        points::VectorEntitiesData = VectorEntitiesData()
+        vertical_bands::BandsData = BandsData()
+        horizontal_bands::BandsData = BandsData()
+        diagonal_bands::BandsData = BandsData()
+    end
+
+The data for a single line graph.
+
+The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+titles. The `points` hold the hovers and mask of the points, which must be of the same size if specified. Masked points
+are left out of the line.
+
+  - `figure_title`: The title of the figure.
+  - `x`: The horizontal coordinate of each point of the line; their title is the horizontal axis title.
+  - `y`: The vertical coordinate of each point of the line; their title is the vertical axis title.
+  - `points`: The names, hovers and mask of the points of the line.
+  - `vertical_bands`: Override the offsets of the vertical bands.
+  - `horizontal_bands`: Override the offsets of the horizontal bands.
+  - `diagonal_bands`: Override the offsets of the diagonal bands.
+"""
+@kwdef mutable struct LineGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    x::VectorValuesData = VectorValuesData()
+    y::VectorValuesData = VectorValuesData()
+    points::VectorEntitiesData = VectorEntitiesData()
+    vertical_bands::BandsData = BandsData()
+    horizontal_bands::BandsData = BandsData()
+    diagonal_bands::BandsData = BandsData()
+end
+
+"""
+    LineGraph = Graph{LineGraphData, LineGraphConfiguration}
+
+A graph showing a single line. See [`LineGraphData`](@ref) and [`LineGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const LineGraph = Graph{LineGraphData, LineGraphConfiguration}
+
+function LineGraph(; data = LineGraphData(), configuration = LineGraphConfiguration())::LineGraph  # NOLINT
+    return LineGraph(data, configuration)
+end
+
+"""
+    @kwdef mutable struct LinesGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        same_scale::Bool = false
+        line::LineConfiguration = LineConfiguration()
+        show_points::Bool = false
+        points_size::Maybe{Float32} = nothing
+        points_color::Maybe{String} = nothing
+        points_title::Maybe{String} = nothing
+        vertical_bands::BandsConfiguration = BandsConfiguration()
+        horizontal_bands::BandsConfiguration = BandsConfiguration()
+        diagonal_bands::BandsConfiguration = BandsConfiguration()
+        legend::LegendConfiguration = LegendConfiguration()
+        stacking::Maybe{Stacking} = nothing
+    end
+
+Configure a graph for showing multiple lines.
+
+This is similar to [`LineGraphConfiguration`](@ref), with the addition of the `legend`. If it is shown, then the data
+must specify the `name` of each shown line.
+
+If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log `y_axis`.
+Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With `StackFractions`,
+the (scaled) values must not be negative.
+
+  - `figure`: How to size the overall figure.
+  - `x_axis`: The horizontal axis.
+  - `y_axis`: The vertical axis.
+  - `same_scale`: Give one unit the same length on both axes.
+  - `line`: How to show the lines.
+  - `show_points`: Show a point at each of the lines' coordinates.
+  - `points_size`: The diameter of the points, in pixels.
+  - `points_color`: The color of the points.
+  - `points_title`: The title of the names of the points in their hovers, as `title: name`.
+  - `vertical_bands`: Bands partitioning the graph by the horizontal axis.
+  - `horizontal_bands`: Bands partitioning the graph by the vertical axis.
+  - `diagonal_bands`: Bands partitioning the graph parallel to the X = Y line.
+  - `legend`: The legend of the lines.
+  - `stacking`: Stack the lines on top of each other.
+"""
+@kwdef mutable struct LinesGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    same_scale::Bool = false
+    line::LineConfiguration = LineConfiguration()
+    show_points::Bool = false
+    points_size::Maybe{Float32} = nothing
+    points_color::Maybe{String} = nothing
+    points_title::Maybe{String} = nothing
+    vertical_bands::BandsConfiguration = BandsConfiguration()
+    horizontal_bands::BandsConfiguration = BandsConfiguration()
+    diagonal_bands::BandsConfiguration = BandsConfiguration()
+    legend::LegendConfiguration = LegendConfiguration()
+    stacking::Maybe{Stacking} = nothing
+
+    function LinesGraphConfiguration(
+        figure,
+        x_axis,
+        y_axis,
+        same_scale,
+        line,
+        show_points,
+        points_size,
+        points_color,
+        points_title,
+        vertical_bands,
+        horizontal_bands,
+        diagonal_bands,
+        legend,
+        stacking,
+    )
+        return new(
+            figure,
+            x_axis,
+            y_axis,
+            same_scale,
+            line,
+            show_points,
+            (points_size === nothing ? nothing : checked_number(points_size, "LinesGraphConfiguration.points_size")),
+            points_color,
+            points_title,
+            vertical_bands,
+            horizontal_bands,
+            diagonal_bands,
+            legend,
+            stacking,
+        )
+    end
+end
+
+function Base.setproperty!(value::LinesGraphConfiguration, name::Symbol, field_value)
+    if name === :points_size
+        return setfield!(
+            value,
+            :points_size,
+            (field_value === nothing ? nothing : checked_number(field_value, "LinesGraphConfiguration.points_size")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(LinesGraphConfiguration, name), field_value))
+end
+
+"""
+    @kwdef mutable struct LineData
+        x::VectorValuesData = VectorValuesData()
+        y::VectorValuesData = VectorValuesData()
+        points::VectorEntitiesData = VectorEntitiesData()
+        name::Maybe{String} = nothing
+        hover::Maybe{String} = nothing
+        is_shown::Bool = true
+        color::Maybe{String} = nothing
+        width::Maybe{Float32} = nothing
+        style::Maybe{LineStyle} = nothing
+        points_size::Maybe{Float32} = nothing
+        points_color::Maybe{String} = nothing
+    end
+
+One line of a [`LinesGraphData`](@ref). The `x` and `y` values are required, numeric, and of the same size (the number
+of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of the line.
+The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover of each point. A line which is not
+`is_shown` is left out of the graph. The `color`, `width`, `style`, `points_size` and `points_color` override the
+[`LinesGraphConfiguration`](@ref) for this line; a `nothing` means the configuration default is used.
+
+  - `x`: The horizontal coordinate of each point of the line; their title is the horizontal axis title.
+  - `y`: The vertical coordinate of each point of the line; their title is the vertical axis title.
+  - `points`: The names, hovers and mask of the points of the line.
+  - `name`: The name of the line, shown in the legend.
+  - `hover`: Prefixed to the hover of each point of the line.
+  - `is_shown`: Whether to show the line at all.
+  - `color`: The color of the line.
+  - `width`: The width of the line, in pixels.
+  - `style`: The style of the line.
+  - `points_size`: The diameter of the points of the line, in pixels.
+  - `points_color`: The color of the points of the line.
+"""
+@kwdef mutable struct LineData
+    x::VectorValuesData = VectorValuesData()
+    y::VectorValuesData = VectorValuesData()
+    points::VectorEntitiesData = VectorEntitiesData()
+    name::Maybe{String} = nothing
+    hover::Maybe{String} = nothing
+    is_shown::Bool = true
+    color::Maybe{String} = nothing
+    width::Maybe{Float32} = nothing
+    style::Maybe{LineStyle} = nothing
+    points_size::Maybe{Float32} = nothing
+    points_color::Maybe{String} = nothing
+
+    function LineData(x, y, points, name, hover, is_shown, color, width, style, points_size, points_color)
+        return new(
+            x,
+            y,
+            points,
+            name,
+            hover,
+            is_shown,
+            color,
+            (width === nothing ? nothing : checked_number(width, "LineData.width")),
+            style,
+            (points_size === nothing ? nothing : checked_number(points_size, "LineData.points_size")),
+            points_color,
+        )
+    end
+end
+
+function Base.setproperty!(value::LineData, name::Symbol, field_value)
+    if name === :width
+        return setfield!(
+            value,
+            :width,
+            (field_value === nothing ? nothing : checked_number(field_value, "LineData.width")),
+        )
+    end
+    if name === :points_size
+        return setfield!(
+            value,
+            :points_size,
+            (field_value === nothing ? nothing : checked_number(field_value, "LineData.points_size")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(LineData, name), field_value))
+end
+
+"""
+    @kwdef mutable struct LinesGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        lines::AbstractVector{<:LineData} = LineData[]
+        order::Maybe{AbstractVector{<:Integer}} = nothing
+        vertical_bands::BandsData = BandsData()
+        horizontal_bands::BandsData = BandsData()
+        diagonal_bands::BandsData = BandsData()
+    end
+
+The data for a multi-line graph, a [`LineData`](@ref) per line.
+
+The axes titles are the titles of the `x` (and `y`) values of the lines: all the lines that give one must give the same.
+The `name` of every shown line is required if the `legend` of the [`LinesGraphConfiguration`](@ref) is shown.
+
+If `order` is specified, we draw the lines in that order, so later lines appear on top of (or, when stacking, above)
+earlier ones.
+
+  - `figure_title`: The title of the figure.
+  - `lines`: The lines to show.
+  - `order`: The order to draw the lines in, controlling which are on top.
+  - `vertical_bands`: Override the offsets of the vertical bands.
+  - `horizontal_bands`: Override the offsets of the horizontal bands.
+  - `diagonal_bands`: Override the offsets of the diagonal bands.
+"""
+@kwdef mutable struct LinesGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    lines::AbstractVector{<:LineData} = LineData[]
+    order::Maybe{AbstractVector{<:Integer}} = nothing
+    vertical_bands::BandsData = BandsData()
+    horizontal_bands::BandsData = BandsData()
+    diagonal_bands::BandsData = BandsData()
+end
+
+"""
+    LinesGraph = Graph{LinesGraphData, LinesGraphConfiguration}
+
+A graph showing multiple lines. See [`LinesGraphData`](@ref) and [`LinesGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const LinesGraph = Graph{LinesGraphData, LinesGraphConfiguration}
+
+function LinesGraph(; data = LinesGraphData(), configuration = LinesGraphConfiguration())::LinesGraph  # NOLINT
+    return LinesGraph(data, configuration)
+end
+
+"""
     @kwdef mutable struct PixelRectangle
         left::Int
         top::Int
@@ -1890,6 +2730,163 @@ end
 
 function Base.convert(::Type{AnnotationSize}, value::Tuple{Any, Any})::AnnotationSize
     return AnnotationSize(; size = value[1], gap = value[2])
+end
+
+function Base.convert(::Type{ScattersConfiguration}, value::Tuple{Any, Any, Any, Any})::ScattersConfiguration
+    return ScattersConfiguration(;
+        colors = value[1],
+        sizes = value[2],
+        outline_width = value[3],
+        outline_color = value[4],
+    )
+end
+
+function Base.convert(
+    ::Type{PointsGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::PointsGraphConfiguration
+    return PointsGraphConfiguration(;
+        figure = value[1],
+        x_axis = value[2],
+        y_axis = value[3],
+        same_scale = value[4],
+        points = value[5],
+        points_title = value[6],
+        borders = value[7],
+        edges = value[8],
+        edges_style = value[9],
+        edges_over_points = value[10],
+        vertical_bands = value[11],
+        horizontal_bands = value[12],
+        diagonal_bands = value[13],
+    )
+end
+
+function Base.convert(::Type{PointsData}, value::Tuple{Any, Any, Any})::PointsData
+    return PointsData(; colors = value[1], sizes = value[2], entities = value[3])
+end
+
+function Base.convert(::Type{BordersData}, value::Tuple{Any, Any, Any})::BordersData
+    return BordersData(; colors = value[1], sizes = value[2], mask = value[3])
+end
+
+function Base.convert(::Type{Edge}, value::Tuple{Any, Any})::Edge
+    return Edge(; source = value[1], target = value[2])
+end
+
+function Base.convert(::Type{EdgesData}, value::Tuple{Any, Any, Any, Any, Any})::EdgesData
+    return EdgesData(; points = value[1], colors = value[2], sizes = value[3], styles = value[4], entities = value[5])
+end
+
+function Base.convert(::Type{Box}, value::Tuple{Any, Any, Any, Any})::Box
+    return Box(; x0 = value[1], y0 = value[2], x1 = value[3], y1 = value[4])
+end
+
+function Base.convert(::Type{Point}, value::Tuple{Any, Any})::Point
+    return Point(; x = value[1], y = value[2])
+end
+
+function Base.convert(::Type{SelectionData}, value::Tuple{Any, Any})::SelectionData
+    return SelectionData(; box = value[1], polygon = value[2])
+end
+
+function Base.convert(
+    ::Type{PointsGraphData},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::PointsGraphData
+    return PointsGraphData(;
+        figure_title = value[1],
+        x = value[2],
+        y = value[3],
+        points = value[4],
+        borders = value[5],
+        edges = value[6],
+        vertical_bands = value[7],
+        horizontal_bands = value[8],
+        diagonal_bands = value[9],
+        selection = value[10],
+    )
+end
+
+function Base.convert(
+    ::Type{LineGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::LineGraphConfiguration
+    return LineGraphConfiguration(;
+        figure = value[1],
+        x_axis = value[2],
+        y_axis = value[3],
+        same_scale = value[4],
+        line = value[5],
+        show_points = value[6],
+        points_size = value[7],
+        points_color = value[8],
+        points_title = value[9],
+        vertical_bands = value[10],
+        horizontal_bands = value[11],
+        diagonal_bands = value[12],
+    )
+end
+
+function Base.convert(::Type{LineGraphData}, value::Tuple{Any, Any, Any, Any, Any, Any, Any})::LineGraphData
+    return LineGraphData(;
+        figure_title = value[1],
+        x = value[2],
+        y = value[3],
+        points = value[4],
+        vertical_bands = value[5],
+        horizontal_bands = value[6],
+        diagonal_bands = value[7],
+    )
+end
+
+function Base.convert(
+    ::Type{LinesGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::LinesGraphConfiguration
+    return LinesGraphConfiguration(;
+        figure = value[1],
+        x_axis = value[2],
+        y_axis = value[3],
+        same_scale = value[4],
+        line = value[5],
+        show_points = value[6],
+        points_size = value[7],
+        points_color = value[8],
+        points_title = value[9],
+        vertical_bands = value[10],
+        horizontal_bands = value[11],
+        diagonal_bands = value[12],
+        legend = value[13],
+        stacking = value[14],
+    )
+end
+
+function Base.convert(::Type{LineData}, value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any})::LineData
+    return LineData(;
+        x = value[1],
+        y = value[2],
+        points = value[3],
+        name = value[4],
+        hover = value[5],
+        is_shown = value[6],
+        color = value[7],
+        width = value[8],
+        style = value[9],
+        points_size = value[10],
+        points_color = value[11],
+    )
+end
+
+function Base.convert(::Type{LinesGraphData}, value::Tuple{Any, Any, Any, Any, Any, Any})::LinesGraphData
+    return LinesGraphData(;
+        figure_title = value[1],
+        lines = value[2],
+        order = value[3],
+        vertical_bands = value[4],
+        horizontal_bands = value[5],
+        diagonal_bands = value[6],
+    )
 end
 
 function Base.convert(::Type{PixelRectangle}, value::Tuple{Any, Any, Any, Any})::PixelRectangle
@@ -3093,6 +4090,55 @@ function check_tree(
     return nothing
 end
 
+function read_struct(
+    ::Type{AbstractGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::AbstractGraphConfiguration
+    kind = read_kind(json, path)
+    if kind == "PointsGraphConfiguration"
+        return read_struct(PointsGraphConfiguration, json, reader, path)
+    elseif kind == "LineGraphConfiguration"
+        return read_struct(LineGraphConfiguration, json, reader, path)
+    elseif kind == "LinesGraphConfiguration"
+        return read_struct(LinesGraphConfiguration, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of AbstractGraphConfiguration: $(repr(kind))")
+    end
+end
+
+function read_struct(
+    ::Type{AbstractGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::AbstractGraphData
+    kind = read_kind(json, path)
+    if kind == "PointsGraphData"
+        return read_struct(PointsGraphData, json, reader, path)
+    elseif kind == "LineGraphData"
+        return read_struct(LineGraphData, json, reader, path)
+    elseif kind == "LinesGraphData"
+        return read_struct(LinesGraphData, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of AbstractGraphData: $(repr(kind))")
+    end
+end
+
+function read_struct(::Type{Graph}, @nospecialize(json), reader::WireReader, path::AbstractString)::Graph
+    kind = read_kind(json, path)
+    if kind == "PointsGraph"
+        return read_struct(PointsGraph, json, reader, path)
+    elseif kind == "LineGraph"
+        return read_struct(LineGraph, json, reader, path)
+    elseif kind == "LinesGraph"
+        return read_struct(LinesGraph, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of Graph: $(repr(kind))")
+    end
+end
+
 function write_struct(value::PixelSize, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "width" => write_integer(value.width, "$(path).width"),
@@ -4159,6 +5205,723 @@ function read_struct(::Type{AnnotationSize}, @nospecialize(json), ::WireReader, 
     )
 end
 
+function write_struct(value::ScattersConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "colors" => write_struct(value.colors, writer, "$(path).colors"),
+        "sizes" => write_struct(value.sizes, writer, "$(path).sizes"),
+        "outline_width" => write_number(value.outline_width, "$(path).outline_width"),
+        "outline_color" => write_string(value.outline_color, "$(path).outline_color"),
+    )
+end
+
+function read_struct(
+    ::Type{ScattersConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::ScattersConfiguration
+    object = read_object(json, path, ("colors", "sizes", "outline_width", "outline_color"), nothing)
+    return ScattersConfiguration(
+        read_struct(ColorsConfiguration, object["colors"], reader, "$(path).colors"),
+        read_struct(SizesConfiguration, object["sizes"], reader, "$(path).sizes"),
+        read_float32(object["outline_width"], "$(path).outline_width"),
+        read_string(object["outline_color"], "$(path).outline_color"),
+    )
+end
+
+function write_struct(value::PointsGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "PointsGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "x_axis" => write_struct(value.x_axis, writer, "$(path).x_axis"),
+        "y_axis" => write_struct(value.y_axis, writer, "$(path).y_axis"),
+        "same_scale" => write_boolean(value.same_scale, "$(path).same_scale"),
+        "points" => write_struct(value.points, writer, "$(path).points"),
+        "points_title" => (
+            let maybe_0 = value.points_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_title")
+            end
+        ),
+        "borders" => write_struct(value.borders, writer, "$(path).borders"),
+        "edges" => write_struct(value.edges, writer, "$(path).edges"),
+        "edges_style" => string(value.edges_style),
+        "edges_over_points" => write_boolean(value.edges_over_points, "$(path).edges_over_points"),
+        "vertical_bands" => write_struct(value.vertical_bands, writer, "$(path).vertical_bands"),
+        "horizontal_bands" => write_struct(value.horizontal_bands, writer, "$(path).horizontal_bands"),
+        "diagonal_bands" => write_struct(value.diagonal_bands, writer, "$(path).diagonal_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{PointsGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::PointsGraphConfiguration
+    object = read_object(
+        json,
+        path,
+        (
+            "figure",
+            "x_axis",
+            "y_axis",
+            "same_scale",
+            "points",
+            "points_title",
+            "borders",
+            "edges",
+            "edges_style",
+            "edges_over_points",
+            "vertical_bands",
+            "horizontal_bands",
+            "diagonal_bands",
+        ),
+        "PointsGraphConfiguration",
+    )
+    return PointsGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(AxisConfiguration, object["x_axis"], reader, "$(path).x_axis"),
+        read_struct(AxisConfiguration, object["y_axis"], reader, "$(path).y_axis"),
+        read_boolean(object["same_scale"], "$(path).same_scale"),
+        read_struct(ScattersConfiguration, object["points"], reader, "$(path).points"),
+        (object["points_title"] === nothing ? nothing : read_string(object["points_title"], "$(path).points_title")),
+        read_struct(ScattersConfiguration, object["borders"], reader, "$(path).borders"),
+        read_struct(ScattersConfiguration, object["edges"], reader, "$(path).edges"),
+        read_enum(LineStyle, object["edges_style"], "$(path).edges_style"),
+        read_boolean(object["edges_over_points"], "$(path).edges_over_points"),
+        read_struct(BandsConfiguration, object["vertical_bands"], reader, "$(path).vertical_bands"),
+        read_struct(BandsConfiguration, object["horizontal_bands"], reader, "$(path).horizontal_bands"),
+        read_struct(BandsConfiguration, object["diagonal_bands"], reader, "$(path).diagonal_bands"),
+    )
+end
+
+function write_struct(value::PointsData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "colors" => write_struct(value.colors, writer, "$(path).colors"),
+        "sizes" => write_struct(value.sizes, writer, "$(path).sizes"),
+        "entities" => write_struct(value.entities, writer, "$(path).entities"),
+    )
+end
+
+function read_struct(::Type{PointsData}, @nospecialize(json), reader::WireReader, path::AbstractString)::PointsData
+    object = read_object(json, path, ("colors", "sizes", "entities"), nothing)
+    return PointsData(
+        read_struct(VectorValuesData, object["colors"], reader, "$(path).colors"),
+        read_struct(VectorValuesData, object["sizes"], reader, "$(path).sizes"),
+        read_struct(VectorEntitiesData, object["entities"], reader, "$(path).entities"),
+    )
+end
+
+function write_struct(value::BordersData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "colors" => write_struct(value.colors, writer, "$(path).colors"),
+        "sizes" => write_struct(value.sizes, writer, "$(path).sizes"),
+        "mask" => (
+            let maybe_0 = value.mask
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_buffer, maybe_0, writer, "$(path).mask", :boolean)::Dict{String, Any}
+                end
+            end
+        ),
+    )
+end
+
+function read_struct(::Type{BordersData}, @nospecialize(json), reader::WireReader, path::AbstractString)::BordersData
+    object = read_object(json, path, ("colors", "sizes", "mask"), nothing)
+    return Core.invokelatest(
+        BordersData,
+        read_struct(VectorValuesData, object["colors"], reader, "$(path).colors"),
+        read_struct(VectorValuesData, object["sizes"], reader, "$(path).sizes"),
+        (object["mask"] === nothing ? nothing : read_bufferable(object["mask"], reader, "$(path).mask", :boolean)),
+    )::BordersData
+end
+
+function write_struct(value::Edge, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "source" => write_index(value.source, "$(path).source"),
+        "target" => write_index(value.target, "$(path).target"),
+    )
+end
+
+function read_struct(::Type{Edge}, @nospecialize(json), ::WireReader, path::AbstractString)::Edge
+    object = read_object(json, path, ("source", "target"), nothing)
+    return Edge(
+        read_field_index(object["source"], "$(path).source"),
+        read_field_index(object["target"], "$(path).target"),
+    )
+end
+
+function write_struct(value::EdgesData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "points" => (
+            let maybe_0 = value.points
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        Dict{String, Any},
+                        (element_0, path_0) -> write_struct(element_0, writer, path_0),
+                        maybe_0,
+                        "$(path).points",
+                    )::Vector{Dict{String, Any}}
+                end
+            end
+        ),
+        "colors" => write_struct(value.colors, writer, "$(path).colors"),
+        "sizes" => write_struct(value.sizes, writer, "$(path).sizes"),
+        "styles" => (
+            let maybe_0 = value.styles
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        String,
+                        (element_0, path_0) -> string(element_0),
+                        maybe_0,
+                        "$(path).styles",
+                    )::Vector{String}
+                end
+            end
+        ),
+        "entities" => write_struct(value.entities, writer, "$(path).entities"),
+    )
+end
+
+function read_struct(::Type{EdgesData}, @nospecialize(json), reader::WireReader, path::AbstractString)::EdgesData
+    object = read_object(json, path, ("points", "colors", "sizes", "styles", "entities"), nothing)
+    return EdgesData(
+        (
+            if object["points"] === nothing
+                nothing
+            else
+                read_vector(
+                    Edge,
+                    (element_0, path_0) -> read_struct(Edge, element_0, reader, path_0),
+                    object["points"],
+                    "$(path).points",
+                )
+            end
+        ),
+        read_struct(VectorValuesData, object["colors"], reader, "$(path).colors"),
+        read_struct(VectorValuesData, object["sizes"], reader, "$(path).sizes"),
+        (
+            if object["styles"] === nothing
+                nothing
+            else
+                read_vector(
+                    LineStyle,
+                    (element_0, path_0) -> read_enum(LineStyle, element_0, path_0),
+                    object["styles"],
+                    "$(path).styles",
+                )
+            end
+        ),
+        read_struct(VectorEntitiesData, object["entities"], reader, "$(path).entities"),
+    )
+end
+
+function write_struct(value::Box, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "x0" => write_number(value.x0, "$(path).x0"),
+        "y0" => write_number(value.y0, "$(path).y0"),
+        "x1" => write_number(value.x1, "$(path).x1"),
+        "y1" => write_number(value.y1, "$(path).y1"),
+    )
+end
+
+function read_struct(::Type{Box}, @nospecialize(json), ::WireReader, path::AbstractString)::Box
+    object = read_object(json, path, ("x0", "y0", "x1", "y1"), nothing)
+    return Box(
+        read_float32(object["x0"], "$(path).x0"),
+        read_float32(object["y0"], "$(path).y0"),
+        read_float32(object["x1"], "$(path).x1"),
+        read_float32(object["y1"], "$(path).y1"),
+    )
+end
+
+function write_struct(value::Point, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}("x" => write_number(value.x, "$(path).x"), "y" => write_number(value.y, "$(path).y"))
+end
+
+function read_struct(::Type{Point}, @nospecialize(json), ::WireReader, path::AbstractString)::Point
+    object = read_object(json, path, ("x", "y"), nothing)
+    return Point(read_float32(object["x"], "$(path).x"), read_float32(object["y"], "$(path).y"))
+end
+
+function write_struct(value::SelectionData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "box" => (
+            let maybe_0 = value.box
+                maybe_0 === nothing ? nothing : write_struct(maybe_0, writer, "$(path).box")
+            end
+        ),
+        "polygon" => (
+            let maybe_0 = value.polygon
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        Dict{String, Any},
+                        (element_0, path_0) -> write_struct(element_0, writer, path_0),
+                        maybe_0,
+                        "$(path).polygon",
+                    )::Vector{Dict{String, Any}}
+                end
+            end
+        ),
+    )
+end
+
+function read_struct(
+    ::Type{SelectionData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::SelectionData
+    object = read_object(json, path, ("box", "polygon"), nothing)
+    return SelectionData(
+        (object["box"] === nothing ? nothing : read_struct(Box, object["box"], reader, "$(path).box")),
+        (
+            if object["polygon"] === nothing
+                nothing
+            else
+                read_vector(
+                    Point,
+                    (element_0, path_0) -> read_struct(Point, element_0, reader, path_0),
+                    object["polygon"],
+                    "$(path).polygon",
+                )
+            end
+        ),
+    )
+end
+
+function write_struct(value::PointsGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "PointsGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "x" => write_struct(value.x, writer, "$(path).x"),
+        "y" => write_struct(value.y, writer, "$(path).y"),
+        "points" => write_struct(value.points, writer, "$(path).points"),
+        "borders" => write_struct(value.borders, writer, "$(path).borders"),
+        "edges" => write_struct(value.edges, writer, "$(path).edges"),
+        "vertical_bands" => write_struct(value.vertical_bands, writer, "$(path).vertical_bands"),
+        "horizontal_bands" => write_struct(value.horizontal_bands, writer, "$(path).horizontal_bands"),
+        "diagonal_bands" => write_struct(value.diagonal_bands, writer, "$(path).diagonal_bands"),
+        "selection" => write_struct(value.selection, writer, "$(path).selection"),
+    )
+end
+
+function read_struct(
+    ::Type{PointsGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::PointsGraphData
+    object = read_object(
+        json,
+        path,
+        (
+            "figure_title",
+            "x",
+            "y",
+            "points",
+            "borders",
+            "edges",
+            "vertical_bands",
+            "horizontal_bands",
+            "diagonal_bands",
+            "selection",
+        ),
+        "PointsGraphData",
+    )
+    return PointsGraphData(
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_struct(VectorValuesData, object["x"], reader, "$(path).x"),
+        read_struct(VectorValuesData, object["y"], reader, "$(path).y"),
+        read_struct(PointsData, object["points"], reader, "$(path).points"),
+        read_struct(BordersData, object["borders"], reader, "$(path).borders"),
+        read_struct(EdgesData, object["edges"], reader, "$(path).edges"),
+        read_struct(BandsData, object["vertical_bands"], reader, "$(path).vertical_bands"),
+        read_struct(BandsData, object["horizontal_bands"], reader, "$(path).horizontal_bands"),
+        read_struct(BandsData, object["diagonal_bands"], reader, "$(path).diagonal_bands"),
+        read_struct(SelectionData, object["selection"], reader, "$(path).selection"),
+    )
+end
+
+function write_struct(value::PointsGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "PointsGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(::Type{PointsGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::PointsGraph
+    object = read_object(json, path, ("data", "configuration"), "PointsGraph")
+    return PointsGraph(
+        read_struct(PointsGraphData, object["data"], reader, "$(path).data"),
+        read_struct(PointsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
+function write_struct(value::LineGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "LineGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "x_axis" => write_struct(value.x_axis, writer, "$(path).x_axis"),
+        "y_axis" => write_struct(value.y_axis, writer, "$(path).y_axis"),
+        "same_scale" => write_boolean(value.same_scale, "$(path).same_scale"),
+        "line" => write_struct(value.line, writer, "$(path).line"),
+        "show_points" => write_boolean(value.show_points, "$(path).show_points"),
+        "points_size" => (
+            let maybe_0 = value.points_size
+                maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).points_size")
+            end
+        ),
+        "points_color" => (
+            let maybe_0 = value.points_color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_color")
+            end
+        ),
+        "points_title" => (
+            let maybe_0 = value.points_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_title")
+            end
+        ),
+        "vertical_bands" => write_struct(value.vertical_bands, writer, "$(path).vertical_bands"),
+        "horizontal_bands" => write_struct(value.horizontal_bands, writer, "$(path).horizontal_bands"),
+        "diagonal_bands" => write_struct(value.diagonal_bands, writer, "$(path).diagonal_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{LineGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::LineGraphConfiguration
+    object = read_object(
+        json,
+        path,
+        (
+            "figure",
+            "x_axis",
+            "y_axis",
+            "same_scale",
+            "line",
+            "show_points",
+            "points_size",
+            "points_color",
+            "points_title",
+            "vertical_bands",
+            "horizontal_bands",
+            "diagonal_bands",
+        ),
+        "LineGraphConfiguration",
+    )
+    return LineGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(AxisConfiguration, object["x_axis"], reader, "$(path).x_axis"),
+        read_struct(AxisConfiguration, object["y_axis"], reader, "$(path).y_axis"),
+        read_boolean(object["same_scale"], "$(path).same_scale"),
+        read_struct(LineConfiguration, object["line"], reader, "$(path).line"),
+        read_boolean(object["show_points"], "$(path).show_points"),
+        (object["points_size"] === nothing ? nothing : read_float32(object["points_size"], "$(path).points_size")),
+        (object["points_color"] === nothing ? nothing : read_string(object["points_color"], "$(path).points_color")),
+        (object["points_title"] === nothing ? nothing : read_string(object["points_title"], "$(path).points_title")),
+        read_struct(BandsConfiguration, object["vertical_bands"], reader, "$(path).vertical_bands"),
+        read_struct(BandsConfiguration, object["horizontal_bands"], reader, "$(path).horizontal_bands"),
+        read_struct(BandsConfiguration, object["diagonal_bands"], reader, "$(path).diagonal_bands"),
+    )
+end
+
+function write_struct(value::LineGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "LineGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "x" => write_struct(value.x, writer, "$(path).x"),
+        "y" => write_struct(value.y, writer, "$(path).y"),
+        "points" => write_struct(value.points, writer, "$(path).points"),
+        "vertical_bands" => write_struct(value.vertical_bands, writer, "$(path).vertical_bands"),
+        "horizontal_bands" => write_struct(value.horizontal_bands, writer, "$(path).horizontal_bands"),
+        "diagonal_bands" => write_struct(value.diagonal_bands, writer, "$(path).diagonal_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{LineGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::LineGraphData
+    object = read_object(
+        json,
+        path,
+        ("figure_title", "x", "y", "points", "vertical_bands", "horizontal_bands", "diagonal_bands"),
+        "LineGraphData",
+    )
+    return LineGraphData(
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_struct(VectorValuesData, object["x"], reader, "$(path).x"),
+        read_struct(VectorValuesData, object["y"], reader, "$(path).y"),
+        read_struct(VectorEntitiesData, object["points"], reader, "$(path).points"),
+        read_struct(BandsData, object["vertical_bands"], reader, "$(path).vertical_bands"),
+        read_struct(BandsData, object["horizontal_bands"], reader, "$(path).horizontal_bands"),
+        read_struct(BandsData, object["diagonal_bands"], reader, "$(path).diagonal_bands"),
+    )
+end
+
+function write_struct(value::LineGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "LineGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(::Type{LineGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineGraph
+    object = read_object(json, path, ("data", "configuration"), "LineGraph")
+    return LineGraph(
+        read_struct(LineGraphData, object["data"], reader, "$(path).data"),
+        read_struct(LineGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
+function write_struct(value::LinesGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "LinesGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "x_axis" => write_struct(value.x_axis, writer, "$(path).x_axis"),
+        "y_axis" => write_struct(value.y_axis, writer, "$(path).y_axis"),
+        "same_scale" => write_boolean(value.same_scale, "$(path).same_scale"),
+        "line" => write_struct(value.line, writer, "$(path).line"),
+        "show_points" => write_boolean(value.show_points, "$(path).show_points"),
+        "points_size" => (
+            let maybe_0 = value.points_size
+                maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).points_size")
+            end
+        ),
+        "points_color" => (
+            let maybe_0 = value.points_color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_color")
+            end
+        ),
+        "points_title" => (
+            let maybe_0 = value.points_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_title")
+            end
+        ),
+        "vertical_bands" => write_struct(value.vertical_bands, writer, "$(path).vertical_bands"),
+        "horizontal_bands" => write_struct(value.horizontal_bands, writer, "$(path).horizontal_bands"),
+        "diagonal_bands" => write_struct(value.diagonal_bands, writer, "$(path).diagonal_bands"),
+        "legend" => write_struct(value.legend, writer, "$(path).legend"),
+        "stacking" => (
+            let maybe_0 = value.stacking
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
+    )
+end
+
+function read_struct(
+    ::Type{LinesGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::LinesGraphConfiguration
+    object = read_object(
+        json,
+        path,
+        (
+            "figure",
+            "x_axis",
+            "y_axis",
+            "same_scale",
+            "line",
+            "show_points",
+            "points_size",
+            "points_color",
+            "points_title",
+            "vertical_bands",
+            "horizontal_bands",
+            "diagonal_bands",
+            "legend",
+            "stacking",
+        ),
+        "LinesGraphConfiguration",
+    )
+    return LinesGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(AxisConfiguration, object["x_axis"], reader, "$(path).x_axis"),
+        read_struct(AxisConfiguration, object["y_axis"], reader, "$(path).y_axis"),
+        read_boolean(object["same_scale"], "$(path).same_scale"),
+        read_struct(LineConfiguration, object["line"], reader, "$(path).line"),
+        read_boolean(object["show_points"], "$(path).show_points"),
+        (object["points_size"] === nothing ? nothing : read_float32(object["points_size"], "$(path).points_size")),
+        (object["points_color"] === nothing ? nothing : read_string(object["points_color"], "$(path).points_color")),
+        (object["points_title"] === nothing ? nothing : read_string(object["points_title"], "$(path).points_title")),
+        read_struct(BandsConfiguration, object["vertical_bands"], reader, "$(path).vertical_bands"),
+        read_struct(BandsConfiguration, object["horizontal_bands"], reader, "$(path).horizontal_bands"),
+        read_struct(BandsConfiguration, object["diagonal_bands"], reader, "$(path).diagonal_bands"),
+        read_struct(LegendConfiguration, object["legend"], reader, "$(path).legend"),
+        (object["stacking"] === nothing ? nothing : read_enum(Stacking, object["stacking"], "$(path).stacking")),
+    )
+end
+
+function write_struct(value::LineData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "x" => write_struct(value.x, writer, "$(path).x"),
+        "y" => write_struct(value.y, writer, "$(path).y"),
+        "points" => write_struct(value.points, writer, "$(path).points"),
+        "name" => (
+            let maybe_0 = value.name
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).name")
+            end
+        ),
+        "hover" => (
+            let maybe_0 = value.hover
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).hover")
+            end
+        ),
+        "is_shown" => write_boolean(value.is_shown, "$(path).is_shown"),
+        "color" => (
+            let maybe_0 = value.color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).color")
+            end
+        ),
+        "width" => (
+            let maybe_0 = value.width
+                maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).width")
+            end
+        ),
+        "style" => (
+            let maybe_0 = value.style
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
+        "points_size" => (
+            let maybe_0 = value.points_size
+                maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).points_size")
+            end
+        ),
+        "points_color" => (
+            let maybe_0 = value.points_color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_color")
+            end
+        ),
+    )
+end
+
+function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineData
+    object = read_object(
+        json,
+        path,
+        ("x", "y", "points", "name", "hover", "is_shown", "color", "width", "style", "points_size", "points_color"),
+        nothing,
+    )
+    return LineData(
+        read_struct(VectorValuesData, object["x"], reader, "$(path).x"),
+        read_struct(VectorValuesData, object["y"], reader, "$(path).y"),
+        read_struct(VectorEntitiesData, object["points"], reader, "$(path).points"),
+        (object["name"] === nothing ? nothing : read_string(object["name"], "$(path).name")),
+        (object["hover"] === nothing ? nothing : read_string(object["hover"], "$(path).hover")),
+        read_boolean(object["is_shown"], "$(path).is_shown"),
+        (object["color"] === nothing ? nothing : read_string(object["color"], "$(path).color")),
+        (object["width"] === nothing ? nothing : read_float32(object["width"], "$(path).width")),
+        (object["style"] === nothing ? nothing : read_enum(LineStyle, object["style"], "$(path).style")),
+        (object["points_size"] === nothing ? nothing : read_float32(object["points_size"], "$(path).points_size")),
+        (object["points_color"] === nothing ? nothing : read_string(object["points_color"], "$(path).points_color")),
+    )
+end
+
+function write_struct(value::LinesGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "LinesGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "lines" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.lines,
+            "$(path).lines",
+        )::Vector{Dict{String, Any}},
+        "order" => (
+            let maybe_0 = value.order
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_buffer, maybe_0, writer, "$(path).order", :index)::Dict{String, Any}
+                end
+            end
+        ),
+        "vertical_bands" => write_struct(value.vertical_bands, writer, "$(path).vertical_bands"),
+        "horizontal_bands" => write_struct(value.horizontal_bands, writer, "$(path).horizontal_bands"),
+        "diagonal_bands" => write_struct(value.diagonal_bands, writer, "$(path).diagonal_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{LinesGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::LinesGraphData
+    object = read_object(
+        json,
+        path,
+        ("figure_title", "lines", "order", "vertical_bands", "horizontal_bands", "diagonal_bands"),
+        "LinesGraphData",
+    )
+    return Core.invokelatest(
+        LinesGraphData,
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_vector(
+            LineData,
+            (element_0, path_0) -> read_struct(LineData, element_0, reader, path_0),
+            object["lines"],
+            "$(path).lines",
+        ),
+        (object["order"] === nothing ? nothing : read_bufferable(object["order"], reader, "$(path).order", :index)),
+        read_struct(BandsData, object["vertical_bands"], reader, "$(path).vertical_bands"),
+        read_struct(BandsData, object["horizontal_bands"], reader, "$(path).horizontal_bands"),
+        read_struct(BandsData, object["diagonal_bands"], reader, "$(path).diagonal_bands"),
+    )::LinesGraphData
+end
+
+function write_struct(value::LinesGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "LinesGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(::Type{LinesGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::LinesGraph
+    object = read_object(json, path, ("data", "configuration"), "LinesGraph")
+    return LinesGraph(
+        read_struct(LinesGraphData, object["data"], reader, "$(path).data"),
+        read_struct(LinesGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
 function write_struct(value::PixelRectangle, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "left" => write_integer(value.left, "$(path).left"),
@@ -4249,6 +6012,9 @@ function read_struct(
 end
 
 PrecompileTools.@compile_workload begin
+    precompile_wire(PointsGraph())
+    precompile_wire(LineGraph())
+    precompile_wire(LinesGraph())
     for (values, element) in (
         (Float32[1], :number),
         (Int32[1], :integer),
