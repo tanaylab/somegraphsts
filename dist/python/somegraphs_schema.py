@@ -30,6 +30,7 @@ import numpy.typing as npt
 __all__ = [
     "AbstractGraphConfiguration",
     "AbstractGraphData",
+    "AbstractPartData",
     "AnnotationData",
     "AnnotationSize",
     "ArrangementData",
@@ -1407,6 +1408,74 @@ class AbstractGraphData(SchemaStruct):
     def figure_title(self, value: str | None) -> None:
         """
         The title of the figure.
+        """
+
+
+class AbstractPartData(SchemaStruct):
+    """
+    One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own
+    `name` (shown in the legend), a `hover` prefixed to the hover of each of its entries, an `is_shown` which leaves it
+    out of the graph, and a `color`. It also holds the `entities` of its entries (the `bars` of a series of bars, the
+    `points` of a line). In addition it holds whatever other data is needed for the part - `values` or `x` and `y`
+    coordinates, `width`, etc.
+    """
+
+    __slots__ = ()
+
+    @property
+    @abstractmethod
+    def name(self) -> str | None:
+        """
+        The name of the line, shown in the legend.
+        """
+
+    @name.setter
+    @abstractmethod
+    def name(self, value: str | None) -> None:
+        """
+        The name of the line, shown in the legend.
+        """
+
+    @property
+    @abstractmethod
+    def hover(self) -> str | None:
+        """
+        Prefixed to the hover of each point of the line.
+        """
+
+    @hover.setter
+    @abstractmethod
+    def hover(self, value: str | None) -> None:
+        """
+        Prefixed to the hover of each point of the line.
+        """
+
+    @property
+    @abstractmethod
+    def is_shown(self) -> bool:
+        """
+        Whether to show the line at all.
+        """
+
+    @is_shown.setter
+    @abstractmethod
+    def is_shown(self, value: bool) -> None:
+        """
+        Whether to show the line at all.
+        """
+
+    @property
+    @abstractmethod
+    def color(self) -> str | None:
+        """
+        The color of the line.
+        """
+
+    @color.setter
+    @abstractmethod
+    def color(self, value: str | None) -> None:
+        """
+        The color of the line.
         """
 
 
@@ -5552,7 +5621,7 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
         self._legend = _to_struct(value, "LinesGraphConfiguration.legend", LegendConfiguration)
 
 
-class LineData(SchemaStruct):
+class LineData(AbstractPartData):
     """
     One line of a :py:obj:`LinesGraphData`. The `x` and `y` values are required, numeric, and of the same size (the
     number of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of
@@ -5599,6 +5668,8 @@ class LineData(SchemaStruct):
         "points_size": _check_maybe(_check_scalar_float),
         "points_color": _check_maybe_str,
     }
+
+    _KIND = "LineData"
 
     _IS_ABSTRACT = False
 
@@ -6519,7 +6590,7 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         self._sub_graphs = _to_struct(value, "SeriesBarsGraphConfiguration.sub_graphs", SubGraphsConfiguration)
 
 
-class SeriesData(SchemaStruct):
+class SeriesData(AbstractPartData):
     """
     One series of a :py:obj:`SeriesBarsGraphData`. The `values` are required and numeric, one per bar; their title is
     the value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone.
@@ -6539,6 +6610,8 @@ class SeriesData(SchemaStruct):
         "is_shown": _check_bool,
         "color": _check_maybe_str,
     }
+
+    _KIND = "SeriesData"
 
     _IS_ABSTRACT = False
 
@@ -7224,7 +7297,7 @@ class DistributionsGraphConfiguration(AbstractGraphConfiguration):
         self._sub_graphs = _to_struct(value, "DistributionsGraphConfiguration.sub_graphs", SubGraphsConfiguration)
 
 
-class DistributionData(SchemaStruct):
+class DistributionData(AbstractPartData):
     """
     One distribution of a :py:obj:`DistributionGraphData` or a :py:obj:`DistributionsGraphData`. The `values` are
     required and numeric; their title is the value axis title (shared by all the distributions of a multiple
@@ -7246,6 +7319,8 @@ class DistributionData(SchemaStruct):
         "is_shown": _check_bool,
         "color": _check_maybe_str,
     }
+
+    _KIND = "DistributionData"
 
     _IS_ABSTRACT = False
 
@@ -7946,6 +8021,11 @@ _UNION_MEMBERS[AbstractGraphData] = {
     "SeriesBarsGraphData": SeriesBarsGraphData,
     "DistributionGraphData": DistributionGraphData,
     "DistributionsGraphData": DistributionsGraphData,
+}
+_UNION_MEMBERS[AbstractPartData] = {
+    "LineData": LineData,
+    "SeriesData": SeriesData,
+    "DistributionData": DistributionData,
 }
 _UNION_MEMBERS[Graph] = {
     "PointsGraph": PointsGraph,

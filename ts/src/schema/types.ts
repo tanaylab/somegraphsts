@@ -76,6 +76,15 @@ export type AbstractGraphData =
     | DistributionsGraphData;
 
 /**
+ * One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own
+ * `name` (shown in the legend), a `hover` prefixed to the hover of each of its entries, an `is_shown` which leaves it
+ * out of the graph, and a `color`. It also holds the `entities` of its entries (the `bars` of a series of bars, the
+ * `points` of a line). In addition it holds whatever other data is needed for the part - `values` or `x` and `y`
+ * coordinates, `width`, etc.
+ */
+export type AbstractPartData = LineData | SeriesData | DistributionData;
+
+/**
  * The type of a figure we can display. This is a combination of some {@link AbstractGraphData} and {@link
  * AbstractGraphConfiguration}.
  */
@@ -1233,6 +1242,8 @@ export interface LinesGraphConfiguration {
  * {@link LinesGraphConfiguration} for this line; a `null` means the configuration default is used.
  */
 export interface LineData {
+    /** Identifies this member of {@link AbstractPartData}. */
+    kind: "LineData";
     /** The horizontal coordinate of each point of the line; their title is the horizontal axis title. */
     x: VectorValuesData;
     /** The vertical coordinate of each point of the line; their title is the vertical axis title. */
@@ -1435,6 +1446,8 @@ export interface SeriesBarsGraphConfiguration {
  * `null` means the color is chosen automatically by Plotly.
  */
 export interface SeriesData {
+    /** Identifies this member of {@link AbstractPartData}. */
+    kind: "SeriesData";
     /** The value of each bar of the series; their title is the value axis title shared by all the series. */
     values: VectorValuesData;
     /** The names, hovers and mask of the bars of this series alone. */
@@ -1624,6 +1637,8 @@ export interface DistributionsGraphConfiguration {
  * configuration default is used.
  */
 export interface DistributionData {
+    /** Identifies this member of {@link AbstractPartData}. */
+    kind: "DistributionData";
     /** The values whose distribution is shown; their title is the value axis title. */
     values: VectorValuesData;
     /** The names, hovers and mask of the values. */

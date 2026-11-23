@@ -1482,6 +1482,20 @@ NULL
     "DistributionsGraphData"
 )
 
+#' One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own
+#' `name` (shown in the legend), a `hover` prefixed to the hover of each of its entries, an `is_shown` which leaves it
+#' out of the graph, and a `color`. It also holds the `entities` of its entries (the `bars` of a series of bars, the
+#' `points` of a line). In addition it holds whatever other data is needed for the part - `values` or `x` and `y`
+#' coordinates, `width`, etc.
+#'
+#' This is a union, which has no constructor. Its members are \link{LineData}, \link{SeriesData},
+#' \link{DistributionData}.
+#'
+#' @name AbstractPartData
+NULL
+
+.union_members$AbstractPartData <- c("LineData", "SeriesData", "DistributionData")
+
 #' The type of a figure we can display. This is a combination of some \link{AbstractGraphData} and
 #' \link{AbstractGraphConfiguration}.
 #'
@@ -3665,7 +3679,7 @@ LineData <- function(
     points_color = NULL
 ) {
     .new_struct(
-        c("LineData", "SchemaStruct"),
+        c("LineData", "AbstractPartData", "SchemaStruct"),
         list(
             x = x,
             y = y,
@@ -3697,7 +3711,7 @@ LineData <- function(
 )
 
 .struct_wire$LineData <- list(
-    kind = NULL,
+    kind = "LineData",
     fields = list(
         x = list(write = .write_struct, read = .read_struct("VectorValuesData")),
         y = list(write = .write_struct, read = .read_struct("VectorValuesData")),
@@ -4098,7 +4112,7 @@ SeriesData <- function(
     color = NULL
 ) {
     .new_struct(
-        c("SeriesData", "SchemaStruct"),
+        c("SeriesData", "AbstractPartData", "SchemaStruct"),
         list(values = values, bars = bars, name = name, hover = hover, is_shown = is_shown, color = color)
     )
 }
@@ -4113,7 +4127,7 @@ SeriesData <- function(
 )
 
 .struct_wire$SeriesData <- list(
-    kind = NULL,
+    kind = "SeriesData",
     fields = list(
         values = list(write = .write_struct, read = .read_struct("VectorValuesData")),
         bars = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),
@@ -4483,7 +4497,7 @@ DistributionData <- function(
     color = NULL
 ) {
     .new_struct(
-        c("DistributionData", "SchemaStruct"),
+        c("DistributionData", "AbstractPartData", "SchemaStruct"),
         list(values = values, points = points, name = name, hover = hover, is_shown = is_shown, color = color)
     )
 }
@@ -4498,7 +4512,7 @@ DistributionData <- function(
 )
 
 .struct_wire$DistributionData <- list(
-    kind = NULL,
+    kind = "DistributionData",
     fields = list(
         values = list(write = .write_struct, read = .read_struct("VectorValuesData")),
         points = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),

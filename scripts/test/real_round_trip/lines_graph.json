@@ -7,6 +7,7 @@
             "figure_title": "Lines",
             "lines": [
                 {
+                    "kind": "LineData",
                     "x": { "vector": { "$buffer": 0 }, "title": null },
                     "y": { "vector": { "$buffer": 1 }, "title": null },
                     "points": { "names": null, "hover_lines": [], "mask": null, "order": null },
@@ -20,6 +21,7 @@
                     "points_color": "black"
                 },
                 {
+                    "kind": "LineData",
                     "x": { "vector": { "$buffer": 2 }, "title": null },
                     "y": { "vector": { "$buffer": 3 }, "title": null },
                     "points": { "names": { "$buffer": 4 }, "hover_lines": [], "mask": null, "order": null },

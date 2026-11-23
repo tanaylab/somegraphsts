@@ -6,6 +6,7 @@
             "kind": "DistributionGraphData",
             "figure_title": "Distribution",
             "distribution": {
+                "kind": "DistributionData",
                 "values": { "vector": { "$buffer": 0 }, "title": "Value" },
                 "points": {
                     "names": { "$buffer": 1 },

@@ -7,6 +7,7 @@
             "figure_title": "Distributions",
             "distributions": [
                 {
+                    "kind": "DistributionData",
                     "values": { "vector": { "$buffer": 0 }, "title": "Value" },
                     "points": { "names": null, "hover_lines": [], "mask": null, "order": null },
                     "name": null,
@@ -15,6 +16,7 @@
                     "color": "red"
                 },
                 {
+                    "kind": "DistributionData",
                     "values": { "vector": { "$buffer": 1 }, "title": null },
                     "points": { "names": null, "hover_lines": [], "mask": { "$buffer": 2 }, "order": null },
                     "name": "two",
@@ -23,6 +25,7 @@
                     "color": null
                 },
                 {
+                    "kind": "DistributionData",
                     "values": { "vector": { "$buffer": 3 }, "title": null },
                     "points": { "names": null, "hover_lines": [], "mask": null, "order": null },
                     "name": "three",

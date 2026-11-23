@@ -7,6 +7,7 @@
             "figure_title": "Series",
             "series": [
                 {
+                    "kind": "SeriesData",
                     "values": { "vector": { "$buffer": 0 }, "title": "Value" },
                     "bars": {
                         "names": null,
@@ -20,6 +21,7 @@
                     "color": "red"
                 },
                 {
+                    "kind": "SeriesData",
                     "values": { "vector": { "$buffer": 2 }, "title": null },
                     "bars": { "names": null, "hover_lines": [], "mask": { "$buffer": 3 }, "order": null },
                     "name": "two",

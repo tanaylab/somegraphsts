@@ -681,6 +681,12 @@
     },
     {
         "language": "python",
+        "name": "AbstractPartData",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl's abstract type. somegraphspy has no base class for parts."
+    },
+    {
+        "language": "python",
         "name": "Graph",
         "field": "json",
         "aspect": "missing field",

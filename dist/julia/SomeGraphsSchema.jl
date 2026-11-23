@@ -7,6 +7,7 @@ module SomeGraphsSchema
 
 export AbstractGraphConfiguration
 export AbstractGraphData
+export AbstractPartData
 export AnnotationData
 export AnnotationSize
 export ArrangementData
@@ -149,6 +150,17 @@ multiple similar graphs. In some cases (e.g., colors) you can specify a default 
 specific entities in the data.
 """
 abstract type AbstractGraphData end
+
+"""
+    abstract type AbstractPartData end
+
+One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own
+`name` (shown in the legend), a `hover` prefixed to the hover of each of its entries, an `is_shown` which leaves it out
+of the graph, and a `color`. It also holds the `entities` of its entries (the `bars` of a series of bars, the `points`
+of a line). In addition it holds whatever other data is needed for the part - `values` or `x` and `y` coordinates,
+`width`, etc.
+"""
+abstract type AbstractPartData end
 
 """
     abstract type Palette end
@@ -2376,7 +2388,7 @@ function Base.setproperty!(value::LinesGraphConfiguration, name::Symbol, field_v
 end
 
 """
-    @kwdef mutable struct LineData
+    @kwdef mutable struct LineData <: AbstractPartData
         x::VectorValuesData = VectorValuesData()
         y::VectorValuesData = VectorValuesData()
         points::VectorEntitiesData = VectorEntitiesData()
@@ -2408,7 +2420,7 @@ The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover
   - `points_size`: The diameter of the points of the line, in pixels.
   - `points_color`: The color of the points of the line.
 """
-@kwdef mutable struct LineData
+@kwdef mutable struct LineData <: AbstractPartData
     x::VectorValuesData = VectorValuesData()
     y::VectorValuesData = VectorValuesData()
     points::VectorEntitiesData = VectorEntitiesData()
@@ -2686,7 +2698,7 @@ With them, each pair is a sub-graph, with two value axes of its own, and the `su
 end
 
 """
-    @kwdef mutable struct SeriesData
+    @kwdef mutable struct SeriesData <: AbstractPartData
         values::VectorValuesData = VectorValuesData()
         bars::VectorEntitiesData = VectorEntitiesData()
         name::Maybe{String} = nothing
@@ -2709,7 +2721,7 @@ means the color is chosen automatically by Plotly.
   - `is_shown`: Whether to show the series at all.
   - `color`: The color of all the bars of the series.
 """
-@kwdef mutable struct SeriesData
+@kwdef mutable struct SeriesData <: AbstractPartData
     values::VectorValuesData = VectorValuesData()
     bars::VectorEntitiesData = VectorEntitiesData()
     name::Maybe{String} = nothing
@@ -2898,7 +2910,7 @@ Otherwise, the `series_axis` must be left at its default.
 end
 
 """
-    @kwdef mutable struct DistributionData
+    @kwdef mutable struct DistributionData <: AbstractPartData
         values::VectorValuesData = VectorValuesData()
         points::VectorEntitiesData = VectorEntitiesData()
         name::Maybe{String} = nothing
@@ -2923,7 +2935,7 @@ default is used.
   - `is_shown`: Whether to show the distribution at all (in a graph of multiple distributions).
   - `color`: The color of the distribution.
 """
-@kwdef mutable struct DistributionData
+@kwdef mutable struct DistributionData <: AbstractPartData
     values::VectorValuesData = VectorValuesData()
     points::VectorEntitiesData = VectorEntitiesData()
     name::Maybe{String} = nothing
@@ -4925,6 +4937,24 @@ function read_struct(
     end
 end
 
+function read_struct(
+    ::Type{AbstractPartData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::AbstractPartData
+    kind = read_kind(json, path)
+    if kind == "LineData"
+        return read_struct(LineData, json, reader, path)
+    elseif kind == "SeriesData"
+        return read_struct(SeriesData, json, reader, path)
+    elseif kind == "DistributionData"
+        return read_struct(DistributionData, json, reader, path)
+    else
+        wire_error("$(path).kind", "is not a kind of AbstractPartData: $(repr(kind))")
+    end
+end
+
 function read_struct(::Type{Graph}, @nospecialize(json), reader::WireReader, path::AbstractString)::Graph
     kind = read_kind(json, path)
     if kind == "PointsGraph"
@@ -6613,6 +6643,7 @@ end
 
 function write_struct(value::LineData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
+        "kind" => "LineData",
         "x" => write_struct(value.x, writer, "$(path).x"),
         "y" => write_struct(value.y, writer, "$(path).y"),
         "points" => write_struct(value.points, writer, "$(path).points"),
@@ -6660,7 +6691,7 @@ function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, 
         json,
         path,
         ("x", "y", "points", "name", "hover", "is_shown", "color", "width", "style", "points_size", "points_color"),
-        nothing,
+        "LineData",
     )
     return LineData(
         read_struct(VectorValuesData, object["x"], reader, "$(path).x"),
@@ -6947,6 +6978,7 @@ end
 
 function write_struct(value::SeriesData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
+        "kind" => "SeriesData",
         "values" => write_struct(value.values, writer, "$(path).values"),
         "bars" => write_struct(value.bars, writer, "$(path).bars"),
         "name" => (
@@ -6969,7 +7001,7 @@ function write_struct(value::SeriesData, writer::WireWriter, path::AbstractStrin
 end
 
 function read_struct(::Type{SeriesData}, @nospecialize(json), reader::WireReader, path::AbstractString)::SeriesData
-    object = read_object(json, path, ("values", "bars", "name", "hover", "is_shown", "color"), nothing)
+    object = read_object(json, path, ("values", "bars", "name", "hover", "is_shown", "color"), "SeriesData")
     return SeriesData(
         read_struct(VectorValuesData, object["values"], reader, "$(path).values"),
         read_struct(VectorEntitiesData, object["bars"], reader, "$(path).bars"),
@@ -7207,6 +7239,7 @@ end
 
 function write_struct(value::DistributionData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
+        "kind" => "DistributionData",
         "values" => write_struct(value.values, writer, "$(path).values"),
         "points" => write_struct(value.points, writer, "$(path).points"),
         "name" => (
@@ -7234,7 +7267,7 @@ function read_struct(
     reader::WireReader,
     path::AbstractString,
 )::DistributionData
-    object = read_object(json, path, ("values", "points", "name", "hover", "is_shown", "color"), nothing)
+    object = read_object(json, path, ("values", "points", "name", "hover", "is_shown", "color"), "DistributionData")
     return DistributionData(
         read_struct(VectorValuesData, object["values"], reader, "$(path).values"),
         read_struct(VectorEntitiesData, object["points"], reader, "$(path).points"),

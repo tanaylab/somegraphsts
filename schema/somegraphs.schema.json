@@ -87,6 +87,14 @@
                 { "$ref": "#/$defs/DistributionsGraphData" }
             ]
         },
+        "AbstractPartData": {
+            "description": "One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own `name` (shown in the legend), a `hover` prefixed to the hover of each of its entries, an `is_shown` which leaves it out of the graph, and a `color`. It also holds the `entities` of its entries (the `bars` of a series of bars, the `points` of a line). In addition it holds whatever other data is needed for the part - `values` or `x` and `y` coordinates, `width`, etc.",
+            "oneOf": [
+                { "$ref": "#/$defs/LineData" },
+                { "$ref": "#/$defs/SeriesData" },
+                { "$ref": "#/$defs/DistributionData" }
+            ]
+        },
         "Graph": {
             "description": "The type of a figure we can display. This is a combination of some {AbstractGraphData} and {AbstractGraphConfiguration}.",
             "oneOf": [
@@ -1408,7 +1416,9 @@
             "description": "One line of a {LinesGraphData}. The `x` and `y` values are required, numeric, and of the same size (the number of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of the line. The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover of each point. A line which is not `is_shown` is left out of the graph. The `color`, `width`, `style`, `points_size` and `points_color` override the {LinesGraphConfiguration} for this line; a {null} means the configuration default is used.",
             "type": "object",
             "additionalProperties": false,
+            "required": ["kind"],
             "properties": {
+                "kind": { "const": "LineData" },
                 "x": {
                     "description": "The horizontal coordinate of each point of the line; their title is the horizontal axis title.",
                     "$ref": "#/$defs/VectorValuesData",
@@ -1712,7 +1722,9 @@
             "description": "One series of a {SeriesBarsGraphData}. The `values` are required and numeric, one per bar; their title is the value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone. The `name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names can't then be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the series. A series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a {null} means the color is chosen automatically by Plotly.",
             "type": "object",
             "additionalProperties": false,
+            "required": ["kind"],
             "properties": {
+                "kind": { "const": "SeriesData" },
                 "values": {
                     "description": "The value of each bar of the series; their title is the value axis title shared by all the series.",
                     "$ref": "#/$defs/VectorValuesData",
@@ -1947,7 +1959,9 @@
             "description": "One distribution of a {DistributionGraphData} or a {DistributionsGraphData}. The `values` are required and numeric; their title is the value axis title (shared by all the distributions of a multiple distributions graph). The `points` hold the hovers and mask of these values; masked values are left out of the distribution. Hovers are shown for the values that are drawn as points (along the cumulative curve, or the outliers of a box). The `hover` (if any) is prefixed to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple distributions graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out of a multiple distributions graph. The `color` overrides the configuration for this distribution; a {null} means the configuration default is used.",
             "type": "object",
             "additionalProperties": false,
+            "required": ["kind"],
             "properties": {
+                "kind": { "const": "DistributionData" },
                 "values": {
                     "description": "The values whose distribution is shown; their title is the value axis title.",
                     "$ref": "#/$defs/VectorValuesData",
@@ -1995,7 +2009,7 @@
                 "distribution": {
                     "description": "The distribution to show.",
                     "$ref": "#/$defs/DistributionData",
-                    "default": {}
+                    "default": { "kind": "DistributionData" }
                 },
                 "value_bands": {
                     "description": "Override the offsets of the value bands.",
