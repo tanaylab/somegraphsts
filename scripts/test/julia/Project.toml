@@ -8,13 +8,17 @@ NamedArrays = "86f7a689-2022-50b4-a561-43c23ac3c673"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 REPL = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
+SomeGraphsSchema = "d6f58759-c1b9-4a02-8c5e-403f31d36b1d"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+SomeGraphsSchema = {path = ".."}
 
 [compat]
 CategoricalArrays = "1"
 Clustering = "0.15.8"
-JET = "0.11"
+JET = "0.13"
 JSON = "0.21, 1"
 NamedArrays = "0.10.4"
 OrderedCollections = "1"

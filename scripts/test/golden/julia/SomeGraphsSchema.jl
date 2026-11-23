@@ -65,12 +65,12 @@ export slow
 export to_wire
 
 import CategoricalArrays
-import Clustering.Hclust  # NOLINT
+import Clustering.Hclust
 import JSON
 import LinearAlgebra
-import NamedArrays.NamedMatrix  # NOLINT
-import NamedArrays.NamedVector  # NOLINT
-import OrderedCollections.OrderedDict  # NOLINT
+import NamedArrays.NamedMatrix
+import NamedArrays.NamedVector
+import OrderedCollections.OrderedDict
 import PrecompileTools
 import SparseArrays
 
@@ -1026,8 +1026,8 @@ A graph of points.
 """
 const PointsGraph = Graph{PointsGraphData, PointsGraphConfiguration}
 
-function PointsGraph(; data = PointsGraphData(), configuration = PointsGraphConfiguration())::PointsGraph  # NOLINT
-    return PointsGraph(data, configuration)
+function PointsGraph(; data = PointsGraphData(), configuration = PointsGraphConfiguration())::PointsGraph
+    return PointsGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -1101,7 +1101,7 @@ function Base.convert(::Type{Palette}, value::OrderedDict)::CategoricalPalette
 end
 
 function Base.convert(::Type{Palette}, value::NamedVector)::CategoricalPalette
-    names_of_keys = collect(Base.names(value, 1))  # NOLINT
+    names_of_keys = collect(Base.names(value, 1))
     return CategoricalPalette(; keys = names_of_keys, colors = collect(value.array))
 end
 
@@ -1360,7 +1360,7 @@ function from_wire(
     name::AbstractString = "value",
 )::T where {T}
     path = String(name)
-    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})  # NOLINT
+    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})
     if !(json isa Dict{String, Any}) ||
        length(json) != 3 ||
        !haskey(json, "version") ||
@@ -2591,7 +2591,7 @@ function read_struct(
     path::AbstractString,
 )::ContinuousPalette
     object = read_object(json, path, ("values", "colors"), "ContinuousPalette")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         ContinuousPalette,
         read_bufferable(object["values"], reader, "$(path).values", :number),
         read_bufferable(object["colors"], reader, "$(path).colors", :string),
@@ -2613,7 +2613,7 @@ function read_struct(
     path::AbstractString,
 )::CategoricalPalette
     object = read_object(json, path, ("keys", "colors"), "CategoricalPalette")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         CategoricalPalette,
         read_bufferable(object["keys"], reader, "$(path).keys", :string),
         read_bufferable(object["colors"], reader, "$(path).colors", :string),
@@ -2664,7 +2664,10 @@ end
 
 function read_struct(::Type{HoverTexts}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverTexts
     object = read_object(json, path, ("texts",), "HoverTexts")
-    return Core.invokelatest(HoverTexts, read_bufferable(object["texts"], reader, "$(path).texts", :string))::HoverTexts
+    return Core.invokelatest(  # NOLINT
+        HoverTexts,
+        read_bufferable(object["texts"], reader, "$(path).texts", :string),
+    )::HoverTexts
 end
 
 function write_struct(value::HoverValues, writer::WireWriter, path::AbstractString)::Dict{String, Any}
@@ -2683,7 +2686,7 @@ end
 
 function read_struct(::Type{HoverValues}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverValues
     object = read_object(json, path, ("values", "title"), "HoverValues")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         HoverValues,
         read_bufferable(object["values"], reader, "$(path).values", :number_or_string),
         read_string(object["title"], "$(path).title"),
@@ -2720,7 +2723,7 @@ function read_struct(
     path::AbstractString,
 )::MatrixHoverTexts
     object = read_object(json, path, ("texts",), "MatrixHoverTexts")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         MatrixHoverTexts,
         read_bufferable_matrix(object["texts"], reader, "$(path).texts", :string),
     )::MatrixHoverTexts
@@ -2747,7 +2750,7 @@ function read_struct(
     path::AbstractString,
 )::MatrixHoverValues
     object = read_object(json, path, ("values", "title"), "MatrixHoverValues")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         MatrixHoverValues,
         read_bufferable_matrix(object["values"], reader, "$(path).values", :number_or_string),
         read_string(object["title"], "$(path).title"),
@@ -2880,7 +2883,7 @@ end
 
 function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineData
     object = read_object(json, path, ("ys", "name", "distribution", "distributions"), nothing)
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         LineData,
         read_bufferable(object["ys"], reader, "$(path).ys", :number),
         (object["name"] === nothing ? nothing : read_string(object["name"], "$(path).name")),
@@ -3190,7 +3193,7 @@ function read_struct(
         ),
         "PointsGraphData",
     )
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         PointsGraphData,
         read_bufferable(object["xs"], reader, "$(path).xs", :number),
         (object["sizes"] === nothing ? nothing : read_bufferable(object["sizes"], reader, "$(path).sizes", :number)),
@@ -3370,7 +3373,7 @@ end
 
 function read_struct(::Type{PointsGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::PointsGraph
     object = read_object(json, path, ("data", "configuration"), "PointsGraph")
-    return PointsGraph(
+    return PointsGraph(  # NOLINT
         read_struct(PointsGraphData, object["data"], reader, "$(path).data"),
         read_struct(PointsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
@@ -3403,7 +3406,7 @@ end
 
 function read_struct(::Type{Placement}, @nospecialize(json), reader::WireReader, path::AbstractString)::Placement
     object = read_object(json, path, ("order", "tree", "bounds", "mode", "scales", "status"), nothing)
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         Placement,
         read_scalars(Int, (element_0, path_0) -> read_index(element_0, path_0), object["order"], "$(path).order"),
         (object["tree"] === nothing ? nothing : read_tree(object["tree"], "$(path).tree")),

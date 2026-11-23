@@ -1,5 +1,6 @@
 # Tests of the golden module of the fixture schema (in scripts/test/golden/julia). They run as the tests of a package
-# under build/ whose source is a copy of the golden module, and whose `test` is a link to this directory.
+# under build/ whose source is a copy of the golden module, and whose `test/runtests.jl` is a link to this file. So the
+# paths beside this file are found from its real path.
 import Clustering
 
 # JET loads Revise, which by default watches the files of every package loaded after it. Polling them instead keeps it
@@ -17,14 +18,14 @@ import SparseArrays
 using Test
 
 # The canonical wire cases of every language.
-const ROUND_TRIP_DIRECTORY = joinpath(realpath(@__DIR__), "..", "round_trip")
+const ROUND_TRIP_DIRECTORY = joinpath(dirname(realpath(@__FILE__)), "..", "round_trip")
 
 # The canonical wire cases of the real schema.
-const REAL_ROUND_TRIP_DIRECTORY = joinpath(realpath(@__DIR__), "..", "real_round_trip")
+const REAL_ROUND_TRIP_DIRECTORY = joinpath(dirname(realpath(@__FILE__)), "..", "real_round_trip")
 
 # The module of the real schema, beside the golden one. Its types are distinct from the golden module's.
 module RealSchema
-include(joinpath(realpath(@__DIR__), "..", "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
+include(joinpath(dirname(realpath(@__FILE__)), "..", "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
 end
 
 # Parse JSON text into mutable dictionaries and vectors, as the tests modify them.
@@ -663,7 +664,7 @@ end
             found, _, _ = REPL.REPLCompletions.completions(line, lastindex(line), Main)
             return sort!([REPL.REPLCompletions.completion_text(completion) for completion in found])
         end
-        global completed_graph = PointsGraph()
+        global completed_graph::PointsGraph = PointsGraph()
         field_names = sort!([string(name) for name in fieldnames(PointsGraphConfiguration)])
         @test completions("completed_graph.configuration.") == field_names
         @test completions("completed_graph.configuration.box.") == ["x0", "x1"]

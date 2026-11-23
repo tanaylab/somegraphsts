@@ -55,7 +55,7 @@ function from_wire(
     name::AbstractString = "value",
 )::T where {T}
     path = String(name)
-    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})  # NOLINT
+    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})
     if !(json isa Dict{String, Any}) ||
        length(json) != 3 ||
        !haskey(json, "version") ||

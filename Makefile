@@ -104,9 +104,11 @@ build/.did.format-julia: $(JULIA_SCHEMA) $(SCRIPTS) $(wildcard julia/test/*) $(J
 	    scripts/reference
 	@touch $@
 
-# The environment of JuliaFormatter, resolved once, so the parallel runs of the formatter never write it.
-$(JULIA_FORMAT_ENV): julia/deps/format_env/Project.toml | build
-	julia --project=julia/deps/format_env -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'
+# The environment of JuliaFormatter is a project of the package's workspace. The workspace is resolved once, so the
+# parallel runs of the formatter never write its manifest. Nothing is compiled here, since the package's source is the
+# generated module, which needs the formatter.
+$(JULIA_FORMAT_ENV): julia/Project.toml julia/test/Project.toml $(wildcard julia/deps/*_env/Project.toml) | build
+	JULIA_PKG_PRECOMPILE_AUTO=0 julia --project=julia -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'
 	@touch $@
 
 reformat: $(JULIA_FORMAT_ENV)
@@ -249,19 +251,25 @@ build/.did.test-scripts: $(SCRIPTS) $(JULIA_FORMAT_ENV) | build
 	    node --test 'scripts/test/*.test.ts'
 	@touch $@
 
-# Each package runs its checks one at a time, since each of them resolves the package's project.
+# Each package runs its checks one at a time, after its `precompile` resolves and compiles its workspace.
 build/.did.julia-package: $(JULIA_SCHEMA) julia/Project.toml julia/Makefile $(wildcard julia/test/*) $(JULIA_TOOLS) \
     | build
 	$(MAKE) -j1 -C julia check_tools lint floss jet aqua test
 	@touch $@
 
-$(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl: $(JULIA_GOLDEN) julia/Project.toml julia/Makefile $(JULIA_TOOLS) | build
+# The golden package is a workspace of its own, since it has the real package's name and UUID. Its tests are a project
+# of its workspace, so they are a real directory: a linked directory would be activated at the path it points to,
+# outside the workspace. The directory holds a copy of the tests' project, and a link to the tests' script, so the
+# package's checks (e.g. floss) read the script itself.
+$(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl: $(JULIA_GOLDEN) julia/Project.toml julia/Makefile $(JULIA_TOOLS) \
+    $(JULIA_TESTS)/Project.toml | build
 	rm -rf $(GOLDEN_PACKAGE)
-	mkdir -p $(dir $@)
+	mkdir -p $(dir $@) $(GOLDEN_PACKAGE)/test
 	cp julia/Project.toml julia/Makefile $(GOLDEN_PACKAGE)/
 	cp -r julia/deps $(GOLDEN_PACKAGE)/deps
 	rm -f $(GOLDEN_PACKAGE)/deps/.did.*
-	ln -s $(abspath $(JULIA_TESTS)) $(GOLDEN_PACKAGE)/test
+	cp $(JULIA_TESTS)/Project.toml $(GOLDEN_PACKAGE)/test/
+	ln -s $(abspath $(JULIA_TESTS))/runtests.jl $(GOLDEN_PACKAGE)/test/runtests.jl
 	cp $(JULIA_GOLDEN) $@
 
 build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl $(SCRIPTS) | build
@@ -269,13 +277,15 @@ build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl $(SCRIPTS) | 
 	@touch $@
 
 # The tests of the golden module again, with the old JSON.jl (0.21), which its compat also allows. They run in their own
-# environment, a copy of the tests' one whose compat allows only the old JSON.jl. It runs after the golden package's
-# checks, which resolve the same package.
+# environment, outside the golden package's workspace, whose manifest has one JSON.jl. The environment is a copy of the
+# tests' one whose compat allows only the old JSON.jl, without its `[sources]`, since the copy isn't beside the package.
+# It runs after the golden package's checks, which resolve the same package.
 JSON_021_ENV = build/julia_golden_json_021
 build/.did.julia-golden-json-021: build/.did.julia-golden | build
 	rm -rf $(JSON_021_ENV)
 	mkdir -p $(JSON_021_ENV)
-	sed 's/^JSON = "0.21, 1"$$/JSON = "0.21"/' $(JULIA_TESTS)/Project.toml > $(JSON_021_ENV)/Project.toml
+	sed -e 's/^JSON = "0.21, 1"$$/JSON = "0.21"/' -e '/^\[sources\]$$/,/^$$/d' $(JULIA_TESTS)/Project.toml \
+	    > $(JSON_021_ENV)/Project.toml
 	julia --project=$(JSON_021_ENV) -e 'using Pkg; Pkg.develop(; path = "$(GOLDEN_PACKAGE)"); Pkg.instantiate()'
 	julia --project=$(JSON_021_ENV) -e 'using JSON; @assert pkgversion(JSON) < v"1"'
 	julia --project=$(JSON_021_ENV) $(JULIA_TESTS)/runtests.jl

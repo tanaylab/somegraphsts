@@ -113,12 +113,12 @@ export precompile_wire
 export to_wire
 
 import CategoricalArrays
-import Clustering.Hclust  # NOLINT
+import Clustering.Hclust
 import JSON
 import LinearAlgebra
-import NamedArrays.NamedMatrix  # NOLINT
-import NamedArrays.NamedVector  # NOLINT
-import OrderedCollections.OrderedDict  # NOLINT
+import NamedArrays.NamedMatrix
+import NamedArrays.NamedVector
+import OrderedCollections.OrderedDict
 import PrecompileTools
 import SparseArrays
 
@@ -2127,8 +2127,8 @@ A graph visualizing scattered points (possibly with edges between them). See [`P
 """
 const PointsGraph = Graph{PointsGraphData, PointsGraphConfiguration}
 
-function PointsGraph(; data = PointsGraphData(), configuration = PointsGraphConfiguration())::PointsGraph  # NOLINT
-    return PointsGraph(data, configuration)
+function PointsGraph(; data = PointsGraphData(), configuration = PointsGraphConfiguration())::PointsGraph
+    return PointsGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -2267,8 +2267,8 @@ A graph showing a single line. See [`LineGraphData`](@ref) and [`LineGraphConfig
 """
 const LineGraph = Graph{LineGraphData, LineGraphConfiguration}
 
-function LineGraph(; data = LineGraphData(), configuration = LineGraphConfiguration())::LineGraph  # NOLINT
-    return LineGraph(data, configuration)
+function LineGraph(; data = LineGraphData(), configuration = LineGraphConfiguration())::LineGraph
+    return LineGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -2500,8 +2500,8 @@ A graph showing multiple lines. See [`LinesGraphData`](@ref) and [`LinesGraphCon
 """
 const LinesGraph = Graph{LinesGraphData, LinesGraphConfiguration}
 
-function LinesGraph(; data = LinesGraphData(), configuration = LinesGraphConfiguration())::LinesGraph  # NOLINT
-    return LinesGraph(data, configuration)
+function LinesGraph(; data = LinesGraphData(), configuration = LinesGraphConfiguration())::LinesGraph
+    return LinesGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -2626,8 +2626,8 @@ A graph showing a single series of bars. See [`BarsGraphData`](@ref) and [`BarsG
 """
 const BarsGraph = Graph{BarsGraphData, BarsGraphConfiguration}
 
-function BarsGraph(; data = BarsGraphData(), configuration = BarsGraphConfiguration())::BarsGraph  # NOLINT
-    return BarsGraph(data, configuration)
+function BarsGraph(; data = BarsGraphData(), configuration = BarsGraphConfiguration())::BarsGraph
+    return BarsGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -2771,11 +2771,11 @@ A graph showing multiple series of bars. See [`SeriesBarsGraphData`](@ref) and [
 """
 const SeriesBarsGraph = Graph{SeriesBarsGraphData, SeriesBarsGraphConfiguration}
 
-function SeriesBarsGraph(;  # NOLINT
+function SeriesBarsGraph(;
     data = SeriesBarsGraphData(),
     configuration = SeriesBarsGraphConfiguration(),
 )::SeriesBarsGraph
-    return SeriesBarsGraph(data, configuration)
+    return SeriesBarsGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -3007,11 +3007,11 @@ A graph for visualizing a single distribution. See [`DistributionGraphData`](@re
 """
 const DistributionGraph = Graph{DistributionGraphData, DistributionGraphConfiguration}
 
-function DistributionGraph(;  # NOLINT
+function DistributionGraph(;
     data = DistributionGraphData(),
     configuration = DistributionGraphConfiguration(),
 )::DistributionGraph
-    return DistributionGraph(data, configuration)
+    return DistributionGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -3025,11 +3025,11 @@ A graph for visualizing multiple distributions. See [`DistributionsGraphData`](@
 """
 const DistributionsGraph = Graph{DistributionsGraphData, DistributionsGraphConfiguration}
 
-function DistributionsGraph(;  # NOLINT
+function DistributionsGraph(;
     data = DistributionsGraphData(),
     configuration = DistributionsGraphConfiguration(),
 )::DistributionsGraph
-    return DistributionsGraph(data, configuration)
+    return DistributionsGraph(data, configuration)  # NOLINT
 end
 
 """
@@ -3160,7 +3160,7 @@ function Base.convert(::Type{Palette}, value::OrderedDict)::CategoricalPalette
 end
 
 function Base.convert(::Type{Palette}, value::NamedVector)::CategoricalPalette
-    names_of_keys = collect(Base.names(value, 1))  # NOLINT
+    names_of_keys = collect(Base.names(value, 1))
     return CategoricalPalette(; keys = names_of_keys, colors = collect(value.array))
 end
 
@@ -3745,7 +3745,7 @@ function from_wire(
     name::AbstractString = "value",
 )::T where {T}
     path = String(name)
-    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})  # NOLINT
+    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})
     if !(json isa Dict{String, Any}) ||
        length(json) != 3 ||
        !haskey(json, "version") ||
@@ -5308,7 +5308,7 @@ function read_struct(
     path::AbstractString,
 )::ContinuousPalette
     object = read_object(json, path, ("values", "colors"), "ContinuousPalette")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         ContinuousPalette,
         read_bufferable(object["values"], reader, "$(path).values", :number),
         read_bufferable(object["colors"], reader, "$(path).colors", :string),
@@ -5330,7 +5330,7 @@ function read_struct(
     path::AbstractString,
 )::CategoricalPalette
     object = read_object(json, path, ("keys", "colors"), "CategoricalPalette")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         CategoricalPalette,
         read_bufferable(object["keys"], reader, "$(path).keys", :string),
         read_bufferable(object["colors"], reader, "$(path).colors", :string),
@@ -5489,7 +5489,7 @@ function read_struct(
     path::AbstractString,
 )::VectorValuesData
     object = read_object(json, path, ("vector", "title"), nothing)
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         VectorValuesData,
         (
             if object["vector"] === nothing
@@ -5660,7 +5660,7 @@ function read_struct(
     path::AbstractString,
 )::VectorHoverTexts
     object = read_object(json, path, ("texts",), "VectorHoverTexts")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         VectorHoverTexts,
         read_bufferable(object["texts"], reader, "$(path).texts", :string),
     )::VectorHoverTexts
@@ -5700,7 +5700,7 @@ function read_struct(
     path::AbstractString,
 )::VectorHoverValues
     object = read_object(json, path, ("values", "title", "hover_format"), "VectorHoverValues")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         VectorHoverValues,
         read_bufferable(object["values"], reader, "$(path).values", :number_or_string),
         (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
@@ -5744,7 +5744,7 @@ function read_struct(
     path::AbstractString,
 )::MatrixHoverTexts
     object = read_object(json, path, ("texts",), "MatrixHoverTexts")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         MatrixHoverTexts,
         read_bufferable_matrix(object["texts"], reader, "$(path).texts", :string),
     )::MatrixHoverTexts
@@ -5784,7 +5784,7 @@ function read_struct(
     path::AbstractString,
 )::MatrixHoverValues
     object = read_object(json, path, ("values", "title", "hover_format"), "MatrixHoverValues")
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         MatrixHoverValues,
         read_bufferable_matrix(object["values"], reader, "$(path).values", :number_or_string),
         (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
@@ -5844,7 +5844,7 @@ function read_struct(
     path::AbstractString,
 )::VectorEntitiesData
     object = read_object(json, path, ("names", "hover_lines", "mask", "order"), nothing)
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         VectorEntitiesData,
         (object["names"] === nothing ? nothing : read_bufferable(object["names"], reader, "$(path).names", :string)),
         read_vector(
@@ -5891,7 +5891,7 @@ function read_struct(
     path::AbstractString,
 )::ArrangementData
     object = read_object(json, path, ("hclust", "groups", "subgroups", "order_by", "arrange_by"), nothing)
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         ArrangementData,
         (object["hclust"] === nothing ? nothing : read_tree(object["hclust"], "$(path).hclust")),
         read_struct(VectorValuesData, object["groups"], reader, "$(path).groups"),
@@ -5933,7 +5933,7 @@ function read_struct(
     path::AbstractString,
 )::MatrixValuesData
     object = read_object(json, path, ("matrix", "title"), nothing)
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         MatrixValuesData,
         (
             if object["matrix"] === nothing
@@ -6159,7 +6159,7 @@ end
 
 function read_struct(::Type{BordersData}, @nospecialize(json), reader::WireReader, path::AbstractString)::BordersData
     object = read_object(json, path, ("colors", "sizes", "mask"), nothing)
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         BordersData,
         read_struct(VectorValuesData, object["colors"], reader, "$(path).colors"),
         read_struct(VectorValuesData, object["sizes"], reader, "$(path).sizes"),
@@ -6397,7 +6397,7 @@ end
 
 function read_struct(::Type{PointsGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::PointsGraph
     object = read_object(json, path, ("data", "configuration"), "PointsGraph")
-    return PointsGraph(
+    return PointsGraph(  # NOLINT
         read_struct(PointsGraphData, object["data"], reader, "$(path).data"),
         read_struct(PointsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
@@ -6524,7 +6524,7 @@ end
 
 function read_struct(::Type{LineGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineGraph
     object = read_object(json, path, ("data", "configuration"), "LineGraph")
-    return LineGraph(
+    return LineGraph(  # NOLINT
         read_struct(LineGraphData, object["data"], reader, "$(path).data"),
         read_struct(LineGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
@@ -6719,7 +6719,7 @@ function read_struct(
         ("figure_title", "lines", "order", "vertical_bands", "horizontal_bands", "diagonal_bands"),
         "LinesGraphData",
     )
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         LinesGraphData,
         (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
         read_vector(
@@ -6745,7 +6745,7 @@ end
 
 function read_struct(::Type{LinesGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::LinesGraph
     object = read_object(json, path, ("data", "configuration"), "LinesGraph")
-    return LinesGraph(
+    return LinesGraph(  # NOLINT
         read_struct(LinesGraphData, object["data"], reader, "$(path).data"),
         read_struct(LinesGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
@@ -6852,7 +6852,7 @@ function read_struct(
         ("figure_title", "values", "bars", "colors", "annotations", "annotations_order", "value_bands"),
         "BarsGraphData",
     )
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         BarsGraphData,
         (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
         read_struct(VectorValuesData, object["values"], reader, "$(path).values"),
@@ -6885,7 +6885,7 @@ end
 
 function read_struct(::Type{BarsGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::BarsGraph
     object = read_object(json, path, ("data", "configuration"), "BarsGraph")
-    return BarsGraph(
+    return BarsGraph(  # NOLINT
         read_struct(BarsGraphData, object["data"], reader, "$(path).data"),
         read_struct(BarsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
@@ -7042,7 +7042,7 @@ function read_struct(
         ("figure_title", "series", "order", "bars", "annotations", "annotations_order"),
         "SeriesBarsGraphData",
     )
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         SeriesBarsGraphData,
         (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
         read_vector(
@@ -7084,7 +7084,7 @@ function read_struct(
     path::AbstractString,
 )::SeriesBarsGraph
     object = read_object(json, path, ("data", "configuration"), "SeriesBarsGraph")
-    return SeriesBarsGraph(
+    return SeriesBarsGraph(  # NOLINT
         read_struct(SeriesBarsGraphData, object["data"], reader, "$(path).data"),
         read_struct(SeriesBarsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
@@ -7329,7 +7329,7 @@ function read_struct(
         ("figure_title", "distributions", "order", "density_axis_title", "series_axis_title", "value_bands"),
         "DistributionsGraphData",
     )
-    return Core.invokelatest(
+    return Core.invokelatest(  # NOLINT
         DistributionsGraphData,
         (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
         read_vector(
@@ -7372,7 +7372,7 @@ function read_struct(
     path::AbstractString,
 )::DistributionGraph
     object = read_object(json, path, ("data", "configuration"), "DistributionGraph")
-    return DistributionGraph(
+    return DistributionGraph(  # NOLINT
         read_struct(DistributionGraphData, object["data"], reader, "$(path).data"),
         read_struct(DistributionGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )
@@ -7393,7 +7393,7 @@ function read_struct(
     path::AbstractString,
 )::DistributionsGraph
     object = read_object(json, path, ("data", "configuration"), "DistributionsGraph")
-    return DistributionsGraph(
+    return DistributionsGraph(  # NOLINT
         read_struct(DistributionsGraphData, object["data"], reader, "$(path).data"),
         read_struct(DistributionsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
     )

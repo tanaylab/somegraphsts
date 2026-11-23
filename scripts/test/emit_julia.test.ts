@@ -125,9 +125,20 @@ describe("julia_module emits", () => {
         assert.match(julia, /^ {4}return Box\(read_float32\(object\["x0"\], "\$\(path\)\.x0"\)\)$/m);
     });
 
-    it("constructs a struct with fields which may be buffers through a function barrier", () => {
-        assert.match(julia, /^ {4}return Core\.invokelatest\(\n {8}PointsGraphConfiguration,$/m);
+    it("constructs a struct with fields which may be buffers through a barrier, which the linter skips", () => {
+        assert.match(julia, /^ {4}return Core\.invokelatest\( {2}# NOLINT\n {8}PointsGraphConfiguration,$/m);
         assert.match(julia, /^ {4}\)::PointsGraphConfiguration$/m);
+    });
+
+    it("constructs a graph kind by its positional constructor, which the linter skips", () => {
+        assert.match(julia, /^function PointsGraph\(; data = PointsGraphData\(\), .*\)::PointsGraph$/m);
+        assert.match(julia, /^ {4}return PointsGraph\(data, configuration\) {2}# NOLINT$/m);
+        assert.match(julia, /^ {4}return PointsGraph\( {2}# NOLINT\n {8}read_struct\(PointsGraphData, /m);
+    });
+
+    it("imports with no linter comments", () => {
+        assert.match(julia, /^import Clustering\.Hclust\nimport JSON$/m);
+        assert.doesNotMatch(julia, /^import .*NOLINT/m);
     });
 
     it("precompiles the wire forms of the default graphs and of the buffers", () => {

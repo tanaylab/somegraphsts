@@ -3,6 +3,17 @@ uuid = "d6f58759-c1b9-4a02-8c5e-403f31d36b1d"
 version = "0.1.0"
 authors = ["Oren Ben-Kiki <oren@ben-kiki.org>"]
 
+[workspace]
+projects = [
+    "test",
+    "deps/aqua_env",
+    "deps/coverage_env",
+    "deps/document_env",
+    "deps/format_env",
+    "deps/jet_env",
+    "deps/lint_env",
+]
+
 [deps]
 CategoricalArrays = "324d7699-5711-5eae-9e2f-1d82baa6b597"
 Clustering = "aaaa29a8-35af-508c-8bc3-b662a17a0fe5"
