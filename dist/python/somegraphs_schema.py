@@ -38,6 +38,10 @@ __all__ = [
     "BandConfiguration",
     "BandsConfiguration",
     "BandsData",
+    "BarsConfiguration",
+    "BarsGraph",
+    "BarsGraphConfiguration",
+    "BarsGraphData",
     "BaseHoverFormat",
     "BordersData",
     "Box",
@@ -88,9 +92,14 @@ __all__ = [
     "SchemaStruct",
     "ScientificFormat",
     "SelectionData",
+    "SeriesBarsGraph",
+    "SeriesBarsGraphConfiguration",
+    "SeriesBarsGraphData",
+    "SeriesData",
     "SidePlacement",
     "SizesConfiguration",
     "Stacking",
+    "SubGraphsConfiguration",
     "Tree",
     "ValuesOrientation",
     "VectorEntitiesData",
@@ -1340,104 +1349,6 @@ class AbstractGraphConfiguration(SchemaStruct):
         How to size the overall figure.
         """
 
-    @property
-    @abstractmethod
-    def x_axis(self) -> AxisConfiguration:
-        """
-        The horizontal axis.
-        """
-
-    @x_axis.setter
-    @abstractmethod
-    def x_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
-        """
-        The horizontal axis.
-        """
-
-    @property
-    @abstractmethod
-    def y_axis(self) -> AxisConfiguration:
-        """
-        The vertical axis.
-        """
-
-    @y_axis.setter
-    @abstractmethod
-    def y_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
-        """
-        The vertical axis.
-        """
-
-    @property
-    @abstractmethod
-    def same_scale(self) -> bool:
-        """
-        Give one unit the same length on both axes.
-        """
-
-    @same_scale.setter
-    @abstractmethod
-    def same_scale(self, value: bool) -> None:
-        """
-        Give one unit the same length on both axes.
-        """
-
-    @property
-    @abstractmethod
-    def points_title(self) -> str | None:
-        """
-        The title of the names of the points in their hovers, as `title: name`.
-        """
-
-    @points_title.setter
-    @abstractmethod
-    def points_title(self, value: str | None) -> None:
-        """
-        The title of the names of the points in their hovers, as `title: name`.
-        """
-
-    @property
-    @abstractmethod
-    def vertical_bands(self) -> BandsConfiguration:
-        """
-        Bands partitioning the graph by the horizontal axis.
-        """
-
-    @vertical_bands.setter
-    @abstractmethod
-    def vertical_bands(self, value: BandsConfiguration | tuple[Any, ...]) -> None:
-        """
-        Bands partitioning the graph by the horizontal axis.
-        """
-
-    @property
-    @abstractmethod
-    def horizontal_bands(self) -> BandsConfiguration:
-        """
-        Bands partitioning the graph by the vertical axis.
-        """
-
-    @horizontal_bands.setter
-    @abstractmethod
-    def horizontal_bands(self, value: BandsConfiguration | tuple[Any, ...]) -> None:
-        """
-        Bands partitioning the graph by the vertical axis.
-        """
-
-    @property
-    @abstractmethod
-    def diagonal_bands(self) -> BandsConfiguration:
-        """
-        Bands partitioning the graph parallel to the X = Y line.
-        """
-
-    @diagonal_bands.setter
-    @abstractmethod
-    def diagonal_bands(self, value: BandsConfiguration | tuple[Any, ...]) -> None:
-        """
-        Bands partitioning the graph parallel to the X = Y line.
-        """
-
 
 class AbstractGraphData(SchemaStruct):
     """
@@ -1461,48 +1372,6 @@ class AbstractGraphData(SchemaStruct):
     def figure_title(self, value: str | None) -> None:
         """
         The title of the figure.
-        """
-
-    @property
-    @abstractmethod
-    def vertical_bands(self) -> BandsData:
-        """
-        Override the offsets of the vertical bands.
-        """
-
-    @vertical_bands.setter
-    @abstractmethod
-    def vertical_bands(self, value: BandsData | tuple[Any, ...]) -> None:
-        """
-        Override the offsets of the vertical bands.
-        """
-
-    @property
-    @abstractmethod
-    def horizontal_bands(self) -> BandsData:
-        """
-        Override the offsets of the horizontal bands.
-        """
-
-    @horizontal_bands.setter
-    @abstractmethod
-    def horizontal_bands(self, value: BandsData | tuple[Any, ...]) -> None:
-        """
-        Override the offsets of the horizontal bands.
-        """
-
-    @property
-    @abstractmethod
-    def diagonal_bands(self) -> BandsData:
-        """
-        Override the offsets of the diagonal bands.
-        """
-
-    @diagonal_bands.setter
-    @abstractmethod
-    def diagonal_bands(self, value: BandsData | tuple[Any, ...]) -> None:
-        """
-        Override the offsets of the diagonal bands.
         """
 
 
@@ -3675,12 +3544,13 @@ class MatrixEntitiesData(SchemaStruct):
 
 class AnnotationData(SchemaStruct):
     """
-    An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or
-    columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the
-    hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
-    ``SomeGraphs.Sources.put_vector_data!`` into ``SomeGraphs.Sources.rows_annotations_colors_vector_fields``) adds a
-    line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
-    `is_shown` is left out of the graph, and gives up its place in the row of annotations.
+    An annotation to attach to an axis. This applies to discrete axes (bars axis for a :py:obj:`BarsGraph` or the rows
+    and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation
+    shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's
+    view (e.g. ``SomeGraphs.Sources.put_vector_data!`` into
+    ``SomeGraphs.Sources.rows_annotations_colors_vector_fields``) adds a line of the value to these hovers. Setting the
+    `values` directly adds no such line. An annotation which is not `is_shown` is left out of the graph, and gives up
+    its place in the row of annotations.
 
     The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
     annotation next to the axis, and titles its legend or color scale.
@@ -3789,6 +3659,54 @@ class AnnotationSize(SchemaStruct):
     def __init__(self, *, size: int = 16, gap: int = 2) -> None:
         setattr(self, "size", size)
         setattr(self, "gap", gap)
+
+
+class SubGraphsConfiguration(SchemaStruct):
+    """
+    Specify whether the parts of a graph (e.g., its series or distributions) are shown in `separate` sub-graphs, next to
+    each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is at
+    least `minimal_size` pixels along the axis they are laid out on. That is, the least net data area along that axis
+    (see :py:obj:`FigureConfiguration`) is at least the number of sub-graphs times the `minimal_size`. If not
+    `separate`, the `gap` and `minimal_size` must be left at their defaults.
+    """
+
+    __slots__ = ("separate", "gap", "minimal_size")
+
+    _FIELD_NAMES = ("separate", "gap", "minimal_size")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "separate": _check_bool,
+        "gap": _check_scalar_int,
+        "minimal_size": _check_scalar_int,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("separate", _write_bool, _read_bool),
+        ("gap", _write_int, _read_scalar_int),
+        ("minimal_size", _write_int, _read_scalar_int),
+    )
+
+    separate: bool
+    """
+    Whether each part is shown in its own sub-graph.
+    """
+
+    gap: int
+    """
+    The gap between the sub-graphs, in pixels.
+    """
+
+    minimal_size: int
+    """
+    The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along.
+    """
+
+    def __init__(self, *, separate: bool = False, gap: int = 10, minimal_size: int = 10) -> None:
+        setattr(self, "separate", separate)
+        setattr(self, "gap", gap)
+        setattr(self, "minimal_size", minimal_size)
 
 
 class ScattersConfiguration(SchemaStruct):
@@ -5954,6 +5872,900 @@ class LinesGraph(Graph):
         self._configuration = _to_struct(value, "LinesGraph.configuration", LinesGraphConfiguration)
 
 
+class BarsConfiguration(SchemaStruct):
+    """
+    Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of
+    fractions of the total graph size.
+    """
+
+    __slots__ = ("gap",)
+
+    _FIELD_NAMES = ("gap",)
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "gap": _check_scalar_float,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("gap", _write_float, _read_scalar_float),)
+
+    gap: float
+    """
+    The gap between the bars, as a fraction of the total graph size.
+    """
+
+    def __init__(self, *, gap: float = 0.02) -> None:
+        setattr(self, "gap", gap)
+
+
+class BarsGraphConfiguration(AbstractGraphConfiguration):
+    """
+    Configure a graph for showing a single series of bars.
+
+    By default the values are the `y` axis (`VerticalValues`). You can flip the axes using the `values_orientation`. You
+    can specify bands for this axis using `value_bands`. The `bars` configure the bars themselves (see
+    :py:obj:`BarsConfiguration`). The `colors` is used to control the color of the bars (if not specified, chosen
+    automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the
+    colors' `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the
+    annotations shown next to the bars.
+
+    The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have
+    no meaning for an axis of names.
+
+    The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
+    the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
+    `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.
+    """
+
+    __slots__ = (
+        "values_orientation",
+        "_figure",
+        "_value_axis",
+        "_bar_axis",
+        "_value_bands",
+        "_colors",
+        "_bars",
+        "_annotations",
+    )
+
+    _FIELD_NAMES = (
+        "figure",
+        "value_axis",
+        "bar_axis",
+        "value_bands",
+        "values_orientation",
+        "colors",
+        "bars",
+        "annotations",
+    )
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "values_orientation": _check_instance(ValuesOrientation),
+    }
+
+    _KIND = "BarsGraphConfiguration"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure", _write_struct(FigureConfiguration), _read_struct(FigureConfiguration)),
+        ("value_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("bar_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("value_bands", _write_struct(BandsConfiguration), _read_struct(BandsConfiguration)),
+        ("values_orientation", _write_enum(ValuesOrientation), _read_enum(ValuesOrientation)),
+        ("colors", _write_struct(ColorsConfiguration), _read_struct(ColorsConfiguration)),
+        ("bars", _write_struct(BarsConfiguration), _read_struct(BarsConfiguration)),
+        ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
+    )
+
+    values_orientation: ValuesOrientation
+    """
+    Whether the values are shown in the vertical or the horizontal axis.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        value_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        bar_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        value_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        values_orientation: ValuesOrientation = ValuesOrientation.VerticalValues,
+        colors: ColorsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        bars: BarsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
+        setattr(
+            self,
+            "value_axis",
+            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
+        )
+        setattr(self, "bar_axis", AxisConfiguration() if isinstance(bar_axis, EllipsisType) else bar_axis)
+        setattr(self, "value_bands", BandsConfiguration() if isinstance(value_bands, EllipsisType) else value_bands)
+        setattr(self, "values_orientation", values_orientation)
+        setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
+        setattr(self, "bars", BarsConfiguration() if isinstance(bars, EllipsisType) else bars)
+        setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
+
+    @property
+    def figure(self) -> FigureConfiguration:
+        """
+        How to size the overall figure.
+        """
+        return self._figure
+
+    @figure.setter
+    def figure(self, value: FigureConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to size the overall figure.
+        """
+        self._figure = _to_struct(value, "BarsGraphConfiguration.figure", FigureConfiguration)
+
+    @property
+    def value_axis(self) -> AxisConfiguration:
+        """
+        The axis showing the values of the bars.
+        """
+        return self._value_axis
+
+    @value_axis.setter
+    def value_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis showing the values of the bars.
+        """
+        self._value_axis = _to_struct(value, "BarsGraphConfiguration.value_axis", AxisConfiguration)
+
+    @property
+    def bar_axis(self) -> AxisConfiguration:
+        """
+        The axis listing the bars.
+        """
+        return self._bar_axis
+
+    @bar_axis.setter
+    def bar_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis listing the bars.
+        """
+        self._bar_axis = _to_struct(value, "BarsGraphConfiguration.bar_axis", AxisConfiguration)
+
+    @property
+    def value_bands(self) -> BandsConfiguration:
+        """
+        Bands partitioning the graph by the value axis.
+        """
+        return self._value_bands
+
+    @value_bands.setter
+    def value_bands(self, value: BandsConfiguration | tuple[Any, ...]) -> None:
+        """
+        Bands partitioning the graph by the value axis.
+        """
+        self._value_bands = _to_struct(value, "BarsGraphConfiguration.value_bands", BandsConfiguration)
+
+    @property
+    def colors(self) -> ColorsConfiguration:
+        """
+        How to color the bars.
+        """
+        return self._colors
+
+    @colors.setter
+    def colors(self, value: ColorsConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to color the bars.
+        """
+        self._colors = _to_struct(value, "BarsGraphConfiguration.colors", ColorsConfiguration)
+
+    @property
+    def bars(self) -> BarsConfiguration:
+        """
+        How to show the bars.
+        """
+        return self._bars
+
+    @bars.setter
+    def bars(self, value: BarsConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the bars.
+        """
+        self._bars = _to_struct(value, "BarsGraphConfiguration.bars", BarsConfiguration)
+
+    @property
+    def annotations(self) -> AnnotationSize:
+        """
+        The size of the annotations shown next to the bars.
+        """
+        return self._annotations
+
+    @annotations.setter
+    def annotations(self, value: AnnotationSize | tuple[Any, ...]) -> None:
+        """
+        The size of the annotations shown next to the bars.
+        """
+        self._annotations = _to_struct(value, "BarsGraphConfiguration.annotations", AnnotationSize)
+
+
+class BarsGraphData(AbstractGraphData):
+    """
+    The data for a graph of a single series of bars.
+
+    The `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names,
+    hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the
+    graph, and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all
+    bars have the same color); their title is the title of the color scale. You can even add annotations to the bars.
+
+    If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
+    including the ones that are not `is_shown`.
+    """
+
+    __slots__ = ("figure_title", "annotations", "_values", "_bars", "_colors", "_annotations_order", "_value_bands")
+
+    _FIELD_NAMES = ("figure_title", "values", "bars", "colors", "annotations", "annotations_order", "value_bands")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "figure_title": _check_maybe_str,
+        "annotations": _check_sequence(_check_instance(AnnotationData)),
+    }
+
+    _KIND = "BarsGraphData"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("values", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("bars", _write_struct(VectorEntitiesData), _read_struct(VectorEntitiesData)),
+        ("colors", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("annotations", _write_sequence(_write_struct(AnnotationData)), _read_sequence(_read_struct(AnnotationData))),
+        ("annotations_order", _write_maybe(_write_array(_INDICES)), _read_maybe(_read_array(_INDICES))),
+        ("value_bands", _write_struct(BandsData), _read_struct(BandsData)),
+    )
+
+    figure_title: str | None
+    """
+    The title of the figure.
+    """
+
+    annotations: Sequence[AnnotationData]
+    """
+    Annotations shown next to the bars.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure_title: str | None = None,
+        values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
+        colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        annotations: Sequence[AnnotationData] = (),
+        annotations_order: npt.ArrayLike | None = None,
+        value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "figure_title", figure_title)
+        setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
+        setattr(self, "bars", VectorEntitiesData() if isinstance(bars, EllipsisType) else bars)
+        setattr(self, "colors", VectorValuesData() if isinstance(colors, EllipsisType) else colors)
+        setattr(self, "annotations", annotations)
+        setattr(self, "annotations_order", annotations_order)
+        setattr(self, "value_bands", BandsData() if isinstance(value_bands, EllipsisType) else value_bands)
+
+    @property
+    def values(self) -> VectorValuesData:
+        """
+        The value of each bar; their title is the value axis title.
+        """
+        return self._values
+
+    @values.setter
+    def values(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        The value of each bar; their title is the value axis title.
+        """
+        self._values = _to_struct(value, "BarsGraphData.values", VectorValuesData)
+
+    @property
+    def bars(self) -> VectorEntitiesData:
+        """
+        The names, hovers and mask of the bars.
+        """
+        return self._bars
+
+    @bars.setter
+    def bars(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names, hovers and mask of the bars.
+        """
+        self._bars = _to_struct(value, "BarsGraphData.bars", VectorEntitiesData)
+
+    @property
+    def colors(self) -> VectorValuesData:
+        """
+        The color of each bar; their title is the color scale title.
+        """
+        return self._colors
+
+    @colors.setter
+    def colors(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        The color of each bar; their title is the color scale title.
+        """
+        self._colors = _to_struct(value, "BarsGraphData.colors", VectorValuesData)
+
+    @property
+    def annotations_order(self) -> npt.NDArray[np.integer[Any]] | None:
+        """
+        The order to show the annotations in.
+        """
+        return self._annotations_order
+
+    @annotations_order.setter
+    def annotations_order(self, value: npt.ArrayLike | None) -> None:
+        """
+        The order to show the annotations in.
+        """
+        self._annotations_order = (
+            None if value is None else _to_array(value, "BarsGraphData.annotations_order", _INDICES)
+        )
+
+    @property
+    def value_bands(self) -> BandsData:
+        """
+        Override the offsets of the value bands.
+        """
+        return self._value_bands
+
+    @value_bands.setter
+    def value_bands(self, value: BandsData | tuple[Any, ...]) -> None:
+        """
+        Override the offsets of the value bands.
+        """
+        self._value_bands = _to_struct(value, "BarsGraphData.value_bands", BandsData)
+
+
+class BarsGraph(Graph):
+    """
+    A graph showing a single series of bars. See :py:obj:`BarsGraphData` and :py:obj:`BarsGraphConfiguration`.
+    """
+
+    __slots__ = ("_data", "_configuration")
+
+    _FIELD_NAMES = ("data", "configuration")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "BarsGraph"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("data", _write_struct(BarsGraphData), _read_struct(BarsGraphData)),
+        ("configuration", _write_struct(BarsGraphConfiguration), _read_struct(BarsGraphConfiguration)),
+    )
+
+    def __init__(
+        self,
+        *,
+        data: BarsGraphData | tuple[Any, ...] | EllipsisType = ...,
+        configuration: BarsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "data", BarsGraphData() if isinstance(data, EllipsisType) else data)
+        setattr(
+            self,
+            "configuration",
+            BarsGraphConfiguration() if isinstance(configuration, EllipsisType) else configuration,
+        )
+
+    @property
+    def data(self) -> BarsGraphData:
+        """
+        What to display.
+        """
+        return self._data
+
+    @data.setter
+    def data(self, value: BarsGraphData | tuple[Any, ...]) -> None:
+        """
+        What to display.
+        """
+        self._data = _to_struct(value, "BarsGraph.data", BarsGraphData)
+
+    @property
+    def configuration(self) -> BarsGraphConfiguration:
+        """
+        How to display it.
+        """
+        return self._configuration
+
+    @configuration.setter
+    def configuration(self, value: BarsGraphConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to display it.
+        """
+        self._configuration = _to_struct(value, "BarsGraph.configuration", BarsGraphConfiguration)
+
+
+class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
+    """
+    Configure a graph for showing multiple series of bars.
+
+    This is similar to :py:obj:`BarsGraphConfiguration`, without the `colors` and `value_bands` (the colors of the bars
+    are those of their series), and with an optional `stacking` for stacking the bars of the different series on top of
+    each other. Alternatively, setting `sub_graphs.separate` will plot each series in its own separate sub-graph (see
+    :py:obj:`SubGraphsConfiguration`); stacking can't be combined with separate sub-graphs. If neither is specified,
+    then the bars will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking
+    can't be combined with a log `value_axis`.
+
+    The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
+    the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
+    `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.
+
+    If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the
+    left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair
+    therefore needs a value axis per side, and both of them show the same range, so the two sides are drawn to the same
+    scale. Without separate sub-graphs all the pairs share the same two value axes and are shown as groups (or stacked,
+    given `stacking`). With them, each pair is a sub-graph, with two value axes of its own, and the `sub_graphs.gap`
+    separates the pairs.
+    """
+
+    __slots__ = (
+        "values_orientation",
+        "stacking",
+        "mirrored",
+        "_figure",
+        "_value_axis",
+        "_bar_axis",
+        "_bars",
+        "_annotations",
+        "_sub_graphs",
+    )
+
+    _FIELD_NAMES = (
+        "figure",
+        "value_axis",
+        "bar_axis",
+        "values_orientation",
+        "bars",
+        "annotations",
+        "sub_graphs",
+        "stacking",
+        "mirrored",
+    )
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "values_orientation": _check_instance(ValuesOrientation),
+        "stacking": _check_maybe(_check_instance(Stacking)),
+        "mirrored": _check_bool,
+    }
+
+    _KIND = "SeriesBarsGraphConfiguration"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure", _write_struct(FigureConfiguration), _read_struct(FigureConfiguration)),
+        ("value_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("bar_axis", _write_struct(AxisConfiguration), _read_struct(AxisConfiguration)),
+        ("values_orientation", _write_enum(ValuesOrientation), _read_enum(ValuesOrientation)),
+        ("bars", _write_struct(BarsConfiguration), _read_struct(BarsConfiguration)),
+        ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
+        ("sub_graphs", _write_struct(SubGraphsConfiguration), _read_struct(SubGraphsConfiguration)),
+        ("stacking", _write_maybe(_write_enum(Stacking)), _read_maybe(_read_enum(Stacking))),
+        ("mirrored", _write_bool, _read_bool),
+    )
+
+    values_orientation: ValuesOrientation
+    """
+    Whether the values are shown in the vertical or the horizontal axis.
+    """
+
+    stacking: Stacking | None
+    """
+    Stack the series on top of each other.
+    """
+
+    mirrored: bool
+    """
+    Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        value_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        bar_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        values_orientation: ValuesOrientation = ValuesOrientation.VerticalValues,
+        bars: BarsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
+        sub_graphs: SubGraphsConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        stacking: Stacking | None = None,
+        mirrored: bool = False,
+    ) -> None:
+        setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
+        setattr(
+            self,
+            "value_axis",
+            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
+        )
+        setattr(self, "bar_axis", AxisConfiguration() if isinstance(bar_axis, EllipsisType) else bar_axis)
+        setattr(self, "values_orientation", values_orientation)
+        setattr(self, "bars", BarsConfiguration() if isinstance(bars, EllipsisType) else bars)
+        setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
+        setattr(self, "sub_graphs", SubGraphsConfiguration() if isinstance(sub_graphs, EllipsisType) else sub_graphs)
+        setattr(self, "stacking", stacking)
+        setattr(self, "mirrored", mirrored)
+
+    @property
+    def figure(self) -> FigureConfiguration:
+        """
+        How to size the overall figure.
+        """
+        return self._figure
+
+    @figure.setter
+    def figure(self, value: FigureConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to size the overall figure.
+        """
+        self._figure = _to_struct(value, "SeriesBarsGraphConfiguration.figure", FigureConfiguration)
+
+    @property
+    def value_axis(self) -> AxisConfiguration:
+        """
+        The axis showing the values of the bars.
+        """
+        return self._value_axis
+
+    @value_axis.setter
+    def value_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis showing the values of the bars.
+        """
+        self._value_axis = _to_struct(value, "SeriesBarsGraphConfiguration.value_axis", AxisConfiguration)
+
+    @property
+    def bar_axis(self) -> AxisConfiguration:
+        """
+        The axis listing the bars.
+        """
+        return self._bar_axis
+
+    @bar_axis.setter
+    def bar_axis(self, value: AxisConfiguration | tuple[Any, ...]) -> None:
+        """
+        The axis listing the bars.
+        """
+        self._bar_axis = _to_struct(value, "SeriesBarsGraphConfiguration.bar_axis", AxisConfiguration)
+
+    @property
+    def bars(self) -> BarsConfiguration:
+        """
+        How to show the bars.
+        """
+        return self._bars
+
+    @bars.setter
+    def bars(self, value: BarsConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the bars.
+        """
+        self._bars = _to_struct(value, "SeriesBarsGraphConfiguration.bars", BarsConfiguration)
+
+    @property
+    def annotations(self) -> AnnotationSize:
+        """
+        The size of the annotations shown next to the bars.
+        """
+        return self._annotations
+
+    @annotations.setter
+    def annotations(self, value: AnnotationSize | tuple[Any, ...]) -> None:
+        """
+        The size of the annotations shown next to the bars.
+        """
+        self._annotations = _to_struct(value, "SeriesBarsGraphConfiguration.annotations", AnnotationSize)
+
+    @property
+    def sub_graphs(self) -> SubGraphsConfiguration:
+        """
+        Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
+        """
+        return self._sub_graphs
+
+    @sub_graphs.setter
+    def sub_graphs(self, value: SubGraphsConfiguration | tuple[Any, ...]) -> None:
+        """
+        Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
+        """
+        self._sub_graphs = _to_struct(value, "SeriesBarsGraphConfiguration.sub_graphs", SubGraphsConfiguration)
+
+
+class SeriesData(SchemaStruct):
+    """
+    One series of a :py:obj:`SeriesBarsGraphData`. The `values` are required and numeric, one per bar; their title is
+    the value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone.
+    The `name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names
+    can't then be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the
+    series. A series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a
+    ``None`` means the color is chosen automatically by Plotly.
+    """
+
+    __slots__ = ("name", "hover", "is_shown", "color", "_values", "_bars")
+
+    _FIELD_NAMES = ("values", "bars", "name", "hover", "is_shown", "color")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "name": _check_maybe_str,
+        "hover": _check_maybe_str,
+        "is_shown": _check_bool,
+        "color": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("values", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
+        ("bars", _write_struct(VectorEntitiesData), _read_struct(VectorEntitiesData)),
+        ("name", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("hover", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("is_shown", _write_bool, _read_bool),
+        ("color", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    name: str | None
+    """
+    The name of the series.
+    """
+
+    hover: str | None
+    """
+    Prefixed to the hover of each bar of the series.
+    """
+
+    is_shown: bool
+    """
+    Whether to show the series at all.
+    """
+
+    color: str | None
+    """
+    The color of all the bars of the series.
+    """
+
+    def __init__(
+        self,
+        *,
+        values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
+        bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
+        name: str | None = None,
+        hover: str | None = None,
+        is_shown: bool = True,
+        color: str | None = None,
+    ) -> None:
+        setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
+        setattr(self, "bars", VectorEntitiesData() if isinstance(bars, EllipsisType) else bars)
+        setattr(self, "name", name)
+        setattr(self, "hover", hover)
+        setattr(self, "is_shown", is_shown)
+        setattr(self, "color", color)
+
+    @property
+    def values(self) -> VectorValuesData:
+        """
+        The value of each bar of the series; their title is the value axis title shared by all the series.
+        """
+        return self._values
+
+    @values.setter
+    def values(self, value: VectorValuesData | tuple[Any, ...]) -> None:
+        """
+        The value of each bar of the series; their title is the value axis title shared by all the series.
+        """
+        self._values = _to_struct(value, "SeriesData.values", VectorValuesData)
+
+    @property
+    def bars(self) -> VectorEntitiesData:
+        """
+        The names, hovers and mask of the bars of this series alone.
+        """
+        return self._bars
+
+    @bars.setter
+    def bars(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names, hovers and mask of the bars of this series alone.
+        """
+        self._bars = _to_struct(value, "SeriesData.bars", VectorEntitiesData)
+
+
+class SeriesBarsGraphData(AbstractGraphData):
+    """
+    The data for a graph of multiple series of bars, a :py:obj:`SeriesData` per series.
+
+    All the series must have the same number of bars. The value axis title is the title of the series' values: all the
+    series that give one must give the same. The `bars` hold the names, hovers, mask and order shared by the bars of all
+    the series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order (if
+    any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own,
+    but not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and
+    with `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even
+    add annotations to the bars.
+
+    If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base;
+    with separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including
+    the ones that are not `is_shown`; these are then left out, so hiding a series shifts the rest rather than leaving a
+    gap.
+
+    The hover of a bar in a series is the `hover` of the series, then the shared hover of the bar, then the hover of the
+    bar in the series, skipping whichever is not specified.
+    """
+
+    __slots__ = ("figure_title", "series", "annotations", "_order", "_bars", "_annotations_order")
+
+    _FIELD_NAMES = ("figure_title", "series", "order", "bars", "annotations", "annotations_order")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "figure_title": _check_maybe_str,
+        "series": _check_sequence(_check_instance(SeriesData)),
+        "annotations": _check_sequence(_check_instance(AnnotationData)),
+    }
+
+    _KIND = "SeriesBarsGraphData"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("series", _write_sequence(_write_struct(SeriesData)), _read_sequence(_read_struct(SeriesData))),
+        ("order", _write_maybe(_write_array(_INDICES)), _read_maybe(_read_array(_INDICES))),
+        ("bars", _write_struct(VectorEntitiesData), _read_struct(VectorEntitiesData)),
+        ("annotations", _write_sequence(_write_struct(AnnotationData)), _read_sequence(_read_struct(AnnotationData))),
+        ("annotations_order", _write_maybe(_write_array(_INDICES)), _read_maybe(_read_array(_INDICES))),
+    )
+
+    figure_title: str | None
+    """
+    The title of the figure.
+    """
+
+    series: Sequence[SeriesData]
+    """
+    The series of bars.
+    """
+
+    annotations: Sequence[AnnotationData]
+    """
+    Annotations shown next to the bars.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure_title: str | None = None,
+        series: Sequence[SeriesData] = (),
+        order: npt.ArrayLike | None = None,
+        bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
+        annotations: Sequence[AnnotationData] = (),
+        annotations_order: npt.ArrayLike | None = None,
+    ) -> None:
+        setattr(self, "figure_title", figure_title)
+        setattr(self, "series", series)
+        setattr(self, "order", order)
+        setattr(self, "bars", VectorEntitiesData() if isinstance(bars, EllipsisType) else bars)
+        setattr(self, "annotations", annotations)
+        setattr(self, "annotations_order", annotations_order)
+
+    @property
+    def order(self) -> npt.NDArray[np.integer[Any]] | None:
+        """
+        The order to show the series in.
+        """
+        return self._order
+
+    @order.setter
+    def order(self, value: npt.ArrayLike | None) -> None:
+        """
+        The order to show the series in.
+        """
+        self._order = None if value is None else _to_array(value, "SeriesBarsGraphData.order", _INDICES)
+
+    @property
+    def bars(self) -> VectorEntitiesData:
+        """
+        The names, hovers and mask of the bars, shared by all the series.
+        """
+        return self._bars
+
+    @bars.setter
+    def bars(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names, hovers and mask of the bars, shared by all the series.
+        """
+        self._bars = _to_struct(value, "SeriesBarsGraphData.bars", VectorEntitiesData)
+
+    @property
+    def annotations_order(self) -> npt.NDArray[np.integer[Any]] | None:
+        """
+        The order to show the annotations in.
+        """
+        return self._annotations_order
+
+    @annotations_order.setter
+    def annotations_order(self, value: npt.ArrayLike | None) -> None:
+        """
+        The order to show the annotations in.
+        """
+        self._annotations_order = (
+            None if value is None else _to_array(value, "SeriesBarsGraphData.annotations_order", _INDICES)
+        )
+
+
+class SeriesBarsGraph(Graph):
+    """
+    A graph showing multiple series of bars. See :py:obj:`SeriesBarsGraphData` and
+    :py:obj:`SeriesBarsGraphConfiguration`.
+    """
+
+    __slots__ = ("_data", "_configuration")
+
+    _FIELD_NAMES = ("data", "configuration")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "SeriesBarsGraph"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("data", _write_struct(SeriesBarsGraphData), _read_struct(SeriesBarsGraphData)),
+        ("configuration", _write_struct(SeriesBarsGraphConfiguration), _read_struct(SeriesBarsGraphConfiguration)),
+    )
+
+    def __init__(
+        self,
+        *,
+        data: SeriesBarsGraphData | tuple[Any, ...] | EllipsisType = ...,
+        configuration: SeriesBarsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "data", SeriesBarsGraphData() if isinstance(data, EllipsisType) else data)
+        setattr(
+            self,
+            "configuration",
+            SeriesBarsGraphConfiguration() if isinstance(configuration, EllipsisType) else configuration,
+        )
+
+    @property
+    def data(self) -> SeriesBarsGraphData:
+        """
+        What to display.
+        """
+        return self._data
+
+    @data.setter
+    def data(self, value: SeriesBarsGraphData | tuple[Any, ...]) -> None:
+        """
+        What to display.
+        """
+        self._data = _to_struct(value, "SeriesBarsGraph.data", SeriesBarsGraphData)
+
+    @property
+    def configuration(self) -> SeriesBarsGraphConfiguration:
+        """
+        How to display it.
+        """
+        return self._configuration
+
+    @configuration.setter
+    def configuration(self, value: SeriesBarsGraphConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to display it.
+        """
+        self._configuration = _to_struct(value, "SeriesBarsGraph.configuration", SeriesBarsGraphConfiguration)
+
+
 class PixelRectangle(SchemaStruct):
     """
     A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.
@@ -6233,13 +7045,23 @@ _UNION_MEMBERS[AbstractGraphConfiguration] = {
     "PointsGraphConfiguration": PointsGraphConfiguration,
     "LineGraphConfiguration": LineGraphConfiguration,
     "LinesGraphConfiguration": LinesGraphConfiguration,
+    "BarsGraphConfiguration": BarsGraphConfiguration,
+    "SeriesBarsGraphConfiguration": SeriesBarsGraphConfiguration,
 }
 _UNION_MEMBERS[AbstractGraphData] = {
     "PointsGraphData": PointsGraphData,
     "LineGraphData": LineGraphData,
     "LinesGraphData": LinesGraphData,
+    "BarsGraphData": BarsGraphData,
+    "SeriesBarsGraphData": SeriesBarsGraphData,
 }
-_UNION_MEMBERS[Graph] = {"PointsGraph": PointsGraph, "LineGraph": LineGraph, "LinesGraph": LinesGraph}
+_UNION_MEMBERS[Graph] = {
+    "PointsGraph": PointsGraph,
+    "LineGraph": LineGraph,
+    "LinesGraph": LinesGraph,
+    "BarsGraph": BarsGraph,
+    "SeriesBarsGraph": SeriesBarsGraph,
+}
 _UNION_MEMBERS[Palette] = {
     "AutomaticColors": AutomaticColors,
     "NamedPalette": NamedPalette,

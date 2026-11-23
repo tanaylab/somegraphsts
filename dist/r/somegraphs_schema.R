@@ -1444,7 +1444,8 @@ schema_version <- "1.0"
 #' for specific entities in the data.
 #'
 #' This is a union, which has no constructor. Its members are \link{PointsGraphConfiguration},
-#' \link{LineGraphConfiguration}, \link{LinesGraphConfiguration}.
+#' \link{LineGraphConfiguration}, \link{LinesGraphConfiguration}, \link{BarsGraphConfiguration},
+#' \link{SeriesBarsGraphConfiguration}.
 #'
 #' @name AbstractGraphConfiguration
 NULL
@@ -1452,7 +1453,9 @@ NULL
 .union_members$AbstractGraphConfiguration <- c(
     "PointsGraphConfiguration",
     "LineGraphConfiguration",
-    "LinesGraphConfiguration"
+    "LinesGraphConfiguration",
+    "BarsGraphConfiguration",
+    "SeriesBarsGraphConfiguration"
 )
 
 #' Some data of a \link{Graph} specifies what to display the data while being (as much as possible) independent of how
@@ -1461,22 +1464,29 @@ NULL
 #' for specific entities in the data.
 #'
 #' This is a union, which has no constructor. Its members are \link{PointsGraphData}, \link{LineGraphData},
-#' \link{LinesGraphData}.
+#' \link{LinesGraphData}, \link{BarsGraphData}, \link{SeriesBarsGraphData}.
 #'
 #' @name AbstractGraphData
 NULL
 
-.union_members$AbstractGraphData <- c("PointsGraphData", "LineGraphData", "LinesGraphData")
+.union_members$AbstractGraphData <- c(
+    "PointsGraphData",
+    "LineGraphData",
+    "LinesGraphData",
+    "BarsGraphData",
+    "SeriesBarsGraphData"
+)
 
 #' The type of a figure we can display. This is a combination of some \link{AbstractGraphData} and
 #' \link{AbstractGraphConfiguration}.
 #'
-#' This is a union, which has no constructor. Its members are \link{PointsGraph}, \link{LineGraph}, \link{LinesGraph}.
+#' This is a union, which has no constructor. Its members are \link{PointsGraph}, \link{LineGraph}, \link{LinesGraph},
+#' \link{BarsGraph}, \link{SeriesBarsGraph}.
 #'
 #' @name Graph
 NULL
 
-.union_members$Graph <- c("PointsGraph", "LineGraph", "LinesGraph")
+.union_members$Graph <- c("PointsGraph", "LineGraph", "LinesGraph", "BarsGraph", "SeriesBarsGraph")
 
 #' A width and a height, in whole pixels, which are 1/96 of an inch.
 #'
@@ -2739,12 +2749,13 @@ MatrixEntitiesData <- function(hover_lines = list()) {
     )
 )
 
-#' An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or
-#' columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the
-#' hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
-#' \code{SomeGraphs.Sources.put_vector_data!} into \code{SomeGraphs.Sources.rows_annotations_colors_vector_fields}) adds
-#' a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
-#' `is_shown` is left out of the graph, and gives up its place in the row of annotations.
+#' An annotation to attach to an axis. This applies to discrete axes (bars axis for a \link{BarsGraph} or the rows
+#' and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation
+#' shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's
+#' view (e.g. \code{SomeGraphs.Sources.put_vector_data!} into
+#' \code{SomeGraphs.Sources.rows_annotations_colors_vector_fields}) adds a line of the value to these hovers. Setting
+#' the `values` directly adds no such line. An annotation which is not `is_shown` is left out of the graph, and gives up
+#' its place in the row of annotations.
 #'
 #' The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
 #' annotation next to the axis, and titles its legend or color scale.
@@ -2799,6 +2810,35 @@ AnnotationSize <- function(size = 16L, gap = 2L) {
     fields = list(
         size = list(write = .write_value, read = .read_int),
         gap = list(write = .write_value, read = .read_int)
+    )
+)
+
+#' Specify whether the parts of a graph (e.g., its series or distributions) are shown in `separate` sub-graphs, next to
+#' each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is at
+#' least `minimal_size` pixels along the axis they are laid out on. That is, the least net data area along that axis
+#' (see \link{FigureConfiguration}) is at least the number of sub-graphs times the `minimal_size`. If not `separate`,
+#' the `gap` and `minimal_size` must be left at their defaults.
+#'
+#' @param separate Whether each part is shown in its own sub-graph.
+#' @param gap The gap between the sub-graphs, in pixels.
+#' @param minimal_size The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along.
+#' @return A new \code{SubGraphsConfiguration}.
+#' @export
+SubGraphsConfiguration <- function(separate = FALSE, gap = 10L, minimal_size = 10L) {
+    .new_struct(
+        c("SubGraphsConfiguration", "SchemaStruct"),
+        list(separate = separate, gap = gap, minimal_size = minimal_size)
+    )
+}
+
+.struct_fields$SubGraphsConfiguration <- list(separate = .check_bool, gap = .check_int, minimal_size = .check_int)
+
+.struct_wire$SubGraphsConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        separate = list(write = .write_value, read = .read_bool),
+        gap = list(write = .write_value, read = .read_int),
+        minimal_size = list(write = .write_value, read = .read_int)
     )
 )
 
@@ -3741,6 +3781,424 @@ LinesGraph <- function(data = LinesGraphData(), configuration = LinesGraphConfig
     fields = list(
         data = list(write = .write_struct, read = .read_struct("LinesGraphData")),
         configuration = list(write = .write_struct, read = .read_struct("LinesGraphConfiguration"))
+    )
+)
+
+#' Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of
+#' fractions of the total graph size.
+#'
+#' @param gap The gap between the bars, as a fraction of the total graph size.
+#' @return A new \code{BarsConfiguration}.
+#' @export
+BarsConfiguration <- function(gap = 0.02) {
+    .new_struct(c("BarsConfiguration", "SchemaStruct"), list(gap = gap))
+}
+
+.struct_fields$BarsConfiguration <- list(gap = .check_float)
+
+.struct_wire$BarsConfiguration <- list(
+    kind = NULL,
+    fields = list(gap = list(write = .write_number, read = .read_float))
+)
+
+#' Configure a graph for showing a single series of bars.
+#'
+#' By default the values are the `y` axis (`VerticalValues`). You can flip the axes using the `values_orientation`. You
+#' can specify bands for this axis using `value_bands`. The `bars` configure the bars themselves (see
+#' \link{BarsConfiguration}). The `colors` is used to control the color of the bars (if not specified, chosen
+#' automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the
+#' colors' `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the
+#' annotations shown next to the bars.
+#'
+#' The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have
+#' no meaning for an axis of names.
+#'
+#' The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
+#' the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
+#' `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.
+#'
+#' @param figure How to size the overall figure.
+#' @param value_axis The axis showing the values of the bars.
+#' @param bar_axis The axis listing the bars.
+#' @param value_bands Bands partitioning the graph by the value axis.
+#' @param values_orientation Whether the values are shown in the vertical or the horizontal axis.
+#' @param colors How to color the bars.
+#' @param bars How to show the bars.
+#' @param annotations The size of the annotations shown next to the bars.
+#' @return A new \code{BarsGraphConfiguration}.
+#' @export
+BarsGraphConfiguration <- function(
+    figure = FigureConfiguration(),
+    value_axis = AxisConfiguration(expand_fraction = 0.01),
+    bar_axis = AxisConfiguration(),
+    value_bands = BandsConfiguration(),
+    values_orientation = "VerticalValues",
+    colors = ColorsConfiguration(),
+    bars = BarsConfiguration(),
+    annotations = AnnotationSize()
+) {
+    .new_struct(
+        c("BarsGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
+        list(
+            figure = figure,
+            value_axis = value_axis,
+            bar_axis = bar_axis,
+            value_bands = value_bands,
+            values_orientation = values_orientation,
+            colors = colors,
+            bars = bars,
+            annotations = annotations
+        )
+    )
+}
+
+.struct_fields$BarsGraphConfiguration <- list(
+    figure = .to_struct("FigureConfiguration"),
+    value_axis = .to_struct("AxisConfiguration"),
+    bar_axis = .to_struct("AxisConfiguration"),
+    value_bands = .to_struct("BandsConfiguration"),
+    values_orientation = .check_enum(c("HorizontalValues", "VerticalValues")),
+    colors = .to_struct("ColorsConfiguration"),
+    bars = .to_struct("BarsConfiguration"),
+    annotations = .to_struct("AnnotationSize")
+)
+
+.struct_wire$BarsGraphConfiguration <- list(
+    kind = "BarsGraphConfiguration",
+    fields = list(
+        figure = list(write = .write_struct, read = .read_struct("FigureConfiguration")),
+        value_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        bar_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        value_bands = list(write = .write_struct, read = .read_struct("BandsConfiguration")),
+        values_orientation = list(
+            write = .write_value,
+            read = .read_enum("ValuesOrientation", c("HorizontalValues", "VerticalValues"))
+        ),
+        colors = list(write = .write_struct, read = .read_struct("ColorsConfiguration")),
+        bars = list(write = .write_struct, read = .read_struct("BarsConfiguration")),
+        annotations = list(write = .write_struct, read = .read_struct("AnnotationSize"))
+    )
+)
+
+#' The data for a graph of a single series of bars.
+#'
+#' The `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names,
+#' hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the
+#' graph, and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all
+#' bars have the same color); their title is the title of the color scale. You can even add annotations to the bars.
+#'
+#' If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
+#' including the ones that are not `is_shown`.
+#'
+#' @param figure_title The title of the figure.
+#' @param values The value of each bar; their title is the value axis title.
+#' @param bars The names, hovers and mask of the bars.
+#' @param colors The color of each bar; their title is the color scale title.
+#' @param annotations Annotations shown next to the bars.
+#' @param annotations_order The order to show the annotations in.
+#' @param value_bands Override the offsets of the value bands.
+#' @return A new \code{BarsGraphData}.
+#' @export
+BarsGraphData <- function(
+    figure_title = NULL,
+    values = VectorValuesData(),
+    bars = VectorEntitiesData(),
+    colors = VectorValuesData(),
+    annotations = list(),
+    annotations_order = NULL,
+    value_bands = BandsData()
+) {
+    .new_struct(
+        c("BarsGraphData", "AbstractGraphData", "SchemaStruct"),
+        list(
+            figure_title = figure_title,
+            values = values,
+            bars = bars,
+            colors = colors,
+            annotations = annotations,
+            annotations_order = annotations_order,
+            value_bands = value_bands
+        )
+    )
+}
+
+.struct_fields$BarsGraphData <- list(
+    figure_title = .check_maybe(.check_str),
+    values = .to_struct("VectorValuesData"),
+    bars = .to_struct("VectorEntitiesData"),
+    colors = .to_struct("VectorValuesData"),
+    annotations = .check_list(.to_struct("AnnotationData")),
+    annotations_order = .check_maybe(.check_typed_indices),
+    value_bands = .to_struct("BandsData")
+)
+
+.struct_wire$BarsGraphData <- list(
+    kind = "BarsGraphData",
+    fields = list(
+        figure_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        values = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        bars = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),
+        colors = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        annotations = list(write = .write_list(.write_struct), read = .read_list(.read_struct("AnnotationData"))),
+        annotations_order = list(write = .write_maybe(.write_index_buffer), read = .read_maybe(.read_typed_indices)),
+        value_bands = list(write = .write_struct, read = .read_struct("BandsData"))
+    )
+)
+
+#' A graph showing a single series of bars. See \link{BarsGraphData} and \link{BarsGraphConfiguration}.
+#'
+#' @param data What to display.
+#' @param configuration How to display it.
+#' @return A new \code{BarsGraph}.
+#' @export
+BarsGraph <- function(data = BarsGraphData(), configuration = BarsGraphConfiguration()) {
+    .new_struct(c("BarsGraph", "Graph", "SchemaStruct"), list(data = data, configuration = configuration))
+}
+
+.struct_fields$BarsGraph <- list(
+    data = .to_struct("BarsGraphData"),
+    configuration = .to_struct("BarsGraphConfiguration")
+)
+
+.struct_wire$BarsGraph <- list(
+    kind = "BarsGraph",
+    fields = list(
+        data = list(write = .write_struct, read = .read_struct("BarsGraphData")),
+        configuration = list(write = .write_struct, read = .read_struct("BarsGraphConfiguration"))
+    )
+)
+
+#' Configure a graph for showing multiple series of bars.
+#'
+#' This is similar to \link{BarsGraphConfiguration}, without the `colors` and `value_bands` (the colors of the bars are
+#' those of their series), and with an optional `stacking` for stacking the bars of the different series on top of each
+#' other. Alternatively, setting `sub_graphs.separate` will plot each series in its own separate sub-graph (see
+#' \link{SubGraphsConfiguration}); stacking can't be combined with separate sub-graphs. If neither is specified, then
+#' the bars will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking can't be
+#' combined with a log `value_axis`.
+#'
+#' The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
+#' the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
+#' `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.
+#'
+#' If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the
+#' left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair
+#' therefore needs a value axis per side, and both of them show the same range, so the two sides are drawn to the same
+#' scale. Without separate sub-graphs all the pairs share the same two value axes and are shown as groups (or stacked,
+#' given `stacking`). With them, each pair is a sub-graph, with two value axes of its own, and the `sub_graphs.gap`
+#' separates the pairs.
+#'
+#' @param figure How to size the overall figure.
+#' @param value_axis The axis showing the values of the bars.
+#' @param bar_axis The axis listing the bars.
+#' @param values_orientation Whether the values are shown in the vertical or the horizontal axis.
+#' @param bars How to show the bars.
+#' @param annotations The size of the annotations shown next to the bars.
+#' @param sub_graphs Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their
+#' minimal size.
+#' @param stacking Stack the series on top of each other.
+#' @param mirrored Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite
+#' direction.
+#' @return A new \code{SeriesBarsGraphConfiguration}.
+#' @export
+SeriesBarsGraphConfiguration <- function(
+    figure = FigureConfiguration(),
+    value_axis = AxisConfiguration(expand_fraction = 0.01),
+    bar_axis = AxisConfiguration(),
+    values_orientation = "VerticalValues",
+    bars = BarsConfiguration(),
+    annotations = AnnotationSize(),
+    sub_graphs = SubGraphsConfiguration(),
+    stacking = NULL,
+    mirrored = FALSE
+) {
+    .new_struct(
+        c("SeriesBarsGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
+        list(
+            figure = figure,
+            value_axis = value_axis,
+            bar_axis = bar_axis,
+            values_orientation = values_orientation,
+            bars = bars,
+            annotations = annotations,
+            sub_graphs = sub_graphs,
+            stacking = stacking,
+            mirrored = mirrored
+        )
+    )
+}
+
+.struct_fields$SeriesBarsGraphConfiguration <- list(
+    figure = .to_struct("FigureConfiguration"),
+    value_axis = .to_struct("AxisConfiguration"),
+    bar_axis = .to_struct("AxisConfiguration"),
+    values_orientation = .check_enum(c("HorizontalValues", "VerticalValues")),
+    bars = .to_struct("BarsConfiguration"),
+    annotations = .to_struct("AnnotationSize"),
+    sub_graphs = .to_struct("SubGraphsConfiguration"),
+    stacking = .check_maybe(.check_enum(c("StackValues", "StackFractions"))),
+    mirrored = .check_bool
+)
+
+.struct_wire$SeriesBarsGraphConfiguration <- list(
+    kind = "SeriesBarsGraphConfiguration",
+    fields = list(
+        figure = list(write = .write_struct, read = .read_struct("FigureConfiguration")),
+        value_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        bar_axis = list(write = .write_struct, read = .read_struct("AxisConfiguration")),
+        values_orientation = list(
+            write = .write_value,
+            read = .read_enum("ValuesOrientation", c("HorizontalValues", "VerticalValues"))
+        ),
+        bars = list(write = .write_struct, read = .read_struct("BarsConfiguration")),
+        annotations = list(write = .write_struct, read = .read_struct("AnnotationSize")),
+        sub_graphs = list(write = .write_struct, read = .read_struct("SubGraphsConfiguration")),
+        stacking = list(
+            write = .write_maybe(.write_value),
+            read = .read_maybe(.read_enum("Stacking", c("StackValues", "StackFractions")))
+        ),
+        mirrored = list(write = .write_value, read = .read_bool)
+    )
+)
+
+#' One series of a \link{SeriesBarsGraphData}. The `values` are required and numeric, one per bar; their title is the
+#' value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone. The
+#' `name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names can't
+#' then be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the
+#' series. A series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a
+#' \code{NULL} means the color is chosen automatically by Plotly.
+#'
+#' @param values The value of each bar of the series; their title is the value axis title shared by all the series.
+#' @param bars The names, hovers and mask of the bars of this series alone.
+#' @param name The name of the series.
+#' @param hover Prefixed to the hover of each bar of the series.
+#' @param is_shown Whether to show the series at all.
+#' @param color The color of all the bars of the series.
+#' @return A new \code{SeriesData}.
+#' @export
+SeriesData <- function(
+    values = VectorValuesData(),
+    bars = VectorEntitiesData(),
+    name = NULL,
+    hover = NULL,
+    is_shown = TRUE,
+    color = NULL
+) {
+    .new_struct(
+        c("SeriesData", "SchemaStruct"),
+        list(values = values, bars = bars, name = name, hover = hover, is_shown = is_shown, color = color)
+    )
+}
+
+.struct_fields$SeriesData <- list(
+    values = .to_struct("VectorValuesData"),
+    bars = .to_struct("VectorEntitiesData"),
+    name = .check_maybe(.check_str),
+    hover = .check_maybe(.check_str),
+    is_shown = .check_bool,
+    color = .check_maybe(.check_str)
+)
+
+.struct_wire$SeriesData <- list(
+    kind = NULL,
+    fields = list(
+        values = list(write = .write_struct, read = .read_struct("VectorValuesData")),
+        bars = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),
+        name = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        hover = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        is_shown = list(write = .write_value, read = .read_bool),
+        color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
+#' The data for a graph of multiple series of bars, a \link{SeriesData} per series.
+#'
+#' All the series must have the same number of bars. The value axis title is the title of the series' values: all the
+#' series that give one must give the same. The `bars` hold the names, hovers, mask and order shared by the bars of all
+#' the series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order (if
+#' any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own, but
+#' not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and with
+#' `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even add
+#' annotations to the bars.
+#'
+#' If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base;
+#' with separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including
+#' the ones that are not `is_shown`; these are then left out, so hiding a series shifts the rest rather than leaving a
+#' gap.
+#'
+#' The hover of a bar in a series is the `hover` of the series, then the shared hover of the bar, then the hover of the
+#' bar in the series, skipping whichever is not specified.
+#'
+#' @param figure_title The title of the figure.
+#' @param series The series of bars.
+#' @param order The order to show the series in.
+#' @param bars The names, hovers and mask of the bars, shared by all the series.
+#' @param annotations Annotations shown next to the bars.
+#' @param annotations_order The order to show the annotations in.
+#' @return A new \code{SeriesBarsGraphData}.
+#' @export
+SeriesBarsGraphData <- function(
+    figure_title = NULL,
+    series = list(),
+    order = NULL,
+    bars = VectorEntitiesData(),
+    annotations = list(),
+    annotations_order = NULL
+) {
+    .new_struct(
+        c("SeriesBarsGraphData", "AbstractGraphData", "SchemaStruct"),
+        list(
+            figure_title = figure_title,
+            series = series,
+            order = order,
+            bars = bars,
+            annotations = annotations,
+            annotations_order = annotations_order
+        )
+    )
+}
+
+.struct_fields$SeriesBarsGraphData <- list(
+    figure_title = .check_maybe(.check_str),
+    series = .check_list(.to_struct("SeriesData")),
+    order = .check_maybe(.check_typed_indices),
+    bars = .to_struct("VectorEntitiesData"),
+    annotations = .check_list(.to_struct("AnnotationData")),
+    annotations_order = .check_maybe(.check_typed_indices)
+)
+
+.struct_wire$SeriesBarsGraphData <- list(
+    kind = "SeriesBarsGraphData",
+    fields = list(
+        figure_title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        series = list(write = .write_list(.write_struct), read = .read_list(.read_struct("SeriesData"))),
+        order = list(write = .write_maybe(.write_index_buffer), read = .read_maybe(.read_typed_indices)),
+        bars = list(write = .write_struct, read = .read_struct("VectorEntitiesData")),
+        annotations = list(write = .write_list(.write_struct), read = .read_list(.read_struct("AnnotationData"))),
+        annotations_order = list(write = .write_maybe(.write_index_buffer), read = .read_maybe(.read_typed_indices))
+    )
+)
+
+#' A graph showing multiple series of bars. See \link{SeriesBarsGraphData} and \link{SeriesBarsGraphConfiguration}.
+#'
+#' @param data What to display.
+#' @param configuration How to display it.
+#' @return A new \code{SeriesBarsGraph}.
+#' @export
+SeriesBarsGraph <- function(data = SeriesBarsGraphData(), configuration = SeriesBarsGraphConfiguration()) {
+    .new_struct(c("SeriesBarsGraph", "Graph", "SchemaStruct"), list(data = data, configuration = configuration))
+}
+
+.struct_fields$SeriesBarsGraph <- list(
+    data = .to_struct("SeriesBarsGraphData"),
+    configuration = .to_struct("SeriesBarsGraphConfiguration")
+)
+
+.struct_wire$SeriesBarsGraph <- list(
+    kind = "SeriesBarsGraph",
+    fields = list(
+        data = list(write = .write_struct, read = .read_struct("SeriesBarsGraphData")),
+        configuration = list(write = .write_struct, read = .read_struct("SeriesBarsGraphConfiguration"))
     )
 )
 

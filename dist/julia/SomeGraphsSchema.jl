@@ -15,6 +15,10 @@ export AxisConfiguration
 export BandConfiguration
 export BandsConfiguration
 export BandsData
+export BarsConfiguration
+export BarsGraph
+export BarsGraphConfiguration
+export BarsGraphData
 export BaseHoverFormat
 export BordersData
 export Box
@@ -69,12 +73,17 @@ export ScaleConfiguration
 export ScattersConfiguration
 export ScientificFormat
 export SelectionData
+export SeriesBarsGraph
+export SeriesBarsGraphConfiguration
+export SeriesBarsGraphData
+export SeriesData
 export SidePlacement
 export SizesConfiguration
 export SolidLine
 export StackFractions
 export StackValues
 export Stacking
+export SubGraphsConfiguration
 export ValuesOrientation
 export VectorEntitiesData
 export VectorHoverLine
@@ -222,7 +231,8 @@ If stacking elements, how to do so:
 The type of a figure we can display. This is a combination of some [`AbstractGraphData`](@ref) and
 [`AbstractGraphConfiguration`](@ref).
 
-Each kind of graph is an alias: [`PointsGraph`](@ref), [`LineGraph`](@ref) and [`LinesGraph`](@ref).
+Each kind of graph is an alias: [`PointsGraph`](@ref), [`LineGraph`](@ref), [`LinesGraph`](@ref), [`BarsGraph`](@ref)
+and [`SeriesBarsGraph`](@ref).
 """
 mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
     data::D
@@ -1559,9 +1569,9 @@ end
         is_shown::Bool = true
     end
 
-An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or
-columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the
-hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
+An annotation to attach to an axis. This applies to discrete axes (bars axis for a [`BarsGraph`](@ref) or the rows
+and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows
+the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
 [`SomeGraphs.Sources.put_vector_data!`](@ref) into [`SomeGraphs.Sources.rows_annotations_colors_vector_fields`](@ref))
 adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
 `is_shown` is left out of the graph, and gives up its place in the row of annotations.
@@ -1616,6 +1626,47 @@ function Base.setproperty!(value::AnnotationSize, name::Symbol, field_value)
         return setfield!(value, :gap, checked_integer(field_value, "AnnotationSize.gap"))
     end
     return setfield!(value, name, convert(fieldtype(AnnotationSize, name), field_value))
+end
+
+"""
+    @kwdef mutable struct SubGraphsConfiguration
+        separate::Bool = false
+        gap::Int = 10
+        minimal_size::Int = 10
+    end
+
+Specify whether the parts of a graph (e.g., its series or distributions) are shown in `separate` sub-graphs, next to
+each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is at least
+`minimal_size` pixels along the axis they are laid out on. That is, the least net data area along that axis (see
+[`FigureConfiguration`](@ref)) is at least the number of sub-graphs times the `minimal_size`. If not `separate`, the
+`gap` and `minimal_size` must be left at their defaults.
+
+  - `separate`: Whether each part is shown in its own sub-graph.
+  - `gap`: The gap between the sub-graphs, in pixels.
+  - `minimal_size`: The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along.
+"""
+@kwdef mutable struct SubGraphsConfiguration
+    separate::Bool = false
+    gap::Int = 10
+    minimal_size::Int = 10
+
+    function SubGraphsConfiguration(separate, gap, minimal_size)
+        return new(
+            separate,
+            checked_integer(gap, "SubGraphsConfiguration.gap"),
+            checked_integer(minimal_size, "SubGraphsConfiguration.minimal_size"),
+        )
+    end
+end
+
+function Base.setproperty!(value::SubGraphsConfiguration, name::Symbol, field_value)
+    if name === :gap
+        return setfield!(value, :gap, checked_integer(field_value, "SubGraphsConfiguration.gap"))
+    end
+    if name === :minimal_size
+        return setfield!(value, :minimal_size, checked_integer(field_value, "SubGraphsConfiguration.minimal_size"))
+    end
+    return setfield!(value, name, convert(fieldtype(SubGraphsConfiguration, name), field_value))
 end
 
 """
@@ -2402,6 +2453,280 @@ function LinesGraph(; data = LinesGraphData(), configuration = LinesGraphConfigu
 end
 
 """
+    @kwdef mutable struct BarsConfiguration
+        gap::Float32 = 0.02
+    end
+
+Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of
+fractions of the total graph size.
+
+  - `gap`: The gap between the bars, as a fraction of the total graph size.
+"""
+@kwdef mutable struct BarsConfiguration
+    gap::Float32 = 0.02
+
+    function BarsConfiguration(gap)
+        return new(checked_number(gap, "BarsConfiguration.gap"))
+    end
+end
+
+function Base.setproperty!(value::BarsConfiguration, name::Symbol, field_value)
+    if name === :gap
+        return setfield!(value, :gap, checked_number(field_value, "BarsConfiguration.gap"))
+    end
+    return setfield!(value, name, convert(fieldtype(BarsConfiguration, name), field_value))
+end
+
+"""
+    @kwdef mutable struct BarsGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        bar_axis::AxisConfiguration = AxisConfiguration()
+        value_bands::BandsConfiguration = BandsConfiguration()
+        values_orientation::ValuesOrientation = VerticalValues
+        colors::ColorsConfiguration = ColorsConfiguration()
+        bars::BarsConfiguration = BarsConfiguration()
+        annotations::AnnotationSize = AnnotationSize()
+    end
+
+Configure a graph for showing a single series of bars.
+
+By default the values are the `y` axis (`VerticalValues`). You can flip the axes using the `values_orientation`. You can
+specify bands for this axis using `value_bands`. The `bars` configure the bars themselves (see
+[`BarsConfiguration`](@ref)). The `colors` is used to control the color of the bars (if not specified, chosen
+automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors'
+`legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations
+shown next to the bars.
+
+The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have no
+meaning for an axis of names.
+
+The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so the
+bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`)
+overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.
+
+  - `figure`: How to size the overall figure.
+  - `value_axis`: The axis showing the values of the bars.
+  - `bar_axis`: The axis listing the bars.
+  - `value_bands`: Bands partitioning the graph by the value axis.
+  - `values_orientation`: Whether the values are shown in the vertical or the horizontal axis.
+  - `colors`: How to color the bars.
+  - `bars`: How to show the bars.
+  - `annotations`: The size of the annotations shown next to the bars.
+"""
+@kwdef mutable struct BarsGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    bar_axis::AxisConfiguration = AxisConfiguration()
+    value_bands::BandsConfiguration = BandsConfiguration()
+    values_orientation::ValuesOrientation = VerticalValues
+    colors::ColorsConfiguration = ColorsConfiguration()
+    bars::BarsConfiguration = BarsConfiguration()
+    annotations::AnnotationSize = AnnotationSize()
+end
+
+"""
+    @kwdef mutable struct BarsGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        values::VectorValuesData = VectorValuesData()
+        bars::VectorEntitiesData = VectorEntitiesData()
+        colors::VectorValuesData = VectorValuesData()
+        annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+        annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+        value_bands::BandsData = BandsData()
+    end
+
+The data for a graph of a single series of bars.
+
+The `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names,
+hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the graph,
+and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all bars have
+the same color); their title is the title of the color scale. You can even add annotations to the bars.
+
+If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
+including the ones that are not `is_shown`.
+
+  - `figure_title`: The title of the figure.
+  - `values`: The value of each bar; their title is the value axis title.
+  - `bars`: The names, hovers and mask of the bars.
+  - `colors`: The color of each bar; their title is the color scale title.
+  - `annotations`: Annotations shown next to the bars.
+  - `annotations_order`: The order to show the annotations in.
+  - `value_bands`: Override the offsets of the value bands.
+"""
+@kwdef mutable struct BarsGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    values::VectorValuesData = VectorValuesData()
+    bars::VectorEntitiesData = VectorEntitiesData()
+    colors::VectorValuesData = VectorValuesData()
+    annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+    annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+    value_bands::BandsData = BandsData()
+end
+
+"""
+    BarsGraph = Graph{BarsGraphData, BarsGraphConfiguration}
+
+A graph showing a single series of bars. See [`BarsGraphData`](@ref) and [`BarsGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const BarsGraph = Graph{BarsGraphData, BarsGraphConfiguration}
+
+function BarsGraph(; data = BarsGraphData(), configuration = BarsGraphConfiguration())::BarsGraph  # NOLINT
+    return BarsGraph(data, configuration)
+end
+
+"""
+    @kwdef mutable struct SeriesBarsGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        bar_axis::AxisConfiguration = AxisConfiguration()
+        values_orientation::ValuesOrientation = VerticalValues
+        bars::BarsConfiguration = BarsConfiguration()
+        annotations::AnnotationSize = AnnotationSize()
+        sub_graphs::SubGraphsConfiguration = SubGraphsConfiguration()
+        stacking::Maybe{Stacking} = nothing
+        mirrored::Bool = false
+    end
+
+Configure a graph for showing multiple series of bars.
+
+This is similar to [`BarsGraphConfiguration`](@ref), without the `colors` and `value_bands` (the colors of the bars are
+those of their series), and with an optional `stacking` for stacking the bars of the different series on top of each
+other. Alternatively, setting `sub_graphs.separate` will plot each series in its own separate sub-graph (see
+[`SubGraphsConfiguration`](@ref)); stacking can't be combined with separate sub-graphs. If neither is specified, then
+the bars will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking can't be
+combined with a log `value_axis`.
+
+The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so the
+bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`)
+overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.
+
+If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the left
+(or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair therefore
+needs a value axis per side, and both of them show the same range, so the two sides are drawn to the same scale. Without
+separate sub-graphs all the pairs share the same two value axes and are shown as groups (or stacked, given `stacking`).
+With them, each pair is a sub-graph, with two value axes of its own, and the `sub_graphs.gap` separates the pairs.
+
+  - `figure`: How to size the overall figure.
+  - `value_axis`: The axis showing the values of the bars.
+  - `bar_axis`: The axis listing the bars.
+  - `values_orientation`: Whether the values are shown in the vertical or the horizontal axis.
+  - `bars`: How to show the bars.
+  - `annotations`: The size of the annotations shown next to the bars.
+  - `sub_graphs`: Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their
+    minimal size.
+  - `stacking`: Stack the series on top of each other.
+  - `mirrored`: Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction.
+"""
+@kwdef mutable struct SeriesBarsGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    bar_axis::AxisConfiguration = AxisConfiguration()
+    values_orientation::ValuesOrientation = VerticalValues
+    bars::BarsConfiguration = BarsConfiguration()
+    annotations::AnnotationSize = AnnotationSize()
+    sub_graphs::SubGraphsConfiguration = SubGraphsConfiguration()
+    stacking::Maybe{Stacking} = nothing
+    mirrored::Bool = false
+end
+
+"""
+    @kwdef mutable struct SeriesData
+        values::VectorValuesData = VectorValuesData()
+        bars::VectorEntitiesData = VectorEntitiesData()
+        name::Maybe{String} = nothing
+        hover::Maybe{String} = nothing
+        is_shown::Bool = true
+        color::Maybe{String} = nothing
+    end
+
+One series of a [`SeriesBarsGraphData`](@ref). The `values` are required and numeric, one per bar; their title is the
+value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone. The
+`name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names can't then
+be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the series. A
+series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a `nothing`
+means the color is chosen automatically by Plotly.
+
+  - `values`: The value of each bar of the series; their title is the value axis title shared by all the series.
+  - `bars`: The names, hovers and mask of the bars of this series alone.
+  - `name`: The name of the series.
+  - `hover`: Prefixed to the hover of each bar of the series.
+  - `is_shown`: Whether to show the series at all.
+  - `color`: The color of all the bars of the series.
+"""
+@kwdef mutable struct SeriesData
+    values::VectorValuesData = VectorValuesData()
+    bars::VectorEntitiesData = VectorEntitiesData()
+    name::Maybe{String} = nothing
+    hover::Maybe{String} = nothing
+    is_shown::Bool = true
+    color::Maybe{String} = nothing
+end
+
+"""
+    @kwdef mutable struct SeriesBarsGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        series::AbstractVector{<:SeriesData} = SeriesData[]
+        order::Maybe{AbstractVector{<:Integer}} = nothing
+        bars::VectorEntitiesData = VectorEntitiesData()
+        annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+        annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+    end
+
+The data for a graph of multiple series of bars, a [`SeriesData`](@ref) per series.
+
+All the series must have the same number of bars. The value axis title is the title of the series' values: all the
+series that give one must give the same. The `bars` hold the names, hovers, mask and order shared by the bars of all the
+series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order (if any) is
+the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own, but not an
+order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and with
+`StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even add
+annotations to the bars.
+
+If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base; with
+separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including the ones
+that are not `is_shown`; these are then left out, so hiding a series shifts the rest rather than leaving a gap.
+
+The hover of a bar in a series is the `hover` of the series, then the shared hover of the bar, then the hover of the bar
+in the series, skipping whichever is not specified.
+
+  - `figure_title`: The title of the figure.
+  - `series`: The series of bars.
+  - `order`: The order to show the series in.
+  - `bars`: The names, hovers and mask of the bars, shared by all the series.
+  - `annotations`: Annotations shown next to the bars.
+  - `annotations_order`: The order to show the annotations in.
+"""
+@kwdef mutable struct SeriesBarsGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    series::AbstractVector{<:SeriesData} = SeriesData[]
+    order::Maybe{AbstractVector{<:Integer}} = nothing
+    bars::VectorEntitiesData = VectorEntitiesData()
+    annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+    annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+end
+
+"""
+    SeriesBarsGraph = Graph{SeriesBarsGraphData, SeriesBarsGraphConfiguration}
+
+A graph showing multiple series of bars. See [`SeriesBarsGraphData`](@ref) and [`SeriesBarsGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const SeriesBarsGraph = Graph{SeriesBarsGraphData, SeriesBarsGraphConfiguration}
+
+function SeriesBarsGraph(;  # NOLINT
+    data = SeriesBarsGraphData(),
+    configuration = SeriesBarsGraphConfiguration(),
+)::SeriesBarsGraph
+    return SeriesBarsGraph(data, configuration)
+end
+
+"""
     @kwdef mutable struct PixelRectangle
         left::Int
         top::Int
@@ -2732,6 +3057,10 @@ function Base.convert(::Type{AnnotationSize}, value::Tuple{Any, Any})::Annotatio
     return AnnotationSize(; size = value[1], gap = value[2])
 end
 
+function Base.convert(::Type{SubGraphsConfiguration}, value::Tuple{Any, Any, Any})::SubGraphsConfiguration
+    return SubGraphsConfiguration(; separate = value[1], gap = value[2], minimal_size = value[3])
+end
+
 function Base.convert(::Type{ScattersConfiguration}, value::Tuple{Any, Any, Any, Any})::ScattersConfiguration
     return ScattersConfiguration(;
         colors = value[1],
@@ -2886,6 +3215,77 @@ function Base.convert(::Type{LinesGraphData}, value::Tuple{Any, Any, Any, Any, A
         vertical_bands = value[4],
         horizontal_bands = value[5],
         diagonal_bands = value[6],
+    )
+end
+
+function Base.convert(::Type{BarsConfiguration}, value::Tuple{Any})::BarsConfiguration
+    return BarsConfiguration(; gap = value[1])
+end
+
+function Base.convert(
+    ::Type{BarsGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any},
+)::BarsGraphConfiguration
+    return BarsGraphConfiguration(;
+        figure = value[1],
+        value_axis = value[2],
+        bar_axis = value[3],
+        value_bands = value[4],
+        values_orientation = value[5],
+        colors = value[6],
+        bars = value[7],
+        annotations = value[8],
+    )
+end
+
+function Base.convert(::Type{BarsGraphData}, value::Tuple{Any, Any, Any, Any, Any, Any, Any})::BarsGraphData
+    return BarsGraphData(;
+        figure_title = value[1],
+        values = value[2],
+        bars = value[3],
+        colors = value[4],
+        annotations = value[5],
+        annotations_order = value[6],
+        value_bands = value[7],
+    )
+end
+
+function Base.convert(
+    ::Type{SeriesBarsGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::SeriesBarsGraphConfiguration
+    return SeriesBarsGraphConfiguration(;
+        figure = value[1],
+        value_axis = value[2],
+        bar_axis = value[3],
+        values_orientation = value[4],
+        bars = value[5],
+        annotations = value[6],
+        sub_graphs = value[7],
+        stacking = value[8],
+        mirrored = value[9],
+    )
+end
+
+function Base.convert(::Type{SeriesData}, value::Tuple{Any, Any, Any, Any, Any, Any})::SeriesData
+    return SeriesData(;
+        values = value[1],
+        bars = value[2],
+        name = value[3],
+        hover = value[4],
+        is_shown = value[5],
+        color = value[6],
+    )
+end
+
+function Base.convert(::Type{SeriesBarsGraphData}, value::Tuple{Any, Any, Any, Any, Any, Any})::SeriesBarsGraphData
+    return SeriesBarsGraphData(;
+        figure_title = value[1],
+        series = value[2],
+        order = value[3],
+        bars = value[4],
+        annotations = value[5],
+        annotations_order = value[6],
     )
 end
 
@@ -4103,6 +4503,10 @@ function read_struct(
         return read_struct(LineGraphConfiguration, json, reader, path)
     elseif kind == "LinesGraphConfiguration"
         return read_struct(LinesGraphConfiguration, json, reader, path)
+    elseif kind == "BarsGraphConfiguration"
+        return read_struct(BarsGraphConfiguration, json, reader, path)
+    elseif kind == "SeriesBarsGraphConfiguration"
+        return read_struct(SeriesBarsGraphConfiguration, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of AbstractGraphConfiguration: $(repr(kind))")
     end
@@ -4121,6 +4525,10 @@ function read_struct(
         return read_struct(LineGraphData, json, reader, path)
     elseif kind == "LinesGraphData"
         return read_struct(LinesGraphData, json, reader, path)
+    elseif kind == "BarsGraphData"
+        return read_struct(BarsGraphData, json, reader, path)
+    elseif kind == "SeriesBarsGraphData"
+        return read_struct(SeriesBarsGraphData, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of AbstractGraphData: $(repr(kind))")
     end
@@ -4134,6 +4542,10 @@ function read_struct(::Type{Graph}, @nospecialize(json), reader::WireReader, pat
         return read_struct(LineGraph, json, reader, path)
     elseif kind == "LinesGraph"
         return read_struct(LinesGraph, json, reader, path)
+    elseif kind == "BarsGraph"
+        return read_struct(BarsGraph, json, reader, path)
+    elseif kind == "SeriesBarsGraph"
+        return read_struct(SeriesBarsGraph, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of Graph: $(repr(kind))")
     end
@@ -5205,6 +5617,28 @@ function read_struct(::Type{AnnotationSize}, @nospecialize(json), ::WireReader, 
     )
 end
 
+function write_struct(value::SubGraphsConfiguration, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "separate" => write_boolean(value.separate, "$(path).separate"),
+        "gap" => write_integer(value.gap, "$(path).gap"),
+        "minimal_size" => write_integer(value.minimal_size, "$(path).minimal_size"),
+    )
+end
+
+function read_struct(
+    ::Type{SubGraphsConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::SubGraphsConfiguration
+    object = read_object(json, path, ("separate", "gap", "minimal_size"), nothing)
+    return SubGraphsConfiguration(
+        read_boolean(object["separate"], "$(path).separate"),
+        read_field_integer(object["gap"], "$(path).gap"),
+        read_field_integer(object["minimal_size"], "$(path).minimal_size"),
+    )
+end
+
 function write_struct(value::ScattersConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "colors" => write_struct(value.colors, writer, "$(path).colors"),
@@ -5922,6 +6356,345 @@ function read_struct(::Type{LinesGraph}, @nospecialize(json), reader::WireReader
     )
 end
 
+function write_struct(value::BarsConfiguration, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}("gap" => write_number(value.gap, "$(path).gap"))
+end
+
+function read_struct(
+    ::Type{BarsConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::BarsConfiguration
+    object = read_object(json, path, ("gap",), nothing)
+    return BarsConfiguration(read_float32(object["gap"], "$(path).gap"))
+end
+
+function write_struct(value::BarsGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "BarsGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "value_axis" => write_struct(value.value_axis, writer, "$(path).value_axis"),
+        "bar_axis" => write_struct(value.bar_axis, writer, "$(path).bar_axis"),
+        "value_bands" => write_struct(value.value_bands, writer, "$(path).value_bands"),
+        "values_orientation" => string(value.values_orientation),
+        "colors" => write_struct(value.colors, writer, "$(path).colors"),
+        "bars" => write_struct(value.bars, writer, "$(path).bars"),
+        "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
+    )
+end
+
+function read_struct(
+    ::Type{BarsGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::BarsGraphConfiguration
+    object = read_object(
+        json,
+        path,
+        ("figure", "value_axis", "bar_axis", "value_bands", "values_orientation", "colors", "bars", "annotations"),
+        "BarsGraphConfiguration",
+    )
+    return BarsGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(AxisConfiguration, object["value_axis"], reader, "$(path).value_axis"),
+        read_struct(AxisConfiguration, object["bar_axis"], reader, "$(path).bar_axis"),
+        read_struct(BandsConfiguration, object["value_bands"], reader, "$(path).value_bands"),
+        read_enum(ValuesOrientation, object["values_orientation"], "$(path).values_orientation"),
+        read_struct(ColorsConfiguration, object["colors"], reader, "$(path).colors"),
+        read_struct(BarsConfiguration, object["bars"], reader, "$(path).bars"),
+        read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
+    )
+end
+
+function write_struct(value::BarsGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "BarsGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "values" => write_struct(value.values, writer, "$(path).values"),
+        "bars" => write_struct(value.bars, writer, "$(path).bars"),
+        "colors" => write_struct(value.colors, writer, "$(path).colors"),
+        "annotations" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.annotations,
+            "$(path).annotations",
+        )::Vector{Dict{String, Any}},
+        "annotations_order" => (
+            let maybe_0 = value.annotations_order
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_buffer,
+                        maybe_0,
+                        writer,
+                        "$(path).annotations_order",
+                        :index,
+                    )::Dict{String, Any}
+                end
+            end
+        ),
+        "value_bands" => write_struct(value.value_bands, writer, "$(path).value_bands"),
+    )
+end
+
+function read_struct(
+    ::Type{BarsGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::BarsGraphData
+    object = read_object(
+        json,
+        path,
+        ("figure_title", "values", "bars", "colors", "annotations", "annotations_order", "value_bands"),
+        "BarsGraphData",
+    )
+    return Core.invokelatest(
+        BarsGraphData,
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_struct(VectorValuesData, object["values"], reader, "$(path).values"),
+        read_struct(VectorEntitiesData, object["bars"], reader, "$(path).bars"),
+        read_struct(VectorValuesData, object["colors"], reader, "$(path).colors"),
+        read_vector(
+            AnnotationData,
+            (element_0, path_0) -> read_struct(AnnotationData, element_0, reader, path_0),
+            object["annotations"],
+            "$(path).annotations",
+        ),
+        (
+            if object["annotations_order"] === nothing
+                nothing
+            else
+                read_bufferable(object["annotations_order"], reader, "$(path).annotations_order", :index)
+            end
+        ),
+        read_struct(BandsData, object["value_bands"], reader, "$(path).value_bands"),
+    )::BarsGraphData
+end
+
+function write_struct(value::BarsGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "BarsGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(::Type{BarsGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::BarsGraph
+    object = read_object(json, path, ("data", "configuration"), "BarsGraph")
+    return BarsGraph(
+        read_struct(BarsGraphData, object["data"], reader, "$(path).data"),
+        read_struct(BarsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
+function write_struct(value::SeriesBarsGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "SeriesBarsGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "value_axis" => write_struct(value.value_axis, writer, "$(path).value_axis"),
+        "bar_axis" => write_struct(value.bar_axis, writer, "$(path).bar_axis"),
+        "values_orientation" => string(value.values_orientation),
+        "bars" => write_struct(value.bars, writer, "$(path).bars"),
+        "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
+        "sub_graphs" => write_struct(value.sub_graphs, writer, "$(path).sub_graphs"),
+        "stacking" => (
+            let maybe_0 = value.stacking
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
+        "mirrored" => write_boolean(value.mirrored, "$(path).mirrored"),
+    )
+end
+
+function read_struct(
+    ::Type{SeriesBarsGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::SeriesBarsGraphConfiguration
+    object = read_object(
+        json,
+        path,
+        (
+            "figure",
+            "value_axis",
+            "bar_axis",
+            "values_orientation",
+            "bars",
+            "annotations",
+            "sub_graphs",
+            "stacking",
+            "mirrored",
+        ),
+        "SeriesBarsGraphConfiguration",
+    )
+    return SeriesBarsGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(AxisConfiguration, object["value_axis"], reader, "$(path).value_axis"),
+        read_struct(AxisConfiguration, object["bar_axis"], reader, "$(path).bar_axis"),
+        read_enum(ValuesOrientation, object["values_orientation"], "$(path).values_orientation"),
+        read_struct(BarsConfiguration, object["bars"], reader, "$(path).bars"),
+        read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
+        read_struct(SubGraphsConfiguration, object["sub_graphs"], reader, "$(path).sub_graphs"),
+        (object["stacking"] === nothing ? nothing : read_enum(Stacking, object["stacking"], "$(path).stacking")),
+        read_boolean(object["mirrored"], "$(path).mirrored"),
+    )
+end
+
+function write_struct(value::SeriesData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "values" => write_struct(value.values, writer, "$(path).values"),
+        "bars" => write_struct(value.bars, writer, "$(path).bars"),
+        "name" => (
+            let maybe_0 = value.name
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).name")
+            end
+        ),
+        "hover" => (
+            let maybe_0 = value.hover
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).hover")
+            end
+        ),
+        "is_shown" => write_boolean(value.is_shown, "$(path).is_shown"),
+        "color" => (
+            let maybe_0 = value.color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).color")
+            end
+        ),
+    )
+end
+
+function read_struct(::Type{SeriesData}, @nospecialize(json), reader::WireReader, path::AbstractString)::SeriesData
+    object = read_object(json, path, ("values", "bars", "name", "hover", "is_shown", "color"), nothing)
+    return SeriesData(
+        read_struct(VectorValuesData, object["values"], reader, "$(path).values"),
+        read_struct(VectorEntitiesData, object["bars"], reader, "$(path).bars"),
+        (object["name"] === nothing ? nothing : read_string(object["name"], "$(path).name")),
+        (object["hover"] === nothing ? nothing : read_string(object["hover"], "$(path).hover")),
+        read_boolean(object["is_shown"], "$(path).is_shown"),
+        (object["color"] === nothing ? nothing : read_string(object["color"], "$(path).color")),
+    )
+end
+
+function write_struct(value::SeriesBarsGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "SeriesBarsGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "series" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.series,
+            "$(path).series",
+        )::Vector{Dict{String, Any}},
+        "order" => (
+            let maybe_0 = value.order
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(write_buffer, maybe_0, writer, "$(path).order", :index)::Dict{String, Any}
+                end
+            end
+        ),
+        "bars" => write_struct(value.bars, writer, "$(path).bars"),
+        "annotations" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.annotations,
+            "$(path).annotations",
+        )::Vector{Dict{String, Any}},
+        "annotations_order" => (
+            let maybe_0 = value.annotations_order
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_buffer,
+                        maybe_0,
+                        writer,
+                        "$(path).annotations_order",
+                        :index,
+                    )::Dict{String, Any}
+                end
+            end
+        ),
+    )
+end
+
+function read_struct(
+    ::Type{SeriesBarsGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::SeriesBarsGraphData
+    object = read_object(
+        json,
+        path,
+        ("figure_title", "series", "order", "bars", "annotations", "annotations_order"),
+        "SeriesBarsGraphData",
+    )
+    return Core.invokelatest(
+        SeriesBarsGraphData,
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_vector(
+            SeriesData,
+            (element_0, path_0) -> read_struct(SeriesData, element_0, reader, path_0),
+            object["series"],
+            "$(path).series",
+        ),
+        (object["order"] === nothing ? nothing : read_bufferable(object["order"], reader, "$(path).order", :index)),
+        read_struct(VectorEntitiesData, object["bars"], reader, "$(path).bars"),
+        read_vector(
+            AnnotationData,
+            (element_0, path_0) -> read_struct(AnnotationData, element_0, reader, path_0),
+            object["annotations"],
+            "$(path).annotations",
+        ),
+        (
+            if object["annotations_order"] === nothing
+                nothing
+            else
+                read_bufferable(object["annotations_order"], reader, "$(path).annotations_order", :index)
+            end
+        ),
+    )::SeriesBarsGraphData
+end
+
+function write_struct(value::SeriesBarsGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "SeriesBarsGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(
+    ::Type{SeriesBarsGraph},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::SeriesBarsGraph
+    object = read_object(json, path, ("data", "configuration"), "SeriesBarsGraph")
+    return SeriesBarsGraph(
+        read_struct(SeriesBarsGraphData, object["data"], reader, "$(path).data"),
+        read_struct(SeriesBarsGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
 function write_struct(value::PixelRectangle, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "left" => write_integer(value.left, "$(path).left"),
@@ -6015,6 +6788,8 @@ PrecompileTools.@compile_workload begin
     precompile_wire(PointsGraph())
     precompile_wire(LineGraph())
     precompile_wire(LinesGraph())
+    precompile_wire(BarsGraph())
+    precompile_wire(SeriesBarsGraph())
     for (values, element) in (
         (Float32[1], :number),
         (Int32[1], :integer),

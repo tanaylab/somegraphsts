@@ -221,6 +221,60 @@
     },
     {
         "language": "julia",
+        "name": "BarsGraphData",
+        "field": "annotations",
+        "aspect": "type",
+        "reference": "Vector{AnnotationData}",
+        "ours": "AbstractVector{<:AnnotationData}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "BarsGraphData",
+        "field": "annotations_order",
+        "aspect": "type",
+        "reference": "Maybe{Vector{Int32}}",
+        "ours": "Maybe{AbstractVector{<:Integer}}",
+        "reason": "It holds indices of the annotations, so it is an Index vector, like the order of VectorEntitiesData."
+    },
+    {
+        "language": "julia",
+        "name": "SeriesBarsGraphData",
+        "field": "series",
+        "aspect": "type",
+        "reference": "Vector{SeriesData}",
+        "ours": "AbstractVector{<:SeriesData}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "SeriesBarsGraphData",
+        "field": "order",
+        "aspect": "type",
+        "reference": "Maybe{Vector{Int32}}",
+        "ours": "Maybe{AbstractVector{<:Integer}}",
+        "reason": "It holds indices of the series, so it is an Index vector, like the order of VectorEntitiesData."
+    },
+    {
+        "language": "julia",
+        "name": "SeriesBarsGraphData",
+        "field": "annotations",
+        "aspect": "type",
+        "reference": "Vector{AnnotationData}",
+        "ours": "AbstractVector{<:AnnotationData}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "SeriesBarsGraphData",
+        "field": "annotations_order",
+        "aspect": "type",
+        "reference": "Maybe{Vector{Int32}}",
+        "ours": "Maybe{AbstractVector{<:Integer}}",
+        "reason": "It holds indices of the annotations, so it is an Index vector, like the order of VectorEntitiesData."
+    },
+    {
+        "language": "julia",
         "name": "EdgesData",
         "field": "styles",
         "aspect": "type",
@@ -573,6 +627,33 @@
     },
     {
         "language": "python",
+        "name": "BarsGraphData",
+        "field": "annotations_order",
+        "aspect": "type",
+        "reference": "IntegersVector | None",
+        "ours": "npt.NDArray[np.integer[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "SeriesBarsGraphData",
+        "field": "order",
+        "aspect": "type",
+        "reference": "IntegersVector | None",
+        "ours": "npt.NDArray[np.integer[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
+        "name": "SeriesBarsGraphData",
+        "field": "annotations_order",
+        "aspect": "type",
+        "reference": "IntegersVector | None",
+        "ours": "npt.NDArray[np.integer[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
+    },
+    {
+        "language": "python",
         "name": "Graph",
         "field": "json",
         "aspect": "missing field",
@@ -626,76 +707,6 @@
         "field": "fig",
         "aspect": "missing field",
         "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphConfiguration",
-        "field": "x_axis",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphConfiguration",
-        "field": "y_axis",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphConfiguration",
-        "field": "same_scale",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphConfiguration",
-        "field": "points_title",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphConfiguration",
-        "field": "vertical_bands",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphConfiguration",
-        "field": "horizontal_bands",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphConfiguration",
-        "field": "diagonal_bands",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphData",
-        "field": "vertical_bands",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphData",
-        "field": "horizontal_bands",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
-    },
-    {
-        "language": "python",
-        "name": "AbstractGraphData",
-        "field": "diagonal_bands",
-        "aspect": "extra field",
-        "reason": "Every graph kind in the schema so far has it, so the base class declares it. Bars lack it."
     },
     {
         "language": "python",

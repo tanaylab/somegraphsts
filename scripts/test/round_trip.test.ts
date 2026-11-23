@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import {
+    check_bars_graph,
     check_line_graph,
     check_lines_graph,
     check_points_graph as check_real_points_graph,
+    check_series_bars_graph,
 } from "../../ts/src/schema/check_schema.js";
 import { SCHEMA_VERSION as REAL_SCHEMA_VERSION } from "../../ts/src/schema/types.ts";
 import { type SchemaCheck, validate_message } from "../../ts/src/validation.ts";
@@ -26,6 +28,8 @@ const REAL_CHECKS: Readonly<Record<string, SchemaCheck>> = {
     PointsGraph: check_real_points_graph,
     LineGraph: check_line_graph,
     LinesGraph: check_lines_graph,
+    BarsGraph: check_bars_graph,
+    SeriesBarsGraph: check_series_bars_graph,
 };
 
 // The invalid cases which only the readers of the wrappers reject, since the schema can't express their rules.

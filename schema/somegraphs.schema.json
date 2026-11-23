@@ -68,7 +68,9 @@
             "oneOf": [
                 { "$ref": "#/$defs/PointsGraphConfiguration" },
                 { "$ref": "#/$defs/LineGraphConfiguration" },
-                { "$ref": "#/$defs/LinesGraphConfiguration" }
+                { "$ref": "#/$defs/LinesGraphConfiguration" },
+                { "$ref": "#/$defs/BarsGraphConfiguration" },
+                { "$ref": "#/$defs/SeriesBarsGraphConfiguration" }
             ]
         },
         "AbstractGraphData": {
@@ -76,7 +78,9 @@
             "oneOf": [
                 { "$ref": "#/$defs/PointsGraphData" },
                 { "$ref": "#/$defs/LineGraphData" },
-                { "$ref": "#/$defs/LinesGraphData" }
+                { "$ref": "#/$defs/LinesGraphData" },
+                { "$ref": "#/$defs/BarsGraphData" },
+                { "$ref": "#/$defs/SeriesBarsGraphData" }
             ]
         },
         "Graph": {
@@ -84,7 +88,9 @@
             "oneOf": [
                 { "$ref": "#/$defs/PointsGraph" },
                 { "$ref": "#/$defs/LineGraph" },
-                { "$ref": "#/$defs/LinesGraph" }
+                { "$ref": "#/$defs/LinesGraph" },
+                { "$ref": "#/$defs/BarsGraph" },
+                { "$ref": "#/$defs/SeriesBarsGraph" }
             ]
         },
         "PixelSize": {
@@ -845,7 +851,7 @@
             }
         },
         "AnnotationData": {
-            "description": "An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g. {SomeGraphs.Sources.put_vector_data!} into {SomeGraphs.Sources.rows_annotations_colors_vector_fields}) adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.\n\nThe title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the annotation next to the axis, and titles its legend or color scale.\n\nThe `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones) is tightly coupled with the data.\n\nIf you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of at most two color scales in a graph, because \"reasons\".",
+            "description": "An annotation to attach to an axis. This applies to discrete axes (bars axis for a {BarsGraph} or the rows and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g. {SomeGraphs.Sources.put_vector_data!} into {SomeGraphs.Sources.rows_annotations_colors_vector_fields}) adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.\n\nThe title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the annotation next to the axis, and titles its legend or color scale.\n\nThe `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones) is tightly coupled with the data.\n\nIf you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of at most two color scales in a graph, because \"reasons\".",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -869,6 +875,24 @@
             "properties": {
                 "size": { "description": "The size of each annotation, in pixels.", "type": "integer", "default": 16 },
                 "gap": { "description": "The gap between annotations, in pixels.", "type": "integer", "default": 2 }
+            }
+        },
+        "SubGraphsConfiguration": {
+            "description": "Specify whether the parts of a graph (e.g., its series or distributions) are shown in `separate` sub-graphs, next to each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is at least `minimal_size` pixels along the axis they are laid out on. That is, the least net data area along that axis (see {FigureConfiguration}) is at least the number of sub-graphs times the `minimal_size`. If not `separate`, the `gap` and `minimal_size` must be left at their defaults.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "separate": {
+                    "description": "Whether each part is shown in its own sub-graph.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "gap": { "description": "The gap between the sub-graphs, in pixels.", "type": "integer", "default": 10 },
+                "minimal_size": {
+                    "description": "The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along.",
+                    "type": "integer",
+                    "default": 10
+                }
             }
         },
         "ScattersConfiguration": {
@@ -1492,6 +1516,290 @@
                     "description": "How to display it.",
                     "$ref": "#/$defs/LinesGraphConfiguration",
                     "default": { "kind": "LinesGraphConfiguration" }
+                }
+            }
+        },
+        "BarsConfiguration": {
+            "description": "Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of fractions of the total graph size.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "gap": {
+                    "description": "The gap between the bars, as a fraction of the total graph size.",
+                    "type": "number",
+                    "default": 0.02
+                }
+            }
+        },
+        "BarsGraphConfiguration": {
+            "description": "Configure a graph for showing a single series of bars.\n\nBy default the values are the `y` axis (`VerticalValues`). You can flip the axes using the `values_orientation`. You can specify bands for this axis using `value_bands`. The `bars` configure the bars themselves (see {BarsConfiguration}). The `colors` is used to control the color of the bars (if not specified, chosen automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors' `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations shown next to the bars.\n\nThe `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have no meaning for an axis of names.\n\nThe `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "BarsGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "value_axis": {
+                    "description": "The axis showing the values of the bars.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "bar_axis": {
+                    "description": "The axis listing the bars.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": {}
+                },
+                "value_bands": {
+                    "description": "Bands partitioning the graph by the value axis.",
+                    "$ref": "#/$defs/BandsConfiguration",
+                    "default": {}
+                },
+                "values_orientation": {
+                    "description": "Whether the values are shown in the vertical or the horizontal axis.",
+                    "$ref": "#/$defs/ValuesOrientation",
+                    "default": "VerticalValues"
+                },
+                "colors": {
+                    "description": "How to color the bars.",
+                    "$ref": "#/$defs/ColorsConfiguration",
+                    "default": {}
+                },
+                "bars": {
+                    "description": "How to show the bars.",
+                    "$ref": "#/$defs/BarsConfiguration",
+                    "default": {}
+                },
+                "annotations": {
+                    "description": "The size of the annotations shown next to the bars.",
+                    "$ref": "#/$defs/AnnotationSize",
+                    "default": {}
+                }
+            }
+        },
+        "BarsGraphData": {
+            "description": "The data for a graph of a single series of bars.\n\nThe `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names, hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the graph, and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all bars have the same color); their title is the title of the color scale. You can even add annotations to the bars.\n\nIf `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations, including the ones that are not `is_shown`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "BarsGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "values": {
+                    "description": "The value of each bar; their title is the value axis title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "bars": {
+                    "description": "The names, hovers and mask of the bars.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                },
+                "colors": {
+                    "description": "The color of each bar; their title is the color scale title.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "annotations": {
+                    "description": "Annotations shown next to the bars.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/AnnotationData" },
+                    "default": []
+                },
+                "annotations_order": {
+                    "description": "The order to show the annotations in.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Index" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
+                "value_bands": {
+                    "description": "Override the offsets of the value bands.",
+                    "$ref": "#/$defs/BandsData",
+                    "default": {}
+                }
+            }
+        },
+        "BarsGraph": {
+            "description": "A graph showing a single series of bars. See {BarsGraphData} and {BarsGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "BarsGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/BarsGraphData",
+                    "default": { "kind": "BarsGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/BarsGraphConfiguration",
+                    "default": { "kind": "BarsGraphConfiguration" }
+                }
+            }
+        },
+        "SeriesBarsGraphConfiguration": {
+            "description": "Configure a graph for showing multiple series of bars.\n\nThis is similar to {BarsGraphConfiguration}, without the `colors` and `value_bands` (the colors of the bars are those of their series), and with an optional `stacking` for stacking the bars of the different series on top of each other. Alternatively, setting `sub_graphs.separate` will plot each series in its own separate sub-graph (see {SubGraphsConfiguration}); stacking can't be combined with separate sub-graphs. If neither is specified, then the bars will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking can't be combined with a log `value_axis`.\n\nThe `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.\n\nIf `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair therefore needs a value axis per side, and both of them show the same range, so the two sides are drawn to the same scale. Without separate sub-graphs all the pairs share the same two value axes and are shown as groups (or stacked, given `stacking`). With them, each pair is a sub-graph, with two value axes of its own, and the `sub_graphs.gap` separates the pairs.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "SeriesBarsGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "value_axis": {
+                    "description": "The axis showing the values of the bars.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": { "expand_fraction": 0.01 }
+                },
+                "bar_axis": {
+                    "description": "The axis listing the bars.",
+                    "$ref": "#/$defs/AxisConfiguration",
+                    "default": {}
+                },
+                "values_orientation": {
+                    "description": "Whether the values are shown in the vertical or the horizontal axis.",
+                    "$ref": "#/$defs/ValuesOrientation",
+                    "default": "VerticalValues"
+                },
+                "bars": {
+                    "description": "How to show the bars.",
+                    "$ref": "#/$defs/BarsConfiguration",
+                    "default": {}
+                },
+                "annotations": {
+                    "description": "The size of the annotations shown next to the bars.",
+                    "$ref": "#/$defs/AnnotationSize",
+                    "default": {}
+                },
+                "sub_graphs": {
+                    "description": "Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.",
+                    "$ref": "#/$defs/SubGraphsConfiguration",
+                    "default": {}
+                },
+                "stacking": {
+                    "description": "Stack the series on top of each other.",
+                    "oneOf": [{ "$ref": "#/$defs/Stacking" }, { "type": "null" }],
+                    "default": null
+                },
+                "mirrored": {
+                    "description": "Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction.",
+                    "type": "boolean",
+                    "default": false
+                }
+            }
+        },
+        "SeriesData": {
+            "description": "One series of a {SeriesBarsGraphData}. The `values` are required and numeric, one per bar; their title is the value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone. The `name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names can't then be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the series. A series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a {null} means the color is chosen automatically by Plotly.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "values": {
+                    "description": "The value of each bar of the series; their title is the value axis title shared by all the series.",
+                    "$ref": "#/$defs/VectorValuesData",
+                    "default": {}
+                },
+                "bars": {
+                    "description": "The names, hovers and mask of the bars of this series alone.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                },
+                "name": {
+                    "description": "The name of the series.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "hover": {
+                    "description": "Prefixed to the hover of each bar of the series.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "is_shown": { "description": "Whether to show the series at all.", "type": "boolean", "default": true },
+                "color": {
+                    "description": "The color of all the bars of the series.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
+        "SeriesBarsGraphData": {
+            "description": "The data for a graph of multiple series of bars, a {SeriesData} per series.\n\nAll the series must have the same number of bars. The value axis title is the title of the series' values: all the series that give one must give the same. The `bars` hold the names, hovers, mask and order shared by the bars of all the series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order (if any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own, but not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and with `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even add annotations to the bars.\n\nIf `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base; with separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including the ones that are not `is_shown`; these are then left out, so hiding a series shifts the rest rather than leaving a gap.\n\nThe hover of a bar in a series is the `hover` of the series, then the shared hover of the bar, then the hover of the bar in the series, skipping whichever is not specified.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "SeriesBarsGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "series": {
+                    "description": "The series of bars.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/SeriesData" },
+                    "default": []
+                },
+                "order": {
+                    "description": "The order to show the series in.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Index" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
+                "bars": {
+                    "description": "The names, hovers and mask of the bars, shared by all the series.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                },
+                "annotations": {
+                    "description": "Annotations shown next to the bars.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/AnnotationData" },
+                    "default": []
+                },
+                "annotations_order": {
+                    "description": "The order to show the annotations in.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Index" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                }
+            }
+        },
+        "SeriesBarsGraph": {
+            "description": "A graph showing multiple series of bars. See {SeriesBarsGraphData} and {SeriesBarsGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "SeriesBarsGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/SeriesBarsGraphData",
+                    "default": { "kind": "SeriesBarsGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/SeriesBarsGraphConfiguration",
+                    "default": { "kind": "SeriesBarsGraphConfiguration" }
                 }
             }
         }

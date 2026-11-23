@@ -51,7 +51,12 @@ export interface Buffer {
  * multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
  * for specific entities in the data.
  */
-export type AbstractGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration | LinesGraphConfiguration;
+export type AbstractGraphConfiguration =
+    | PointsGraphConfiguration
+    | LineGraphConfiguration
+    | LinesGraphConfiguration
+    | BarsGraphConfiguration
+    | SeriesBarsGraphConfiguration;
 
 /**
  * Some data of a {@link Graph} specifies what to display the data while being (as much as possible) independent of how
@@ -59,13 +64,13 @@ export type AbstractGraphConfiguration = PointsGraphConfiguration | LineGraphCon
  * multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
  * for specific entities in the data.
  */
-export type AbstractGraphData = PointsGraphData | LineGraphData | LinesGraphData;
+export type AbstractGraphData = PointsGraphData | LineGraphData | LinesGraphData | BarsGraphData | SeriesBarsGraphData;
 
 /**
  * The type of a figure we can display. This is a combination of some {@link AbstractGraphData} and {@link
  * AbstractGraphConfiguration}.
  */
-export type Graph = PointsGraph | LineGraph | LinesGraph;
+export type Graph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph;
 
 /** A width and a height, in whole pixels, which are 1/96 of an inch. */
 export interface PixelSize {
@@ -785,12 +790,12 @@ export interface MatrixEntitiesData {
 }
 
 /**
- * An annotation to attach to an axis. This applies to discrete axes (bars axis for a `BarsGraph` or the rows and/or
- * columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the
- * hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
- * `SomeGraphs.Sources.put_vector_data!` into `SomeGraphs.Sources.rows_annotations_colors_vector_fields`) adds a line of
- * the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not `is_shown` is
- * left out of the graph, and gives up its place in the row of annotations.
+ * An annotation to attach to an axis. This applies to discrete axes (bars axis for a {@link BarsGraph} or the rows
+ * and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation
+ * shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's
+ * view (e.g. `SomeGraphs.Sources.put_vector_data!` into `SomeGraphs.Sources.rows_annotations_colors_vector_fields`)
+ * adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
+ * `is_shown` is left out of the graph, and gives up its place in the row of annotations.
  *
  * The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
  * annotation next to the axis, and titles its legend or color scale.
@@ -820,6 +825,22 @@ export interface AnnotationSize {
     size: number;
     /** The gap between annotations, in pixels. */
     gap: number;
+}
+
+/**
+ * Specify whether the parts of a graph (e.g., its series or distributions) are shown in `separate` sub-graphs, next to
+ * each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is at
+ * least `minimal_size` pixels along the axis they are laid out on. That is, the least net data area along that axis
+ * (see {@link FigureConfiguration}) is at least the number of sub-graphs times the `minimal_size`. If not `separate`,
+ * the `gap` and `minimal_size` must be left at their defaults.
+ */
+export interface SubGraphsConfiguration {
+    /** Whether each part is shown in its own sub-graph. */
+    separate: boolean;
+    /** The gap between the sub-graphs, in pixels. */
+    gap: number;
+    /** The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along. */
+    minimal_size: number;
 }
 
 /**
@@ -1260,6 +1281,210 @@ export interface LinesGraph {
     data: LinesGraphData;
     /** How to display it. */
     configuration: LinesGraphConfiguration;
+}
+
+/**
+ * Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of
+ * fractions of the total graph size.
+ */
+export interface BarsConfiguration {
+    /** The gap between the bars, as a fraction of the total graph size. */
+    gap: number;
+}
+
+/**
+ * Configure a graph for showing a single series of bars.
+ *
+ * By default the values are the `y` axis (`VerticalValues`). You can flip the axes using the `values_orientation`. You
+ * can specify bands for this axis using `value_bands`. The `bars` configure the bars themselves (see {@link
+ * BarsConfiguration}). The `colors` is used to control the color of the bars (if not specified, chosen automatically by
+ * Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors' `legend` can
+ * only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations shown next
+ * to the bars.
+ *
+ * The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have
+ * no meaning for an axis of names.
+ *
+ * The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
+ * the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
+ * `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.
+ */
+export interface BarsGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "BarsGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** The axis showing the values of the bars. */
+    value_axis: AxisConfiguration;
+    /** The axis listing the bars. */
+    bar_axis: AxisConfiguration;
+    /** Bands partitioning the graph by the value axis. */
+    value_bands: BandsConfiguration;
+    /** Whether the values are shown in the vertical or the horizontal axis. */
+    values_orientation: ValuesOrientation;
+    /** How to color the bars. */
+    colors: ColorsConfiguration;
+    /** How to show the bars. */
+    bars: BarsConfiguration;
+    /** The size of the annotations shown next to the bars. */
+    annotations: AnnotationSize;
+}
+
+/**
+ * The data for a graph of a single series of bars.
+ *
+ * The `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names,
+ * hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the
+ * graph, and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all
+ * bars have the same color); their title is the title of the color scale. You can even add annotations to the bars.
+ *
+ * If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
+ * including the ones that are not `is_shown`.
+ */
+export interface BarsGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "BarsGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The value of each bar; their title is the value axis title. */
+    values: VectorValuesData;
+    /** The names, hovers and mask of the bars. */
+    bars: VectorEntitiesData;
+    /** The color of each bar; their title is the color scale title. */
+    colors: VectorValuesData;
+    /** Annotations shown next to the bars. */
+    annotations: AnnotationData[];
+    /** The order to show the annotations in. */
+    annotations_order: Index[] | Buffer | null;
+    /** Override the offsets of the value bands. */
+    value_bands: BandsData;
+}
+
+/** A graph showing a single series of bars. See {@link BarsGraphData} and {@link BarsGraphConfiguration}. */
+export interface BarsGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "BarsGraph";
+    /** What to display. */
+    data: BarsGraphData;
+    /** How to display it. */
+    configuration: BarsGraphConfiguration;
+}
+
+/**
+ * Configure a graph for showing multiple series of bars.
+ *
+ * This is similar to {@link BarsGraphConfiguration}, without the `colors` and `value_bands` (the colors of the bars are
+ * those of their series), and with an optional `stacking` for stacking the bars of the different series on top of each
+ * other. Alternatively, setting `sub_graphs.separate` will plot each series in its own separate sub-graph (see {@link
+ * SubGraphsConfiguration}); stacking can't be combined with separate sub-graphs. If neither is specified, then the bars
+ * will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking can't be combined
+ * with a log `value_axis`.
+ *
+ * The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
+ * the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
+ * `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.
+ *
+ * If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the
+ * left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair
+ * therefore needs a value axis per side, and both of them show the same range, so the two sides are drawn to the same
+ * scale. Without separate sub-graphs all the pairs share the same two value axes and are shown as groups (or stacked,
+ * given `stacking`). With them, each pair is a sub-graph, with two value axes of its own, and the `sub_graphs.gap`
+ * separates the pairs.
+ */
+export interface SeriesBarsGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "SeriesBarsGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** The axis showing the values of the bars. */
+    value_axis: AxisConfiguration;
+    /** The axis listing the bars. */
+    bar_axis: AxisConfiguration;
+    /** Whether the values are shown in the vertical or the horizontal axis. */
+    values_orientation: ValuesOrientation;
+    /** How to show the bars. */
+    bars: BarsConfiguration;
+    /** The size of the annotations shown next to the bars. */
+    annotations: AnnotationSize;
+    /**
+     * Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
+     */
+    sub_graphs: SubGraphsConfiguration;
+    /** Stack the series on top of each other. */
+    stacking: Stacking | null;
+    /** Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction. */
+    mirrored: boolean;
+}
+
+/**
+ * One series of a {@link SeriesBarsGraphData}. The `values` are required and numeric, one per bar; their title is the
+ * value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone. The
+ * `name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names can't
+ * then be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the
+ * series. A series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a
+ * `null` means the color is chosen automatically by Plotly.
+ */
+export interface SeriesData {
+    /** The value of each bar of the series; their title is the value axis title shared by all the series. */
+    values: VectorValuesData;
+    /** The names, hovers and mask of the bars of this series alone. */
+    bars: VectorEntitiesData;
+    /** The name of the series. */
+    name: string | null;
+    /** Prefixed to the hover of each bar of the series. */
+    hover: string | null;
+    /** Whether to show the series at all. */
+    is_shown: boolean;
+    /** The color of all the bars of the series. */
+    color: string | null;
+}
+
+/**
+ * The data for a graph of multiple series of bars, a {@link SeriesData} per series.
+ *
+ * All the series must have the same number of bars. The value axis title is the title of the series' values: all the
+ * series that give one must give the same. The `bars` hold the names, hovers, mask and order shared by the bars of all
+ * the series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order (if
+ * any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own, but
+ * not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and with
+ * `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even add
+ * annotations to the bars.
+ *
+ * If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base;
+ * with separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including
+ * the ones that are not `is_shown`; these are then left out, so hiding a series shifts the rest rather than leaving a
+ * gap.
+ *
+ * The hover of a bar in a series is the `hover` of the series, then the shared hover of the bar, then the hover of the
+ * bar in the series, skipping whichever is not specified.
+ */
+export interface SeriesBarsGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "SeriesBarsGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The series of bars. */
+    series: SeriesData[];
+    /** The order to show the series in. */
+    order: Index[] | Buffer | null;
+    /** The names, hovers and mask of the bars, shared by all the series. */
+    bars: VectorEntitiesData;
+    /** Annotations shown next to the bars. */
+    annotations: AnnotationData[];
+    /** The order to show the annotations in. */
+    annotations_order: Index[] | Buffer | null;
+}
+
+/**
+ * A graph showing multiple series of bars. See {@link SeriesBarsGraphData} and {@link SeriesBarsGraphConfiguration}.
+ */
+export interface SeriesBarsGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "SeriesBarsGraph";
+    /** What to display. */
+    data: SeriesBarsGraphData;
+    /** How to display it. */
+    configuration: SeriesBarsGraphConfiguration;
 }
 
 /** A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner. */
