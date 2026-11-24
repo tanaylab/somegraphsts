@@ -375,6 +375,11 @@
                     "type": "array",
                     "items": { "$ref": "#/$defs/DistributionStyle" },
                     "default": ["CurveDistribution"]
+                },
+                "style": {
+                    "description": "The style of the line, if any.",
+                    "oneOf": [{ "$ref": "#/$defs/LineStyle" }, { "type": "null" }],
+                    "default": null
                 }
             }
         },

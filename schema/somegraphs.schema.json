@@ -72,7 +72,8 @@
                 { "$ref": "#/$defs/BarsGraphConfiguration" },
                 { "$ref": "#/$defs/SeriesBarsGraphConfiguration" },
                 { "$ref": "#/$defs/DistributionGraphConfiguration" },
-                { "$ref": "#/$defs/DistributionsGraphConfiguration" }
+                { "$ref": "#/$defs/DistributionsGraphConfiguration" },
+                { "$ref": "#/$defs/HeatmapGraphConfiguration" }
             ]
         },
         "AbstractGraphData": {
@@ -84,7 +85,8 @@
                 { "$ref": "#/$defs/BarsGraphData" },
                 { "$ref": "#/$defs/SeriesBarsGraphData" },
                 { "$ref": "#/$defs/DistributionGraphData" },
-                { "$ref": "#/$defs/DistributionsGraphData" }
+                { "$ref": "#/$defs/DistributionsGraphData" },
+                { "$ref": "#/$defs/HeatmapGraphData" }
             ]
         },
         "AbstractPartData": {
@@ -104,7 +106,8 @@
                 { "$ref": "#/$defs/BarsGraph" },
                 { "$ref": "#/$defs/SeriesBarsGraph" },
                 { "$ref": "#/$defs/DistributionGraph" },
-                { "$ref": "#/$defs/DistributionsGraph" }
+                { "$ref": "#/$defs/DistributionsGraph" },
+                { "$ref": "#/$defs/HeatmapGraph" }
             ]
         },
         "PixelSize": {
@@ -146,7 +149,7 @@
             }
         },
         "FigureConfiguration": {
-            "description": "Generic configuration that applies to the whole figure. Each complete `AbstractGraphConfiguration` contains a `figure` field of this type.\n\nThe optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified in the same units.\n\nInstead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the `data_size` (see `GraphSizes`). The figure's size is then whatever holds this data area, beside the margins, annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension is an error.\n\nYou can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's area, that is, the margins).\n\nThe legends and color scales of a graph (see {LegendConfiguration}) are in a side panel to the right of the plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't specified, the fractions are computed for Plotly's default height (450 pixels).\n\nA size too small for the graph's content is an error. The net data area (see `GraphSizes`) must be at least the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.",
+            "description": "Generic configuration that applies to the whole figure. Each complete {AbstractGraphConfiguration} contains a `figure` field of this type.\n\nThe optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified in the same units.\n\nInstead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the `data_size` (see {GraphSizes}). The figure's size is then whatever holds this data area, beside the margins, annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension is an error.\n\nYou can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's area, that is, the margins).\n\nThe legends and color scales of a graph (see {LegendConfiguration}) are in a side panel to the right of the plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't specified, the fractions are computed for Plotly's default height (450 pixels).\n\nA size too small for the graph's content is an error. The net data area (see {GraphSizes}) must be at least the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -547,7 +550,7 @@
             }
         },
         "HoverFormat": {
-            "description": "How to show each value as hover text (see {SomeGraphs.Sources.put_vector_data!}): a {BaseHoverFormat}, or a {LogFormat}, which adds the exponent of the value to one.",
+            "description": "How to show each value as hover text: a {BaseHoverFormat}, or a {LogFormat}, which adds the exponent of the value to one.",
             "oneOf": [{ "$ref": "#/$defs/BaseHoverFormat" }, { "$ref": "#/$defs/LogFormat" }]
         },
         "BaseHoverFormat": {
@@ -559,7 +562,7 @@
             ]
         },
         "NumberFormat": {
-            "description": "Show each value as its {SomeGraphs.NumberTexts.number_text} with these fields. Exactly one of `digits` and `sigdigits` must be given, as in `round`. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a log scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.",
+            "description": "Show each value as a decimal number with these fields. Exactly one of `digits` and `sigdigits` must be given. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a log scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.",
             "type": "object",
             "additionalProperties": false,
             "required": ["kind"],
@@ -583,7 +586,7 @@
             }
         },
         "PercentFormat": {
-            "description": "Show each value (a fraction) as its {SomeGraphs.NumberTexts.percent_text} with these fields (e.g., `25.0%` for `0.25` with 1 digit, or `0.123%` for `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is set.",
+            "description": "Show each value (a fraction) as a percent with these fields (e.g., `25.0%` for `0.25` with 1 digit, or `0.123%` for `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is set.",
             "type": "object",
             "additionalProperties": false,
             "required": ["kind"],
@@ -607,7 +610,7 @@
             }
         },
         "ScientificFormat": {
-            "description": "Show each value as its {SomeGraphs.NumberTexts.scientific_text} with these fields (e.g., `1.23e-02` for `0.012345` with 2 digits).",
+            "description": "Show each value in scientific notation with these fields (e.g., `1.23e-02` for `0.012345` with 2 digits).",
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "digits"],
@@ -661,7 +664,7 @@
             }
         },
         "VectorHoverValues": {
-            "description": "A line of the hover of each of some {VectorEntitiesData}: its entry of the `values` as text, by the `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating point value has 3 significant digits, and any other value is as Julia prints it. The text is made when the figure is built, so the line holds the `values` themselves.",
+            "description": "A line of the hover of each of some {VectorEntitiesData}: its entry of the `values` as text, by the `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating point value is shown with 3 significant digits, an integer value is shown in full, and a string is shown as is. The text is made when the figure is built, so the line holds the `values` themselves.",
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "values"],
@@ -747,7 +750,7 @@
             }
         },
         "VectorEntitiesData": {
-            "description": "The names, hovers, mask and order of one set of entities of a graph (the points of a points graph, the bars of a bars graph, ...), shared by all the roles of these entities.\n\nThe `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of their axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to say about an entity *in addition* to its name. Each line is a {VectorHoverLine}, with an entry per entity. They are joined when the figure is built, in their order, and a line which the hover of an entity already has is not repeated. A put adds a line (see {SomeGraphs.Sources.add_hovers!}). Hovers are only shown in interactive graphs (or when saving an HTML file). Without any hover lines or names, an entity has no hover at all.\n\nThe name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that axis. Points (of a scatter or of a distribution) are titled by the `points_title` of the graph's configuration. Without a title, the name line is just the name.\n\nThe mask hides an arbitrary subset of the entities. Hidden entities are still part of the data: they take part in whatever is computed from it (axis ranges, clustering), unless the relevant configuration says otherwise (see `include_hidden` in {ScaleConfiguration}). They are just not drawn.\n\nThe `order` is a permutation of the entities. What it means depends on the graph: the order the points of a scatter graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a heatmap. It describes all the entities, hidden ones included. A graph which has no use for an order of some entities rejects it rather than ignoring it.",
+            "description": "The names, hovers, mask and order of one set of entities of a graph (the points of a points graph, the bars of a bars graph, ...), shared by all the roles of these entities.\n\nThe `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of their axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to say about an entity *in addition* to its name. Each line is a {VectorHoverLine}, with an entry per entity. They are joined when the figure is built, in their order, and a line which the hover of an entity already has is not repeated. Putting values into the graph adds a line. Hovers are only shown in interactive graphs (or when saving an HTML file). Without any hover lines or names, an entity has no hover at all.\n\nThe name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that axis. Points (of a scatter or of a distribution) are titled by the `points_title` of the graph's configuration. Without a title, the name line is just the name.\n\nThe mask hides an arbitrary subset of the entities. Hidden entities are still part of the data: they take part in whatever is computed from it (axis ranges, clustering), unless the relevant configuration says otherwise (see `include_hidden` in {ScaleConfiguration}). They are just not drawn.\n\nThe `order` is a permutation of the entities. What it means depends on the graph: the order the points of a scatter graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a heatmap. It describes all the entities, hidden ones included. A graph which has no use for an order of some entities rejects it rather than ignoring it.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -787,7 +790,7 @@
             }
         },
         "ArrangementData": {
-            "description": "The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.\n\nBy default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other dimension holds whatever features you want to cluster by, and need not match. For efficiency the rows `arrange_by` matrix should be in row-major layout, but that's not critical.\n\nAlternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see `HeatmapSideConfiguration` for how they take part in the layout.\n\nIf `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer level of grouping nested in the groups. Neither has a title.\n\nThe `order_by` values (numbers, one per entry) give the order of the entities instead of their `order`. The entries are ordered by ascending value, and entries with the same value keep their order. Specifying both `order_by` and the `order` of the entities is an error. The `order_by` has no title.\n\nThe `arrange_by` matrix and the `order_by` values do different things. The matrix holds the features the entries are clustered by, so it decides which entries end up next to each other. The values say where the entries should go. When the side is clustered, the tree is built from the matrix, and then its branches are reordered to be as close as possible to the `order_by` order. Otherwise the `order_by` order is the final order. The matrix then only shapes the tree built around that order (an `OrderTree`), if there is one.",
+            "description": "The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.\n\nBy default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other dimension holds whatever features you want to cluster by, and need not match.\n\nAlternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see {HeatmapSideConfiguration} for how they take part in the layout.\n\nIf `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer level of grouping nested in the groups. Neither has a title.\n\nThe `order_by` values (numbers, one per entry) give the order of the entities instead of their `order`. The entries are ordered by ascending value, and entries with the same value keep their order. Specifying both `order_by` and the `order` of the entities is an error. The `order_by` has no title.\n\nThe `arrange_by` matrix and the `order_by` values do different things. The matrix holds the features the entries are clustered by, so it decides which entries end up next to each other. The values say where the entries should go. When the side is clustered, the tree is built from the matrix, and then its branches are reordered to be as close as possible to the `order_by` order. Otherwise the `order_by` order is the final order. The matrix then only shapes the tree built around that order (an `OrderTree`), if there is one.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -865,7 +868,7 @@
             }
         },
         "AnnotationData": {
-            "description": "An annotation to attach to an axis. This applies to discrete axes (bars axis for a {BarsGraph} or the rows and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g. {SomeGraphs.Sources.put_vector_data!} into {SomeGraphs.Sources.rows_annotations_colors_vector_fields}) adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.\n\nThe title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the annotation next to the axis, and titles its legend or color scale.\n\nThe `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones) is tightly coupled with the data.\n\nIf you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of at most two color scales in a graph, because \"reasons\".",
+            "description": "An annotation to attach to an axis. This applies to discrete axes (bars axis for a {BarsGraph} or the rows and/or columns of a {HeatmapGraph}). The `values` are required, one per entry of the axis. Hovering an annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.\n\nThe title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the annotation next to the axis, and titles its legend or color scale.\n\nThe `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones) is tightly coupled with the data.\n\nIf you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of at most two color scales in a graph, because \"reasons\".",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -933,7 +936,7 @@
             }
         },
         "PointsGraphConfiguration": {
-            "description": "Configure a graph for showing a scatter of points and/or edges.\n\nThe `points_title` (if any) titles the names of the points in their hovers, as `title: name`.\n\nThe sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their sizes can draw.\n\nIf `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted above the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.\n\nThe `borders` is used if the {PointsGraphData} contains the `borders` colors, sizes and/or mask, or if the `borders` specifies a `fixed` color or size. This allows displaying some additional data per point.\n\nUsing the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The `diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes have the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X + offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is a rare case where we must break orthogonality between flags, as switching between linear and log scales must be accompanied by patching the diagonal band offsets to match.\n\nIf `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively. Plotly keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the bottom. An HTML page of the graph (see {SomeGraphs.Common.graph_to_html}) does the same whatever its width. Like `diagonal_bands`, this requires both axes to have the same `log_base` and `percent`.\n\nA point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its real place.\n\nThere is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`, `borders` and/or `edges`. There's no way to create a legend for edge styles.\n\nContinuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we didn't find (m)any use cases for them.",
+            "description": "Configure a graph for showing a scatter of points and/or edges.\n\nThe `points_title` (if any) titles the names of the points in their hovers, as `title: name`.\n\nThe sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their sizes can draw.\n\nIf `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted above the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.\n\nThe `borders` is used if the {PointsGraphData} contains the `borders` colors, sizes and/or mask, or if the `borders` specifies a `fixed` color or size. This allows displaying some additional data per point.\n\nUsing the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The `diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes have the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X + offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is a rare case where we must break orthogonality between flags, as switching between linear and log scales must be accompanied by patching the diagonal band offsets to match.\n\nIf `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively. Plotly keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the bottom. An HTML page of the graph does the same whatever its width. Like `diagonal_bands`, this requires both axes to have the same `log_base` and `percent`.\n\nA point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its real place.\n\nThere is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`, `borders` and/or `edges`. There's no way to create a legend for edge styles.\n\nContinuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we didn't find (m)any use cases for them.",
             "type": "object",
             "additionalProperties": false,
             "required": ["kind"],
@@ -1119,7 +1122,7 @@
             }
         },
         "SelectionData": {
-            "description": "The selection of a {PointsGraphData}: an area of the graph. The area is either a `box` (a {Box}), or a `polygon` (a {Point} per vertex), but not both. The coordinates are in the same units as the `x` and `y` data, like the offsets of {BandsData}.\n\nThe area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in log scale.\n\nSelecting points in an interactive figure does not change this field; the new selection is available through the interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).",
+            "description": "The selection of a {PointsGraphData}: an area of the graph. The area is either a `box` (a {Box}), or a `polygon` (a {Point} per vertex), but not both. The coordinates are in the same units as the `x` and `y` data, like the offsets of {BandsData}.\n\nThe area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in log scale.\n\nSelecting points in an interactive figure does not change this field. The interactive display reports the new selection.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -1912,7 +1915,7 @@
             }
         },
         "DistributionsGraphConfiguration": {
-            "description": "Configure a graph for showing multiple distributions.\n\nThis is similar to {DistributionGraphConfiguration}, with additions to deal with having multiple distributions. The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a `series_axis.title`.\n\nBy default, the distributions are plotted next to each other, each in its own sub-graph (see {SubGraphsConfiguration}). If `sub_graphs.separate` is false, overlay the distributions on top of each other; this can't be done for the box styles.\n\nWith separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not applicable. Otherwise, the `series_axis` must be left at its default.",
+            "description": "Configure a graph for showing multiple distributions.\n\nThis is similar to {DistributionGraphConfiguration}, with additions to deal with having multiple distributions. The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a `series_axis.title`.\n\nBy default, the distributions are plotted next to each other, each in its own sub-graph (see {SubGraphsConfiguration}). If `sub_graphs.separate` is {false}, overlay the distributions on top of each other; this can't be done for the box styles.\n\nWith separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not applicable. Otherwise, the `series_axis` must be left at its default.",
             "type": "object",
             "additionalProperties": false,
             "required": ["kind"],
@@ -1995,7 +1998,7 @@
             }
         },
         "DistributionGraphData": {
-            "description": "The data for a single distribution graph: the `distribution` (see {DistributionData}), whose `is_shown` must be `true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify the `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph. This will override whatever is specified in the configuration.\n\nThe `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.",
+            "description": "The data for a single distribution graph: the `distribution` (see {DistributionData}), whose `is_shown` must be {true}. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify the `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph. This will override whatever is specified in the configuration.\n\nThe `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.",
             "type": "object",
             "additionalProperties": false,
             "required": ["kind"],
@@ -2102,6 +2105,248 @@
                     "description": "How to display it.",
                     "$ref": "#/$defs/DistributionsGraphConfiguration",
                     "default": { "kind": "DistributionsGraphConfiguration" }
+                }
+            }
+        },
+        "TreeSource": {
+            "description": "Specify where the tree of a heatmap side comes from.\n\n  - `GivenTree` uses the `hclust` of the arrangement.\n  - `ClusteredTree` clusters the data (using the `linkage` and `metric`, and the `groups` and `arrange_by` of the arrangement).\n  - `OrderTree` builds a tree around the target order, so the leaves are exactly the target order.\n  - `SameTree` uses the tree of the other side. This can only be applied to square matrices and can't be specified for both sides.\n\nA tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tree is built.",
+            "type": "string",
+            "enum": ["GivenTree", "ClusteredTree", "OrderTree", "SameTree"]
+        },
+        "OrderSource": {
+            "description": "Specify where the order of a heatmap side comes from.\n\n  - `GivenTreeOrder` uses the leaves of the given tree, as they are.\n  - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree (using the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.\n  - `GivenOrder` uses the `order` of the entities.\n  - `EntryOrder` uses the entries as they are.\n  - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data.\n  - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified for both sides.\n\nThe last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are reordered toward the target, so the final order only approximates the target. An `OrderTree` is built around the target, so the final order is the target.",
+            "type": "string",
+            "enum": [
+                "GivenTreeOrder",
+                "OptimalTreeReorder",
+                "RCompatibleTreeReorder",
+                "GivenOrder",
+                "EntryOrder",
+                "SlantedOrder",
+                "SlantedPreSquaredOrder",
+                "SameOrder"
+            ]
+        },
+        "HeatmapLinkage": {
+            "description": "Specify the linkage to use when performing hierarchical clustering. The default is `WardLinkage`.",
+            "type": "string",
+            "enum": ["SingleLinkage", "AverageLinkage", "CompleteLinkage", "WardLinkage", "WardPreSquaredLinkage"]
+        },
+        "HeatmapMetric": {
+            "description": "Specify the distance metric to use when clustering a heatmap side:\n\n  - `EuclideanMetric` is the straight-line distance (the default).\n  - `CorrelationMetric` is 1 minus the Pearson correlation.\n  - `CosineMetric` is 1 minus the cosine similarity.\n  - `ManhattanMetric` is the sum of the absolute differences.",
+            "type": "string",
+            "enum": ["EuclideanMetric", "CorrelationMetric", "CosineMetric", "ManhattanMetric"]
+        },
+        "HeatmapOrigin": {
+            "description": "Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`.",
+            "type": "string",
+            "enum": ["HeatmapTopLeft", "HeatmapTopRight", "HeatmapBottomLeft", "HeatmapBottomRight"]
+        },
+        "HeatmapSideConfiguration": {
+            "description": "Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side. The `annotations` are the sizes of the annotations shown next to the entries.\n\nA side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see {GraphSizes}). A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.\n\nThe entries are labelled by their names from the {HeatmapSideData}, if they have any. Set `show_ticks` to {false} to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the axis, as in {AxisConfiguration}). The titles of the other side's annotations line up with these labels, so they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring annotations don't overlap.\n\nThe layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree comes from (see {TreeSource}) and the `order_source` says where the order comes from (see {OrderSource}). A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given in the arrangement. Otherwise no tree is built, and specifying `linkage` or `metric` is an error. Nothing that is specified is ever ignored.\n\n\"Toward the target\" means the branches of the tree are reordered to be as close as possible to the target order, so the final order is the leaves and only approximates the target. \"Around the target\" means the tree is built so that its leaves are exactly the target.\n\n| tree source   | `hclust`  | order source     | `order`      | final tree        | final order               |\n|:------------- |:--------- |:---------------- |:------------ |:----------------- |:------------------------- |\n| Given         | required  | `GivenTreeOrder` | forbidden    | given             | leaves, as is             |\n| Given         | required  | tree-reorder     | forbidden    | given             | leaves, reordered         |\n| Given         | required  | target-order     | `GivenOrder` | given             | leaves, toward the target |\n| Same          | forbidden | `GivenTreeOrder` | forbidden    | the other side's  | leaves, as is             |\n| Same          | forbidden | tree-reorder     | forbidden    | the other side's  | leaves, reordered         |\n| Same          | forbidden | target-order     | `GivenOrder` | the other side's  | leaves, toward the target |\n| Clustered     | forbidden | tree-reorder     | forbidden    | clustered         | leaves, reordered         |\n| Clustered     | forbidden | target-order     | `GivenOrder` | clustered         | leaves, toward the target |\n| Order         | forbidden | target-order     | `GivenOrder` | around the target | the target                |\n| (none)        | forbidden | target-order     | `GivenOrder` |                   | the target                |\n| anything else |           |                  |              | INVALID           |                           |\n\nThe `order` column says which order source requires the `order` data; the other sources forbid it. In both tables, the `order` is the `order` of the entities, or the order given by the `order_by` values of the arrangement (see {ArrangementData}). The invalid remainder is `GivenTreeOrder` without a given or same tree, and `OrderTree` with `GivenTreeOrder` or a tree-reorder, which is circular.\n\n`SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.\n\nBoth sources default to {null}, which infers them from what is given:\n\n| `order` given | `hclust` given | tree needed | tree source     | order source         |\n|:------------- |:-------------- |:----------- |:--------------- |:-------------------- |\n| no            | no             | no          | (none)          | `EntryOrder`         |\n| no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |\n| yes           | no             | no          | (none)          | `GivenOrder`         |\n| yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |\n| no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |\n| yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |\n\nOne source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers `GivenOrder` (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`. An explicit `SameOrder` with a tree needed and nothing given infers `SameTree`. An explicit `SameTree` infers `SameOrder`.\n\nA `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by default, `EuclideanMetric`). Neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an error.\n\nBy default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries does not move the rest. Set `include_hidden` to {false} to cluster the shown entries only. Either way the resulting order and tree (see {HeatmapGraphPlacement}) describe all the entries; when the hidden ones were left out of the clustering, they come last, joined to the root of the tree. This has no effect on a tree given in the `hclust` of the arrangement, which is used as is.\n\nIf groups are specified for the entries in the {HeatmapSideData}, they can be used to constrain the clustering, and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is the width of the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.\n\nIf subgroups are also specified, they are a second, finer level of grouping nested in the groups; each group is contiguous, and within it each subgroup is contiguous. Their `subgroups_gap` works the same way, and defaults to 0 because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive `subgroups_gap` requires subgroups.\n\nGroups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap. Likewise, an `arrange_by` matrix (in the {HeatmapSideData}) must have an effect.\n\nThe gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then grow and shrink with the plot when it is resized, as the entries do.\n\nEach level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a level specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the order of their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while clustering the subgroups inside each of them.\n\nIf you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in pixels. The default of 0 shows no dendogram.\n\nIf a dendogram tree is shown, the `dendogram_line` can be used to control it. The default color is black. The `is_filled` field shouldn't be set as it has no meaning here.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "title": {
+                    "description": "The title of the axis.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "show_ticks": {
+                    "description": "Show the tick labels (the names of the entries).",
+                    "type": "boolean",
+                    "default": true
+                },
+                "ticks_angle": {
+                    "description": "Rotate the tick labels by this angle, in degrees.",
+                    "oneOf": [{ "type": "number" }, { "type": "null" }],
+                    "default": null
+                },
+                "annotations": {
+                    "description": "The size of the annotations shown next to the entries.",
+                    "$ref": "#/$defs/AnnotationSize",
+                    "default": {}
+                },
+                "tree_source": {
+                    "description": "Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.",
+                    "oneOf": [{ "$ref": "#/$defs/TreeSource" }, { "type": "null" }],
+                    "default": null
+                },
+                "order_source": {
+                    "description": "Where the order of the entries comes from; by default, inferred from what is given.",
+                    "oneOf": [{ "$ref": "#/$defs/OrderSource" }, { "type": "null" }],
+                    "default": null
+                },
+                "linkage": {
+                    "description": "The linkage used when clustering the entries.",
+                    "oneOf": [{ "$ref": "#/$defs/HeatmapLinkage" }, { "type": "null" }],
+                    "default": null
+                },
+                "metric": {
+                    "description": "The distance metric used when clustering the entries.",
+                    "oneOf": [{ "$ref": "#/$defs/HeatmapMetric" }, { "type": "null" }],
+                    "default": null
+                },
+                "include_hidden": {
+                    "description": "Whether entries hidden by the mask take part in a computed clustering.",
+                    "type": "boolean",
+                    "default": true
+                },
+                "groups_gap": {
+                    "description": "The gap between groups of entries, in pixels; 0 is no gap.",
+                    "type": "integer",
+                    "default": 5
+                },
+                "subgroups_gap": {
+                    "description": "The gap between subgroups of entries, in pixels; 0 is no gap.",
+                    "type": "integer",
+                    "default": 0
+                },
+                "dendogram_size": {
+                    "description": "The size of the dendogram, in pixels; 0 is no dendogram.",
+                    "type": "integer",
+                    "default": 0
+                },
+                "dendogram_line": {
+                    "description": "How to draw the dendogram.",
+                    "$ref": "#/$defs/LineConfiguration",
+                    "default": {}
+                },
+                "max_entries_per_pixel": {
+                    "description": "The most shown entries per pixel of the net data area; a smaller figure is an error.",
+                    "type": "integer",
+                    "default": 10
+                }
+            }
+        },
+        "EntriesConfiguration": {
+            "description": "Configure the entries of a heatmap. The `colors` map the values of the entries to colors. Due to Plotly's limitations, only continuous color palettes are supported, and a `fixed` color can't be specified.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "colors": {
+                    "description": "How to color the entries (only continuous palettes are supported).",
+                    "$ref": "#/$defs/ColorsConfiguration",
+                    "default": {}
+                }
+            }
+        },
+        "HeatmapGraphConfiguration": {
+            "description": "Configure a graph showing a heatmap.\n\nThis displays a matrix of values using a rectangle at each position. Due to Plotly's limitations, you still have to manually tweak the graph size for best results; there's no way to directly control the width and height of the rectangles.\n\nThe `entries` configure the entries (see {EntriesConfiguration}); the `rows` and `columns` configure each side (see {HeatmapSideConfiguration}).",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "HeatmapGraphConfiguration" },
+                "figure": {
+                    "description": "How to size the overall figure.",
+                    "$ref": "#/$defs/FigureConfiguration",
+                    "default": {}
+                },
+                "entries": {
+                    "description": "How to show the entries.",
+                    "$ref": "#/$defs/EntriesConfiguration",
+                    "default": {}
+                },
+                "rows": {
+                    "description": "How to show the rows.",
+                    "$ref": "#/$defs/HeatmapSideConfiguration",
+                    "default": {}
+                },
+                "columns": {
+                    "description": "How to show the columns.",
+                    "$ref": "#/$defs/HeatmapSideConfiguration",
+                    "default": {}
+                },
+                "origin": {
+                    "description": "Where the first entry of the matrix is shown.",
+                    "$ref": "#/$defs/HeatmapOrigin",
+                    "default": "HeatmapBottomLeft"
+                }
+            }
+        },
+        "HeatmapSideData": {
+            "description": "The data of one side (the rows or the columns) of a {HeatmapGraphData}. The `entities` hold the names, hovers, mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to the entries. If `annotations_order` is specified, they are shown in that order; it describes all the annotations, including the ones that are not `is_shown`.\n\nHidden entries (see the mask of {VectorEntitiesData}) are not drawn, but they are still part of the data: the clustering sees them (unless the `include_hidden` of the side configuration is {false}), and the order (a permutation or a tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see {HeatmapGraphPlacement}) can be given to another graph of the same data, whether or not the two hide the same entries. At least one entry must be shown.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "entities": {
+                    "description": "The names (shown as the tick labels), hovers, mask and order of the entries.",
+                    "$ref": "#/$defs/VectorEntitiesData",
+                    "default": {}
+                },
+                "arrangement": {
+                    "description": "What else the entries are arranged by.",
+                    "$ref": "#/$defs/ArrangementData",
+                    "default": {}
+                },
+                "annotations": {
+                    "description": "Annotations shown next to the entries.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/AnnotationData" },
+                    "default": []
+                },
+                "annotations_order": {
+                    "description": "The order to show the annotations in.",
+                    "oneOf": [
+                        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Index" } },
+                        { "$ref": "#/$defs/Buffer" },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                }
+            }
+        },
+        "HeatmapGraphData": {
+            "description": "The data for a graph showing a heatmap (matrix) of entries.\n\nThis is shown as a 2D image where each matrix entry is a small rectangle with some color. Due to Plotly limitation, colors must be continuous. The `entries` values are required; their title is the title of the colors scale. The `cells` hold the hovers of the entries. The hover for each rectangle is a combination of the hovers of the cell, of its row and of its column.\n\nThe `rows` and `columns` hold the data of each side (see {HeatmapSideData}). A cell is shown if both its row and its column are shown; there is no mask of its own. The values of the hidden cells still take part in the range of the colors scale, unless `include_hidden` is disabled in the `entries.colors.scale` of the configuration.\n\nThe `order` of the entities of each side and the `hclust` of its arrangement (see {ArrangementData}) take part in the layout of the side as described in {HeatmapSideConfiguration}. The `groups` and `subgroups` of the arrangement constrain a `ClusteredTree`. They can still be specified to denote gaps in the heatmap, even when they do not impact the tree and/or order.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "HeatmapGraphData" },
+                "figure_title": {
+                    "description": "The title of the figure.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                },
+                "entries": {
+                    "description": "The value of each entry, a row per row and a column per column; their title is the colors legend title.",
+                    "$ref": "#/$defs/MatrixValuesData",
+                    "default": {}
+                },
+                "cells": {
+                    "description": "The hovers of the entries.",
+                    "$ref": "#/$defs/MatrixEntitiesData",
+                    "default": {}
+                },
+                "rows": {
+                    "description": "The data of the rows.",
+                    "$ref": "#/$defs/HeatmapSideData",
+                    "default": {}
+                },
+                "columns": {
+                    "description": "The data of the columns.",
+                    "$ref": "#/$defs/HeatmapSideData",
+                    "default": {}
+                }
+            }
+        },
+        "HeatmapGraph": {
+            "description": "A graph showing a heatmap. See {HeatmapGraphData} and {HeatmapGraphConfiguration}.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+                "kind": { "const": "HeatmapGraph" },
+                "data": {
+                    "description": "What to display.",
+                    "$ref": "#/$defs/HeatmapGraphData",
+                    "default": { "kind": "HeatmapGraphData" }
+                },
+                "configuration": {
+                    "description": "How to display it.",
+                    "$ref": "#/$defs/HeatmapGraphConfiguration",
+                    "default": { "kind": "HeatmapGraphConfiguration" }
                 }
             }
         }

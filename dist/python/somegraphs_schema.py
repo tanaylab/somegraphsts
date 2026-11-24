@@ -60,10 +60,19 @@ __all__ = [
     "DistributionsGraphData",
     "Edge",
     "EdgesData",
+    "EntriesConfiguration",
     "FigureConfiguration",
     "Graph",
     "GraphSizes",
+    "HeatmapGraph",
+    "HeatmapGraphConfiguration",
+    "HeatmapGraphData",
     "HeatmapGraphPlacement",
+    "HeatmapLinkage",
+    "HeatmapMetric",
+    "HeatmapOrigin",
+    "HeatmapSideConfiguration",
+    "HeatmapSideData",
     "HoverFormat",
     "LegendConfiguration",
     "LineConfiguration",
@@ -86,6 +95,7 @@ __all__ = [
     "MaybePixelSize",
     "NamedPalette",
     "NumberFormat",
+    "OrderSource",
     "Palette",
     "PercentFormat",
     "PixelRectangle",
@@ -111,6 +121,7 @@ __all__ = [
     "Stacking",
     "SubGraphsConfiguration",
     "Tree",
+    "TreeSource",
     "ValuesOrientation",
     "VectorEntitiesData",
     "VectorHoverLine",
@@ -1361,6 +1372,99 @@ class DistributionStyle(SchemaEnum):
     CumulativeDistribution = "CumulativeDistribution"
 
 
+class TreeSource(SchemaEnum):
+    """
+    Specify where the tree of a heatmap side comes from.
+
+      - `GivenTree` uses the `hclust` of the arrangement.
+      - `ClusteredTree` clusters the data (using the `linkage` and `metric`, and the `groups` and `arrange_by` of the
+        arrangement).
+      - `OrderTree` builds a tree around the target order, so the leaves are exactly the target order.
+      - `SameTree` uses the tree of the other side. This can only be applied to square matrices and can't be specified
+        for both sides.
+
+    A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the
+    `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tree is built.
+    """
+
+    # pylint: disable=invalid-name
+    GivenTree = "GivenTree"
+    ClusteredTree = "ClusteredTree"
+    OrderTree = "OrderTree"
+    SameTree = "SameTree"
+
+
+class OrderSource(SchemaEnum):
+    """
+    Specify where the order of a heatmap side comes from.
+
+      - `GivenTreeOrder` uses the leaves of the given tree, as they are.
+      - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree
+        (using the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
+      - `GivenOrder` uses the `order` of the entities.
+      - `EntryOrder` uses the entries as they are.
+      - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data.
+      - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified
+        for both sides.
+
+    The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are
+    reordered toward the target, so the final order only approximates the target. An `OrderTree` is built around the
+    target, so the final order is the target.
+    """
+
+    # pylint: disable=invalid-name
+    GivenTreeOrder = "GivenTreeOrder"
+    OptimalTreeReorder = "OptimalTreeReorder"
+    RCompatibleTreeReorder = "RCompatibleTreeReorder"
+    GivenOrder = "GivenOrder"
+    EntryOrder = "EntryOrder"
+    SlantedOrder = "SlantedOrder"
+    SlantedPreSquaredOrder = "SlantedPreSquaredOrder"
+    SameOrder = "SameOrder"
+
+
+class HeatmapLinkage(SchemaEnum):
+    """
+    Specify the linkage to use when performing hierarchical clustering. The default is `WardLinkage`.
+    """
+
+    # pylint: disable=invalid-name
+    SingleLinkage = "SingleLinkage"
+    AverageLinkage = "AverageLinkage"
+    CompleteLinkage = "CompleteLinkage"
+    WardLinkage = "WardLinkage"
+    WardPreSquaredLinkage = "WardPreSquaredLinkage"
+
+
+class HeatmapMetric(SchemaEnum):
+    """
+    Specify the distance metric to use when clustering a heatmap side:
+
+      - `EuclideanMetric` is the straight-line distance (the default).
+      - `CorrelationMetric` is 1 minus the Pearson correlation.
+      - `CosineMetric` is 1 minus the cosine similarity.
+      - `ManhattanMetric` is the sum of the absolute differences.
+    """
+
+    # pylint: disable=invalid-name
+    EuclideanMetric = "EuclideanMetric"
+    CorrelationMetric = "CorrelationMetric"
+    CosineMetric = "CosineMetric"
+    ManhattanMetric = "ManhattanMetric"
+
+
+class HeatmapOrigin(SchemaEnum):
+    """
+    Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`.
+    """
+
+    # pylint: disable=invalid-name
+    HeatmapTopLeft = "HeatmapTopLeft"
+    HeatmapTopRight = "HeatmapTopRight"
+    HeatmapBottomLeft = "HeatmapBottomLeft"
+    HeatmapBottomRight = "HeatmapBottomRight"
+
+
 class AbstractGraphConfiguration(SchemaStruct):
     """
     A configuration of a :py:obj:`Graph` specifies how to display the data while being (as much as possible) independent
@@ -1513,8 +1617,8 @@ class Palette(SchemaStruct):
 
 class HoverFormat(SchemaStruct):
     """
-    How to show each value as hover text (see ``SomeGraphs.Sources.put_vector_data!``): a :py:obj:`BaseHoverFormat`, or
-    a :py:obj:`LogFormat`, which adds the exponent of the value to one.
+    How to show each value as hover text: a :py:obj:`BaseHoverFormat`, or a :py:obj:`LogFormat`, which adds the exponent
+    of the value to one.
     """
 
     __slots__ = ()
@@ -1691,14 +1795,14 @@ class MarginsConfiguration(SchemaStruct):
 
 class FigureConfiguration(SchemaStruct):
     """
-    Generic configuration that applies to the whole figure. Each complete `AbstractGraphConfiguration` contains a
-    `figure` field of this type.
+    Generic configuration that applies to the whole figure. Each complete :py:obj:`AbstractGraphConfiguration` contains
+    a `figure` field of this type.
 
     The optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified
     in the same units.
 
     Instead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the
-    `data_size` (see `GraphSizes`). The figure's size is then whatever holds this data area, beside the margins,
+    `data_size` (see :py:obj:`GraphSizes`). The figure's size is then whatever holds this data area, beside the margins,
     annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same
     size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension
     is an error.
@@ -1713,9 +1817,9 @@ class FigureConfiguration(SchemaStruct):
     height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't
     specified, the fractions are computed for Plotly's default height (450 pixels).
 
-    A size too small for the graph's content is an error. The net data area (see `GraphSizes`) must be at least the
-    `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which
-    isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
+    A size too small for the graph's content is an error. The net data area (see :py:obj:`GraphSizes`) must be at least
+    the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size
+    which isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     """
 
     __slots__ = (
@@ -2893,9 +2997,9 @@ class VectorValuesData(SchemaStruct):
 
 class NumberFormat(BaseHoverFormat):
     """
-    Show each value as its ``SomeGraphs.NumberTexts.number_text`` with these fields. Exactly one of `digits` and
-    `sigdigits` must be given, as in `round`. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a
-    log scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.
+    Show each value as a decimal number with these fields. Exactly one of `digits` and `sigdigits` must be given. A
+    fixed number of `digits` suits a linear scale, and `sigdigits` suits a log scale. If `separated`, the digits are
+    grouped by 3. The same holds for the other formats.
     """
 
     __slots__ = ("digits", "sigdigits", "separated")
@@ -2941,9 +3045,8 @@ class NumberFormat(BaseHoverFormat):
 
 class PercentFormat(BaseHoverFormat):
     """
-    Show each value (a fraction) as its ``SomeGraphs.NumberTexts.percent_text`` with these fields (e.g., `25.0%` for
-    `0.25` with 1 digit, or `0.123%` for `0.00123` with 3 significant digits). This matches an axis whose
-    `scale.percent` is set.
+    Show each value (a fraction) as a percent with these fields (e.g., `25.0%` for `0.25` with 1 digit, or `0.123%` for
+    `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is set.
     """
 
     __slots__ = ("digits", "sigdigits", "separated")
@@ -2989,8 +3092,7 @@ class PercentFormat(BaseHoverFormat):
 
 class ScientificFormat(BaseHoverFormat):
     """
-    Show each value as its ``SomeGraphs.NumberTexts.scientific_text`` with these fields (e.g., `1.23e-02` for `0.012345`
-    with 2 digits).
+    Show each value in scientific notation with these fields (e.g., `1.23e-02` for `0.012345` with 2 digits).
     """
 
     __slots__ = ("digits", "separated")
@@ -3126,8 +3228,8 @@ class VectorHoverValues(VectorHoverLine):
     """
     A line of the hover of each of some :py:obj:`VectorEntitiesData`: its entry of the `values` as text, by the
     `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating
-    point value has 3 significant digits, and any other value is as Julia prints it. The text is made when the figure is
-    built, so the line holds the `values` themselves.
+    point value is shown with 3 significant digits, an integer value is shown in full, and a string is shown as is. The
+    text is made when the figure is built, so the line holds the `values` themselves.
     """
 
     __slots__ = ("title", "_values", "_hover_format")
@@ -3312,8 +3414,8 @@ class VectorEntitiesData(SchemaStruct):
     their axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to
     say about an entity *in addition* to its name. Each line is a :py:obj:`VectorHoverLine`, with an entry per entity.
     They are joined when the figure is built, in their order, and a line which the hover of an entity already has is not
-    repeated. A put adds a line (see ``SomeGraphs.Sources.add_hovers!``). Hovers are only shown in interactive graphs
-    (or when saving an HTML file). Without any hover lines or names, an entity has no hover at all.
+    repeated. Putting values into the graph adds a line. Hovers are only shown in interactive graphs (or when saving an
+    HTML file). Without any hover lines or names, an entity has no hover at all.
 
     The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along
     an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that
@@ -3433,11 +3535,10 @@ class ArrangementData(SchemaStruct):
     By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
     specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
     `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
-    dimension holds whatever features you want to cluster by, and need not match. For efficiency the rows `arrange_by`
-    matrix should be in row-major layout, but that's not critical.
+    dimension holds whatever features you want to cluster by, and need not match.
 
     Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see
-    `HeatmapSideConfiguration` for how they take part in the layout.
+    :py:obj:`HeatmapSideConfiguration` for how they take part in the layout.
 
     If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
     different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
@@ -3649,12 +3750,10 @@ class MatrixEntitiesData(SchemaStruct):
 class AnnotationData(SchemaStruct):
     """
     An annotation to attach to an axis. This applies to discrete axes (bars axis for a :py:obj:`BarsGraph` or the rows
-    and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation
-    shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's
-    view (e.g. ``SomeGraphs.Sources.put_vector_data!`` into
-    ``SomeGraphs.Sources.rows_annotations_colors_vector_fields``) adds a line of the value to these hovers. Setting the
-    `values` directly adds no such line. An annotation which is not `is_shown` is left out of the graph, and gives up
-    its place in the row of annotations.
+    and/or columns of a :py:obj:`HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an
+    annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the
+    annotation's view adds a line of the value to these hovers. Setting the `values` directly adds no such line. An
+    annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.
 
     The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
     annotation next to the axis, and titles its legend or color scale.
@@ -3922,8 +4021,8 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
     given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at
     the bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot
     area is laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or
-    at the bottom. An HTML page of the graph (see ``SomeGraphs.Common.graph_to_html``) does the same whatever its width.
-    Like `diagonal_bands`, this requires both axes to have the same `log_base` and `percent`.
+    at the bottom. An HTML page of the graph does the same whatever its width. Like `diagonal_bands`, this requires both
+    axes to have the same `log_base` and `percent`.
 
     A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
     real place.
@@ -4584,8 +4683,8 @@ class SelectionData(SchemaStruct):
     polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in
     log scale.
 
-    Selecting points in an interactive figure does not change this field; the new selection is available through the
-    interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).
+    Selecting points in an interactive figure does not change this field. The interactive display reports the new
+    selection.
     """
 
     __slots__ = ("polygon", "_box")
@@ -7128,7 +7227,7 @@ class DistributionsGraphConfiguration(AbstractGraphConfiguration):
     `series_axis.title`.
 
     By default, the distributions are plotted next to each other, each in its own sub-graph (see
-    :py:obj:`SubGraphsConfiguration`). If `sub_graphs.separate` is false, overlay the distributions on top of each
+    :py:obj:`SubGraphsConfiguration`). If `sub_graphs.separate` is ``False``, overlay the distributions on top of each
     other; this can't be done for the box styles.
 
     With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
@@ -7402,7 +7501,7 @@ class DistributionData(AbstractPartData):
 class DistributionGraphData(AbstractGraphData):
     """
     The data for a single distribution graph: the `distribution` (see :py:obj:`DistributionData`), whose `is_shown` must
-    be `true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify
+    be ``True``. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify
     the `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph.
     This will override whatever is specified in the configuration.
 
@@ -7729,6 +7828,718 @@ class DistributionsGraph(Graph):
         self._configuration = _to_struct(value, "DistributionsGraph.configuration", DistributionsGraphConfiguration)
 
 
+class HeatmapSideConfiguration(SchemaStruct):
+    """
+    Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side. The
+    `annotations` are the sizes of the annotations shown next to the entries.
+
+    A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see
+    :py:obj:`GraphSizes`). A figure too small for this is an error, and a figure whose size isn't specified grows to fit
+    it.
+
+    The entries are labelled by their names from the :py:obj:`HeatmapSideData`, if they have any. Set `show_ticks` to
+    ``False`` to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the
+    first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
+    the axis, as in :py:obj:`AxisConfiguration`). The titles of the other side's annotations line up with these labels,
+    so they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
+    neighbouring annotations don't overlap.
+
+    The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
+    comes from (see :py:obj:`TreeSource`) and the `order_source` says where the order comes from (see
+    :py:obj:`OrderSource`). A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is
+    specified, the `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given in the arrangement.
+    Otherwise no tree is built, and specifying `linkage` or `metric` is an error. Nothing that is specified is ever
+    ignored.
+
+    "Toward the target" means the branches of the tree are reordered to be as close as possible to the target order, so
+    the final order is the leaves and only approximates the target. "Around the target" means the tree is built so that
+    its leaves are exactly the target.
+
+    | tree source   | `hclust`  | order source     | `order`      | final tree        | final order               |
+    |:------------- |:--------- |:---------------- |:------------ |:----------------- |:------------------------- |
+    | Given         | required  | `GivenTreeOrder` | forbidden    | given             | leaves, as is             |
+    | Given         | required  | tree-reorder     | forbidden    | given             | leaves, reordered         |
+    | Given         | required  | target-order     | `GivenOrder` | given             | leaves, toward the target |
+    | Same          | forbidden | `GivenTreeOrder` | forbidden    | the other side's  | leaves, as is             |
+    | Same          | forbidden | tree-reorder     | forbidden    | the other side's  | leaves, reordered         |
+    | Same          | forbidden | target-order     | `GivenOrder` | the other side's  | leaves, toward the target |
+    | Clustered     | forbidden | tree-reorder     | forbidden    | clustered         | leaves, reordered         |
+    | Clustered     | forbidden | target-order     | `GivenOrder` | clustered         | leaves, toward the target |
+    | Order         | forbidden | target-order     | `GivenOrder` | around the target | the target                |
+    | (none)        | forbidden | target-order     | `GivenOrder` |                   | the target                |
+    | anything else |           |                  |              | INVALID           |                           |
+
+    The `order` column says which order source requires the `order` data; the other sources forbid it. In both tables,
+    the `order` is the `order` of the entities, or the order given by the `order_by` values of the arrangement (see
+    :py:obj:`ArrangementData`). The invalid remainder is `GivenTreeOrder` without a given or same tree, and `OrderTree`
+    with `GivenTreeOrder` or a tree-reorder, which is circular.
+
+    `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
+    builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
+
+    Both sources default to ``None``, which infers them from what is given:
+
+    | `order` given | `hclust` given | tree needed | tree source     | order source         |
+    |:------------- |:-------------- |:----------- |:--------------- |:-------------------- |
+    | no            | no             | no          | (none)          | `EntryOrder`         |
+    | no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |
+    | yes           | no             | no          | (none)          | `GivenOrder`         |
+    | yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |
+    | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |
+    | yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |
+
+    One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers
+    `GivenOrder` (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`.
+    An explicit `SameOrder` with a tree needed and nothing given infers `SameTree`. An explicit `SameTree` infers
+    `SameOrder`.
+
+    A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
+    default, `EuclideanMetric`). Neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an
+    error.
+
+    By default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries
+    does not move the rest. Set `include_hidden` to ``False`` to cluster the shown entries only. Either way the
+    resulting order and tree (see :py:obj:`HeatmapGraphPlacement`) describe all the entries; when the hidden ones were
+    left out of the clustering, they come last, joined to the root of the tree. This has no effect on a tree given in
+    the `hclust` of the arrangement, which is used as is.
+
+    If groups are specified for the entries in the :py:obj:`HeatmapSideData`, they can be used to constrain the
+    clustering, and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is
+    the width of the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.
+
+    If subgroups are also specified, they are a second, finer level of grouping nested in the groups; each group is
+    contiguous, and within it each subgroup is contiguous. Their `subgroups_gap` works the same way, and defaults to 0
+    because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
+    `subgroups_gap` requires subgroups.
+
+    Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a
+    gap. Likewise, an `arrange_by` matrix (in the :py:obj:`HeatmapSideData`) must have an effect.
+
+    The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
+    grow and shrink with the plot when it is resized, as the entries do.
+
+    Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a
+    level specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the
+    order of their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while
+    clustering the subgroups inside each of them.
+
+    If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
+    pixels. The default of 0 shows no dendogram.
+
+    If a dendogram tree is shown, the `dendogram_line` can be used to control it. The default color is black. The
+    `is_filled` field shouldn't be set as it has no meaning here.
+    """
+
+    __slots__ = (
+        "title",
+        "show_ticks",
+        "ticks_angle",
+        "tree_source",
+        "order_source",
+        "linkage",
+        "metric",
+        "include_hidden",
+        "groups_gap",
+        "subgroups_gap",
+        "dendogram_size",
+        "max_entries_per_pixel",
+        "_annotations",
+        "_dendogram_line",
+    )
+
+    _FIELD_NAMES = (
+        "title",
+        "show_ticks",
+        "ticks_angle",
+        "annotations",
+        "tree_source",
+        "order_source",
+        "linkage",
+        "metric",
+        "include_hidden",
+        "groups_gap",
+        "subgroups_gap",
+        "dendogram_size",
+        "dendogram_line",
+        "max_entries_per_pixel",
+    )
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "title": _check_maybe_str,
+        "show_ticks": _check_bool,
+        "ticks_angle": _check_maybe(_check_scalar_float),
+        "tree_source": _check_maybe(_check_instance(TreeSource)),
+        "order_source": _check_maybe(_check_instance(OrderSource)),
+        "linkage": _check_maybe(_check_instance(HeatmapLinkage)),
+        "metric": _check_maybe(_check_instance(HeatmapMetric)),
+        "include_hidden": _check_bool,
+        "groups_gap": _check_scalar_int,
+        "subgroups_gap": _check_scalar_int,
+        "dendogram_size": _check_scalar_int,
+        "max_entries_per_pixel": _check_scalar_int,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("show_ticks", _write_bool, _read_bool),
+        ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
+        ("tree_source", _write_maybe(_write_enum(TreeSource)), _read_maybe(_read_enum(TreeSource))),
+        ("order_source", _write_maybe(_write_enum(OrderSource)), _read_maybe(_read_enum(OrderSource))),
+        ("linkage", _write_maybe(_write_enum(HeatmapLinkage)), _read_maybe(_read_enum(HeatmapLinkage))),
+        ("metric", _write_maybe(_write_enum(HeatmapMetric)), _read_maybe(_read_enum(HeatmapMetric))),
+        ("include_hidden", _write_bool, _read_bool),
+        ("groups_gap", _write_int, _read_scalar_int),
+        ("subgroups_gap", _write_int, _read_scalar_int),
+        ("dendogram_size", _write_int, _read_scalar_int),
+        ("dendogram_line", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
+        ("max_entries_per_pixel", _write_int, _read_scalar_int),
+    )
+
+    title: str | None
+    """
+    The title of the axis.
+    """
+
+    show_ticks: bool
+    """
+    Show the tick labels (the names of the entries).
+    """
+
+    ticks_angle: float | None
+    """
+    Rotate the tick labels by this angle, in degrees.
+    """
+
+    tree_source: TreeSource | None
+    """
+    Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.
+    """
+
+    order_source: OrderSource | None
+    """
+    Where the order of the entries comes from; by default, inferred from what is given.
+    """
+
+    linkage: HeatmapLinkage | None
+    """
+    The linkage used when clustering the entries.
+    """
+
+    metric: HeatmapMetric | None
+    """
+    The distance metric used when clustering the entries.
+    """
+
+    include_hidden: bool
+    """
+    Whether entries hidden by the mask take part in a computed clustering.
+    """
+
+    groups_gap: int
+    """
+    The gap between groups of entries, in pixels; 0 is no gap.
+    """
+
+    subgroups_gap: int
+    """
+    The gap between subgroups of entries, in pixels; 0 is no gap.
+    """
+
+    dendogram_size: int
+    """
+    The size of the dendogram, in pixels; 0 is no dendogram.
+    """
+
+    max_entries_per_pixel: int
+    """
+    The most shown entries per pixel of the net data area; a smaller figure is an error.
+    """
+
+    def __init__(
+        self,
+        *,
+        title: str | None = None,
+        show_ticks: bool = True,
+        ticks_angle: float | None = None,
+        annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
+        tree_source: TreeSource | None = None,
+        order_source: OrderSource | None = None,
+        linkage: HeatmapLinkage | None = None,
+        metric: HeatmapMetric | None = None,
+        include_hidden: bool = True,
+        groups_gap: int = 5,
+        subgroups_gap: int = 0,
+        dendogram_size: int = 0,
+        dendogram_line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        max_entries_per_pixel: int = 10,
+    ) -> None:
+        setattr(self, "title", title)
+        setattr(self, "show_ticks", show_ticks)
+        setattr(self, "ticks_angle", ticks_angle)
+        setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
+        setattr(self, "tree_source", tree_source)
+        setattr(self, "order_source", order_source)
+        setattr(self, "linkage", linkage)
+        setattr(self, "metric", metric)
+        setattr(self, "include_hidden", include_hidden)
+        setattr(self, "groups_gap", groups_gap)
+        setattr(self, "subgroups_gap", subgroups_gap)
+        setattr(self, "dendogram_size", dendogram_size)
+        setattr(
+            self, "dendogram_line", LineConfiguration() if isinstance(dendogram_line, EllipsisType) else dendogram_line
+        )
+        setattr(self, "max_entries_per_pixel", max_entries_per_pixel)
+
+    @property
+    def annotations(self) -> AnnotationSize:
+        """
+        The size of the annotations shown next to the entries.
+        """
+        return self._annotations
+
+    @annotations.setter
+    def annotations(self, value: AnnotationSize | tuple[Any, ...]) -> None:
+        """
+        The size of the annotations shown next to the entries.
+        """
+        self._annotations = _to_struct(value, "HeatmapSideConfiguration.annotations", AnnotationSize)
+
+    @property
+    def dendogram_line(self) -> LineConfiguration:
+        """
+        How to draw the dendogram.
+        """
+        return self._dendogram_line
+
+    @dendogram_line.setter
+    def dendogram_line(self, value: LineConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to draw the dendogram.
+        """
+        self._dendogram_line = _to_struct(value, "HeatmapSideConfiguration.dendogram_line", LineConfiguration)
+
+
+class EntriesConfiguration(SchemaStruct):
+    """
+    Configure the entries of a heatmap. The `colors` map the values of the entries to colors. Due to Plotly's
+    limitations, only continuous color palettes are supported, and a `fixed` color can't be specified.
+    """
+
+    __slots__ = ("_colors",)
+
+    _FIELD_NAMES = ("colors",)
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("colors", _write_struct(ColorsConfiguration), _read_struct(ColorsConfiguration)),
+    )
+
+    def __init__(self, *, colors: ColorsConfiguration | tuple[Any, ...] | EllipsisType = ...) -> None:
+        setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
+
+    @property
+    def colors(self) -> ColorsConfiguration:
+        """
+        How to color the entries (only continuous palettes are supported).
+        """
+        return self._colors
+
+    @colors.setter
+    def colors(self, value: ColorsConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to color the entries (only continuous palettes are supported).
+        """
+        self._colors = _to_struct(value, "EntriesConfiguration.colors", ColorsConfiguration)
+
+
+class HeatmapGraphConfiguration(AbstractGraphConfiguration):
+    """
+    Configure a graph showing a heatmap.
+
+    This displays a matrix of values using a rectangle at each position. Due to Plotly's limitations, you still have to
+    manually tweak the graph size for best results; there's no way to directly control the width and height of the
+    rectangles.
+
+    The `entries` configure the entries (see :py:obj:`EntriesConfiguration`); the `rows` and `columns` configure each
+    side (see :py:obj:`HeatmapSideConfiguration`).
+    """
+
+    __slots__ = ("origin", "_figure", "_entries", "_rows", "_columns")
+
+    _FIELD_NAMES = ("figure", "entries", "rows", "columns", "origin")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "origin": _check_instance(HeatmapOrigin),
+    }
+
+    _KIND = "HeatmapGraphConfiguration"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure", _write_struct(FigureConfiguration), _read_struct(FigureConfiguration)),
+        ("entries", _write_struct(EntriesConfiguration), _read_struct(EntriesConfiguration)),
+        ("rows", _write_struct(HeatmapSideConfiguration), _read_struct(HeatmapSideConfiguration)),
+        ("columns", _write_struct(HeatmapSideConfiguration), _read_struct(HeatmapSideConfiguration)),
+        ("origin", _write_enum(HeatmapOrigin), _read_enum(HeatmapOrigin)),
+    )
+
+    origin: HeatmapOrigin
+    """
+    Where the first entry of the matrix is shown.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        entries: EntriesConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        rows: HeatmapSideConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        columns: HeatmapSideConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        origin: HeatmapOrigin = HeatmapOrigin.HeatmapBottomLeft,
+    ) -> None:
+        setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
+        setattr(self, "entries", EntriesConfiguration() if isinstance(entries, EllipsisType) else entries)
+        setattr(self, "rows", HeatmapSideConfiguration() if isinstance(rows, EllipsisType) else rows)
+        setattr(self, "columns", HeatmapSideConfiguration() if isinstance(columns, EllipsisType) else columns)
+        setattr(self, "origin", origin)
+
+    @property
+    def figure(self) -> FigureConfiguration:
+        """
+        How to size the overall figure.
+        """
+        return self._figure
+
+    @figure.setter
+    def figure(self, value: FigureConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to size the overall figure.
+        """
+        self._figure = _to_struct(value, "HeatmapGraphConfiguration.figure", FigureConfiguration)
+
+    @property
+    def entries(self) -> EntriesConfiguration:
+        """
+        How to show the entries.
+        """
+        return self._entries
+
+    @entries.setter
+    def entries(self, value: EntriesConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the entries.
+        """
+        self._entries = _to_struct(value, "HeatmapGraphConfiguration.entries", EntriesConfiguration)
+
+    @property
+    def rows(self) -> HeatmapSideConfiguration:
+        """
+        How to show the rows.
+        """
+        return self._rows
+
+    @rows.setter
+    def rows(self, value: HeatmapSideConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the rows.
+        """
+        self._rows = _to_struct(value, "HeatmapGraphConfiguration.rows", HeatmapSideConfiguration)
+
+    @property
+    def columns(self) -> HeatmapSideConfiguration:
+        """
+        How to show the columns.
+        """
+        return self._columns
+
+    @columns.setter
+    def columns(self, value: HeatmapSideConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the columns.
+        """
+        self._columns = _to_struct(value, "HeatmapGraphConfiguration.columns", HeatmapSideConfiguration)
+
+
+class HeatmapSideData(SchemaStruct):
+    """
+    The data of one side (the rows or the columns) of a :py:obj:`HeatmapGraphData`. The `entities` hold the names,
+    hovers, mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side
+    configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to
+    the entries. If `annotations_order` is specified, they are shown in that order; it describes all the annotations,
+    including the ones that are not `is_shown`.
+
+    Hidden entries (see the mask of :py:obj:`VectorEntitiesData`) are not drawn, but they are still part of the data:
+    the clustering sees them (unless the `include_hidden` of the side configuration is ``False``), and the order (a
+    permutation or a tree) always describes all the entries, hidden ones included. This way the order computed for one
+    graph (see :py:obj:`HeatmapGraphPlacement`) can be given to another graph of the same data, whether or not the two
+    hide the same entries. At least one entry must be shown.
+    """
+
+    __slots__ = ("annotations", "_entities", "_arrangement", "_annotations_order")
+
+    _FIELD_NAMES = ("entities", "arrangement", "annotations", "annotations_order")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "annotations": _check_sequence(_check_instance(AnnotationData)),
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("entities", _write_struct(VectorEntitiesData), _read_struct(VectorEntitiesData)),
+        ("arrangement", _write_struct(ArrangementData), _read_struct(ArrangementData)),
+        ("annotations", _write_sequence(_write_struct(AnnotationData)), _read_sequence(_read_struct(AnnotationData))),
+        ("annotations_order", _write_maybe(_write_array(_INDICES)), _read_maybe(_read_array(_INDICES))),
+    )
+
+    annotations: Sequence[AnnotationData]
+    """
+    Annotations shown next to the entries.
+    """
+
+    def __init__(
+        self,
+        *,
+        entities: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
+        arrangement: ArrangementData | tuple[Any, ...] | EllipsisType = ...,
+        annotations: Sequence[AnnotationData] = (),
+        annotations_order: npt.ArrayLike | None = None,
+    ) -> None:
+        setattr(self, "entities", VectorEntitiesData() if isinstance(entities, EllipsisType) else entities)
+        setattr(self, "arrangement", ArrangementData() if isinstance(arrangement, EllipsisType) else arrangement)
+        setattr(self, "annotations", annotations)
+        setattr(self, "annotations_order", annotations_order)
+
+    @property
+    def entities(self) -> VectorEntitiesData:
+        """
+        The names (shown as the tick labels), hovers, mask and order of the entries.
+        """
+        return self._entities
+
+    @entities.setter
+    def entities(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names (shown as the tick labels), hovers, mask and order of the entries.
+        """
+        self._entities = _to_struct(value, "HeatmapSideData.entities", VectorEntitiesData)
+
+    @property
+    def arrangement(self) -> ArrangementData:
+        """
+        What else the entries are arranged by.
+        """
+        return self._arrangement
+
+    @arrangement.setter
+    def arrangement(self, value: ArrangementData | tuple[Any, ...]) -> None:
+        """
+        What else the entries are arranged by.
+        """
+        self._arrangement = _to_struct(value, "HeatmapSideData.arrangement", ArrangementData)
+
+    @property
+    def annotations_order(self) -> npt.NDArray[np.integer[Any]] | None:
+        """
+        The order to show the annotations in.
+        """
+        return self._annotations_order
+
+    @annotations_order.setter
+    def annotations_order(self, value: npt.ArrayLike | None) -> None:
+        """
+        The order to show the annotations in.
+        """
+        self._annotations_order = (
+            None if value is None else _to_array(value, "HeatmapSideData.annotations_order", _INDICES)
+        )
+
+
+class HeatmapGraphData(AbstractGraphData):
+    """
+    The data for a graph showing a heatmap (matrix) of entries.
+
+    This is shown as a 2D image where each matrix entry is a small rectangle with some color. Due to Plotly limitation,
+    colors must be continuous. The `entries` values are required; their title is the title of the colors scale. The
+    `cells` hold the hovers of the entries. The hover for each rectangle is a combination of the hovers of the cell, of
+    its row and of its column.
+
+    The `rows` and `columns` hold the data of each side (see :py:obj:`HeatmapSideData`). A cell is shown if both its row
+    and its column are shown; there is no mask of its own. The values of the hidden cells still take part in the range
+    of the colors scale, unless `include_hidden` is disabled in the `entries.colors.scale` of the configuration.
+
+    The `order` of the entities of each side and the `hclust` of its arrangement (see :py:obj:`ArrangementData`) take
+    part in the layout of the side as described in :py:obj:`HeatmapSideConfiguration`. The `groups` and `subgroups` of
+    the arrangement constrain a `ClusteredTree`. They can still be specified to denote gaps in the heatmap, even when
+    they do not impact the tree and/or order.
+    """
+
+    __slots__ = ("figure_title", "_entries", "_cells", "_rows", "_columns")
+
+    _FIELD_NAMES = ("figure_title", "entries", "cells", "rows", "columns")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "figure_title": _check_maybe_str,
+    }
+
+    _KIND = "HeatmapGraphData"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("figure_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("entries", _write_struct(MatrixValuesData), _read_struct(MatrixValuesData)),
+        ("cells", _write_struct(MatrixEntitiesData), _read_struct(MatrixEntitiesData)),
+        ("rows", _write_struct(HeatmapSideData), _read_struct(HeatmapSideData)),
+        ("columns", _write_struct(HeatmapSideData), _read_struct(HeatmapSideData)),
+    )
+
+    figure_title: str | None
+    """
+    The title of the figure.
+    """
+
+    def __init__(
+        self,
+        *,
+        figure_title: str | None = None,
+        entries: MatrixValuesData | tuple[Any, ...] | EllipsisType = ...,
+        cells: MatrixEntitiesData | tuple[Any, ...] | EllipsisType = ...,
+        rows: HeatmapSideData | tuple[Any, ...] | EllipsisType = ...,
+        columns: HeatmapSideData | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "figure_title", figure_title)
+        setattr(self, "entries", MatrixValuesData() if isinstance(entries, EllipsisType) else entries)
+        setattr(self, "cells", MatrixEntitiesData() if isinstance(cells, EllipsisType) else cells)
+        setattr(self, "rows", HeatmapSideData() if isinstance(rows, EllipsisType) else rows)
+        setattr(self, "columns", HeatmapSideData() if isinstance(columns, EllipsisType) else columns)
+
+    @property
+    def entries(self) -> MatrixValuesData:
+        """
+        The value of each entry, a row per row and a column per column; their title is the colors legend title.
+        """
+        return self._entries
+
+    @entries.setter
+    def entries(self, value: MatrixValuesData | tuple[Any, ...]) -> None:
+        """
+        The value of each entry, a row per row and a column per column; their title is the colors legend title.
+        """
+        self._entries = _to_struct(value, "HeatmapGraphData.entries", MatrixValuesData)
+
+    @property
+    def cells(self) -> MatrixEntitiesData:
+        """
+        The hovers of the entries.
+        """
+        return self._cells
+
+    @cells.setter
+    def cells(self, value: MatrixEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The hovers of the entries.
+        """
+        self._cells = _to_struct(value, "HeatmapGraphData.cells", MatrixEntitiesData)
+
+    @property
+    def rows(self) -> HeatmapSideData:
+        """
+        The data of the rows.
+        """
+        return self._rows
+
+    @rows.setter
+    def rows(self, value: HeatmapSideData | tuple[Any, ...]) -> None:
+        """
+        The data of the rows.
+        """
+        self._rows = _to_struct(value, "HeatmapGraphData.rows", HeatmapSideData)
+
+    @property
+    def columns(self) -> HeatmapSideData:
+        """
+        The data of the columns.
+        """
+        return self._columns
+
+    @columns.setter
+    def columns(self, value: HeatmapSideData | tuple[Any, ...]) -> None:
+        """
+        The data of the columns.
+        """
+        self._columns = _to_struct(value, "HeatmapGraphData.columns", HeatmapSideData)
+
+
+class HeatmapGraph(Graph):
+    """
+    A graph showing a heatmap. See :py:obj:`HeatmapGraphData` and :py:obj:`HeatmapGraphConfiguration`.
+    """
+
+    __slots__ = ("_data", "_configuration")
+
+    _FIELD_NAMES = ("data", "configuration")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+
+    _KIND = "HeatmapGraph"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("data", _write_struct(HeatmapGraphData), _read_struct(HeatmapGraphData)),
+        ("configuration", _write_struct(HeatmapGraphConfiguration), _read_struct(HeatmapGraphConfiguration)),
+    )
+
+    def __init__(
+        self,
+        *,
+        data: HeatmapGraphData | tuple[Any, ...] | EllipsisType = ...,
+        configuration: HeatmapGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "data", HeatmapGraphData() if isinstance(data, EllipsisType) else data)
+        setattr(
+            self,
+            "configuration",
+            HeatmapGraphConfiguration() if isinstance(configuration, EllipsisType) else configuration,
+        )
+
+    @property
+    def data(self) -> HeatmapGraphData:
+        """
+        What to display.
+        """
+        return self._data
+
+    @data.setter
+    def data(self, value: HeatmapGraphData | tuple[Any, ...]) -> None:
+        """
+        What to display.
+        """
+        self._data = _to_struct(value, "HeatmapGraph.data", HeatmapGraphData)
+
+    @property
+    def configuration(self) -> HeatmapGraphConfiguration:
+        """
+        How to display it.
+        """
+        return self._configuration
+
+    @configuration.setter
+    def configuration(self, value: HeatmapGraphConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to display it.
+        """
+        self._configuration = _to_struct(value, "HeatmapGraph.configuration", HeatmapGraphConfiguration)
+
+
 class PixelRectangle(SchemaStruct):
     """
     A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.
@@ -7783,9 +8594,9 @@ class PixelRectangle(SchemaStruct):
 
 class GraphSizes(SchemaStruct):
     """
-    The sizes of the figure of a graph, in pixels, as its last figure was laid out. Along each axis the figure holds the
-    margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if
-    any).
+    The sizes of the figure of a graph, in pixels, as the figure was laid out when it was drawn. Along each axis the
+    figure holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the
+    dendrogram (if any).
     """
 
     __slots__ = ("_figure", "_plot", "_data", "_net_data", "_minimal")
@@ -7856,8 +8667,7 @@ class GraphSizes(SchemaStruct):
         """
         The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
         includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-        mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
-        `graph_to_html`).
+        mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
         """
         return self._data
 
@@ -7866,8 +8676,7 @@ class GraphSizes(SchemaStruct):
         """
         The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
         includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-        mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
-        `graph_to_html`).
+        mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
         """
         self._data = _to_struct(value, "GraphSizes.data", PixelRectangle)
 
@@ -7889,7 +8698,7 @@ class GraphSizes(SchemaStruct):
     def minimal(self) -> PixelSize:
         """
         The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-        `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
+        :py:obj:`FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
         """
         return self._minimal
 
@@ -7897,7 +8706,7 @@ class GraphSizes(SchemaStruct):
     def minimal(self, value: PixelSize | tuple[Any, ...]) -> None:
         """
         The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-        `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
+        :py:obj:`FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
         """
         self._minimal = _to_struct(value, "GraphSizes.minimal", PixelSize)
 
@@ -7926,7 +8735,7 @@ class SidePlacement(SchemaStruct):
 
     hclust: Tree | None
     """
-    The tree of the entries, or null if no tree was needed (see the `TreeSource`).
+    The tree of the entries, or ``None`` if no tree was needed (see the :py:obj:`TreeSource`).
     """
 
     def __init__(self, *, order: Sequence[int] | npt.ArrayLike, hclust: Tree | None) -> None:
@@ -7954,8 +8763,7 @@ class SidePlacement(SchemaStruct):
 
 class HeatmapGraphPlacement(SchemaStruct):
     """
-    The computed placement of the rows and of the columns of a heatmap graph, as returned by
-    ``SomeGraphs.Heatmaps.heatmap_placement``.
+    The computed placement of the rows and of the columns of a heatmap graph, as returned by drawing the graph.
     """
 
     __slots__ = ("_rows", "_columns")
@@ -8012,6 +8820,7 @@ _UNION_MEMBERS[AbstractGraphConfiguration] = {
     "SeriesBarsGraphConfiguration": SeriesBarsGraphConfiguration,
     "DistributionGraphConfiguration": DistributionGraphConfiguration,
     "DistributionsGraphConfiguration": DistributionsGraphConfiguration,
+    "HeatmapGraphConfiguration": HeatmapGraphConfiguration,
 }
 _UNION_MEMBERS[AbstractGraphData] = {
     "PointsGraphData": PointsGraphData,
@@ -8021,6 +8830,7 @@ _UNION_MEMBERS[AbstractGraphData] = {
     "SeriesBarsGraphData": SeriesBarsGraphData,
     "DistributionGraphData": DistributionGraphData,
     "DistributionsGraphData": DistributionsGraphData,
+    "HeatmapGraphData": HeatmapGraphData,
 }
 _UNION_MEMBERS[AbstractPartData] = {
     "LineData": LineData,
@@ -8035,6 +8845,7 @@ _UNION_MEMBERS[Graph] = {
     "SeriesBarsGraph": SeriesBarsGraph,
     "DistributionGraph": DistributionGraph,
     "DistributionsGraph": DistributionsGraph,
+    "HeatmapGraph": HeatmapGraph,
 }
 _UNION_MEMBERS[Palette] = {
     "AutomaticColors": AutomaticColors,

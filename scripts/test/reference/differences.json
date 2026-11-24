@@ -293,6 +293,46 @@
     },
     {
         "language": "julia",
+        "name": "HeatmapMetric",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl takes any PreMetric. The schema has an enum of the implemented metrics."
+    },
+    {
+        "language": "julia",
+        "name": "HeatmapSideConfiguration",
+        "field": "metric",
+        "aspect": "type",
+        "reference": "Maybe{PreMetric}",
+        "ours": "Maybe{HeatmapMetric}",
+        "reason": "SomeGraphs.jl takes any PreMetric. The schema has an enum of the implemented metrics."
+    },
+    {
+        "language": "julia",
+        "name": "HeatmapGraphConfiguration",
+        "field": "final_placement",
+        "aspect": "missing field",
+        "reason": "The placement of the last figure is an output of drawing (HeatmapGraphPlacement)."
+    },
+    {
+        "language": "julia",
+        "name": "HeatmapSideData",
+        "field": "annotations",
+        "aspect": "type",
+        "reference": "Vector{AnnotationData}",
+        "ours": "AbstractVector{<:AnnotationData}",
+        "reason": "Every vector of structs stays abstract, and is written and read behind a barrier."
+    },
+    {
+        "language": "julia",
+        "name": "HeatmapSideData",
+        "field": "annotations_order",
+        "aspect": "type",
+        "reference": "Maybe{Vector{Int32}}",
+        "ours": "Maybe{AbstractVector{<:Integer}}",
+        "reason": "It holds indices of the annotations, so it is an Index vector, like the order of VectorEntitiesData."
+    },
+    {
+        "language": "julia",
         "name": "EdgesData",
         "field": "styles",
         "aspect": "type",
@@ -684,6 +724,37 @@
         "name": "AbstractPartData",
         "aspect": "only ours",
         "reason": "SomeGraphs.jl's abstract type. somegraphspy has no base class for parts."
+    },
+    {
+        "language": "python",
+        "name": "HeatmapMetric",
+        "aspect": "only ours",
+        "reason": "somegraphspy takes any Julia PreMetric. The schema has an enum of the implemented metrics."
+    },
+    {
+        "language": "python",
+        "name": "HeatmapSideConfiguration",
+        "field": "metric",
+        "aspect": "type",
+        "reference": "Any | None",
+        "ours": "HeatmapMetric | None",
+        "reason": "somegraphspy takes any Julia PreMetric. The schema has an enum of the implemented metrics."
+    },
+    {
+        "language": "python",
+        "name": "HeatmapGraphConfiguration",
+        "field": "final_placement",
+        "aspect": "missing field",
+        "reason": "The placement of the last figure is an output of drawing (HeatmapGraphPlacement)."
+    },
+    {
+        "language": "python",
+        "name": "HeatmapSideData",
+        "field": "annotations_order",
+        "aspect": "type",
+        "reference": "IntegersVector | None",
+        "ours": "npt.NDArray[np.integer[Any]] | None",
+        "reason": "Our getters of arrays return numpy arrays, where somegraphspy annotates with its aliases."
     },
     {
         "language": "python",

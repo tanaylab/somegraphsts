@@ -247,6 +247,8 @@ export interface LineData {
     distribution: DistributionStyle;
     /** Other ways to show the distribution of the y of the line. */
     distributions: DistributionStyle[];
+    /** The style of the line, if any. */
+    style: LineStyle | null;
 }
 
 /** How to size the points. */

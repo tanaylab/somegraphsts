@@ -17,7 +17,7 @@
             }
         },
         "GraphSizes": {
-            "description": "The sizes of the figure of a graph, in pixels, as its last figure was laid out. Along each axis the figure holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).",
+            "description": "The sizes of the figure of a graph, in pixels, as the figure was laid out when it was drawn. Along each axis the figure holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).",
             "type": "object",
             "additionalProperties": false,
             "required": ["figure", "plot", "data", "net_data", "minimal"],
@@ -31,7 +31,7 @@
                     "$ref": "#/$defs/PixelRectangle"
                 },
                 "data": {
-                    "description": "The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and `graph_to_html`).",
+                    "description": "The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.",
                     "$ref": "#/$defs/PixelRectangle"
                 },
                 "net_data": {
@@ -39,7 +39,7 @@
                     "$ref": "somegraphs.schema.json#/$defs/PixelSize"
                 },
                 "minimal": {
-                    "description": "The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).",
+                    "description": "The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the {FigureConfiguration}, and the `max_entries_per_pixel` of the sides of a heatmap).",
                     "$ref": "somegraphs.schema.json#/$defs/PixelSize"
                 }
             }
@@ -57,13 +57,13 @@
                     "items": { "$ref": "somegraphs.schema.json#/$defs/Index" }
                 },
                 "hclust": {
-                    "description": "The tree of the entries, or null if no tree was needed (see the `TreeSource`).",
+                    "description": "The tree of the entries, or {null} if no tree was needed (see the {TreeSource}).",
                     "oneOf": [{ "$ref": "somegraphs.schema.json#/$defs/Tree" }, { "type": "null" }]
                 }
             }
         },
         "HeatmapGraphPlacement": {
-            "description": "The computed placement of the rows and of the columns of a heatmap graph, as returned by {SomeGraphs.Heatmaps.heatmap_placement}.",
+            "description": "The computed placement of the rows and of the columns of a heatmap graph, as returned by drawing the graph.",
             "type": "object",
             "additionalProperties": false,
             "required": ["rows", "columns"],

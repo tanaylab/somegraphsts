@@ -2500,14 +2500,15 @@ class LineData(SchemaStruct):
     The data of one line.
     """
 
-    __slots__ = ("name", "distribution", "distributions", "_ys")
+    __slots__ = ("name", "distribution", "distributions", "style", "_ys")
 
-    _FIELD_NAMES = ("ys", "name", "distribution", "distributions")
+    _FIELD_NAMES = ("ys", "name", "distribution", "distributions", "style")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_maybe_str,
         "distribution": _check_instance(DistributionStyle),
         "distributions": _check_sequence(_check_instance(DistributionStyle)),
+        "style": _check_maybe(_check_instance(LineStyle)),
     }
 
     _IS_ABSTRACT = False
@@ -2521,6 +2522,7 @@ class LineData(SchemaStruct):
             _write_sequence(_write_enum(DistributionStyle)),
             _read_sequence(_read_enum(DistributionStyle)),
         ),
+        ("style", _write_maybe(_write_enum(LineStyle)), _read_maybe(_read_enum(LineStyle))),
     )
 
     name: str | None
@@ -2538,6 +2540,11 @@ class LineData(SchemaStruct):
     Other ways to show the distribution of the y of the line.
     """
 
+    style: LineStyle | None
+    """
+    The style of the line, if any.
+    """
+
     def __init__(
         self,
         *,
@@ -2545,11 +2552,13 @@ class LineData(SchemaStruct):
         name: str | None = None,
         distribution: DistributionStyle = DistributionStyle.CurveDistribution,
         distributions: Sequence[DistributionStyle] = (DistributionStyle.CurveDistribution,),
+        style: LineStyle | None = None,
     ) -> None:
         setattr(self, "ys", ys)
         setattr(self, "name", name)
         setattr(self, "distribution", distribution)
         setattr(self, "distributions", distributions)
+        setattr(self, "style", style)
 
     @property
     def ys(self) -> npt.NDArray[np.number[Any]]:

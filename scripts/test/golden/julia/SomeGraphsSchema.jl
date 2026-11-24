@@ -674,6 +674,7 @@ end
         name::Maybe{String} = nothing
         distribution::DistributionStyle = CurveDistribution
         distributions::AbstractVector{<:DistributionStyle} = DistributionStyle[CurveDistribution]
+        style::Maybe{LineStyle} = nothing
     end
 
 The data of one line.
@@ -682,12 +683,14 @@ The data of one line.
   - `name`: The name of the line, if any.
   - `distribution`: How to show the distribution of the y of the line.
   - `distributions`: Other ways to show the distribution of the y of the line.
+  - `style`: The style of the line, if any.
 """
 @kwdef mutable struct LineData
     ys::AbstractVector{<:Real} = Float32[0, 1]
     name::Maybe{String} = nothing
     distribution::DistributionStyle = CurveDistribution
     distributions::AbstractVector{<:DistributionStyle} = DistributionStyle[CurveDistribution]
+    style::Maybe{LineStyle} = nothing
 end
 
 """
@@ -1203,8 +1206,14 @@ function Base.convert(::Type{Edge}, value::Tuple{Any, Any})::Edge
     return Edge(; source = value[1], target = value[2])
 end
 
-function Base.convert(::Type{LineData}, value::Tuple{Any, Any, Any, Any})::LineData
-    return LineData(; ys = value[1], name = value[2], distribution = value[3], distributions = value[4])
+function Base.convert(::Type{LineData}, value::Tuple{Any, Any, Any, Any, Any})::LineData
+    return LineData(;
+        ys = value[1],
+        name = value[2],
+        distribution = value[3],
+        distributions = value[4],
+        style = value[5],
+    )
 end
 
 function Base.convert(::Type{SizesConfiguration}, value::Tuple{Any, Any, Any})::SizesConfiguration
@@ -2878,11 +2887,16 @@ function write_struct(value::LineData, writer::WireWriter, path::AbstractString)
             value.distributions,
             "$(path).distributions",
         )::Vector{String},
+        "style" => (
+            let maybe_0 = value.style
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
     )
 end
 
 function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineData
-    object = read_object(json, path, ("ys", "name", "distribution", "distributions"), nothing)
+    object = read_object(json, path, ("ys", "name", "distribution", "distributions", "style"), nothing)
     return Core.invokelatest(  # NOLINT
         LineData,
         read_bufferable(object["ys"], reader, "$(path).ys", :number),
@@ -2894,6 +2908,7 @@ function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, 
             object["distributions"],
             "$(path).distributions",
         ),
+        (object["style"] === nothing ? nothing : read_enum(LineStyle, object["style"], "$(path).style")),
     )::LineData
 end
 

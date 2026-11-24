@@ -644,7 +644,9 @@ end
         @test convert(Failed, ("oops",)).message == "oops"
         @test convert(Point, (1, 2)).y == 2
         @test convert(Edge, (1, 2)).target == 2
-        @test convert(LineData, ([1], "L", BoxDistribution, [ViolinDistribution])).distributions == [ViolinDistribution]
+        line = convert(LineData, ([1], "L", BoxDistribution, [ViolinDistribution], DashLine))
+        @test line.distributions == [ViolinDistribution]
+        @test line.style == DashLine
         @test convert(SizesConfiguration, (1, 2, "S")).title == "S"
         @test convert(ScattersConfiguration, (SizesConfiguration(), 2)).outline_width == 2
     end

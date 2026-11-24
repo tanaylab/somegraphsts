@@ -27,7 +27,8 @@
                 "ys": { "$buffer": 0 },
                 "name": null,
                 "distribution": "CurveDistribution",
-                "distributions": ["CurveDistribution"]
+                "distributions": ["CurveDistribution"],
+                "style": null
             }
         ]
     },

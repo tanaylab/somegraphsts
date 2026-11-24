@@ -49,13 +49,15 @@
                     "ys": { "$buffer": 13 },
                     "name": "first",
                     "distribution": "BoxOutliersDistribution",
-                    "distributions": ["ViolinBoxDistribution", "CurveBoxDistribution"]
+                    "distributions": ["ViolinBoxDistribution", "CurveBoxDistribution"],
+                    "style": "DashLine"
                 },
                 {
                     "ys": { "$buffer": 14 },
                     "name": null,
                     "distribution": "CurveDistribution",
-                    "distributions": []
+                    "distributions": [],
+                    "style": null
                 }
             ]
         },

@@ -35,3 +35,6 @@ export declare const check_distribution_graph: SchemaCheck;
 
 /** Check a complete `DistributionsGraph` value. */
 export declare const check_distributions_graph: SchemaCheck;
+
+/** Check a complete `HeatmapGraph` value. */
+export declare const check_heatmap_graph: SchemaCheck;

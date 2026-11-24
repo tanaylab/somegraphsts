@@ -1863,17 +1863,19 @@ Edge <- function(source, target) {
 #' @param name The name of the line, if any.
 #' @param distribution How to show the distribution of the y of the line.
 #' @param distributions Other ways to show the distribution of the y of the line.
+#' @param style The style of the line, if any.
 #' @return A new \code{LineData}.
 #' @export
 LineData <- function(
     ys = c(0, 1),
     name = NULL,
     distribution = "CurveDistribution",
-    distributions = c("CurveDistribution")
+    distributions = c("CurveDistribution"),
+    style = NULL
 ) {
     .new_struct(
         c("LineData", "SchemaStruct"),
-        list(ys = ys, name = name, distribution = distribution, distributions = distributions)
+        list(ys = ys, name = name, distribution = distribution, distributions = distributions, style = style)
     )
 }
 
@@ -1900,7 +1902,8 @@ LineData <- function(
             "ViolinBoxDistribution"
         ),
         FALSE
-    )
+    ),
+    style = .check_maybe(.check_enum(c("SolidLine", "DashLine")))
 )
 
 .struct_wire$LineData <- list(
@@ -1938,6 +1941,10 @@ LineData <- function(
                 ),
                 character(1)
             )
+        ),
+        style = list(
+            write = .write_maybe(.write_value),
+            read = .read_maybe(.read_enum("LineStyle", c("SolidLine", "DashLine")))
         )
     )
 )

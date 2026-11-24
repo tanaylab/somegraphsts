@@ -718,6 +718,25 @@
         "error": { "path": ["data", "edge_styles", 0], "message": "is not a LineStyle: \"Wavy\"" }
     },
     {
+        "name": "an unknown enum value in a nullable enum",
+        "base": "points_graph_defaults.json",
+        "patches": [
+            {
+                "set": ["data", "lines"],
+                "to": [
+                    {
+                        "ys": [1],
+                        "name": null,
+                        "distribution": "CurveDistribution",
+                        "distributions": [],
+                        "style": "Wavy"
+                    }
+                ]
+            }
+        ],
+        "error": { "path": ["data", "lines", 0, "style"], "message": "is not a LineStyle: \"Wavy\"" }
+    },
+    {
         "name": "a list of structs which isn't an array",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "lines"], "to": { "ys": [1], "name": null } }],
@@ -729,7 +748,9 @@
         "patches": [
             {
                 "set": ["data", "lines"],
-                "to": [{ "ys": [1], "name": 5, "distribution": "CurveDistribution", "distributions": [] }]
+                "to": [
+                    { "ys": [1], "name": 5, "distribution": "CurveDistribution", "distributions": [], "style": null }
+                ]
             }
         ],
         "error": { "path": ["data", "lines", 0, "name"], "message": "expected a string" }
@@ -759,7 +780,13 @@
             {
                 "set": ["data", "lines"],
                 "to": [
-                    { "ys": { "$buffer": 9 }, "name": null, "distribution": "CurveDistribution", "distributions": [] }
+                    {
+                        "ys": { "$buffer": 9 },
+                        "name": null,
+                        "distribution": "CurveDistribution",
+                        "distributions": [],
+                        "style": null
+                    }
                 ]
             }
         ],

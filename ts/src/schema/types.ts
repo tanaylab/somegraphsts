@@ -58,7 +58,8 @@ export type AbstractGraphConfiguration =
     | BarsGraphConfiguration
     | SeriesBarsGraphConfiguration
     | DistributionGraphConfiguration
-    | DistributionsGraphConfiguration;
+    | DistributionsGraphConfiguration
+    | HeatmapGraphConfiguration;
 
 /**
  * Some data of a {@link Graph} specifies what to display the data while being (as much as possible) independent of how
@@ -73,7 +74,8 @@ export type AbstractGraphData =
     | BarsGraphData
     | SeriesBarsGraphData
     | DistributionGraphData
-    | DistributionsGraphData;
+    | DistributionsGraphData
+    | HeatmapGraphData;
 
 /**
  * One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own
@@ -89,7 +91,14 @@ export type AbstractPartData = LineData | SeriesData | DistributionData;
  * AbstractGraphConfiguration}.
  */
 export type Graph =
-    PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph;
+    | PointsGraph
+    | LineGraph
+    | LinesGraph
+    | BarsGraph
+    | SeriesBarsGraph
+    | DistributionGraph
+    | DistributionsGraph
+    | HeatmapGraph;
 
 /** A width and a height, in whole pixels, which are 1/96 of an inch. */
 export interface PixelSize {
@@ -128,14 +137,14 @@ export interface MarginsConfiguration {
 }
 
 /**
- * Generic configuration that applies to the whole figure. Each complete `AbstractGraphConfiguration` contains a
+ * Generic configuration that applies to the whole figure. Each complete {@link AbstractGraphConfiguration} contains a
  * `figure` field of this type.
  *
  * The optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified
  * in the same units.
  *
  * Instead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the
- * `data_size` (see `GraphSizes`). The figure's size is then whatever holds this data area, beside the margins,
+ * `data_size` (see {@link GraphSizes}). The figure's size is then whatever holds this data area, beside the margins,
  * annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same
  * size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension
  * is an error.
@@ -150,7 +159,7 @@ export interface MarginsConfiguration {
  * height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't
  * specified, the fractions are computed for Plotly's default height (450 pixels).
  *
- * A size too small for the graph's content is an error. The net data area (see `GraphSizes`) must be at least the
+ * A size too small for the graph's content is an error. The net data area (see {@link GraphSizes}) must be at least the
  * `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which
  * isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
  */
@@ -567,8 +576,8 @@ export interface VectorValuesData {
 }
 
 /**
- * How to show each value as hover text (see `SomeGraphs.Sources.put_vector_data!`): a {@link BaseHoverFormat}, or a
- * {@link LogFormat}, which adds the exponent of the value to one.
+ * How to show each value as hover text: a {@link BaseHoverFormat}, or a {@link LogFormat}, which adds the exponent of
+ * the value to one.
  */
 export type HoverFormat = BaseHoverFormat | LogFormat;
 
@@ -579,9 +588,9 @@ export type HoverFormat = BaseHoverFormat | LogFormat;
 export type BaseHoverFormat = NumberFormat | PercentFormat | ScientificFormat;
 
 /**
- * Show each value as its `SomeGraphs.NumberTexts.number_text` with these fields. Exactly one of `digits` and
- * `sigdigits` must be given, as in `round`. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a
- * log scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.
+ * Show each value as a decimal number with these fields. Exactly one of `digits` and `sigdigits` must be given. A fixed
+ * number of `digits` suits a linear scale, and `sigdigits` suits a log scale. If `separated`, the digits are grouped by
+ * 3. The same holds for the other formats.
  */
 export interface NumberFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
@@ -595,9 +604,8 @@ export interface NumberFormat {
 }
 
 /**
- * Show each value (a fraction) as its `SomeGraphs.NumberTexts.percent_text` with these fields (e.g., `25.0%` for `0.25`
- * with 1 digit, or `0.123%` for `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is
- * set.
+ * Show each value (a fraction) as a percent with these fields (e.g., `25.0%` for `0.25` with 1 digit, or `0.123%` for
+ * `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is set.
  */
 export interface PercentFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
@@ -610,10 +618,7 @@ export interface PercentFormat {
     separated: boolean;
 }
 
-/**
- * Show each value as its `SomeGraphs.NumberTexts.scientific_text` with these fields (e.g., `1.23e-02` for `0.012345`
- * with 2 digits).
- */
+/** Show each value in scientific notation with these fields (e.g., `1.23e-02` for `0.012345` with 2 digits). */
 export interface ScientificFormat {
     /** Identifies this member of {@link BaseHoverFormat}. */
     kind: "ScientificFormat";
@@ -657,8 +662,8 @@ export interface VectorHoverTexts {
 /**
  * A line of the hover of each of some {@link VectorEntitiesData}: its entry of the `values` as text, by the
  * `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating
- * point value has 3 significant digits, and any other value is as Julia prints it. The text is made when the figure is
- * built, so the line holds the `values` themselves.
+ * point value is shown with 3 significant digits, an integer value is shown in full, and a string is shown as is. The
+ * text is made when the figure is built, so the line holds the `values` themselves.
  */
 export interface VectorHoverValues {
     /** Identifies this member of {@link VectorHoverLine}. */
@@ -707,8 +712,8 @@ export interface MatrixHoverValues {
  * axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to say
  * about an entity *in addition* to its name. Each line is a {@link VectorHoverLine}, with an entry per entity. They are
  * joined when the figure is built, in their order, and a line which the hover of an entity already has is not repeated.
- * A put adds a line (see `SomeGraphs.Sources.add_hovers!`). Hovers are only shown in interactive graphs (or when saving
- * an HTML file). Without any hover lines or names, an entity has no hover at all.
+ * Putting values into the graph adds a line. Hovers are only shown in interactive graphs (or when saving an HTML file).
+ * Without any hover lines or names, an entity has no hover at all.
  *
  * The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along
  * an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that
@@ -745,11 +750,10 @@ export interface VectorEntitiesData {
  * By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
  * specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
  * `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
- * dimension holds whatever features you want to cluster by, and need not match. For efficiency the rows `arrange_by`
- * matrix should be in row-major layout, but that's not critical.
+ * dimension holds whatever features you want to cluster by, and need not match.
  *
- * Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see
- * `HeatmapSideConfiguration` for how they take part in the layout.
+ * Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see {@link
+ * HeatmapSideConfiguration} for how they take part in the layout.
  *
  * If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
  * different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
@@ -810,11 +814,10 @@ export interface MatrixEntitiesData {
 
 /**
  * An annotation to attach to an axis. This applies to discrete axes (bars axis for a {@link BarsGraph} or the rows
- * and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation
- * shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's
- * view (e.g. `SomeGraphs.Sources.put_vector_data!` into `SomeGraphs.Sources.rows_annotations_colors_vector_fields`)
- * adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
- * `is_shown` is left out of the graph, and gives up its place in the row of annotations.
+ * and/or columns of a {@link HeatmapGraph}). The `values` are required, one per entry of the axis. Hovering an
+ * annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the
+ * annotation's view adds a line of the value to these hovers. Setting the `values` directly adds no such line. An
+ * annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.
  *
  * The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
  * annotation next to the axis, and titles its legend or color scale.
@@ -909,8 +912,8 @@ export interface ScattersConfiguration {
  * given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the
  * bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is
  * laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the
- * bottom. An HTML page of the graph (see `SomeGraphs.Common.graph_to_html`) does the same whatever its width. Like
- * `diagonal_bands`, this requires both axes to have the same `log_base` and `percent`.
+ * bottom. An HTML page of the graph does the same whatever its width. Like `diagonal_bands`, this requires both axes to
+ * have the same `log_base` and `percent`.
  *
  * A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
  * real place.
@@ -1043,8 +1046,8 @@ export interface Point {
  * polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in
  * log scale.
  *
- * Selecting points in an interactive figure does not change this field; the new selection is available through the
- * interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).
+ * Selecting points in an interactive figure does not change this field. The interactive display reports the new
+ * selection.
  */
 export interface SelectionData {
     /** A selected box, in the units of the `x` and `y` data. */
@@ -1599,7 +1602,7 @@ export interface DistributionGraphConfiguration {
  * `series_axis.title`.
  *
  * By default, the distributions are plotted next to each other, each in its own sub-graph (see {@link
- * SubGraphsConfiguration}). If `sub_graphs.separate` is false, overlay the distributions on top of each other; this
+ * SubGraphsConfiguration}). If `sub_graphs.separate` is `false`, overlay the distributions on top of each other; this
  * can't be done for the box styles.
  *
  * With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
@@ -1729,6 +1732,293 @@ export interface DistributionsGraph {
     configuration: DistributionsGraphConfiguration;
 }
 
+/**
+ * Specify where the tree of a heatmap side comes from.
+ *
+ *   - `GivenTree` uses the `hclust` of the arrangement.
+ *   - `ClusteredTree` clusters the data (using the `linkage` and `metric`, and the `groups` and `arrange_by` of the
+ *     arrangement).
+ *   - `OrderTree` builds a tree around the target order, so the leaves are exactly the target order.
+ *   - `SameTree` uses the tree of the other side. This can only be applied to square matrices and can't be specified
+ *     for both sides.
+ *
+ * A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the
+ * `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tree is built.
+ */
+export type TreeSource = "GivenTree" | "ClusteredTree" | "OrderTree" | "SameTree";
+
+/**
+ * Specify where the order of a heatmap side comes from.
+ *
+ *   - `GivenTreeOrder` uses the leaves of the given tree, as they are.
+ *   - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree (using
+ *     the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
+ *   - `GivenOrder` uses the `order` of the entities.
+ *   - `EntryOrder` uses the entries as they are.
+ *   - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data.
+ *   - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified
+ *     for both sides.
+ *
+ * The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are
+ * reordered toward the target, so the final order only approximates the target. An `OrderTree` is built around the
+ * target, so the final order is the target.
+ */
+export type OrderSource =
+    | "GivenTreeOrder"
+    | "OptimalTreeReorder"
+    | "RCompatibleTreeReorder"
+    | "GivenOrder"
+    | "EntryOrder"
+    | "SlantedOrder"
+    | "SlantedPreSquaredOrder"
+    | "SameOrder";
+
+/** Specify the linkage to use when performing hierarchical clustering. The default is `WardLinkage`. */
+export type HeatmapLinkage =
+    "SingleLinkage" | "AverageLinkage" | "CompleteLinkage" | "WardLinkage" | "WardPreSquaredLinkage";
+
+/**
+ * Specify the distance metric to use when clustering a heatmap side:
+ *
+ *   - `EuclideanMetric` is the straight-line distance (the default).
+ *   - `CorrelationMetric` is 1 minus the Pearson correlation.
+ *   - `CosineMetric` is 1 minus the cosine similarity.
+ *   - `ManhattanMetric` is the sum of the absolute differences.
+ */
+export type HeatmapMetric = "EuclideanMetric" | "CorrelationMetric" | "CosineMetric" | "ManhattanMetric";
+
+/** Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`. */
+export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBottomLeft" | "HeatmapBottomRight";
+
+/**
+ * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side. The
+ * `annotations` are the sizes of the annotations shown next to the entries.
+ *
+ * A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see {@link
+ * GraphSizes}). A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
+ *
+ * The entries are labelled by their names from the {@link HeatmapSideData}, if they have any. Set `show_ticks` to
+ * `false` to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the
+ * first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
+ * the axis, as in {@link AxisConfiguration}). The titles of the other side's annotations line up with these labels, so
+ * they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring
+ * annotations don't overlap.
+ *
+ * The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
+ * comes from (see {@link TreeSource}) and the `order_source` says where the order comes from (see {@link OrderSource}).
+ * A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the
+ * `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given in the arrangement. Otherwise no tree
+ * is built, and specifying `linkage` or `metric` is an error. Nothing that is specified is ever ignored.
+ *
+ * "Toward the target" means the branches of the tree are reordered to be as close as possible to the target order, so
+ * the final order is the leaves and only approximates the target. "Around the target" means the tree is built so that
+ * its leaves are exactly the target.
+ *
+ * | tree source   | `hclust`  | order source     | `order`      | final tree        | final order               |
+ * |:------------- |:--------- |:---------------- |:------------ |:----------------- |:------------------------- |
+ * | Given         | required  | `GivenTreeOrder` | forbidden    | given             | leaves, as is             |
+ * | Given         | required  | tree-reorder     | forbidden    | given             | leaves, reordered         |
+ * | Given         | required  | target-order     | `GivenOrder` | given             | leaves, toward the target |
+ * | Same          | forbidden | `GivenTreeOrder` | forbidden    | the other side's  | leaves, as is             |
+ * | Same          | forbidden | tree-reorder     | forbidden    | the other side's  | leaves, reordered         |
+ * | Same          | forbidden | target-order     | `GivenOrder` | the other side's  | leaves, toward the target |
+ * | Clustered     | forbidden | tree-reorder     | forbidden    | clustered         | leaves, reordered         |
+ * | Clustered     | forbidden | target-order     | `GivenOrder` | clustered         | leaves, toward the target |
+ * | Order         | forbidden | target-order     | `GivenOrder` | around the target | the target                |
+ * | (none)        | forbidden | target-order     | `GivenOrder` |                   | the target                |
+ * | anything else |           |                  |              | INVALID           |                           |
+ *
+ * The `order` column says which order source requires the `order` data; the other sources forbid it. In both tables,
+ * the `order` is the `order` of the entities, or the order given by the `order_by` values of the arrangement (see
+ * {@link ArrangementData}). The invalid remainder is `GivenTreeOrder` without a given or same tree, and `OrderTree`
+ * with `GivenTreeOrder` or a tree-reorder, which is circular.
+ *
+ * `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
+ * builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
+ *
+ * Both sources default to `null`, which infers them from what is given:
+ *
+ * | `order` given | `hclust` given | tree needed | tree source     | order source         |
+ * |:------------- |:-------------- |:----------- |:--------------- |:-------------------- |
+ * | no            | no             | no          | (none)          | `EntryOrder`         |
+ * | no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |
+ * | yes           | no             | no          | (none)          | `GivenOrder`         |
+ * | yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |
+ * | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |
+ * | yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |
+ *
+ * One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers
+ * `GivenOrder` (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`.
+ * An explicit `SameOrder` with a tree needed and nothing given infers `SameTree`. An explicit `SameTree` infers
+ * `SameOrder`.
+ *
+ * A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
+ * default, `EuclideanMetric`). Neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an
+ * error.
+ *
+ * By default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries does
+ * not move the rest. Set `include_hidden` to `false` to cluster the shown entries only. Either way the resulting order
+ * and tree (see {@link HeatmapGraphPlacement}) describe all the entries; when the hidden ones were left out of the
+ * clustering, they come last, joined to the root of the tree. This has no effect on a tree given in the `hclust` of the
+ * arrangement, which is used as is.
+ *
+ * If groups are specified for the entries in the {@link HeatmapSideData}, they can be used to constrain the clustering,
+ * and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is the width of
+ * the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.
+ *
+ * If subgroups are also specified, they are a second, finer level of grouping nested in the groups; each group is
+ * contiguous, and within it each subgroup is contiguous. Their `subgroups_gap` works the same way, and defaults to 0
+ * because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
+ * `subgroups_gap` requires subgroups.
+ *
+ * Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap.
+ * Likewise, an `arrange_by` matrix (in the {@link HeatmapSideData}) must have an effect.
+ *
+ * The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
+ * grow and shrink with the plot when it is resized, as the entries do.
+ *
+ * Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a
+ * level specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the
+ * order of their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while
+ * clustering the subgroups inside each of them.
+ *
+ * If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
+ * pixels. The default of 0 shows no dendogram.
+ *
+ * If a dendogram tree is shown, the `dendogram_line` can be used to control it. The default color is black. The
+ * `is_filled` field shouldn't be set as it has no meaning here.
+ */
+export interface HeatmapSideConfiguration {
+    /** The title of the axis. */
+    title: string | null;
+    /** Show the tick labels (the names of the entries). */
+    show_ticks: boolean;
+    /** Rotate the tick labels by this angle, in degrees. */
+    ticks_angle: number | null;
+    /** The size of the annotations shown next to the entries. */
+    annotations: AnnotationSize;
+    /** Where the tree of the entries comes from, if one is needed; by default, inferred from what is given. */
+    tree_source: TreeSource | null;
+    /** Where the order of the entries comes from; by default, inferred from what is given. */
+    order_source: OrderSource | null;
+    /** The linkage used when clustering the entries. */
+    linkage: HeatmapLinkage | null;
+    /** The distance metric used when clustering the entries. */
+    metric: HeatmapMetric | null;
+    /** Whether entries hidden by the mask take part in a computed clustering. */
+    include_hidden: boolean;
+    /** The gap between groups of entries, in pixels; 0 is no gap. */
+    groups_gap: number;
+    /** The gap between subgroups of entries, in pixels; 0 is no gap. */
+    subgroups_gap: number;
+    /** The size of the dendogram, in pixels; 0 is no dendogram. */
+    dendogram_size: number;
+    /** How to draw the dendogram. */
+    dendogram_line: LineConfiguration;
+    /** The most shown entries per pixel of the net data area; a smaller figure is an error. */
+    max_entries_per_pixel: number;
+}
+
+/**
+ * Configure the entries of a heatmap. The `colors` map the values of the entries to colors. Due to Plotly's
+ * limitations, only continuous color palettes are supported, and a `fixed` color can't be specified.
+ */
+export interface EntriesConfiguration {
+    /** How to color the entries (only continuous palettes are supported). */
+    colors: ColorsConfiguration;
+}
+
+/**
+ * Configure a graph showing a heatmap.
+ *
+ * This displays a matrix of values using a rectangle at each position. Due to Plotly's limitations, you still have to
+ * manually tweak the graph size for best results; there's no way to directly control the width and height of the
+ * rectangles.
+ *
+ * The `entries` configure the entries (see {@link EntriesConfiguration}); the `rows` and `columns` configure each side
+ * (see {@link HeatmapSideConfiguration}).
+ */
+export interface HeatmapGraphConfiguration {
+    /** Identifies this member of {@link AbstractGraphConfiguration}. */
+    kind: "HeatmapGraphConfiguration";
+    /** How to size the overall figure. */
+    figure: FigureConfiguration;
+    /** How to show the entries. */
+    entries: EntriesConfiguration;
+    /** How to show the rows. */
+    rows: HeatmapSideConfiguration;
+    /** How to show the columns. */
+    columns: HeatmapSideConfiguration;
+    /** Where the first entry of the matrix is shown. */
+    origin: HeatmapOrigin;
+}
+
+/**
+ * The data of one side (the rows or the columns) of a {@link HeatmapGraphData}. The `entities` hold the names, hovers,
+ * mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side
+ * configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to the
+ * entries. If `annotations_order` is specified, they are shown in that order; it describes all the annotations,
+ * including the ones that are not `is_shown`.
+ *
+ * Hidden entries (see the mask of {@link VectorEntitiesData}) are not drawn, but they are still part of the data: the
+ * clustering sees them (unless the `include_hidden` of the side configuration is `false`), and the order (a permutation
+ * or a tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see
+ * {@link HeatmapGraphPlacement}) can be given to another graph of the same data, whether or not the two hide the same
+ * entries. At least one entry must be shown.
+ */
+export interface HeatmapSideData {
+    /** The names (shown as the tick labels), hovers, mask and order of the entries. */
+    entities: VectorEntitiesData;
+    /** What else the entries are arranged by. */
+    arrangement: ArrangementData;
+    /** Annotations shown next to the entries. */
+    annotations: AnnotationData[];
+    /** The order to show the annotations in. */
+    annotations_order: Index[] | Buffer | null;
+}
+
+/**
+ * The data for a graph showing a heatmap (matrix) of entries.
+ *
+ * This is shown as a 2D image where each matrix entry is a small rectangle with some color. Due to Plotly limitation,
+ * colors must be continuous. The `entries` values are required; their title is the title of the colors scale. The
+ * `cells` hold the hovers of the entries. The hover for each rectangle is a combination of the hovers of the cell, of
+ * its row and of its column.
+ *
+ * The `rows` and `columns` hold the data of each side (see {@link HeatmapSideData}). A cell is shown if both its row
+ * and its column are shown; there is no mask of its own. The values of the hidden cells still take part in the range of
+ * the colors scale, unless `include_hidden` is disabled in the `entries.colors.scale` of the configuration.
+ *
+ * The `order` of the entities of each side and the `hclust` of its arrangement (see {@link ArrangementData}) take part
+ * in the layout of the side as described in {@link HeatmapSideConfiguration}. The `groups` and `subgroups` of the
+ * arrangement constrain a `ClusteredTree`. They can still be specified to denote gaps in the heatmap, even when they do
+ * not impact the tree and/or order.
+ */
+export interface HeatmapGraphData {
+    /** Identifies this member of {@link AbstractGraphData}. */
+    kind: "HeatmapGraphData";
+    /** The title of the figure. */
+    figure_title: string | null;
+    /** The value of each entry, a row per row and a column per column; their title is the colors legend title. */
+    entries: MatrixValuesData;
+    /** The hovers of the entries. */
+    cells: MatrixEntitiesData;
+    /** The data of the rows. */
+    rows: HeatmapSideData;
+    /** The data of the columns. */
+    columns: HeatmapSideData;
+}
+
+/** A graph showing a heatmap. See {@link HeatmapGraphData} and {@link HeatmapGraphConfiguration}. */
+export interface HeatmapGraph {
+    /** Identifies this member of {@link Graph}. */
+    kind: "HeatmapGraph";
+    /** What to display. */
+    data: HeatmapGraphData;
+    /** How to display it. */
+    configuration: HeatmapGraphConfiguration;
+}
+
 /** A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner. */
 export interface PixelRectangle {
     /** The left edge. */
@@ -1742,8 +2032,9 @@ export interface PixelRectangle {
 }
 
 /**
- * The sizes of the figure of a graph, in pixels, as its last figure was laid out. Along each axis the figure holds the
- * margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).
+ * The sizes of the figure of a graph, in pixels, as the figure was laid out when it was drawn. Along each axis the
+ * figure holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the
+ * dendrogram (if any).
  */
 export interface GraphSizes {
     /** The size of the whole figure. */
@@ -1757,15 +2048,14 @@ export interface GraphSizes {
     /**
      * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
      * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-     * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
-     * `graph_to_html`).
+     * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
      */
     data: PixelRectangle;
     /** The size of the net data area, which is the data area less these gaps. */
     net_data: PixelSize;
     /**
      * The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-     * `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
+     * {@link FigureConfiguration}, and the `max_entries_per_pixel` of the sides of a heatmap).
      */
     minimal: PixelSize;
 }
@@ -1781,14 +2071,11 @@ export interface SidePlacement {
      * always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
      */
     order: Index[];
-    /** The tree of the entries, or null if no tree was needed (see the `TreeSource`). */
+    /** The tree of the entries, or `null` if no tree was needed (see the {@link TreeSource}). */
     hclust: Tree | null;
 }
 
-/**
- * The computed placement of the rows and of the columns of a heatmap graph, as returned by
- * `SomeGraphs.Heatmaps.heatmap_placement`.
- */
+/** The computed placement of the rows and of the columns of a heatmap graph, as returned by drawing the graph. */
 export interface HeatmapGraphPlacement {
     /** The placement of the rows. */
     rows: SidePlacement;

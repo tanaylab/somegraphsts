@@ -1,0 +1,168 @@
+{
+    "type": "HeatmapGraph",
+    "value": {
+        "kind": "HeatmapGraph",
+        "data": {
+            "kind": "HeatmapGraphData",
+            "figure_title": "Heatmap",
+            "entries": { "matrix": { "$buffer": 0 }, "title": "Expression" },
+            "cells": { "hover_lines": [{ "kind": "MatrixHoverTexts", "texts": { "$buffer": 1 } }] },
+            "rows": {
+                "entities": { "names": { "$buffer": 2 }, "hover_lines": [], "mask": { "$buffer": 3 }, "order": null },
+                "arrangement": {
+                    "hclust": {
+                        "lefts": [0, 2],
+                        "rights": [1, 3],
+                        "heights": [4, 90.03702941938204],
+                        "sizes": [2, 3],
+                        "order": [2, 0, 1],
+                        "linkage": "ward"
+                    },
+                    "groups": { "vector": null, "title": null },
+                    "subgroups": { "vector": null, "title": null },
+                    "order_by": { "vector": null, "title": null },
+                    "arrange_by": null
+                },
+                "annotations": [
+                    {
+                        "values": { "vector": { "$buffer": 4 }, "title": "Score" },
+                        "colors": {
+                            "palette": null,
+                            "fixed": null,
+                            "scale": {
+                                "minimum": null,
+                                "maximum": null,
+                                "include_hidden": true,
+                                "log_base": null,
+                                "log_regularization": 0,
+                                "percent": false,
+                                "ticks_digits": null
+                            },
+                            "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                            "title": null
+                        },
+                        "is_shown": true
+                    },
+                    {
+                        "values": { "vector": { "$buffer": 5 }, "title": "Type" },
+                        "colors": {
+                            "palette": null,
+                            "fixed": null,
+                            "scale": {
+                                "minimum": null,
+                                "maximum": null,
+                                "include_hidden": true,
+                                "log_base": null,
+                                "log_regularization": 0,
+                                "percent": false,
+                                "ticks_digits": null
+                            },
+                            "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                            "title": null
+                        },
+                        "is_shown": false
+                    }
+                ],
+                "annotations_order": { "$buffer": 6 }
+            },
+            "columns": {
+                "entities": { "names": { "$buffer": 7 }, "hover_lines": [], "mask": null, "order": { "$buffer": 8 } },
+                "arrangement": {
+                    "hclust": null,
+                    "groups": { "vector": { "$buffer": 9 }, "title": null },
+                    "subgroups": { "vector": null, "title": null },
+                    "order_by": { "vector": null, "title": null },
+                    "arrange_by": null
+                },
+                "annotations": [],
+                "annotations_order": null
+            }
+        },
+        "configuration": {
+            "kind": "HeatmapGraphConfiguration",
+            "figure": {
+                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
+                "size": { "width": null, "height": null },
+                "data_size": { "width": null, "height": null },
+                "minimal_net_data_size": { "width": 100, "height": 100 },
+                "background_color": "ivory",
+                "paper_color": "white",
+                "legends_gap": 10
+            },
+            "entries": {
+                "colors": {
+                    "palette": { "kind": "NamedPalette", "name": "Blues" },
+                    "fixed": null,
+                    "scale": {
+                        "minimum": null,
+                        "maximum": null,
+                        "include_hidden": true,
+                        "log_base": null,
+                        "log_regularization": 0,
+                        "percent": false,
+                        "ticks_digits": null
+                    },
+                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "title": "Level"
+                }
+            },
+            "rows": {
+                "title": "Genes",
+                "show_ticks": true,
+                "ticks_angle": null,
+                "annotations": { "size": 20, "gap": 2 },
+                "tree_source": "GivenTree",
+                "order_source": "GivenTreeOrder",
+                "linkage": null,
+                "metric": null,
+                "include_hidden": true,
+                "groups_gap": 3,
+                "subgroups_gap": 0,
+                "dendogram_size": 40,
+                "dendogram_line": { "width": 2, "style": "SolidLine", "is_filled": false, "color": "gray" },
+                "max_entries_per_pixel": 10
+            },
+            "columns": {
+                "title": "Cells",
+                "show_ticks": false,
+                "ticks_angle": 45,
+                "annotations": { "size": 16, "gap": 2 },
+                "tree_source": "ClusteredTree",
+                "order_source": "GivenOrder",
+                "linkage": "AverageLinkage",
+                "metric": "CorrelationMetric",
+                "include_hidden": false,
+                "groups_gap": 8,
+                "subgroups_gap": 0,
+                "dendogram_size": 0,
+                "dendogram_line": { "width": null, "style": "SolidLine", "is_filled": false, "color": null },
+                "max_entries_per_pixel": 5
+            },
+            "origin": "HeatmapTopLeft"
+        }
+    },
+    "buffers": [
+        {
+            "dtype": "float64",
+            "rows": 3,
+            "columns": 4,
+            "layout": "column_major",
+            "values": [1, 2, 9, 2, 3, 1, 3, 4, 0, 4, 5, 2]
+        },
+        {
+            "dtype": "string",
+            "rows": 3,
+            "columns": 4,
+            "layout": "column_major",
+            "values": ["11", "21", "31", "12", "22", "32", "13", "23", "33", "14", "24", "34"]
+        },
+        { "dtype": "string", "values": ["g1", "g2", "g3"] },
+        { "dtype": "bool", "values": [true, false, true] },
+        { "dtype": "float64", "values": [1, 2, 3] },
+        { "dtype": "string", "values": ["a", "b", "a"] },
+        { "dtype": "int32", "values": [1, 0] },
+        { "dtype": "string", "values": ["c1", "c2", "c3", "c4"] },
+        { "dtype": "int32", "values": [3, 1, 2, 0] },
+        { "dtype": "string", "values": ["x", "x", "y", "y"] }
+    ]
+}

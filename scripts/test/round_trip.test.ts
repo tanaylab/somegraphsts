@@ -7,6 +7,7 @@ import {
     check_bars_graph,
     check_distribution_graph,
     check_distributions_graph,
+    check_heatmap_graph,
     check_line_graph,
     check_lines_graph,
     check_points_graph as check_real_points_graph,
@@ -34,6 +35,7 @@ const REAL_CHECKS: Readonly<Record<string, SchemaCheck>> = {
     SeriesBarsGraph: check_series_bars_graph,
     DistributionGraph: check_distribution_graph,
     DistributionsGraph: check_distributions_graph,
+    HeatmapGraph: check_heatmap_graph,
 };
 
 // The invalid cases which only the readers of the wrappers reject, since the schema can't express their rules.

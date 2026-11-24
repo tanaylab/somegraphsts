@@ -12,6 +12,7 @@ export AnnotationData
 export AnnotationSize
 export ArrangementData
 export AutomaticColors
+export AverageLinkage
 export AxisConfiguration
 export BandConfiguration
 export BandsConfiguration
@@ -26,8 +27,12 @@ export Box
 export BoxDistribution
 export BoxOutliersDistribution
 export CategoricalPalette
+export ClusteredTree
 export ColorsConfiguration
+export CompleteLinkage
 export ContinuousPalette
+export CorrelationMetric
+export CosineMetric
 export CumulativeDistribution
 export CurveBoxDistribution
 export CurveDistribution
@@ -45,10 +50,28 @@ export DistributionsGraphData
 export DotLine
 export Edge
 export EdgesData
+export EntriesConfiguration
+export EntryOrder
+export EuclideanMetric
 export FigureConfiguration
+export GivenOrder
+export GivenTree
+export GivenTreeOrder
 export Graph
 export GraphSizes
+export HeatmapBottomLeft
+export HeatmapBottomRight
+export HeatmapGraph
+export HeatmapGraphConfiguration
+export HeatmapGraphData
 export HeatmapGraphPlacement
+export HeatmapLinkage
+export HeatmapMetric
+export HeatmapOrigin
+export HeatmapSideConfiguration
+export HeatmapSideData
+export HeatmapTopLeft
+export HeatmapTopRight
 export HistogramDistribution
 export HorizontalValues
 export HoverFormat
@@ -66,6 +89,7 @@ export Log10Base
 export Log2Base
 export LogBase
 export LogFormat
+export ManhattanMetric
 export MarginsConfiguration
 export MatrixEntitiesData
 export MatrixHoverLine
@@ -75,6 +99,9 @@ export MatrixValuesData
 export MaybePixelSize
 export NamedPalette
 export NumberFormat
+export OptimalTreeReorder
+export OrderSource
+export OrderTree
 export Palette
 export PercentFormat
 export PixelRectangle
@@ -84,7 +111,10 @@ export PointsData
 export PointsGraph
 export PointsGraphConfiguration
 export PointsGraphData
+export RCompatibleTreeReorder
 export SCHEMA_VERSION
+export SameOrder
+export SameTree
 export ScaleConfiguration
 export ScattersConfiguration
 export ScientificFormat
@@ -94,12 +124,16 @@ export SeriesBarsGraphConfiguration
 export SeriesBarsGraphData
 export SeriesData
 export SidePlacement
+export SingleLinkage
 export SizesConfiguration
+export SlantedOrder
+export SlantedPreSquaredOrder
 export SolidLine
 export StackFractions
 export StackValues
 export Stacking
 export SubGraphsConfiguration
+export TreeSource
 export ValuesOrientation
 export VectorEntitiesData
 export VectorHoverLine
@@ -109,6 +143,8 @@ export VectorValuesData
 export VerticalValues
 export ViolinBoxDistribution
 export ViolinDistribution
+export WardLinkage
+export WardPreSquaredLinkage
 export from_wire
 export precompile_wire
 export to_wire
@@ -173,8 +209,8 @@ abstract type Palette end
 """
     abstract type HoverFormat end
 
-How to show each value as hover text (see [`SomeGraphs.Sources.put_vector_data!`](@ref)): a [`BaseHoverFormat`](@ref),
-or a [`LogFormat`](@ref), which adds the exponent of the value to one.
+How to show each value as hover text: a [`BaseHoverFormat`](@ref), or a [`LogFormat`](@ref), which adds the exponent of
+the value to one.
 """
 abstract type HoverFormat end
 
@@ -287,6 +323,87 @@ Possible styles for visualizing a distribution:
 end
 
 """
+    @enum TreeSource GivenTree ClusteredTree OrderTree SameTree
+
+Specify where the tree of a heatmap side comes from.
+
+  - `GivenTree` uses the `hclust` of the arrangement.
+  - `ClusteredTree` clusters the data (using the `linkage` and `metric`, and the `groups` and `arrange_by` of the
+    arrangement).
+  - `OrderTree` builds a tree around the target order, so the leaves are exactly the target order.
+  - `SameTree` uses the tree of the other side. This can only be applied to square matrices and can't be specified for
+    both sides.
+
+A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the `order_source`
+is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tree is built.
+"""
+@enum TreeSource GivenTree ClusteredTree OrderTree SameTree
+
+"""
+    @enum OrderSource begin
+        GivenTreeOrder
+        OptimalTreeReorder
+        RCompatibleTreeReorder
+        GivenOrder
+        EntryOrder
+        SlantedOrder
+        SlantedPreSquaredOrder
+        SameOrder
+    end
+
+Specify where the order of a heatmap side comes from.
+
+  - `GivenTreeOrder` uses the leaves of the given tree, as they are.
+  - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree (using
+    the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
+  - `GivenOrder` uses the `order` of the entities.
+  - `EntryOrder` uses the entries as they are.
+  - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data.
+  - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified for
+    both sides.
+
+The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are reordered
+toward the target, so the final order only approximates the target. An `OrderTree` is built around the target, so the
+final order is the target.
+"""
+@enum OrderSource begin
+    GivenTreeOrder
+    OptimalTreeReorder
+    RCompatibleTreeReorder
+    GivenOrder
+    EntryOrder
+    SlantedOrder
+    SlantedPreSquaredOrder
+    SameOrder
+end
+
+"""
+    @enum HeatmapLinkage SingleLinkage AverageLinkage CompleteLinkage WardLinkage WardPreSquaredLinkage
+
+Specify the linkage to use when performing hierarchical clustering. The default is `WardLinkage`.
+"""
+@enum HeatmapLinkage SingleLinkage AverageLinkage CompleteLinkage WardLinkage WardPreSquaredLinkage
+
+"""
+    @enum HeatmapMetric EuclideanMetric CorrelationMetric CosineMetric ManhattanMetric
+
+Specify the distance metric to use when clustering a heatmap side:
+
+  - `EuclideanMetric` is the straight-line distance (the default).
+  - `CorrelationMetric` is 1 minus the Pearson correlation.
+  - `CosineMetric` is 1 minus the cosine similarity.
+  - `ManhattanMetric` is the sum of the absolute differences.
+"""
+@enum HeatmapMetric EuclideanMetric CorrelationMetric CosineMetric ManhattanMetric
+
+"""
+    @enum HeatmapOrigin HeatmapTopLeft HeatmapTopRight HeatmapBottomLeft HeatmapBottomRight
+
+Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`.
+"""
+@enum HeatmapOrigin HeatmapTopLeft HeatmapTopRight HeatmapBottomLeft HeatmapBottomRight
+
+"""
     mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
         data::D
         configuration::C
@@ -296,7 +413,7 @@ The type of a figure we can display. This is a combination of some [`AbstractGra
 [`AbstractGraphConfiguration`](@ref).
 
 Each kind of graph is an alias: [`PointsGraph`](@ref), [`LineGraph`](@ref), [`LinesGraph`](@ref), [`BarsGraph`](@ref),
-[`SeriesBarsGraph`](@ref), [`DistributionGraph`](@ref) and [`DistributionsGraph`](@ref).
+[`SeriesBarsGraph`](@ref), [`DistributionGraph`](@ref), [`DistributionsGraph`](@ref) and [`HeatmapGraph`](@ref).
 """
 mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
     data::D
@@ -436,14 +553,14 @@ end
         legends_gap::Int = 10
     end
 
-Generic configuration that applies to the whole figure. Each complete `AbstractGraphConfiguration` contains a `figure`
-field of this type.
+Generic configuration that applies to the whole figure. Each complete [`AbstractGraphConfiguration`](@ref) contains a
+`figure` field of this type.
 
 The optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified in
 the same units.
 
 Instead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the `data_size`
-(see `GraphSizes`). The figure's size is then whatever holds this data area, beside the margins, annotations and
+(see [`GraphSizes`](@ref)). The figure's size is then whatever holds this data area, beside the margins, annotations and
 dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same size, so they can be
 compared on the same page. Specifying both the `size` and the `data_size` of the same dimension is an error.
 
@@ -457,7 +574,7 @@ the legends of a column from each other. Widths are in pixels, but heights are f
 legends follow the plot's height when an interactive graph is resized. When the height isn't specified, the fractions
 are computed for Plotly's default height (450 pixels).
 
-A size too small for the graph's content is an error. The net data area (see `GraphSizes`) must be at least the
+A size too small for the graph's content is an error. The net data area (see [`GraphSizes`](@ref)) must be at least the
 `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which isn't
 specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
 
@@ -1202,9 +1319,9 @@ end
         separated::Bool = true
     end
 
-Show each value as its [`SomeGraphs.NumberTexts.number_text`](@ref) with these fields. Exactly one of `digits` and
-`sigdigits` must be given, as in `round`. A fixed number of `digits` suits a linear scale, and `sigdigits` suits a log
-scale. If `separated`, the digits are grouped by 3. The same holds for the other formats.
+Show each value as a decimal number with these fields. Exactly one of `digits` and `sigdigits` must be given. A fixed
+number of `digits` suits a linear scale, and `sigdigits` suits a log scale. If `separated`, the digits are grouped by 3.
+The same holds for the other formats.
 
   - `digits`: The number of digits after the decimal point, if fixed.
   - `sigdigits`: The number of significant digits, if not fixed.
@@ -1249,9 +1366,8 @@ end
         separated::Bool = true
     end
 
-Show each value (a fraction) as its [`SomeGraphs.NumberTexts.percent_text`](@ref) with these fields (e.g., `25.0%` for
-`0.25` with 1 digit, or `0.123%` for `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is
-set.
+Show each value (a fraction) as a percent with these fields (e.g., `25.0%` for `0.25` with 1 digit, or `0.123%` for
+`0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is set.
 
   - `digits`: The number of digits after the decimal point, if fixed.
   - `sigdigits`: The number of significant digits, if not fixed.
@@ -1295,8 +1411,7 @@ end
         separated::Bool = true
     end
 
-Show each value as its [`SomeGraphs.NumberTexts.scientific_text`](@ref) with these fields (e.g., `1.23e-02` for
-`0.012345` with 2 digits).
+Show each value in scientific notation with these fields (e.g., `1.23e-02` for `0.012345` with 2 digits).
 
   - `digits`: The number of digits after the decimal point.
   - `separated`: Group the digits by 3, with a narrow no-break space.
@@ -1372,8 +1487,8 @@ end
 
 A line of the hover of each of some [`VectorEntitiesData`](@ref): its entry of the `values` as text, by the
 `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating point
-value has 3 significant digits, and any other value is as Julia prints it. The text is made when the figure is built, so
-the line holds the `values` themselves.
+value is shown with 3 significant digits, an integer value is shown in full, and a string is shown as is. The text is
+made when the figure is built, so the line holds the `values` themselves.
 
   - `values`: The value of each entity.
   - `title`: The title of the line.
@@ -1464,9 +1579,9 @@ graph, ...), shared by all the roles of these entities.
 The `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of their
 axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to say about
 an entity *in addition* to its name. Each line is a [`VectorHoverLine`](@ref), with an entry per entity. They are joined
-when the figure is built, in their order, and a line which the hover of an entity already has is not repeated. A put
-adds a line (see [`SomeGraphs.Sources.add_hovers!`](@ref)). Hovers are only shown in interactive graphs (or when saving
-an HTML file). Without any hover lines or names, an entity has no hover at all.
+when the figure is built, in their order, and a line which the hover of an entity already has is not repeated. Putting
+values into the graph adds a line. Hovers are only shown in interactive graphs (or when saving an HTML file). Without
+any hover lines or names, an entity has no hover at all.
 
 The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along an
 axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that axis.
@@ -1540,11 +1655,10 @@ the groups of the entries, the values to order them by, and the matrix to cluste
 By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
 specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
 `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
-dimension holds whatever features you want to cluster by, and need not match. For efficiency the rows `arrange_by`
-matrix should be in row-major layout, but that's not critical.
+dimension holds whatever features you want to cluster by, and need not match.
 
 Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see
-`HeatmapSideConfiguration` for how they take part in the layout.
+[`HeatmapSideConfiguration`](@ref) for how they take part in the layout.
 
 If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
 different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
@@ -1634,11 +1748,10 @@ end
     end
 
 An annotation to attach to an axis. This applies to discrete axes (bars axis for a [`BarsGraph`](@ref) or the rows
-and/or columns of a `HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an annotation shows
-the hovers of the axis entries, as hovering the entries does. Putting the `values` through the annotation's view (e.g.
-[`SomeGraphs.Sources.put_vector_data!`](@ref) into [`SomeGraphs.Sources.rows_annotations_colors_vector_fields`](@ref))
-adds a line of the value to these hovers. Setting the `values` directly adds no such line. An annotation which is not
-`is_shown` is left out of the graph, and gives up its place in the row of annotations.
+and/or columns of a [`HeatmapGraph`](@ref)). The `values` are required, one per entry of the axis. Hovering an
+annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the
+annotation's view adds a line of the value to these hovers. Setting the `values` directly adds no such line. An
+annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.
 
 The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
 annotation next to the axis, and titles its legend or color scale.
@@ -1815,8 +1928,8 @@ keeps it by widening the range of an axis without an explicit range (only its co
 else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the bottom). If
 both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is laid out at its
 final size instead, so the space is wasted to the right of the legends and color scales, or at the bottom. An HTML page
-of the graph (see [`SomeGraphs.Common.graph_to_html`](@ref)) does the same whatever its width. Like `diagonal_bands`,
-this requires both axes to have the same `log_base` and `percent`.
+of the graph does the same whatever its width. Like `diagonal_bands`, this requires both axes to have the same
+`log_base` and `percent`.
 
 A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its real
 place.
@@ -2052,8 +2165,7 @@ like the offsets of [`BandsData`](@ref).
 The area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A polygon's
 edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in log scale.
 
-Selecting points in an interactive figure does not change this field; the new selection is available through the
-interactive figure's own API (e.g., Plotly's `FigureWidget.on_selection`).
+Selecting points in an interactive figure does not change this field. The interactive display reports the new selection.
 
   - `box`: A selected box, in the units of the `x` and `y` data.
   - `polygon`: A selected polygon, in the units of the `x` and `y` data.
@@ -2883,7 +2995,7 @@ inner density axis is titled by the `density_axis_title` of the data. With separ
 is a fallback title of the cross-series names axis instead, so it can't be combined with a `series_axis.title`.
 
 By default, the distributions are plotted next to each other, each in its own sub-graph (see
-[`SubGraphsConfiguration`](@ref)). If `sub_graphs.separate` is false, overlay the distributions on top of each other;
+[`SubGraphsConfiguration`](@ref)). If `sub_graphs.separate` is `false`, overlay the distributions on top of each other;
 this can't be done for the box styles.
 
 With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next to
@@ -3045,6 +3157,347 @@ function DistributionsGraph(;
 end
 
 """
+    @kwdef mutable struct HeatmapSideConfiguration
+        title::Maybe{String} = nothing
+        show_ticks::Bool = true
+        ticks_angle::Maybe{Float32} = nothing
+        annotations::AnnotationSize = AnnotationSize()
+        tree_source::Maybe{TreeSource} = nothing
+        order_source::Maybe{OrderSource} = nothing
+        linkage::Maybe{HeatmapLinkage} = nothing
+        metric::Maybe{HeatmapMetric} = nothing
+        include_hidden::Bool = true
+        groups_gap::Int = 5
+        subgroups_gap::Int = 0
+        dendogram_size::Int = 0
+        dendogram_line::LineConfiguration = LineConfiguration()
+        max_entries_per_pixel::Int = 10
+    end
+
+Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side. The
+`annotations` are the sizes of the annotations shown next to the entries.
+
+A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see [`GraphSizes`](@ref)).
+A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
+
+The entries are labelled by their names from the [`HeatmapSideData`](@ref), if they have any. Set `show_ticks` to
+`false` to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the first
+line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the axis,
+as in [`AxisConfiguration`](@ref)). The titles of the other side's annotations line up with these labels, so they follow
+a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring annotations
+don't overlap.
+
+The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree comes
+from (see [`TreeSource`](@ref)) and the `order_source` says where the order comes from (see [`OrderSource`](@ref)). A
+tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the `order_source`
+is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given in the arrangement. Otherwise no tree is built, and
+specifying `linkage` or `metric` is an error. Nothing that is specified is ever ignored.
+
+"Toward the target" means the branches of the tree are reordered to be as close as possible to the target order, so the
+final order is the leaves and only approximates the target. "Around the target" means the tree is built so that its
+leaves are exactly the target.
+
+| tree source   | `hclust`  | order source     | `order`      | final tree        | final order               |
+|:------------- |:--------- |:---------------- |:------------ |:----------------- |:------------------------- |
+| Given         | required  | `GivenTreeOrder` | forbidden    | given             | leaves, as is             |
+| Given         | required  | tree-reorder     | forbidden    | given             | leaves, reordered         |
+| Given         | required  | target-order     | `GivenOrder` | given             | leaves, toward the target |
+| Same          | forbidden | `GivenTreeOrder` | forbidden    | the other side's  | leaves, as is             |
+| Same          | forbidden | tree-reorder     | forbidden    | the other side's  | leaves, reordered         |
+| Same          | forbidden | target-order     | `GivenOrder` | the other side's  | leaves, toward the target |
+| Clustered     | forbidden | tree-reorder     | forbidden    | clustered         | leaves, reordered         |
+| Clustered     | forbidden | target-order     | `GivenOrder` | clustered         | leaves, toward the target |
+| Order         | forbidden | target-order     | `GivenOrder` | around the target | the target                |
+| (none)        | forbidden | target-order     | `GivenOrder` |                   | the target                |
+| anything else |           |                  |              | INVALID           |                           |
+
+The `order` column says which order source requires the `order` data; the other sources forbid it. In both tables, the
+`order` is the `order` of the entities, or the order given by the `order_by` values of the arrangement (see
+[`ArrangementData`](@ref)). The invalid remainder is `GivenTreeOrder` without a given or same tree, and `OrderTree` with
+`GivenTreeOrder` or a tree-reorder, which is circular.
+
+`SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it builds
+this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
+
+Both sources default to `nothing`, which infers them from what is given:
+
+| `order` given | `hclust` given | tree needed | tree source     | order source         |
+|:------------- |:-------------- |:----------- |:--------------- |:-------------------- |
+| no            | no             | no          | (none)          | `EntryOrder`         |
+| no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |
+| yes           | no             | no          | (none)          | `GivenOrder`         |
+| yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |
+| no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |
+| yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |
+
+One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers `GivenOrder`
+(cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`. An explicit
+`SameOrder` with a tree needed and nothing given infers `SameTree`. An explicit `SameTree` infers `SameOrder`.
+
+A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
+default, `EuclideanMetric`). Neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an error.
+
+By default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries does
+not move the rest. Set `include_hidden` to `false` to cluster the shown entries only. Either way the resulting order and
+tree (see [`HeatmapGraphPlacement`](@ref)) describe all the entries; when the hidden ones were left out of the
+clustering, they come last, joined to the root of the tree. This has no effect on a tree given in the `hclust` of the
+arrangement, which is used as is.
+
+If groups are specified for the entries in the [`HeatmapSideData`](@ref), they can be used to constrain the clustering,
+and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is the width of the
+blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.
+
+If subgroups are also specified, they are a second, finer level of grouping nested in the groups; each group is
+contiguous, and within it each subgroup is contiguous. Their `subgroups_gap` works the same way, and defaults to 0
+because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
+`subgroups_gap` requires subgroups.
+
+Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap.
+Likewise, an `arrange_by` matrix (in the [`HeatmapSideData`](@ref)) must have an effect.
+
+The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
+grow and shrink with the plot when it is resized, as the entries do.
+
+Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a level
+specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the order of
+their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while clustering the
+subgroups inside each of them.
+
+If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
+pixels. The default of 0 shows no dendogram.
+
+If a dendogram tree is shown, the `dendogram_line` can be used to control it. The default color is black. The
+`is_filled` field shouldn't be set as it has no meaning here.
+
+  - `title`: The title of the axis.
+  - `show_ticks`: Show the tick labels (the names of the entries).
+  - `ticks_angle`: Rotate the tick labels by this angle, in degrees.
+  - `annotations`: The size of the annotations shown next to the entries.
+  - `tree_source`: Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.
+  - `order_source`: Where the order of the entries comes from; by default, inferred from what is given.
+  - `linkage`: The linkage used when clustering the entries.
+  - `metric`: The distance metric used when clustering the entries.
+  - `include_hidden`: Whether entries hidden by the mask take part in a computed clustering.
+  - `groups_gap`: The gap between groups of entries, in pixels; 0 is no gap.
+  - `subgroups_gap`: The gap between subgroups of entries, in pixels; 0 is no gap.
+  - `dendogram_size`: The size of the dendogram, in pixels; 0 is no dendogram.
+  - `dendogram_line`: How to draw the dendogram.
+  - `max_entries_per_pixel`: The most shown entries per pixel of the net data area; a smaller figure is an error.
+"""
+@kwdef mutable struct HeatmapSideConfiguration
+    title::Maybe{String} = nothing
+    show_ticks::Bool = true
+    ticks_angle::Maybe{Float32} = nothing
+    annotations::AnnotationSize = AnnotationSize()
+    tree_source::Maybe{TreeSource} = nothing
+    order_source::Maybe{OrderSource} = nothing
+    linkage::Maybe{HeatmapLinkage} = nothing
+    metric::Maybe{HeatmapMetric} = nothing
+    include_hidden::Bool = true
+    groups_gap::Int = 5
+    subgroups_gap::Int = 0
+    dendogram_size::Int = 0
+    dendogram_line::LineConfiguration = LineConfiguration()
+    max_entries_per_pixel::Int = 10
+
+    function HeatmapSideConfiguration(
+        title,
+        show_ticks,
+        ticks_angle,
+        annotations,
+        tree_source,
+        order_source,
+        linkage,
+        metric,
+        include_hidden,
+        groups_gap,
+        subgroups_gap,
+        dendogram_size,
+        dendogram_line,
+        max_entries_per_pixel,
+    )
+        return new(
+            title,
+            show_ticks,
+            (ticks_angle === nothing ? nothing : checked_number(ticks_angle, "HeatmapSideConfiguration.ticks_angle")),
+            annotations,
+            tree_source,
+            order_source,
+            linkage,
+            metric,
+            include_hidden,
+            checked_integer(groups_gap, "HeatmapSideConfiguration.groups_gap"),
+            checked_integer(subgroups_gap, "HeatmapSideConfiguration.subgroups_gap"),
+            checked_integer(dendogram_size, "HeatmapSideConfiguration.dendogram_size"),
+            dendogram_line,
+            checked_integer(max_entries_per_pixel, "HeatmapSideConfiguration.max_entries_per_pixel"),
+        )
+    end
+end
+
+function Base.setproperty!(value::HeatmapSideConfiguration, name::Symbol, field_value)
+    if name === :ticks_angle
+        return setfield!(
+            value,
+            :ticks_angle,
+            (field_value === nothing ? nothing : checked_number(field_value, "HeatmapSideConfiguration.ticks_angle")),
+        )
+    end
+    if name === :groups_gap
+        return setfield!(value, :groups_gap, checked_integer(field_value, "HeatmapSideConfiguration.groups_gap"))
+    end
+    if name === :subgroups_gap
+        return setfield!(value, :subgroups_gap, checked_integer(field_value, "HeatmapSideConfiguration.subgroups_gap"))
+    end
+    if name === :dendogram_size
+        return setfield!(
+            value,
+            :dendogram_size,
+            checked_integer(field_value, "HeatmapSideConfiguration.dendogram_size"),
+        )
+    end
+    if name === :max_entries_per_pixel
+        return setfield!(
+            value,
+            :max_entries_per_pixel,
+            checked_integer(field_value, "HeatmapSideConfiguration.max_entries_per_pixel"),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(HeatmapSideConfiguration, name), field_value))
+end
+
+"""
+    @kwdef mutable struct EntriesConfiguration
+        colors::ColorsConfiguration = ColorsConfiguration()
+    end
+
+Configure the entries of a heatmap. The `colors` map the values of the entries to colors. Due to Plotly's limitations,
+only continuous color palettes are supported, and a `fixed` color can't be specified.
+
+  - `colors`: How to color the entries (only continuous palettes are supported).
+"""
+@kwdef mutable struct EntriesConfiguration
+    colors::ColorsConfiguration = ColorsConfiguration()
+end
+
+"""
+    @kwdef mutable struct HeatmapGraphConfiguration <: AbstractGraphConfiguration
+        figure::FigureConfiguration = FigureConfiguration()
+        entries::EntriesConfiguration = EntriesConfiguration()
+        rows::HeatmapSideConfiguration = HeatmapSideConfiguration()
+        columns::HeatmapSideConfiguration = HeatmapSideConfiguration()
+        origin::HeatmapOrigin = HeatmapBottomLeft
+    end
+
+Configure a graph showing a heatmap.
+
+This displays a matrix of values using a rectangle at each position. Due to Plotly's limitations, you still have to
+manually tweak the graph size for best results; there's no way to directly control the width and height of the
+rectangles.
+
+The `entries` configure the entries (see [`EntriesConfiguration`](@ref)); the `rows` and `columns` configure each side
+(see [`HeatmapSideConfiguration`](@ref)).
+
+  - `figure`: How to size the overall figure.
+  - `entries`: How to show the entries.
+  - `rows`: How to show the rows.
+  - `columns`: How to show the columns.
+  - `origin`: Where the first entry of the matrix is shown.
+"""
+@kwdef mutable struct HeatmapGraphConfiguration <: AbstractGraphConfiguration
+    figure::FigureConfiguration = FigureConfiguration()
+    entries::EntriesConfiguration = EntriesConfiguration()
+    rows::HeatmapSideConfiguration = HeatmapSideConfiguration()
+    columns::HeatmapSideConfiguration = HeatmapSideConfiguration()
+    origin::HeatmapOrigin = HeatmapBottomLeft
+end
+
+"""
+    @kwdef mutable struct HeatmapSideData
+        entities::VectorEntitiesData = VectorEntitiesData()
+        arrangement::ArrangementData = ArrangementData()
+        annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+        annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+    end
+
+The data of one side (the rows or the columns) of a [`HeatmapGraphData`](@ref). The `entities` hold the names, hovers,
+mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side
+configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to the
+entries. If `annotations_order` is specified, they are shown in that order; it describes all the annotations, including
+the ones that are not `is_shown`.
+
+Hidden entries (see the mask of [`VectorEntitiesData`](@ref)) are not drawn, but they are still part of the data: the
+clustering sees them (unless the `include_hidden` of the side configuration is `false`), and the order (a permutation or
+a tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see
+[`HeatmapGraphPlacement`](@ref)) can be given to another graph of the same data, whether or not the two hide the same
+entries. At least one entry must be shown.
+
+  - `entities`: The names (shown as the tick labels), hovers, mask and order of the entries.
+  - `arrangement`: What else the entries are arranged by.
+  - `annotations`: Annotations shown next to the entries.
+  - `annotations_order`: The order to show the annotations in.
+"""
+@kwdef mutable struct HeatmapSideData
+    entities::VectorEntitiesData = VectorEntitiesData()
+    arrangement::ArrangementData = ArrangementData()
+    annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+    annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+end
+
+"""
+    @kwdef mutable struct HeatmapGraphData <: AbstractGraphData
+        figure_title::Maybe{String} = nothing
+        entries::MatrixValuesData = MatrixValuesData()
+        cells::MatrixEntitiesData = MatrixEntitiesData()
+        rows::HeatmapSideData = HeatmapSideData()
+        columns::HeatmapSideData = HeatmapSideData()
+    end
+
+The data for a graph showing a heatmap (matrix) of entries.
+
+This is shown as a 2D image where each matrix entry is a small rectangle with some color. Due to Plotly limitation,
+colors must be continuous. The `entries` values are required; their title is the title of the colors scale. The `cells`
+hold the hovers of the entries. The hover for each rectangle is a combination of the hovers of the cell, of its row and
+of its column.
+
+The `rows` and `columns` hold the data of each side (see [`HeatmapSideData`](@ref)). A cell is shown if both its row and
+its column are shown; there is no mask of its own. The values of the hidden cells still take part in the range of the
+colors scale, unless `include_hidden` is disabled in the `entries.colors.scale` of the configuration.
+
+The `order` of the entities of each side and the `hclust` of its arrangement (see [`ArrangementData`](@ref)) take part
+in the layout of the side as described in [`HeatmapSideConfiguration`](@ref). The `groups` and `subgroups` of the
+arrangement constrain a `ClusteredTree`. They can still be specified to denote gaps in the heatmap, even when they do
+not impact the tree and/or order.
+
+  - `figure_title`: The title of the figure.
+  - `entries`: The value of each entry, a row per row and a column per column; their title is the colors legend title.
+  - `cells`: The hovers of the entries.
+  - `rows`: The data of the rows.
+  - `columns`: The data of the columns.
+"""
+@kwdef mutable struct HeatmapGraphData <: AbstractGraphData
+    figure_title::Maybe{String} = nothing
+    entries::MatrixValuesData = MatrixValuesData()
+    cells::MatrixEntitiesData = MatrixEntitiesData()
+    rows::HeatmapSideData = HeatmapSideData()
+    columns::HeatmapSideData = HeatmapSideData()
+end
+
+"""
+    HeatmapGraph = Graph{HeatmapGraphData, HeatmapGraphConfiguration}
+
+A graph showing a heatmap. See [`HeatmapGraphData`](@ref) and [`HeatmapGraphConfiguration`](@ref).
+
+  - `data`: What to display.
+  - `configuration`: How to display it.
+"""
+const HeatmapGraph = Graph{HeatmapGraphData, HeatmapGraphConfiguration}
+
+function HeatmapGraph(; data = HeatmapGraphData(), configuration = HeatmapGraphConfiguration())::HeatmapGraph
+    return HeatmapGraph(data, configuration)  # NOLINT
+end
+
+"""
     @kwdef mutable struct PixelRectangle
         left::Int
         top::Int
@@ -3100,8 +3553,9 @@ end
         minimal::PixelSize
     end
 
-The sizes of the figure of a graph, in pixels, as its last figure was laid out. Along each axis the figure holds the
-margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).
+The sizes of the figure of a graph, in pixels, as the figure was laid out when it was drawn. Along each axis the figure
+holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram
+(if any).
 
   - `figure`: The size of the whole figure.
   - `plot`: The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins.
@@ -3109,11 +3563,10 @@ margins, the plot's area they leave, and within it the data area, beside the ann
     and the bottom margin the rest of its height.
   - `data`: The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms.
     It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-    mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it (see `graph_to_image` and
-    `graph_to_html`).
+    mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
   - `net_data`: The size of the net data area, which is the data area less these gaps.
   - `minimal`: The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of
-    the `FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
+    the [`FigureConfiguration`](@ref), and the `max_entries_per_pixel` of the sides of a heatmap).
 """
 @kwdef mutable struct GraphSizes
     figure::PixelSize
@@ -3135,7 +3588,7 @@ shows the graph, as is skipping the hidden entries (the order and the tree inclu
 
   - `order`: The order of the entries of the data, that is, the index of the original entry shown at each position. This
     is always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
-  - `hclust`: The tree of the entries, or null if no tree was needed (see the `TreeSource`).
+  - `hclust`: The tree of the entries, or `nothing` if no tree was needed (see the [`TreeSource`](@ref)).
 """
 @kwdef mutable struct SidePlacement
     order::AbstractVector{<:Integer}
@@ -3148,8 +3601,7 @@ end
         columns::SidePlacement
     end
 
-The computed placement of the rows and of the columns of a heatmap graph, as returned by
-[`SomeGraphs.Heatmaps.heatmap_placement`](@ref).
+The computed placement of the rows and of the columns of a heatmap graph, as returned by drawing the graph.
 
   - `rows`: The placement of the rows.
   - `columns`: The placement of the columns.
@@ -3681,6 +4133,64 @@ function Base.convert(
         density_axis_title = value[4],
         series_axis_title = value[5],
         value_bands = value[6],
+    )
+end
+
+function Base.convert(
+    ::Type{HeatmapSideConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::HeatmapSideConfiguration
+    return HeatmapSideConfiguration(;
+        title = value[1],
+        show_ticks = value[2],
+        ticks_angle = value[3],
+        annotations = value[4],
+        tree_source = value[5],
+        order_source = value[6],
+        linkage = value[7],
+        metric = value[8],
+        include_hidden = value[9],
+        groups_gap = value[10],
+        subgroups_gap = value[11],
+        dendogram_size = value[12],
+        dendogram_line = value[13],
+        max_entries_per_pixel = value[14],
+    )
+end
+
+function Base.convert(::Type{EntriesConfiguration}, value::Tuple{Any})::EntriesConfiguration
+    return EntriesConfiguration(; colors = value[1])
+end
+
+function Base.convert(
+    ::Type{HeatmapGraphConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any},
+)::HeatmapGraphConfiguration
+    return HeatmapGraphConfiguration(;
+        figure = value[1],
+        entries = value[2],
+        rows = value[3],
+        columns = value[4],
+        origin = value[5],
+    )
+end
+
+function Base.convert(::Type{HeatmapSideData}, value::Tuple{Any, Any, Any, Any})::HeatmapSideData
+    return HeatmapSideData(;
+        entities = value[1],
+        arrangement = value[2],
+        annotations = value[3],
+        annotations_order = value[4],
+    )
+end
+
+function Base.convert(::Type{HeatmapGraphData}, value::Tuple{Any, Any, Any, Any, Any})::HeatmapGraphData
+    return HeatmapGraphData(;
+        figure_title = value[1],
+        entries = value[2],
+        cells = value[3],
+        rows = value[4],
+        columns = value[5],
     )
 end
 
@@ -4906,6 +5416,8 @@ function read_struct(
         return read_struct(DistributionGraphConfiguration, json, reader, path)
     elseif kind == "DistributionsGraphConfiguration"
         return read_struct(DistributionsGraphConfiguration, json, reader, path)
+    elseif kind == "HeatmapGraphConfiguration"
+        return read_struct(HeatmapGraphConfiguration, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of AbstractGraphConfiguration: $(repr(kind))")
     end
@@ -4932,6 +5444,8 @@ function read_struct(
         return read_struct(DistributionGraphData, json, reader, path)
     elseif kind == "DistributionsGraphData"
         return read_struct(DistributionsGraphData, json, reader, path)
+    elseif kind == "HeatmapGraphData"
+        return read_struct(HeatmapGraphData, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of AbstractGraphData: $(repr(kind))")
     end
@@ -4971,6 +5485,8 @@ function read_struct(::Type{Graph}, @nospecialize(json), reader::WireReader, pat
         return read_struct(DistributionGraph, json, reader, path)
     elseif kind == "DistributionsGraph"
         return read_struct(DistributionsGraph, json, reader, path)
+    elseif kind == "HeatmapGraph"
+        return read_struct(HeatmapGraph, json, reader, path)
     else
         wire_error("$(path).kind", "is not a kind of Graph: $(repr(kind))")
     end
@@ -7432,6 +7948,250 @@ function read_struct(
     )
 end
 
+function write_struct(value::HeatmapSideConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "title" => (
+            let maybe_0 = value.title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).title")
+            end
+        ),
+        "show_ticks" => write_boolean(value.show_ticks, "$(path).show_ticks"),
+        "ticks_angle" => (
+            let maybe_0 = value.ticks_angle
+                maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).ticks_angle")
+            end
+        ),
+        "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
+        "tree_source" => (
+            let maybe_0 = value.tree_source
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
+        "order_source" => (
+            let maybe_0 = value.order_source
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
+        "linkage" => (
+            let maybe_0 = value.linkage
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
+        "metric" => (
+            let maybe_0 = value.metric
+                maybe_0 === nothing ? nothing : string(maybe_0)
+            end
+        ),
+        "include_hidden" => write_boolean(value.include_hidden, "$(path).include_hidden"),
+        "groups_gap" => write_integer(value.groups_gap, "$(path).groups_gap"),
+        "subgroups_gap" => write_integer(value.subgroups_gap, "$(path).subgroups_gap"),
+        "dendogram_size" => write_integer(value.dendogram_size, "$(path).dendogram_size"),
+        "dendogram_line" => write_struct(value.dendogram_line, writer, "$(path).dendogram_line"),
+        "max_entries_per_pixel" => write_integer(value.max_entries_per_pixel, "$(path).max_entries_per_pixel"),
+    )
+end
+
+function read_struct(
+    ::Type{HeatmapSideConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HeatmapSideConfiguration
+    object = read_object(
+        json,
+        path,
+        (
+            "title",
+            "show_ticks",
+            "ticks_angle",
+            "annotations",
+            "tree_source",
+            "order_source",
+            "linkage",
+            "metric",
+            "include_hidden",
+            "groups_gap",
+            "subgroups_gap",
+            "dendogram_size",
+            "dendogram_line",
+            "max_entries_per_pixel",
+        ),
+        nothing,
+    )
+    return HeatmapSideConfiguration(
+        (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
+        read_boolean(object["show_ticks"], "$(path).show_ticks"),
+        (object["ticks_angle"] === nothing ? nothing : read_float32(object["ticks_angle"], "$(path).ticks_angle")),
+        read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
+        (
+            if object["tree_source"] === nothing
+                nothing
+            else
+                read_enum(TreeSource, object["tree_source"], "$(path).tree_source")
+            end
+        ),
+        (
+            if object["order_source"] === nothing
+                nothing
+            else
+                read_enum(OrderSource, object["order_source"], "$(path).order_source")
+            end
+        ),
+        (object["linkage"] === nothing ? nothing : read_enum(HeatmapLinkage, object["linkage"], "$(path).linkage")),
+        (object["metric"] === nothing ? nothing : read_enum(HeatmapMetric, object["metric"], "$(path).metric")),
+        read_boolean(object["include_hidden"], "$(path).include_hidden"),
+        read_field_integer(object["groups_gap"], "$(path).groups_gap"),
+        read_field_integer(object["subgroups_gap"], "$(path).subgroups_gap"),
+        read_field_integer(object["dendogram_size"], "$(path).dendogram_size"),
+        read_struct(LineConfiguration, object["dendogram_line"], reader, "$(path).dendogram_line"),
+        read_field_integer(object["max_entries_per_pixel"], "$(path).max_entries_per_pixel"),
+    )
+end
+
+function write_struct(value::EntriesConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}("colors" => write_struct(value.colors, writer, "$(path).colors"))
+end
+
+function read_struct(
+    ::Type{EntriesConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::EntriesConfiguration
+    object = read_object(json, path, ("colors",), nothing)
+    return EntriesConfiguration(read_struct(ColorsConfiguration, object["colors"], reader, "$(path).colors"))
+end
+
+function write_struct(value::HeatmapGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "HeatmapGraphConfiguration",
+        "figure" => write_struct(value.figure, writer, "$(path).figure"),
+        "entries" => write_struct(value.entries, writer, "$(path).entries"),
+        "rows" => write_struct(value.rows, writer, "$(path).rows"),
+        "columns" => write_struct(value.columns, writer, "$(path).columns"),
+        "origin" => string(value.origin),
+    )
+end
+
+function read_struct(
+    ::Type{HeatmapGraphConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HeatmapGraphConfiguration
+    object = read_object(json, path, ("figure", "entries", "rows", "columns", "origin"), "HeatmapGraphConfiguration")
+    return HeatmapGraphConfiguration(
+        read_struct(FigureConfiguration, object["figure"], reader, "$(path).figure"),
+        read_struct(EntriesConfiguration, object["entries"], reader, "$(path).entries"),
+        read_struct(HeatmapSideConfiguration, object["rows"], reader, "$(path).rows"),
+        read_struct(HeatmapSideConfiguration, object["columns"], reader, "$(path).columns"),
+        read_enum(HeatmapOrigin, object["origin"], "$(path).origin"),
+    )
+end
+
+function write_struct(value::HeatmapSideData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "entities" => write_struct(value.entities, writer, "$(path).entities"),
+        "arrangement" => write_struct(value.arrangement, writer, "$(path).arrangement"),
+        "annotations" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.annotations,
+            "$(path).annotations",
+        )::Vector{Dict{String, Any}},
+        "annotations_order" => (
+            let maybe_0 = value.annotations_order
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_buffer,
+                        maybe_0,
+                        writer,
+                        "$(path).annotations_order",
+                        :index,
+                    )::Dict{String, Any}
+                end
+            end
+        ),
+    )
+end
+
+function read_struct(
+    ::Type{HeatmapSideData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HeatmapSideData
+    object = read_object(json, path, ("entities", "arrangement", "annotations", "annotations_order"), nothing)
+    return Core.invokelatest(  # NOLINT
+        HeatmapSideData,
+        read_struct(VectorEntitiesData, object["entities"], reader, "$(path).entities"),
+        read_struct(ArrangementData, object["arrangement"], reader, "$(path).arrangement"),
+        read_vector(
+            AnnotationData,
+            (element_0, path_0) -> read_struct(AnnotationData, element_0, reader, path_0),
+            object["annotations"],
+            "$(path).annotations",
+        ),
+        (
+            if object["annotations_order"] === nothing
+                nothing
+            else
+                read_bufferable(object["annotations_order"], reader, "$(path).annotations_order", :index)
+            end
+        ),
+    )::HeatmapSideData
+end
+
+function write_struct(value::HeatmapGraphData, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "HeatmapGraphData",
+        "figure_title" => (
+            let maybe_0 = value.figure_title
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).figure_title")
+            end
+        ),
+        "entries" => write_struct(value.entries, writer, "$(path).entries"),
+        "cells" => write_struct(value.cells, writer, "$(path).cells"),
+        "rows" => write_struct(value.rows, writer, "$(path).rows"),
+        "columns" => write_struct(value.columns, writer, "$(path).columns"),
+    )
+end
+
+function read_struct(
+    ::Type{HeatmapGraphData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HeatmapGraphData
+    object = read_object(json, path, ("figure_title", "entries", "cells", "rows", "columns"), "HeatmapGraphData")
+    return HeatmapGraphData(
+        (object["figure_title"] === nothing ? nothing : read_string(object["figure_title"], "$(path).figure_title")),
+        read_struct(MatrixValuesData, object["entries"], reader, "$(path).entries"),
+        read_struct(MatrixEntitiesData, object["cells"], reader, "$(path).cells"),
+        read_struct(HeatmapSideData, object["rows"], reader, "$(path).rows"),
+        read_struct(HeatmapSideData, object["columns"], reader, "$(path).columns"),
+    )
+end
+
+function write_struct(value::HeatmapGraph, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "HeatmapGraph",
+        "data" => write_struct(value.data, writer, "$(path).data"),
+        "configuration" => write_struct(value.configuration, writer, "$(path).configuration"),
+    )
+end
+
+function read_struct(::Type{HeatmapGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::HeatmapGraph
+    object = read_object(json, path, ("data", "configuration"), "HeatmapGraph")
+    return HeatmapGraph(  # NOLINT
+        read_struct(HeatmapGraphData, object["data"], reader, "$(path).data"),
+        read_struct(HeatmapGraphConfiguration, object["configuration"], reader, "$(path).configuration"),
+    )
+end
+
 function write_struct(value::PixelRectangle, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "left" => write_integer(value.left, "$(path).left"),
@@ -7529,6 +8289,7 @@ PrecompileTools.@compile_workload begin
     precompile_wire(SeriesBarsGraph())
     precompile_wire(DistributionGraph())
     precompile_wire(DistributionsGraph())
+    precompile_wire(HeatmapGraph())
     for (values, element) in (
         (Float32[1], :number),
         (Int32[1], :integer),
