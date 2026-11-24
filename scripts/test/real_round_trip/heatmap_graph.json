@@ -6,7 +6,22 @@
             "kind": "HeatmapGraphData",
             "figure_title": "Heatmap",
             "entries": { "matrix": { "$buffer": 0 }, "title": "Expression" },
-            "cells": { "hover_lines": [{ "kind": "MatrixHoverTexts", "texts": { "$buffer": 1 } }] },
+            "cells": {
+                "hover_lines": [
+                    { "kind": "MatrixHoverTexts", "texts": { "$buffer": 1 } },
+                    {
+                        "kind": "MatrixHoverValues",
+                        "values": { "$buffer": 10 },
+                        "title": "Fold",
+                        "hover_format": {
+                            "kind": "LogFormat",
+                            "format": { "kind": "ScientificFormat", "digits": 2, "separated": true },
+                            "log_base": "Log10Base",
+                            "percent": false
+                        }
+                    }
+                ]
+            },
             "rows": {
                 "entities": { "names": { "$buffer": 2 }, "hover_lines": [], "mask": { "$buffer": 3 }, "order": null },
                 "arrangement": {
@@ -27,7 +42,11 @@
                     {
                         "values": { "vector": { "$buffer": 4 }, "title": "Score" },
                         "colors": {
-                            "palette": null,
+                            "palette": {
+                                "kind": "ContinuousPalette",
+                                "values": { "$buffer": 11 },
+                                "colors": { "$buffer": 12 }
+                            },
                             "fixed": null,
                             "scale": {
                                 "minimum": null,
@@ -46,7 +65,11 @@
                     {
                         "values": { "vector": { "$buffer": 5 }, "title": "Type" },
                         "colors": {
-                            "palette": null,
+                            "palette": {
+                                "kind": "CategoricalPalette",
+                                "keys": { "$buffer": 13 },
+                                "colors": { "$buffer": 14 }
+                            },
                             "fixed": null,
                             "scale": {
                                 "minimum": null,
@@ -163,6 +186,17 @@
         { "dtype": "int32", "values": [1, 0] },
         { "dtype": "string", "values": ["c1", "c2", "c3", "c4"] },
         { "dtype": "int32", "values": [3, 1, 2, 0] },
-        { "dtype": "string", "values": ["x", "x", "y", "y"] }
+        { "dtype": "string", "values": ["x", "x", "y", "y"] },
+        {
+            "dtype": "float32",
+            "rows": 3,
+            "columns": 4,
+            "layout": "column_major",
+            "values": [0.5, 2, 8, 1, 4, 0.25, 2, 16, 1, 0.5, 32, 4]
+        },
+        { "dtype": "float64", "values": [1, 3] },
+        { "dtype": "string", "values": ["white", "red"] },
+        { "dtype": "string", "values": ["a", "b"] },
+        { "dtype": "string", "values": ["red", "blue"] }
     ]
 }
