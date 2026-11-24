@@ -20,25 +20,43 @@ function field(name: string, type: string | null = "Int", default_text: string |
     return { name, type, default: default_text };
 }
 
-// Definitions of only structs.
-function structs(by_name: Record<string, readonly FieldText[]>): Definitions {
-    return { structs: by_name, enums: {} };
+// Definitions of only structs, with the exported names.
+function structs(by_name: Record<string, readonly FieldText[]>, exports: readonly string[] = []): Definitions {
+    return { structs: by_name, enums: {}, exports };
 }
 
 describe("find_differences", () => {
     it("finds nothing in equal types", () => {
-        const definitions: Definitions = { structs: { A: [field("x")] }, enums: { E: ["P", "Q"] } };
+        const definitions: Definitions = {
+            structs: { A: [field("x")] },
+            enums: { E: ["P", "Q"] },
+            exports: ["A", "E"],
+        };
         assert.deepEqual(find_differences(definitions, definitions, "julia"), []);
     });
 
-    it("skips the types only the reference has, and private types", () => {
-        const reference = structs({ A: [field("x")] });
-        const ours: Definitions = { structs: { _B: [field("y")] }, enums: { _E: [] } };
+    it("skips private types, in both", () => {
+        const reference: Definitions = { structs: { _A: [field("x")] }, enums: { _F: [] }, exports: ["_A", "_F"] };
+        const ours: Definitions = { structs: { _B: [field("y")] }, enums: { _E: [] }, exports: [] };
         assert.deepEqual(find_differences(reference, ours, "julia"), []);
     });
 
+    it("finds the exported types only the reference has, after those of ours", () => {
+        const reference: Definitions = {
+            structs: { A: [], B: [], D: [] },
+            enums: { E: [], F: [] },
+            exports: ["B", "E"],
+        };
+        const ours: Definitions = { structs: { A: [], C: [] }, enums: {}, exports: [] };
+        assert.deepEqual(find_differences(reference, ours, "python"), [
+            { name: "C", aspect: "only ours" },
+            { name: "B", aspect: "only theirs" },
+            { name: "E", aspect: "only theirs" },
+        ]);
+    });
+
     it("finds the types only ours has", () => {
-        const ours: Definitions = { structs: { A: [] }, enums: { E: [] } };
+        const ours: Definitions = { structs: { A: [] }, enums: { E: [] }, exports: [] };
         assert.deepEqual(find_differences(structs({}), ours, "python"), [
             { name: "A", aspect: "only ours" },
             { name: "E", aspect: "only ours" },
@@ -46,8 +64,8 @@ describe("find_differences", () => {
     });
 
     it("finds a struct which is an enum, and an enum which is a struct", () => {
-        const reference: Definitions = { structs: { B: [] }, enums: { A: [] } };
-        const ours: Definitions = { structs: { A: [] }, enums: { B: [] } };
+        const reference: Definitions = { structs: { B: [] }, enums: { A: [] }, exports: ["A", "B"] };
+        const ours: Definitions = { structs: { A: [] }, enums: { B: [] }, exports: [] };
         assert.deepEqual(find_differences(reference, ours, "julia"), [
             { name: "A", aspect: "kind", reference: "enum", ours: "struct" },
             { name: "B", aspect: "kind", reference: "struct", ours: "enum" },
@@ -55,8 +73,8 @@ describe("find_differences", () => {
     });
 
     it("finds different enum values", () => {
-        const reference: Definitions = { structs: {}, enums: { E: ["P", "Q"] } };
-        const ours: Definitions = { structs: {}, enums: { E: ["Q", "P"] } };
+        const reference: Definitions = { structs: {}, enums: { E: ["P", "Q"] }, exports: [] };
+        const ours: Definitions = { structs: {}, enums: { E: ["Q", "P"] }, exports: [] };
         assert.deepEqual(find_differences(reference, ours, "julia"), [
             { name: "E", aspect: "values", reference: ["P", "Q"], ours: ["Q", "P"] },
         ]);
@@ -125,17 +143,27 @@ describe("the command line", () => {
         }
     }
 
-    it("counts the shared types and the types not in the schema yet", () => {
-        const reference: Definitions = { structs: { A: [], B: [] }, enums: { E: [] } };
-        const result = run_compare("julia", reference, { structs: { A: [] }, enums: { E: [] } }, []);
+    it("counts the shared types and the listed exported types missing from the schema", () => {
+        const reference: Definitions = { structs: { A: [], B: [], C: [] }, enums: { E: [] }, exports: ["A", "B", "E"] };
+        const listed: ListedDifference[] = [
+            { language: "julia", name: "B", aspect: "only theirs", reason: "internal" },
+        ];
+        const ours: Definitions = { structs: { A: [] }, enums: { E: [] }, exports: [] };
+        const result = run_compare("julia", reference, ours, listed);
         assert.equal(result.status, 0);
-        assert.equal(result.stdout, "julia: 2 shared types, 1 not in the schema yet\n");
+        assert.equal(result.stdout, "julia: 2 shared types, 1 missing from the schema\n");
     });
 
     it("fails on a problem", () => {
         const result = run_compare("python", structs({}), structs({ A: [] }), []);
         assert.equal(result.status, 1);
         assert.equal(result.stderr, 'unlisted: {"language":"python","name":"A","aspect":"only ours"}\n');
+    });
+
+    it("fails on an unlisted exported type only the reference has", () => {
+        const result = run_compare("julia", structs({ A: [] }, ["A"]), structs({}), []);
+        assert.equal(result.status, 1);
+        assert.equal(result.stderr, 'unlisted: {"language":"julia","name":"A","aspect":"only theirs"}\n');
     });
 
     it("fails on a wrong usage", () => {

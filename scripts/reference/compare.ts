@@ -1,8 +1,8 @@
 // Compare the types of a generated module with those of the reference package of its language (SomeGraphs.jl or
 // somegraphspy), as read from their sources by read_julia.jl or read_python.py. The reference's types are in a snapshot
 // (see `make reference`). Every difference must be listed, with its reason, and every listed difference must exist.
-// Types which only the reference has are skipped, since the schema doesn't have them yet. Private types (whose name
-// starts with `_`) are skipped too.
+// This includes the exported types which only the reference has. The reference's other types are internal, so they're
+// skipped. Private types (whose name starts with `_`) are skipped in both.
 //
 // Usage: node scripts/reference/compare.ts <julia|python> <snapshot.json> <ours.json> <differences.json>
 import { readFileSync } from "node:fs";
@@ -23,12 +23,14 @@ export interface FieldText {
     readonly default: string | null;
 }
 
-/** The structs and the enums of a module, as read from its source. */
+/** The structs, the enums and the exported names of a module, as read from its source. */
 export interface Definitions {
     /** The fields of each struct, in order, by its name. */
     readonly structs: Readonly<Record<string, readonly FieldText[]>>;
     /** The values of each enum, in order, by its name. */
     readonly enums: Readonly<Record<string, readonly string[]>>;
+    /** The exported names, sorted. */
+    readonly exports: readonly string[];
 }
 
 // A snapshot of a reference package: the commit its sources are from, and their definitions.
@@ -42,6 +44,7 @@ interface ReferenceSnapshot {
  *
  * - `kind`: one is a struct, the other an enum.
  * - `only ours`: only the generated module has the type.
+ * - `only theirs`: only the reference has the type, and exports it.
  * - `missing field`: only the reference has the field.
  * - `extra field`: only the generated module has the field.
  * - `order`: the shared fields are in a different order (the `reference` and `ours` are their names).
@@ -55,7 +58,16 @@ export interface Difference {
     /** The name of the field, for the differences of a field. */
     readonly field?: string;
     /** What differs. */
-    readonly aspect: "kind" | "only ours" | "missing field" | "extra field" | "order" | "type" | "default" | "values";
+    readonly aspect:
+        | "kind"
+        | "only ours"
+        | "only theirs"
+        | "missing field"
+        | "extra field"
+        | "order"
+        | "type"
+        | "default"
+        | "values";
     /** The reference's side of the difference, if it has one. */
     readonly reference?: unknown;
     /** The generated side of the difference, if it has one. */
@@ -76,7 +88,8 @@ export interface ListedDifference extends Difference {
  * @param reference The definitions of the reference package.
  * @param ours The definitions of the generated module.
  * @param language The language of both.
- * @returns The differences, by the order of the generated types.
+ * @returns The differences, by the order of the generated types, then the exported types only the reference has, by
+ * their order.
  */
 export function find_differences(reference: Definitions, ours: Definitions, language: ReferenceLanguage): Difference[] {
     const differences: Difference[] = [];
@@ -106,6 +119,12 @@ export function find_differences(reference: Definitions, ours: Definitions, lang
             differences.push({ name, aspect: "kind", reference: "struct", ours: "enum" });
         } else {
             differences.push({ name, aspect: "only ours" });
+        }
+    }
+    const reference_exports = new Set(reference.exports);
+    for (const name of [...Object.keys(reference.structs), ...Object.keys(reference.enums)]) {
+        if (reference_exports.has(name) && !name.startsWith("_") && !(name in ours.structs) && !(name in ours.enums)) {
+            differences.push({ name, aspect: "only theirs" });
         }
     }
     return differences;
@@ -221,12 +240,13 @@ if (import.meta.main) {
     const ours = read_json(ours_path) as Definitions;
     const found = find_differences(reference, ours, reference_language);
     const problems = listing_problems(found, read_json(differences_path) as ListedDifference[], reference_language);
-    const n_reference = Object.keys(reference.structs).length + Object.keys(reference.enums).length;
     const n_shared = [...Object.keys(ours.structs), ...Object.keys(ours.enums)].filter(
         (name) => name in reference.structs || name in reference.enums,
     ).length;
-    const n_pending = n_reference - n_shared;
-    console.log(`${reference_language}: ${String(n_shared)} shared types, ${String(n_pending)} not in the schema yet`);
+    const n_only_theirs = found.filter((difference) => difference.aspect === "only theirs").length;
+    console.log(
+        `${reference_language}: ${String(n_shared)} shared types, ${String(n_only_theirs)} missing from the schema`,
+    );
     for (const problem of problems) {
         console.error(problem);
     }

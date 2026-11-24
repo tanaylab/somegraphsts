@@ -1,6 +1,10 @@
 """
 Read the classes of Python source files, as written, without importing them. Write them as JSON: each struct's fields
-(with their types and defaults, as source text), and each enum's values.
+(with their types and defaults, as source text), each enum's values, and the exported names (of all the modules'
+``__all__``, sorted).
+
+Each module's ``__all__`` must be a literal list of strings. A module which defines a class must have one. A module
+which defines no class (e.g., one which only imports the others) needn't.
 
 A class with a parent whose name ends with ``Enum`` is an enum, whose values are its public class-level assignments.
 Any other class is a struct. If it has an ``__init__``, its fields are the parameters (other than ``self``), in order.
@@ -87,27 +91,55 @@ def _enum_values(class_node: ast.ClassDef) -> list[str]:
     return values
 
 
+def _module_exports(module: ast.Module, path: str) -> list[str] | None:
+    # The names in the `__all__` of a module, if it has one.
+    exports: list[str] | None = None
+    for node in module.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets
+        ):
+            if exports is not None:
+                raise ValueError(f"the __all__ of {path} is assigned twice")
+            error = f"the __all__ of {path} isn't a literal list of strings: {ast.unparse(node.value)}"
+            if not isinstance(node.value, ast.List):
+                raise ValueError(error)
+            exports = []
+            for element in node.value.elts:
+                if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
+                    raise ValueError(error)
+                exports.append(element.value)
+    return exports
+
+
 def main(paths: list[str]) -> None:
     """
-    Print the structs and the enums of the Python source files in the ``paths``.
+    Print the structs, the enums and the exported names of the Python source files in the ``paths``.
     """
     if not paths:
         raise ValueError("usage: python scripts/reference/read_python.py <file.py> ...")
     structs: dict[str, Any] = {}
     enums: dict[str, Any] = {}
+    exports: set[str] = set()
     for path in paths:
         with open(path, encoding="utf-8") as file:
             module = ast.parse(file.read(), filename=path)
+        module_exports = _module_exports(module, path)
+        has_classes = False
         for node in module.body:
             if not isinstance(node, ast.ClassDef):
                 continue
+            has_classes = True
             if node.name in structs or node.name in enums:
                 raise ValueError(f"the class {node.name} is defined twice")
             if any(ast.unparse(base).endswith("Enum") for base in node.bases):
                 enums[node.name] = _enum_values(node)
             else:
                 structs[node.name] = _struct_fields(node)
-    json.dump({"structs": structs, "enums": enums}, sys.stdout, indent=4, sort_keys=True)
+        if module_exports is not None:
+            exports.update(module_exports)
+        elif has_classes:
+            raise ValueError(f"{path} defines classes, but has no __all__")
+    json.dump({"structs": structs, "enums": enums, "exports": sorted(exports)}, sys.stdout, indent=4, sort_keys=True)
     print()
 
 

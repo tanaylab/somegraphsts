@@ -1,5 +1,6 @@
 # Read the structs and the enums of Julia source files, as written, without loading them. Write them as JSON: each
-# struct's fields (with their types and defaults, as source text), and each enum's values.
+# struct's fields (with their types and defaults, as source text), each enum's values, and the exported names (of all
+# the `export` statements, sorted).
 #
 # Usage: julia --project=scripts/reference scripts/reference/read_julia.jl <file.jl> ...
 using JSON
@@ -79,15 +80,24 @@ function add_enum!(enums::Dict{String, Any}, name::SyntaxNode, values::AbstractV
     return nothing
 end
 
-# Add the structs and the enums of a node and of the nodes in it.
-function collect_definitions!(structs::Dict{String, Any}, enums::Dict{String, Any}, node::SyntaxNode)::Nothing
+# Add the structs, the enums and the exported names of a node and of the nodes in it.
+function collect_definitions!(
+    structs::Dict{String, Any},
+    enums::Dict{String, Any},
+    exports::Set{String},
+    node::SyntaxNode,
+)::Nothing
     node_kind = kind(node)
     if node_kind in (K"toplevel", K"module", K"block")
         for child in children(node)
-            collect_definitions!(structs, enums, child)
+            collect_definitions!(structs, enums, exports, child)
         end
     elseif node_kind == K"doc"
-        collect_definitions!(structs, enums, children(node)[end])
+        collect_definitions!(structs, enums, exports, children(node)[end])
+    elseif node_kind == K"export"
+        for name in children(node)
+            push!(exports, sourcetext(name))
+        end
     elseif node_kind == K"struct"
         add_struct!(structs, node)
     elseif node_kind == K"macrocall"
@@ -107,10 +117,11 @@ function main(paths::AbstractVector{<:AbstractString})::Nothing
     end
     structs = Dict{String, Any}()
     enums = Dict{String, Any}()
+    exports = Set{String}()
     for path in paths
-        collect_definitions!(structs, enums, parseall(SyntaxNode, read(path, String); filename = path))
+        collect_definitions!(structs, enums, exports, parseall(SyntaxNode, read(path, String); filename = path))
     end
-    JSON.print(stdout, Dict("structs" => structs, "enums" => enums), 4)
+    JSON.print(stdout, Dict("structs" => structs, "enums" => enums, "exports" => sort!(collect(exports))), 4)
     println()
     return nothing
 end
