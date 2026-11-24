@@ -244,7 +244,7 @@ build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.co
 
 # Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the
 # generated goldens. Giving c8 an exclude replaces its defaults, so those which matter are repeated.
-build/.did.test-scripts: $(SCRIPTS) $(wildcard ts/src/*.ts) $(SCHEMA_TS) $(JULIA_FORMAT_ENV) | build
+build/.did.test-scripts: $(SCRIPTS) $(wildcard ts/src/*.ts) $(SCHEMA_TS) $(JULIA_FORMAT_ENV) $(REFERENCE_ENV) | build
 	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts \
 	    --temp-directory=build/coverage/scripts/tmp --src=scripts --all=false \
 	    --include 'scripts/**' --exclude '**/*.test.ts' --exclude '**/*.d.ts' --exclude 'scripts/test/golden/**' \

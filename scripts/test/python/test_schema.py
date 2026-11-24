@@ -392,10 +392,11 @@ def test_slots() -> None:
         configuration.titel = "T"
 
 
-# The public completions jedi (as IPython and Jupyter use it) offers at the end of some code, with their docs.
-def _completions(code: str) -> dict[str, str]:
+# The public completions jedi (as IPython and Jupyter use it) offers at the end of some code, with their docs. The code
+# imports the module in the ``directory``.
+def _completions(code: str, directory: Path = Path(schema.__file__).parent) -> dict[str, str]:
     lines = code.split("\n")
-    script = jedi.Script(code, project=jedi.Project(Path(schema.__file__).parent))
+    script = jedi.Script(code, project=jedi.Project(directory))
     return {
         completion.name_with_symbols: completion.docstring()
         for completion in script.complete(len(lines), len(lines[-1]))
@@ -412,6 +413,17 @@ def test_completion() -> None:
     assert sorted(_completions(prefix + "graph.data.selection.")) == ["x0", "x1"]
     assert not _completions(prefix + "graph.configuration.palette.")
     assert list(_completions(prefix + "schema.PointsGraphConfiguration(pa")) == ["palette="]
+
+
+def test_real_completion() -> None:
+    prefix = "import somegraphs_schema as schema\ngraph = schema.PointsGraph()\n"
+    configuration = _completions(prefix + "graph.configuration.", _REAL_SCHEMA.parent)
+    assert sorted(configuration) == sorted(real_somegraphs_schema.PointsGraphConfiguration._FIELD_NAMES)
+    assert configuration["figure"] == "How to size the overall figure."
+    colors = _completions(prefix + "graph.configuration.points.colors.", _REAL_SCHEMA.parent)
+    assert sorted(colors) == sorted(real_somegraphs_schema.ColorsConfiguration._FIELD_NAMES)
+    assert not _completions(prefix + "graph.configuration.points.colors.palette.", _REAL_SCHEMA.parent)
+    assert list(_completions(prefix + "schema.PointsGraphConfiguration(same", _REAL_SCHEMA.parent)) == ["same_scale="]
 
 
 def test_equality() -> None:

@@ -432,7 +432,13 @@ A width and a height, in whole pixels, which are 1/96 of an inch.
   - `height`: The height.
 """
 @kwdef mutable struct PixelSize
+    """
+    The width.
+    """
     width::Int
+    """
+    The height.
+    """
     height::Int
 
     function PixelSize(width, height)
@@ -463,7 +469,13 @@ A width and a height in whole pixels, which are 1/96 of an inch. Either or both 
   - `height`: The height, if given.
 """
 @kwdef mutable struct MaybePixelSize
+    """
+    The width, if given.
+    """
     width::Maybe{Int} = nothing
+    """
+    The height, if given.
+    """
     height::Maybe{Int} = nothing
 
     function MaybePixelSize(width, height)
@@ -511,9 +523,21 @@ labels Plotly may draw. If an estimate falls short and something is clipped, inc
   - `top`: The top margin.
 """
 @kwdef mutable struct MarginsConfiguration
+    """
+    The left margin.
+    """
     left::Int = 10
+    """
+    The bottom margin.
+    """
     bottom::Int = 10
+    """
+    The right margin.
+    """
     right::Int = 10
+    """
+    The top margin.
+    """
     top::Int = 10
 
     function MarginsConfiguration(left, bottom, right, top)
@@ -589,12 +613,34 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     the legends of a column.
 """
 @kwdef mutable struct FigureConfiguration
+    """
+    The margins around the graph.
+    """
     margins::MarginsConfiguration = MarginsConfiguration()
+    """
+    The size of the figure in pixels (either dimension may be `nothing`).
+    """
     size::MaybePixelSize = MaybePixelSize()
+    """
+    The size of the data area in pixels, from which the figure's size is derived (either dimension may be `nothing`).
+    """
     data_size::MaybePixelSize = MaybePixelSize()
+    """
+    The least size of the net data area in pixels.
+    """
     minimal_net_data_size::PixelSize = PixelSize(; width = 100, height = 100)
+    """
+    The color of the area behind the graph itself.
+    """
     background_color::String = "white"
+    """
+    The color of the area around the graph.
+    """
     paper_color::String = "white"
+    """
+    The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends of a
+    column.
+    """
     legends_gap::Int = 10
 
     function FigureConfiguration(
@@ -667,12 +713,34 @@ to control log scale and/or percent scaling without changing anything else.
     on a log2 scale, of the exponents).
 """
 @kwdef mutable struct ScaleConfiguration
+    """
+    The minimal value shown.
+    """
     minimum::Maybe{Float32} = nothing
+    """
+    The maximal value shown.
+    """
     maximum::Maybe{Float32} = nothing
+    """
+    Whether entities hidden by a mask still take part in the automatic range.
+    """
     include_hidden::Bool = true
+    """
+    Scale the values by a logarithm of this base.
+    """
     log_base::Maybe{LogBase} = nothing
+    """
+    Added to the values before taking their logarithm.
+    """
     log_regularization::Float32 = 0
+    """
+    Show the values as percents.
+    """
     percent::Bool = false
+    """
+    The digits after the decimal point of the tick labels (on a log10 scale, only of its powers of 10; on a log2 scale,
+    of the exponents).
+    """
     ticks_digits::Maybe{Int} = nothing
 
     function ScaleConfiguration(minimum, maximum, include_hidden, log_base, log_regularization, percent, ticks_digits)
@@ -757,12 +825,33 @@ set, so you can override this in the data.
   - `title`: The title of the axis.
 """
 @kwdef mutable struct AxisConfiguration
+    """
+    How to scale the values shown in the axis.
+    """
     scale::ScaleConfiguration = ScaleConfiguration()
+    """
+    Expand the axis range by this fraction of the data range.
+    """
     expand_fraction::Float32 = 0
+    """
+    Show the tick labels.
+    """
     show_ticks::Bool = true
+    """
+    Rotate the tick labels by this angle, in degrees.
+    """
     ticks_angle::Maybe{Float32} = nothing
+    """
+    Show the grid lines.
+    """
     show_grid::Bool = true
+    """
+    The color of the grid lines.
+    """
     grid_color::String = "lightgrey"
+    """
+    The title of the axis.
+    """
     title::Maybe{String} = nothing
 
     function AxisConfiguration(scale, expand_fraction, show_ticks, ticks_angle, show_grid, grid_color, title)
@@ -814,9 +903,21 @@ By default, the `color` is chosen automatically.
   - `color`: The color of the line.
 """
 @kwdef mutable struct LineConfiguration
+    """
+    The width of the line in pixels.
+    """
     width::Maybe{Float32} = nothing
+    """
+    The style of the line, or `nothing` not to show it at all.
+    """
     style::Maybe{LineStyle} = SolidLine
+    """
+    Fill the area below (or to the left of) the line.
+    """
     is_filled::Bool = false
+    """
+    The color of the line.
+    """
     color::Maybe{String} = nothing
 
     function LineConfiguration(width, style, is_filled, color)
@@ -858,7 +959,13 @@ this offset is not specified.
   - `line`: How to draw the boundary line of the band.
 """
 @kwdef mutable struct BandConfiguration
+    """
+    The offset of the band, or `nothing` not to show it at all.
+    """
     offset::Maybe{Float32} = nothing
+    """
+    How to draw the boundary line of the band.
+    """
     line::LineConfiguration = LineConfiguration()
 
     function BandConfiguration(offset, line)
@@ -893,8 +1000,17 @@ between them (so its line is inside it, solid by default).
   - `high`: The band separating the high region.
 """
 @kwdef mutable struct BandsConfiguration
+    """
+    The band separating the low region.
+    """
     low::BandConfiguration = BandConfiguration(; line = LineConfiguration(; style = DotLine))
+    """
+    The band in the middle region.
+    """
     middle::BandConfiguration = BandConfiguration()
+    """
+    The band separating the high region.
+    """
     high::BandConfiguration = BandConfiguration(; line = LineConfiguration(; style = DashLine))
 end
 
@@ -912,8 +1028,17 @@ Specify data for bands.
   - `high_offset`: The offset of the band separating the high region.
 """
 @kwdef mutable struct BandsData
+    """
+    The offset of the band separating the low region.
+    """
     low_offset::Maybe{Float32} = nothing
+    """
+    The offset of the band in the middle region.
+    """
     middle_offset::Maybe{Float32} = nothing
+    """
+    The offset of the band separating the high region.
+    """
     high_offset::Maybe{Float32} = nothing
 
     function BandsData(low_offset, middle_offset, high_offset)
@@ -997,6 +1122,9 @@ The suffixes use `1e-6` as a color difference "too small to matter". Don't use f
   - `name`: The name of the color scale, with its suffixes (if any).
 """
 @kwdef mutable struct NamedPalette <: Palette
+    """
+    The name of the color scale, with its suffixes (if any).
+    """
     name::String
 end
 
@@ -1013,7 +1141,13 @@ range of values must not be empty.
   - `colors`: The color of each value.
 """
 @kwdef mutable struct ContinuousPalette <: Palette
+    """
+    The values, in non-decreasing order.
+    """
     values::AbstractVector{<:Real}
+    """
+    The color of each value.
+    """
     colors::AbstractVector{<:AbstractString}
 
     function ContinuousPalette(values, colors)
@@ -1041,7 +1175,13 @@ it was masked or never included in the data). The legend lists the values in the
   - `colors`: The color of each value.
 """
 @kwdef mutable struct CategoricalPalette <: Palette
+    """
+    The values, in the order of the legend.
+    """
     keys::AbstractVector{<:AbstractString}
+    """
+    The color of each value.
+    """
     colors::AbstractVector{<:AbstractString}
 
     function CategoricalPalette(keys, colors)
@@ -1087,10 +1227,25 @@ scales.
   - `order`: The order of the legend in its column.
 """
 @kwdef mutable struct LegendConfiguration
+    """
+    Show the legend.
+    """
     show::Bool = false
+    """
+    The width of the legend in pixels (computed from its content by default).
+    """
     width::Maybe{Int} = nothing
+    """
+    The height of the legend as a fraction of the plot's height.
+    """
     height::Maybe{Float32} = nothing
+    """
+    The (1-based) column of the side panel the legend is in.
+    """
     column::Maybe{Int} = nothing
+    """
+    The order of the legend in its column.
+    """
     order::Maybe{Float32} = nothing
 
     function LegendConfiguration(show, width, height, column, order)
@@ -1170,11 +1325,29 @@ the data set, so you can override this in the data.
   - `title`: The title to use when showing the legend.
 """
 @kwdef mutable struct SizesConfiguration
+    """
+    Use this fixed size for everything, instead of scaling the data.
+    """
     fixed::Maybe{Float32} = nothing
+    """
+    How to scale the data values.
+    """
     scale::ScaleConfiguration = ScaleConfiguration()
+    """
+    The size of the smallest data value.
+    """
     smallest::Float32 = 6
+    """
+    Added to the `smallest` size for the largest data value.
+    """
     span::Float32 = 12
+    """
+    The legend of the sizes.
+    """
     legend::LegendConfiguration = LegendConfiguration()
+    """
+    The title to use when showing the legend.
+    """
     title::Maybe{String} = nothing
 
     function SizesConfiguration(fixed, scale, smallest, span, legend, title)
@@ -1269,10 +1442,25 @@ title depends on the data set, so you can override this in the data.
   - `title`: The title to use when showing the legend.
 """
 @kwdef mutable struct ColorsConfiguration
+    """
+    How to map the colors data to actual colors.
+    """
     palette::Maybe{Palette} = nothing
+    """
+    Give all the entities this same color.
+    """
     fixed::Maybe{String} = nothing
+    """
+    How to scale the (numeric) colors data.
+    """
     scale::ScaleConfiguration = ScaleConfiguration()
+    """
+    The legend (or color scale) of the colors.
+    """
     legend::LegendConfiguration = LegendConfiguration()
+    """
+    The title to use when showing the legend.
+    """
     title::Maybe{String} = nothing
 end
 
@@ -1290,7 +1478,13 @@ Whether string values are allowed depends on the role.
   - `title`: The title of the values.
 """
 @kwdef mutable struct VectorValuesData
+    """
+    The values, one per entity; either numbers or strings, depending on the role.
+    """
     vector::Maybe{Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}} = nothing
+    """
+    The title of the values.
+    """
     title::Maybe{String} = nothing
 
     function VectorValuesData(vector, title)
@@ -1328,8 +1522,17 @@ The same holds for the other formats.
   - `separated`: Group the digits by 3, with a narrow no-break space.
 """
 @kwdef mutable struct NumberFormat <: BaseHoverFormat
+    """
+    The number of digits after the decimal point, if fixed.
+    """
     digits::Maybe{Int} = nothing
+    """
+    The number of significant digits, if not fixed.
+    """
     sigdigits::Maybe{Int} = nothing
+    """
+    Group the digits by 3, with a narrow no-break space.
+    """
     separated::Bool = true
 
     function NumberFormat(digits, sigdigits, separated)
@@ -1374,8 +1577,17 @@ Show each value (a fraction) as a percent with these fields (e.g., `25.0%` for `
   - `separated`: Group the digits by 3, with a narrow no-break space.
 """
 @kwdef mutable struct PercentFormat <: BaseHoverFormat
+    """
+    The number of digits after the decimal point, if fixed.
+    """
     digits::Maybe{Int} = nothing
+    """
+    The number of significant digits, if not fixed.
+    """
     sigdigits::Maybe{Int} = nothing
+    """
+    Group the digits by 3, with a narrow no-break space.
+    """
     separated::Bool = true
 
     function PercentFormat(digits, sigdigits, separated)
@@ -1417,7 +1629,13 @@ Show each value in scientific notation with these fields (e.g., `1.23e-02` for `
   - `separated`: Group the digits by 3, with a narrow no-break space.
 """
 @kwdef mutable struct ScientificFormat <: BaseHoverFormat
+    """
+    The number of digits after the decimal point.
+    """
     digits::Int
+    """
+    Group the digits by 3, with a narrow no-break space.
+    """
     separated::Bool = true
 
     function ScientificFormat(digits, separated)
@@ -1449,8 +1667,17 @@ value which isn't positive has no exponent. Without a `log_base`, this is just t
   - `percent`: Show the exponent of the percent.
 """
 @kwdef mutable struct LogFormat <: HoverFormat
+    """
+    How to show the value itself.
+    """
     format::BaseHoverFormat
+    """
+    The base of the exponent, or `nothing` for none.
+    """
     log_base::Maybe{LogBase}
+    """
+    Show the exponent of the percent.
+    """
     percent::Bool = false
 end
 
@@ -1464,6 +1691,9 @@ A line of the hover of each of some [`VectorEntitiesData`](@ref): the text of ea
   - `texts`: The text of each entity.
 """
 @kwdef mutable struct VectorHoverTexts <: VectorHoverLine
+    """
+    The text of each entity.
+    """
     texts::AbstractVector{<:AbstractString}
 
     function VectorHoverTexts(texts)
@@ -1495,8 +1725,17 @@ made when the figure is built, so the line holds the `values` themselves.
   - `hover_format`: How to show each value.
 """
 @kwdef mutable struct VectorHoverValues <: VectorHoverLine
+    """
+    The value of each entity.
+    """
     values::Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}
+    """
+    The title of the line.
+    """
     title::Maybe{String} = nothing
+    """
+    How to show each value.
+    """
     hover_format::Maybe{HoverFormat} = nothing
 
     function VectorHoverValues(values, title, hover_format)
@@ -1521,6 +1760,9 @@ A line of the hover of each of the cells of [`MatrixEntitiesData`](@ref): the te
   - `texts`: The text of each cell.
 """
 @kwdef mutable struct MatrixHoverTexts <: MatrixHoverLine
+    """
+    The text of each cell.
+    """
     texts::AbstractMatrix{<:AbstractString}
 
     function MatrixHoverTexts(texts)
@@ -1549,8 +1791,17 @@ The [`VectorHoverValues`](@ref) of a matrix, a line of the hover of each of the 
   - `hover_format`: How to show each value.
 """
 @kwdef mutable struct MatrixHoverValues <: MatrixHoverLine
+    """
+    The value of each cell.
+    """
     values::Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}
+    """
+    The title of the line.
+    """
     title::Maybe{String} = nothing
+    """
+    How to show each value.
+    """
     hover_format::Maybe{HoverFormat} = nothing
 
     function MatrixHoverValues(values, title, hover_format)
@@ -1604,9 +1855,22 @@ rather than ignoring it.
     order of bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
 """
 @kwdef mutable struct VectorEntitiesData
+    """
+    The name of each entity.
+    """
     names::Maybe{AbstractVector{<:AbstractString}} = nothing
+    """
+    The lines of the hover of each entity, joined when the figure is built.
+    """
     hover_lines::AbstractVector{<:VectorHoverLine} = VectorHoverLine[]
+    """
+    Which entities to show.
+    """
     mask::Maybe{AbstractVector{<:Bool}} = nothing
+    """
+    The order of the entities. What it means depends on the graph: the draw order of points and edges, the order of bars
+    along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
+    """
     order::Maybe{AbstractVector{<:Integer}} = nothing
 
     function VectorEntitiesData(names, hover_lines, mask, order)
@@ -1683,10 +1947,27 @@ around that order (an `OrderTree`), if there is one.
   - `arrange_by`: The features to cluster the entries by, instead of the entries values.
 """
 @kwdef mutable struct ArrangementData
+    """
+    A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph).
+    """
     hclust::Maybe{Hclust} = nothing
+    """
+    The group of each entry, either numbers or names. The groups have no title.
+    """
     groups::VectorValuesData = VectorValuesData()
+    """
+    The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
+    another group, so the subgroups need not be unique. The subgroups have no title.
+    """
     subgroups::VectorValuesData = VectorValuesData()
+    """
+    The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with the
+    same number keep their order. The values have no title.
+    """
     order_by::VectorValuesData = VectorValuesData()
+    """
+    The features to cluster the entries by, instead of the entries values.
+    """
     arrange_by::Maybe{AbstractMatrix{<:Real}} = nothing
 end
 
@@ -1703,7 +1984,13 @@ colors title).
   - `title`: The title of the values.
 """
 @kwdef mutable struct MatrixValuesData
+    """
+    The values, a row per row and a column per column.
+    """
     matrix::Maybe{AbstractMatrix{<:Real}} = nothing
+    """
+    The title of the values.
+    """
     title::Maybe{String} = nothing
 end
 
@@ -1722,6 +2009,9 @@ there's nothing to hide; to drop a cell, hide its whole row or column.
   - `hover_lines`: The lines of the hover of each entity, joined when the figure is built.
 """
 @kwdef mutable struct MatrixEntitiesData
+    """
+    The lines of the hover of each entity, joined when the figure is built.
+    """
     hover_lines::AbstractVector{<:MatrixHoverLine} = MatrixHoverLine[]
 
     function MatrixEntitiesData(hover_lines)
@@ -1768,8 +2058,17 @@ most two color scales in a graph, because "reasons".
   - `is_shown`: Whether to show the annotation.
 """
 @kwdef mutable struct AnnotationData
+    """
+    A value per annotated entity, either numbers or category names; their title is the title of the annotation.
+    """
     values::VectorValuesData = VectorValuesData()
+    """
+    How to color the annotation values.
+    """
     colors::ColorsConfiguration = ColorsConfiguration()
+    """
+    Whether to show the annotation.
+    """
     is_shown::Bool = true
 end
 
@@ -1787,7 +2086,13 @@ the gap is a hairline, so the annotations read as one block.
   - `gap`: The gap between annotations, in pixels.
 """
 @kwdef mutable struct AnnotationSize
+    """
+    The size of each annotation, in pixels.
+    """
     size::Int = 16
+    """
+    The gap between annotations, in pixels.
+    """
     gap::Int = 2
 
     function AnnotationSize(size, gap)
@@ -1823,8 +2128,17 @@ each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they 
   - `minimal_size`: The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along.
 """
 @kwdef mutable struct SubGraphsConfiguration
+    """
+    Whether each part is shown in its own sub-graph.
+    """
     separate::Bool = false
+    """
+    The gap between the sub-graphs, in pixels.
+    """
     gap::Int = 10
+    """
+    The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along.
+    """
     minimal_size::Int = 10
 
     function SubGraphsConfiguration(separate, gap, minimal_size)
@@ -1869,9 +2183,21 @@ edge is a solid line under it, even if the edge is dashed. An `outline_width` of
   - `outline_color`: The color of the outline of each entity.
 """
 @kwdef mutable struct ScattersConfiguration
+    """
+    How to color the entities.
+    """
     colors::ColorsConfiguration = ColorsConfiguration()
+    """
+    How to size the entities.
+    """
     sizes::SizesConfiguration = SizesConfiguration()
+    """
+    The width (in pixels) of the outline of each entity, 0 for none.
+    """
     outline_width::Float32 = 1
+    """
+    The color of the outline of each entity.
+    """
     outline_color::String = "white"
 
     function ScattersConfiguration(colors, sizes, outline_width, outline_color)
@@ -1955,18 +2281,57 @@ didn't find (m)any use cases for them.
   - `diagonal_bands`: Bands partitioning the graph parallel to the X = Y line.
 """
 @kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    The horizontal axis.
+    """
     x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    The vertical axis.
+    """
     y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    Give one unit the same length on both axes.
+    """
     same_scale::Bool = false
+    """
+    How to show the points.
+    """
     points::ScattersConfiguration = ScattersConfiguration()
+    """
+    The title of the names of the points in their hovers, as `title: name`.
+    """
     points_title::Maybe{String} = nothing
+    """
+    How to show the borders drawn under the points.
+    """
     borders::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
+    """
+    How to show the edges between points.
+    """
     edges::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
+    """
+    The style of the edges.
+    """
     edges_style::LineStyle = SolidLine
+    """
+    Draw the edges above the points.
+    """
     edges_over_points::Bool = true
+    """
+    Bands partitioning the graph by the horizontal axis.
+    """
     vertical_bands::BandsConfiguration = BandsConfiguration()
+    """
+    Bands partitioning the graph by the vertical axis.
+    """
     horizontal_bands::BandsConfiguration = BandsConfiguration()
+    """
+    Bands partitioning the graph parallel to the X = Y line.
+    """
     diagonal_bands::BandsConfiguration = BandsConfiguration()
 end
 
@@ -1986,8 +2351,17 @@ names, hovers, mask and order of the points (`entities`). The order is the order
   - `entities`: The names, hovers, mask and draw order of the points.
 """
 @kwdef mutable struct PointsData
+    """
+    The color of each point; their title is the legend title.
+    """
     colors::VectorValuesData = VectorValuesData()
+    """
+    The size of each point; their title is the sizes legend title.
+    """
     sizes::VectorValuesData = VectorValuesData()
+    """
+    The names, hovers, mask and draw order of the points.
+    """
     entities::VectorEntitiesData = VectorEntitiesData()
 end
 
@@ -2007,8 +2381,17 @@ borders. Borders share the hovers and order of the points. It mirrors the `borde
   - `mask`: Which borders to show.
 """
 @kwdef mutable struct BordersData
+    """
+    The color of the border of each point; their title is the legend title.
+    """
     colors::VectorValuesData = VectorValuesData()
+    """
+    The size added to each point for its border; their title is the sizes legend title.
+    """
     sizes::VectorValuesData = VectorValuesData()
+    """
+    Which borders to show.
+    """
     mask::Maybe{AbstractVector{<:Bool}} = nothing
 end
 
@@ -2024,7 +2407,13 @@ An edge between two points, given by their indices.
   - `target`: The index of the point the edge ends at.
 """
 @kwdef mutable struct Edge
+    """
+    The index of the point the edge starts at.
+    """
     source::Int
+    """
+    The index of the point the edge ends at.
+    """
     target::Int
 
     function Edge(source, target)
@@ -2067,10 +2456,25 @@ didn't find (m)any use cases for them.
   - `entities`: The names, mask and draw order of the edges. Their hovers are ignored.
 """
 @kwdef mutable struct EdgesData
+    """
+    The pairs of point indices to draw edges between, an [`Edge`](@ref) each.
+    """
     points::Maybe{AbstractVector{<:Edge}} = nothing
+    """
+    The color of each edge; their title is the legend title.
+    """
     colors::VectorValuesData = VectorValuesData()
+    """
+    The width of each edge; their title is the sizes legend title.
+    """
     sizes::VectorValuesData = VectorValuesData()
+    """
+    The style of each edge.
+    """
     styles::Maybe{AbstractVector{<:LineStyle}} = nothing
+    """
+    The names, mask and draw order of the edges. Their hovers are ignored.
+    """
     entities::VectorEntitiesData = VectorEntitiesData()
 end
 
@@ -2091,9 +2495,21 @@ is (`x1`, `y1`).
   - `y1`: The maximal Y.
 """
 @kwdef mutable struct Box
+    """
+    The minimal X.
+    """
     x0::Float32
+    """
+    The minimal Y.
+    """
     y0::Float32
+    """
+    The maximal X.
+    """
     x1::Float32
+    """
+    The maximal Y.
+    """
     y1::Float32
 
     function Box(x0, y0, x1, y1)
@@ -2134,7 +2550,13 @@ A point in the units of the `x` and `y` data of a graph.
   - `y`: The Y of the point.
 """
 @kwdef mutable struct Point
+    """
+    The X of the point.
+    """
     x::Float32
+    """
+    The Y of the point.
+    """
     y::Float32
 
     function Point(x, y)
@@ -2171,7 +2593,13 @@ Selecting points in an interactive figure does not change this field. The intera
   - `polygon`: A selected polygon, in the units of the `x` and `y` data.
 """
 @kwdef mutable struct SelectionData
+    """
+    A selected box, in the units of the `x` and `y` data.
+    """
     box::Maybe{Box} = nothing
+    """
+    A selected polygon, in the units of the `x` and `y` data.
+    """
     polygon::Maybe{AbstractVector{<:Point}} = nothing
 end
 
@@ -2228,15 +2656,45 @@ category, and reorder the categories based on that.
   - `selection`: The selected area, which Plotly shows as selected.
 """
 @kwdef mutable struct PointsGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The horizontal coordinate of each point; their title is the horizontal axis title.
+    """
     x::VectorValuesData = VectorValuesData()
+    """
+    The vertical coordinate of each point; their title is the vertical axis title.
+    """
     y::VectorValuesData = VectorValuesData()
+    """
+    The colors, sizes, hovers, mask and order of the points.
+    """
     points::PointsData = PointsData()
+    """
+    The colors, sizes and mask of the borders of the points.
+    """
     borders::BordersData = BordersData()
+    """
+    The edges between the points.
+    """
     edges::EdgesData = EdgesData()
+    """
+    Override the offsets of the vertical bands.
+    """
     vertical_bands::BandsData = BandsData()
+    """
+    Override the offsets of the horizontal bands.
+    """
     horizontal_bands::BandsData = BandsData()
+    """
+    Override the offsets of the diagonal bands.
+    """
     diagonal_bands::BandsData = BandsData()
+    """
+    The selected area, which Plotly shows as selected.
+    """
     selection::SelectionData = SelectionData()
 end
 
@@ -2291,17 +2749,53 @@ similar to [`PointsGraphConfiguration`](@ref).
   - `diagonal_bands`: Bands partitioning the graph parallel to the X = Y line.
 """
 @kwdef mutable struct LineGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    The horizontal axis.
+    """
     x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    The vertical axis.
+    """
     y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    Give one unit the same length on both axes.
+    """
     same_scale::Bool = false
+    """
+    How to show the line.
+    """
     line::LineConfiguration = LineConfiguration()
+    """
+    Show a point at each of the line's coordinates.
+    """
     show_points::Bool = false
+    """
+    The diameter of the points, in pixels.
+    """
     points_size::Maybe{Float32} = nothing
+    """
+    The color of the points.
+    """
     points_color::Maybe{String} = nothing
+    """
+    The title of the names of the points in their hovers, as `title: name`.
+    """
     points_title::Maybe{String} = nothing
+    """
+    Bands partitioning the graph by the horizontal axis.
+    """
     vertical_bands::BandsConfiguration = BandsConfiguration()
+    """
+    Bands partitioning the graph by the vertical axis.
+    """
     horizontal_bands::BandsConfiguration = BandsConfiguration()
+    """
+    Bands partitioning the graph parallel to the X = Y line.
+    """
     diagonal_bands::BandsConfiguration = BandsConfiguration()
 
     function LineGraphConfiguration(
@@ -2372,12 +2866,33 @@ are left out of the line.
   - `diagonal_bands`: Override the offsets of the diagonal bands.
 """
 @kwdef mutable struct LineGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The horizontal coordinate of each point of the line; their title is the horizontal axis title.
+    """
     x::VectorValuesData = VectorValuesData()
+    """
+    The vertical coordinate of each point of the line; their title is the vertical axis title.
+    """
     y::VectorValuesData = VectorValuesData()
+    """
+    The names, hovers and mask of the points of the line.
+    """
     points::VectorEntitiesData = VectorEntitiesData()
+    """
+    Override the offsets of the vertical bands.
+    """
     vertical_bands::BandsData = BandsData()
+    """
+    Override the offsets of the horizontal bands.
+    """
     horizontal_bands::BandsData = BandsData()
+    """
+    Override the offsets of the diagonal bands.
+    """
     diagonal_bands::BandsData = BandsData()
 end
 
@@ -2438,19 +2953,61 @@ the (scaled) values must not be negative.
   - `stacking`: Stack the lines on top of each other.
 """
 @kwdef mutable struct LinesGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    The horizontal axis.
+    """
     x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    The vertical axis.
+    """
     y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    Give one unit the same length on both axes.
+    """
     same_scale::Bool = false
+    """
+    How to show the lines.
+    """
     line::LineConfiguration = LineConfiguration()
+    """
+    Show a point at each of the lines' coordinates.
+    """
     show_points::Bool = false
+    """
+    The diameter of the points, in pixels.
+    """
     points_size::Maybe{Float32} = nothing
+    """
+    The color of the points.
+    """
     points_color::Maybe{String} = nothing
+    """
+    The title of the names of the points in their hovers, as `title: name`.
+    """
     points_title::Maybe{String} = nothing
+    """
+    Bands partitioning the graph by the horizontal axis.
+    """
     vertical_bands::BandsConfiguration = BandsConfiguration()
+    """
+    Bands partitioning the graph by the vertical axis.
+    """
     horizontal_bands::BandsConfiguration = BandsConfiguration()
+    """
+    Bands partitioning the graph parallel to the X = Y line.
+    """
     diagonal_bands::BandsConfiguration = BandsConfiguration()
+    """
+    The legend of the lines.
+    """
     legend::LegendConfiguration = LegendConfiguration()
+    """
+    Stack the lines on top of each other.
+    """
     stacking::Maybe{Stacking} = nothing
 
     function LinesGraphConfiguration(
@@ -2533,16 +3090,49 @@ The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover
   - `points_color`: The color of the points of the line.
 """
 @kwdef mutable struct LineData <: AbstractPartData
+    """
+    The horizontal coordinate of each point of the line; their title is the horizontal axis title.
+    """
     x::VectorValuesData = VectorValuesData()
+    """
+    The vertical coordinate of each point of the line; their title is the vertical axis title.
+    """
     y::VectorValuesData = VectorValuesData()
+    """
+    The names, hovers and mask of the points of the line.
+    """
     points::VectorEntitiesData = VectorEntitiesData()
+    """
+    The name of the line, shown in the legend.
+    """
     name::Maybe{String} = nothing
+    """
+    Prefixed to the hover of each point of the line.
+    """
     hover::Maybe{String} = nothing
+    """
+    Whether to show the line at all.
+    """
     is_shown::Bool = true
+    """
+    The color of the line.
+    """
     color::Maybe{String} = nothing
+    """
+    The width of the line, in pixels.
+    """
     width::Maybe{Float32} = nothing
+    """
+    The style of the line.
+    """
     style::Maybe{LineStyle} = nothing
+    """
+    The diameter of the points of the line, in pixels.
+    """
     points_size::Maybe{Float32} = nothing
+    """
+    The color of the points of the line.
+    """
     points_color::Maybe{String} = nothing
 
     function LineData(x, y, points, name, hover, is_shown, color, width, style, points_size, points_color)
@@ -2606,11 +3196,29 @@ earlier ones.
   - `diagonal_bands`: Override the offsets of the diagonal bands.
 """
 @kwdef mutable struct LinesGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The lines to show.
+    """
     lines::AbstractVector{<:LineData} = LineData[]
+    """
+    The order to draw the lines in, controlling which are on top.
+    """
     order::Maybe{AbstractVector{<:Integer}} = nothing
+    """
+    Override the offsets of the vertical bands.
+    """
     vertical_bands::BandsData = BandsData()
+    """
+    Override the offsets of the horizontal bands.
+    """
     horizontal_bands::BandsData = BandsData()
+    """
+    Override the offsets of the diagonal bands.
+    """
     diagonal_bands::BandsData = BandsData()
 end
 
@@ -2639,6 +3247,9 @@ fractions of the total graph size.
   - `gap`: The gap between the bars, as a fraction of the total graph size.
 """
 @kwdef mutable struct BarsConfiguration
+    """
+    The gap between the bars, as a fraction of the total graph size.
+    """
     gap::Float32 = 0.02
 
     function BarsConfiguration(gap)
@@ -2691,13 +3302,37 @@ overrides this. A log scale never reaches zero, so there a bar is measured from 
   - `annotations`: The size of the annotations shown next to the bars.
 """
 @kwdef mutable struct BarsGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    The axis showing the values of the bars.
+    """
     value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    The axis listing the bars.
+    """
     bar_axis::AxisConfiguration = AxisConfiguration()
+    """
+    Bands partitioning the graph by the value axis.
+    """
     value_bands::BandsConfiguration = BandsConfiguration()
+    """
+    Whether the values are shown in the vertical or the horizontal axis.
+    """
     values_orientation::ValuesOrientation = VerticalValues
+    """
+    How to color the bars.
+    """
     colors::ColorsConfiguration = ColorsConfiguration()
+    """
+    How to show the bars.
+    """
     bars::BarsConfiguration = BarsConfiguration()
+    """
+    The size of the annotations shown next to the bars.
+    """
     annotations::AnnotationSize = AnnotationSize()
 end
 
@@ -2731,12 +3366,33 @@ including the ones that are not `is_shown`.
   - `value_bands`: Override the offsets of the value bands.
 """
 @kwdef mutable struct BarsGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The value of each bar; their title is the value axis title.
+    """
     values::VectorValuesData = VectorValuesData()
+    """
+    The names, hovers and mask of the bars.
+    """
     bars::VectorEntitiesData = VectorEntitiesData()
+    """
+    The color of each bar; their title is the color scale title.
+    """
     colors::VectorValuesData = VectorValuesData()
+    """
+    Annotations shown next to the bars.
+    """
     annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+    """
+    The order to show the annotations in.
+    """
     annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+    """
+    Override the offsets of the value bands.
+    """
     value_bands::BandsData = BandsData()
 end
 
@@ -2798,14 +3454,41 @@ With them, each pair is a sub-graph, with two value axes of its own, and the `su
   - `mirrored`: Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction.
 """
 @kwdef mutable struct SeriesBarsGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    The axis showing the values of the bars.
+    """
     value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    The axis listing the bars.
+    """
     bar_axis::AxisConfiguration = AxisConfiguration()
+    """
+    Whether the values are shown in the vertical or the horizontal axis.
+    """
     values_orientation::ValuesOrientation = VerticalValues
+    """
+    How to show the bars.
+    """
     bars::BarsConfiguration = BarsConfiguration()
+    """
+    The size of the annotations shown next to the bars.
+    """
     annotations::AnnotationSize = AnnotationSize()
+    """
+    Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
+    """
     sub_graphs::SubGraphsConfiguration = SubGraphsConfiguration()
+    """
+    Stack the series on top of each other.
+    """
     stacking::Maybe{Stacking} = nothing
+    """
+    Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction.
+    """
     mirrored::Bool = false
 end
 
@@ -2834,11 +3517,29 @@ means the color is chosen automatically by Plotly.
   - `color`: The color of all the bars of the series.
 """
 @kwdef mutable struct SeriesData <: AbstractPartData
+    """
+    The value of each bar of the series; their title is the value axis title shared by all the series.
+    """
     values::VectorValuesData = VectorValuesData()
+    """
+    The names, hovers and mask of the bars of this series alone.
+    """
     bars::VectorEntitiesData = VectorEntitiesData()
+    """
+    The name of the series.
+    """
     name::Maybe{String} = nothing
+    """
+    Prefixed to the hover of each bar of the series.
+    """
     hover::Maybe{String} = nothing
+    """
+    Whether to show the series at all.
+    """
     is_shown::Bool = true
+    """
+    The color of all the bars of the series.
+    """
     color::Maybe{String} = nothing
 end
 
@@ -2877,11 +3578,29 @@ in the series, skipping whichever is not specified.
   - `annotations_order`: The order to show the annotations in.
 """
 @kwdef mutable struct SeriesBarsGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The series of bars.
+    """
     series::AbstractVector{<:SeriesData} = SeriesData[]
+    """
+    The order to show the series in.
+    """
     order::Maybe{AbstractVector{<:Integer}} = nothing
+    """
+    The names, hovers and mask of the bars, shared by all the series.
+    """
     bars::VectorEntitiesData = VectorEntitiesData()
+    """
+    Annotations shown next to the bars.
+    """
     annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+    """
+    The order to show the annotations in.
+    """
     annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
 end
 
@@ -2935,11 +3654,29 @@ The `points_title` (if any) titles the names of the values drawn as points in th
   - `points_title`: The title of the names of the values drawn as points in their hovers, as `title: name`.
 """
 @kwdef mutable struct DistributionConfiguration
+    """
+    Whether the values are shown in the vertical or the horizontal axis.
+    """
     values_orientation::ValuesOrientation = HorizontalValues
+    """
+    The style used to show the distribution.
+    """
     style::DistributionStyle = CurveDistribution
+    """
+    How to show the outline of the distribution.
+    """
     line::LineConfiguration = LineConfiguration(; is_filled = true)
+    """
+    Normalize the density (or the histogram counts).
+    """
     normalize::Bool = false
+    """
+    Show the cumulative distribution in descending order.
+    """
     cumulative_descending::Bool = false
+    """
+    The title of the names of the values drawn as points in their hovers, as `title: name`.
+    """
     points_title::Maybe{String} = nothing
 end
 
@@ -2968,11 +3705,29 @@ its `percent` requires the `distribution.normalize`. The `cumulative_bands` are 
   - `cumulative_bands`: Bands partitioning the graph by the cumulative axis.
 """
 @kwdef mutable struct DistributionGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    How to show the distribution.
+    """
     distribution::DistributionConfiguration = DistributionConfiguration()
+    """
+    The axis showing the values.
+    """
     value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    Bands partitioning the graph by the value axis.
+    """
     value_bands::BandsConfiguration = BandsConfiguration()
+    """
+    The axis showing the density.
+    """
     density_axis::AxisConfiguration = AxisConfiguration()
+    """
+    Bands partitioning the graph by the cumulative axis.
+    """
     cumulative_bands::BandsConfiguration = BandsConfiguration()
 end
 
@@ -3012,12 +3767,33 @@ Otherwise, the `series_axis` must be left at its default.
   - `sub_graphs`: Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size.
 """
 @kwdef mutable struct DistributionsGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    How to show each distribution.
+    """
     distribution::DistributionConfiguration = DistributionConfiguration()
+    """
+    The axis showing the values.
+    """
     value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    """
+    Bands partitioning the graph by the value axis.
+    """
     value_bands::BandsConfiguration = BandsConfiguration()
+    """
+    The axis showing the density.
+    """
     density_axis::AxisConfiguration = AxisConfiguration()
+    """
+    The axis listing the distributions.
+    """
     series_axis::AxisConfiguration = AxisConfiguration()
+    """
+    Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size.
+    """
     sub_graphs::SubGraphsConfiguration = SubGraphsConfiguration(; separate = true)
 end
 
@@ -3048,11 +3824,29 @@ default is used.
   - `color`: The color of the distribution.
 """
 @kwdef mutable struct DistributionData <: AbstractPartData
+    """
+    The values whose distribution is shown; their title is the value axis title.
+    """
     values::VectorValuesData = VectorValuesData()
+    """
+    The names, hovers and mask of the values.
+    """
     points::VectorEntitiesData = VectorEntitiesData()
+    """
+    The name of the distribution.
+    """
     name::Maybe{String} = nothing
+    """
+    Prefixed to the hover of each value.
+    """
     hover::Maybe{String} = nothing
+    """
+    Whether to show the distribution at all (in a graph of multiple distributions).
+    """
     is_shown::Bool = true
+    """
+    The color of the distribution.
+    """
     color::Maybe{String} = nothing
 end
 
@@ -3077,9 +3871,21 @@ The `cumulative_bands` should only be specified if the `distribution.style` is `
   - `cumulative_bands`: Override the offsets of the cumulative bands.
 """
 @kwdef mutable struct DistributionGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The distribution to show.
+    """
     distribution::DistributionData = DistributionData()
+    """
+    Override the offsets of the value bands.
+    """
     value_bands::BandsData = BandsData()
+    """
+    Override the offsets of the cumulative bands.
+    """
     cumulative_bands::BandsData = BandsData()
 end
 
@@ -3112,11 +3918,29 @@ separate sub-graphs, whichever is given is used to title the series axis.
   - `value_bands`: Override the offsets of the value bands.
 """
 @kwdef mutable struct DistributionsGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The distributions to show.
+    """
     distributions::AbstractVector{<:DistributionData} = DistributionData[]
+    """
+    The order to show the distributions in.
+    """
     order::Maybe{AbstractVector{<:Integer}} = nothing
+    """
+    The title of the axis showing the density.
+    """
     density_axis_title::Maybe{String} = nothing
+    """
+    The title of the axis listing the distributions.
+    """
     series_axis_title::Maybe{String} = nothing
+    """
+    Override the offsets of the value bands.
+    """
     value_bands::BandsData = BandsData()
 end
 
@@ -3285,19 +4109,61 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
   - `max_entries_per_pixel`: The most shown entries per pixel of the net data area; a smaller figure is an error.
 """
 @kwdef mutable struct HeatmapSideConfiguration
+    """
+    The title of the axis.
+    """
     title::Maybe{String} = nothing
+    """
+    Show the tick labels (the names of the entries).
+    """
     show_ticks::Bool = true
+    """
+    Rotate the tick labels by this angle, in degrees.
+    """
     ticks_angle::Maybe{Float32} = nothing
+    """
+    The size of the annotations shown next to the entries.
+    """
     annotations::AnnotationSize = AnnotationSize()
+    """
+    Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.
+    """
     tree_source::Maybe{TreeSource} = nothing
+    """
+    Where the order of the entries comes from; by default, inferred from what is given.
+    """
     order_source::Maybe{OrderSource} = nothing
+    """
+    The linkage used when clustering the entries.
+    """
     linkage::Maybe{HeatmapLinkage} = nothing
+    """
+    The distance metric used when clustering the entries.
+    """
     metric::Maybe{HeatmapMetric} = nothing
+    """
+    Whether entries hidden by the mask take part in a computed clustering.
+    """
     include_hidden::Bool = true
+    """
+    The gap between groups of entries, in pixels; 0 is no gap.
+    """
     groups_gap::Int = 5
+    """
+    The gap between subgroups of entries, in pixels; 0 is no gap.
+    """
     subgroups_gap::Int = 0
+    """
+    The size of the dendogram, in pixels; 0 is no dendogram.
+    """
     dendogram_size::Int = 0
+    """
+    How to draw the dendogram.
+    """
     dendogram_line::LineConfiguration = LineConfiguration()
+    """
+    The most shown entries per pixel of the net data area; a smaller figure is an error.
+    """
     max_entries_per_pixel::Int = 10
 
     function HeatmapSideConfiguration(
@@ -3377,6 +4243,9 @@ only continuous color palettes are supported, and a `fixed` color can't be speci
   - `colors`: How to color the entries (only continuous palettes are supported).
 """
 @kwdef mutable struct EntriesConfiguration
+    """
+    How to color the entries (only continuous palettes are supported).
+    """
     colors::ColorsConfiguration = ColorsConfiguration()
 end
 
@@ -3405,10 +4274,25 @@ The `entries` configure the entries (see [`EntriesConfiguration`](@ref)); the `r
   - `origin`: Where the first entry of the matrix is shown.
 """
 @kwdef mutable struct HeatmapGraphConfiguration <: AbstractGraphConfiguration
+    """
+    How to size the overall figure.
+    """
     figure::FigureConfiguration = FigureConfiguration()
+    """
+    How to show the entries.
+    """
     entries::EntriesConfiguration = EntriesConfiguration()
+    """
+    How to show the rows.
+    """
     rows::HeatmapSideConfiguration = HeatmapSideConfiguration()
+    """
+    How to show the columns.
+    """
     columns::HeatmapSideConfiguration = HeatmapSideConfiguration()
+    """
+    Where the first entry of the matrix is shown.
+    """
     origin::HeatmapOrigin = HeatmapBottomLeft
 end
 
@@ -3438,9 +4322,21 @@ entries. At least one entry must be shown.
   - `annotations_order`: The order to show the annotations in.
 """
 @kwdef mutable struct HeatmapSideData
+    """
+    The names (shown as the tick labels), hovers, mask and order of the entries.
+    """
     entities::VectorEntitiesData = VectorEntitiesData()
+    """
+    What else the entries are arranged by.
+    """
     arrangement::ArrangementData = ArrangementData()
+    """
+    Annotations shown next to the entries.
+    """
     annotations::AbstractVector{<:AnnotationData} = AnnotationData[]
+    """
+    The order to show the annotations in.
+    """
     annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
 end
 
@@ -3476,10 +4372,25 @@ not impact the tree and/or order.
   - `columns`: The data of the columns.
 """
 @kwdef mutable struct HeatmapGraphData <: AbstractGraphData
+    """
+    The title of the figure.
+    """
     figure_title::Maybe{String} = nothing
+    """
+    The value of each entry, a row per row and a column per column; their title is the colors legend title.
+    """
     entries::MatrixValuesData = MatrixValuesData()
+    """
+    The hovers of the entries.
+    """
     cells::MatrixEntitiesData = MatrixEntitiesData()
+    """
+    The data of the rows.
+    """
     rows::HeatmapSideData = HeatmapSideData()
+    """
+    The data of the columns.
+    """
     columns::HeatmapSideData = HeatmapSideData()
 end
 
@@ -3513,9 +4424,21 @@ A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from
   - `height`: The height.
 """
 @kwdef mutable struct PixelRectangle
+    """
+    The left edge.
+    """
     left::Int
+    """
+    The top edge.
+    """
     top::Int
+    """
+    The width.
+    """
     width::Int
+    """
+    The height.
+    """
     height::Int
 
     function PixelRectangle(left, top, width, height)
@@ -3569,10 +4492,30 @@ holds the margins, the plot's area they leave, and within it the data area, besi
     the [`FigureConfiguration`](@ref), and the `max_entries_per_pixel` of the sides of a heatmap).
 """
 @kwdef mutable struct GraphSizes
+    """
+    The size of the whole figure.
+    """
     figure::PixelSize
+    """
+    The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The right
+    margin (which includes the side panel of the legends and color scales) is the rest of the figure's width, and the
+    bottom margin the rest of its height.
+    """
     plot::PixelRectangle
+    """
+    The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
+    includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
+    mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+    """
     data::PixelRectangle
+    """
+    The size of the net data area, which is the data area less these gaps.
+    """
     net_data::PixelSize
+    """
+    The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
+    [`FigureConfiguration`](@ref), and the `max_entries_per_pixel` of the sides of a heatmap).
+    """
     minimal::PixelSize
 end
 
@@ -3591,7 +4534,14 @@ shows the graph, as is skipping the hidden entries (the order and the tree inclu
   - `hclust`: The tree of the entries, or `nothing` if no tree was needed (see the [`TreeSource`](@ref)).
 """
 @kwdef mutable struct SidePlacement
+    """
+    The order of the entries of the data, that is, the index of the original entry shown at each position. This is
+    always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
+    """
     order::AbstractVector{<:Integer}
+    """
+    The tree of the entries, or `nothing` if no tree was needed (see the [`TreeSource`](@ref)).
+    """
     hclust::Maybe{Hclust}
 end
 
@@ -3607,7 +4557,13 @@ The computed placement of the rows and of the columns of a heatmap graph, as ret
   - `columns`: The placement of the columns.
 """
 @kwdef mutable struct HeatmapGraphPlacement
+    """
+    The placement of the rows.
+    """
     rows::SidePlacement
+    """
+    The placement of the columns.
+    """
     columns::SidePlacement
 end
 

@@ -220,6 +220,9 @@ A circle.
   - `radius`: The radius.
 """
 @kwdef mutable struct Circle <: Shape
+    """
+    The radius.
+    """
     radius::Float32 = 1
 
     function Circle(radius)
@@ -246,7 +249,13 @@ A square.
   - `angle`: The rotation angle.
 """
 @kwdef mutable struct Square <: Polygon
+    """
+    The side.
+    """
     side::Float32 = 1
+    """
+    The rotation angle.
+    """
     angle::Float32 = 0
 
     function Square(side, angle)
@@ -290,6 +299,9 @@ A named palette, e.g. `Viridis`.
   - `name`: The name of the palette.
 """
 @kwdef mutable struct NamedPalette <: Palette
+    """
+    The name of the palette.
+    """
     name::String
 end
 
@@ -305,7 +317,13 @@ An explicit color for each value.
   - `colors`: The color of each value.
 """
 @kwdef mutable struct ContinuousPalette <: Palette
+    """
+    The values, in increasing order.
+    """
     values::AbstractVector{<:Real} = Float32[0, 1]
+    """
+    The color of each value.
+    """
     colors::AbstractVector{<:AbstractString} = String["white", "red"]
 
     function ContinuousPalette(values, colors)
@@ -332,7 +350,13 @@ An explicit color for each category.
   - `colors`: The color of each category.
 """
 @kwdef mutable struct CategoricalPalette <: Palette
+    """
+    The categories, in legend order.
+    """
     keys::AbstractVector{<:AbstractString} = String["a"]
+    """
+    The color of each category.
+    """
     colors::AbstractVector{<:AbstractString} = String["red"]
 
     function CategoricalPalette(keys, colors)
@@ -362,7 +386,13 @@ A size in pixels.
   - `height`: The height.
 """
 @kwdef mutable struct Size
+    """
+    The width.
+    """
     width::Int
+    """
+    The height.
+    """
     height::Int
 
     function Size(width, height)
@@ -405,7 +435,13 @@ A comment end */ in the text, and a \$dollar and a \\backslash.
   - `x1`: The high x.
 """
 @kwdef mutable struct Box
+    """
+    The low x.
+    """
     x0::Float32 = 0
+    """
+    The high x.
+    """
     x1::Float32 = 1
 
     function Box(x0, x1)
@@ -433,6 +469,9 @@ The text of each point.
   - `texts`: The texts.
 """
 @kwdef mutable struct HoverTexts <: HoverLine
+    """
+    The texts.
+    """
     texts::AbstractVector{<:AbstractString}
 
     function HoverTexts(texts)
@@ -459,7 +498,13 @@ The value of each point, numbers or strings, with a title.
   - `title`: The title of the values.
 """
 @kwdef mutable struct HoverValues <: HoverLine
+    """
+    The values.
+    """
     values::Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}
+    """
+    The title of the values.
+    """
     title::String = ""
 
     function HoverValues(values, title)
@@ -484,6 +529,9 @@ The text of each cell.
   - `texts`: The texts.
 """
 @kwdef mutable struct MatrixHoverTexts <: MatrixHoverLine
+    """
+    The texts.
+    """
     texts::AbstractMatrix{<:AbstractString}
 
     function MatrixHoverTexts(texts)
@@ -510,7 +558,13 @@ The value of each cell, numbers or strings, with a title.
   - `title`: The title of the values.
 """
 @kwdef mutable struct MatrixHoverValues <: MatrixHoverLine
+    """
+    The values.
+    """
     values::Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}
+    """
+    The title of the values.
+    """
     title::String = ""
 
     function MatrixHoverValues(values, title)
@@ -535,6 +589,9 @@ Print a plain number.
   - `digits`: The number of digits after the point, if fixed.
 """
 @kwdef mutable struct NumberFormat <: BaseHoverFormat
+    """
+    The number of digits after the point, if fixed.
+    """
     digits::Maybe{Int} = nothing
 
     function NumberFormat(digits)
@@ -563,6 +620,9 @@ Print a percent.
   - `digits`: The number of digits after the point, if fixed.
 """
 @kwdef mutable struct PercentFormat <: BaseHoverFormat
+    """
+    The number of digits after the point, if fixed.
+    """
     digits::Maybe{Int} = nothing
 
     function PercentFormat(digits)
@@ -593,7 +653,13 @@ Print the log of a number, in a [`BaseHoverFormat`](@ref).
   - `log_base`: The base of the log.
 """
 @kwdef mutable struct LogFormat <: HoverFormat
+    """
+    The format of the log.
+    """
     format::BaseHoverFormat
+    """
+    The base of the log.
+    """
     log_base::Float32 = 10
 
     function LogFormat(format, log_base)
@@ -620,7 +686,13 @@ A point in data coordinates.
   - `y`: The y.
 """
 @kwdef mutable struct Point
+    """
+    The x.
+    """
     x::Float32
+    """
+    The y.
+    """
     y::Float32
 
     function Point(x, y)
@@ -650,7 +722,13 @@ An edge between two points.
   - `target`: The index of the other point.
 """
 @kwdef mutable struct Edge
+    """
+    The index of one point.
+    """
     source::Int
+    """
+    The index of the other point.
+    """
     target::Int
 
     function Edge(source, target)
@@ -686,10 +764,25 @@ The data of one line.
   - `style`: The style of the line, if any.
 """
 @kwdef mutable struct LineData
+    """
+    The y of each point of the line.
+    """
     ys::AbstractVector{<:Real} = Float32[0, 1]
+    """
+    The name of the line, if any.
+    """
     name::Maybe{String} = nothing
+    """
+    How to show the distribution of the y of the line.
+    """
     distribution::DistributionStyle = CurveDistribution
+    """
+    Other ways to show the distribution of the y of the line.
+    """
     distributions::AbstractVector{<:DistributionStyle} = DistributionStyle[CurveDistribution]
+    """
+    The style of the line, if any.
+    """
     style::Maybe{LineStyle} = nothing
 end
 
@@ -707,8 +800,17 @@ How to size the points.
   - `title`: The title of the sizes, if any.
 """
 @kwdef mutable struct SizesConfiguration
+    """
+    The size of the smallest point.
+    """
     smallest::Float32 = 6
+    """
+    The span of the sizes.
+    """
     span::Float32 = 12
+    """
+    The title of the sizes, if any.
+    """
     title::Maybe{String} = nothing
 
     function SizesConfiguration(smallest, span, title)
@@ -742,7 +844,13 @@ How to draw some points.
   - `outline_width`: The width of the outline.
 """
 @kwdef mutable struct ScattersConfiguration
+    """
+    The sizes.
+    """
     sizes::SizesConfiguration = SizesConfiguration()
+    """
+    The width of the outline.
+    """
     outline_width::Float32 = 1
 
     function ScattersConfiguration(sizes, outline_width)
@@ -807,26 +915,89 @@ The data of a [`PointsGraph`](@ref).
   - `lines`: The lines, a [`LineData`](@ref) each.
 """
 @kwdef mutable struct PointsGraphData <: AbstractGraphData
+    """
+    The x of each point.
+    """
     xs::AbstractVector{<:Real} = Float32[0, 1]
+    """
+    The size of each point, if any.
+    """
     sizes::Maybe{AbstractVector{<:Real}} = nothing
+    """
+    The count of each point.
+    """
     counts::AbstractVector{<:Integer} = Int32[1, 1]
+    """
+    Whether to show each point, if not all.
+    """
     mask::Maybe{AbstractVector{<:Bool}} = nothing
+    """
+    The name of each point, or `nothing` for none.
+    """
     names::Maybe{AbstractVector{<:AbstractString}} = nothing
+    """
+    The label of each point (or null for none), if any.
+    """
     labels::Maybe{AbstractVector{<:Maybe{AbstractString}}} = nothing
+    """
+    The order of the points.
+    """
     order::AbstractVector{<:Integer} = Int32[1, 2]
+    """
+    The index of the highlighted point, if any.
+    """
     highlighted::Maybe{Int} = nothing
+    """
+    Some matrix.
+    """
     matrix::AbstractMatrix{<:Real} = Float32[1 2.5]
+    """
+    Some marks, if any.
+    """
     marks::Maybe{AbstractMatrix{<:AbstractString}} = nothing
+    """
+    The hover value of each point, numbers or strings, if any.
+    """
     hovers::Maybe{Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}} = nothing
+    """
+    The hover value of each cell of the `matrix`, numbers or strings, if any.
+    """
     cell_hovers::Maybe{Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}} = nothing
+    """
+    The lines of the hover of each point, a [`HoverLine`](@ref) each.
+    """
     hover_lines::AbstractVector{<:HoverLine} = HoverLine[]
+    """
+    The lines of the hover of each cell of the `matrix`, a [`MatrixHoverLine`](@ref) each.
+    """
     matrix_hover_lines::AbstractVector{<:MatrixHoverLine} = MatrixHoverLine[]
+    """
+    The selected [`Box`](@ref), if any.
+    """
     selection::Maybe{Box} = nothing
+    """
+    The `Hclust` of the points, if any.
+    """
     tree::Maybe{Hclust} = nothing
+    """
+    The selected polygon, a [`Point`](@ref) per vertex, if any.
+    """
     polygon::Maybe{AbstractVector{<:Point}} = nothing
+    """
+    The edges between the points, an [`Edge`](@ref) each, if any.
+    """
     edges::Maybe{AbstractVector{<:Edge}} = nothing
+    """
+    The [`LineStyle`](@ref) of each edge, if any.
+    """
     edge_styles::Maybe{AbstractVector{<:LineStyle}} = nothing
+    """
+    The [`LineStyle`](@ref) of each line.
+    """
     styles::AbstractVector{<:LineStyle} = LineStyle[SolidLine]
+    """
+    The lines, a [`LineData`](@ref) each.
+    """
     lines::AbstractVector{<:LineData} = LineData[]
 
     function PointsGraphData(
@@ -981,15 +1152,45 @@ How to draw a [`PointsGraph`](@ref).
   - `borders`: How to draw the borders of the points.
 """
 @kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration
+    """
+    The mode.
+    """
     mode::Mode = fast
+    """
+    The shape.
+    """
     shape::Shape = Square()
+    """
+    The palette.
+    """
     palette::Palette = AutomaticColors()
+    """
+    The box.
+    """
     box::Box = Box(; x1 = 5)
+    """
+    The size of the graph.
+    """
     size::Size = Size(; width = 400, height = 300)
+    """
+    The width in pixels, if fixed.
+    """
     width::Maybe{Int} = nothing
+    """
+    Show the points (`true`) or hide them (`false`).
+    """
     is_shown::Bool = true
+    """
+    The title.
+    """
     title::String = "Points of \"\$x\""
+    """
+    How to print the numbers in the hovers.
+    """
     hover_format::HoverFormat = NumberFormat()
+    """
+    How to draw the borders of the points.
+    """
     borders::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
 
     function PointsGraphConfiguration(mode, shape, palette, box, size, width, is_shown, title, hover_format, borders)
@@ -1053,11 +1254,29 @@ Where the points of a [`PointsGraph`](@ref) were put.
   - `status`: How the drawing went.
 """
 @kwdef mutable struct Placement
+    """
+    The order of the points.
+    """
     order::AbstractVector{<:Integer}
+    """
+    The tree of the points, if any.
+    """
     tree::Maybe{Hclust}
+    """
+    The bounds of the points.
+    """
     bounds::Box
+    """
+    The mode used.
+    """
     mode::Mode
+    """
+    The scale of each point.
+    """
     scales::AbstractVector{<:Real}
+    """
+    How the drawing went.
+    """
     status::Status
 end
 
@@ -1071,6 +1290,9 @@ A drawn graph.
   - `placement`: Where the points were put.
 """
 @kwdef mutable struct Drawn <: Outcome
+    """
+    Where the points were put.
+    """
     placement::Placement
 end
 
@@ -1084,6 +1306,9 @@ A graph which failed to draw.
   - `message`: Why it failed.
 """
 @kwdef mutable struct Failed <: Outcome
+    """
+    Why it failed.
+    """
     message::String
 end
 

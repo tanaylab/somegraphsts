@@ -23,9 +23,28 @@ const ROUND_TRIP_DIRECTORY = joinpath(dirname(realpath(@__FILE__)), "..", "round
 # The canonical wire cases of the real schema.
 const REAL_ROUND_TRIP_DIRECTORY = joinpath(dirname(realpath(@__FILE__)), "..", "real_round_trip")
 
+# The inputs file of the real schema.
+const REAL_SCHEMA_FILE = joinpath(dirname(realpath(@__FILE__)), "..", "..", "..", "schema", "somegraphs.schema.json")
+
 # The module of the real schema, beside the golden one. Its types are distinct from the golden module's.
 module RealSchema
 include(joinpath(dirname(realpath(@__FILE__)), "..", "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
+end
+
+# The completions the REPL offers at the end of a line, of the globals of `Main`.
+function completions(line::AbstractString)::Vector{String}
+    found, _, _ = REPL.REPLCompletions.completions(line, lastindex(line), Main)
+    return sort!([REPL.REPLCompletions.completion_text(completion) for completion in found])
+end
+
+# The names of the fields of a type, sorted.
+function sorted_field_names(type::Type)::Vector{String}
+    return sort!([string(name) for name in fieldnames(type)])
+end
+
+# The words of a text, separated by single spaces, so texts compare regardless of their line breaks.
+function words(text::AbstractString)::String
+    return join(split(text), " ")
 end
 
 # Parse JSON text into mutable dictionaries and vectors, as the tests modify them.
@@ -661,17 +680,32 @@ end
     end
 
     @testset "completion" begin
-        # The completions the REPL offers at the end of a line, of the globals of `Main`.
-        function completions(line::AbstractString)::Vector{String}
-            found, _, _ = REPL.REPLCompletions.completions(line, lastindex(line), Main)
-            return sort!([REPL.REPLCompletions.completion_text(completion) for completion in found])
-        end
         global completed_graph::PointsGraph = PointsGraph()
-        field_names = sort!([string(name) for name in fieldnames(PointsGraphConfiguration)])
-        @test completions("completed_graph.configuration.") == field_names
+        @test completions("completed_graph.configuration.") == sorted_field_names(PointsGraphConfiguration)
         @test completions("completed_graph.configuration.box.") == ["x0", "x1"]
         @test isempty(completions("completed_graph.configuration.palette."))
         @test completions("PointsGraphConfiguration(; pa") == ["palette="]
+    end
+
+    @testset "real completion" begin
+        global real_completed_graph::RealSchema.SomeGraphsSchema.PointsGraph = RealSchema.SomeGraphsSchema.PointsGraph()
+        @test completions("real_completed_graph.configuration.") ==
+              sorted_field_names(RealSchema.SomeGraphsSchema.PointsGraphConfiguration)
+        @test completions("real_completed_graph.configuration.points.colors.") ==
+              sorted_field_names(RealSchema.SomeGraphsSchema.ColorsConfiguration)
+        @test isempty(completions("real_completed_graph.configuration.points.colors.palette."))
+        @test completions("RealSchema.SomeGraphsSchema.PointsGraphConfiguration(; same") == ["same_scale="]
+    end
+
+    @testset "real docs" begin
+        definition = JSON.parsefile(REAL_SCHEMA_FILE)["\$defs"]["MarginsConfiguration"]
+        binding = Base.Docs.Binding(RealSchema.SomeGraphsSchema, :MarginsConfiguration)
+        struct_text = words(string(Base.Docs.doc(binding)))
+        @test occursin(words(definition["description"]), struct_text)
+        for (name, property) in definition["properties"]
+            @test occursin(words("`$(name)`: $(property["description"])"), struct_text)
+            @test strip(string(REPL.fielddoc(binding, Symbol(name)))) == property["description"]
+        end
     end
 
     @testset "wire" begin

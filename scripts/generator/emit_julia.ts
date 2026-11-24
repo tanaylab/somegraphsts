@@ -780,17 +780,21 @@ function graph_kind_declaration(graph: GraphKind, definition: StructDefinition, 
     return [documented, constructor.join("\n")].join("\n\n");
 }
 
-// The declaration of a struct, with its docstring. A struct with a checked field (see `field_check`) checks it in its
-// constructor and in its `setproperty!`.
+// The declaration of a struct, with its docstring, and a docstring for each field. A struct with a checked field (see
+// `field_check`) checks it in its constructor and in its `setproperty!`.
 function struct_declaration(definition: StructDefinition, model: Model): string {
     const { name, fields } = definition;
     const supertype = definition.parent === null ? "" : ` <: ${definition.parent}`;
     const header = `@kwdef mutable struct ${name}${supertype}`;
     const field_lines = fields.map((field) => `${INDENT}${field_declaration(field, model)}`);
     const documented = docstring([header, ...field_lines, "end"], definition.doc, field_items(fields));
+    const documented_field_lines = fields.flatMap((field) => [
+        ...field_docstring(field),
+        `${INDENT}${field_declaration(field, model)}`,
+    ]);
     const checks = fields.map((field) => field_check(field, field.name, `"${name}.${field.name}"`));
     if (checks.every((check) => check === null)) {
-        return `${documented}${[header, ...field_lines, "end"].join("\n")}`;
+        return `${documented}${[header, ...documented_field_lines, "end"].join("\n")}`;
     }
     const checked_values = fields.map((field, index) => checks[index] ?? field.name);
     const constructor = [
@@ -824,9 +828,10 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
         `${INDENT}return setfield!(value, name, convert(fieldtype(${name}, name), field_value))`,
         "end",
     ];
-    return [`${documented}${[header, ...field_lines, "", ...constructor, "end"].join("\n")}`, setter.join("\n")].join(
-        "\n\n",
-    );
+    return [
+        `${documented}${[header, ...documented_field_lines, "", ...constructor, "end"].join("\n")}`,
+        setter.join("\n"),
+    ].join("\n\n");
 }
 
 // The expression of a checked value of a field, from a `value` (an expression), whose errors name the `path` (also an
@@ -922,8 +927,18 @@ function docstring(signature: readonly string[], doc: Doc, items: readonly strin
     if (items.length > 0) {
         sections.push(items.flatMap((item) => wrapped_lines(item, LINE_WIDTH)).join("\n"));
     }
-    const body = sections.join("\n\n").replaceAll("\\", "\\\\").replaceAll("$", "\\$").replaceAll('"""', '\\"""');
-    return `"""\n${body}\n"""\n`;
+    return `"""\n${docstring_text(sections.join("\n\n"))}\n"""\n`;
+}
+
+// The docstring of a field, as the indented lines above its declaration, for the help of the field.
+function field_docstring(field: Field): string[] {
+    const text = docstring_text(wrapped_lines(julia_doc_text(field.doc), LINE_WIDTH - INDENT.length).join("\n"));
+    return ['"""', ...text.split("\n"), '"""'].map((line) => (line.length === 0 ? "" : `${INDENT}${line}`));
+}
+
+// The text of a docstring, escaped for a Julia string literal.
+function docstring_text(text: string): string {
+    return text.replaceAll("\\", "\\\\").replaceAll("$", "\\$").replaceAll('"""', '\\"""');
 }
 
 // The Julia type of a field, or of the elements of a vector. A scalar field has a concrete type, which the constructor

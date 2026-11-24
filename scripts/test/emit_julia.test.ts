@@ -65,6 +65,15 @@ describe("julia_module emits", () => {
         assert.match(julia, /A box at an `Integer`\./);
     });
 
+    it("documents each field above its declaration, with the text of its item in the docstring of the struct", () => {
+        const documented = julia_of({
+            Size: struct({ width: { ...NUMBER, default: 1, description: "The width of the {Size}, or {null}." } }),
+        });
+        const text = "The width of the [`Size`](@ref), or `nothing`.";
+        assert.ok(documented.includes(`\n    """\n    ${text}\n    """\n    width::Float32 = 1\n`));
+        assert.ok(documented.includes(`\n  - \`width\`: ${text}\n`));
+    });
+
     it("writes literal vectors of structs and of trees", () => {
         assert.match(julia, /boxes::AbstractVector\{<:Box\} = Box\[Box\(; x0 = 1\)\]/);
         assert.match(julia, /trees::AbstractVector\{<:Hclust\} = Hclust\[\]/);

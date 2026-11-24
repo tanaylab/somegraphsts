@@ -907,3 +907,21 @@ test_that("real round trip", {
         expect_wire(real$to_wire(read), resolved(case$value, descriptions, buffers), name)
     }
 })
+
+# The constructor gets its own name in the global environment, so it doesn't replace the golden file's.
+test_that("real completion", {
+    assign("real_configuration", real$PointsGraphConfiguration(), envir = globalenv())
+    assign("real_points_graph_configuration", real$PointsGraphConfiguration, envir = globalenv())
+    on.exit(rm("real_configuration", "real_points_graph_configuration", envir = globalenv()))
+    expect_identical(
+        completions("real_configuration$"),
+        sort(paste0("real_configuration$", names(real$PointsGraphConfiguration())))
+    )
+    expect_identical(
+        completions("real_configuration$points$colors$"),
+        sort(paste0("real_configuration$points$colors$", names(real$ColorsConfiguration())))
+    )
+    palette <- "real_configuration$points$colors$palette$"
+    expect_identical(completions(palette), palette)
+    expect_identical(grep("=$", completions("real_points_graph_configuration(same"), value = TRUE), "same_scale=")
+})

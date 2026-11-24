@@ -14,8 +14,12 @@ struct FieldText
     default::Union{String, Nothing}
 end
 
-# The field of a node in the body of a struct, or `nothing` if the node is an inner constructor.
+# The field of a node in the body of a struct (which may be documented), or `nothing` if the node is an inner
+# constructor.
 function field_text(node::SyntaxNode)::Union{FieldText, Nothing}
+    if kind(node) == K"doc"
+        node = children(node)[end]
+    end
     default = nothing
     if kind(node) == K"function"
         return nothing
