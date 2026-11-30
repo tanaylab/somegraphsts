@@ -25,8 +25,8 @@ function run_reader(
 }
 
 describe("read_julia.jl", () => {
-    it("reads the structs, the enums and the exported names of several files", () => {
-        const result = run_reader("julia", ["structs.jl", "more.jl"]);
+    it("reads the structs, the enums, and the names exported through the top module, of several files", () => {
+        const result = run_reader("julia", ["Tiny.jl", "structs.jl", "more.jl"]);
         assert.equal(result.status, 0, result.stderr);
         assert.deepEqual(JSON.parse(result.stdout), {
             structs: {
@@ -39,25 +39,63 @@ describe("read_julia.jl", () => {
                     { name: "count", type: "Int", default: null },
                 ],
                 Other: [],
+                Own: [],
             },
             enums: { Mode: ["fast", "slow"], Steps: ["first", "second"] },
-            exports: ["Mode", "Other", "Parametric", "Plain", "Steps"],
+            exports: ["Mode", "Own", "Parametric", "Plain", "Steps"],
         });
     });
 
-    const failures: { name: string; file: string; message: RegExp }[] = [
-        { name: "a struct body which isn't fields", file: "struct_body.jl", message: /unexpected call in the body/ },
-        { name: "a struct defined twice", file: "struct_twice.jl", message: /the struct Twice is defined twice/ },
+    const failures: { name: string; files: readonly string[]; message: RegExp }[] = [
+        { name: "a struct body which isn't fields", files: ["struct_body.jl"], message: /unexpected call in the body/ },
+        { name: "a struct defined twice", files: ["struct_twice.jl"], message: /the struct Twice is defined twice/ },
         {
             name: "an enum value which isn't a plain name",
-            file: "enum_value.jl",
+            files: ["enum_value.jl"],
             message: /the enum Valued has a value which isn't a plain name: +first = 1/,
         },
-        { name: "an enum defined twice", file: "enum_twice.jl", message: /the enum Again is defined twice/ },
+        { name: "an enum defined twice", files: ["enum_twice.jl"], message: /the enum Again is defined twice/ },
+        { name: "a module defined twice", files: ["module_twice.jl"], message: /the module Repeated is defined twice/ },
+        {
+            name: "an export outside a module",
+            files: ["export_outside.jl"],
+            message: /an export outside a module: export Loose/,
+        },
+        {
+            name: "a re-export outside a module",
+            files: ["reexport_outside.jl"],
+            message: /a @reexport outside a module: @reexport using \.Structs/,
+        },
+        {
+            name: "no top module",
+            files: ["structs.jl", "more.jl"],
+            message: /none of the files defines the top module \(a module named like its file\)/,
+        },
+        {
+            name: "several top modules",
+            files: ["Tiny.jl", "Twin.jl"],
+            message: /several files define a top module: Tiny, Twin/,
+        },
+        {
+            name: "a re-export of a module which isn't in the files",
+            files: ["Tiny.jl", "more.jl"],
+            message: /the top module re-exports the module Structs, which none of the files defines/,
+        },
+        {
+            name: "a re-export of something other than a module",
+            files: ["Partial.jl"],
+            message:
+                /the top module re-exports something other than modules of the files: @reexport import \.Other\.name/,
+        },
+        {
+            name: "a re-export of a package",
+            files: ["External.jl"],
+            message: /the top module re-exports something other than modules of the files: @reexport using Reexport/,
+        },
     ];
-    for (const { name, file, message } of failures) {
+    for (const { name, files, message } of failures) {
         it(`fails on ${name}`, () => {
-            const result = run_reader("julia", [file]);
+            const result = run_reader("julia", files);
             assert.equal(result.status, 1);
             assert.match(result.stderr, message);
         });
