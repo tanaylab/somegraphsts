@@ -28,7 +28,8 @@
                     ],
                     "mask": { "$buffer": 7 },
                     "order": { "$buffer": 8 }
-                }
+                },
+                "label_directions": ["UpDirection", null, "AwayFromCenterDirection"]
             },
             "borders": {
                 "colors": { "vector": { "$buffer": 9 }, "title": null },
@@ -64,6 +65,7 @@
                 "minimal_net_data_size": { "width": 100, "height": 100 },
                 "background_color": "ivory",
                 "paper_color": "white",
+                "title_font_size": 20,
                 "legends_gap": 10
             },
             "x_axis": {
@@ -76,12 +78,15 @@
                     "percent": false,
                     "ticks_digits": null
                 },
-                "expand_fraction": 0.25,
+                "position": "MinimumPosition",
+                "position_value": null,
                 "show_ticks": true,
                 "ticks_angle": null,
+                "ticks_font_size": 10,
                 "show_grid": true,
                 "grid_color": "lightgrey",
-                "title": "The X"
+                "title": "The X",
+                "title_font_size": 16
             },
             "y_axis": {
                 "scale": {
@@ -93,12 +98,15 @@
                     "percent": false,
                     "ticks_digits": null
                 },
-                "expand_fraction": 0.01,
+                "position": "ValuePosition",
+                "position_value": 1.5,
                 "show_ticks": true,
                 "ticks_angle": null,
+                "ticks_font_size": 12,
                 "show_grid": true,
                 "grid_color": "lightgrey",
-                "title": null
+                "title": null,
+                "title_font_size": 14
             },
             "same_scale": true,
             "points": {
@@ -114,7 +122,15 @@
                         "percent": false,
                         "ticks_digits": null
                     },
-                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "legend": {
+                        "show": false,
+                        "width": null,
+                        "height": null,
+                        "column": null,
+                        "order": null,
+                        "font_size": 12,
+                        "title_font_size": 14
+                    },
                     "title": null
                 },
                 "sizes": {
@@ -130,13 +146,28 @@
                     },
                     "smallest": 6,
                     "span": 12,
-                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "legend": {
+                        "show": false,
+                        "width": null,
+                        "height": null,
+                        "column": null,
+                        "order": null,
+                        "font_size": 12,
+                        "title_font_size": 14
+                    },
                     "title": null
                 },
                 "outline_width": 1,
                 "outline_color": "black"
             },
             "points_title": "Point",
+            "labels": {
+                "font_size": 11,
+                "color": null,
+                "background_color": "white",
+                "border": { "width": 1, "style": "SolidLine", "is_filled": false, "color": "black" },
+                "line": { "width": 1, "style": "SolidLine", "is_filled": false, "color": "grey" }
+            },
             "borders": {
                 "colors": {
                     "palette": null,
@@ -150,7 +181,15 @@
                         "percent": false,
                         "ticks_digits": null
                     },
-                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "legend": {
+                        "show": false,
+                        "width": null,
+                        "height": null,
+                        "column": null,
+                        "order": null,
+                        "font_size": 12,
+                        "title_font_size": 14
+                    },
                     "title": null
                 },
                 "sizes": {
@@ -166,7 +205,15 @@
                     },
                     "smallest": 1,
                     "span": 3,
-                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "legend": {
+                        "show": false,
+                        "width": null,
+                        "height": null,
+                        "column": null,
+                        "order": null,
+                        "font_size": 12,
+                        "title_font_size": 14
+                    },
                     "title": null
                 },
                 "outline_width": 0.5,
@@ -185,7 +232,15 @@
                         "percent": false,
                         "ticks_digits": null
                     },
-                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "legend": {
+                        "show": false,
+                        "width": null,
+                        "height": null,
+                        "column": null,
+                        "order": null,
+                        "font_size": 12,
+                        "title_font_size": 14
+                    },
                     "title": null
                 },
                 "sizes": {
@@ -201,7 +256,15 @@
                     },
                     "smallest": 2,
                     "span": 8,
-                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "legend": {
+                        "show": false,
+                        "width": null,
+                        "height": null,
+                        "column": null,
+                        "order": null,
+                        "font_size": 12,
+                        "title_font_size": 14
+                    },
                     "title": null
                 },
                 "outline_width": 1,

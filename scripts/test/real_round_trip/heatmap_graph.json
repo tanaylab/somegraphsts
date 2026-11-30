@@ -57,7 +57,15 @@
                                 "percent": false,
                                 "ticks_digits": null
                             },
-                            "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                            "legend": {
+                                "show": false,
+                                "width": null,
+                                "height": null,
+                                "column": null,
+                                "order": null,
+                                "font_size": 12,
+                                "title_font_size": 14
+                            },
                             "title": null
                         },
                         "is_shown": true
@@ -80,7 +88,15 @@
                                 "percent": false,
                                 "ticks_digits": null
                             },
-                            "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                            "legend": {
+                                "show": false,
+                                "width": null,
+                                "height": null,
+                                "column": null,
+                                "order": null,
+                                "font_size": 12,
+                                "title_font_size": 14
+                            },
                             "title": null
                         },
                         "is_shown": false
@@ -110,6 +126,7 @@
                 "minimal_net_data_size": { "width": 100, "height": 100 },
                 "background_color": "ivory",
                 "paper_color": "white",
+                "title_font_size": 17,
                 "legends_gap": 10
             },
             "entries": {
@@ -125,14 +142,25 @@
                         "percent": false,
                         "ticks_digits": null
                     },
-                    "legend": { "show": false, "width": null, "height": null, "column": null, "order": null },
+                    "legend": {
+                        "show": false,
+                        "width": null,
+                        "height": null,
+                        "column": null,
+                        "order": null,
+                        "font_size": 12,
+                        "title_font_size": 14
+                    },
                     "title": "Level"
                 }
             },
             "rows": {
                 "title": "Genes",
+                "title_font_size": 14,
                 "show_ticks": true,
                 "ticks_angle": null,
+                "ticks_font_size": 8,
+                "alternate_names": true,
                 "annotations": { "size": 20, "gap": 2 },
                 "tree_source": "GivenTree",
                 "order_source": "GivenTreeOrder",
@@ -147,8 +175,11 @@
             },
             "columns": {
                 "title": "Cells",
+                "title_font_size": 16,
                 "show_ticks": false,
                 "ticks_angle": 45,
+                "ticks_font_size": 12,
+                "alternate_names": false,
                 "annotations": { "size": 16, "gap": 2 },
                 "tree_source": "ClusteredTree",
                 "order_source": "GivenOrder",

@@ -36,6 +36,7 @@ __all__ = [
     "ArrangementData",
     "AutomaticColors",
     "AxisConfiguration",
+    "AxisPosition",
     "BandConfiguration",
     "BandsConfiguration",
     "BandsData",
@@ -74,6 +75,8 @@ __all__ = [
     "HeatmapSideConfiguration",
     "HeatmapSideData",
     "HoverFormat",
+    "LabelDirection",
+    "LabelsConfiguration",
     "LegendConfiguration",
     "LineConfiguration",
     "LineData",
@@ -1315,6 +1318,24 @@ class LogBase(SchemaEnum):
     Log2Base = "Log2Base"
 
 
+class AxisPosition(SchemaEnum):
+    """
+    Where the line of an axis is drawn, with its ticks and their labels, across the other axis:
+
+      - `EdgePosition` draws no line. The ticks and labels are at the edge of the plot.
+      - `MinimumPosition` draws it at the minimum of the other axis' values.
+      - `ZeroPosition` draws it at the other axis' 0, which is forced into its range. If 0 can't be shown (a log axis,
+        or an explicit range which excludes it), it is drawn at the minimum of the other axis' values.
+      - `ValuePosition` draws it at the `position_value` of the other axis, which must be in its range.
+    """
+
+    # pylint: disable=invalid-name
+    EdgePosition = "EdgePosition"
+    MinimumPosition = "MinimumPosition"
+    ZeroPosition = "ZeroPosition"
+    ValuePosition = "ValuePosition"
+
+
 class LineStyle(SchemaEnum):
     """
     Styles of drawing a line:
@@ -1344,6 +1365,54 @@ class Stacking(SchemaEnum):
     # pylint: disable=invalid-name
     StackValues = "StackValues"
     StackFractions = "StackFractions"
+
+
+class LabelDirection(SchemaEnum):
+    """
+    The general direction of a point's label from the point (see :py:obj:`LabelsConfiguration`). The label is placed
+    near this direction, as far as it fits without hiding other labels or points. All directions are on the screen.
+
+    `AnyDirection` is for a label whose direction doesn't matter. It is placed wherever it fits best. Among places which
+    fit equally well, it prefers those closer to above its point.
+
+    `UpDirection`, `UpRightDirection`, `RightDirection`, `DownRightDirection`, `DownDirection`, `DownLeftDirection`,
+    `LeftDirection` and `UpLeftDirection` are the same for every point.
+
+    The rest depend on where the point is in the rectangle of the shown values. `AwayFromCenterDirection` and
+    `TowardsCenterDirection` are relative to the rectangle's center. `AwayFromRisingDiagonalDirection` and
+    `TowardsRisingDiagonalDirection` are perpendicular (on the screen) to the rectangle's rising diagonal, from its
+    bottom left corner to its top right corner. `AwayFromFallingDiagonalDirection` and `TowardsFallingDiagonalDirection`
+    are perpendicular to its falling diagonal, from its top left corner to its bottom right corner.
+    `AwayFromTopLeftDirection`, `TowardsTopLeftDirection`, `AwayFromTopRightDirection`, `TowardsTopRightDirection`,
+    `AwayFromBottomLeftDirection`, `TowardsBottomLeftDirection`, `AwayFromBottomRightDirection` and
+    `TowardsBottomRightDirection` are relative to one of the rectangle's corners. A point exactly at the center, on the
+    diagonal, or at the corner, has its label above it.
+    """
+
+    # pylint: disable=invalid-name
+    AnyDirection = "AnyDirection"
+    UpDirection = "UpDirection"
+    UpRightDirection = "UpRightDirection"
+    RightDirection = "RightDirection"
+    DownRightDirection = "DownRightDirection"
+    DownDirection = "DownDirection"
+    DownLeftDirection = "DownLeftDirection"
+    LeftDirection = "LeftDirection"
+    UpLeftDirection = "UpLeftDirection"
+    AwayFromCenterDirection = "AwayFromCenterDirection"
+    TowardsCenterDirection = "TowardsCenterDirection"
+    AwayFromRisingDiagonalDirection = "AwayFromRisingDiagonalDirection"
+    TowardsRisingDiagonalDirection = "TowardsRisingDiagonalDirection"
+    AwayFromFallingDiagonalDirection = "AwayFromFallingDiagonalDirection"
+    TowardsFallingDiagonalDirection = "TowardsFallingDiagonalDirection"
+    AwayFromTopLeftDirection = "AwayFromTopLeftDirection"
+    TowardsTopLeftDirection = "TowardsTopLeftDirection"
+    AwayFromTopRightDirection = "AwayFromTopRightDirection"
+    TowardsTopRightDirection = "TowardsTopRightDirection"
+    AwayFromBottomLeftDirection = "AwayFromBottomLeftDirection"
+    TowardsBottomLeftDirection = "TowardsBottomLeftDirection"
+    AwayFromBottomRightDirection = "AwayFromBottomRightDirection"
+    TowardsBottomRightDirection = "TowardsBottomRightDirection"
 
 
 class DistributionStyle(SchemaEnum):
@@ -1810,6 +1879,8 @@ class FigureConfiguration(SchemaStruct):
     You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
     area, that is, the margins).
 
+    The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+
     The legends and color scales of a graph (see :py:obj:`LegendConfiguration`) are in a side panel to the right of the
     plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
     plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each
@@ -1825,6 +1896,7 @@ class FigureConfiguration(SchemaStruct):
     __slots__ = (
         "background_color",
         "paper_color",
+        "title_font_size",
         "legends_gap",
         "_margins",
         "_size",
@@ -1839,12 +1911,14 @@ class FigureConfiguration(SchemaStruct):
         "minimal_net_data_size",
         "background_color",
         "paper_color",
+        "title_font_size",
         "legends_gap",
     )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "background_color": _check_str,
         "paper_color": _check_str,
+        "title_font_size": _check_scalar_int,
         "legends_gap": _check_scalar_int,
     }
 
@@ -1857,6 +1931,7 @@ class FigureConfiguration(SchemaStruct):
         ("minimal_net_data_size", _write_struct(PixelSize), _read_struct(PixelSize)),
         ("background_color", _write_str, _read_str),
         ("paper_color", _write_str, _read_str),
+        ("title_font_size", _write_int, _read_scalar_int),
         ("legends_gap", _write_int, _read_scalar_int),
     )
 
@@ -1868,6 +1943,11 @@ class FigureConfiguration(SchemaStruct):
     paper_color: str
     """
     The color of the area around the graph.
+    """
+
+    title_font_size: int
+    """
+    The font size of the figure's title, in pixels.
     """
 
     legends_gap: int
@@ -1885,6 +1965,7 @@ class FigureConfiguration(SchemaStruct):
         minimal_net_data_size: PixelSize | tuple[Any, ...] | EllipsisType = ...,
         background_color: str = "white",
         paper_color: str = "white",
+        title_font_size: int = 17,
         legends_gap: int = 10,
     ) -> None:
         setattr(self, "margins", MarginsConfiguration() if isinstance(margins, EllipsisType) else margins)
@@ -1901,6 +1982,7 @@ class FigureConfiguration(SchemaStruct):
         )
         setattr(self, "background_color", background_color)
         setattr(self, "paper_color", paper_color)
+        setattr(self, "title_font_size", title_font_size)
         setattr(self, "legends_gap", legends_gap)
 
     @property
@@ -2071,50 +2153,94 @@ class AxisConfiguration(SchemaStruct):
     Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown
     in (see :py:obj:`ScaleConfiguration`); the rest says how the axis is drawn.
 
-    The `expand_fraction` grows the visible range by this fraction of its size on each side (e.g. `0.01` adds 1% at both
-    ends). This keeps round markers at the extreme values from being clipped by the plot border. It is applied in the
-    scaled (e.g. log) space, after the `minimum` and `maximum` are determined.
+    The plot spans exactly the range of the values, after the `minimum` and `maximum` of the `scale` are applied.
+    Markers of points at the ends of the range aren't clipped: they extend past the plot's border, and the margins grow
+    to hold them.
 
-    The `show_ticks` and/or `show_grid` can be disabled for a cleaner (though less informative) graph appearance. By
-    default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the tick labels and is measured relative
-    to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90 or -90 stands it perpendicular,
-    positive being clockwise. By default (``None``) the labels are horizontal, which is the readable orientation for
-    numbers regardless of the axis direction. The titles of the annotations next to the tick labels (in a bars graph)
-    follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles of neighbouring
-    annotations don't overlap.
+    The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
+    :py:obj:`AxisPosition`); the `position_value` is given only with `ValuePosition`, in the other axis' values. The
+    title of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are
+    positioned, at the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. The
+    position of every other axis must be left at its default of `EdgePosition`. Each graph configuration says whether
+    its axes are positioned.
 
-    If `title` is specified, it will be shown next to the axis. However, in some cases the correct title depends on the
-    data set, so you can override this in the data.
+    The `show_ticks` and the `show_grid` (the lines across the plot at the ticks) can be disabled, for a cleaner (though
+    less informative) graph appearance. By default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates
+    the tick labels and is measured relative to the axis (between -90 and 90): 0 keeps the text parallel to the axis and
+    90 or -90 stands it perpendicular, positive being clockwise. By default (``None``) the labels are horizontal, which
+    is the readable orientation for numbers regardless of the axis direction. The titles of the annotations next to the
+    tick labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the
+    titles of neighbouring annotations don't overlap.
+
+    The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick
+    labels (in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this
+    size.
+
+    If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
+    correct title depends on the data set, so you can override this in the data.
     """
 
-    __slots__ = ("expand_fraction", "show_ticks", "ticks_angle", "show_grid", "grid_color", "title", "_scale")
+    __slots__ = (
+        "position",
+        "position_value",
+        "show_ticks",
+        "ticks_angle",
+        "ticks_font_size",
+        "show_grid",
+        "grid_color",
+        "title",
+        "title_font_size",
+        "_scale",
+    )
 
-    _FIELD_NAMES = ("scale", "expand_fraction", "show_ticks", "ticks_angle", "show_grid", "grid_color", "title")
+    _FIELD_NAMES = (
+        "scale",
+        "position",
+        "position_value",
+        "show_ticks",
+        "ticks_angle",
+        "ticks_font_size",
+        "show_grid",
+        "grid_color",
+        "title",
+        "title_font_size",
+    )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "expand_fraction": _check_scalar_float,
+        "position": _check_instance(AxisPosition),
+        "position_value": _check_maybe(_check_scalar_float),
         "show_ticks": _check_bool,
         "ticks_angle": _check_maybe(_check_scalar_float),
+        "ticks_font_size": _check_scalar_int,
         "show_grid": _check_bool,
         "grid_color": _check_str,
         "title": _check_maybe_str,
+        "title_font_size": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("scale", _write_struct(ScaleConfiguration), _read_struct(ScaleConfiguration)),
-        ("expand_fraction", _write_float, _read_scalar_float),
+        ("position", _write_enum(AxisPosition), _read_enum(AxisPosition)),
+        ("position_value", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("show_ticks", _write_bool, _read_bool),
         ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("ticks_font_size", _write_int, _read_scalar_int),
         ("show_grid", _write_bool, _read_bool),
         ("grid_color", _write_str, _read_str),
         ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("title_font_size", _write_int, _read_scalar_int),
     )
 
-    expand_fraction: float
+    position: AxisPosition
     """
-    Expand the axis range by this fraction of the data range.
+    Where the line of the axis is drawn, across the other axis.
+    """
+
+    position_value: float | None
+    """
+    The value of the other axis where the line of the axis is drawn, for a `ValuePosition`.
     """
 
     show_ticks: bool
@@ -2125,6 +2251,11 @@ class AxisConfiguration(SchemaStruct):
     ticks_angle: float | None
     """
     Rotate the tick labels by this angle, in degrees.
+    """
+
+    ticks_font_size: int
+    """
+    The font size of the tick labels, in pixels.
     """
 
     show_grid: bool
@@ -2142,24 +2273,35 @@ class AxisConfiguration(SchemaStruct):
     The title of the axis.
     """
 
+    title_font_size: int
+    """
+    The font size of the title, in pixels.
+    """
+
     def __init__(
         self,
         *,
         scale: ScaleConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        expand_fraction: float = 0,
+        position: AxisPosition = AxisPosition.EdgePosition,
+        position_value: float | None = None,
         show_ticks: bool = True,
         ticks_angle: float | None = None,
+        ticks_font_size: int = 12,
         show_grid: bool = True,
         grid_color: str = "lightgrey",
         title: str | None = None,
+        title_font_size: int = 14,
     ) -> None:
         setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
-        setattr(self, "expand_fraction", expand_fraction)
+        setattr(self, "position", position)
+        setattr(self, "position_value", position_value)
         setattr(self, "show_ticks", show_ticks)
         setattr(self, "ticks_angle", ticks_angle)
+        setattr(self, "ticks_font_size", ticks_font_size)
         setattr(self, "show_grid", show_grid)
         setattr(self, "grid_color", grid_color)
         setattr(self, "title", title)
+        setattr(self, "title_font_size", title_font_size)
 
     @property
     def scale(self) -> ScaleConfiguration:
@@ -2619,7 +2761,8 @@ class CategoricalPalette(Palette):
 class LegendConfiguration(SchemaStruct):
     """
     Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other
-    fields control its place in the side panel to the right of the graph, and can only be specified if `show` is set.
+    fields control its place in the side panel to the right of the graph and its text, and can only be specified (or
+    changed from their defaults) if `show` is set.
 
     The `width` is in pixels. By default it is computed from the legend's content. The `height` is a fraction of the
     plot's height. The `column` is the index of the side panel's column the legend is placed in, where 1 is the column
@@ -2629,11 +2772,15 @@ class LegendConfiguration(SchemaStruct):
     for a color scale and 3 for a legend of sizes, and legends of the same `order` keep the order of the graph's parts.
     For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
     the color scales.
+
+    The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
+    `title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of
+    the `font_size`.
     """
 
-    __slots__ = ("show", "width", "height", "column", "order")
+    __slots__ = ("show", "width", "height", "column", "order", "font_size", "title_font_size")
 
-    _FIELD_NAMES = ("show", "width", "height", "column", "order")
+    _FIELD_NAMES = ("show", "width", "height", "column", "order", "font_size", "title_font_size")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "show": _check_bool,
@@ -2641,6 +2788,8 @@ class LegendConfiguration(SchemaStruct):
         "height": _check_maybe(_check_scalar_float),
         "column": _check_maybe(_check_scalar_int),
         "order": _check_maybe(_check_scalar_float),
+        "font_size": _check_scalar_int,
+        "title_font_size": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
@@ -2651,6 +2800,8 @@ class LegendConfiguration(SchemaStruct):
         ("height", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("column", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
         ("order", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("font_size", _write_int, _read_scalar_int),
+        ("title_font_size", _write_int, _read_scalar_int),
     )
 
     show: bool
@@ -2678,6 +2829,16 @@ class LegendConfiguration(SchemaStruct):
     The order of the legend in its column.
     """
 
+    font_size: int
+    """
+    The font size of the entries (or of the tick labels of a color scale), in pixels.
+    """
+
+    title_font_size: int
+    """
+    The font size of the title, in pixels.
+    """
+
     def __init__(
         self,
         *,
@@ -2686,12 +2847,16 @@ class LegendConfiguration(SchemaStruct):
         height: float | None = None,
         column: int | None = None,
         order: float | None = None,
+        font_size: int = 12,
+        title_font_size: int = 14,
     ) -> None:
         setattr(self, "show", show)
         setattr(self, "width", width)
         setattr(self, "height", height)
         setattr(self, "column", column)
         setattr(self, "order", order)
+        setattr(self, "font_size", font_size)
+        setattr(self, "title_font_size", title_font_size)
 
 
 class SizesConfiguration(SchemaStruct):
@@ -3994,11 +4159,110 @@ class ScattersConfiguration(SchemaStruct):
         self._sizes = _to_struct(value, "ScattersConfiguration.sizes", SizesConfiguration)
 
 
+class LabelsConfiguration(SchemaStruct):
+    """
+    Configure the labels of the points of a :py:obj:`PointsGraphData` which have a direction in its `label_directions`.
+    Each label is the name of its point, shown next to the point in the general direction given for it (see
+    :py:obj:`LabelDirection`), and connected to it by a `line`. SomeGraphs places the labels so they hide each other and
+    the points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels
+    of points outside the shown range of a zoomed figure are hidden.
+
+    The text is `font_size` pixels, in the `color`. If the `color` is ``None``, each label is in the color of its point.
+
+    If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
+    around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is ``None``,
+    each line is in the color of its point. If its `style` is ``None``, no line is drawn. The `border` and the `line`
+    can only be solid, and their `is_filled` must not be set.
+
+    The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
+    """
+
+    __slots__ = ("font_size", "color", "background_color", "_border", "_line")
+
+    _FIELD_NAMES = ("font_size", "color", "background_color", "border", "line")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "font_size": _check_scalar_int,
+        "color": _check_maybe_str,
+        "background_color": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("font_size", _write_int, _read_scalar_int),
+        ("color", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("background_color", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("border", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
+        ("line", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
+    )
+
+    font_size: int
+    """
+    The font size of the labels, in pixels.
+    """
+
+    color: str | None
+    """
+    The color of the labels' text, or ``None`` for the color of each point.
+    """
+
+    background_color: str | None
+    """
+    The color filling the box of each label.
+    """
+
+    def __init__(
+        self,
+        *,
+        font_size: int = 12,
+        color: str | None = "black",
+        background_color: str | None = None,
+        border: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "font_size", font_size)
+        setattr(self, "color", color)
+        setattr(self, "background_color", background_color)
+        setattr(self, "border", LineConfiguration(style=None) if isinstance(border, EllipsisType) else border)
+        setattr(self, "line", LineConfiguration(width=1, color="grey") if isinstance(line, EllipsisType) else line)
+
+    @property
+    def border(self) -> LineConfiguration:
+        """
+        The border around the box of each label.
+        """
+        return self._border
+
+    @border.setter
+    def border(self, value: LineConfiguration | tuple[Any, ...]) -> None:
+        """
+        The border around the box of each label.
+        """
+        self._border = _to_struct(value, "LabelsConfiguration.border", LineConfiguration)
+
+    @property
+    def line(self) -> LineConfiguration:
+        """
+        The line connecting each label to its point.
+        """
+        return self._line
+
+    @line.setter
+    def line(self, value: LineConfiguration | tuple[Any, ...]) -> None:
+        """
+        The line connecting each label to its point.
+        """
+        self._line = _to_struct(value, "LabelsConfiguration.line", LineConfiguration)
+
+
 class PointsGraphConfiguration(AbstractGraphConfiguration):
     """
     Configure a graph for showing a scatter of points and/or edges.
 
     The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+
+    The `labels` configure how the labels of the points are shown (see :py:obj:`LabelsConfiguration`).
 
     The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their
     sizes can draw.
@@ -4027,6 +4291,12 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
     A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
     real place.
 
+    The points at the extreme values aren't clipped by the plot's border: they extend past it, and the margins grow to
+    hold them. The arrow of a point outside an explicit range ends at the plot's border, inside the plot.
+
+    Both axes are positioned (see :py:obj:`AxisConfiguration`). By default, the line of each axis is at the minimum of
+    the other axis' values.
+
     There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the
     `points`, `borders` and/or `edges`. There's no way to create a legend for edge styles.
 
@@ -4043,6 +4313,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         "_x_axis",
         "_y_axis",
         "_points",
+        "_labels",
         "_borders",
         "_edges",
         "_vertical_bands",
@@ -4057,6 +4328,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         "same_scale",
         "points",
         "points_title",
+        "labels",
         "borders",
         "edges",
         "edges_style",
@@ -4084,6 +4356,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         ("same_scale", _write_bool, _read_bool),
         ("points", _write_struct(ScattersConfiguration), _read_struct(ScattersConfiguration)),
         ("points_title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("labels", _write_struct(LabelsConfiguration), _read_struct(LabelsConfiguration)),
         ("borders", _write_struct(ScattersConfiguration), _read_struct(ScattersConfiguration)),
         ("edges", _write_struct(ScattersConfiguration), _read_struct(ScattersConfiguration)),
         ("edges_style", _write_enum(LineStyle), _read_enum(LineStyle)),
@@ -4122,6 +4395,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         same_scale: bool = False,
         points: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
         points_title: str | None = None,
+        labels: LabelsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         borders: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
         edges: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
         edges_style: LineStyle = LineStyle.SolidLine,
@@ -4131,11 +4405,20 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         diagonal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
-        setattr(self, "x_axis", AxisConfiguration(expand_fraction=0.01) if isinstance(x_axis, EllipsisType) else x_axis)
-        setattr(self, "y_axis", AxisConfiguration(expand_fraction=0.01) if isinstance(y_axis, EllipsisType) else y_axis)
+        setattr(
+            self,
+            "x_axis",
+            AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(x_axis, EllipsisType) else x_axis,
+        )
+        setattr(
+            self,
+            "y_axis",
+            AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(y_axis, EllipsisType) else y_axis,
+        )
         setattr(self, "same_scale", same_scale)
         setattr(self, "points", ScattersConfiguration() if isinstance(points, EllipsisType) else points)
         setattr(self, "points_title", points_title)
+        setattr(self, "labels", LabelsConfiguration() if isinstance(labels, EllipsisType) else labels)
         setattr(
             self,
             "borders",
@@ -4225,6 +4508,20 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         self._points = _to_struct(value, "PointsGraphConfiguration.points", ScattersConfiguration)
 
     @property
+    def labels(self) -> LabelsConfiguration:
+        """
+        How to show the labels of the points.
+        """
+        return self._labels
+
+    @labels.setter
+    def labels(self, value: LabelsConfiguration | tuple[Any, ...]) -> None:
+        """
+        How to show the labels of the points.
+        """
+        self._labels = _to_struct(value, "PointsGraphConfiguration.labels", LabelsConfiguration)
+
+    @property
     def borders(self) -> ScattersConfiguration:
         """
         How to show the borders drawn under the points.
@@ -4300,13 +4597,19 @@ class PointsData(SchemaStruct):
     The per-point data of a :py:obj:`PointsGraphData`, other than the coordinates: the `colors` and `sizes` values, and
     the names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It
     mirrors the `points` of the :py:obj:`PointsGraphConfiguration`.
+
+    The `label_directions` give the points shown with a label (see :py:obj:`LabelsConfiguration`). Each is the general
+    direction of the label of its point (see :py:obj:`LabelDirection`), or ``None`` for no label. The label is the
+    point's name, so specifying any direction requires the names. Hidden points have no labels.
     """
 
-    __slots__ = ("_colors", "_sizes", "_entities")
+    __slots__ = ("label_directions", "_colors", "_sizes", "_entities")
 
-    _FIELD_NAMES = ("colors", "sizes", "entities")
+    _FIELD_NAMES = ("colors", "sizes", "entities", "label_directions")
 
-    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "label_directions": _check_maybe(_check_sequence(_check_maybe(_check_instance(LabelDirection)))),
+    }
 
     _IS_ABSTRACT = False
 
@@ -4314,7 +4617,17 @@ class PointsData(SchemaStruct):
         ("colors", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
         ("sizes", _write_struct(VectorValuesData), _read_struct(VectorValuesData)),
         ("entities", _write_struct(VectorEntitiesData), _read_struct(VectorEntitiesData)),
+        (
+            "label_directions",
+            _write_maybe(_write_sequence(_write_maybe(_write_enum(LabelDirection)))),
+            _read_maybe(_read_sequence(_read_maybe(_read_enum(LabelDirection)))),
+        ),
     )
+
+    label_directions: Sequence[LabelDirection | None] | None
+    """
+    The :py:obj:`LabelDirection` of the label of each point (or ``None`` for no label), if any.
+    """
 
     def __init__(
         self,
@@ -4322,10 +4635,12 @@ class PointsData(SchemaStruct):
         colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         sizes: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         entities: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
+        label_directions: Sequence[LabelDirection | None] | None = None,
     ) -> None:
         setattr(self, "colors", VectorValuesData() if isinstance(colors, EllipsisType) else colors)
         setattr(self, "sizes", VectorValuesData() if isinstance(sizes, EllipsisType) else sizes)
         setattr(self, "entities", VectorEntitiesData() if isinstance(entities, EllipsisType) else entities)
+        setattr(self, "label_directions", label_directions)
 
     @property
     def colors(self) -> VectorValuesData:
@@ -5036,6 +5351,8 @@ class LineGraphConfiguration(AbstractGraphConfiguration):
     If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
     `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale`
     are similar to :py:obj:`PointsGraphConfiguration`.
+
+    Both axes are positioned, as in :py:obj:`PointsGraphConfiguration`.
     """
 
     __slots__ = (
@@ -5137,8 +5454,16 @@ class LineGraphConfiguration(AbstractGraphConfiguration):
         diagonal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
-        setattr(self, "x_axis", AxisConfiguration(expand_fraction=0.01) if isinstance(x_axis, EllipsisType) else x_axis)
-        setattr(self, "y_axis", AxisConfiguration(expand_fraction=0.01) if isinstance(y_axis, EllipsisType) else y_axis)
+        setattr(
+            self,
+            "x_axis",
+            AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(x_axis, EllipsisType) else x_axis,
+        )
+        setattr(
+            self,
+            "y_axis",
+            AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(y_axis, EllipsisType) else y_axis,
+        )
         setattr(self, "same_scale", same_scale)
         setattr(self, "line", LineConfiguration() if isinstance(line, EllipsisType) else line)
         setattr(self, "show_points", show_points)
@@ -5470,6 +5795,8 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
     If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log
     `y_axis`. Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With
     `StackFractions`, the (scaled) values must not be negative.
+
+    Both axes are positioned, as in :py:obj:`PointsGraphConfiguration`.
     """
 
     __slots__ = (
@@ -5585,8 +5912,16 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
         stacking: Stacking | None = None,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
-        setattr(self, "x_axis", AxisConfiguration(expand_fraction=0.01) if isinstance(x_axis, EllipsisType) else x_axis)
-        setattr(self, "y_axis", AxisConfiguration(expand_fraction=0.01) if isinstance(y_axis, EllipsisType) else y_axis)
+        setattr(
+            self,
+            "x_axis",
+            AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(x_axis, EllipsisType) else x_axis,
+        )
+        setattr(
+            self,
+            "y_axis",
+            AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(y_axis, EllipsisType) else y_axis,
+        )
         setattr(self, "same_scale", same_scale)
         setattr(self, "line", LineConfiguration() if isinstance(line, EllipsisType) else line)
         setattr(self, "show_points", show_points)
@@ -6079,8 +6414,8 @@ class LinesGraph(Graph):
 
 class BarsConfiguration(SchemaStruct):
     """
-    Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of
-    fractions of the total graph size.
+    Configure the bars of a bars graph. The `gap` is the pixels between adjacent bars. The gaps are part of the data
+    area, so many bars need a wide enough plot (see :py:obj:`FigureConfiguration`).
     """
 
     __slots__ = ("gap",)
@@ -6088,19 +6423,19 @@ class BarsConfiguration(SchemaStruct):
     _FIELD_NAMES = ("gap",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "gap": _check_scalar_float,
+        "gap": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
 
-    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("gap", _write_float, _read_scalar_float),)
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (("gap", _write_int, _read_scalar_int),)
 
-    gap: float
+    gap: int
     """
-    The gap between the bars, as a fraction of the total graph size.
+    The gap between adjacent bars, in pixels.
     """
 
-    def __init__(self, *, gap: float = 0.02) -> None:
+    def __init__(self, *, gap: int = 2) -> None:
         setattr(self, "gap", gap)
 
 
@@ -6115,12 +6450,15 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
     colors' `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the
     annotations shown next to the bars.
 
-    The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have
-    no meaning for an axis of names.
-
-    The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
-    the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
-    `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.
+    The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
+    the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see
+    :py:obj:`AxisPosition`) draws a line across the bars: by default (`ZeroPosition`) at the zero of the values, which
+    is where a bar is measured from. Then the `value_axis` always shows zero, however far from it the values are, so the
+    bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`)
+    overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the
+    line is drawn there. A `MinimumPosition` draws the line at the plot's edge, under the bars, and an `EdgePosition`
+    draws none. A `ValuePosition` isn't supported. The `value_axis` isn't positioned, so it must keep its default
+    `EdgePosition`.
     """
 
     __slots__ = (
@@ -6182,12 +6520,12 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
+        setattr(self, "value_axis", AxisConfiguration() if isinstance(value_axis, EllipsisType) else value_axis)
         setattr(
             self,
-            "value_axis",
-            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
+            "bar_axis",
+            AxisConfiguration(position=AxisPosition.ZeroPosition) if isinstance(bar_axis, EllipsisType) else bar_axis,
         )
-        setattr(self, "bar_axis", AxisConfiguration() if isinstance(bar_axis, EllipsisType) else bar_axis)
         setattr(self, "value_bands", BandsConfiguration() if isinstance(value_bands, EllipsisType) else value_bands)
         setattr(self, "values_orientation", values_orientation)
         setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
@@ -6504,9 +6842,8 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
     then the bars will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking
     can't be combined with a log `value_axis`.
 
-    The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
-    the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
-    `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.
+    The `bar_axis` and the `value_axis` are as in :py:obj:`BarsGraphConfiguration`. With a `ZeroPosition` of the
+    `bar_axis`, the line is drawn at zero in each value axis.
 
     If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the
     left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair
@@ -6591,12 +6928,12 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         mirrored: bool = False,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
+        setattr(self, "value_axis", AxisConfiguration() if isinstance(value_axis, EllipsisType) else value_axis)
         setattr(
             self,
-            "value_axis",
-            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
+            "bar_axis",
+            AxisConfiguration(position=AxisPosition.ZeroPosition) if isinstance(bar_axis, EllipsisType) else bar_axis,
         )
-        setattr(self, "bar_axis", AxisConfiguration() if isinstance(bar_axis, EllipsisType) else bar_axis)
         setattr(self, "values_orientation", values_orientation)
         setattr(self, "bars", BarsConfiguration() if isinstance(bars, EllipsisType) else bars)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
@@ -7079,6 +7416,8 @@ class DistributionGraphConfiguration(AbstractGraphConfiguration):
     and its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the
     `distribution.style` is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless
     of the `distribution.normalize` and `density_axis.scale.percent` settings.
+
+    Neither axis is positioned (see :py:obj:`AxisConfiguration`), so both must keep their default `EdgePosition`.
     """
 
     __slots__ = ("_figure", "_distribution", "_value_axis", "_value_bands", "_density_axis", "_cumulative_bands")
@@ -7116,11 +7455,7 @@ class DistributionGraphConfiguration(AbstractGraphConfiguration):
             "distribution",
             DistributionConfiguration() if isinstance(distribution, EllipsisType) else distribution,
         )
-        setattr(
-            self,
-            "value_axis",
-            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
-        )
+        setattr(self, "value_axis", AxisConfiguration() if isinstance(value_axis, EllipsisType) else value_axis)
         setattr(self, "value_bands", BandsConfiguration() if isinstance(value_bands, EllipsisType) else value_bands)
         setattr(self, "density_axis", AxisConfiguration() if isinstance(density_axis, EllipsisType) else density_axis)
         setattr(
@@ -7228,12 +7563,16 @@ class DistributionsGraphConfiguration(AbstractGraphConfiguration):
 
     By default, the distributions are plotted next to each other, each in its own sub-graph (see
     :py:obj:`SubGraphsConfiguration`). If `sub_graphs.separate` is ``False``, overlay the distributions on top of each
-    other; this can't be done for the box styles.
+    other; this can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show
+    through.
 
     With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
     to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
     parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not
     applicable. Otherwise, the `series_axis` must be left at its default.
+
+    No axis is positioned, as in the single-distribution graph (see :py:obj:`AxisConfiguration`), so all three must keep
+    their default `EdgePosition`.
     """
 
     __slots__ = (
@@ -7281,11 +7620,7 @@ class DistributionsGraphConfiguration(AbstractGraphConfiguration):
             "distribution",
             DistributionConfiguration() if isinstance(distribution, EllipsisType) else distribution,
         )
-        setattr(
-            self,
-            "value_axis",
-            AxisConfiguration(expand_fraction=0.01) if isinstance(value_axis, EllipsisType) else value_axis,
-        )
+        setattr(self, "value_axis", AxisConfiguration() if isinstance(value_axis, EllipsisType) else value_axis)
         setattr(self, "value_bands", BandsConfiguration() if isinstance(value_bands, EllipsisType) else value_bands)
         setattr(self, "density_axis", AxisConfiguration() if isinstance(density_axis, EllipsisType) else density_axis)
         setattr(self, "series_axis", AxisConfiguration() if isinstance(series_axis, EllipsisType) else series_axis)
@@ -7830,8 +8165,8 @@ class DistributionsGraph(Graph):
 
 class HeatmapSideConfiguration(SchemaStruct):
     """
-    Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side. The
-    `annotations` are the sizes of the annotations shown next to the entries.
+    Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
+    `title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
 
     A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see
     :py:obj:`GraphSizes`). A figure too small for this is an error, and a figure whose size isn't specified grows to fit
@@ -7842,7 +8177,13 @@ class HeatmapSideConfiguration(SchemaStruct):
     first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
     the axis, as in :py:obj:`AxisConfiguration`). The titles of the other side's annotations line up with these labels,
     so they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
-    neighbouring annotations don't overlap.
+    neighbouring annotations don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles
+    have the same size. A smaller size fits more labels.
+
+    If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
+    3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
+    (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have
+    twice the room of an entry. This requires `show_ticks`.
 
     The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
     comes from (see :py:obj:`TreeSource`) and the `order_source` says where the order comes from (see
@@ -7932,8 +8273,11 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     __slots__ = (
         "title",
+        "title_font_size",
         "show_ticks",
         "ticks_angle",
+        "ticks_font_size",
+        "alternate_names",
         "tree_source",
         "order_source",
         "linkage",
@@ -7949,8 +8293,11 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     _FIELD_NAMES = (
         "title",
+        "title_font_size",
         "show_ticks",
         "ticks_angle",
+        "ticks_font_size",
+        "alternate_names",
         "annotations",
         "tree_source",
         "order_source",
@@ -7966,8 +8313,11 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_maybe_str,
+        "title_font_size": _check_scalar_int,
         "show_ticks": _check_bool,
         "ticks_angle": _check_maybe(_check_scalar_float),
+        "ticks_font_size": _check_scalar_int,
+        "alternate_names": _check_bool,
         "tree_source": _check_maybe(_check_instance(TreeSource)),
         "order_source": _check_maybe(_check_instance(OrderSource)),
         "linkage": _check_maybe(_check_instance(HeatmapLinkage)),
@@ -7983,8 +8333,11 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("title_font_size", _write_int, _read_scalar_int),
         ("show_ticks", _write_bool, _read_bool),
         ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
+        ("ticks_font_size", _write_int, _read_scalar_int),
+        ("alternate_names", _write_bool, _read_bool),
         ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
         ("tree_source", _write_maybe(_write_enum(TreeSource)), _read_maybe(_read_enum(TreeSource))),
         ("order_source", _write_maybe(_write_enum(OrderSource)), _read_maybe(_read_enum(OrderSource))),
@@ -8003,6 +8356,11 @@ class HeatmapSideConfiguration(SchemaStruct):
     The title of the axis.
     """
 
+    title_font_size: int
+    """
+    The font size of the title, in pixels.
+    """
+
     show_ticks: bool
     """
     Show the tick labels (the names of the entries).
@@ -8011,6 +8369,16 @@ class HeatmapSideConfiguration(SchemaStruct):
     ticks_angle: float | None
     """
     Rotate the tick labels by this angle, in degrees.
+    """
+
+    ticks_font_size: int
+    """
+    The font size of the tick labels, in pixels.
+    """
+
+    alternate_names: bool
+    """
+    Show every other tick label on the opposite side of the heatmap.
     """
 
     tree_source: TreeSource | None
@@ -8062,8 +8430,11 @@ class HeatmapSideConfiguration(SchemaStruct):
         self,
         *,
         title: str | None = None,
+        title_font_size: int = 14,
         show_ticks: bool = True,
         ticks_angle: float | None = None,
+        ticks_font_size: int = 12,
+        alternate_names: bool = False,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
         tree_source: TreeSource | None = None,
         order_source: OrderSource | None = None,
@@ -8077,8 +8448,11 @@ class HeatmapSideConfiguration(SchemaStruct):
         max_entries_per_pixel: int = 10,
     ) -> None:
         setattr(self, "title", title)
+        setattr(self, "title_font_size", title_font_size)
         setattr(self, "show_ticks", show_ticks)
         setattr(self, "ticks_angle", ticks_angle)
+        setattr(self, "ticks_font_size", ticks_font_size)
+        setattr(self, "alternate_names", alternate_names)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
         setattr(self, "tree_source", tree_source)
         setattr(self, "order_source", order_source)

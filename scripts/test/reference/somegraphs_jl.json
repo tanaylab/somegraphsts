@@ -1,7 +1,8 @@
 {
-    "commit": "d7636c65db8ab702df3b918b53d50d9ca77a0542",
+    "commit": "6b2a868fdc13c3389f61c1861ceec47eeb794670",
     "definitions": {
         "enums": {
+            "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
             "Clamping": ["NotClamped", "ClampedToMinimum", "ClampedToMaximum"],
             "DistributionStyle": [
                 "CurveDistribution",
@@ -22,6 +23,31 @@
                 "WardPreSquaredLinkage"
             ],
             "HeatmapOrigin": ["HeatmapTopLeft", "HeatmapTopRight", "HeatmapBottomLeft", "HeatmapBottomRight"],
+            "LabelDirection": [
+                "AnyDirection",
+                "UpDirection",
+                "UpRightDirection",
+                "RightDirection",
+                "DownRightDirection",
+                "DownDirection",
+                "DownLeftDirection",
+                "LeftDirection",
+                "UpLeftDirection",
+                "AwayFromCenterDirection",
+                "TowardsCenterDirection",
+                "AwayFromRisingDiagonalDirection",
+                "TowardsRisingDiagonalDirection",
+                "AwayFromFallingDiagonalDirection",
+                "TowardsFallingDiagonalDirection",
+                "AwayFromTopLeftDirection",
+                "TowardsTopLeftDirection",
+                "AwayFromTopRightDirection",
+                "TowardsTopRightDirection",
+                "AwayFromBottomLeftDirection",
+                "TowardsBottomLeftDirection",
+                "AwayFromBottomRightDirection",
+                "TowardsBottomRightDirection"
+            ],
             "LineStyle": ["SolidLine", "DashLine", "DotLine", "DashDotLine"],
             "LogBase": ["Log10Base", "Log2Base"],
             "OrderSource": [
@@ -48,13 +74,22 @@
             "AnnotationData",
             "AnnotationSize",
             "AnyContainer",
+            "AnyDirection",
             "AnyLeaf",
             "AnySink",
             "ArrangementData",
             "AutomaticColors",
             "AverageLinkage",
+            "AwayFromBottomLeftDirection",
+            "AwayFromBottomRightDirection",
+            "AwayFromCenterDirection",
+            "AwayFromFallingDiagonalDirection",
+            "AwayFromRisingDiagonalDirection",
+            "AwayFromTopLeftDirection",
+            "AwayFromTopRightDirection",
             "AxisConfiguration",
             "AxisConfigurationFields",
+            "AxisPosition",
             "AxisVectorFields",
             "BandConfiguration",
             "BandsConfiguration",
@@ -76,7 +111,6 @@
             "ConfigurationContainer",
             "ConfigurationLeaf",
             "ConfigurationSink",
-            "ConfiguredColors",
             "ContinuousColors",
             "CumulativeDistribution",
             "CurveBoxDistribution",
@@ -97,11 +131,16 @@
             "DistributionsGraphConfiguration",
             "DistributionsGraphData",
             "DotLine",
+            "DownDirection",
+            "DownLeftDirection",
+            "DownRightDirection",
+            "EdgePosition",
             "EdgesData",
             "EntriesConfiguration",
             "EntryOrder",
             "FigureConfiguration",
             "FigureKind",
+            "GenericRange",
             "GenericSize",
             "GivenOrder",
             "GivenTree",
@@ -124,6 +163,9 @@
             "HistogramDistribution",
             "HorizontalValues",
             "HoverFormat",
+            "LabelDirection",
+            "LabelsConfiguration",
+            "LeftDirection",
             "LegendConfiguration",
             "LineConfiguration",
             "LineData",
@@ -149,6 +191,7 @@
             "MatrixValuesData",
             "MaybePixelSize",
             "MaybeRange",
+            "MinimumPosition",
             "NAMED_COLOR_SCALES",
             "NUMBER_TEXTS_JAVASCRIPT",
             "OptimalTreeReorder",
@@ -165,6 +208,8 @@
             "PointsGraphData",
             "RCompatibleTreeReorder",
             "Range",
+            "RightDirection",
+            "SOME_GRAPHS_SCRIPT",
             "SameOrder",
             "SameTree",
             "ScaleConfiguration",
@@ -176,12 +221,10 @@
             "SeriesBarsGraphData",
             "SeriesData",
             "SidePlacement",
-            "SidesContent",
             "SingleLinkage",
             "Sinks",
             "SizesConfiguration",
             "SizesConfigurationFields",
-            "SizesLegendEntry",
             "SizesVectorFields",
             "SlantedOrder",
             "SlantedPreSquaredOrder",
@@ -190,11 +233,21 @@
             "StackValues",
             "Stacking",
             "StaticFigure",
-            "SubGraph",
             "SubGraphsConfiguration",
+            "TowardsBottomLeftDirection",
+            "TowardsBottomRightDirection",
+            "TowardsCenterDirection",
+            "TowardsFallingDiagonalDirection",
+            "TowardsRisingDiagonalDirection",
+            "TowardsTopLeftDirection",
+            "TowardsTopRightDirection",
             "TreeSource",
+            "UpDirection",
+            "UpLeftDirection",
+            "UpRightDirection",
             "Validated",
             "ValidationContext",
+            "ValuePosition",
             "ValuesOrientation",
             "VectorDataFields",
             "VectorDataLeaf",
@@ -209,6 +262,7 @@
             "ViolinDistribution",
             "WardLinkage",
             "WardPreSquaredLinkage",
+            "ZeroPosition",
             "add_annotation!",
             "add_columns_annotation!",
             "add_distribution!",
@@ -217,16 +271,11 @@
             "add_rows_annotation!",
             "add_series!",
             "annotations_colors_vector_fields",
-            "axis_screen_ticks_angle",
-            "axis_ticks_prefix",
-            "axis_ticks_suffix",
             "bars_entities",
             "bars_graph",
             "borders_colors_vector_fields",
             "borders_sizes_vector_fields",
             "categorical_palette",
-            "collect_hidden_range!",
-            "collect_range!",
             "colors_vector_fields",
             "columns_annotations_colors_vector_fields",
             "columns_arrangement",
@@ -235,8 +284,6 @@
             "columns_order_by_vector_data_fields",
             "columns_side",
             "columns_subgroups_vector_data_fields",
-            "configured_colors",
-            "displayed_annotations",
             "distribution_axis_vector_fields",
             "distribution_entities",
             "distribution_graph",
@@ -245,56 +292,38 @@
             "edges_colors_vector_fields",
             "edges_entities",
             "edges_sizes_vector_fields",
-            "entities_hovers",
             "entries_matrix_fields",
             "fill_annotations!",
             "fill_arrangement!",
-            "fill_color",
             "fill_configuration!",
             "fill_entities!",
             "fill_placement!",
             "fill_side!",
-            "final_scaled_range",
             "flip_axes",
             "flip_axes!",
             "get_matrix_names_data",
             "get_vector_names_data",
+            "graph_to_figure",
+            "graph_to_html",
+            "graph_to_image",
+            "graph_to_json",
             "heatmap_graph",
             "heatmap_placement",
-            "joined_hovers",
             "line_graph",
             "line_part_fields",
             "lines_graph",
             "location",
             "log_hover_format",
-            "masked_values",
             "matrix_sink_error",
             "number_format",
             "number_text",
-            "numeric_values",
             "percent_format",
             "percent_text",
-            "place_side_panel!",
-            "plotly_axis",
-            "plotly_axis_value",
-            "plotly_axis_values",
-            "plotly_figure",
-            "plotly_layout",
-            "plotly_legend",
-            "plotly_line_dash",
-            "plotly_sub_graph_axes",
-            "plotly_sub_graph_domain",
-            "plotly_title",
             "points_colors_vector_fields",
             "points_density",
             "points_entities",
             "points_graph",
             "points_sizes_vector_fields",
-            "prefer_data",
-            "push_diagonal_bands_shapes",
-            "push_horizontal_bands_shapes",
-            "push_twin_log_axis_traces!",
-            "push_vertical_bands_shapes",
             "put_matrix_data!",
             "put_matrix_names_data!",
             "put_vector_data!",
@@ -302,7 +331,6 @@
             "put_vector_names_data!",
             "put_vector_order_data!",
             "put_vector_tree_data!",
-            "range_values",
             "reset_placement!",
             "rows_annotations_colors_vector_fields",
             "rows_arrangement",
@@ -312,30 +340,18 @@
             "rows_side",
             "rows_subgroups_vector_data_fields",
             "save_graph",
-            "scale_axis_value",
-            "scale_axis_values",
-            "scale_size_values",
             "scientific_format",
             "scientific_text",
             "series_bars_graph",
             "series_part_fields",
-            "set_layout_axis!",
-            "set_layout_colorscale!",
-            "set_layout_legend!",
-            "set_layout_margins!",
-            "set_layout_twin_log_axis!",
-            "shared_values_title",
             "side_configuration",
             "side_data",
             "side_placement",
-            "sizes_legend_entries",
-            "text_width",
             "validate",
-            "validate_colors",
             "validate_dict_entries",
             "validate_dict_is_not_empty",
             "validate_field",
-            "validate_graph_bands",
+            "validate_graph",
             "validate_in",
             "validate_is_above",
             "validate_is_at_least",
@@ -344,13 +360,12 @@
             "validate_is_color",
             "validate_is_finite",
             "validate_is_range",
+            "validate_mask_is_not_empty",
             "validate_matrix_dimension",
             "validate_matrix_entries",
             "validate_matrix_is_finite",
             "validate_matrix_is_not_empty",
             "validate_matrix_size",
-            "validate_numeric_values",
-            "validate_values",
             "validate_vector_entries",
             "validate_vector_is_finite",
             "validate_vector_is_not_empty",
@@ -428,9 +443,14 @@
                     "type": "ScaleConfiguration"
                 },
                 {
-                    "default": "0",
-                    "name": "expand_fraction",
-                    "type": "Float32"
+                    "default": "EdgePosition",
+                    "name": "position",
+                    "type": "AxisPosition"
+                },
+                {
+                    "default": "nothing",
+                    "name": "position_value",
+                    "type": "Maybe{Float32}"
                 },
                 {
                     "default": "true",
@@ -441,6 +461,11 @@
                     "default": "nothing",
                     "name": "ticks_angle",
                     "type": "Maybe{Float32}"
+                },
+                {
+                    "default": "12",
+                    "name": "ticks_font_size",
+                    "type": "Int"
                 },
                 {
                     "default": "true",
@@ -456,6 +481,11 @@
                     "default": "nothing",
                     "name": "title",
                     "type": "Maybe{String}"
+                },
+                {
+                    "default": "14",
+                    "name": "title_font_size",
+                    "type": "Int"
                 }
             ],
             "AxisConfigurationFields": [
@@ -525,9 +555,9 @@
             ],
             "BarsConfiguration": [
                 {
-                    "default": "0.02",
+                    "default": "2",
                     "name": "gap",
-                    "type": "Float32"
+                    "type": "Int"
                 }
             ],
             "BarsGraphConfiguration": [
@@ -537,12 +567,12 @@
                     "type": "FigureConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration()",
                     "name": "value_axis",
                     "type": "AxisConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration()",
+                    "default": "AxisConfiguration(; position = ZeroPosition)",
                     "name": "bar_axis",
                     "type": "AxisConfiguration"
                 },
@@ -855,7 +885,7 @@
                     "type": "DistributionConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration()",
                     "name": "value_axis",
                     "type": "AxisConfiguration"
                 },
@@ -909,7 +939,7 @@
                     "type": "DistributionConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration()",
                     "name": "value_axis",
                     "type": "AxisConfiguration"
                 },
@@ -1032,6 +1062,11 @@
                     "type": "String"
                 },
                 {
+                    "default": "17",
+                    "name": "title_font_size",
+                    "type": "Int"
+                },
+                {
                     "default": "10",
                     "name": "legends_gap",
                     "type": "Int"
@@ -1040,6 +1075,18 @@
                     "default": "nothing",
                     "name": "final_sizes",
                     "type": "Maybe{GraphSizes}"
+                }
+            ],
+            "GenericRange": [
+                {
+                    "default": null,
+                    "name": "minimum",
+                    "type": "T"
+                },
+                {
+                    "default": null,
+                    "name": "maximum",
+                    "type": "T"
                 }
             ],
             "GenericSize": [
@@ -1183,6 +1230,11 @@
                     "type": "Maybe{String}"
                 },
                 {
+                    "default": "14",
+                    "name": "title_font_size",
+                    "type": "Int"
+                },
+                {
                     "default": "true",
                     "name": "show_ticks",
                     "type": "Bool"
@@ -1191,6 +1243,16 @@
                     "default": "nothing",
                     "name": "ticks_angle",
                     "type": "Maybe{Float32}"
+                },
+                {
+                    "default": "12",
+                    "name": "ticks_font_size",
+                    "type": "Int"
+                },
+                {
+                    "default": "false",
+                    "name": "alternate_names",
+                    "type": "Bool"
                 },
                 {
                     "default": "AnnotationSize()",
@@ -1304,6 +1366,33 @@
                     "type": "Float64"
                 }
             ],
+            "LabelsConfiguration": [
+                {
+                    "default": "12",
+                    "name": "font_size",
+                    "type": "Int"
+                },
+                {
+                    "default": "\"black\"",
+                    "name": "color",
+                    "type": "Maybe{String}"
+                },
+                {
+                    "default": "nothing",
+                    "name": "background_color",
+                    "type": "Maybe{String}"
+                },
+                {
+                    "default": "LineConfiguration(; style = nothing)",
+                    "name": "border",
+                    "type": "LineConfiguration"
+                },
+                {
+                    "default": "LineConfiguration(; width = 1, color = \"grey\")",
+                    "name": "line",
+                    "type": "LineConfiguration"
+                }
+            ],
             "LegendConfiguration": [
                 {
                     "default": "false",
@@ -1329,6 +1418,16 @@
                     "default": "nothing",
                     "name": "order",
                     "type": "Maybe{Float32}"
+                },
+                {
+                    "default": "12",
+                    "name": "font_size",
+                    "type": "Int"
+                },
+                {
+                    "default": "14",
+                    "name": "title_font_size",
+                    "type": "Int"
                 }
             ],
             "LineConfiguration": [
@@ -1417,12 +1516,12 @@
                     "type": "FigureConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration(; position = MinimumPosition)",
                     "name": "x_axis",
                     "type": "AxisConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration(; position = MinimumPosition)",
                     "name": "y_axis",
                     "type": "AxisConfiguration"
                 },
@@ -1516,12 +1615,12 @@
                     "type": "FigureConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration(; position = MinimumPosition)",
                     "name": "x_axis",
                     "type": "AxisConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration(; position = MinimumPosition)",
                     "name": "y_axis",
                     "type": "AxisConfiguration"
                 },
@@ -1717,18 +1816,6 @@
                     "type": "Maybe{String}"
                 }
             ],
-            "MaybeRange": [
-                {
-                    "default": "nothing",
-                    "name": "minimum",
-                    "type": "Maybe{Float32}"
-                },
-                {
-                    "default": "nothing",
-                    "name": "maximum",
-                    "type": "Maybe{Float32}"
-                }
-            ],
             "PartFields": [
                 {
                     "default": null,
@@ -1812,6 +1899,11 @@
                     "default": "VectorEntitiesData()",
                     "name": "entities",
                     "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "nothing",
+                    "name": "label_directions",
+                    "type": "Maybe{AbstractVector{<:Maybe{LabelDirection}}}"
                 }
             ],
             "PointsGraphConfiguration": [
@@ -1821,12 +1913,12 @@
                     "type": "FigureConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration(; position = MinimumPosition)",
                     "name": "x_axis",
                     "type": "AxisConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration(; position = MinimumPosition)",
                     "name": "y_axis",
                     "type": "AxisConfiguration"
                 },
@@ -1844,6 +1936,11 @@
                     "default": "nothing",
                     "name": "points_title",
                     "type": "Maybe{String}"
+                },
+                {
+                    "default": "LabelsConfiguration()",
+                    "name": "labels",
+                    "type": "LabelsConfiguration"
                 },
                 {
                     "default": "ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))",
@@ -1933,18 +2030,6 @@
                     "type": "SelectionData"
                 }
             ],
-            "Range": [
-                {
-                    "default": null,
-                    "name": "minimum",
-                    "type": "Float32"
-                },
-                {
-                    "default": null,
-                    "name": "maximum",
-                    "type": "Float32"
-                }
-            ],
             "ScaleConfiguration": [
                 {
                     "default": "nothing",
@@ -2016,6 +2101,23 @@
                     "type": "Float32"
                 }
             ],
+            "ScatterMarkers": [
+                {
+                    "default": null,
+                    "name": "xs",
+                    "type": "Vector{Float32}"
+                },
+                {
+                    "default": null,
+                    "name": "ys",
+                    "type": "Maybe{Vector{Float32}}"
+                },
+                {
+                    "default": null,
+                    "name": "radii",
+                    "type": "Vector{Float32}"
+                }
+            ],
             "ScattersConfiguration": [
                 {
                     "default": "ColorsConfiguration()",
@@ -2074,12 +2176,12 @@
                     "type": "FigureConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration(; expand_fraction = 0.01)",
+                    "default": "AxisConfiguration()",
                     "name": "value_axis",
                     "type": "AxisConfiguration"
                 },
                 {
-                    "default": "AxisConfiguration()",
+                    "default": "AxisConfiguration(; position = ZeroPosition)",
                     "name": "bar_axis",
                     "type": "AxisConfiguration"
                 },
@@ -2198,6 +2300,16 @@
                     "default": null,
                     "name": "title",
                     "type": "Maybe{String}"
+                },
+                {
+                    "default": "12",
+                    "name": "font_size",
+                    "type": "Int"
+                },
+                {
+                    "default": "14",
+                    "name": "title_font_size",
+                    "type": "Int"
                 }
             ],
             "SidePanelPart": [
@@ -2210,6 +2322,11 @@
                     "default": null,
                     "name": "height",
                     "type": "Float32"
+                },
+                {
+                    "default": "nothing",
+                    "name": "pixel_height",
+                    "type": "Maybe{Float32}"
                 },
                 {
                     "default": "nothing",
@@ -2236,6 +2353,16 @@
                 {
                     "default": null,
                     "name": "y_top",
+                    "type": "Float32"
+                },
+                {
+                    "default": null,
+                    "name": "n_parts_above",
+                    "type": "Int"
+                },
+                {
+                    "default": null,
+                    "name": "pixels_above",
                     "type": "Float32"
                 }
             ],
@@ -2303,33 +2430,48 @@
             "SidesContent": [
                 {
                     "default": null,
-                    "name": "least_plot_width",
-                    "type": "Float64"
+                    "name": "least_plot_size",
+                    "type": "GenericSize{Float32}"
                 },
                 {
                     "default": null,
-                    "name": "least_plot_height",
-                    "type": "Float64"
+                    "name": "plot_size",
+                    "type": "GenericSize{Float32}"
                 },
                 {
                     "default": "0",
                     "name": "left",
-                    "type": "Float64"
+                    "type": "Float32"
                 },
                 {
                     "default": "0",
                     "name": "right",
-                    "type": "Float64"
+                    "type": "Float32"
                 },
                 {
                     "default": "0",
                     "name": "top",
-                    "type": "Float64"
+                    "type": "Float32"
                 },
                 {
                     "default": "0",
                     "name": "bottom",
-                    "type": "Float64"
+                    "type": "Float32"
+                },
+                {
+                    "default": "0",
+                    "name": "right_names",
+                    "type": "Float32"
+                },
+                {
+                    "default": "0",
+                    "name": "top_names",
+                    "type": "Float32"
+                },
+                {
+                    "default": "0",
+                    "name": "title_band",
+                    "type": "Float32"
                 }
             ],
             "SizesConfiguration": [

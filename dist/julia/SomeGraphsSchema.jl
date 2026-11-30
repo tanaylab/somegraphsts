@@ -10,10 +10,19 @@ export AbstractGraphData
 export AbstractPartData
 export AnnotationData
 export AnnotationSize
+export AnyDirection
 export ArrangementData
 export AutomaticColors
 export AverageLinkage
+export AwayFromBottomLeftDirection
+export AwayFromBottomRightDirection
+export AwayFromCenterDirection
+export AwayFromFallingDiagonalDirection
+export AwayFromRisingDiagonalDirection
+export AwayFromTopLeftDirection
+export AwayFromTopRightDirection
 export AxisConfiguration
+export AxisPosition
 export BandConfiguration
 export BandsConfiguration
 export BandsData
@@ -48,7 +57,11 @@ export DistributionsGraph
 export DistributionsGraphConfiguration
 export DistributionsGraphData
 export DotLine
+export DownDirection
+export DownLeftDirection
+export DownRightDirection
 export Edge
+export EdgePosition
 export EdgesData
 export EntriesConfiguration
 export EntryOrder
@@ -75,6 +88,9 @@ export HeatmapTopRight
 export HistogramDistribution
 export HorizontalValues
 export HoverFormat
+export LabelDirection
+export LabelsConfiguration
+export LeftDirection
 export LegendConfiguration
 export LineConfiguration
 export LineData
@@ -97,6 +113,7 @@ export MatrixHoverTexts
 export MatrixHoverValues
 export MatrixValuesData
 export MaybePixelSize
+export MinimumPosition
 export NamedPalette
 export NumberFormat
 export OptimalTreeReorder
@@ -112,6 +129,7 @@ export PointsGraph
 export PointsGraphConfiguration
 export PointsGraphData
 export RCompatibleTreeReorder
+export RightDirection
 export SCHEMA_VERSION
 export SameOrder
 export SameTree
@@ -133,7 +151,18 @@ export StackFractions
 export StackValues
 export Stacking
 export SubGraphsConfiguration
+export TowardsBottomLeftDirection
+export TowardsBottomRightDirection
+export TowardsCenterDirection
+export TowardsFallingDiagonalDirection
+export TowardsRisingDiagonalDirection
+export TowardsTopLeftDirection
+export TowardsTopRightDirection
 export TreeSource
+export UpDirection
+export UpLeftDirection
+export UpRightDirection
+export ValuePosition
 export ValuesOrientation
 export VectorEntitiesData
 export VectorHoverLine
@@ -145,6 +174,7 @@ export ViolinBoxDistribution
 export ViolinDistribution
 export WardLinkage
 export WardPreSquaredLinkage
+export ZeroPosition
 export from_wire
 export precompile_wire
 export to_wire
@@ -265,6 +295,19 @@ Stacking can't be combined with a log scale.
 @enum LogBase Log10Base Log2Base
 
 """
+    @enum AxisPosition EdgePosition MinimumPosition ZeroPosition ValuePosition
+
+Where the line of an axis is drawn, with its ticks and their labels, across the other axis:
+
+  - `EdgePosition` draws no line. The ticks and labels are at the edge of the plot.
+  - `MinimumPosition` draws it at the minimum of the other axis' values.
+  - `ZeroPosition` draws it at the other axis' 0, which is forced into its range. If 0 can't be shown (a log axis, or an
+    explicit range which excludes it), it is drawn at the minimum of the other axis' values.
+  - `ValuePosition` draws it at the `position_value` of the other axis, which must be in its range.
+"""
+@enum AxisPosition EdgePosition MinimumPosition ZeroPosition ValuePosition
+
+"""
     @enum LineStyle SolidLine DashLine DotLine DashDotLine
 
 Styles of drawing a line:
@@ -286,6 +329,77 @@ If stacking elements, how to do so:
     `scale` of the relevant [`AxisConfiguration`](@ref) to display percents.
 """
 @enum Stacking StackValues StackFractions
+
+"""
+    @enum LabelDirection begin
+        AnyDirection
+        UpDirection
+        UpRightDirection
+        RightDirection
+        DownRightDirection
+        DownDirection
+        DownLeftDirection
+        LeftDirection
+        UpLeftDirection
+        AwayFromCenterDirection
+        TowardsCenterDirection
+        AwayFromRisingDiagonalDirection
+        TowardsRisingDiagonalDirection
+        AwayFromFallingDiagonalDirection
+        TowardsFallingDiagonalDirection
+        AwayFromTopLeftDirection
+        TowardsTopLeftDirection
+        AwayFromTopRightDirection
+        TowardsTopRightDirection
+        AwayFromBottomLeftDirection
+        TowardsBottomLeftDirection
+        AwayFromBottomRightDirection
+        TowardsBottomRightDirection
+    end
+
+The general direction of a point's label from the point (see [`LabelsConfiguration`](@ref)). The label is placed near
+this direction, as far as it fits without hiding other labels or points. All directions are on the screen.
+
+`AnyDirection` is for a label whose direction doesn't matter. It is placed wherever it fits best. Among places which fit
+equally well, it prefers those closer to above its point.
+
+`UpDirection`, `UpRightDirection`, `RightDirection`, `DownRightDirection`, `DownDirection`, `DownLeftDirection`,
+`LeftDirection` and `UpLeftDirection` are the same for every point.
+
+The rest depend on where the point is in the rectangle of the shown values. `AwayFromCenterDirection` and
+`TowardsCenterDirection` are relative to the rectangle's center. `AwayFromRisingDiagonalDirection` and
+`TowardsRisingDiagonalDirection` are perpendicular (on the screen) to the rectangle's rising diagonal, from its bottom
+left corner to its top right corner. `AwayFromFallingDiagonalDirection` and `TowardsFallingDiagonalDirection` are
+perpendicular to its falling diagonal, from its top left corner to its bottom right corner. `AwayFromTopLeftDirection`,
+`TowardsTopLeftDirection`, `AwayFromTopRightDirection`, `TowardsTopRightDirection`, `AwayFromBottomLeftDirection`,
+`TowardsBottomLeftDirection`, `AwayFromBottomRightDirection` and `TowardsBottomRightDirection` are relative to one of
+the rectangle's corners. A point exactly at the center, on the diagonal, or at the corner, has its label above it.
+"""
+@enum LabelDirection begin
+    AnyDirection
+    UpDirection
+    UpRightDirection
+    RightDirection
+    DownRightDirection
+    DownDirection
+    DownLeftDirection
+    LeftDirection
+    UpLeftDirection
+    AwayFromCenterDirection
+    TowardsCenterDirection
+    AwayFromRisingDiagonalDirection
+    TowardsRisingDiagonalDirection
+    AwayFromFallingDiagonalDirection
+    TowardsFallingDiagonalDirection
+    AwayFromTopLeftDirection
+    TowardsTopLeftDirection
+    AwayFromTopRightDirection
+    TowardsTopRightDirection
+    AwayFromBottomLeftDirection
+    TowardsBottomLeftDirection
+    AwayFromBottomRightDirection
+    TowardsBottomRightDirection
+end
 
 """
     @enum DistributionStyle begin
@@ -574,6 +688,7 @@ end
         minimal_net_data_size::PixelSize = PixelSize(; width = 100, height = 100)
         background_color::String = "white"
         paper_color::String = "white"
+        title_font_size::Int = 17
         legends_gap::Int = 10
     end
 
@@ -590,6 +705,8 @@ compared on the same page. Specifying both the `size` and the `data_size` of the
 
 You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
 area, that is, the margins).
+
+The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
 
 The legends and color scales of a graph (see [`LegendConfiguration`](@ref)) are in a side panel to the right of the
 plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width plus
@@ -609,6 +726,7 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
   - `minimal_net_data_size`: The least size of the net data area in pixels.
   - `background_color`: The color of the area behind the graph itself.
   - `paper_color`: The color of the area around the graph.
+  - `title_font_size`: The font size of the figure's title, in pixels.
   - `legends_gap`: The gap in pixels between the graph and the side panel of legends, between its columns, and between
     the legends of a column.
 """
@@ -638,6 +756,10 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     """
     paper_color::String = "white"
     """
+    The font size of the figure's title, in pixels.
+    """
+    title_font_size::Int = 17
+    """
     The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends of a
     column.
     """
@@ -650,6 +772,7 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
         minimal_net_data_size,
         background_color,
         paper_color,
+        title_font_size,
         legends_gap,
     )
         return new(
@@ -659,12 +782,16 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
             minimal_net_data_size,
             background_color,
             paper_color,
+            checked_integer(title_font_size, "FigureConfiguration.title_font_size"),
             checked_integer(legends_gap, "FigureConfiguration.legends_gap"),
         )
     end
 end
 
 function Base.setproperty!(value::FigureConfiguration, name::Symbol, field_value)
+    if name === :title_font_size
+        return setfield!(value, :title_font_size, checked_integer(field_value, "FigureConfiguration.title_font_size"))
+    end
     if name === :legends_gap
         return setfield!(value, :legends_gap, checked_integer(field_value, "FigureConfiguration.legends_gap"))
     end
@@ -791,38 +918,53 @@ end
 """
     @kwdef mutable struct AxisConfiguration
         scale::ScaleConfiguration = ScaleConfiguration()
-        expand_fraction::Float32 = 0
+        position::AxisPosition = EdgePosition
+        position_value::Maybe{Float32} = nothing
         show_ticks::Bool = true
         ticks_angle::Maybe{Float32} = nothing
+        ticks_font_size::Int = 12
         show_grid::Bool = true
         grid_color::String = "lightgrey"
         title::Maybe{String} = nothing
+        title_font_size::Int = 14
     end
 
 Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown in
 (see [`ScaleConfiguration`](@ref)); the rest says how the axis is drawn.
 
-The `expand_fraction` grows the visible range by this fraction of its size on each side (e.g. `0.01` adds 1% at both
-ends). This keeps round markers at the extreme values from being clipped by the plot border. It is applied in the scaled
-(e.g. log) space, after the `minimum` and `maximum` are determined.
+The plot spans exactly the range of the values, after the `minimum` and `maximum` of the `scale` are applied. Markers of
+points at the ends of the range aren't clipped: they extend past the plot's border, and the margins grow to hold them.
 
-The `show_ticks` and/or `show_grid` can be disabled for a cleaner (though less informative) graph appearance. By default
-the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the tick labels and is measured relative to the axis
-(between -90 and 90): 0 keeps the text parallel to the axis and 90 or -90 stands it perpendicular, positive being
-clockwise. By default (`nothing`) the labels are horizontal, which is the readable orientation for numbers regardless of
-the axis direction. The titles of the annotations next to the tick labels (in a bars graph) follow a set `ticks_angle`.
-By default, a title below an annotation stands up, so the titles of neighbouring annotations don't overlap.
+The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
+[`AxisPosition`](@ref)); the `position_value` is given only with `ValuePosition`, in the other axis' values. The title
+of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are positioned, at
+the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. The position of every
+other axis must be left at its default of `EdgePosition`. Each graph configuration says whether its axes are positioned.
 
-If `title` is specified, it will be shown next to the axis. However, in some cases the correct title depends on the data
-set, so you can override this in the data.
+The `show_ticks` and the `show_grid` (the lines across the plot at the ticks) can be disabled, for a cleaner (though
+less informative) graph appearance. By default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the
+tick labels and is measured relative to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90 or
+-90 stands it perpendicular, positive being clockwise. By default (`nothing`) the labels are horizontal, which is the
+readable orientation for numbers regardless of the axis direction. The titles of the annotations next to the tick labels
+(in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles of
+neighbouring annotations don't overlap.
+
+The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
+(in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.
+
+If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
+correct title depends on the data set, so you can override this in the data.
 
   - `scale`: How to scale the values shown in the axis.
-  - `expand_fraction`: Expand the axis range by this fraction of the data range.
+  - `position`: Where the line of the axis is drawn, across the other axis.
+  - `position_value`: The value of the other axis where the line of the axis is drawn, for a `ValuePosition`.
   - `show_ticks`: Show the tick labels.
   - `ticks_angle`: Rotate the tick labels by this angle, in degrees.
+  - `ticks_font_size`: The font size of the tick labels, in pixels.
   - `show_grid`: Show the grid lines.
   - `grid_color`: The color of the grid lines.
   - `title`: The title of the axis.
+  - `title_font_size`: The font size of the title, in pixels.
 """
 @kwdef mutable struct AxisConfiguration
     """
@@ -830,9 +972,13 @@ set, so you can override this in the data.
     """
     scale::ScaleConfiguration = ScaleConfiguration()
     """
-    Expand the axis range by this fraction of the data range.
+    Where the line of the axis is drawn, across the other axis.
     """
-    expand_fraction::Float32 = 0
+    position::AxisPosition = EdgePosition
+    """
+    The value of the other axis where the line of the axis is drawn, for a `ValuePosition`.
+    """
+    position_value::Maybe{Float32} = nothing
     """
     Show the tick labels.
     """
@@ -841,6 +987,10 @@ set, so you can override this in the data.
     Rotate the tick labels by this angle, in degrees.
     """
     ticks_angle::Maybe{Float32} = nothing
+    """
+    The font size of the tick labels, in pixels.
+    """
+    ticks_font_size::Int = 12
     """
     Show the grid lines.
     """
@@ -853,23 +1003,45 @@ set, so you can override this in the data.
     The title of the axis.
     """
     title::Maybe{String} = nothing
+    """
+    The font size of the title, in pixels.
+    """
+    title_font_size::Int = 14
 
-    function AxisConfiguration(scale, expand_fraction, show_ticks, ticks_angle, show_grid, grid_color, title)
+    function AxisConfiguration(
+        scale,
+        position,
+        position_value,
+        show_ticks,
+        ticks_angle,
+        ticks_font_size,
+        show_grid,
+        grid_color,
+        title,
+        title_font_size,
+    )
         return new(
             scale,
-            checked_number(expand_fraction, "AxisConfiguration.expand_fraction"),
+            position,
+            (position_value === nothing ? nothing : checked_number(position_value, "AxisConfiguration.position_value")),
             show_ticks,
             (ticks_angle === nothing ? nothing : checked_number(ticks_angle, "AxisConfiguration.ticks_angle")),
+            checked_integer(ticks_font_size, "AxisConfiguration.ticks_font_size"),
             show_grid,
             grid_color,
             title,
+            checked_integer(title_font_size, "AxisConfiguration.title_font_size"),
         )
     end
 end
 
 function Base.setproperty!(value::AxisConfiguration, name::Symbol, field_value)
-    if name === :expand_fraction
-        return setfield!(value, :expand_fraction, checked_number(field_value, "AxisConfiguration.expand_fraction"))
+    if name === :position_value
+        return setfield!(
+            value,
+            :position_value,
+            (field_value === nothing ? nothing : checked_number(field_value, "AxisConfiguration.position_value")),
+        )
     end
     if name === :ticks_angle
         return setfield!(
@@ -877,6 +1049,12 @@ function Base.setproperty!(value::AxisConfiguration, name::Symbol, field_value)
             :ticks_angle,
             (field_value === nothing ? nothing : checked_number(field_value, "AxisConfiguration.ticks_angle")),
         )
+    end
+    if name === :ticks_font_size
+        return setfield!(value, :ticks_font_size, checked_integer(field_value, "AxisConfiguration.ticks_font_size"))
+    end
+    if name === :title_font_size
+        return setfield!(value, :title_font_size, checked_integer(field_value, "AxisConfiguration.title_font_size"))
     end
     return setfield!(value, name, convert(fieldtype(AxisConfiguration, name), field_value))
 end
@@ -1206,10 +1384,13 @@ end
         height::Maybe{Float32} = nothing
         column::Maybe{Int} = nothing
         order::Maybe{Float32} = nothing
+        font_size::Int = 12
+        title_font_size::Int = 14
     end
 
 Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other fields
-control its place in the side panel to the right of the graph, and can only be specified if `show` is set.
+control its place in the side panel to the right of the graph and its text, and can only be specified (or changed from
+their defaults) if `show` is set.
 
 The `width` is in pixels. By default it is computed from the legend's content. The `height` is a fraction of the plot's
 height. The `column` is the index of the side panel's column the legend is placed in, where 1 is the column next to the
@@ -1220,11 +1401,17 @@ color scale and 3 for a legend of sizes, and legends of the same `order` keep th
 example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and the color
 scales.
 
+The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
+`title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the
+`font_size`.
+
   - `show`: Show the legend.
   - `width`: The width of the legend in pixels (computed from its content by default).
   - `height`: The height of the legend as a fraction of the plot's height.
   - `column`: The (1-based) column of the side panel the legend is in.
   - `order`: The order of the legend in its column.
+  - `font_size`: The font size of the entries (or of the tick labels of a color scale), in pixels.
+  - `title_font_size`: The font size of the title, in pixels.
 """
 @kwdef mutable struct LegendConfiguration
     """
@@ -1247,14 +1434,24 @@ scales.
     The order of the legend in its column.
     """
     order::Maybe{Float32} = nothing
+    """
+    The font size of the entries (or of the tick labels of a color scale), in pixels.
+    """
+    font_size::Int = 12
+    """
+    The font size of the title, in pixels.
+    """
+    title_font_size::Int = 14
 
-    function LegendConfiguration(show, width, height, column, order)
+    function LegendConfiguration(show, width, height, column, order, font_size, title_font_size)
         return new(
             show,
             (width === nothing ? nothing : checked_integer(width, "LegendConfiguration.width")),
             (height === nothing ? nothing : checked_number(height, "LegendConfiguration.height")),
             (column === nothing ? nothing : checked_integer(column, "LegendConfiguration.column")),
             (order === nothing ? nothing : checked_number(order, "LegendConfiguration.order")),
+            checked_integer(font_size, "LegendConfiguration.font_size"),
+            checked_integer(title_font_size, "LegendConfiguration.title_font_size"),
         )
     end
 end
@@ -1287,6 +1484,12 @@ function Base.setproperty!(value::LegendConfiguration, name::Symbol, field_value
             :order,
             (field_value === nothing ? nothing : checked_number(field_value, "LegendConfiguration.order")),
         )
+    end
+    if name === :font_size
+        return setfield!(value, :font_size, checked_integer(field_value, "LegendConfiguration.font_size"))
+    end
+    if name === :title_font_size
+        return setfield!(value, :title_font_size, checked_integer(field_value, "LegendConfiguration.title_font_size"))
     end
     return setfield!(value, name, convert(fieldtype(LegendConfiguration, name), field_value))
 end
@@ -2213,13 +2416,78 @@ function Base.setproperty!(value::ScattersConfiguration, name::Symbol, field_val
 end
 
 """
+    @kwdef mutable struct LabelsConfiguration
+        font_size::Int = 12
+        color::Maybe{String} = "black"
+        background_color::Maybe{String} = nothing
+        border::LineConfiguration = LineConfiguration(; style = nothing)
+        line::LineConfiguration = LineConfiguration(; width = 1, color = "grey")
+    end
+
+Configure the labels of the points of a [`PointsGraphData`](@ref) which have a direction in its `label_directions`. Each
+label is the name of its point, shown next to the point in the general direction given for it (see
+[`LabelDirection`](@ref)), and connected to it by a `line`. SomeGraphs places the labels so they hide each other and the
+points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels of points
+outside the shown range of a zoomed figure are hidden.
+
+The text is `font_size` pixels, in the `color`. If the `color` is `nothing`, each label is in the color of its point.
+
+If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
+around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is `nothing`, each
+line is in the color of its point. If its `style` is `nothing`, no line is drawn. The `border` and the `line` can only
+be solid, and their `is_filled` must not be set.
+
+The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
+
+  - `font_size`: The font size of the labels, in pixels.
+  - `color`: The color of the labels' text, or `nothing` for the color of each point.
+  - `background_color`: The color filling the box of each label.
+  - `border`: The border around the box of each label.
+  - `line`: The line connecting each label to its point.
+"""
+@kwdef mutable struct LabelsConfiguration
+    """
+    The font size of the labels, in pixels.
+    """
+    font_size::Int = 12
+    """
+    The color of the labels' text, or `nothing` for the color of each point.
+    """
+    color::Maybe{String} = "black"
+    """
+    The color filling the box of each label.
+    """
+    background_color::Maybe{String} = nothing
+    """
+    The border around the box of each label.
+    """
+    border::LineConfiguration = LineConfiguration(; style = nothing)
+    """
+    The line connecting each label to its point.
+    """
+    line::LineConfiguration = LineConfiguration(; width = 1, color = "grey")
+
+    function LabelsConfiguration(font_size, color, background_color, border, line)
+        return new(checked_integer(font_size, "LabelsConfiguration.font_size"), color, background_color, border, line)
+    end
+end
+
+function Base.setproperty!(value::LabelsConfiguration, name::Symbol, field_value)
+    if name === :font_size
+        return setfield!(value, :font_size, checked_integer(field_value, "LabelsConfiguration.font_size"))
+    end
+    return setfield!(value, name, convert(fieldtype(LabelsConfiguration, name), field_value))
+end
+
+"""
     @kwdef mutable struct PointsGraphConfiguration <: AbstractGraphConfiguration
         figure::FigureConfiguration = FigureConfiguration()
-        x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
-        y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        x_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
+        y_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
         same_scale::Bool = false
         points::ScattersConfiguration = ScattersConfiguration()
         points_title::Maybe{String} = nothing
+        labels::LabelsConfiguration = LabelsConfiguration()
         borders::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
         edges::ScattersConfiguration = ScattersConfiguration(; sizes = SizesConfiguration(; smallest = 2, span = 8))
         edges_style::LineStyle = SolidLine
@@ -2232,6 +2500,8 @@ end
 Configure a graph for showing a scatter of points and/or edges.
 
 The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+
+The `labels` configure how the labels of the points are shown (see [`LabelsConfiguration`](@ref)).
 
 The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their sizes
 can draw.
@@ -2260,6 +2530,12 @@ of the graph does the same whatever its width. Like `diagonal_bands`, this requi
 A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its real
 place.
 
+The points at the extreme values aren't clipped by the plot's border: they extend past it, and the margins grow to hold
+them. The arrow of a point outside an explicit range ends at the plot's border, inside the plot.
+
+Both axes are positioned (see [`AxisConfiguration`](@ref)). By default, the line of each axis is at the minimum of the
+other axis' values.
+
 There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`,
 `borders` and/or `edges`. There's no way to create a legend for edge styles.
 
@@ -2272,6 +2548,7 @@ didn't find (m)any use cases for them.
   - `same_scale`: Give one unit the same length on both axes.
   - `points`: How to show the points.
   - `points_title`: The title of the names of the points in their hovers, as `title: name`.
+  - `labels`: How to show the labels of the points.
   - `borders`: How to show the borders drawn under the points.
   - `edges`: How to show the edges between points.
   - `edges_style`: The style of the edges.
@@ -2288,11 +2565,11 @@ didn't find (m)any use cases for them.
     """
     The horizontal axis.
     """
-    x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    x_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
     """
     The vertical axis.
     """
-    y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    y_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
     """
     Give one unit the same length on both axes.
     """
@@ -2305,6 +2582,10 @@ didn't find (m)any use cases for them.
     The title of the names of the points in their hovers, as `title: name`.
     """
     points_title::Maybe{String} = nothing
+    """
+    How to show the labels of the points.
+    """
+    labels::LabelsConfiguration = LabelsConfiguration()
     """
     How to show the borders drawn under the points.
     """
@@ -2340,15 +2621,21 @@ end
         colors::VectorValuesData = VectorValuesData()
         sizes::VectorValuesData = VectorValuesData()
         entities::VectorEntitiesData = VectorEntitiesData()
+        label_directions::Maybe{AbstractVector{<:Maybe{LabelDirection}}} = nothing
     end
 
 The per-point data of a [`PointsGraphData`](@ref), other than the coordinates: the `colors` and `sizes` values, and the
 names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It mirrors the
 `points` of the [`PointsGraphConfiguration`](@ref).
 
+The `label_directions` give the points shown with a label (see [`LabelsConfiguration`](@ref)). Each is the general
+direction of the label of its point (see [`LabelDirection`](@ref)), or `nothing` for no label. The label is the point's
+name, so specifying any direction requires the names. Hidden points have no labels.
+
   - `colors`: The color of each point; their title is the legend title.
   - `sizes`: The size of each point; their title is the sizes legend title.
   - `entities`: The names, hovers, mask and draw order of the points.
+  - `label_directions`: The [`LabelDirection`](@ref) of the label of each point (or `nothing` for no label), if any.
 """
 @kwdef mutable struct PointsData
     """
@@ -2363,6 +2650,10 @@ names, hovers, mask and order of the points (`entities`). The order is the order
     The names, hovers, mask and draw order of the points.
     """
     entities::VectorEntitiesData = VectorEntitiesData()
+    """
+    The [`LabelDirection`](@ref) of the label of each point (or `nothing` for no label), if any.
+    """
+    label_directions::Maybe{AbstractVector{<:Maybe{LabelDirection}}} = nothing
 end
 
 """
@@ -2716,8 +3007,8 @@ end
 """
     @kwdef mutable struct LineGraphConfiguration <: AbstractGraphConfiguration
         figure::FigureConfiguration = FigureConfiguration()
-        x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
-        y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        x_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
+        y_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
         same_scale::Bool = false
         line::LineConfiguration = LineConfiguration()
         show_points::Bool = false
@@ -2734,6 +3025,8 @@ Configure a graph for showing a single line.
 If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
 `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale` are
 similar to [`PointsGraphConfiguration`](@ref).
+
+Both axes are positioned, as in [`PointsGraphConfiguration`](@ref).
 
   - `figure`: How to size the overall figure.
   - `x_axis`: The horizontal axis.
@@ -2756,11 +3049,11 @@ similar to [`PointsGraphConfiguration`](@ref).
     """
     The horizontal axis.
     """
-    x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    x_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
     """
     The vertical axis.
     """
-    y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    y_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
     """
     Give one unit the same length on both axes.
     """
@@ -2913,8 +3206,8 @@ end
 """
     @kwdef mutable struct LinesGraphConfiguration <: AbstractGraphConfiguration
         figure::FigureConfiguration = FigureConfiguration()
-        x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
-        y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        x_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
+        y_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
         same_scale::Bool = false
         line::LineConfiguration = LineConfiguration()
         show_points::Bool = false
@@ -2936,6 +3229,8 @@ must specify the `name` of each shown line.
 If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log `y_axis`.
 Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With `StackFractions`,
 the (scaled) values must not be negative.
+
+Both axes are positioned, as in [`PointsGraphConfiguration`](@ref).
 
   - `figure`: How to size the overall figure.
   - `x_axis`: The horizontal axis.
@@ -2960,11 +3255,11 @@ the (scaled) values must not be negative.
     """
     The horizontal axis.
     """
-    x_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    x_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
     """
     The vertical axis.
     """
-    y_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    y_axis::AxisConfiguration = AxisConfiguration(; position = MinimumPosition)
     """
     Give one unit the same length on both axes.
     """
@@ -3238,28 +3533,28 @@ end
 
 """
     @kwdef mutable struct BarsConfiguration
-        gap::Float32 = 0.02
+        gap::Int = 2
     end
 
-Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of
-fractions of the total graph size.
+Configure the bars of a bars graph. The `gap` is the pixels between adjacent bars. The gaps are part of the data area,
+so many bars need a wide enough plot (see [`FigureConfiguration`](@ref)).
 
-  - `gap`: The gap between the bars, as a fraction of the total graph size.
+  - `gap`: The gap between adjacent bars, in pixels.
 """
 @kwdef mutable struct BarsConfiguration
     """
-    The gap between the bars, as a fraction of the total graph size.
+    The gap between adjacent bars, in pixels.
     """
-    gap::Float32 = 0.02
+    gap::Int = 2
 
     function BarsConfiguration(gap)
-        return new(checked_number(gap, "BarsConfiguration.gap"))
+        return new(checked_integer(gap, "BarsConfiguration.gap"))
     end
 end
 
 function Base.setproperty!(value::BarsConfiguration, name::Symbol, field_value)
     if name === :gap
-        return setfield!(value, :gap, checked_number(field_value, "BarsConfiguration.gap"))
+        return setfield!(value, :gap, checked_integer(field_value, "BarsConfiguration.gap"))
     end
     return setfield!(value, name, convert(fieldtype(BarsConfiguration, name), field_value))
 end
@@ -3267,8 +3562,8 @@ end
 """
     @kwdef mutable struct BarsGraphConfiguration <: AbstractGraphConfiguration
         figure::FigureConfiguration = FigureConfiguration()
-        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
-        bar_axis::AxisConfiguration = AxisConfiguration()
+        value_axis::AxisConfiguration = AxisConfiguration()
+        bar_axis::AxisConfiguration = AxisConfiguration(; position = ZeroPosition)
         value_bands::BandsConfiguration = BandsConfiguration()
         values_orientation::ValuesOrientation = VerticalValues
         colors::ColorsConfiguration = ColorsConfiguration()
@@ -3285,12 +3580,14 @@ automatically by Plotly), in combination with the data bar colors (if any). A ba
 `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations
 shown next to the bars.
 
-The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have no
-meaning for an axis of names.
-
-The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so the
-bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`)
-overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.
+The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as the
+rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see
+[`AxisPosition`](@ref)) draws a line across the bars: by default (`ZeroPosition`) at the zero of the values, which is
+where a bar is measured from. Then the `value_axis` always shows zero, however far from it the values are, so the bars
+show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`) overrides
+this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the line is drawn
+there. A `MinimumPosition` draws the line at the plot's edge, under the bars, and an `EdgePosition` draws none. A
+`ValuePosition` isn't supported. The `value_axis` isn't positioned, so it must keep its default `EdgePosition`.
 
   - `figure`: How to size the overall figure.
   - `value_axis`: The axis showing the values of the bars.
@@ -3309,11 +3606,11 @@ overrides this. A log scale never reaches zero, so there a bar is measured from 
     """
     The axis showing the values of the bars.
     """
-    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    value_axis::AxisConfiguration = AxisConfiguration()
     """
     The axis listing the bars.
     """
-    bar_axis::AxisConfiguration = AxisConfiguration()
+    bar_axis::AxisConfiguration = AxisConfiguration(; position = ZeroPosition)
     """
     Bands partitioning the graph by the value axis.
     """
@@ -3413,8 +3710,8 @@ end
 """
     @kwdef mutable struct SeriesBarsGraphConfiguration <: AbstractGraphConfiguration
         figure::FigureConfiguration = FigureConfiguration()
-        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
-        bar_axis::AxisConfiguration = AxisConfiguration()
+        value_axis::AxisConfiguration = AxisConfiguration()
+        bar_axis::AxisConfiguration = AxisConfiguration(; position = ZeroPosition)
         values_orientation::ValuesOrientation = VerticalValues
         bars::BarsConfiguration = BarsConfiguration()
         annotations::AnnotationSize = AnnotationSize()
@@ -3432,9 +3729,8 @@ other. Alternatively, setting `sub_graphs.separate` will plot each series in its
 the bars will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking can't be
 combined with a log `value_axis`.
 
-The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so the
-bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`)
-overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.
+The `bar_axis` and the `value_axis` are as in [`BarsGraphConfiguration`](@ref). With a `ZeroPosition` of the `bar_axis`,
+the line is drawn at zero in each value axis.
 
 If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the left
 (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair therefore
@@ -3461,11 +3757,11 @@ With them, each pair is a sub-graph, with two value axes of its own, and the `su
     """
     The axis showing the values of the bars.
     """
-    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    value_axis::AxisConfiguration = AxisConfiguration()
     """
     The axis listing the bars.
     """
-    bar_axis::AxisConfiguration = AxisConfiguration()
+    bar_axis::AxisConfiguration = AxisConfiguration(; position = ZeroPosition)
     """
     Whether the values are shown in the vertical or the horizontal axis.
     """
@@ -3684,7 +3980,7 @@ end
     @kwdef mutable struct DistributionGraphConfiguration <: AbstractGraphConfiguration
         figure::FigureConfiguration = FigureConfiguration()
         distribution::DistributionConfiguration = DistributionConfiguration()
-        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        value_axis::AxisConfiguration = AxisConfiguration()
         value_bands::BandsConfiguration = BandsConfiguration()
         density_axis::AxisConfiguration = AxisConfiguration()
         cumulative_bands::BandsConfiguration = BandsConfiguration()
@@ -3696,6 +3992,8 @@ default for the other styles, which have no meaningful density scale. The `densi
 its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style` is
 `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
 `distribution.normalize` and `density_axis.scale.percent` settings.
+
+Neither axis is positioned (see [`AxisConfiguration`](@ref)), so both must keep their default `EdgePosition`.
 
   - `figure`: How to size the overall figure.
   - `distribution`: How to show the distribution.
@@ -3716,7 +4014,7 @@ its `percent` requires the `distribution.normalize`. The `cumulative_bands` are 
     """
     The axis showing the values.
     """
-    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    value_axis::AxisConfiguration = AxisConfiguration()
     """
     Bands partitioning the graph by the value axis.
     """
@@ -3735,7 +4033,7 @@ end
     @kwdef mutable struct DistributionsGraphConfiguration <: AbstractGraphConfiguration
         figure::FigureConfiguration = FigureConfiguration()
         distribution::DistributionConfiguration = DistributionConfiguration()
-        value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+        value_axis::AxisConfiguration = AxisConfiguration()
         value_bands::BandsConfiguration = BandsConfiguration()
         density_axis::AxisConfiguration = AxisConfiguration()
         series_axis::AxisConfiguration = AxisConfiguration()
@@ -3751,12 +4049,15 @@ is a fallback title of the cross-series names axis instead, so it can't be combi
 
 By default, the distributions are plotted next to each other, each in its own sub-graph (see
 [`SubGraphsConfiguration`](@ref)). If `sub_graphs.separate` is `false`, overlay the distributions on top of each other;
-this can't be done for the box styles.
+this can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show through.
 
 With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next to
 the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
 parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not applicable.
 Otherwise, the `series_axis` must be left at its default.
+
+No axis is positioned, as in the single-distribution graph (see [`AxisConfiguration`](@ref)), so all three must keep
+their default `EdgePosition`.
 
   - `figure`: How to size the overall figure.
   - `distribution`: How to show each distribution.
@@ -3778,7 +4079,7 @@ Otherwise, the `series_axis` must be left at its default.
     """
     The axis showing the values.
     """
-    value_axis::AxisConfiguration = AxisConfiguration(; expand_fraction = 0.01)
+    value_axis::AxisConfiguration = AxisConfiguration()
     """
     Bands partitioning the graph by the value axis.
     """
@@ -3983,8 +4284,11 @@ end
 """
     @kwdef mutable struct HeatmapSideConfiguration
         title::Maybe{String} = nothing
+        title_font_size::Int = 14
         show_ticks::Bool = true
         ticks_angle::Maybe{Float32} = nothing
+        ticks_font_size::Int = 12
+        alternate_names::Bool = false
         annotations::AnnotationSize = AnnotationSize()
         tree_source::Maybe{TreeSource} = nothing
         order_source::Maybe{OrderSource} = nothing
@@ -3998,8 +4302,8 @@ end
         max_entries_per_pixel::Int = 10
     end
 
-Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side. The
-`annotations` are the sizes of the annotations shown next to the entries.
+Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
+`title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
 
 A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see [`GraphSizes`](@ref)).
 A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
@@ -4009,7 +4313,13 @@ The entries are labelled by their names from the [`HeatmapSideData`](@ref), if t
 line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the axis,
 as in [`AxisConfiguration`](@ref)). The titles of the other side's annotations line up with these labels, so they follow
 a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring annotations
-don't overlap.
+don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles have the same size. A smaller
+size fits more labels.
+
+If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st, 3rd,
+... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side (right of
+the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have twice the room
+of an entry. This requires `show_ticks`.
 
 The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree comes
 from (see [`TreeSource`](@ref)) and the `order_source` says where the order comes from (see [`OrderSource`](@ref)). A
@@ -4094,8 +4404,11 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
 `is_filled` field shouldn't be set as it has no meaning here.
 
   - `title`: The title of the axis.
+  - `title_font_size`: The font size of the title, in pixels.
   - `show_ticks`: Show the tick labels (the names of the entries).
   - `ticks_angle`: Rotate the tick labels by this angle, in degrees.
+  - `ticks_font_size`: The font size of the tick labels, in pixels.
+  - `alternate_names`: Show every other tick label on the opposite side of the heatmap.
   - `annotations`: The size of the annotations shown next to the entries.
   - `tree_source`: Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.
   - `order_source`: Where the order of the entries comes from; by default, inferred from what is given.
@@ -4114,6 +4427,10 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     """
     title::Maybe{String} = nothing
     """
+    The font size of the title, in pixels.
+    """
+    title_font_size::Int = 14
+    """
     Show the tick labels (the names of the entries).
     """
     show_ticks::Bool = true
@@ -4121,6 +4438,14 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     Rotate the tick labels by this angle, in degrees.
     """
     ticks_angle::Maybe{Float32} = nothing
+    """
+    The font size of the tick labels, in pixels.
+    """
+    ticks_font_size::Int = 12
+    """
+    Show every other tick label on the opposite side of the heatmap.
+    """
+    alternate_names::Bool = false
     """
     The size of the annotations shown next to the entries.
     """
@@ -4168,8 +4493,11 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
 
     function HeatmapSideConfiguration(
         title,
+        title_font_size,
         show_ticks,
         ticks_angle,
+        ticks_font_size,
+        alternate_names,
         annotations,
         tree_source,
         order_source,
@@ -4184,8 +4512,11 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     )
         return new(
             title,
+            checked_integer(title_font_size, "HeatmapSideConfiguration.title_font_size"),
             show_ticks,
             (ticks_angle === nothing ? nothing : checked_number(ticks_angle, "HeatmapSideConfiguration.ticks_angle")),
+            checked_integer(ticks_font_size, "HeatmapSideConfiguration.ticks_font_size"),
+            alternate_names,
             annotations,
             tree_source,
             order_source,
@@ -4202,11 +4533,25 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
 end
 
 function Base.setproperty!(value::HeatmapSideConfiguration, name::Symbol, field_value)
+    if name === :title_font_size
+        return setfield!(
+            value,
+            :title_font_size,
+            checked_integer(field_value, "HeatmapSideConfiguration.title_font_size"),
+        )
+    end
     if name === :ticks_angle
         return setfield!(
             value,
             :ticks_angle,
             (field_value === nothing ? nothing : checked_number(field_value, "HeatmapSideConfiguration.ticks_angle")),
+        )
+    end
+    if name === :ticks_font_size
+        return setfield!(
+            value,
+            :ticks_font_size,
+            checked_integer(field_value, "HeatmapSideConfiguration.ticks_font_size"),
         )
     end
     if name === :groups_gap
@@ -4622,7 +4967,10 @@ function Base.convert(::Type{MarginsConfiguration}, value::Tuple{Any, Any, Any, 
     return MarginsConfiguration(; left = value[1], bottom = value[2], right = value[3], top = value[4])
 end
 
-function Base.convert(::Type{FigureConfiguration}, value::Tuple{Any, Any, Any, Any, Any, Any, Any})::FigureConfiguration
+function Base.convert(
+    ::Type{FigureConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any},
+)::FigureConfiguration
     return FigureConfiguration(;
         margins = value[1],
         size = value[2],
@@ -4630,7 +4978,8 @@ function Base.convert(::Type{FigureConfiguration}, value::Tuple{Any, Any, Any, A
         minimal_net_data_size = value[4],
         background_color = value[5],
         paper_color = value[6],
-        legends_gap = value[7],
+        title_font_size = value[7],
+        legends_gap = value[8],
     )
 end
 
@@ -4646,15 +4995,21 @@ function Base.convert(::Type{ScaleConfiguration}, value::Tuple{Any, Any, Any, An
     )
 end
 
-function Base.convert(::Type{AxisConfiguration}, value::Tuple{Any, Any, Any, Any, Any, Any, Any})::AxisConfiguration
+function Base.convert(
+    ::Type{AxisConfiguration},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+)::AxisConfiguration
     return AxisConfiguration(;
         scale = value[1],
-        expand_fraction = value[2],
-        show_ticks = value[3],
-        ticks_angle = value[4],
-        show_grid = value[5],
-        grid_color = value[6],
-        title = value[7],
+        position = value[2],
+        position_value = value[3],
+        show_ticks = value[4],
+        ticks_angle = value[5],
+        ticks_font_size = value[6],
+        show_grid = value[7],
+        grid_color = value[8],
+        title = value[9],
+        title_font_size = value[10],
     )
 end
 
@@ -4686,13 +5041,15 @@ function Base.convert(::Type{CategoricalPalette}, value::Tuple{Any, Any})::Categ
     return CategoricalPalette(; keys = value[1], colors = value[2])
 end
 
-function Base.convert(::Type{LegendConfiguration}, value::Tuple{Any, Any, Any, Any, Any})::LegendConfiguration
+function Base.convert(::Type{LegendConfiguration}, value::Tuple{Any, Any, Any, Any, Any, Any, Any})::LegendConfiguration
     return LegendConfiguration(;
         show = value[1],
         width = value[2],
         height = value[3],
         column = value[4],
         order = value[5],
+        font_size = value[6],
+        title_font_size = value[7],
     )
 end
 
@@ -4796,9 +5153,19 @@ function Base.convert(::Type{ScattersConfiguration}, value::Tuple{Any, Any, Any,
     )
 end
 
+function Base.convert(::Type{LabelsConfiguration}, value::Tuple{Any, Any, Any, Any, Any})::LabelsConfiguration
+    return LabelsConfiguration(;
+        font_size = value[1],
+        color = value[2],
+        background_color = value[3],
+        border = value[4],
+        line = value[5],
+    )
+end
+
 function Base.convert(
     ::Type{PointsGraphConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::PointsGraphConfiguration
     return PointsGraphConfiguration(;
         figure = value[1],
@@ -4807,18 +5174,19 @@ function Base.convert(
         same_scale = value[4],
         points = value[5],
         points_title = value[6],
-        borders = value[7],
-        edges = value[8],
-        edges_style = value[9],
-        edges_over_points = value[10],
-        vertical_bands = value[11],
-        horizontal_bands = value[12],
-        diagonal_bands = value[13],
+        labels = value[7],
+        borders = value[8],
+        edges = value[9],
+        edges_style = value[10],
+        edges_over_points = value[11],
+        vertical_bands = value[12],
+        horizontal_bands = value[13],
+        diagonal_bands = value[14],
     )
 end
 
-function Base.convert(::Type{PointsData}, value::Tuple{Any, Any, Any})::PointsData
-    return PointsData(; colors = value[1], sizes = value[2], entities = value[3])
+function Base.convert(::Type{PointsData}, value::Tuple{Any, Any, Any, Any})::PointsData
+    return PointsData(; colors = value[1], sizes = value[2], entities = value[3], label_directions = value[4])
 end
 
 function Base.convert(::Type{BordersData}, value::Tuple{Any, Any, Any})::BordersData
@@ -5094,23 +5462,26 @@ end
 
 function Base.convert(
     ::Type{HeatmapSideConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::HeatmapSideConfiguration
     return HeatmapSideConfiguration(;
         title = value[1],
-        show_ticks = value[2],
-        ticks_angle = value[3],
-        annotations = value[4],
-        tree_source = value[5],
-        order_source = value[6],
-        linkage = value[7],
-        metric = value[8],
-        include_hidden = value[9],
-        groups_gap = value[10],
-        subgroups_gap = value[11],
-        dendogram_size = value[12],
-        dendogram_line = value[13],
-        max_entries_per_pixel = value[14],
+        title_font_size = value[2],
+        show_ticks = value[3],
+        ticks_angle = value[4],
+        ticks_font_size = value[5],
+        alternate_names = value[6],
+        annotations = value[7],
+        tree_source = value[8],
+        order_source = value[9],
+        linkage = value[10],
+        metric = value[11],
+        include_hidden = value[12],
+        groups_gap = value[13],
+        subgroups_gap = value[14],
+        dendogram_size = value[15],
+        dendogram_line = value[16],
+        max_entries_per_pixel = value[17],
     )
 end
 
@@ -6518,6 +6889,7 @@ function write_struct(value::FigureConfiguration, writer::WireWriter, path::Abst
         "minimal_net_data_size" => write_struct(value.minimal_net_data_size, writer, "$(path).minimal_net_data_size"),
         "background_color" => write_string(value.background_color, "$(path).background_color"),
         "paper_color" => write_string(value.paper_color, "$(path).paper_color"),
+        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
         "legends_gap" => write_integer(value.legends_gap, "$(path).legends_gap"),
     )
 end
@@ -6531,7 +6903,16 @@ function read_struct(
     object = read_object(
         json,
         path,
-        ("margins", "size", "data_size", "minimal_net_data_size", "background_color", "paper_color", "legends_gap"),
+        (
+            "margins",
+            "size",
+            "data_size",
+            "minimal_net_data_size",
+            "background_color",
+            "paper_color",
+            "title_font_size",
+            "legends_gap",
+        ),
         nothing,
     )
     return FigureConfiguration(
@@ -6541,6 +6922,7 @@ function read_struct(
         read_struct(PixelSize, object["minimal_net_data_size"], reader, "$(path).minimal_net_data_size"),
         read_string(object["background_color"], "$(path).background_color"),
         read_string(object["paper_color"], "$(path).paper_color"),
+        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
         read_field_integer(object["legends_gap"], "$(path).legends_gap"),
     )
 end
@@ -6605,13 +6987,19 @@ end
 function write_struct(value::AxisConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "scale" => write_struct(value.scale, writer, "$(path).scale"),
-        "expand_fraction" => write_number(value.expand_fraction, "$(path).expand_fraction"),
+        "position" => string(value.position),
+        "position_value" => (
+            let maybe_0 = value.position_value
+                maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).position_value")
+            end
+        ),
         "show_ticks" => write_boolean(value.show_ticks, "$(path).show_ticks"),
         "ticks_angle" => (
             let maybe_0 = value.ticks_angle
                 maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).ticks_angle")
             end
         ),
+        "ticks_font_size" => write_integer(value.ticks_font_size, "$(path).ticks_font_size"),
         "show_grid" => write_boolean(value.show_grid, "$(path).show_grid"),
         "grid_color" => write_string(value.grid_color, "$(path).grid_color"),
         "title" => (
@@ -6619,6 +7007,7 @@ function write_struct(value::AxisConfiguration, writer::WireWriter, path::Abstra
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).title")
             end
         ),
+        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
     )
 end
 
@@ -6631,17 +7020,37 @@ function read_struct(
     object = read_object(
         json,
         path,
-        ("scale", "expand_fraction", "show_ticks", "ticks_angle", "show_grid", "grid_color", "title"),
+        (
+            "scale",
+            "position",
+            "position_value",
+            "show_ticks",
+            "ticks_angle",
+            "ticks_font_size",
+            "show_grid",
+            "grid_color",
+            "title",
+            "title_font_size",
+        ),
         nothing,
     )
     return AxisConfiguration(
         read_struct(ScaleConfiguration, object["scale"], reader, "$(path).scale"),
-        read_float32(object["expand_fraction"], "$(path).expand_fraction"),
+        read_enum(AxisPosition, object["position"], "$(path).position"),
+        (
+            if object["position_value"] === nothing
+                nothing
+            else
+                read_float32(object["position_value"], "$(path).position_value")
+            end
+        ),
         read_boolean(object["show_ticks"], "$(path).show_ticks"),
         (object["ticks_angle"] === nothing ? nothing : read_float32(object["ticks_angle"], "$(path).ticks_angle")),
+        read_field_integer(object["ticks_font_size"], "$(path).ticks_font_size"),
         read_boolean(object["show_grid"], "$(path).show_grid"),
         read_string(object["grid_color"], "$(path).grid_color"),
         (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
+        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
     )
 end
 
@@ -6862,6 +7271,8 @@ function write_struct(value::LegendConfiguration, ::WireWriter, path::AbstractSt
                 maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).order")
             end
         ),
+        "font_size" => write_integer(value.font_size, "$(path).font_size"),
+        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
     )
 end
 
@@ -6871,13 +7282,16 @@ function read_struct(
     ::WireReader,
     path::AbstractString,
 )::LegendConfiguration
-    object = read_object(json, path, ("show", "width", "height", "column", "order"), nothing)
+    object =
+        read_object(json, path, ("show", "width", "height", "column", "order", "font_size", "title_font_size"), nothing)
     return LegendConfiguration(
         read_boolean(object["show"], "$(path).show"),
         (object["width"] === nothing ? nothing : read_field_integer(object["width"], "$(path).width")),
         (object["height"] === nothing ? nothing : read_float32(object["height"], "$(path).height")),
         (object["column"] === nothing ? nothing : read_field_integer(object["column"], "$(path).column")),
         (object["order"] === nothing ? nothing : read_float32(object["order"], "$(path).order")),
+        read_field_integer(object["font_size"], "$(path).font_size"),
+        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
     )
 end
 
@@ -7560,6 +7974,46 @@ function read_struct(
     )
 end
 
+function write_struct(value::LabelsConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "font_size" => write_integer(value.font_size, "$(path).font_size"),
+        "color" => (
+            let maybe_0 = value.color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).color")
+            end
+        ),
+        "background_color" => (
+            let maybe_0 = value.background_color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).background_color")
+            end
+        ),
+        "border" => write_struct(value.border, writer, "$(path).border"),
+        "line" => write_struct(value.line, writer, "$(path).line"),
+    )
+end
+
+function read_struct(
+    ::Type{LabelsConfiguration},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::LabelsConfiguration
+    object = read_object(json, path, ("font_size", "color", "background_color", "border", "line"), nothing)
+    return LabelsConfiguration(
+        read_field_integer(object["font_size"], "$(path).font_size"),
+        (object["color"] === nothing ? nothing : read_string(object["color"], "$(path).color")),
+        (
+            if object["background_color"] === nothing
+                nothing
+            else
+                read_string(object["background_color"], "$(path).background_color")
+            end
+        ),
+        read_struct(LineConfiguration, object["border"], reader, "$(path).border"),
+        read_struct(LineConfiguration, object["line"], reader, "$(path).line"),
+    )
+end
+
 function write_struct(value::PointsGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "kind" => "PointsGraphConfiguration",
@@ -7573,6 +8027,7 @@ function write_struct(value::PointsGraphConfiguration, writer::WireWriter, path:
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).points_title")
             end
         ),
+        "labels" => write_struct(value.labels, writer, "$(path).labels"),
         "borders" => write_struct(value.borders, writer, "$(path).borders"),
         "edges" => write_struct(value.edges, writer, "$(path).edges"),
         "edges_style" => string(value.edges_style),
@@ -7599,6 +8054,7 @@ function read_struct(
             "same_scale",
             "points",
             "points_title",
+            "labels",
             "borders",
             "edges",
             "edges_style",
@@ -7616,6 +8072,7 @@ function read_struct(
         read_boolean(object["same_scale"], "$(path).same_scale"),
         read_struct(ScattersConfiguration, object["points"], reader, "$(path).points"),
         (object["points_title"] === nothing ? nothing : read_string(object["points_title"], "$(path).points_title")),
+        read_struct(LabelsConfiguration, object["labels"], reader, "$(path).labels"),
         read_struct(ScattersConfiguration, object["borders"], reader, "$(path).borders"),
         read_struct(ScattersConfiguration, object["edges"], reader, "$(path).edges"),
         read_enum(LineStyle, object["edges_style"], "$(path).edges_style"),
@@ -7631,15 +8088,47 @@ function write_struct(value::PointsData, writer::WireWriter, path::AbstractStrin
         "colors" => write_struct(value.colors, writer, "$(path).colors"),
         "sizes" => write_struct(value.sizes, writer, "$(path).sizes"),
         "entities" => write_struct(value.entities, writer, "$(path).entities"),
+        "label_directions" => (
+            let maybe_0 = value.label_directions
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        Union{Nothing, String},
+                        (element_0, path_0) -> (
+                            let maybe_1 = element_0
+                                maybe_1 === nothing ? nothing : string(maybe_1)
+                            end
+                        ),
+                        maybe_0,
+                        "$(path).label_directions",
+                    )::Vector{Union{Nothing, String}}
+                end
+            end
+        ),
     )
 end
 
 function read_struct(::Type{PointsData}, @nospecialize(json), reader::WireReader, path::AbstractString)::PointsData
-    object = read_object(json, path, ("colors", "sizes", "entities"), nothing)
+    object = read_object(json, path, ("colors", "sizes", "entities", "label_directions"), nothing)
     return PointsData(
         read_struct(VectorValuesData, object["colors"], reader, "$(path).colors"),
         read_struct(VectorValuesData, object["sizes"], reader, "$(path).sizes"),
         read_struct(VectorEntitiesData, object["entities"], reader, "$(path).entities"),
+        (
+            if object["label_directions"] === nothing
+                nothing
+            else
+                read_vector(
+                    Union{Nothing, LabelDirection},
+                    (element_0, path_0) ->
+                        (element_0 === nothing ? nothing : read_enum(LabelDirection, element_0, path_0)),
+                    object["label_directions"],
+                    "$(path).label_directions",
+                )
+            end
+        ),
     )
 end
 
@@ -8255,7 +8744,7 @@ function read_struct(::Type{LinesGraph}, @nospecialize(json), reader::WireReader
 end
 
 function write_struct(value::BarsConfiguration, ::WireWriter, path::AbstractString)::Dict{String, Any}
-    return Dict{String, Any}("gap" => write_number(value.gap, "$(path).gap"))
+    return Dict{String, Any}("gap" => write_integer(value.gap, "$(path).gap"))
 end
 
 function read_struct(
@@ -8265,7 +8754,7 @@ function read_struct(
     path::AbstractString,
 )::BarsConfiguration
     object = read_object(json, path, ("gap",), nothing)
-    return BarsConfiguration(read_float32(object["gap"], "$(path).gap"))
+    return BarsConfiguration(read_field_integer(object["gap"], "$(path).gap"))
 end
 
 function write_struct(value::BarsGraphConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
@@ -8911,12 +9400,15 @@ function write_struct(value::HeatmapSideConfiguration, writer::WireWriter, path:
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).title")
             end
         ),
+        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
         "show_ticks" => write_boolean(value.show_ticks, "$(path).show_ticks"),
         "ticks_angle" => (
             let maybe_0 = value.ticks_angle
                 maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).ticks_angle")
             end
         ),
+        "ticks_font_size" => write_integer(value.ticks_font_size, "$(path).ticks_font_size"),
+        "alternate_names" => write_boolean(value.alternate_names, "$(path).alternate_names"),
         "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
         "tree_source" => (
             let maybe_0 = value.tree_source
@@ -8958,8 +9450,11 @@ function read_struct(
         path,
         (
             "title",
+            "title_font_size",
             "show_ticks",
             "ticks_angle",
+            "ticks_font_size",
+            "alternate_names",
             "annotations",
             "tree_source",
             "order_source",
@@ -8976,8 +9471,11 @@ function read_struct(
     )
     return HeatmapSideConfiguration(
         (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
+        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
         read_boolean(object["show_ticks"], "$(path).show_ticks"),
         (object["ticks_angle"] === nothing ? nothing : read_float32(object["ticks_angle"], "$(path).ticks_angle")),
+        read_field_integer(object["ticks_font_size"], "$(path).ticks_font_size"),
+        read_boolean(object["alternate_names"], "$(path).alternate_names"),
         read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
         (
             if object["tree_source"] === nothing

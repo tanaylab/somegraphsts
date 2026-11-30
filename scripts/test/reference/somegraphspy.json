@@ -1,7 +1,8 @@
 {
-    "commit": "0971918370e0bd24202286f946f8c5171d80db93",
+    "commit": "12f2ea36d6e82642d45eb956ef76a1ca74954ab4",
     "definitions": {
         "enums": {
+            "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
             "DistributionStyle": [
                 "CurveDistribution",
                 "ViolinDistribution",
@@ -21,6 +22,31 @@
             ],
             "HeatmapOrigin": ["HeatmapTopLeft", "HeatmapTopRight", "HeatmapBottomLeft", "HeatmapBottomRight"],
             "JlEnum": [],
+            "LabelDirection": [
+                "AnyDirection",
+                "UpDirection",
+                "UpRightDirection",
+                "RightDirection",
+                "DownRightDirection",
+                "DownDirection",
+                "DownLeftDirection",
+                "LeftDirection",
+                "UpLeftDirection",
+                "AwayFromCenterDirection",
+                "TowardsCenterDirection",
+                "AwayFromRisingDiagonalDirection",
+                "TowardsRisingDiagonalDirection",
+                "AwayFromFallingDiagonalDirection",
+                "TowardsFallingDiagonalDirection",
+                "AwayFromTopLeftDirection",
+                "TowardsTopLeftDirection",
+                "AwayFromTopRightDirection",
+                "TowardsTopRightDirection",
+                "AwayFromBottomLeftDirection",
+                "TowardsBottomLeftDirection",
+                "AwayFromBottomRightDirection",
+                "TowardsBottomRightDirection"
+            ],
             "LineStyle": ["SolidLine", "DashLine", "DotLine", "DashDotLine"],
             "LogBase": ["Log10Base", "Log2Base"],
             "OrderSource": [
@@ -49,6 +75,7 @@
             "AutomaticColors",
             "AxisConfiguration",
             "AxisConfigurationFields",
+            "AxisPosition",
             "AxisVectorFields",
             "BandConfiguration",
             "BandsConfiguration",
@@ -102,6 +129,8 @@
             "IntegersVector",
             "JlEnum",
             "JlObject",
+            "LabelDirection",
+            "LabelsConfiguration",
             "LegendConfiguration",
             "LineConfiguration",
             "LineData",
@@ -291,8 +320,13 @@
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "expand_fraction",
-                    "type": "float"
+                    "name": "position",
+                    "type": "AxisPosition"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "position_value",
+                    "type": "float | None"
                 },
                 {
                     "default": "DEFAULT",
@@ -303,6 +337,11 @@
                     "default": "DEFAULT",
                     "name": "ticks_angle",
                     "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "ticks_font_size",
+                    "type": "int"
                 },
                 {
                     "default": "DEFAULT",
@@ -318,6 +357,11 @@
                     "default": "DEFAULT",
                     "name": "title",
                     "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title_font_size",
+                    "type": "int"
                 }
             ],
             "AxisConfigurationFields": [
@@ -377,7 +421,7 @@
                 {
                     "default": "DEFAULT",
                     "name": "gap",
-                    "type": "float"
+                    "type": "int"
                 }
             ],
             "BarsGraph": [
@@ -805,6 +849,11 @@
                 },
                 {
                     "default": "DEFAULT",
+                    "name": "title_font_size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
                     "name": "legends_gap",
                     "type": "int"
                 },
@@ -1008,6 +1057,11 @@
                 },
                 {
                     "default": "DEFAULT",
+                    "name": "title_font_size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
                     "name": "show_ticks",
                     "type": "bool"
                 },
@@ -1015,6 +1069,16 @@
                     "default": "DEFAULT",
                     "name": "ticks_angle",
                     "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "ticks_font_size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "alternate_names",
+                    "type": "bool"
                 },
                 {
                     "default": "DEFAULT",
@@ -1102,6 +1166,33 @@
                     "type": "Any"
                 }
             ],
+            "LabelsConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "font_size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "color",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "background_color",
+                    "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "border",
+                    "type": "LineConfiguration"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "line",
+                    "type": "LineConfiguration"
+                }
+            ],
             "LegendConfiguration": [
                 {
                     "default": "DEFAULT",
@@ -1127,6 +1218,16 @@
                     "default": "DEFAULT",
                     "name": "order",
                     "type": "float | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "font_size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "title_font_size",
+                    "type": "int"
                 }
             ],
             "LineConfiguration": [
@@ -1638,6 +1739,11 @@
                     "default": "DEFAULT",
                     "name": "entities",
                     "type": "VectorEntitiesData"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "label_directions",
+                    "type": "Sequence[LabelDirection | None] | None"
                 }
             ],
             "PointsGraph": [
@@ -1682,6 +1788,11 @@
                     "default": "DEFAULT",
                     "name": "points_title",
                     "type": "str | None"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "labels",
+                    "type": "LabelsConfiguration"
                 },
                 {
                     "default": "DEFAULT",

@@ -152,6 +152,8 @@ export interface MarginsConfiguration {
  * You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
  * area, that is, the margins).
  *
+ * The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+ *
  * The legends and color scales of a graph (see {@link LegendConfiguration}) are in a side panel to the right of the
  * plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
  * plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each
@@ -178,6 +180,8 @@ export interface FigureConfiguration {
     background_color: string;
     /** The color of the area around the graph. */
     paper_color: string;
+    /** The font size of the figure's title, in pixels. */
+    title_font_size: number;
     /**
      * The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends
      * of a column.
@@ -250,39 +254,66 @@ export interface ScaleConfiguration {
 }
 
 /**
+ * Where the line of an axis is drawn, with its ticks and their labels, across the other axis:
+ *
+ *   - `EdgePosition` draws no line. The ticks and labels are at the edge of the plot.
+ *   - `MinimumPosition` draws it at the minimum of the other axis' values.
+ *   - `ZeroPosition` draws it at the other axis' 0, which is forced into its range. If 0 can't be shown (a log axis, or
+ *     an explicit range which excludes it), it is drawn at the minimum of the other axis' values.
+ *   - `ValuePosition` draws it at the `position_value` of the other axis, which must be in its range.
+ */
+export type AxisPosition = "EdgePosition" | "MinimumPosition" | "ZeroPosition" | "ValuePosition";
+
+/**
  * Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown
  * in (see {@link ScaleConfiguration}); the rest says how the axis is drawn.
  *
- * The `expand_fraction` grows the visible range by this fraction of its size on each side (e.g. `0.01` adds 1% at both
- * ends). This keeps round markers at the extreme values from being clipped by the plot border. It is applied in the
- * scaled (e.g. log) space, after the `minimum` and `maximum` are determined.
+ * The plot spans exactly the range of the values, after the `minimum` and `maximum` of the `scale` are applied. Markers
+ * of points at the ends of the range aren't clipped: they extend past the plot's border, and the margins grow to hold
+ * them.
  *
- * The `show_ticks` and/or `show_grid` can be disabled for a cleaner (though less informative) graph appearance. By
- * default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the tick labels and is measured relative
- * to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90 or -90 stands it perpendicular,
- * positive being clockwise. By default (`null`) the labels are horizontal, which is the readable orientation for
- * numbers regardless of the axis direction. The titles of the annotations next to the tick labels (in a bars graph)
- * follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles of neighbouring
- * annotations don't overlap.
+ * The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
+ * {@link AxisPosition}); the `position_value` is given only with `ValuePosition`, in the other axis' values. The title
+ * of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are positioned, at
+ * the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. The position of every
+ * other axis must be left at its default of `EdgePosition`. Each graph configuration says whether its axes are
+ * positioned.
  *
- * If `title` is specified, it will be shown next to the axis. However, in some cases the correct title depends on the
- * data set, so you can override this in the data.
+ * The `show_ticks` and the `show_grid` (the lines across the plot at the ticks) can be disabled, for a cleaner (though
+ * less informative) graph appearance. By default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the
+ * tick labels and is measured relative to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90
+ * or -90 stands it perpendicular, positive being clockwise. By default (`null`) the labels are horizontal, which is the
+ * readable orientation for numbers regardless of the axis direction. The titles of the annotations next to the tick
+ * labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles
+ * of neighbouring annotations don't overlap.
+ *
+ * The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
+ * (in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.
+ *
+ * If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
+ * correct title depends on the data set, so you can override this in the data.
  */
 export interface AxisConfiguration {
     /** How to scale the values shown in the axis. */
     scale: ScaleConfiguration;
-    /** Expand the axis range by this fraction of the data range. */
-    expand_fraction: number;
+    /** Where the line of the axis is drawn, across the other axis. */
+    position: AxisPosition;
+    /** The value of the other axis where the line of the axis is drawn, for a `ValuePosition`. */
+    position_value: number | null;
     /** Show the tick labels. */
     show_ticks: boolean;
     /** Rotate the tick labels by this angle, in degrees. */
     ticks_angle: number | null;
+    /** The font size of the tick labels, in pixels. */
+    ticks_font_size: number;
     /** Show the grid lines. */
     show_grid: boolean;
     /** The color of the grid lines. */
     grid_color: string;
     /** The title of the axis. */
     title: string | null;
+    /** The font size of the title, in pixels. */
+    title_font_size: number;
 }
 
 /**
@@ -436,7 +467,8 @@ export interface CategoricalPalette {
 
 /**
  * Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other
- * fields control its place in the side panel to the right of the graph, and can only be specified if `show` is set.
+ * fields control its place in the side panel to the right of the graph and its text, and can only be specified (or
+ * changed from their defaults) if `show` is set.
  *
  * The `width` is in pixels. By default it is computed from the legend's content. The `height` is a fraction of the
  * plot's height. The `column` is the index of the side panel's column the legend is placed in, where 1 is the column
@@ -446,6 +478,10 @@ export interface CategoricalPalette {
  * for a color scale and 3 for a legend of sizes, and legends of the same `order` keep the order of the graph's parts.
  * For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
  * the color scales.
+ *
+ * The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
+ * `title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the
+ * `font_size`.
  */
 export interface LegendConfiguration {
     /** Show the legend. */
@@ -458,6 +494,10 @@ export interface LegendConfiguration {
     column: number | null;
     /** The order of the legend in its column. */
     order: number | null;
+    /** The font size of the entries (or of the tick labels of a color scale), in pixels. */
+    font_size: number;
+    /** The font size of the title, in pixels. */
+    title_font_size: number;
 }
 
 /**
@@ -887,9 +927,85 @@ export interface ScattersConfiguration {
 }
 
 /**
+ * The general direction of a point's label from the point (see {@link LabelsConfiguration}). The label is placed near
+ * this direction, as far as it fits without hiding other labels or points. All directions are on the screen.
+ *
+ * `AnyDirection` is for a label whose direction doesn't matter. It is placed wherever it fits best. Among places which
+ * fit equally well, it prefers those closer to above its point.
+ *
+ * `UpDirection`, `UpRightDirection`, `RightDirection`, `DownRightDirection`, `DownDirection`, `DownLeftDirection`,
+ * `LeftDirection` and `UpLeftDirection` are the same for every point.
+ *
+ * The rest depend on where the point is in the rectangle of the shown values. `AwayFromCenterDirection` and
+ * `TowardsCenterDirection` are relative to the rectangle's center. `AwayFromRisingDiagonalDirection` and
+ * `TowardsRisingDiagonalDirection` are perpendicular (on the screen) to the rectangle's rising diagonal, from its
+ * bottom left corner to its top right corner. `AwayFromFallingDiagonalDirection` and `TowardsFallingDiagonalDirection`
+ * are perpendicular to its falling diagonal, from its top left corner to its bottom right corner.
+ * `AwayFromTopLeftDirection`, `TowardsTopLeftDirection`, `AwayFromTopRightDirection`, `TowardsTopRightDirection`,
+ * `AwayFromBottomLeftDirection`, `TowardsBottomLeftDirection`, `AwayFromBottomRightDirection` and
+ * `TowardsBottomRightDirection` are relative to one of the rectangle's corners. A point exactly at the center, on the
+ * diagonal, or at the corner, has its label above it.
+ */
+export type LabelDirection =
+    | "AnyDirection"
+    | "UpDirection"
+    | "UpRightDirection"
+    | "RightDirection"
+    | "DownRightDirection"
+    | "DownDirection"
+    | "DownLeftDirection"
+    | "LeftDirection"
+    | "UpLeftDirection"
+    | "AwayFromCenterDirection"
+    | "TowardsCenterDirection"
+    | "AwayFromRisingDiagonalDirection"
+    | "TowardsRisingDiagonalDirection"
+    | "AwayFromFallingDiagonalDirection"
+    | "TowardsFallingDiagonalDirection"
+    | "AwayFromTopLeftDirection"
+    | "TowardsTopLeftDirection"
+    | "AwayFromTopRightDirection"
+    | "TowardsTopRightDirection"
+    | "AwayFromBottomLeftDirection"
+    | "TowardsBottomLeftDirection"
+    | "AwayFromBottomRightDirection"
+    | "TowardsBottomRightDirection";
+
+/**
+ * Configure the labels of the points of a {@link PointsGraphData} which have a direction in its `label_directions`.
+ * Each label is the name of its point, shown next to the point in the general direction given for it (see {@link
+ * LabelDirection}), and connected to it by a `line`. SomeGraphs places the labels so they hide each other and the
+ * points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels of
+ * points outside the shown range of a zoomed figure are hidden.
+ *
+ * The text is `font_size` pixels, in the `color`. If the `color` is `null`, each label is in the color of its point.
+ *
+ * If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
+ * around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is `null`, each
+ * line is in the color of its point. If its `style` is `null`, no line is drawn. The `border` and the `line` can only
+ * be solid, and their `is_filled` must not be set.
+ *
+ * The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
+ */
+export interface LabelsConfiguration {
+    /** The font size of the labels, in pixels. */
+    font_size: number;
+    /** The color of the labels' text, or `null` for the color of each point. */
+    color: string | null;
+    /** The color filling the box of each label. */
+    background_color: string | null;
+    /** The border around the box of each label. */
+    border: LineConfiguration;
+    /** The line connecting each label to its point. */
+    line: LineConfiguration;
+}
+
+/**
  * Configure a graph for showing a scatter of points and/or edges.
  *
  * The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+ *
+ * The `labels` configure how the labels of the points are shown (see {@link LabelsConfiguration}).
  *
  * The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their
  * sizes can draw.
@@ -918,6 +1034,12 @@ export interface ScattersConfiguration {
  * A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
  * real place.
  *
+ * The points at the extreme values aren't clipped by the plot's border: they extend past it, and the margins grow to
+ * hold them. The arrow of a point outside an explicit range ends at the plot's border, inside the plot.
+ *
+ * Both axes are positioned (see {@link AxisConfiguration}). By default, the line of each axis is at the minimum of the
+ * other axis' values.
+ *
  * There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`,
  * `borders` and/or `edges`. There's no way to create a legend for edge styles.
  *
@@ -939,6 +1061,8 @@ export interface PointsGraphConfiguration {
     points: ScattersConfiguration;
     /** The title of the names of the points in their hovers, as `title: name`. */
     points_title: string | null;
+    /** How to show the labels of the points. */
+    labels: LabelsConfiguration;
     /** How to show the borders drawn under the points. */
     borders: ScattersConfiguration;
     /** How to show the edges between points. */
@@ -959,6 +1083,10 @@ export interface PointsGraphConfiguration {
  * The per-point data of a {@link PointsGraphData}, other than the coordinates: the `colors` and `sizes` values, and the
  * names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It mirrors
  * the `points` of the {@link PointsGraphConfiguration}.
+ *
+ * The `label_directions` give the points shown with a label (see {@link LabelsConfiguration}). Each is the general
+ * direction of the label of its point (see {@link LabelDirection}), or `null` for no label. The label is the point's
+ * name, so specifying any direction requires the names. Hidden points have no labels.
  */
 export interface PointsData {
     /** The color of each point; their title is the legend title. */
@@ -967,6 +1095,8 @@ export interface PointsData {
     sizes: VectorValuesData;
     /** The names, hovers, mask and draw order of the points. */
     entities: VectorEntitiesData;
+    /** The {@link LabelDirection} of the label of each point (or `null` for no label), if any. */
+    label_directions: (LabelDirection | null)[] | null;
 }
 
 /**
@@ -1128,6 +1258,8 @@ export interface PointsGraph {
  * If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
  * `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale`
  * are similar to {@link PointsGraphConfiguration}.
+ *
+ * Both axes are positioned, as in {@link PointsGraphConfiguration}.
  */
 export interface LineGraphConfiguration {
     /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -1203,6 +1335,8 @@ export interface LineGraph {
  * If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log `y_axis`.
  * Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With `StackFractions`,
  * the (scaled) values must not be negative.
+ *
+ * Both axes are positioned, as in {@link PointsGraphConfiguration}.
  */
 export interface LinesGraphConfiguration {
     /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -1308,11 +1442,11 @@ export interface LinesGraph {
 }
 
 /**
- * Configure the bars of a bars graph. The `gap` is added between the bars, and is in the usual inconvenient units of
- * fractions of the total graph size.
+ * Configure the bars of a bars graph. The `gap` is the pixels between adjacent bars. The gaps are part of the data
+ * area, so many bars need a wide enough plot (see {@link FigureConfiguration}).
  */
 export interface BarsConfiguration {
-    /** The gap between the bars, as a fraction of the total graph size. */
+    /** The gap between adjacent bars, in pixels. */
     gap: number;
 }
 
@@ -1326,12 +1460,14 @@ export interface BarsConfiguration {
  * only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations shown next
  * to the bars.
  *
- * The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle` and `title` apply, as the rest have
- * no meaning for an axis of names.
- *
- * The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
- * the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
- * `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown.
+ * The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
+ * the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see {@link
+ * AxisPosition}) draws a line across the bars: by default (`ZeroPosition`) at the zero of the values, which is where a
+ * bar is measured from. Then the `value_axis` always shows zero, however far from it the values are, so the bars show
+ * their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`) overrides
+ * this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the line is drawn
+ * there. A `MinimumPosition` draws the line at the plot's edge, under the bars, and an `EdgePosition` draws none. A
+ * `ValuePosition` isn't supported. The `value_axis` isn't positioned, so it must keep its default `EdgePosition`.
  */
 export interface BarsGraphConfiguration {
     /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -1404,9 +1540,8 @@ export interface BarsGraph {
  * will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking can't be combined
  * with a log `value_axis`.
  *
- * The `value_axis` always shows zero, which is where a bar is measured from, however far from it the values are - so
- * the bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or
- * `maximum`) overrides this. A log scale never reaches zero, so there a bar is measured from the bottom of the axis.
+ * The `bar_axis` and the `value_axis` are as in {@link BarsGraphConfiguration}. With a `ZeroPosition` of the
+ * `bar_axis`, the line is drawn at zero in each value axis.
  *
  * If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the
  * left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair
@@ -1574,6 +1709,8 @@ export interface DistributionConfiguration {
  * its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style`
  * is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
  * `distribution.normalize` and `density_axis.scale.percent` settings.
+ *
+ * Neither axis is positioned (see {@link AxisConfiguration}), so both must keep their default `EdgePosition`.
  */
 export interface DistributionGraphConfiguration {
     /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -1603,12 +1740,15 @@ export interface DistributionGraphConfiguration {
  *
  * By default, the distributions are plotted next to each other, each in its own sub-graph (see {@link
  * SubGraphsConfiguration}). If `sub_graphs.separate` is `false`, overlay the distributions on top of each other; this
- * can't be done for the box styles.
+ * can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show through.
  *
  * With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
  * to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
  * parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not
  * applicable. Otherwise, the `series_axis` must be left at its default.
+ *
+ * No axis is positioned, as in the single-distribution graph (see {@link AxisConfiguration}), so all three must keep
+ * their default `EdgePosition`.
  */
 export interface DistributionsGraphConfiguration {
     /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -1791,8 +1931,8 @@ export type HeatmapMetric = "EuclideanMetric" | "CorrelationMetric" | "CosineMet
 export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBottomLeft" | "HeatmapBottomRight";
 
 /**
- * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side. The
- * `annotations` are the sizes of the annotations shown next to the entries.
+ * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
+ * `title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
  *
  * A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see {@link
  * GraphSizes}). A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
@@ -1802,7 +1942,13 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
  * the axis, as in {@link AxisConfiguration}). The titles of the other side's annotations line up with these labels, so
  * they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring
- * annotations don't overlap.
+ * annotations don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles have the same
+ * size. A smaller size fits more labels.
+ *
+ * If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
+ * 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
+ * (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have
+ * twice the room of an entry. This requires `show_ticks`.
  *
  * The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
  * comes from (see {@link TreeSource}) and the `order_source` says where the order comes from (see {@link OrderSource}).
@@ -1891,10 +2037,16 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
 export interface HeatmapSideConfiguration {
     /** The title of the axis. */
     title: string | null;
+    /** The font size of the title, in pixels. */
+    title_font_size: number;
     /** Show the tick labels (the names of the entries). */
     show_ticks: boolean;
     /** Rotate the tick labels by this angle, in degrees. */
     ticks_angle: number | null;
+    /** The font size of the tick labels, in pixels. */
+    ticks_font_size: number;
+    /** Show every other tick label on the opposite side of the heatmap. */
+    alternate_names: boolean;
     /** The size of the annotations shown next to the entries. */
     annotations: AnnotationSize;
     /** Where the tree of the entries comes from, if one is needed; by default, inferred from what is given. */

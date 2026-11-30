@@ -372,9 +372,9 @@
     },
     {
         "language": "julia",
-        "name": "ConfiguredColors",
+        "name": "GenericRange",
         "aspect": "only theirs",
-        "reason": "A renderer helper: the colors of a part, after applying their configuration."
+        "reason": "A renderer helper: a range of values, possibly partly given. No graph field uses it."
     },
     {
         "language": "julia",
@@ -414,45 +414,15 @@
     },
     {
         "language": "julia",
-        "name": "MaybeRange",
-        "aspect": "only theirs",
-        "reason": "A renderer helper: a range of values, possibly partly given. No graph field uses it."
-    },
-    {
-        "language": "julia",
         "name": "PartFields",
         "aspect": "only theirs",
         "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
     },
     {
         "language": "julia",
-        "name": "Range",
-        "aspect": "only theirs",
-        "reason": "A renderer helper: a range of values. No graph field uses it."
-    },
-    {
-        "language": "julia",
-        "name": "SidesContent",
-        "aspect": "only theirs",
-        "reason": "A renderer helper: how far the content beyond the plot reaches on each side, in pixels."
-    },
-    {
-        "language": "julia",
         "name": "SizesConfigurationFields",
         "aspect": "only theirs",
         "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "SizesLegendEntry",
-        "aspect": "only theirs",
-        "reason": "A renderer helper: an entry of the legend of sizes."
-    },
-    {
-        "language": "julia",
-        "name": "SubGraph",
-        "aspect": "only theirs",
-        "reason": "A renderer helper: one of a set of adjacent sub-graphs along an axis."
     },
     {
         "language": "julia",
