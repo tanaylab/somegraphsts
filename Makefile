@@ -251,10 +251,11 @@ build/.did.test-scripts: $(SCRIPTS) $(wildcard ts/src/*.ts) $(SCHEMA_TS) $(JULIA
 	    node --test 'scripts/test/*.test.ts'
 	@touch $@
 
-# Each package runs its checks one at a time, after its `precompile` resolves and compiles its workspace.
+# Each package runs its checks in parallel, after its `precompile` resolves and compiles its workspace. They share the
+# jobs of the top `make -j`.
 build/.did.julia-package: $(JULIA_SCHEMA) julia/Project.toml julia/Makefile $(wildcard julia/test/*) $(JULIA_TOOLS) \
     | build
-	$(MAKE) -j1 -C julia check_tools lint floss jet aqua test
+	$(MAKE) -C julia check_tools lint floss jet aqua test
 	@touch $@
 
 # The golden package is a workspace of its own, since it has the real package's name and UUID. Its tests are a project
@@ -273,7 +274,7 @@ $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl: $(JULIA_GOLDEN) julia/Project.toml ju
 	cp $(JULIA_GOLDEN) $@
 
 build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl $(JULIA_SCHEMA) $(SCRIPTS) | build
-	$(MAKE) -j1 -C $(GOLDEN_PACKAGE) lint floss jet aqua untested_lines
+	$(MAKE) -C $(GOLDEN_PACKAGE) lint floss jet aqua untested_lines
 	@touch $@
 
 # The tests of the golden module again, with the old JSON.jl (0.21), which its compat also allows. They run in their own
