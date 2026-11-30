@@ -39,10 +39,12 @@ JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
 DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
-# julia/ is the Julia package of the real schema's module (its source is a link to the module in dist/), with the Julia
-# packages' toolchain in julia/deps. The golden module of the fixture schema is checked as a package under build/,
-# whose tests are the tests of the generated code.
+# julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
+# in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
+# runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
+# checked as a package under build/, with the same source around it, whose tests are the tests of the generated code.
 JULIA_TOOLS = $(wildcard julia/deps/*.*)
+JULIA_HARNESS = julia/src/SomeGraphsSchemaHarness.jl julia/src/workloads.jl
 JULIA_TESTS = scripts/test/julia
 JULIA_GOLDEN = scripts/test/golden/julia/SomeGraphsSchema.jl
 GOLDEN_PACKAGE = build/julia_golden
@@ -253,17 +255,17 @@ build/.did.test-scripts: $(SCRIPTS) $(wildcard ts/src/*.ts) $(SCHEMA_TS) $(JULIA
 
 # Each package runs its checks in parallel, after its `precompile` resolves and compiles its workspace. They share the
 # jobs of the top `make -j`.
-build/.did.julia-package: $(JULIA_SCHEMA) julia/Project.toml julia/Makefile $(wildcard julia/test/*) $(JULIA_TOOLS) \
-    | build
+build/.did.julia-package: $(JULIA_SCHEMA) julia/Project.toml julia/Makefile $(JULIA_HARNESS) $(wildcard julia/test/*) \
+    $(JULIA_TOOLS) | build
 	$(MAKE) -C julia check_tools lint floss jet aqua test
 	@touch $@
 
-# The golden package is a workspace of its own, since it has the real package's name and UUID. Its tests are a project
-# of its workspace, so they are a real directory: a linked directory would be activated at the path it points to,
-# outside the workspace. The directory holds a copy of the tests' project, and a link to the tests' script, so the
-# package's checks (e.g. floss) read the script itself.
-$(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl: $(JULIA_GOLDEN) julia/Project.toml julia/Makefile $(JULIA_TOOLS) \
-    $(JULIA_TESTS)/Project.toml | build
+# The golden package is a workspace of its own, since it has the harness package's name and UUID. Its tests are a
+# project of its workspace, so they are a real directory: a linked directory would be activated at the path it points
+# to, outside the workspace. The directory holds a copy of the tests' project, and links to the tests' scripts, so the
+# package's checks (e.g. floss) read the scripts themselves.
+$(GOLDEN_PACKAGE)/src/SomeGraphsSchemaHarness.jl: $(JULIA_GOLDEN) julia/Project.toml julia/Makefile $(JULIA_HARNESS) \
+    $(JULIA_TOOLS) $(JULIA_TESTS)/Project.toml | build
 	rm -rf $(GOLDEN_PACKAGE)
 	mkdir -p $(dir $@) $(GOLDEN_PACKAGE)/test
 	cp julia/Project.toml julia/Makefile $(GOLDEN_PACKAGE)/
@@ -271,9 +273,12 @@ $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl: $(JULIA_GOLDEN) julia/Project.toml ju
 	rm -f $(GOLDEN_PACKAGE)/deps/.did.*
 	cp $(JULIA_TESTS)/Project.toml $(GOLDEN_PACKAGE)/test/
 	ln -s $(abspath $(JULIA_TESTS))/runtests.jl $(GOLDEN_PACKAGE)/test/runtests.jl
-	cp $(JULIA_GOLDEN) $@
+	ln -s $(abspath $(JULIA_TESTS))/compile_test.jl $(GOLDEN_PACKAGE)/test/compile_test.jl
+	ln -s $(abspath $(JULIA_TESTS))/compile_executor.jl $(GOLDEN_PACKAGE)/test/compile_executor.jl
+	cp $(JULIA_GOLDEN) $(dir $@)schema.jl
+	cp $(JULIA_HARNESS) $(dir $@)
 
-build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchema.jl $(JULIA_SCHEMA) $(SCRIPTS) | build
+build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchemaHarness.jl $(JULIA_SCHEMA) $(SCRIPTS) | build
 	$(MAKE) -C $(GOLDEN_PACKAGE) lint floss jet aqua untested_lines
 	@touch $@
 

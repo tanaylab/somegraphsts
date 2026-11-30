@@ -19,6 +19,12 @@
     },
     {
         "language": "julia",
+        "name": "CompileCase",
+        "aspect": "only ours",
+        "reason": "A case of the precompile workload, which the package that includes the module runs."
+    },
+    {
+        "language": "julia",
         "name": "MaybePixelSize",
         "aspect": "only ours",
         "reason": "In SomeGraphs.jl, MaybePixelSize is an alias. The reader doesn't see it as a struct."

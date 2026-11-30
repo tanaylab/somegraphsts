@@ -1,6 +1,6 @@
 [deps]
-SomeGraphsSchema = "d6f58759-c1b9-4a02-8c5e-403f31d36b1d"
+SomeGraphsSchemaHarness = "3e9395c5-0c0f-47da-855e-4de951ba0155"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
-SomeGraphsSchema = {path = ".."}
+SomeGraphsSchemaHarness = {path = ".."}

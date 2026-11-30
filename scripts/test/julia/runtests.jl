@@ -13,7 +13,7 @@ using JSON
 using NamedArrays
 using OrderedCollections
 using REPL
-using SomeGraphsSchema
+using SomeGraphsSchemaHarness
 import SparseArrays
 using Test
 
@@ -30,6 +30,15 @@ const REAL_SCHEMA_FILE = joinpath(dirname(realpath(@__FILE__)), "..", "..", ".."
 module RealSchema
 include(joinpath(dirname(realpath(@__FILE__)), "..", "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
 end
+
+include(joinpath(dirname(realpath(@__FILE__)), "compile_test.jl"))
+
+# The cases of the golden module's workload which still compile (see `test_compiles`). The first `to_wire` compiles
+# JSON.jl's writing of the message (`JSON.json` of a `Dict{String, Any}`, and `StructUtils.lower` of a `Float32`, of a
+# vector of dictionaries and of a vector of strings). This code is cached, but packages which the module imports, and
+# which load after JSON.jl, invalidate it (see the same gap in `julia/test/runtests.jl`). No case of this module can
+# cover it.
+const KNOWN_COMPILE_GAPS = Set{String}(["to_wire.points_graph"])
 
 # The completions the REPL offers at the end of a line, of the globals of `Main`.
 function completions(line::AbstractString)::Vector{String}
@@ -854,14 +863,25 @@ end
             @test data.order == [2, 1]
             @test data.matrix isa Matrix{Float32}
             @test data.matrix == [1 2; 3 4; 5 6]
-            reader = SomeGraphsSchema.WireReader(Vector{UInt8}[], Any[], "x")
-            integers = SomeGraphsSchema.read_bufferable_matrix(Any[Any[1, 2]], reader, "x", :integer)
+            reader = SomeGraphsSchemaHarness.SomeGraphsSchema.WireReader(Vector{UInt8}[], Any[], "x")
+            integers =
+                SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable_matrix(Any[Any[1, 2]], reader, "x", :integer)
             @test integers isa Matrix{Int32}
             @test integers == [1 2]
-            booleans = SomeGraphsSchema.read_bufferable_matrix(Any[Any[true], Any[false]], reader, "x", :boolean)
+            booleans = SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable_matrix(
+                Any[Any[true], Any[false]],
+                reader,
+                "x",
+                :boolean,
+            )
             @test booleans isa Matrix{Bool}
             @test booleans == [true; false;;]
-            @test_throws "x: expected an array" SomeGraphsSchema.read_bufferable_matrix(5, reader, "x", :number)
+            @test_throws "x: expected an array" SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable_matrix(
+                5,
+                reader,
+                "x",
+                :number,
+            )
         end
 
         @testset "shared buffers" begin
@@ -969,16 +989,26 @@ end
                 @test data.cell_hovers isa cell_hovers_type
                 @test data.cell_hovers == permutedims(reduce(hcat, cell_hovers))
             end
-            reader = SomeGraphsSchema.WireReader(Vector{UInt8}[], Any[], "x")
-            @test_throws "x: expected an array" SomeGraphsSchema.read_bufferable(5, reader, "x", :number_or_string)
-            @test_throws "x: is empty" SomeGraphsSchema.read_bufferable(Any[], reader, "x", :number_or_string)
-            @test_throws "x: expected an array" SomeGraphsSchema.read_bufferable_matrix(
+            reader = SomeGraphsSchemaHarness.SomeGraphsSchema.WireReader(Vector{UInt8}[], Any[], "x")
+            @test_throws "x: expected an array" SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable(
                 5,
                 reader,
                 "x",
                 :number_or_string,
             )
-            @test_throws "x[1]: is empty" SomeGraphsSchema.read_bufferable_matrix(
+            @test_throws "x: is empty" SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable(
+                Any[],
+                reader,
+                "x",
+                :number_or_string,
+            )
+            @test_throws "x: expected an array" SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable_matrix(
+                5,
+                reader,
+                "x",
+                :number_or_string,
+            )
+            @test_throws "x[1]: is empty" SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable_matrix(
                 Any[Any[]],
                 reader,
                 "x",
@@ -1019,17 +1049,22 @@ end
                 error_message = "$(path).kind: is not a kind of $(union_name): \"Box\""
                 @test_throws error_message from_wire(PointsGraph, JSON.json(json), buffers)
             end
-            @test_throws "x: does not fit in an int64" SomeGraphsSchema.read_integer(big(2)^70, "x")
-            @test SomeGraphsSchema.read_number(big(2)^70, "x") == 2.0^70
-            @test SomeGraphsSchema.read_field_index(3, "x") === 4
+            @test_throws "x: does not fit in an int64" SomeGraphsSchemaHarness.SomeGraphsSchema.read_integer(
+                big(2)^70,
+                "x",
+            )
+            @test SomeGraphsSchemaHarness.SomeGraphsSchema.read_number(big(2)^70, "x") == 2.0^70
+            @test SomeGraphsSchemaHarness.SomeGraphsSchema.read_field_index(3, "x") === 4
         end
     end
 
     @testset "compiling" begin
         @testset "concrete scalar fields" begin
-            for name in names(SomeGraphsSchema)
-                type = getfield(SomeGraphsSchema, name)
-                if type isa DataType && isstructtype(type) && parentmodule(type) === SomeGraphsSchema
+            for name in names(SomeGraphsSchemaHarness.SomeGraphsSchema)
+                type = getfield(SomeGraphsSchemaHarness.SomeGraphsSchema, name)
+                if type isa DataType &&
+                   isstructtype(type) &&
+                   parentmodule(type) === SomeGraphsSchemaHarness.SomeGraphsSchema
                     for field_type in fieldtypes(type)
                         value_type = Base.typesplit(field_type, Nothing)
                         if value_type <: Union{Number, AbstractString}
@@ -1046,16 +1081,30 @@ end
 
         @testset "no runtime dispatch" begin
             graph = PointsGraph()
-            JET.@test_opt target_modules = (SomeGraphsSchema,) to_wire(graph)
+            JET.@test_opt target_modules = (SomeGraphsSchemaHarness.SomeGraphsSchema,) to_wire(graph)
             text, buffers = to_wire(graph)
-            JET.@test_opt target_modules = (SomeGraphsSchema,) from_wire(PointsGraph, text, buffers)
+            JET.@test_opt target_modules = (SomeGraphsSchemaHarness.SomeGraphsSchema,) from_wire(
+                PointsGraph,
+                text,
+                buffers,
+            )
+        end
+    end
+
+    @testset "workloads" begin
+        @testset "run_workload" begin
+            @test SomeGraphsSchemaHarness.SomeGraphsSchema.Workloads.run_workload() === nothing
+        end
+
+        @testset "compiles" begin
+            test_compiles("HoverValues", KNOWN_COMPILE_GAPS)
         end
     end
 
     @testset "round trip" begin
         for path in VALID_CASES
             @testset "$(basename(path))" begin
-                test_round_trip(SomeGraphsSchema, path)
+                test_round_trip(SomeGraphsSchemaHarness.SomeGraphsSchema, path)
             end
         end
     end
@@ -1072,7 +1121,7 @@ end
         for case in INVALID_CASES
             @testset "$(case["name"])" begin
                 type_name, wire_message, buffers = invalid_case(case)
-                type = getfield(SomeGraphsSchema, Symbol(type_name))
+                type = getfield(SomeGraphsSchemaHarness.SomeGraphsSchema, Symbol(type_name))
                 message =
                     replace(case["error"]["message"], r"\{(\d+)\}" => text -> string(parse(Int, text[2:(end - 1)]) + 1))
                 exception = try

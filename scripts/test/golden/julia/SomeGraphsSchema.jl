@@ -71,7 +71,6 @@ import LinearAlgebra
 import NamedArrays.NamedMatrix
 import NamedArrays.NamedVector
 import OrderedCollections.OrderedDict
-import PrecompileTools
 import SparseArrays
 
 # Either a value of the type `T`, or `nothing`.
@@ -3731,35 +3730,62 @@ function read_struct(::Type{Failed}, @nospecialize(json), ::WireReader, path::Ab
     return Failed(read_string(object["message"], "$(path).message"))
 end
 
-PrecompileTools.@compile_workload begin
-    precompile_wire(PointsGraph())
-    for (values, element) in (
-        (Float32[1], :number),
-        (Int32[1], :integer),
-        (Int32[1], :index),
-        (Bool[true], :boolean),
-        (String["a"], :string),
-        (Float32[1], :number_or_string),
-        (String["a"], :number_or_string),
-    )
-        writer = WireWriter()
-        reference = write_buffer(values, writer, "value", element)
-        reader = WireReader(writer.buffers, writer.descriptions, "value")
-        read_bufferable(reference, reader, "value", element)
-    end
-    for (values, element) in (
-        (Float32[1;;], :number),
-        (Int32[1;;], :integer),
-        (Bool[true;;], :boolean),
-        (String["a";;], :string),
-        (Float32[1;;], :number_or_string),
-        (String["a";;], :number_or_string),
-    )
-        writer = WireWriter()
-        reference = write_buffer(values, writer, "value", element)
-        reader = WireReader(writer.buffers, writer.descriptions, "value")
-        read_bufferable_matrix(reference, reader, "value", element)
-    end
+# The cases of the precompile workload. The module has no workload of its own: a package which includes it runs these in
+# its own `@compile_workload` (by `run_workload`), and its compile test runs each of them in a fresh process.
+module Workloads
+
+import ..SomeGraphsSchema
+
+# A case of the workload: its `name`, and the `call` it makes.
+struct CompileCase
+    name::String
+    call::Function
 end
+
+# The values the cases write and read, by name: a default value of each graph kind, and a value holding a vector or a
+# matrix of each kind of elements, in the first field which may hold it.
+const VALUES = Pair{String, Function}[
+    "points_graph" => () -> SomeGraphsSchema.PointsGraph(),
+    "vector_float32" => () -> SomeGraphsSchema.ContinuousPalette(; values = Float32[1, 2]),
+    "vector_string" => () -> SomeGraphsSchema.ContinuousPalette(; colors = ["a", "b"]),
+    "vector_bool" => () -> SomeGraphsSchema.PointsGraphData(; mask = [true, false]),
+    "vector_int32_index" => () -> SomeGraphsSchema.PointsGraphData(; order = Int32[1, 2]),
+    "vector_int64_index" => () -> SomeGraphsSchema.PointsGraphData(; order = [1, 2]),
+    "vector_string_values" => () -> SomeGraphsSchema.HoverValues(; values = ["a", "b"]),
+    "matrix_float32" => () -> SomeGraphsSchema.PointsGraphData(; matrix = Float32[1 2; 3 4]),
+    "matrix_string" => () -> SomeGraphsSchema.MatrixHoverTexts(; texts = ["a" "b"; "c" "d"]),
+    "matrix_string_values" => () -> SomeGraphsSchema.MatrixHoverValues(; values = ["a" "b"; "c" "d"]),
+]
+
+# The case which writes the value that `build_value` builds to the wire, and the case which reads it back from its wire
+# form, written now. Each calls the API through `Core.invokelatest`, as a user's call is a dynamic call. A small API
+# function called directly is inlined into its caller. Then its own compiled code isn't cached, so a user's first call
+# compiles it.
+function value_cases(name::String, build_value::Function)::Vector{CompileCase}
+    value = build_value()
+    text, buffers = SomeGraphsSchema.to_wire(value)
+    value_type = typeof(value)
+    return [
+        CompileCase("to_wire.$(name)", () -> Core.invokelatest(SomeGraphsSchema.to_wire, build_value())),
+        CompileCase(
+            "from_wire.$(name)",
+            () -> Core.invokelatest(SomeGraphsSchema.from_wire, value_type, text, buffers),
+        ),
+    ]
+end
+
+# The cases of the workload: writing each of the `VALUES` to the wire, and reading it back.
+const COMPILE_CASES =
+    CompileCase[compile_case for (name, build_value) in VALUES for compile_case in value_cases(name, build_value)]
+
+# Run every case of the workload.
+function run_workload()::Nothing
+    for compile_case in COMPILE_CASES
+        compile_case.call()
+    end
+    return nothing
+end
+
+end  # module
 
 end

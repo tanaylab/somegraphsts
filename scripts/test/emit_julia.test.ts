@@ -150,10 +150,43 @@ describe("julia_module emits", () => {
         assert.doesNotMatch(julia, /^import .*NOLINT/m);
     });
 
-    it("precompiles the wire forms of the default graphs and of the buffers", () => {
-        assert.match(julia, /^PrecompileTools\.@compile_workload begin\n {4}precompile_wire\(PointsGraph\(\)\)$/m);
-        assert.match(julia, /^ {8}reader = WireReader\(writer\.buffers, writer\.descriptions, "value"\)$/m);
+    it("defines the cases of its workload in a submodule, with no workload of its own", () => {
+        assert.match(julia, /^module Workloads\n\nimport \.\.SomeGraphsSchema$/m);
+        assert.match(julia, /^ {4}"points_graph" => \(\) -> SomeGraphsSchema\.PointsGraph\(\),$/m);
+        const configuration = "SomeGraphsSchema.PointsGraphConfiguration";
+        assert.ok(julia.includes(`\n    "vector_int64_index" => () -> ${configuration}(; order = [1, 2]),\n`));
+        assert.ok(julia.includes(`\n    "matrix_float32" => () -> ${configuration}(; grid = Float32[1 2; 3 4]),\n`));
+        assert.ok(
+            julia.includes(
+                `\n    "matrix_string_values" => () -> ${configuration}(; cell_hovers = ["a" "b"; "c" "d"]),\n`,
+            ),
+        );
+        assert.doesNotMatch(julia, /"vector_bool"/);
+        assert.doesNotMatch(julia, /^import PrecompileTools|^PrecompileTools\.@compile_workload/m);
         assert.match(julia, /^export precompile_wire$/m);
+    });
+
+    it("puts each vector of the workload in the first struct which may hold it, preferring exact elements", () => {
+        const choices = julia_of({
+            Buffer: BUFFER,
+            Required: struct(
+                { values: field(vector(NUMBER), [1]), size: { ...NUMBER, description: "A field." } },
+                { required: ["size"] },
+            ),
+            Mixed: struct({ hovers: field({ oneOf: [array_of(NUMBER), array_of(STRING), ref("Buffer")] }, ["a"]) }),
+            Plain: struct({ values: field(vector(NUMBER), [1]) }),
+        });
+        assert.ok(
+            choices.includes(`\n    "vector_float32" => () -> SomeGraphsSchema.Plain(; values = Float32[1, 2]),\n`),
+        );
+        assert.ok(
+            choices.includes(`\n    "vector_string_values" => () -> SomeGraphsSchema.Mixed(; hovers = ["a", "b"]),\n`),
+        );
+        assert.doesNotMatch(choices, /SomeGraphsSchema\.Required\(/);
+        assert.match(
+            julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }),
+            /^const VALUES = Pair\{String, Function\}\[\]$/m,
+        );
     });
 
     it("defines the version of the schema", () => {

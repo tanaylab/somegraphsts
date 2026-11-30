@@ -83,13 +83,13 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "Hclust",
     "JSON",
     "LinearAlgebra",
-    "PrecompileTools",
     "OrderedDict",
     "NamedMatrix",
     "NamedVector",
     "SparseArrays",
     "WireReader",
     "WireWriter",
+    "Workloads",
     "SCHEMA_VERSION",
     "DTYPE_TYPES",
     "INTEGER_DTYPES",
@@ -195,7 +195,6 @@ export function julia_module(model: Model): string {
             "import NamedArrays.NamedMatrix",
             "import NamedArrays.NamedVector",
             "import OrderedCollections.OrderedDict",
-            "import PrecompileTools",
             "import SparseArrays",
         ].join("\n"),
     );
@@ -264,49 +263,155 @@ export function julia_module(model: Model): string {
                 unreachable(definition);
         }
     }
-    blocks.push(compile_workload(model));
+    blocks.push(workloads_module(model));
     blocks.push("end");
     return `${blocks.join("\n\n")}\n`;
 }
 
-// The precompile workload: the wire forms of a default value of each graph kind which has one, and the buffers of the
-// plain vectors and matrices of each kind of elements.
-function compile_workload(model: Model): string {
-    const graphs = model.graphs
-        .filter((graph) => struct_named(model, graph.name).fields.every((field) => "default" in field))
-        .map((graph) => `${INDENT}precompile_wire(${graph.name}())`);
+// A value of the workload holding a vector or a matrix of some kind of elements, in the first field which may hold it.
+// The `elements` are the kinds of elements such a field may have, in the order of preference.
+interface ElementCase {
+    readonly name: string;
+    readonly kind: "array" | "matrix";
+    readonly elements: readonly ("index" | ScalarName)[];
+    readonly value: string;
+}
+
+// The values of the workload holding the vectors and matrices the callers pass, by the kind of their elements.
+const ELEMENT_CASES: readonly ElementCase[] = [
+    { name: "vector_float32", kind: "array", elements: ["number", "number_or_string"], value: "Float32[1, 2]" },
+    { name: "vector_string", kind: "array", elements: ["string"], value: '["a", "b"]' },
+    { name: "vector_bool", kind: "array", elements: ["boolean"], value: "[true, false]" },
+    { name: "vector_int32_index", kind: "array", elements: ["index"], value: "Int32[1, 2]" },
+    { name: "vector_int64_index", kind: "array", elements: ["index"], value: "[1, 2]" },
+    { name: "vector_string_values", kind: "array", elements: ["number_or_string"], value: '["a", "b"]' },
+    { name: "matrix_float32", kind: "matrix", elements: ["number", "number_or_string"], value: "Float32[1 2; 3 4]" },
+    { name: "matrix_string", kind: "matrix", elements: ["string"], value: '["a" "b"; "c" "d"]' },
+    { name: "matrix_string_values", kind: "matrix", elements: ["number_or_string"], value: '["a" "b"; "c" "d"]' },
+];
+
+// The submodule of the precompile workload's cases. The module has no workload of its own: a package which includes it
+// runs these cases in its own workload, and its compile test runs each of them in a fresh process.
+function workloads_module(model: Model): string {
+    const values: string[] = [];
+    for (const graph of model.graphs) {
+        if (struct_named(model, graph.name).fields.every((field) => "default" in field)) {
+            values.push(`"${snake_name(graph.name)}" => () -> ${JULIA_MODULE}.${graph.name}()`);
+        }
+    }
+    for (const element_case of ELEMENT_CASES) {
+        const value = element_value(model, element_case);
+        if (value !== null) {
+            values.push(`"${element_case.name}" => () -> ${value}`);
+        }
+    }
+    const schema = JULIA_MODULE;
+    const nested = INDENT + INDENT;
     return [
-        "PrecompileTools.@compile_workload begin",
-        ...graphs,
-        `${INDENT}for (values, element) in (`,
-        `${INDENT}${INDENT}(Float32[1], :number),`,
-        `${INDENT}${INDENT}(Int32[1], :integer),`,
-        `${INDENT}${INDENT}(Int32[1], :index),`,
-        `${INDENT}${INDENT}(Bool[true], :boolean),`,
-        `${INDENT}${INDENT}(String["a"], :string),`,
-        `${INDENT}${INDENT}(Float32[1], :number_or_string),`,
-        `${INDENT}${INDENT}(String["a"], :number_or_string),`,
-        `${INDENT})`,
-        `${INDENT}${INDENT}writer = WireWriter()`,
-        `${INDENT}${INDENT}reference = write_buffer(values, writer, "value", element)`,
-        `${INDENT}${INDENT}reader = WireReader(writer.buffers, writer.descriptions, "value")`,
-        `${INDENT}${INDENT}read_bufferable(reference, reader, "value", element)`,
-        `${INDENT}end`,
-        `${INDENT}for (values, element) in (`,
-        `${INDENT}${INDENT}(Float32[1;;], :number),`,
-        `${INDENT}${INDENT}(Int32[1;;], :integer),`,
-        `${INDENT}${INDENT}(Bool[true;;], :boolean),`,
-        `${INDENT}${INDENT}(String["a";;], :string),`,
-        `${INDENT}${INDENT}(Float32[1;;], :number_or_string),`,
-        `${INDENT}${INDENT}(String["a";;], :number_or_string),`,
-        `${INDENT})`,
-        `${INDENT}${INDENT}writer = WireWriter()`,
-        `${INDENT}${INDENT}reference = write_buffer(values, writer, "value", element)`,
-        `${INDENT}${INDENT}reader = WireReader(writer.buffers, writer.descriptions, "value")`,
-        `${INDENT}${INDENT}read_bufferable_matrix(reference, reader, "value", element)`,
-        `${INDENT}end`,
+        ...comment(
+            "The cases of the precompile workload. The module has no workload of its own: a package which includes " +
+                "it runs these in its own `@compile_workload` (by `run_workload`), and its compile test runs each " +
+                "of them in a fresh process.",
+        ),
+        "module Workloads",
+        "",
+        `import ..${schema}`,
+        "",
+        "# A case of the workload: its `name`, and the `call` it makes.",
+        "struct CompileCase",
+        `${INDENT}name::String`,
+        `${INDENT}call::Function`,
         "end",
+        "",
+        ...comment(
+            "The values the cases write and read, by name: a default value of each graph kind, and a value holding " +
+                "a vector or a matrix of each kind of elements, in the first field which may hold it.",
+        ),
+        values.length === 0
+            ? "const VALUES = Pair{String, Function}[]"
+            : ["const VALUES = Pair{String, Function}[", ...values.map((value) => `${INDENT}${value},`), "]"].join(
+                  "\n",
+              ),
+        "",
+        ...comment(
+            "The case which writes the value that `build_value` builds to the wire, and the case which reads it " +
+                "back from its wire form, written now. Each calls the API through `Core.invokelatest`, as a user's " +
+                "call is a dynamic call. A small API function called directly is inlined into its caller. Then its " +
+                "own compiled code isn't cached, so a user's first call compiles it.",
+        ),
+        "function value_cases(name::String, build_value::Function)::Vector{CompileCase}",
+        `${INDENT}value = build_value()`,
+        `${INDENT}text, buffers = ${schema}.to_wire(value)`,
+        `${INDENT}value_type = typeof(value)`,
+        `${INDENT}return [`,
+        `${nested}CompileCase("to_wire.$(name)", () -> Core.invokelatest(${schema}.to_wire, build_value())),`,
+        `${nested}CompileCase(`,
+        `${nested}${INDENT}"from_wire.$(name)",`,
+        `${nested}${INDENT}() -> Core.invokelatest(${schema}.from_wire, value_type, text, buffers),`,
+        `${nested}),`,
+        `${INDENT}]`,
+        "end",
+        "",
+        "# The cases of the workload: writing each of the `VALUES` to the wire, and reading it back.",
+        "const COMPILE_CASES = CompileCase[" +
+            "compile_case for (name, build_value) in VALUES for compile_case in value_cases(name, build_value)]",
+        "",
+        "# Run every case of the workload.",
+        "function run_workload()::Nothing",
+        `${INDENT}for compile_case in COMPILE_CASES`,
+        `${INDENT}${INDENT}compile_case.call()`,
+        `${INDENT}end`,
+        `${INDENT}return nothing`,
+        "end",
+        "",
+        "end  # module",
     ].join("\n");
+}
+
+// The value of an element case, built by the keyword constructor of the first input struct with a field which may
+// hold it (preferring the case's first kind of elements), and whose other fields all have defaults. Null if no field
+// may hold it.
+function element_value(model: Model, element_case: ElementCase): string | null {
+    for (const element of element_case.elements) {
+        for (const definition of model.definitions.values()) {
+            if (definition.kind !== "struct" || definition.role !== "input") {
+                continue;
+            }
+            for (const field of definition.fields) {
+                const type = field.type.kind === "nullable" ? field.type.inner : field.type;
+                if (
+                    type.kind === element_case.kind &&
+                    type.buffer !== null &&
+                    element_name(type.element) === element &&
+                    definition.fields.every((other) => other === field || "default" in other)
+                ) {
+                    return `${JULIA_MODULE}.${definition.name}(; ${field.name} = ${element_case.value})`;
+                }
+            }
+        }
+    }
+    return null;
+}
+
+// The kind of the elements of a vector or a matrix which may be a buffer.
+function element_name(element: FieldType): "index" | ScalarName {
+    if (element.kind === "index") {
+        return "index";
+    }
+    if (element.kind !== "scalar") {
+        throw new Error(`internal error: a buffer of ${element.kind} elements`); // UNTESTED
+    }
+    return element.scalar;
+}
+
+// The lines of a comment of the `text`, wrapped to the line width.
+function comment(text: string): string[] {
+    return wrapped_lines(text, LINE_WIDTH - 2).map((line) => `# ${line}`);
+}
+
+// The name of a type in snake case (`PointsGraph` is `points_graph`).
+function snake_name(name: string): string {
+    return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 }
 
 // A Julia call (or a function signature) `name(items...)tail`, at an indentation. It is on one line if it fits the
