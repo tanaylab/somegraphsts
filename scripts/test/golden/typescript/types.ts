@@ -317,6 +317,8 @@ export interface PointsGraphData {
     edges: Edge[] | null;
     /** The {@link LineStyle} of each edge, if any. */
     edge_styles: LineStyle[] | null;
+    /** The {@link LineStyle} of the outline of each point (or `null` for none), if any. */
+    outline_styles: (LineStyle | null)[] | null;
     /** The {@link LineStyle} of each line. */
     styles: LineStyle[];
     /** The lines, a {@link LineData} each. */

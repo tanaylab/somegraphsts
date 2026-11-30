@@ -2034,6 +2034,7 @@ NULL
 #' @param polygon The selected polygon, a \link{Point} per vertex, if any.
 #' @param edges The edges between the points, an \link{Edge} each, if any.
 #' @param edge_styles The \link{LineStyle} of each edge, if any.
+#' @param outline_styles The \link{LineStyle} of the outline of each point (or \code{NULL} for none), if any.
 #' @param styles The \link{LineStyle} of each line.
 #' @param lines The lines, a \link{LineData} each.
 #' @return A new \code{PointsGraphData}.
@@ -2058,6 +2059,7 @@ PointsGraphData <- function(
     polygon = NULL,
     edges = NULL,
     edge_styles = NULL,
+    outline_styles = NULL,
     styles = c("SolidLine"),
     lines = list()
 ) {
@@ -2083,6 +2085,7 @@ PointsGraphData <- function(
             polygon = polygon,
             edges = edges,
             edge_styles = edge_styles,
+            outline_styles = outline_styles,
             styles = styles,
             lines = lines
         )
@@ -2123,6 +2126,7 @@ PointsGraphData <- function(
     polygon = .check_maybe(.check_list(.to_struct("Point"))),
     edges = .check_maybe(.check_list(.to_struct("Edge"))),
     edge_styles = .check_maybe(.check_enums(c("SolidLine", "DashLine"), FALSE)),
+    outline_styles = .check_maybe(.check_enums(c("SolidLine", "DashLine"), TRUE)),
     styles = .check_enums(c("SolidLine", "DashLine"), FALSE),
     lines = .check_list(.to_struct("LineData"))
 )
@@ -2166,6 +2170,15 @@ PointsGraphData <- function(
         edge_styles = list(
             write = .write_maybe(.write_values),
             read = .read_maybe(.read_vector(.read_enum("LineStyle", c("SolidLine", "DashLine")), character(1)))
+        ),
+        outline_styles = list(
+            write = .write_maybe(.write_values),
+            read = .read_maybe(
+                .read_vector(
+                    .read_or_na(.read_enum("LineStyle", c("SolidLine", "DashLine")), NA_character_),
+                    character(1)
+                )
+            )
         ),
         styles = list(
             write = .write_values,

@@ -1616,6 +1616,20 @@ class AbstractGraphData(SchemaStruct):
 
     @property
     @abstractmethod
+    def outline_styles(self) -> Sequence[LineStyle | None] | None:
+        """
+        The :py:obj:`LineStyle` of the outline of each point (or ``None`` for none), if any.
+        """
+
+    @outline_styles.setter
+    @abstractmethod
+    def outline_styles(self, value: Sequence[LineStyle | None] | None) -> None:
+        """
+        The :py:obj:`LineStyle` of the outline of each point (or ``None`` for none), if any.
+        """
+
+    @property
+    @abstractmethod
     def styles(self) -> Sequence[LineStyle]:
         """
         The :py:obj:`LineStyle` of each line.
@@ -2676,6 +2690,7 @@ class PointsGraphData(AbstractGraphData):
         "polygon",
         "edges",
         "edge_styles",
+        "outline_styles",
         "styles",
         "lines",
         "_xs",
@@ -2714,6 +2729,7 @@ class PointsGraphData(AbstractGraphData):
         "polygon",
         "edges",
         "edge_styles",
+        "outline_styles",
         "styles",
         "lines",
     )
@@ -2724,6 +2740,7 @@ class PointsGraphData(AbstractGraphData):
         "polygon": _check_maybe(_check_sequence(_check_instance(Point))),
         "edges": _check_maybe(_check_sequence(_check_instance(Edge))),
         "edge_styles": _check_maybe(_check_sequence(_check_instance(LineStyle))),
+        "outline_styles": _check_maybe(_check_sequence(_check_maybe(_check_instance(LineStyle)))),
         "styles": _check_sequence(_check_instance(LineStyle)),
         "lines": _check_sequence(_check_instance(LineData)),
     }
@@ -2772,6 +2789,11 @@ class PointsGraphData(AbstractGraphData):
             _write_maybe(_write_sequence(_write_enum(LineStyle))),
             _read_maybe(_read_sequence(_read_enum(LineStyle))),
         ),
+        (
+            "outline_styles",
+            _write_maybe(_write_sequence(_write_maybe(_write_enum(LineStyle)))),
+            _read_maybe(_read_sequence(_read_maybe(_read_enum(LineStyle)))),
+        ),
         ("styles", _write_sequence(_write_enum(LineStyle)), _read_sequence(_read_enum(LineStyle))),
         ("lines", _write_sequence(_write_struct(LineData)), _read_sequence(_read_struct(LineData))),
     )
@@ -2799,6 +2821,11 @@ class PointsGraphData(AbstractGraphData):
     edge_styles: Sequence[LineStyle] | None
     """
     The :py:obj:`LineStyle` of each edge, if any.
+    """
+
+    outline_styles: Sequence[LineStyle | None] | None
+    """
+    The :py:obj:`LineStyle` of the outline of each point (or ``None`` for none), if any.
     """
 
     styles: Sequence[LineStyle]
@@ -2833,6 +2860,7 @@ class PointsGraphData(AbstractGraphData):
         polygon: Sequence[Point] | None = None,
         edges: Sequence[Edge] | None = None,
         edge_styles: Sequence[LineStyle] | None = None,
+        outline_styles: Sequence[LineStyle | None] | None = None,
         styles: Sequence[LineStyle] = (LineStyle.SolidLine,),
         lines: Sequence[LineData] = (),
     ) -> None:
@@ -2855,6 +2883,7 @@ class PointsGraphData(AbstractGraphData):
         setattr(self, "polygon", polygon)
         setattr(self, "edges", edges)
         setattr(self, "edge_styles", edge_styles)
+        setattr(self, "outline_styles", outline_styles)
         setattr(self, "styles", styles)
         setattr(self, "lines", lines)
 

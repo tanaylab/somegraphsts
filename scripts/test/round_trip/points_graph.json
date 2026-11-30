@@ -43,6 +43,7 @@
                 { "source": 2, "target": 1 }
             ],
             "edge_styles": ["SolidLine", "DashLine"],
+            "outline_styles": ["DashLine", null, "SolidLine"],
             "styles": ["DashLine"],
             "lines": [
                 {

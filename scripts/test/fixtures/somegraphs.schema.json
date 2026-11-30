@@ -579,6 +579,17 @@
                     "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/LineStyle" } }, { "type": "null" }],
                     "default": null
                 },
+                "outline_styles": {
+                    "description": "The {LineStyle} of the outline of each point (or {null} for none), if any.",
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "items": { "oneOf": [{ "$ref": "#/$defs/LineStyle" }, { "type": "null" }] }
+                        },
+                        { "type": "null" }
+                    ],
+                    "default": null
+                },
                 "styles": {
                     "description": "The {LineStyle} of each line.",
                     "type": "array",

@@ -886,6 +886,7 @@ end
         polygon::Maybe{AbstractVector{<:Point}} = nothing
         edges::Maybe{AbstractVector{<:Edge}} = nothing
         edge_styles::Maybe{AbstractVector{<:LineStyle}} = nothing
+        outline_styles::Maybe{AbstractVector{<:Maybe{LineStyle}}} = nothing
         styles::AbstractVector{<:LineStyle} = LineStyle[SolidLine]
         lines::AbstractVector{<:LineData} = LineData[]
     end
@@ -911,6 +912,7 @@ The data of a [`PointsGraph`](@ref).
   - `polygon`: The selected polygon, a [`Point`](@ref) per vertex, if any.
   - `edges`: The edges between the points, an [`Edge`](@ref) each, if any.
   - `edge_styles`: The [`LineStyle`](@ref) of each edge, if any.
+  - `outline_styles`: The [`LineStyle`](@ref) of the outline of each point (or `nothing` for none), if any.
   - `styles`: The [`LineStyle`](@ref) of each line.
   - `lines`: The lines, a [`LineData`](@ref) each.
 """
@@ -992,6 +994,10 @@ The data of a [`PointsGraph`](@ref).
     """
     edge_styles::Maybe{AbstractVector{<:LineStyle}} = nothing
     """
+    The [`LineStyle`](@ref) of the outline of each point (or `nothing` for none), if any.
+    """
+    outline_styles::Maybe{AbstractVector{<:Maybe{LineStyle}}} = nothing
+    """
     The [`LineStyle`](@ref) of each line.
     """
     styles::AbstractVector{<:LineStyle} = LineStyle[SolidLine]
@@ -1020,6 +1026,7 @@ The data of a [`PointsGraph`](@ref).
         polygon,
         edges,
         edge_styles,
+        outline_styles,
         styles,
         lines,
     )
@@ -1043,6 +1050,7 @@ The data of a [`PointsGraph`](@ref).
             polygon,
             edges,
             edge_styles,
+            outline_styles,
             styles,
             lines,
         )
@@ -1473,6 +1481,7 @@ function Base.convert(
         Any,
         Any,
         Any,
+        Any,
     },
 )::PointsGraphData
     return PointsGraphData(;
@@ -1495,8 +1504,9 @@ function Base.convert(
         polygon = value[17],
         edges = value[18],
         edge_styles = value[19],
-        styles = value[20],
-        lines = value[21],
+        outline_styles = value[20],
+        styles = value[21],
+        lines = value[22],
     )
 end
 
@@ -3382,6 +3392,25 @@ function write_struct(value::PointsGraphData, writer::WireWriter, path::Abstract
                 end
             end
         ),
+        "outline_styles" => (
+            let maybe_0 = value.outline_styles
+                if maybe_0 === nothing
+                    nothing
+                else
+                    Core.invokelatest(
+                        write_vector,
+                        Union{Nothing, String},
+                        (element_0, path_0) -> (
+                            let maybe_1 = element_0
+                                maybe_1 === nothing ? nothing : string(maybe_1)
+                            end
+                        ),
+                        maybe_0,
+                        "$(path).outline_styles",
+                    )::Vector{Union{Nothing, String}}
+                end
+            end
+        ),
         "styles" => Core.invokelatest(
             write_vector,
             String,
@@ -3428,6 +3457,7 @@ function read_struct(
             "polygon",
             "edges",
             "edge_styles",
+            "outline_styles",
             "styles",
             "lines",
         ),
@@ -3529,6 +3559,18 @@ function read_struct(
                     (element_0, path_0) -> read_enum(LineStyle, element_0, path_0),
                     object["edge_styles"],
                     "$(path).edge_styles",
+                )
+            end
+        ),
+        (
+            if object["outline_styles"] === nothing
+                nothing
+            else
+                read_vector(
+                    Union{Nothing, LineStyle},
+                    (element_0, path_0) -> (element_0 === nothing ? nothing : read_enum(LineStyle, element_0, path_0)),
+                    object["outline_styles"],
+                    "$(path).outline_styles",
                 )
             end
         ),

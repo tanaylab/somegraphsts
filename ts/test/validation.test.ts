@@ -42,6 +42,7 @@ const DATA: Json = {
     polygon: null,
     edges: null,
     edge_styles: null,
+    outline_styles: ["DashLine", null],
     styles: ["SolidLine"],
     lines: [],
 };
@@ -323,6 +324,9 @@ describe("validate_message", () => {
         ]);
         assert.deepEqual(problems_of(graph_with({ edge_styles: ["Wavy"] })), [
             'graph.data.edge_styles[0]: must be one of: ["SolidLine","DashLine"]',
+        ]);
+        assert.deepEqual(problems_of(graph_with({ outline_styles: [null, "Wavy"] })), [
+            'graph.data.outline_styles[1]: must be one of: ["SolidLine","DashLine"]',
         ]);
     });
 

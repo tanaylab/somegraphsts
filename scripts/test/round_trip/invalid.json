@@ -718,6 +718,12 @@
         "error": { "path": ["data", "edge_styles", 0], "message": "is not a LineStyle: \"Wavy\"" }
     },
     {
+        "name": "an unknown enum value in a list of nullable enums",
+        "base": "points_graph_defaults.json",
+        "patches": [{ "set": ["data", "outline_styles"], "to": [null, "Wavy"] }],
+        "error": { "path": ["data", "outline_styles", 1], "message": "is not a LineStyle: \"Wavy\"" }
+    },
+    {
         "name": "an unknown enum value in a nullable enum",
         "base": "points_graph_defaults.json",
         "patches": [

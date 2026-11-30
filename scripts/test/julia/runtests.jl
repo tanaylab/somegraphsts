@@ -619,10 +619,13 @@ end
                 [Point(; x = 1, y = 2)],
                 nothing,
                 nothing,
+                [nothing, SolidLine],
                 [DashLine],
                 [LineData()],
             ),
         )
+        @test data.outline_styles isa Vector{Union{Nothing, LineStyle}}
+        @test isequal(data.outline_styles, [nothing, SolidLine])
         @test data.order == [1]
         @test data.matrix == [1.0;;]
         @test data.highlighted == 1

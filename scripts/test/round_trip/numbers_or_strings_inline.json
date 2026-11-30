@@ -30,6 +30,7 @@
         "polygon": null,
         "edges": null,
         "edge_styles": null,
+        "outline_styles": null,
         "styles": ["SolidLine"],
         "lines": []
     },
@@ -67,6 +68,7 @@
             "polygon": null,
             "edges": null,
             "edge_styles": null,
+            "outline_styles": null,
             "styles": ["SolidLine"],
             "lines": []
         },

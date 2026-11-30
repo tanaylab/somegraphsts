@@ -30,6 +30,7 @@
         ],
         "edges": [{ "source": 0, "target": 1 }],
         "edge_styles": ["DashLine"],
+        "outline_styles": [null, "DashLine"],
         "styles": ["DashLine", "SolidLine"],
         "lines": [
             {
@@ -67,6 +68,7 @@
             ],
             "edges": [{ "source": 0, "target": 1 }],
             "edge_styles": ["DashLine"],
+            "outline_styles": [null, "DashLine"],
             "styles": ["DashLine", "SolidLine"],
             "lines": [
                 {
