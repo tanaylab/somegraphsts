@@ -8,6 +8,16 @@
  */
 
 export { sum_float32 } from "./numerics.ts";
+export * from "./schema/types.ts";
+export {
+    type IntegerArray,
+    Matrix,
+    type MatrixLayout,
+    type MatrixOptions,
+    type MatrixValues,
+    type NumberArray,
+    type NumbersInput,
+} from "./schema_support.ts";
 
 /** The version of the SomeGraphs.js package. */
 export const VERSION = "0.1.0";

@@ -27,8 +27,13 @@ function run_generator(...parameters: string[]): { status: number | null; stderr
 describe("generate", () => {
     for (const language of LANGUAGES) {
         it(`generates the golden ${language} files`, async () => {
-            const files = await generate(fixture_file(INPUTS_FIXTURE), fixture_file(OUTPUTS_FIXTURE), language);
             const golden_directory = join(GOLDEN, language);
+            const files = await generate(
+                fixture_file(INPUTS_FIXTURE),
+                fixture_file(OUTPUTS_FIXTURE),
+                language,
+                golden_directory,
+            );
             assert.deepEqual([...files.keys()].sort(), readdirSync(golden_directory).sort());
             for (const [name, content] of files) {
                 assert.equal(

@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 
 import { formatted } from "../typescript_tools.ts";
 import { JULIA_MODULE, julia_module } from "./emit_julia.ts";
@@ -34,12 +34,19 @@ export function is_language(value: unknown): value is Language {
     return LANGUAGES.some((language) => language === value);
 }
 
-// The generator of each language: the formatted content of each file, by its name. The table must cover every language.
-const GENERATORS: Readonly<Record<Language, (inputs: SchemaFile, model: Model) => Promise<Map<string, string>>>> = {
-    typescript: async (inputs, model) => {
+// The hand-written support module of the generated TypeScript classes, which they import.
+const TYPESCRIPT_SUPPORT = join(import.meta.dirname, "..", "..", "ts", "src", "schema_support.ts");
+
+// The generator of each language: the formatted content of each file, by its name, given the directory it goes to. The
+// table must cover every language.
+const GENERATORS: Readonly<
+    Record<Language, (inputs: SchemaFile, model: Model, directory: string) => Promise<Map<string, string>>>
+> = {
+    typescript: async (inputs, model, directory) => {
         const checks = typescript_checks(inputs.schema, model);
+        const support_module = relative(directory, TYPESCRIPT_SUPPORT);
         return new Map([
-            ["types.ts", await formatted(typescript_types(model), "types.ts")],
+            ["types.ts", await formatted(typescript_types(model, support_module), "types.ts")],
             ["check_schema.js", await formatted(checks.code, "check_schema.js")],
             ["check_schema.d.ts", await formatted(checks.declarations, "check_schema.d.ts")],
         ]);
@@ -96,14 +103,16 @@ function run_tool(command: string, parameters: readonly string[], input: string)
  * @param inputs The inputs schema file.
  * @param outputs The outputs schema file.
  * @param language The language to generate.
+ * @param directory The directory the files go to (the TypeScript files import the support module relative to it).
  * @returns The formatted content of each file, by its name.
  */
 export async function generate(
     inputs: SchemaFile,
     outputs: SchemaFile,
     language: Language,
+    directory: string,
 ): Promise<Map<string, string>> {
-    return GENERATORS[language](inputs, load_schema(inputs, outputs));
+    return GENERATORS[language](inputs, load_schema(inputs, outputs), directory);
 }
 
 // A schema file, read from its path.
@@ -125,7 +134,12 @@ if (import.meta.main) {
                 `<${LANGUAGES.join("|")}> <output directory>`,
         );
     }
-    const files = await generate(read_schema_file(inputs_path), read_schema_file(outputs_path), language);
+    const files = await generate(
+        read_schema_file(inputs_path),
+        read_schema_file(outputs_path),
+        language,
+        output_directory,
+    );
     mkdirSync(output_directory, { recursive: true });
     for (const [name, content] of files) {
         writeFileSync(join(output_directory, name), content);
