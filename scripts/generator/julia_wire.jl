@@ -23,7 +23,111 @@ function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Ve
     writer = WireWriter()
     json = write_struct(value, writer, String(name))
     message = Dict{String, Any}("version" => SCHEMA_VERSION, "buffers" => writer.descriptions, "value" => json)
-    return (Core.invokelatest(JSON.json, message)::String, writer.buffers)
+    io = IOBuffer()
+    write_json(io, message)
+    return (String(take!(io)), writer.buffers)
+end
+
+# Write the JSON text of a written value: a dictionary, a vector, a string, a number, an integer, a boolean, or
+# `nothing` (`null`). Each method sees a concrete type, and an element of a dictionary or a vector is matched to its
+# concrete type (see `write_json_value`). So no code over `Any` values is compiled. A package loaded later could
+# invalidate such code. The module's imports do this to JSON.jl's writer.
+function write_json(io::IOBuffer, value::Dict{String, Any})::Nothing
+    print(io, '{')
+    is_first = true
+    for (key, item) in value
+        if !is_first
+            print(io, ',')
+        end
+        is_first = false
+        write_json(io, key)
+        print(io, ':')
+        write_json_value(io, item)
+    end
+    print(io, '}')
+    return nothing
+end
+
+function write_json(io::IOBuffer, value::Vector)::Nothing
+    print(io, '[')
+    is_first = true
+    for item in value
+        if !is_first
+            print(io, ',')
+        end
+        is_first = false
+        write_json_value(io, item)
+    end
+    print(io, ']')
+    return nothing
+end
+
+# Write the JSON text of an element of a dictionary or a vector, of one of the types the writers produce.
+function write_json_value(io::IOBuffer, @nospecialize(value))::Nothing
+    if value isa Dict{String, Any}
+        write_json(io, value)
+    elseif value isa Vector{Any}
+        write_json(io, value)
+    elseif value isa Vector{Dict{String, Any}}
+        write_json(io, value)
+    elseif value isa Vector{String}
+        write_json(io, value)
+    elseif value isa Vector{Union{Nothing, String}}
+        write_json(io, value)
+    elseif value isa Vector{Int}
+        write_json(io, value)
+    elseif value isa Vector{Float64}
+        write_json(io, value)
+    elseif value isa String
+        write_json(io, value)
+    elseif value isa Float32
+        write_json(io, value)
+    elseif value isa Float64
+        write_json(io, value)
+    elseif value isa Int
+        write_json(io, value)
+    elseif value isa Bool
+        write_json(io, value)
+    elseif value === nothing
+        write_json(io, value)
+    else
+        throw(MethodError(write_json, (io, value)))
+    end
+    return nothing
+end
+
+# A string escapes its quotes, its backslashes, and its control characters (as `\u00XX`).
+function write_json(io::IOBuffer, value::AbstractString)::Nothing
+    print(io, '"')
+    for character in value
+        if character == '"'
+            print(io, "\\\"")
+        elseif character == '\\'
+            print(io, "\\\\")
+        elseif character < ' '
+            print(io, "\\u", string(UInt16(character); base = 16, pad = 4))
+        else
+            print(io, character)
+        end
+    end
+    print(io, '"')
+    return nothing
+end
+
+# A number is the shortest decimal which reads back as the same value, as JSON.jl writes it.
+function write_json(io::IOBuffer, value::Union{Float32, Float64})::Nothing
+    print(io, Base.Ryu.writeshortest(value))
+    return nothing
+end
+
+function write_json(io::IOBuffer, value::Integer)::Nothing
+    print(io, value)
+    return nothing
+end
+
+function write_json(io::IOBuffer, ::Nothing)::Nothing
+    print(io, "null")
+    return nothing
 end
 
 """

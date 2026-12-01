@@ -33,12 +33,8 @@ end
 
 include(joinpath(dirname(realpath(@__FILE__)), "compile_test.jl"))
 
-# The cases of the golden module's workload which still compile (see `test_compiles`). The first `to_wire` compiles
-# JSON.jl's writing of the message (`JSON.json` of a `Dict{String, Any}`, and `StructUtils.lower` of a `Float32`, of a
-# vector of dictionaries and of a vector of strings). This code is cached, but packages which the module imports, and
-# which load after JSON.jl, invalidate it (see the same gap in `julia/test/runtests.jl`). No case of this module can
-# cover it.
-const KNOWN_COMPILE_GAPS = Set{String}(["to_wire.points_graph"])
+# The cases of the golden module's workload which still compile (see `test_compiles`).
+const KNOWN_COMPILE_GAPS = Set{String}()
 
 # The completions the REPL offers at the end of a line, of the globals of `Main`.
 function completions(line::AbstractString)::Vector{String}
@@ -734,6 +730,27 @@ end
             @test back.heights == hclust.heights
             @test back.order == hclust.order
             @test back.linkage == hclust.linkage
+        end
+
+        # The text is what JSON.jl writes, for a string which needs escaping and numbers which aren't round.
+        @testset "text" begin
+            for schema in (SomeGraphsSchemaHarness.SomeGraphsSchema, RealSchema.SomeGraphsSchema)
+                title = "\"quoted\" back\\slash new\nline tab\t control\x01 accented\xc3\xa9"
+                value = schema.SizesConfiguration(; smallest = 0.1f0, span = 123456.78f0, title)
+                text, buffers = schema.to_wire(value)
+                writer = schema.WireWriter()
+                message = Dict{String, Any}(
+                    "version" => schema.SCHEMA_VERSION,
+                    "buffers" => writer.descriptions,
+                    "value" => schema.write_struct(value, writer, "value"),
+                )
+                @test message_json(text) == message_json(JSON.json(message))
+                back = schema.from_wire(schema.SizesConfiguration, text, buffers)
+                @test back.title == title
+                @test back.smallest == 0.1f0
+                @test back.span == 123456.78f0
+            end
+            @test_throws MethodError SomeGraphsSchemaHarness.SomeGraphsSchema.write_json_value(IOBuffer(), 1 + 2im)
         end
 
         @testset "failures to write" begin
