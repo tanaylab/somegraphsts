@@ -278,16 +278,23 @@ $(GOLDEN_PACKAGE)/src/SomeGraphsSchemaHarness.jl: $(JULIA_GOLDEN) julia/Project.
 	cp $(JULIA_GOLDEN) $(dir $@)schema.jl
 	cp $(JULIA_HARNESS) $(dir $@)
 
-build/.did.julia-golden: $(GOLDEN_PACKAGE)/src/SomeGraphsSchemaHarness.jl $(JULIA_SCHEMA) $(SCRIPTS) | build
+# The golden package's workspace is resolved and compiled once, before its checks and the tests with the old JSON.jl.
+build/.did.julia-golden-precompile: $(GOLDEN_PACKAGE)/src/SomeGraphsSchemaHarness.jl $(JULIA_SCHEMA) $(SCRIPTS) | build
+	$(MAKE) -C $(GOLDEN_PACKAGE) precompile
+	@touch $@
+
+build/.did.julia-golden: build/.did.julia-golden-precompile | build
 	$(MAKE) -C $(GOLDEN_PACKAGE) lint floss jet aqua untested_lines
 	@touch $@
 
 # The tests of the golden module again, with the old JSON.jl (0.21), which its compat also allows. They run in their own
 # environment, outside the golden package's workspace, whose manifest has one JSON.jl. The environment is a copy of the
 # tests' one whose compat allows only the old JSON.jl, without its `[sources]`, since the copy isn't beside the package.
-# It runs after the golden package's checks, which resolve the same package.
+# It needs the golden package resolved and compiled, and runs beside the golden package's checks. It compiles the same
+# package against the old JSON.jl. Julia writes that to a cache file of its own, and waits on the package's lock while
+# another process compiles it.
 JSON_021_ENV = build/julia_golden_json_021
-build/.did.julia-golden-json-021: build/.did.julia-golden | build
+build/.did.julia-golden-json-021: build/.did.julia-golden-precompile | build
 	rm -rf $(JSON_021_ENV)
 	mkdir -p $(JSON_021_ENV)
 	sed -e 's/^JSON = "0.21, 1"$$/JSON = "0.21"/' -e '/^\[sources\]$$/,/^$$/d' $(JULIA_TESTS)/Project.toml \
