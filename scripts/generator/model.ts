@@ -96,18 +96,19 @@ export interface EnumDefinition {
     readonly values: readonly string[];
 }
 
-/** The element types of a binary buffer. A `bool` is a byte of 0 or 1. A `string` is UTF-8, with a NUL after it. */
+/**
+ * The element types of a binary buffer. A `bool` is a byte of 0 or 1. A `string` is UTF-8, with a NUL after it. There
+ * are no 64-bit integers, since JS holds every number as a double.
+ */
 export const DTYPES = [
     "float32",
     "float64",
     "int8",
     "int16",
     "int32",
-    "int64",
     "uint8",
     "uint16",
     "uint32",
-    "uint64",
     "bool",
     "string",
 ] as const;
@@ -116,16 +117,7 @@ export const DTYPES = [
 export type Dtype = (typeof DTYPES)[number];
 
 /** The integer {@link DTYPES}. */
-export const INTEGER_DTYPES: readonly Dtype[] = [
-    "int8",
-    "int16",
-    "int32",
-    "int64",
-    "uint8",
-    "uint16",
-    "uint32",
-    "uint64",
-];
+export const INTEGER_DTYPES: readonly Dtype[] = ["int8", "int16", "int32", "uint8", "uint16", "uint32"];
 
 /**
  * The dtypes a buffer may have for the elements of an array: any numeric dtype for numbers, an integer dtype for

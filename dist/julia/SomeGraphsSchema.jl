@@ -1328,11 +1328,18 @@ range of values must not be empty.
     colors::AbstractVector{<:AbstractString}
 
     function ContinuousPalette(values, colors)
-        return new(values, checked_strings(colors))
+        return new(checked_numbers(values, "ContinuousPalette.values"), checked_strings(colors))
     end
 end
 
 function Base.setproperty!(value::ContinuousPalette, name::Symbol, field_value)
+    if name === :values
+        return setfield!(
+            value,
+            :values,
+            convert(fieldtype(ContinuousPalette, :values), checked_numbers(field_value, "ContinuousPalette.values")),
+        )
+    end
     if name === :colors
         return setfield!(value, :colors, convert(fieldtype(ContinuousPalette, :colors), checked_strings(field_value)))
     end
@@ -1690,7 +1697,10 @@ Whether string values are allowed depends on the role.
     title::Maybe{String} = nothing
 
     function VectorValuesData(vector, title)
-        return new((vector === nothing ? nothing : checked_strings(vector)), title)
+        return new(
+            (vector === nothing ? nothing : checked_numbers(checked_strings(vector), "VectorValuesData.vector")),
+            title,
+        )
     end
 end
 
@@ -1701,7 +1711,13 @@ function Base.setproperty!(value::VectorValuesData, name::Symbol, field_value)
             :vector,
             convert(
                 fieldtype(VectorValuesData, :vector),
-                (field_value === nothing ? nothing : checked_strings(field_value)),
+                (
+                    if field_value === nothing
+                        nothing
+                    else
+                        checked_numbers(checked_strings(field_value), "VectorValuesData.vector")
+                    end
+                ),
             ),
         )
     end
@@ -1941,13 +1957,20 @@ made when the figure is built, so the line holds the `values` themselves.
     hover_format::Maybe{HoverFormat} = nothing
 
     function VectorHoverValues(values, title, hover_format)
-        return new(checked_strings(values), title, hover_format)
+        return new(checked_numbers(checked_strings(values), "VectorHoverValues.values"), title, hover_format)
     end
 end
 
 function Base.setproperty!(value::VectorHoverValues, name::Symbol, field_value)
     if name === :values
-        return setfield!(value, :values, convert(fieldtype(VectorHoverValues, :values), checked_strings(field_value)))
+        return setfield!(
+            value,
+            :values,
+            convert(
+                fieldtype(VectorHoverValues, :values),
+                checked_numbers(checked_strings(field_value), "VectorHoverValues.values"),
+            ),
+        )
     end
     return setfield!(value, name, convert(fieldtype(VectorHoverValues, name), field_value))
 end
@@ -2007,13 +2030,20 @@ The [`VectorHoverValues`](@ref) of a matrix, a line of the hover of each of the 
     hover_format::Maybe{HoverFormat} = nothing
 
     function MatrixHoverValues(values, title, hover_format)
-        return new(checked_strings(values), title, hover_format)
+        return new(checked_numbers(checked_strings(values), "MatrixHoverValues.values"), title, hover_format)
     end
 end
 
 function Base.setproperty!(value::MatrixHoverValues, name::Symbol, field_value)
     if name === :values
-        return setfield!(value, :values, convert(fieldtype(MatrixHoverValues, :values), checked_strings(field_value)))
+        return setfield!(
+            value,
+            :values,
+            convert(
+                fieldtype(MatrixHoverValues, :values),
+                checked_numbers(checked_strings(field_value), "MatrixHoverValues.values"),
+            ),
+        )
     end
     return setfield!(value, name, convert(fieldtype(MatrixHoverValues, name), field_value))
 end
@@ -2080,7 +2110,7 @@ rather than ignoring it.
             (names === nothing ? nothing : checked_strings(names)),
             checked_elements(VectorHoverLine, hover_lines),
             mask,
-            order,
+            (order === nothing ? nothing : checked_integers(order, "VectorEntitiesData.order")),
         )
     end
 end
@@ -2101,6 +2131,16 @@ function Base.setproperty!(value::VectorEntitiesData, name::Symbol, field_value)
             value,
             :hover_lines,
             convert(fieldtype(VectorEntitiesData, :hover_lines), checked_elements(VectorHoverLine, field_value)),
+        )
+    end
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            convert(
+                fieldtype(VectorEntitiesData, :order),
+                (field_value === nothing ? nothing : checked_integers(field_value, "VectorEntitiesData.order")),
+            ),
         )
     end
     return setfield!(value, name, convert(fieldtype(VectorEntitiesData, name), field_value))
@@ -2171,6 +2211,30 @@ around that order (an `OrderTree`), if there is one.
     The features to cluster the entries by, instead of the entries values.
     """
     arrange_by::Maybe{AbstractMatrix{<:Real}} = nothing
+
+    function ArrangementData(hclust, groups, subgroups, order_by, arrange_by)
+        return new(
+            hclust,
+            groups,
+            subgroups,
+            order_by,
+            (arrange_by === nothing ? nothing : checked_numbers(arrange_by, "ArrangementData.arrange_by")),
+        )
+    end
+end
+
+function Base.setproperty!(value::ArrangementData, name::Symbol, field_value)
+    if name === :arrange_by
+        return setfield!(
+            value,
+            :arrange_by,
+            convert(
+                fieldtype(ArrangementData, :arrange_by),
+                (field_value === nothing ? nothing : checked_numbers(field_value, "ArrangementData.arrange_by")),
+            ),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(ArrangementData, name), field_value))
 end
 
 """
@@ -2194,6 +2258,24 @@ colors title).
     The title of the values.
     """
     title::Maybe{String} = nothing
+
+    function MatrixValuesData(matrix, title)
+        return new((matrix === nothing ? nothing : checked_numbers(matrix, "MatrixValuesData.matrix")), title)
+    end
+end
+
+function Base.setproperty!(value::MatrixValuesData, name::Symbol, field_value)
+    if name === :matrix
+        return setfield!(
+            value,
+            :matrix,
+            convert(
+                fieldtype(MatrixValuesData, :matrix),
+                (field_value === nothing ? nothing : checked_numbers(field_value, "MatrixValuesData.matrix")),
+            ),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(MatrixValuesData, name), field_value))
 end
 
 """
@@ -3514,6 +3596,31 @@ earlier ones.
     Override the offsets of the diagonal bands.
     """
     diagonal_bands::BandsData = BandsData()
+
+    function LinesGraphData(figure_title, lines, order, vertical_bands, horizontal_bands, diagonal_bands)
+        return new(
+            figure_title,
+            lines,
+            (order === nothing ? nothing : checked_integers(order, "LinesGraphData.order")),
+            vertical_bands,
+            horizontal_bands,
+            diagonal_bands,
+        )
+    end
+end
+
+function Base.setproperty!(value::LinesGraphData, name::Symbol, field_value)
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            convert(
+                fieldtype(LinesGraphData, :order),
+                (field_value === nothing ? nothing : checked_integers(field_value, "LinesGraphData.order")),
+            ),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(LinesGraphData, name), field_value))
 end
 
 """
@@ -3690,6 +3797,38 @@ including the ones that are not `is_shown`.
     Override the offsets of the value bands.
     """
     value_bands::BandsData = BandsData()
+
+    function BarsGraphData(figure_title, values, bars, colors, annotations, annotations_order, value_bands)
+        return new(
+            figure_title,
+            values,
+            bars,
+            colors,
+            annotations,
+            (
+                if annotations_order === nothing
+                    nothing
+                else
+                    checked_integers(annotations_order, "BarsGraphData.annotations_order")
+                end
+            ),
+            value_bands,
+        )
+    end
+end
+
+function Base.setproperty!(value::BarsGraphData, name::Symbol, field_value)
+    if name === :annotations_order
+        return setfield!(
+            value,
+            :annotations_order,
+            convert(
+                fieldtype(BarsGraphData, :annotations_order),
+                (field_value === nothing ? nothing : checked_integers(field_value, "BarsGraphData.annotations_order")),
+            ),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(BarsGraphData, name), field_value))
 end
 
 """
@@ -3897,6 +4036,53 @@ in the series, skipping whichever is not specified.
     The order to show the annotations in.
     """
     annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+
+    function SeriesBarsGraphData(figure_title, series, order, bars, annotations, annotations_order)
+        return new(
+            figure_title,
+            series,
+            (order === nothing ? nothing : checked_integers(order, "SeriesBarsGraphData.order")),
+            bars,
+            annotations,
+            (
+                if annotations_order === nothing
+                    nothing
+                else
+                    checked_integers(annotations_order, "SeriesBarsGraphData.annotations_order")
+                end
+            ),
+        )
+    end
+end
+
+function Base.setproperty!(value::SeriesBarsGraphData, name::Symbol, field_value)
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            convert(
+                fieldtype(SeriesBarsGraphData, :order),
+                (field_value === nothing ? nothing : checked_integers(field_value, "SeriesBarsGraphData.order")),
+            ),
+        )
+    end
+    if name === :annotations_order
+        return setfield!(
+            value,
+            :annotations_order,
+            convert(
+                fieldtype(SeriesBarsGraphData, :annotations_order),
+                (
+                    if field_value === nothing
+                        nothing
+                    else
+                        checked_integers(field_value, "SeriesBarsGraphData.annotations_order")
+                    end
+                ),
+            ),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(SeriesBarsGraphData, name), field_value))
 end
 
 """
@@ -4242,6 +4428,38 @@ separate sub-graphs, whichever is given is used to title the series axis.
     Override the offsets of the value bands.
     """
     value_bands::BandsData = BandsData()
+
+    function DistributionsGraphData(
+        figure_title,
+        distributions,
+        order,
+        density_axis_title,
+        series_axis_title,
+        value_bands,
+    )
+        return new(
+            figure_title,
+            distributions,
+            (order === nothing ? nothing : checked_integers(order, "DistributionsGraphData.order")),
+            density_axis_title,
+            series_axis_title,
+            value_bands,
+        )
+    end
+end
+
+function Base.setproperty!(value::DistributionsGraphData, name::Symbol, field_value)
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            convert(
+                fieldtype(DistributionsGraphData, :order),
+                (field_value === nothing ? nothing : checked_integers(field_value, "DistributionsGraphData.order")),
+            ),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(DistributionsGraphData, name), field_value))
 end
 
 """
@@ -4682,6 +4900,41 @@ entries. At least one entry must be shown.
     The order to show the annotations in.
     """
     annotations_order::Maybe{AbstractVector{<:Integer}} = nothing
+
+    function HeatmapSideData(entities, arrangement, annotations, annotations_order)
+        return new(
+            entities,
+            arrangement,
+            annotations,
+            (
+                if annotations_order === nothing
+                    nothing
+                else
+                    checked_integers(annotations_order, "HeatmapSideData.annotations_order")
+                end
+            ),
+        )
+    end
+end
+
+function Base.setproperty!(value::HeatmapSideData, name::Symbol, field_value)
+    if name === :annotations_order
+        return setfield!(
+            value,
+            :annotations_order,
+            convert(
+                fieldtype(HeatmapSideData, :annotations_order),
+                (
+                    if field_value === nothing
+                        nothing
+                    else
+                        checked_integers(field_value, "HeatmapSideData.annotations_order")
+                    end
+                ),
+            ),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(HeatmapSideData, name), field_value))
 end
 
 """
@@ -4887,6 +5140,21 @@ shows the graph, as is skipping the hidden entries (the order and the tree inclu
     The tree of the entries, or `nothing` if no tree was needed (see the [`TreeSource`](@ref)).
     """
     hclust::Maybe{Hclust}
+
+    function SidePlacement(order, hclust)
+        return new(checked_integers(order, "SidePlacement.order"), hclust)
+    end
+end
+
+function Base.setproperty!(value::SidePlacement, name::Symbol, field_value)
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            convert(fieldtype(SidePlacement, :order), checked_integers(field_value, "SidePlacement.order")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(SidePlacement, name), field_value))
 end
 
 """
@@ -5545,17 +5813,20 @@ the message `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, whose
 becomes 0-based, and trees become the SciPy linkage layout.
 
 Every vector of numbers, integers, indices, booleans or strings, and every matrix of them, is written as a buffer. A
-vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to
-`UInt64`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
-numbers, `Int32` for integers and indices. A vector or a matrix of numbers or strings is strings if its element type is
-a string type, and numbers otherwise. A vector of indices keeps its 1-based values, in a buffer whose reference has
-the base 1. A `Matrix` is written in column-major order. A `transpose` or an `adjoint` of a real `Matrix`, and a
-`PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are written in row-major order, from their parent. Any other matrix
-is copied to a `Matrix` first. A vector or a matrix in several fields (the same object, with the same dtype) is written
-as one buffer, which all of them reference.
+vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int32`, `UInt8` to
+`UInt32`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
+numbers, `Int32` for integers and indices. There are no 64-bit integer dtypes, since JS holds every number as a double.
+A field converts a vector or a matrix of `Int64` or `UInt64` when it is set: to `Float64` numbers, which hold them
+exactly up to 2^53, or to `Int32` integers and indices. A vector or a matrix of numbers or strings is strings if its
+element type is a string type, and numbers otherwise. A vector of
+indices keeps its 1-based values, in a buffer whose reference has the base 1. A `Matrix` is written in column-major
+order. A `transpose` or an `adjoint` of a real `Matrix`, and a `PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are
+written in row-major order, from their parent. Any other matrix is copied to a `Matrix` first. A vector or a matrix in
+several fields (the same object, with the same dtype) is written as one buffer, which all of them reference.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
-an empty vector of scalars, a non-finite number, or a value which doesn't fit in the default dtype.
+an empty vector of scalars, a non-finite number, a value which doesn't fit in the dtype it is converted to, or 64-bit
+integers which got into a field around its conversion.
 """
 function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
     writer = WireWriter()
@@ -5963,15 +6234,13 @@ const DTYPE_TYPES = Dict{String, DataType}(
     "int8" => Int8,
     "int16" => Int16,
     "int32" => Int32,
-    "int64" => Int64,
     "uint8" => UInt8,
     "uint16" => UInt16,
     "uint32" => UInt32,
-    "uint64" => UInt64,
     "bool" => Bool,
 )
 
-const INTEGER_DTYPES = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
+const INTEGER_DTYPES = ["int8", "int16", "int32", "uint8", "uint16", "uint32"]
 
 # The dtypes of the buffers of the elements of each kind, and the name of these elements in errors.
 const ELEMENT_DTYPES = Dict{Symbol, Vector{String}}(
@@ -6013,7 +6282,7 @@ function write_buffer(
             end
         end
     end
-    dtype = written_dtype(eltype(values), element)
+    dtype = written_dtype(eltype(values), element, path)
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
@@ -6042,7 +6311,7 @@ function write_buffer(
     if isempty(values)
         wire_error(path, "is empty")
     end
-    dtype = written_dtype(eltype(values), element)
+    dtype = written_dtype(eltype(values), element, path)
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
@@ -6107,12 +6376,16 @@ function matrix_storage(
 end
 
 # The dtype a vector of an element type is written as, for an `element` kind: its own, if it is a dtype of the kind, or
-# else the default one. Numbers or strings are strings if the element type is a string type.
-function written_dtype(type::Type, element::Symbol)::String
+# else the default one. Numbers or strings are strings if the element type is a string type. 64-bit integers fail,
+# since a field converts them when it is set (see `checked_numbers` and `checked_integers`), so they got into it around
+# that.
+function written_dtype(type::Type, element::Symbol, path::AbstractString)::String
     is_strings = element == :string || (element == :number_or_string && type <: AbstractString)
     dtype = is_strings ? "string" : buffer_dtype_of(type)
     if dtype !== nothing && dtype in ELEMENT_DTYPES[element]
         return dtype
+    elseif type === Int64 || type === UInt64
+        wire_error(path, "has 64-bit integers, which its field converts when it is set")
     elseif element == :number || element == :number_or_string
         return "float32"
     else
@@ -6200,6 +6473,14 @@ function fitted_float32(value::Real, path::AbstractString)::Float32
     return number
 end
 
+# An integer as a `Float64`, which fails unless its magnitude is at most 2^53, so the `Float64` holds it exactly.
+function exact_float64(value::Integer, path::AbstractString)::Float64
+    if !(-2^53 <= value <= 2^53)
+        wire_error(path, "does not fit exactly in a float64")
+    end
+    return Float64(value)
+end
+
 # An integer as an `Int32`, which fails if it doesn't fit.
 function fitted_int32(value::Integer, path::AbstractString)::Int32
     if !(typemin(Int32) <= value <= typemax(Int32))
@@ -6224,6 +6505,34 @@ end
 # The value of a number field, which may round it, but fails if it overflows a `Float32`.
 function checked_number(value, path::AbstractString)::Float32
     return fitted_float32(convert(Real, value)::Real, path)
+end
+
+# The value of a field of a vector or a matrix of numbers. No dtype holds 64-bit integers, since JS holds every
+# number as a double. So a vector or a matrix of them becomes one of `Float64`. This fails unless each magnitude is at
+# most 2^53. Any other value is left for the field to check.
+function checked_numbers(value, ::AbstractString)
+    return value
+end
+
+function checked_numbers(values::AbstractArray{<:Union{Int64, UInt64}}, path::AbstractString)::Array{Float64}
+    return Float64[
+        exact_float64(values[index], finite_element_path(path, Tuple(index), false)) for
+        index in CartesianIndices(values)
+    ]
+end
+
+# The value of a field of a vector or a matrix of integers or of indices. A vector or a matrix of 64-bit integers
+# becomes one of `Int32`, which fails if one doesn't fit (see `checked_numbers`). Any other value is left for the
+# field to check.
+function checked_integers(value, ::AbstractString)
+    return value
+end
+
+function checked_integers(values::AbstractArray{<:Union{Int64, UInt64}}, path::AbstractString)::Array{Int32}
+    return Int32[
+        fitted_int32(values[index], finite_element_path(path, Tuple(index), false)) for
+        index in CartesianIndices(values)
+    ]
 end
 
 # The value of a field of a vector or a matrix of strings. A categorical array of strings becomes an array of its
@@ -9862,6 +10171,7 @@ const VALUES = Pair{String, Function}[
     "distributions_graph" => () -> SomeGraphsSchema.DistributionsGraph(),
     "heatmap_graph" => () -> SomeGraphsSchema.HeatmapGraph(),
     "vector_float32" => () -> SomeGraphsSchema.VectorValuesData(; vector = Float32[1, 2]),
+    "vector_int64" => () -> SomeGraphsSchema.VectorValuesData(; vector = [1, 2]),
     "vector_string" => () -> SomeGraphsSchema.VectorHoverTexts(; texts = ["a", "b"]),
     "vector_bool" => () -> SomeGraphsSchema.VectorEntitiesData(; mask = [true, false]),
     "vector_int32_index" => () -> SomeGraphsSchema.VectorEntitiesData(; order = Int32[1, 2]),

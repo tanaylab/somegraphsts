@@ -162,6 +162,14 @@ describe("validate_message", () => {
         ]);
     });
 
+    it("rejects a buffer of 64-bit integers", () => {
+        for (const dtype of ["int64", "uint64"]) {
+            assert.deepEqual(problems_of(graph_with(), [bytes_buffer(dtype, 1, [1, 0, 0, 0, 0, 0, 0, 0])]), [
+                `graph: the buffer 0 has an unknown dtype: "${dtype}"`,
+            ]);
+        }
+    });
+
     it("accepts a valid graph", () => {
         assert.deepEqual(problems_of(graph_with()), []);
     });
@@ -468,7 +476,7 @@ describe("validate_message", () => {
     });
 
     it("accepts a buffer of any numeric dtype for numbers", () => {
-        assert.deepEqual(problems_of(graph_with(), [{ dtype: "uint64", length: 2, bytes: new BigUint64Array(2) }]), []);
+        assert.deepEqual(problems_of(graph_with(), [{ dtype: "uint32", length: 2, bytes: new Uint32Array(2) }]), []);
     });
 
     it("rejects a buffer of a dtype which doesn't fit the field", () => {

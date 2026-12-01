@@ -280,6 +280,7 @@ interface ElementCase {
 // The values of the workload holding the vectors and matrices the callers pass, by the kind of their elements.
 const ELEMENT_CASES: readonly ElementCase[] = [
     { name: "vector_float32", kind: "array", elements: ["number", "number_or_string"], value: "Float32[1, 2]" },
+    { name: "vector_int64", kind: "array", elements: ["number", "number_or_string"], value: "[1, 2]" },
     { name: "vector_string", kind: "array", elements: ["string"], value: '["a", "b"]' },
     { name: "vector_bool", kind: "array", elements: ["boolean"], value: "[true, false]" },
     { name: "vector_int32_index", kind: "array", elements: ["index"], value: "Int32[1, 2]" },
@@ -941,8 +942,9 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
 
 // The expression of a checked value of a field, from a `value` (an expression), whose errors name the `path` (also an
 // expression), or null if the field isn't checked. A number field fails if it overflows a `Float32`, and an integer or
-// index field if R's integers can't hold it. A vector or matrix field of strings (or of numbers or strings) converts a
-// categorical array to strings. A vector field of a union converts each element, which may be a shorthand.
+// index field if R's integers can't hold it. A vector or matrix field of numbers, integers or indices converts 64-bit
+// integers. A vector or matrix field of strings converts a categorical array to strings, and one of numbers or strings
+// does both. A vector field of a union converts each element, which may be a shorthand.
 function field_check(field: Field, value: string, path: string): string | null {
     const is_nullable = field.type.kind === "nullable";
     const type = field.type.kind === "nullable" ? field.type.inner : field.type;
@@ -951,8 +953,14 @@ function field_check(field: Field, value: string, path: string): string | null {
         check = `checked_integer(${value}, ${path})`;
     } else if (type.kind === "scalar" && type.scalar === "number") {
         check = `checked_number(${value}, ${path})`;
+    } else if ((type.kind === "array" || type.kind === "matrix") && is_number_or_string_element(type.element)) {
+        check = `checked_numbers(checked_strings(${value}), ${path})`;
     } else if (is_strings_field(type) && (type.kind === "array" || type.kind === "matrix")) {
         check = type.element.kind === "nullable" ? `checked_nullable_strings(${value})` : `checked_strings(${value})`;
+    } else if ((type.kind === "array" || type.kind === "matrix") && is_number_element(type.element)) {
+        check = `checked_numbers(${value}, ${path})`;
+    } else if ((type.kind === "array" || type.kind === "matrix") && is_integer_element(type.element)) {
+        check = `checked_integers(${value}, ${path})`;
     } else if (type.kind === "array" && type.element.kind === "union") {
         check = `checked_elements(${type.element.name}, ${value})`;
     } else {
@@ -962,10 +970,15 @@ function field_check(field: Field, value: string, path: string): string | null {
 }
 
 // Whether the check of a field (see `field_check`) leaves some values for the field type, which `convert` checks: a
-// strings field, or a vector field of a union, or a nullable one.
+// vector or matrix field of strings, numbers, integers or indices, or a vector field of a union, or a nullable one.
 function is_partly_checked(type: FieldType): boolean {
     const inner = type.kind === "nullable" ? type.inner : type;
-    return is_strings_field(inner) || (inner.kind === "array" && inner.element.kind === "union");
+    return (
+        is_strings_field(inner) ||
+        ((inner.kind === "array" || inner.kind === "matrix") &&
+            (is_number_element(inner.element) || is_integer_element(inner.element))) ||
+        (inner.kind === "array" && inner.element.kind === "union")
+    );
 }
 
 // Whether a field type is a vector or a matrix of strings, of nullable strings, or of numbers or strings, or a nullable
@@ -981,6 +994,16 @@ function is_strings_field(type: FieldType): boolean {
 // Whether the elements of an array (or of a matrix) are numbers or strings.
 function is_number_or_string_element(element: FieldType): boolean {
     return element.kind === "scalar" && element.scalar === "number_or_string";
+}
+
+// Whether the elements of an array (or of a matrix) are numbers.
+function is_number_element(element: FieldType): boolean {
+    return element.kind === "scalar" && element.scalar === "number";
+}
+
+// Whether the elements of an array (or of a matrix) are integers or indices.
+function is_integer_element(element: FieldType): boolean {
+    return element.kind === "index" || (element.kind === "scalar" && element.scalar === "integer");
 }
 
 // The declaration of a field, with its default (if any).

@@ -269,13 +269,13 @@
     .is_whole_number(values) & values >= 1
 }
 
-# Integers and indices held as doubles, as R holds those of the 64-bit and `uint32` dtypes.
+# Integers and indices held as doubles, as R holds those of the `uint32` dtype.
 .check_wide_integers <- .check_vector("numeric", "an integer", is.numeric, .is_whole_number, as.double)
 .check_wide_indices <- .check_vector("numeric", "a (1-based) index", is.numeric, .is_wide_index, as.double)
 
 # The dtypes of the buffers of the elements of each scalar type (and of indices).
-.numeric_dtypes <- c("float32", "float64", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
-.integer_dtypes <- c("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+.numeric_dtypes <- c("float32", "float64", "int8", "int16", "int32", "uint8", "uint16", "uint32")
+.integer_dtypes <- c("int8", "int16", "int32", "uint8", "uint16", "uint32")
 .element_dtypes <- list(
     number = .numeric_dtypes,
     integer = .integer_dtypes,
@@ -339,7 +339,7 @@
 .check_matrix_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole, "integer")
 .check_matrix_doubles <- .check_matrix("numeric", "a number", is.numeric, .is_any, "double")
 .check_matrix_strings <- .check_matrix("character", "a string", is.character, .is_any, "character")
-# Integers held as doubles, as R holds those of the 64-bit and `uint32` dtypes.
+# Integers held as doubles, as R holds those of the `uint32` dtype.
 .check_matrix_wide_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole_number, "double")
 
 .check_typed_matrix_logicals <- .check_typed(.check_matrix_logicals, .check_matrix_logicals, "boolean")

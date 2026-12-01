@@ -224,6 +224,18 @@
         "error": { "path": [], "message": "the buffer 0 has an unknown dtype: \"float16\"" }
     },
     {
+        "name": "a buffer of int64, which isn't a dtype",
+        "base": "points_graph_defaults.json",
+        "buffers": [{ "dtype": "int64", "length": 1, "bytes": [1, 0, 0, 0, 0, 0, 0, 0] }],
+        "error": { "path": [], "message": "the buffer 0 has an unknown dtype: \"int64\"" }
+    },
+    {
+        "name": "a buffer of uint64, which isn't a dtype",
+        "base": "points_graph_defaults.json",
+        "buffers": [{ "dtype": "uint64", "length": 1, "bytes": [1, 0, 0, 0, 0, 0, 0, 0] }],
+        "error": { "path": [], "message": "the buffer 0 has an unknown dtype: \"uint64\"" }
+    },
+    {
         "name": "a buffer which isn't described as a vector or a matrix",
         "base": "points_graph_defaults.json",
         "buffers": [{ "dtype": "int32", "values": [0, 1] }],
@@ -322,11 +334,11 @@
         "base": "points_graph_defaults.json",
         "buffers": [
             { "dtype": "float32", "values": [0, 1] },
-            { "dtype": "int64", "length": 1, "bytes": [1, 2, 3, 4] },
+            { "dtype": "uint32", "length": 1, "bytes": [1, 2] },
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "counts"], "message": "the buffer 1 has 4 bytes, but 1 int64 elements need 8" }
+        "error": { "path": ["data", "counts"], "message": "the buffer 1 has 2 bytes, but 1 uint32 elements need 4" }
     },
     {
         "name": "a bool byte which isn't 0 or 1",

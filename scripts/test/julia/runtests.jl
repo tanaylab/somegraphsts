@@ -78,11 +78,9 @@ const CASE_DTYPES = Dict(
     "int8" => Int8,
     "int16" => Int16,
     "int32" => Int32,
-    "int64" => Int64,
     "uint8" => UInt8,
     "uint16" => UInt16,
     "uint32" => UInt32,
-    "uint64" => UInt64,
     "bool" => Bool,
 )
 
@@ -439,6 +437,7 @@ end
         @test continuous.colors == ["white", "black"]
         continuous.values = [2, 3]
         @test continuous.values == [2, 3]
+        @test_throws FieldError continuous.keys = ["z"]
 
         title = CategoricalArrays.categorical(["Title"])[1]
         configuration = PointsGraphConfiguration(; title)
@@ -683,6 +682,10 @@ end
             Placement(; order = [1], tree = nothing, bounds = Box(), mode = slow, scales = [1.0], status = complete)
         placement.status = partial
         @test placement.status == partial
+        placement.order = [2]
+        @test placement.order == Int32[2]
+        placement.scales = [2]
+        @test placement.scales == Float64[2]
         @test_throws UndefKeywordError Placement(; order = [1])
         @test convert(Outcome, "oops") isa Failed
     end
@@ -863,6 +866,64 @@ end
             order = from_wire(PointsGraphData, JSON.json(json), buffers).order
             @test order isa Vector{UInt16}
             @test order == [256]
+        end
+
+        @testset "64-bit integer arrays" begin
+            data = PointsGraphData(;
+                xs = [-(2^53), 2^53],
+                sizes = UInt64[2 ^ 53],
+                counts = Int64[typemin(Int32), typemax(Int32)],
+                order = [typemax(Int32), 1],
+                matrix = [1 2^53; 3 4],
+            )
+            @test data.xs isa Vector{Float64}
+            @test data.sizes isa Vector{Float64}
+            @test data.counts isa Vector{Int32}
+            @test data.order isa Vector{Int32}
+            @test data.matrix isa Matrix{Float64}
+            data.hovers = [1, 2]
+            @test data.hovers isa Vector{Float64}
+            data.hovers = nothing
+            @test data.hovers === nothing
+            data.cell_hovers = [1 2]
+            @test data.cell_hovers isa Matrix{Float64}
+            data.cell_hovers = nothing
+            @test data.cell_hovers === nothing
+            line = LineData()
+            line.ys = [1, 2]
+            @test line.ys isa Vector{Float64}
+            line.style = DashLine
+            @test line.style == DashLine
+            text, buffers = to_wire(data)
+            json = message_json(text)
+            description = name -> json["buffers"][json["value"][name]["\$buffer"] + 1]
+            dtypes = Dict(name => description(name)["dtype"] for name in ("xs", "sizes", "counts", "order", "matrix"))
+            @test dtypes == Dict(
+                "xs" => "float64",
+                "sizes" => "float64",
+                "counts" => "int32",
+                "order" => "int32",
+                "matrix" => "float64",
+            )
+            back = from_wire(PointsGraphData, text, buffers)
+            @test back.xs == Float64[-(2 ^ 53), 2 ^ 53]
+            @test back.sizes == Float64[2 ^ 53]
+            @test back.counts == Int32[typemin(Int32), typemax(Int32)]
+            @test back.order == [typemax(Int32), 1]
+            @test back.matrix == Float64[1 2^53; 3 4]
+            @test_throws "PointsGraphData.xs[2]: does not fit exactly in a float64" PointsGraphData(;
+                xs = [1, 2^53 + 1],
+            )
+            @test_throws "PointsGraphData.xs[1]: does not fit exactly in a float64" data.xs = [-(2^53) - 1]
+            @test_throws "PointsGraphData.sizes[1]: does not fit exactly in a float64" data.sizes = UInt64[2 ^ 53 + 1]
+            @test_throws "PointsGraphData.matrix[1, 2]: does not fit exactly in a float64" data.matrix = [1 2^53 + 1]
+            @test_throws "PointsGraphData.hovers[1]: does not fit exactly in a float64" data.hovers = [2^53 + 1]
+            @test_throws "PointsGraphData.counts[1]: does not fit in an int32" data.counts = [typemin(Int32) - 1]
+            @test_throws "PointsGraphData.counts[1]: does not fit in an int32" data.counts = UInt64[2 ^ 31]
+            @test_throws "PointsGraphData.order[1]: does not fit in an int32" data.order = [2^31]
+            # A 64-bit integer array which only gets into a field around its conversion, which `to_wire` still catches.
+            setfield!(data, :xs, [1, 2])
+            @test_throws "value.xs: has 64-bit integers, which its field converts when it is set" to_wire(data)
         end
 
         @testset "inline arrays" begin

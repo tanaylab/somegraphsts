@@ -42,11 +42,9 @@ const BUFFER_ELEMENT_BYTES: ReadonlyMap<string, number> = new Map([
     ["int8", 1],
     ["int16", 2],
     ["int32", 4],
-    ["int64", 8],
     ["uint8", 1],
     ["uint16", 2],
     ["uint32", 4],
-    ["uint64", 8],
     ["bool", 1],
 ]);
 const ARRAY_INDEX = /^(?:0|[1-9][0-9]*)$/;

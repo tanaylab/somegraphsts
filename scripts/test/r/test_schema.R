@@ -292,14 +292,15 @@ test_that("wire tree", {
     expect_identical(round_trip("PointsGraphData", PointsGraphData(tree = leaf))$tree$order, 1L)
 })
 
-# A `PointsGraphData` read from the wire, whose `field` is a buffer of some `dtype` holding some bytes.
+# A `PointsGraphData` read from the wire, whose `field` is a buffer of some `dtype` holding some bytes, described as
+# 4-byte elements.
 # nolint start: object_usage_linter.
 read_buffer_field <- function(field, dtype, bytes, base = 0) {
     wire <- to_wire(do.call(PointsGraphData, stats::setNames(list(1L), field)))
     json <- parsed(wire$json)
     index <- json$value[[field]][["$buffer"]]
     json$value[[field]]$base <- if (base == 1) 1L else NULL
-    json$buffers[[index + 1]] <- list(dtype = dtype, length = length(bytes) / c(int32 = 4, int64 = 8)[[dtype]])
+    json$buffers[[index + 1]] <- list(dtype = dtype, length = length(bytes) / 4)
     wire$buffers[[index + 1]] <- as.raw(bytes)
     text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
     from_wire("PointsGraphData", text, wire$buffers)
@@ -309,14 +310,14 @@ read_buffer_field <- function(field, dtype, bytes, base = 0) {
 test_that("wire dtypes", {
     data <- PointsGraphData(
         xs = structure(c(-1, 300), somegraphs_dtype = "int16"),
-        counts = structure(c(1, 2^40), somegraphs_dtype = "int64")
+        counts = structure(c(1, 2^32 - 1), somegraphs_dtype = "uint32")
     )
     wire <- to_wire(data)
     expect_identical(parsed(wire$json)$buffers[[1]], list(dtype = "int16", length = 2L))
     expect_identical(wire$buffers[[1]], as.raw(c(0xff, 0xff, 0x2c, 0x01)))
     back <- round_trip("PointsGraphData", data)
     expect_identical(back$xs, structure(c(-1, 300), somegraphs_dtype = "int16"))
-    expect_identical(back$counts, structure(c(1, 2^40), somegraphs_dtype = "int64"))
+    expect_identical(back$counts, structure(c(1, 2^32 - 1), somegraphs_dtype = "uint32"))
     floats <- round_trip("PointsGraphData", PointsGraphData(xs = c(1.5, 2)))$xs
     expect_identical(floats, structure(c(1.5, 2), somegraphs_dtype = "float32"))
     least <- read_buffer_field("counts", "int32", c(0, 0, 0, 0x80))
@@ -326,8 +327,12 @@ test_that("wire dtypes", {
     wire <- to_wire(widest)
     expect_identical(parsed(wire$json)$value$order, list(`$buffer` = 2L))
     expect_identical(wire$buffers[[3]], as.raw(c(0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0)))
-    long <- read_buffer_field("order", "int64", c(5, 0, 0, 0, 0, 0, 0, 0))
-    expect_identical(long$order, structure(6, somegraphs_dtype = "int64"))
+    for (dtype in c("int64", "uint64")) {
+        expect_failure_message(
+            read_buffer_field("order", dtype, c(5, 0, 0, 0, 0, 0, 0, 0)),
+            paste0("value: the buffer 2 has an unknown dtype: \"", dtype, "\"")
+        )
+    }
     based <- read_buffer_field("order", "int32", c(0xff, 0xff, 0xff, 0x7f, 1, 0, 0, 0), base = 1)
     expect_identical(based$order, structure(c(.Machine$integer.max, 1L), somegraphs_dtype = "int32"))
 })
@@ -534,7 +539,14 @@ test_that("wire dtype failures", {
         data$xs <- structure(1, somegraphs_dtype = "string"),
         paste0(
             "PointsGraphData$xs: expected a \"somegraphs_dtype\" attribute of one of float32, float64, int8, int16, ",
-            "int32, int64, uint8, uint16, uint32, uint64, got character: string"
+            "int32, uint8, uint16, uint32, got character: string"
+        )
+    )
+    expect_failure_message(
+        data$counts <- structure(1, somegraphs_dtype = "int64"),
+        paste0(
+            "PointsGraphData$counts: expected a \"somegraphs_dtype\" attribute of one of int8, int16, int32, uint8, ",
+            "uint16, uint32, got character: int64"
         )
     )
     expect_failure_message(
@@ -646,7 +658,7 @@ integer_bytes <- function(value, size) {
 
 # The bytes of the values of a buffer of a dtype.
 dtype_bytes <- function(values, dtype) {
-    sizes <- c(int8 = 1, int16 = 2, int32 = 4, int64 = 8, uint8 = 1, uint16 = 2, uint32 = 4, uint64 = 8)
+    sizes <- c(int8 = 1, int16 = 2, int32 = 4, uint8 = 1, uint16 = 2, uint32 = 4)
     if (dtype == "string") {
         as.raw(unlist(lapply(values, function(text) c(as.integer(charToRaw(enc2utf8(text))), 0L))))
     } else if (dtype == "bool") {
@@ -870,7 +882,7 @@ test_that("unused helpers", {
     expect_true(.is_shorthand_array(matrix(c("a", "b"), nrow = 1), TRUE, .is_numeric_or_character))
     expect_false(.is_shorthand_array(TRUE, TRUE, .is_numeric_or_character))
     expect_false(.is_shorthand_array(NULL, FALSE, is.logical))
-    wide <- structure(matrix(c(1, 2^40), nrow = 1), somegraphs_dtype = "int64")
+    wide <- structure(matrix(c(1, 2^32 - 1), nrow = 1), somegraphs_dtype = "uint32")
     expect_identical(.check_typed_matrix_integers(wide, "path"), wide)
     expect_identical(.check_typed_matrix_integers(matrix(c(1, 2), nrow = 1), "path"), matrix(c(1L, 2L), nrow = 1))
     expect_failure_message(

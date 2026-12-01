@@ -271,13 +271,13 @@
     .is_whole_number(values) & values >= 1
 }
 
-# Integers and indices held as doubles, as R holds those of the 64-bit and `uint32` dtypes.
+# Integers and indices held as doubles, as R holds those of the `uint32` dtype.
 .check_wide_integers <- .check_vector("numeric", "an integer", is.numeric, .is_whole_number, as.double)
 .check_wide_indices <- .check_vector("numeric", "a (1-based) index", is.numeric, .is_wide_index, as.double)
 
 # The dtypes of the buffers of the elements of each scalar type (and of indices).
-.numeric_dtypes <- c("float32", "float64", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
-.integer_dtypes <- c("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+.numeric_dtypes <- c("float32", "float64", "int8", "int16", "int32", "uint8", "uint16", "uint32")
+.integer_dtypes <- c("int8", "int16", "int32", "uint8", "uint16", "uint32")
 .element_dtypes <- list(
     number = .numeric_dtypes,
     integer = .integer_dtypes,
@@ -341,7 +341,7 @@
 .check_matrix_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole, "integer")
 .check_matrix_doubles <- .check_matrix("numeric", "a number", is.numeric, .is_any, "double")
 .check_matrix_strings <- .check_matrix("character", "a string", is.character, .is_any, "character")
-# Integers held as doubles, as R holds those of the 64-bit and `uint32` dtypes.
+# Integers held as doubles, as R holds those of the `uint32` dtype.
 .check_matrix_wide_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole_number, "double")
 
 .check_typed_matrix_logicals <- .check_typed(.check_matrix_logicals, .check_matrix_logicals, "boolean")
@@ -495,8 +495,8 @@
 #' \code{logical} as \code{"bool"} (a byte of 0 or 1), and a \code{character} as \code{"string"} (UTF-8, with a NUL
 #' after each string). A \code{"somegraphs_dtype"} attribute of the vector overrides this, e.g.
 #' \code{attr(values, "somegraphs_dtype") <- "float64"}. It must be a dtype of the field's elements: \code{"float32"},
-#' \code{"float64"}, \code{"int8"}, \code{"int16"}, \code{"int32"}, \code{"int64"}, \code{"uint8"}, \code{"uint16"},
-#' \code{"uint32"} or \code{"uint64"} for numbers, one of the integer dtypes for integers and indices, \code{"bool"}
+#' \code{"float64"}, \code{"int8"}, \code{"int16"}, \code{"int32"}, \code{"uint8"}, \code{"uint16"} or
+#' \code{"uint32"} for numbers, one of the integer dtypes for integers and indices, \code{"bool"}
 #' for logicals, and \code{"string"} for strings. A value which doesn't fit the dtype (e.g. a fraction for
 #' \code{"int8"}, or a number too large for \code{"float32"}) fails. \code{from_wire} sets this attribute, so a value
 #' read from the wire is written back with the same dtype. R operations which drop attributes (such as \code{c()})
@@ -524,8 +524,8 @@ to_wire <- function(value, name = "value") {
 #' \code{"row_major"} or \code{"column_major"}. Indices become 1-based, and trees become \code{hclust}. A matrix becomes
 #' an R \code{matrix}, so a \code{"row_major"} buffer is transposed (a copy). A vector or matrix sent as a buffer has a
 #' \code{"somegraphs_dtype"} attribute, which \code{to_wire} uses to write it back (see \code{to_wire}). R holds the
-#' elements of a \code{"float32"}, \code{"float64"}, \code{"int64"}, \code{"uint32"} or \code{"uint64"} buffer as
-#' doubles (which are exact up to \eqn{2^{53}}), those of the other integer dtypes as integers, those of a
+#' elements of a \code{"float32"}, \code{"float64"} or \code{"uint32"} buffer as doubles, those of the other integer
+#' dtypes as integers, those of a
 #' \code{"bool"} buffer as logicals, and those of a \code{"string"} buffer as characters. Each buffer is decoded once,
 #' however many references share it. A vector or matrix sent inline (as a JSON array, of rows for a matrix) has no
 #' \code{"somegraphs_dtype"} attribute. This fails, naming the path (starting with \code{name}), for anything which
@@ -728,14 +728,13 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 
 # The size in bytes of an element of each dtype (except `string`).
 .dtype_sizes <- list(
-    float32 = 4, float64 = 8, int8 = 1, int16 = 2, int32 = 4, int64 = 8, uint8 = 1, uint16 = 2, uint32 = 4, uint64 = 8,
-    bool = 1
+    float32 = 4, float64 = 8, int8 = 1, int16 = 2, int32 = 4, uint8 = 1, uint16 = 2, uint32 = 4, bool = 1
 )
 
 # The range of the values of each integer dtype: its least value, and the least value beyond it.
 .integer_ranges <- list(
-    int8 = c(-2^7, 2^7), int16 = c(-2^15, 2^15), int32 = c(-2^31, 2^31), int64 = c(-2^63, 2^63),
-    uint8 = c(0, 2^8), uint16 = c(0, 2^16), uint32 = c(0, 2^32), uint64 = c(0, 2^64)
+    int8 = c(-2^7, 2^7), int16 = c(-2^15, 2^15), int32 = c(-2^31, 2^31),
+    uint8 = c(0, 2^8), uint16 = c(0, 2^16), uint32 = c(0, 2^32)
 )
 
 # The dtype a vector is written as: its "somegraphs_dtype" attribute, or else the default of its type.
@@ -815,15 +814,7 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         article <- if (startsWith(dtype, "u")) "a" else "an"
         .fail(.value_path(path, value, misfits[1]), paste0("does not fit in ", article, " ", dtype))
     }
-    size <- .dtype_sizes[[dtype]]
-    if (size < 8) {
-        return(writeBin(.int32_bits(values), raw(), size = min(size, 4), endian = "little"))
-    }
-    # Each 64-bit element is its low and its high 32 bits, as little-endian halves.
-    high <- floor(values / 2^32)
-    low <- writeBin(.int32_bits(values - high * 2^32), raw(), size = 4, endian = "little")
-    high <- writeBin(.int32_bits(high), raw(), size = 4, endian = "little")
-    c(rbind(matrix(low, nrow = 4), matrix(high, nrow = 4)))
+    writeBin(.int32_bits(values), raw(), size = .dtype_sizes[[dtype]], endian = "little")
 }
 
 # R integers with the 32 bits of whole numbers in [-2^31, 2^32). The bits of a number of 2^31 or more are those of its
@@ -1365,8 +1356,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     strings
 }
 
-# The values of a buffer of a dtype of a fixed size: doubles for `float32`, `float64`, `int64`, `uint32` and `uint64`,
-# logicals for `bool`, and integers for the other integer dtypes.
+# The values of a buffer of a dtype of a fixed size: doubles for `float32`, `float64` and `uint32`, logicals for
+# `bool`, and integers for the other integer dtypes.
 .read_fixed <- function(bytes, dtype, n_values, index, path) {
     size <- .dtype_sizes[[dtype]]
     if (length(bytes) != size * n_values) {
@@ -1390,16 +1381,12 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
     if (size < 4) {
         return(readBin(bytes, "integer", n = n_values, size = size, signed = is_signed, endian = "little"))
     }
-    words <- .uint32_values(readBin(bytes, "integer", n = n_values * size / 4, size = 4, endian = "little"))
-    if (size == 4) {
-        if (!is_signed) {
-            return(words)
-        }
-        values <- .signed_values(words)
-        return(if (all(values > -2^31)) as.integer(values) else values)
+    words <- .uint32_values(readBin(bytes, "integer", n = n_values, size = 4, endian = "little"))
+    if (!is_signed) {
+        return(words)
     }
-    high <- words[c(FALSE, TRUE)]
-    (if (is_signed) .signed_values(high) else high) * 2^32 + words[c(TRUE, FALSE)]
+    values <- .signed_values(words)
+    if (all(values > -2^31)) as.integer(values) else values
 }
 
 # The unsigned values (as doubles) of the 32 bits of R integers, whose `NA_integer_` has the bits of 2^31.

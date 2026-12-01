@@ -27,8 +27,8 @@
     },
     "buffers": [
         { "dtype": "int8", "values": [-128] },
-        { "dtype": "uint64", "values": [2] },
-        { "dtype": "int64", "values": [-9007199254740991] },
+        { "dtype": "uint32", "values": [2] },
+        { "dtype": "int32", "values": [-2147483648] },
         { "dtype": "bool", "values": [false] },
         { "dtype": "string", "values": [""] },
         { "dtype": "uint16", "values": [0] },

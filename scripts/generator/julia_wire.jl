@@ -7,17 +7,20 @@ the message `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, whose
 becomes 0-based, and trees become the SciPy linkage layout.
 
 Every vector of numbers, integers, indices, booleans or strings, and every matrix of them, is written as a buffer. A
-vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to
-`UInt64`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
-numbers, `Int32` for integers and indices. A vector or a matrix of numbers or strings is strings if its element type is
-a string type, and numbers otherwise. A vector of indices keeps its 1-based values, in a buffer whose reference has
-the base 1. A `Matrix` is written in column-major order. A `transpose` or an `adjoint` of a real `Matrix`, and a
-`PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are written in row-major order, from their parent. Any other matrix
-is copied to a `Matrix` first. A vector or a matrix in several fields (the same object, with the same dtype) is written
-as one buffer, which all of them reference.
+vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int32`, `UInt8` to
+`UInt32`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
+numbers, `Int32` for integers and indices. There are no 64-bit integer dtypes, since JS holds every number as a double.
+A field converts a vector or a matrix of `Int64` or `UInt64` when it is set: to `Float64` numbers, which hold them
+exactly up to 2^53, or to `Int32` integers and indices. A vector or a matrix of numbers or strings is strings if its
+element type is a string type, and numbers otherwise. A vector of
+indices keeps its 1-based values, in a buffer whose reference has the base 1. A `Matrix` is written in column-major
+order. A `transpose` or an `adjoint` of a real `Matrix`, and a `PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are
+written in row-major order, from their parent. Any other matrix is copied to a `Matrix` first. A vector or a matrix in
+several fields (the same object, with the same dtype) is written as one buffer, which all of them reference.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
-an empty vector of scalars, a non-finite number, or a value which doesn't fit in the default dtype.
+an empty vector of scalars, a non-finite number, a value which doesn't fit in the dtype it is converted to, or 64-bit
+integers which got into a field around its conversion.
 """
 function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
     writer = WireWriter()
@@ -430,15 +433,13 @@ const DTYPE_TYPES = Dict{String, DataType}(
     "int8" => Int8,
     "int16" => Int16,
     "int32" => Int32,
-    "int64" => Int64,
     "uint8" => UInt8,
     "uint16" => UInt16,
     "uint32" => UInt32,
-    "uint64" => UInt64,
     "bool" => Bool,
 )
 
-const INTEGER_DTYPES = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
+const INTEGER_DTYPES = ["int8", "int16", "int32", "uint8", "uint16", "uint32"]
 
 # The dtypes of the buffers of the elements of each kind, and the name of these elements in errors.
 const ELEMENT_DTYPES = Dict{Symbol, Vector{String}}(
@@ -480,7 +481,7 @@ function write_buffer(
             end
         end
     end
-    dtype = written_dtype(eltype(values), element)
+    dtype = written_dtype(eltype(values), element, path)
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
@@ -509,7 +510,7 @@ function write_buffer(
     if isempty(values)
         wire_error(path, "is empty")
     end
-    dtype = written_dtype(eltype(values), element)
+    dtype = written_dtype(eltype(values), element, path)
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
@@ -574,12 +575,16 @@ function matrix_storage(
 end
 
 # The dtype a vector of an element type is written as, for an `element` kind: its own, if it is a dtype of the kind, or
-# else the default one. Numbers or strings are strings if the element type is a string type.
-function written_dtype(type::Type, element::Symbol)::String
+# else the default one. Numbers or strings are strings if the element type is a string type. 64-bit integers fail,
+# since a field converts them when it is set (see `checked_numbers` and `checked_integers`), so they got into it around
+# that.
+function written_dtype(type::Type, element::Symbol, path::AbstractString)::String
     is_strings = element == :string || (element == :number_or_string && type <: AbstractString)
     dtype = is_strings ? "string" : buffer_dtype_of(type)
     if dtype !== nothing && dtype in ELEMENT_DTYPES[element]
         return dtype
+    elseif type === Int64 || type === UInt64
+        wire_error(path, "has 64-bit integers, which its field converts when it is set")
     elseif element == :number || element == :number_or_string
         return "float32"
     else
@@ -667,6 +672,14 @@ function fitted_float32(value::Real, path::AbstractString)::Float32
     return number
 end
 
+# An integer as a `Float64`, which fails unless its magnitude is at most 2^53, so the `Float64` holds it exactly.
+function exact_float64(value::Integer, path::AbstractString)::Float64
+    if !(-2^53 <= value <= 2^53)
+        wire_error(path, "does not fit exactly in a float64")
+    end
+    return Float64(value)
+end
+
 # An integer as an `Int32`, which fails if it doesn't fit.
 function fitted_int32(value::Integer, path::AbstractString)::Int32
     if !(typemin(Int32) <= value <= typemax(Int32))
@@ -691,6 +704,34 @@ end
 # The value of a number field, which may round it, but fails if it overflows a `Float32`.
 function checked_number(value, path::AbstractString)::Float32
     return fitted_float32(convert(Real, value)::Real, path)
+end
+
+# The value of a field of a vector or a matrix of numbers. No dtype holds 64-bit integers, since JS holds every
+# number as a double. So a vector or a matrix of them becomes one of `Float64`. This fails unless each magnitude is at
+# most 2^53. Any other value is left for the field to check.
+function checked_numbers(value, ::AbstractString)
+    return value
+end
+
+function checked_numbers(values::AbstractArray{<:Union{Int64, UInt64}}, path::AbstractString)::Array{Float64}
+    return Float64[
+        exact_float64(values[index], finite_element_path(path, Tuple(index), false)) for
+        index in CartesianIndices(values)
+    ]
+end
+
+# The value of a field of a vector or a matrix of integers or of indices. A vector or a matrix of 64-bit integers
+# becomes one of `Int32`, which fails if one doesn't fit (see `checked_numbers`). Any other value is left for the
+# field to check.
+function checked_integers(value, ::AbstractString)
+    return value
+end
+
+function checked_integers(values::AbstractArray{<:Union{Int64, UInt64}}, path::AbstractString)::Array{Int32}
+    return Int32[
+        fitted_int32(values[index], finite_element_path(path, Tuple(index), false)) for
+        index in CartesianIndices(values)
+    ]
 end
 
 # The value of a field of a vector or a matrix of strings. A categorical array of strings becomes an array of its

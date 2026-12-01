@@ -126,8 +126,6 @@ function encoded_buffer(buffer: CaseBuffer): ArrayBufferView {
             return new Int16Array(numbers());
         case "int32":
             return new Int32Array(numbers());
-        case "int64":
-            return new BigInt64Array(numbers().map(BigInt));
         case "uint8":
         case "bool":
             return new Uint8Array(numbers());
@@ -135,8 +133,6 @@ function encoded_buffer(buffer: CaseBuffer): ArrayBufferView {
             return new Uint16Array(numbers());
         case "uint32":
             return new Uint32Array(numbers());
-        case "uint64":
-            return new BigUint64Array(numbers().map(BigInt));
         case "string":
             return new TextEncoder().encode(values.map((text) => `${String(text)}\0`).join(""));
         default:

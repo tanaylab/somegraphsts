@@ -185,9 +185,7 @@ const schema34 = {
     required: ["$buffer", "dtype", "length"],
     properties: {
         $buffer: { type: "integer", minimum: 0 },
-        dtype: {
-            enum: ["float32", "float64", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"],
-        },
+        dtype: { enum: ["float32", "float64", "int8", "int16", "int32", "uint8", "uint16", "uint32"] },
         length: { type: "integer", minimum: 0 },
     },
 };
@@ -197,7 +195,7 @@ const schema36 = {
     required: ["$buffer", "dtype", "length"],
     properties: {
         $buffer: { type: "integer", minimum: 0 },
-        dtype: { enum: ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"] },
+        dtype: { enum: ["int8", "int16", "int32", "uint8", "uint16", "uint32"] },
         length: { type: "integer", minimum: 0 },
     },
 };
@@ -228,7 +226,7 @@ const schema39 = {
     properties: {
         $buffer: { type: "integer", minimum: 0 },
         base: { enum: [0, 1] },
-        dtype: { enum: ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"] },
+        dtype: { enum: ["int8", "int16", "int32", "uint8", "uint16", "uint32"] },
         length: { type: "integer", minimum: 0 },
     },
 };
@@ -238,9 +236,7 @@ const schema40 = {
     required: ["$buffer", "dtype", "rows", "columns", "layout"],
     properties: {
         $buffer: { type: "integer", minimum: 0 },
-        dtype: {
-            enum: ["float32", "float64", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"],
-        },
+        dtype: { enum: ["float32", "float64", "int8", "int16", "int32", "uint8", "uint16", "uint32"] },
         rows: { type: "integer", minimum: 0 },
         columns: { type: "integer", minimum: 0 },
         layout: { type: "string" },
@@ -264,21 +260,7 @@ const schema42 = {
     required: ["$buffer", "dtype", "length"],
     properties: {
         $buffer: { type: "integer", minimum: 0 },
-        dtype: {
-            enum: [
-                "float32",
-                "float64",
-                "int8",
-                "int16",
-                "int32",
-                "int64",
-                "uint8",
-                "uint16",
-                "uint32",
-                "uint64",
-                "string",
-            ],
-        },
+        dtype: { enum: ["float32", "float64", "int8", "int16", "int32", "uint8", "uint16", "uint32", "string"] },
         length: { type: "integer", minimum: 0 },
     },
 };
@@ -288,21 +270,7 @@ const schema43 = {
     required: ["$buffer", "dtype", "rows", "columns", "layout"],
     properties: {
         $buffer: { type: "integer", minimum: 0 },
-        dtype: {
-            enum: [
-                "float32",
-                "float64",
-                "int8",
-                "int16",
-                "int32",
-                "int64",
-                "uint8",
-                "uint16",
-                "uint32",
-                "uint64",
-                "string",
-            ],
-        },
+        dtype: { enum: ["float32", "float64", "int8", "int16", "int32", "uint8", "uint16", "uint32", "string"] },
         rows: { type: "integer", minimum: 0 },
         columns: { type: "integer", minimum: 0 },
         layout: { type: "string" },
@@ -1029,11 +997,9 @@ function validate25(
                         data4 === "int8" ||
                         data4 === "int16" ||
                         data4 === "int32" ||
-                        data4 === "int64" ||
                         data4 === "uint8" ||
                         data4 === "uint16" ||
                         data4 === "uint32" ||
-                        data4 === "uint64" ||
                         data4 === "string"
                     )) {
                         const err16 = {
@@ -2178,11 +2144,9 @@ function validate31(
                         data5 === "int8" ||
                         data5 === "int16" ||
                         data5 === "int32" ||
-                        data5 === "int64" ||
                         data5 === "uint8" ||
                         data5 === "uint16" ||
                         data5 === "uint32" ||
-                        data5 === "uint64" ||
                         data5 === "string"
                     )) {
                         const err20 = {
@@ -3269,11 +3233,9 @@ function validate37(
                         data3 === "int8" ||
                         data3 === "int16" ||
                         data3 === "int32" ||
-                        data3 === "int64" ||
                         data3 === "uint8" ||
                         data3 === "uint16" ||
-                        data3 === "uint32" ||
-                        data3 === "uint64"
+                        data3 === "uint32"
                     )) {
                         const err17 = {
                             instancePath: instancePath + "/ys/dtype",
@@ -4255,11 +4217,9 @@ function validate22(
                         data4 === "int8" ||
                         data4 === "int16" ||
                         data4 === "int32" ||
-                        data4 === "int64" ||
                         data4 === "uint8" ||
                         data4 === "uint16" ||
-                        data4 === "uint32" ||
-                        data4 === "uint64"
+                        data4 === "uint32"
                     )) {
                         const err36 = {
                             instancePath: instancePath + "/xs/dtype",
@@ -4560,11 +4520,9 @@ function validate22(
                         data9 === "int8" ||
                         data9 === "int16" ||
                         data9 === "int32" ||
-                        data9 === "int64" ||
                         data9 === "uint8" ||
                         data9 === "uint16" ||
-                        data9 === "uint32" ||
-                        data9 === "uint64"
+                        data9 === "uint32"
                     )) {
                         const err52 = {
                             instancePath: instancePath + "/sizes/dtype",
@@ -4890,11 +4848,9 @@ function validate22(
                         data14 === "int8" ||
                         data14 === "int16" ||
                         data14 === "int32" ||
-                        data14 === "int64" ||
                         data14 === "uint8" ||
                         data14 === "uint16" ||
-                        data14 === "uint32" ||
-                        data14 === "uint64"
+                        data14 === "uint32"
                     )) {
                         const err69 = {
                             instancePath: instancePath + "/counts/dtype",
@@ -5957,11 +5913,9 @@ function validate22(
                         data32 === "int8" ||
                         data32 === "int16" ||
                         data32 === "int32" ||
-                        data32 === "int64" ||
                         data32 === "uint8" ||
                         data32 === "uint16" ||
-                        data32 === "uint32" ||
-                        data32 === "uint64"
+                        data32 === "uint32"
                     )) {
                         const err123 = {
                             instancePath: instancePath + "/order/dtype",
@@ -6442,11 +6396,9 @@ function validate22(
                         data39 === "int8" ||
                         data39 === "int16" ||
                         data39 === "int32" ||
-                        data39 === "int64" ||
                         data39 === "uint8" ||
                         data39 === "uint16" ||
-                        data39 === "uint32" ||
-                        data39 === "uint64"
+                        data39 === "uint32"
                     )) {
                         const err148 = {
                             instancePath: instancePath + "/matrix/dtype",
@@ -7210,11 +7162,9 @@ function validate22(
                         data54 === "int8" ||
                         data54 === "int16" ||
                         data54 === "int32" ||
-                        data54 === "int64" ||
                         data54 === "uint8" ||
                         data54 === "uint16" ||
                         data54 === "uint32" ||
-                        data54 === "uint64" ||
                         data54 === "string"
                     )) {
                         const err189 = {
@@ -7614,11 +7564,9 @@ function validate22(
                         data60 === "int8" ||
                         data60 === "int16" ||
                         data60 === "int32" ||
-                        data60 === "int64" ||
                         data60 === "uint8" ||
                         data60 === "uint16" ||
                         data60 === "uint32" ||
-                        data60 === "uint64" ||
                         data60 === "string"
                     )) {
                         const err210 = {
@@ -10084,11 +10032,9 @@ function validate47(
                         data4 === "int8" ||
                         data4 === "int16" ||
                         data4 === "int32" ||
-                        data4 === "int64" ||
                         data4 === "uint8" ||
                         data4 === "uint16" ||
-                        data4 === "uint32" ||
-                        data4 === "uint64"
+                        data4 === "uint32"
                     )) {
                         const err16 = {
                             instancePath: instancePath + "/values/dtype",

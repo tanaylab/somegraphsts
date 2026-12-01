@@ -155,6 +155,7 @@ describe("julia_module emits", () => {
         assert.match(julia, /^ {4}"points_graph" => \(\) -> SomeGraphsSchema\.PointsGraph\(\),$/m);
         const configuration = "SomeGraphsSchema.PointsGraphConfiguration";
         assert.ok(julia.includes(`\n    "vector_int64_index" => () -> ${configuration}(; order = [1, 2]),\n`));
+        assert.match(julia, /^ {4}"vector_int64" => \(\) -> SomeGraphsSchema\.\w+\(; \w+ = \[1, 2\]\),$/m);
         assert.ok(julia.includes(`\n    "matrix_float32" => () -> ${configuration}(; grid = Float32[1 2; 3 4]),\n`));
         assert.ok(
             julia.includes(

@@ -396,15 +396,20 @@ _DTYPES: dict[str, np.dtype[Any]] = {
     "int8": np.dtype("i1"),
     "int16": np.dtype("<i2"),
     "int32": np.dtype("<i4"),
-    "int64": np.dtype("<i8"),
     "uint8": np.dtype("u1"),
     "uint16": np.dtype("<u2"),
     "uint32": np.dtype("<u4"),
-    "uint64": np.dtype("<u8"),
     "bool": np.dtype("?"),
 }
 
-_INTEGER_DTYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
+# The (little-endian) numpy dtype of each 64-bit integer dtype. No buffer has one, since JS holds every number as a
+# double, so a field converts an array of them when it is set (see `_narrowed_array`).
+_WIDE_DTYPES: dict[str, np.dtype[Any]] = {
+    "int64": np.dtype("<i8"),
+    "uint64": np.dtype("<u8"),
+}
+
+_INTEGER_DTYPES = ("int8", "int16", "int32", "uint8", "uint16", "uint32")
 
 _FLOAT_DTYPES = ("float32", "float64")
 
@@ -432,18 +437,20 @@ class _Elements:
         self.read_element = read_element
 
 
-# The name of the dtype of a numpy dtype (of any byte order), or `None` if it isn't one of the dtypes of a buffer.
+# The name of the dtype of a numpy dtype (of any byte order), or `None` if it is neither a dtype of a buffer nor a
+# 64-bit integer dtype.
 def _dtype_name(dtype: np.dtype[Any]) -> str | None:
     if dtype.kind == "T":
         return "string"
-    for name, candidate in _DTYPES.items():
+    for name, candidate in (*_DTYPES.items(), *_WIDE_DTYPES.items()):
         if dtype.kind == candidate.kind and dtype.itemsize == candidate.itemsize:
             return name
     return None
 
 
-# The vector of a value: a 1-dimensional array of a dtype of the elements as it is, and otherwise (another array, or a
-# sequence) an array of the default dtype of the elements. An array of another library is converted by numpy first.
+# The vector of a value: a 1-dimensional array of a dtype of the elements as it is, an array of 64-bit integers
+# converted (see `_narrowed_array`), and otherwise (another array, or a sequence) an array of the default dtype of the
+# elements. An array of another library is converted by numpy first.
 def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     if _is_array_like(value):
         value = np.asarray(value)
@@ -451,6 +458,8 @@ def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
         if value.ndim != 1:
             raise _type_error(path, f"a 1-dimensional array of {elements.name}", value)
         dtype = _dtype_name(value.dtype)
+        if dtype in _WIDE_DTYPES and elements in (_NUMBERS, _NUMBERS_OR_STRINGS, _INTEGERS, _INDICES):
+            return _to_array(_narrowed_array(value, path, elements), path, elements)
         if dtype is not None and dtype in elements.dtypes:
             if elements is _INDICES:
                 _check_indices(value, path)
@@ -468,6 +477,20 @@ def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     return _default_array(values, path, elements)
 
 
+# An array of 64-bit integers, which no buffer holds, as one of `int32` for integers and indices, or of `float64` for
+# numbers, which holds integers exactly up to 2**53. A value which doesn't fit fails.
+def _narrowed_array(array: npt.NDArray[Any], path: str, elements: _Elements) -> npt.NDArray[Any]:
+    if elements.default == "int32":
+        outside = np.argwhere((array < -(2**31)) | (array >= 2**31))
+        if len(outside) > 0:
+            raise _wire_error(_indexed_path(path, tuple(outside[0])), "does not fit in an int32")
+        return array.astype(np.int32)
+    inexact = np.argwhere((array < -(2**53)) | (array > 2**53))
+    if len(inexact) > 0:
+        raise _wire_error(_indexed_path(path, tuple(inexact[0])), "does not fit exactly in a float64")
+    return array.astype(np.float64)
+
+
 # Fail unless an array of integers holds only (0-based) indices.
 def _check_indices(array: npt.NDArray[Any], path: str) -> None:
     negative = np.flatnonzero(array < 0)
@@ -475,9 +498,9 @@ def _check_indices(array: npt.NDArray[Any], path: str) -> None:
         raise _type_error(_element_path(path, int(negative[0])), "a (0-based) index", array[negative[0]])
 
 
-# The matrix of a value: a 2-dimensional array of a dtype of the elements as it is, and otherwise (another array, or a
-# sequence of rows) a C-ordered array of the default dtype of the elements. An array of another library is converted by
-# numpy first.
+# The matrix of a value: a 2-dimensional array of a dtype of the elements as it is, an array of 64-bit integers
+# converted (see `_narrowed_array`), and otherwise (another array, or a sequence of rows) a C-ordered array of the
+# default dtype of the elements. An array of another library is converted by numpy first.
 def _to_matrix(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     if _is_array_like(value):
         value = np.asarray(value)
@@ -485,6 +508,8 @@ def _to_matrix(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
         if value.ndim != 2:
             raise _type_error(path, f"a 2-dimensional array of {elements.name}", value)
         dtype = _dtype_name(value.dtype)
+        if dtype in _WIDE_DTYPES and elements in (_NUMBERS, _NUMBERS_OR_STRINGS, _INTEGERS, _INDICES):
+            return _narrowed_array(value, path, elements)
         if dtype is not None and dtype in elements.dtypes:
             return value
         if elements in (_STRINGS, _NUMBERS_OR_STRINGS) and value.dtype.kind == "U":
@@ -821,6 +846,7 @@ def _write_maybe(write_value: _Writer) -> _Writer:
 # A writer of a vector as a buffer of its own dtype (see `_write_buffer`).
 def _write_array(elements: _Elements) -> _Writer:
     def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
+        _check_not_wide(value, path)
         return _write_buffer(_to_array(value, path, elements), value, writer, path)
 
     return write
@@ -829,9 +855,17 @@ def _write_array(elements: _Elements) -> _Writer:
 # A writer of a matrix as a buffer of its own dtype (see `_write_buffer`).
 def _write_matrix(elements: _Elements) -> _Writer:
     def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
+        _check_not_wide(value, path)
         return _write_buffer(_to_matrix(value, path, elements), value, writer, path)
 
     return write
+
+
+# Fail if the value of a field is an array of 64-bit integers. The field converts one when it is set (see
+# `_narrowed_array`), so this one got into the field around its check.
+def _check_not_wide(value: Any, path: str) -> None:
+    if isinstance(value, np.ndarray) and _dtype_name(value.dtype) in _WIDE_DTYPES:
+        raise _wire_error(path, "has 64-bit integers, which its field converts when it is set")
 
 
 # Write the array of a value as a buffer of its own dtype, and return its reference. A contiguous little-endian array is

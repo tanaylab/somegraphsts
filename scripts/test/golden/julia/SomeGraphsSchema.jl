@@ -326,11 +326,18 @@ An explicit color for each value.
     colors::AbstractVector{<:AbstractString} = String["white", "red"]
 
     function ContinuousPalette(values, colors)
-        return new(values, checked_strings(colors))
+        return new(checked_numbers(values, "ContinuousPalette.values"), checked_strings(colors))
     end
 end
 
 function Base.setproperty!(value::ContinuousPalette, name::Symbol, field_value)
+    if name === :values
+        return setfield!(
+            value,
+            :values,
+            convert(fieldtype(ContinuousPalette, :values), checked_numbers(field_value, "ContinuousPalette.values")),
+        )
+    end
     if name === :colors
         return setfield!(value, :colors, convert(fieldtype(ContinuousPalette, :colors), checked_strings(field_value)))
     end
@@ -507,13 +514,20 @@ The value of each point, numbers or strings, with a title.
     title::String = ""
 
     function HoverValues(values, title)
-        return new(checked_strings(values), title)
+        return new(checked_numbers(checked_strings(values), "HoverValues.values"), title)
     end
 end
 
 function Base.setproperty!(value::HoverValues, name::Symbol, field_value)
     if name === :values
-        return setfield!(value, :values, convert(fieldtype(HoverValues, :values), checked_strings(field_value)))
+        return setfield!(
+            value,
+            :values,
+            convert(
+                fieldtype(HoverValues, :values),
+                checked_numbers(checked_strings(field_value), "HoverValues.values"),
+            ),
+        )
     end
     return setfield!(value, name, convert(fieldtype(HoverValues, name), field_value))
 end
@@ -567,13 +581,20 @@ The value of each cell, numbers or strings, with a title.
     title::String = ""
 
     function MatrixHoverValues(values, title)
-        return new(checked_strings(values), title)
+        return new(checked_numbers(checked_strings(values), "MatrixHoverValues.values"), title)
     end
 end
 
 function Base.setproperty!(value::MatrixHoverValues, name::Symbol, field_value)
     if name === :values
-        return setfield!(value, :values, convert(fieldtype(MatrixHoverValues, :values), checked_strings(field_value)))
+        return setfield!(
+            value,
+            :values,
+            convert(
+                fieldtype(MatrixHoverValues, :values),
+                checked_numbers(checked_strings(field_value), "MatrixHoverValues.values"),
+            ),
+        )
     end
     return setfield!(value, name, convert(fieldtype(MatrixHoverValues, name), field_value))
 end
@@ -783,6 +804,17 @@ The data of one line.
     The style of the line, if any.
     """
     style::Maybe{LineStyle} = nothing
+
+    function LineData(ys, name, distribution, distributions, style)
+        return new(checked_numbers(ys, "LineData.ys"), name, distribution, distributions, style)
+    end
+end
+
+function Base.setproperty!(value::LineData, name::Symbol, field_value)
+    if name === :ys
+        return setfield!(value, :ys, convert(fieldtype(LineData, :ys), checked_numbers(field_value, "LineData.ys")))
+    end
+    return setfield!(value, name, convert(fieldtype(LineData, name), field_value))
 end
 
 """
@@ -1030,18 +1062,24 @@ The data of a [`PointsGraph`](@ref).
         lines,
     )
         return new(
-            xs,
-            sizes,
-            counts,
+            checked_numbers(xs, "PointsGraphData.xs"),
+            (sizes === nothing ? nothing : checked_numbers(sizes, "PointsGraphData.sizes")),
+            checked_integers(counts, "PointsGraphData.counts"),
             mask,
             (names === nothing ? nothing : checked_strings(names)),
             (labels === nothing ? nothing : checked_nullable_strings(labels)),
-            order,
+            checked_integers(order, "PointsGraphData.order"),
             (highlighted === nothing ? nothing : checked_integer(highlighted, "PointsGraphData.highlighted")),
-            matrix,
+            checked_numbers(matrix, "PointsGraphData.matrix"),
             (marks === nothing ? nothing : checked_strings(marks)),
-            (hovers === nothing ? nothing : checked_strings(hovers)),
-            (cell_hovers === nothing ? nothing : checked_strings(cell_hovers)),
+            (hovers === nothing ? nothing : checked_numbers(checked_strings(hovers), "PointsGraphData.hovers")),
+            (
+                if cell_hovers === nothing
+                    nothing
+                else
+                    checked_numbers(checked_strings(cell_hovers), "PointsGraphData.cell_hovers")
+                end
+            ),
             checked_elements(HoverLine, hover_lines),
             checked_elements(MatrixHoverLine, matrix_hover_lines),
             selection,
@@ -1057,6 +1095,30 @@ The data of a [`PointsGraph`](@ref).
 end
 
 function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
+    if name === :xs
+        return setfield!(
+            value,
+            :xs,
+            convert(fieldtype(PointsGraphData, :xs), checked_numbers(field_value, "PointsGraphData.xs")),
+        )
+    end
+    if name === :sizes
+        return setfield!(
+            value,
+            :sizes,
+            convert(
+                fieldtype(PointsGraphData, :sizes),
+                (field_value === nothing ? nothing : checked_numbers(field_value, "PointsGraphData.sizes")),
+            ),
+        )
+    end
+    if name === :counts
+        return setfield!(
+            value,
+            :counts,
+            convert(fieldtype(PointsGraphData, :counts), checked_integers(field_value, "PointsGraphData.counts")),
+        )
+    end
     if name === :names
         return setfield!(
             value,
@@ -1077,11 +1139,25 @@ function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
             ),
         )
     end
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            convert(fieldtype(PointsGraphData, :order), checked_integers(field_value, "PointsGraphData.order")),
+        )
+    end
     if name === :highlighted
         return setfield!(
             value,
             :highlighted,
             (field_value === nothing ? nothing : checked_integer(field_value, "PointsGraphData.highlighted")),
+        )
+    end
+    if name === :matrix
+        return setfield!(
+            value,
+            :matrix,
+            convert(fieldtype(PointsGraphData, :matrix), checked_numbers(field_value, "PointsGraphData.matrix")),
         )
     end
     if name === :marks
@@ -1100,7 +1176,13 @@ function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
             :hovers,
             convert(
                 fieldtype(PointsGraphData, :hovers),
-                (field_value === nothing ? nothing : checked_strings(field_value)),
+                (
+                    if field_value === nothing
+                        nothing
+                    else
+                        checked_numbers(checked_strings(field_value), "PointsGraphData.hovers")
+                    end
+                ),
             ),
         )
     end
@@ -1110,7 +1192,13 @@ function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
             :cell_hovers,
             convert(
                 fieldtype(PointsGraphData, :cell_hovers),
-                (field_value === nothing ? nothing : checked_strings(field_value)),
+                (
+                    if field_value === nothing
+                        nothing
+                    else
+                        checked_numbers(checked_strings(field_value), "PointsGraphData.cell_hovers")
+                    end
+                ),
             ),
         )
     end
@@ -1285,6 +1373,35 @@ Where the points of a [`PointsGraph`](@ref) were put.
     How the drawing went.
     """
     status::Status
+
+    function Placement(order, tree, bounds, mode, scales, status)
+        return new(
+            checked_integers(order, "Placement.order"),
+            tree,
+            bounds,
+            mode,
+            checked_numbers(scales, "Placement.scales"),
+            status,
+        )
+    end
+end
+
+function Base.setproperty!(value::Placement, name::Symbol, field_value)
+    if name === :order
+        return setfield!(
+            value,
+            :order,
+            convert(fieldtype(Placement, :order), checked_integers(field_value, "Placement.order")),
+        )
+    end
+    if name === :scales
+        return setfield!(
+            value,
+            :scales,
+            convert(fieldtype(Placement, :scales), checked_numbers(field_value, "Placement.scales")),
+        )
+    end
+    return setfield!(value, name, convert(fieldtype(Placement, name), field_value))
 end
 
 """
@@ -1555,17 +1672,20 @@ the message `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, whose
 becomes 0-based, and trees become the SciPy linkage layout.
 
 Every vector of numbers, integers, indices, booleans or strings, and every matrix of them, is written as a buffer. A
-vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int64`, `UInt8` to
-`UInt64`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
-numbers, `Int32` for integers and indices. A vector or a matrix of numbers or strings is strings if its element type is
-a string type, and numbers otherwise. A vector of indices keeps its 1-based values, in a buffer whose reference has
-the base 1. A `Matrix` is written in column-major order. A `transpose` or an `adjoint` of a real `Matrix`, and a
-`PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are written in row-major order, from their parent. Any other matrix
-is copied to a `Matrix` first. A vector or a matrix in several fields (the same object, with the same dtype) is written
-as one buffer, which all of them reference.
+vector or a matrix whose element type is one of the buffer dtypes (`Float32`, `Float64`, `Int8` to `Int32`, `UInt8` to
+`UInt32`, `Bool`, or strings) keeps it. Any other one is converted to the default dtype of its field: `Float32` for
+numbers, `Int32` for integers and indices. There are no 64-bit integer dtypes, since JS holds every number as a double.
+A field converts a vector or a matrix of `Int64` or `UInt64` when it is set: to `Float64` numbers, which hold them
+exactly up to 2^53, or to `Int32` integers and indices. A vector or a matrix of numbers or strings is strings if its
+element type is a string type, and numbers otherwise. A vector of
+indices keeps its 1-based values, in a buffer whose reference has the base 1. A `Matrix` is written in column-major
+order. A `transpose` or an `adjoint` of a real `Matrix`, and a `PermutedDimsArray(matrix, (2, 1))` of any `Matrix`, are
+written in row-major order, from their parent. Any other matrix is copied to a `Matrix` first. A vector or a matrix in
+several fields (the same object, with the same dtype) is written as one buffer, which all of them reference.
 
 Fails with an `ArgumentError` naming the path (starting with the `name`) of a value which can't be on the wire, such as
-an empty vector of scalars, a non-finite number, or a value which doesn't fit in the default dtype.
+an empty vector of scalars, a non-finite number, a value which doesn't fit in the dtype it is converted to, or 64-bit
+integers which got into a field around its conversion.
 """
 function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
     writer = WireWriter()
@@ -1973,15 +2093,13 @@ const DTYPE_TYPES = Dict{String, DataType}(
     "int8" => Int8,
     "int16" => Int16,
     "int32" => Int32,
-    "int64" => Int64,
     "uint8" => UInt8,
     "uint16" => UInt16,
     "uint32" => UInt32,
-    "uint64" => UInt64,
     "bool" => Bool,
 )
 
-const INTEGER_DTYPES = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
+const INTEGER_DTYPES = ["int8", "int16", "int32", "uint8", "uint16", "uint32"]
 
 # The dtypes of the buffers of the elements of each kind, and the name of these elements in errors.
 const ELEMENT_DTYPES = Dict{Symbol, Vector{String}}(
@@ -2023,7 +2141,7 @@ function write_buffer(
             end
         end
     end
-    dtype = written_dtype(eltype(values), element)
+    dtype = written_dtype(eltype(values), element, path)
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
@@ -2052,7 +2170,7 @@ function write_buffer(
     if isempty(values)
         wire_error(path, "is empty")
     end
-    dtype = written_dtype(eltype(values), element)
+    dtype = written_dtype(eltype(values), element, path)
     key = (values, dtype)
     buffer_index = get(writer.buffer_indices, key, nothing)
     if buffer_index === nothing
@@ -2117,12 +2235,16 @@ function matrix_storage(
 end
 
 # The dtype a vector of an element type is written as, for an `element` kind: its own, if it is a dtype of the kind, or
-# else the default one. Numbers or strings are strings if the element type is a string type.
-function written_dtype(type::Type, element::Symbol)::String
+# else the default one. Numbers or strings are strings if the element type is a string type. 64-bit integers fail,
+# since a field converts them when it is set (see `checked_numbers` and `checked_integers`), so they got into it around
+# that.
+function written_dtype(type::Type, element::Symbol, path::AbstractString)::String
     is_strings = element == :string || (element == :number_or_string && type <: AbstractString)
     dtype = is_strings ? "string" : buffer_dtype_of(type)
     if dtype !== nothing && dtype in ELEMENT_DTYPES[element]
         return dtype
+    elseif type === Int64 || type === UInt64
+        wire_error(path, "has 64-bit integers, which its field converts when it is set")
     elseif element == :number || element == :number_or_string
         return "float32"
     else
@@ -2210,6 +2332,14 @@ function fitted_float32(value::Real, path::AbstractString)::Float32
     return number
 end
 
+# An integer as a `Float64`, which fails unless its magnitude is at most 2^53, so the `Float64` holds it exactly.
+function exact_float64(value::Integer, path::AbstractString)::Float64
+    if !(-2^53 <= value <= 2^53)
+        wire_error(path, "does not fit exactly in a float64")
+    end
+    return Float64(value)
+end
+
 # An integer as an `Int32`, which fails if it doesn't fit.
 function fitted_int32(value::Integer, path::AbstractString)::Int32
     if !(typemin(Int32) <= value <= typemax(Int32))
@@ -2234,6 +2364,34 @@ end
 # The value of a number field, which may round it, but fails if it overflows a `Float32`.
 function checked_number(value, path::AbstractString)::Float32
     return fitted_float32(convert(Real, value)::Real, path)
+end
+
+# The value of a field of a vector or a matrix of numbers. No dtype holds 64-bit integers, since JS holds every
+# number as a double. So a vector or a matrix of them becomes one of `Float64`. This fails unless each magnitude is at
+# most 2^53. Any other value is left for the field to check.
+function checked_numbers(value, ::AbstractString)
+    return value
+end
+
+function checked_numbers(values::AbstractArray{<:Union{Int64, UInt64}}, path::AbstractString)::Array{Float64}
+    return Float64[
+        exact_float64(values[index], finite_element_path(path, Tuple(index), false)) for
+        index in CartesianIndices(values)
+    ]
+end
+
+# The value of a field of a vector or a matrix of integers or of indices. A vector or a matrix of 64-bit integers
+# becomes one of `Int32`, which fails if one doesn't fit (see `checked_numbers`). Any other value is left for the
+# field to check.
+function checked_integers(value, ::AbstractString)
+    return value
+end
+
+function checked_integers(values::AbstractArray{<:Union{Int64, UInt64}}, path::AbstractString)::Array{Int32}
+    return Int32[
+        fitted_int32(values[index], finite_element_path(path, Tuple(index), false)) for
+        index in CartesianIndices(values)
+    ]
 end
 
 # The value of a field of a vector or a matrix of strings. A categorical array of strings becomes an array of its
@@ -3851,6 +4009,7 @@ end
 const VALUES = Pair{String, Function}[
     "points_graph" => () -> SomeGraphsSchema.PointsGraph(),
     "vector_float32" => () -> SomeGraphsSchema.ContinuousPalette(; values = Float32[1, 2]),
+    "vector_int64" => () -> SomeGraphsSchema.ContinuousPalette(; values = [1, 2]),
     "vector_string" => () -> SomeGraphsSchema.ContinuousPalette(; colors = ["a", "b"]),
     "vector_bool" => () -> SomeGraphsSchema.PointsGraphData(; mask = [true, false]),
     "vector_int32_index" => () -> SomeGraphsSchema.PointsGraphData(; order = Int32[1, 2]),
