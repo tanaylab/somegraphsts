@@ -3,51 +3,21 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import {
-    check_bars_graph,
-    check_distribution_graph,
-    check_distributions_graph,
-    check_heatmap_graph,
-    check_line_graph,
-    check_lines_graph,
-    check_points_graph as check_real_points_graph,
-    check_series_bars_graph,
-} from "../../ts/src/schema/check_schema.js";
-import { SCHEMA_VERSION as REAL_SCHEMA_VERSION } from "../../ts/src/schema/types.ts";
-import { type SchemaCheck, validate_message } from "../../ts/src/validation.ts";
-import { check_points_graph } from "./golden/typescript/check_schema.js";
-import { SCHEMA_VERSION } from "./golden/typescript/types.ts";
+import * as real_schema from "../../ts/src/schema/types.ts";
+import * as schema from "./golden/typescript/types.ts";
 
 const ROUND_TRIP = join(import.meta.dirname, "round_trip");
 
 // The canonical wire cases of the real schema.
 const REAL_ROUND_TRIP = join(import.meta.dirname, "real_round_trip");
 
-// The checks of the input types, by name. The other types are outputs, which JS doesn't validate.
-const CHECKS: Readonly<Record<string, SchemaCheck>> = { PointsGraph: check_points_graph };
-
-// The checks of the input types of the real schema, by name.
-const REAL_CHECKS: Readonly<Record<string, SchemaCheck>> = {
-    PointsGraph: check_real_points_graph,
-    LineGraph: check_line_graph,
-    LinesGraph: check_lines_graph,
-    BarsGraph: check_bars_graph,
-    SeriesBarsGraph: check_series_bars_graph,
-    DistributionGraph: check_distribution_graph,
-    DistributionsGraph: check_distributions_graph,
-    HeatmapGraph: check_heatmap_graph,
-};
-
-// The invalid cases which only the readers of the wrappers reject, since the schema can't express their rules.
-const BEYOND_SCHEMA: ReadonlySet<string> = new Set([
-    "a tree whose order isn't a permutation",
-    "a tree with fewer rights than lefts",
-    "a tree with too many leaves",
-    "a tree which joins a node twice",
-    "a tree with a wrong size",
-    "a negative index in a buffer",
-    "an index below its base in a buffer",
-]);
+// The wire functions of a generated module, for a type given by its name in a case.
+interface WireModule {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the generated module's name.
+    readonly SCHEMA_VERSION: string;
+    readonly from_wire: (type_name: string, json: string, buffers: readonly ArrayBufferView[]) => unknown;
+    readonly to_wire: (value: unknown) => { readonly json: string; readonly buffers: Uint8Array[] };
+}
 
 // A buffer of a canonical case: its dtype, and its values, or (for bad bytes) its raw bytes. A vector's length is the
 // given one, or that of its values. A matrix gives its rows, columns and layout, and its values in its layout's order.
@@ -68,10 +38,12 @@ interface WireValue {
 }
 
 // A valid canonical case: the name of its type, its wire value, and its buffers. If writing what was read gives
-// something else (e.g. an inline array is written as a buffer), that is `written`.
+// something else (e.g. an inline array is written as a buffer), that is `written`. If the value is the type's default,
+// `is_default` says so.
 interface ValidCase extends WireValue {
     readonly type: string;
     readonly written?: WireValue;
+    readonly is_default?: boolean;
 }
 
 // A path in a canonical case: keys, and 0-based indices.
@@ -94,6 +66,15 @@ interface InvalidCase {
     readonly buffers?: readonly CaseBuffer[];
     readonly descriptions?: unknown;
     readonly error: { readonly path: CasePath; readonly message: string };
+}
+
+// A description of a buffer in a message.
+interface Description {
+    readonly dtype: string;
+    readonly length?: number;
+    readonly rows?: number;
+    readonly columns?: number;
+    readonly layout?: string;
 }
 
 // A canonical case (or the list of the invalid cases), from its file in a directory of cases.
@@ -140,6 +121,35 @@ function encoded_buffer(buffer: CaseBuffer): ArrayBufferView {
     }
 }
 
+// The values of the bytes of a buffer of a dtype, as JSON values.
+function decoded_buffer(buffer: ArrayBufferView, dtype: string): (number | boolean | string)[] {
+    const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength).slice();
+    switch (dtype) {
+        case "float32":
+            return Array.from(new Float32Array(bytes.buffer));
+        case "float64":
+            return Array.from(new Float64Array(bytes.buffer));
+        case "int8":
+            return Array.from(new Int8Array(bytes.buffer));
+        case "int16":
+            return Array.from(new Int16Array(bytes.buffer));
+        case "int32":
+            return Array.from(new Int32Array(bytes.buffer));
+        case "uint8":
+            return Array.from(bytes);
+        case "bool":
+            return Array.from(bytes, (byte) => byte === 1);
+        case "uint16":
+            return Array.from(new Uint16Array(bytes.buffer));
+        case "uint32":
+            return Array.from(new Uint32Array(bytes.buffer));
+        case "string":
+            return new TextDecoder().decode(bytes).split("\0").slice(0, -1);
+        default:
+            throw new Error(`a written buffer has no known dtype: ${dtype}`);
+    }
+}
+
 // The descriptions of the buffers of a case, as a message gives them.
 function descriptions_of(buffers: readonly CaseBuffer[]): unknown[] {
     return buffers.map(({ dtype, length, rows, columns, layout, values }) =>
@@ -148,11 +158,42 @@ function descriptions_of(buffers: readonly CaseBuffer[]): unknown[] {
 }
 
 // A value in its envelope, with the descriptions of its buffers.
-function message_of(value: unknown, descriptions: unknown, version: string = SCHEMA_VERSION): unknown {
+function message_of(value: unknown, descriptions: unknown, version: string): unknown {
     return { version, buffers: descriptions, value };
 }
 
-// A path of a canonical case as JS validation writes it, starting with `value`.
+// A wire value with each buffer reference replaced by its dtype and its values (with 0-based indices, and a matrix as
+// its list of rows), so values written with other buffers, bases or layouts compare equal.
+function resolved(value: unknown, descriptions: readonly Description[], buffers: readonly ArrayBufferView[]): unknown {
+    if (Array.isArray(value)) {
+        return value.map((item: unknown) => resolved(item, descriptions, buffers));
+    }
+    if (typeof value !== "object" || value === null) {
+        return value;
+    }
+    const fields = value as Readonly<Record<string, unknown>>;
+    if (!("$buffer" in fields)) {
+        return Object.fromEntries(
+            Object.entries(fields).map(([key, item]) => [key, resolved(item, descriptions, buffers)]),
+        );
+    }
+    const index = fields.$buffer as number;
+    const description = descriptions[index] as Description;
+    const values = decoded_buffer(buffers[index] as ArrayBufferView, description.dtype);
+    const { rows, columns, layout } = description;
+    if (rows === undefined || columns === undefined) {
+        const base = typeof fields.base === "number" ? fields.base : 0;
+        return { dtype: description.dtype, values: values.map((item) => (base === 0 ? item : Number(item) - base)) };
+    }
+    const at = (row: number, column: number) =>
+        values[layout === "row_major" ? row * columns + column : column * rows + row];
+    const matrix_rows = Array.from({ length: rows }, (_row, row) =>
+        Array.from({ length: columns }, (_column, column) => at(row, column)),
+    );
+    return { dtype: description.dtype, rows: matrix_rows };
+}
+
+// A path of a canonical case as JS writes it, starting with `value`.
 function js_path(path: CasePath): string {
     let text = "value";
     for (const part of path) {
@@ -185,9 +226,9 @@ function patched(value: unknown, path: CasePath, new_value: unknown): void {
     }
 }
 
-// The tests which validate the valid canonical cases of a directory, by the checks of their types and the version of
-// their schema. A case of a type without a check is an output, which isn't validated.
-function validate_cases(directory: string, checks: Readonly<Record<string, SchemaCheck>>, version: string): void {
+// The tests which read each valid canonical case of a directory with a generated module, write it back, and compare.
+// A case of the default value is also written from the default constructor.
+function round_trip_cases(directory: string, module: WireModule): void {
     const names = readdirSync(directory)
         .filter((name) => name.endsWith(".json") && name !== "invalid.json")
         .sort();
@@ -195,34 +236,45 @@ function validate_cases(directory: string, checks: Readonly<Record<string, Schem
         assert.ok(names.length > 0);
     });
     for (const name of names) {
-        const valid_case = read_case(name, directory) as ValidCase;
-        const check = checks[valid_case.type];
-        if (check !== undefined) {
-            for (const wire of [valid_case, ...(valid_case.written === undefined ? [] : [valid_case.written])]) {
-                it(`validate ${name}${wire === valid_case ? "" : " as written"}`, () => {
-                    const message = message_of(wire.value, descriptions_of(wire.buffers), version);
-                    const buffers = wire.buffers.map(encoded_buffer);
-                    assert.deepEqual(validate_message(check, version, message, buffers, "value", 0), []);
-                });
+        it(`round trip ${name}`, () => {
+            const valid_case = read_case(name, directory) as ValidCase;
+            const written = valid_case.written ?? valid_case;
+            const expected = resolved(
+                written.value,
+                descriptions_of(written.buffers) as Description[],
+                written.buffers.map(encoded_buffer),
+            );
+            const message = message_of(valid_case.value, descriptions_of(valid_case.buffers), module.SCHEMA_VERSION);
+            const buffers = valid_case.buffers.map(encoded_buffer);
+            const values = [module.from_wire(valid_case.type, JSON.stringify(message), buffers)];
+            if (valid_case.is_default === true) {
+                const type = (module as unknown as Readonly<Record<string, new () => unknown>>)[valid_case.type];
+                assert.ok(type !== undefined);
+                values.push(new type());
             }
-        }
+            for (const value of values) {
+                const wire = module.to_wire(value);
+                const parsed = JSON.parse(wire.json) as { version: string; buffers: Description[]; value: unknown };
+                assert.equal(parsed.version, module.SCHEMA_VERSION);
+                assert.deepEqual(resolved(parsed.value, parsed.buffers, wire.buffers), expected);
+            }
+        });
     }
 }
 
 describe("the canonical wire cases of the real schema", () => {
-    validate_cases(REAL_ROUND_TRIP, REAL_CHECKS, REAL_SCHEMA_VERSION);
+    round_trip_cases(REAL_ROUND_TRIP, real_schema as unknown as WireModule);
 });
 
 describe("the canonical wire cases", () => {
-    validate_cases(ROUND_TRIP, CHECKS, SCHEMA_VERSION);
+    const module = schema as unknown as WireModule;
+    round_trip_cases(ROUND_TRIP, module);
 
     for (const invalid_case of read_case("invalid.json") as InvalidCase[]) {
-        const base = invalid_case.base === undefined ? undefined : (read_case(invalid_case.base) as ValidCase);
-        const check = CHECKS[base?.type ?? invalid_case.type ?? ""];
-        if (check === undefined) {
-            continue;
-        }
         it(`reject ${invalid_case.name}`, () => {
+            const base = invalid_case.base === undefined ? undefined : (read_case(invalid_case.base) as ValidCase);
+            const type_name = base?.type ?? invalid_case.type;
+            assert.ok(type_name !== undefined);
             const value: unknown = structuredClone(base === undefined ? invalid_case.value : base.value);
             for (const patch of invalid_case.patches ?? []) {
                 if ("set" in patch) {
@@ -232,21 +284,20 @@ describe("the canonical wire cases", () => {
                 }
             }
             const case_buffers = invalid_case.buffers ?? base?.buffers ?? [];
-            const buffers = case_buffers.map(encoded_buffer);
             const message =
                 "message" in invalid_case
                     ? invalid_case.message
                     : message_of(
                           value,
                           invalid_case.descriptions ?? descriptions_of(case_buffers),
-                          invalid_case.version,
+                          invalid_case.version ?? schema.SCHEMA_VERSION,
                       );
-            const problems = validate_message(check, SCHEMA_VERSION, message, buffers, "value", 0);
-            if (BEYOND_SCHEMA.has(invalid_case.name)) {
-                assert.deepEqual(problems, []);
-            } else {
-                assert.equal(problems[0]?.path, js_path(invalid_case.error.path), JSON.stringify(problems));
-            }
+            const path = js_path(invalid_case.error.path);
+            assert.throws(
+                () => module.from_wire(type_name, JSON.stringify(message), case_buffers.map(encoded_buffer)),
+                (error: unknown) => error instanceof Error && error.message.startsWith(`${path}: `),
+                `expected an error at ${path}`,
+            );
         });
     }
 });

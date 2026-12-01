@@ -37,25 +37,32 @@ export function is_language(value: unknown): value is Language {
 // The hand-written support module of the generated TypeScript classes, which they import.
 const TYPESCRIPT_SUPPORT = join(import.meta.dirname, "..", "..", "ts", "src", "schema_support.ts");
 
+// The hand-written wire module of the generated TypeScript classes, which they import.
+const TYPESCRIPT_WIRE = join(import.meta.dirname, "..", "..", "ts", "src", "wire.ts");
+
 // The generator of each language: the formatted content of each file, by its name, given the directory it goes to. The
 // table must cover every language.
 const GENERATORS: Readonly<
-    Record<Language, (inputs: SchemaFile, model: Model, directory: string) => Promise<Map<string, string>>>
+    Record<
+        Language,
+        (inputs: SchemaFile, outputs: SchemaFile, model: Model, directory: string) => Promise<Map<string, string>>
+    >
 > = {
-    typescript: async (inputs, model, directory) => {
-        const checks = typescript_checks(inputs.schema, model);
+    typescript: async (inputs, outputs, model, directory) => {
+        const checks = typescript_checks(inputs, outputs, model);
         const support_module = relative(directory, TYPESCRIPT_SUPPORT);
+        const wire_module = relative(directory, TYPESCRIPT_WIRE);
         return new Map([
-            ["types.ts", await formatted(typescript_types(model, support_module), "types.ts")],
+            ["types.ts", await formatted(typescript_types(model, support_module, wire_module), "types.ts")],
             ["check_schema.js", await formatted(checks.code, "check_schema.js")],
             ["check_schema.d.ts", await formatted(checks.declarations, "check_schema.d.ts")],
         ]);
     },
-    julia: (_inputs, model) =>
+    julia: (_inputs, _outputs, model) =>
         Promise.resolve(new Map([[`${JULIA_MODULE}.jl`, formatted_julia(julia_module(model), `${JULIA_MODULE}.jl`)]])),
-    python: (_inputs, model) =>
+    python: (_inputs, _outputs, model) =>
         Promise.resolve(new Map([[`${PYTHON_MODULE}.py`, formatted_python(python_module(model))]])),
-    r: (_inputs, model) => Promise.resolve(new Map([[`${R_MODULE}.R`, r_module(model)]])),
+    r: (_inputs, _outputs, model) => Promise.resolve(new Map([[`${R_MODULE}.R`, r_module(model)]])),
 };
 
 // Format Python code with isort and black, as somegraphspy does. The tools come from the conda environment in the PATH.
@@ -112,7 +119,7 @@ export async function generate(
     language: Language,
     directory: string,
 ): Promise<Map<string, string>> {
-    return GENERATORS[language](inputs, load_schema(inputs, outputs), directory);
+    return GENERATORS[language](inputs, outputs, load_schema(inputs, outputs), directory);
 }
 
 // A schema file, read from its path.

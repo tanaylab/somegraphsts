@@ -18,6 +18,7 @@ export {
     type NumberArray,
     type NumbersInput,
 } from "./schema_support.ts";
+export { type Wire } from "./wire.ts";
 
 /** The version of the SomeGraphs.js package. */
 export const VERSION = "0.1.0";

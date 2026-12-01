@@ -196,8 +196,8 @@ const KIND_NAMES: Readonly<Record<ElementKind | "indices", string>> = {
     numbers_or_strings: "numbers or strings",
 };
 
-// The path of an element of an array, by its position in the array (of the values, for a matrix).
-type ElementPath = (index: number) => string;
+/** The path of an element of an array, by its position in the array (of the values, for a matrix). */
+export type ElementPath = (index: number) => string;
 
 // The smallest magnitude which a float32 rounds to infinity.
 const FLOAT32_LIMIT = 2 ** 128 - 2 ** 103;
@@ -517,8 +517,13 @@ function element_path(path: string, index: number): string {
     return `${path}[${String(index)}]`;
 }
 
-// The paths of the elements of a vector.
-function vector_paths(path: string): ElementPath {
+/**
+ * The paths of the elements of a vector, as `path[index]`.
+ *
+ * @param path The path of the vector.
+ * @returns The path of each element.
+ */
+export function vector_paths(path: string): ElementPath {
     return (index) => element_path(path, index);
 }
 
@@ -756,8 +761,16 @@ function check_count(value: unknown, path: string): number {
     return value;
 }
 
-// The paths of the elements of the values of a matrix, as `path[row, column]`.
-function matrix_paths(path: string, rows: number, columns: number, layout: MatrixLayout): ElementPath {
+/**
+ * The paths of the elements of the values of a matrix, as `path[row, column]`.
+ *
+ * @param path The path of the matrix.
+ * @param rows The number of rows.
+ * @param columns The number of columns.
+ * @param layout The order of the values.
+ * @returns The path of each element, by its position in the values.
+ */
+export function matrix_paths(path: string, rows: number, columns: number, layout: MatrixLayout): ElementPath {
     return (index) => {
         const [row, column] =
             layout === "row_major"
@@ -1025,12 +1038,24 @@ export function to_union<Value extends Checked>(value: unknown, path: string, sh
  * @returns The value.
  */
 export function walk_member<Value extends Checked>(value: unknown, path: string, shape: UnionShape<Value>): Value {
+    const member = check_member(value, path, shape);
+    member.check(path);
+    return member;
+}
+
+/**
+ * Check a value of a union: it must be a value of one of its members. The value itself isn't checked.
+ *
+ * @param value The value.
+ * @param path The path of the value.
+ * @param shape The union.
+ * @returns The value.
+ */
+export function check_member<Value extends Checked>(value: unknown, path: string, shape: UnionShape<Value>): Value {
     if (!shape.members.some((type) => value instanceof type)) {
         throw type_error(path, with_article(shape.name), value);
     }
-    const member = value as Value;
-    member.check(path);
-    return member;
+    return value as Value;
 }
 
 // Whether a value is a plain object (not an instance of a class).

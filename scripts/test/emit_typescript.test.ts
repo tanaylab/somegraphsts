@@ -24,7 +24,7 @@ import {
 
 // The TypeScript classes of the inputs schema with these definitions.
 function typescript_of(definitions: Json): string {
-    return typescript_types(load_schema(inputs_file(definitions)), "./schema_support.ts");
+    return typescript_types(load_schema(inputs_file(definitions)), "./schema_support.ts", "./wire.ts");
 }
 
 // A nullable type.
@@ -83,10 +83,31 @@ describe("typescript_types emits", () => {
         assert.match(typescript, /ReadonlyMap<string, number>/);
     });
 
-    it("no import when nothing is used from the support module", () => {
+    it("the wire form of a schema of only enums", () => {
         const enums = typescript_of({ Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] } });
-        assert.doesNotMatch(enums, /^import/m);
+        assert.match(enums, /^import \{ type_error \} from "\.\/schema_support\.ts";$/m);
+        assert.match(enums, /export function to_wire\(/);
         assert.doesNotMatch(enums, /export type Index/);
+    });
+
+    it("an output matrix which can't be sent as a buffer", () => {
+        const outputs = {
+            name: "somegraphs.outputs.schema.json",
+            schema: {
+                $schema: "https://json-schema.org/draft/2020-12/schema",
+                version: "1.0",
+                $defs: {
+                    Grid: struct(
+                        { cells: { description: "The cells.", ...array_of(array_of(NUMBER)) } },
+                        { required: ["cells"] },
+                    ),
+                },
+            },
+        };
+        assert.throws(
+            () => typescript_types(load_schema(inputs_file({ Buffer: BUFFER }), outputs), "./a.ts", "./b.ts"),
+            /a matrix which can't be sent as a buffer/,
+        );
     });
 
     const cases = [

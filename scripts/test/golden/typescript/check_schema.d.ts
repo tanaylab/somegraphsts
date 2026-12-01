@@ -15,5 +15,116 @@ export interface SchemaCheck {
     readonly errors?: readonly SchemaCheckError[] | null;
 }
 
+/** Check a complete `Shape` value. */
+export declare const check_shape: SchemaCheck;
+
+/** Check a complete `Polygon` value. */
+export declare const check_polygon: SchemaCheck;
+
+/** Check a complete `Circle` value. */
+export declare const check_circle: SchemaCheck;
+
+/** Check a complete `Square` value. */
+export declare const check_square: SchemaCheck;
+
+/** Check a complete `Triangle` value. */
+export declare const check_triangle: SchemaCheck;
+
+/** Check a complete `Palette` value. */
+export declare const check_palette: SchemaCheck;
+
+/** Check a complete `AutomaticColors` value. */
+export declare const check_automatic_colors: SchemaCheck;
+
+/** Check a complete `NamedPalette` value. */
+export declare const check_named_palette: SchemaCheck;
+
+/** Check a complete `ContinuousPalette` value. */
+export declare const check_continuous_palette: SchemaCheck;
+
+/** Check a complete `CategoricalPalette` value. */
+export declare const check_categorical_palette: SchemaCheck;
+
+/** Check a complete `Size` value. */
+export declare const check_size: SchemaCheck;
+
+/** Check a complete `Box` value. */
+export declare const check_box: SchemaCheck;
+
+/** Check a complete `HoverLine` value. */
+export declare const check_hover_line: SchemaCheck;
+
+/** Check a complete `HoverTexts` value. */
+export declare const check_hover_texts: SchemaCheck;
+
+/** Check a complete `HoverValues` value. */
+export declare const check_hover_values: SchemaCheck;
+
+/** Check a complete `MatrixHoverLine` value. */
+export declare const check_matrix_hover_line: SchemaCheck;
+
+/** Check a complete `MatrixHoverTexts` value. */
+export declare const check_matrix_hover_texts: SchemaCheck;
+
+/** Check a complete `MatrixHoverValues` value. */
+export declare const check_matrix_hover_values: SchemaCheck;
+
+/** Check a complete `HoverFormat` value. */
+export declare const check_hover_format: SchemaCheck;
+
+/** Check a complete `BaseHoverFormat` value. */
+export declare const check_base_hover_format: SchemaCheck;
+
+/** Check a complete `NumberFormat` value. */
+export declare const check_number_format: SchemaCheck;
+
+/** Check a complete `PercentFormat` value. */
+export declare const check_percent_format: SchemaCheck;
+
+/** Check a complete `LogFormat` value. */
+export declare const check_log_format: SchemaCheck;
+
+/** Check a complete `Point` value. */
+export declare const check_point: SchemaCheck;
+
+/** Check a complete `Edge` value. */
+export declare const check_edge: SchemaCheck;
+
+/** Check a complete `LineData` value. */
+export declare const check_line_data: SchemaCheck;
+
+/** Check a complete `SizesConfiguration` value. */
+export declare const check_sizes_configuration: SchemaCheck;
+
+/** Check a complete `ScattersConfiguration` value. */
+export declare const check_scatters_configuration: SchemaCheck;
+
+/** Check a complete `AbstractGraphData` value. */
+export declare const check_abstract_graph_data: SchemaCheck;
+
+/** Check a complete `AbstractGraphConfiguration` value. */
+export declare const check_abstract_graph_configuration: SchemaCheck;
+
+/** Check a complete `PointsGraphData` value. */
+export declare const check_points_graph_data: SchemaCheck;
+
+/** Check a complete `PointsGraphConfiguration` value. */
+export declare const check_points_graph_configuration: SchemaCheck;
+
+/** Check a complete `Graph` value. */
+export declare const check_graph: SchemaCheck;
+
 /** Check a complete `PointsGraph` value. */
 export declare const check_points_graph: SchemaCheck;
+
+/** Check a complete `Placement` value. */
+export declare const check_placement: SchemaCheck;
+
+/** Check a complete `Outcome` value. */
+export declare const check_outcome: SchemaCheck;
+
+/** Check a complete `Drawn` value. */
+export declare const check_drawn: SchemaCheck;
+
+/** Check a complete `Failed` value. */
+export declare const check_failed: SchemaCheck;

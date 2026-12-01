@@ -8,6 +8,7 @@ import {
     check_instance,
     check_integer,
     check_maybe,
+    check_member,
     check_number,
     check_options,
     check_string,
@@ -28,12 +29,27 @@ import {
     to_string_matrix,
     to_struct,
     to_union,
+    type_error,
     type UnionShape,
     walk_instance,
     walk_matrix,
     walk_member,
     walk_struct,
 } from "../../../../ts/src/schema_support.ts";
+import {
+    finite_number,
+    float64_numbers,
+    inline_numbers,
+    type Json,
+    non_empty,
+    unknown_kind,
+    value_from_wire,
+    type Wire,
+    type WireReader,
+    type WireType,
+    WireWriter,
+} from "../../../../ts/src/wire.ts";
+import * as checks from "./check_schema.js";
 
 /** The version of the schema, which every message on the wire carries. */
 export const SCHEMA_VERSION = "1.0";
@@ -2316,6 +2332,1128 @@ export type PlacementInput =
           status: Status,
       ]
     | PlacementOptions;
+
+// Write a Tree to the wire, checking each field and each value it holds.
+function write_tree(value: Tree, _writer: WireWriter, path: string): Json {
+    const json = {
+        lefts: inline_numbers(to_indices(value.lefts, `${path}.lefts`), `${path}.lefts`),
+        rights: inline_numbers(to_indices(value.rights, `${path}.rights`), `${path}.rights`),
+        heights: inline_numbers(to_numbers(value.heights, `${path}.heights`), `${path}.heights`),
+        sizes: inline_numbers(to_integers(value.sizes, `${path}.sizes`), `${path}.sizes`),
+        order: inline_numbers(to_indices(value.order, `${path}.order`), `${path}.order`),
+        linkage: check_string(value.linkage, `${path}.linkage`),
+    };
+    check_tree(value, path);
+    return json;
+}
+
+// Read a Tree from the wire, converting each field at its path.
+function read_tree(json: unknown, _reader: WireReader, path: string): Tree {
+    const fields = json as Readonly<Record<string, unknown>>;
+    const tree = {
+        lefts: to_indices(fields.lefts, `${path}.lefts`),
+        rights: to_indices(fields.rights, `${path}.rights`),
+        heights: to_numbers(float64_numbers(fields.heights, `${path}.heights`), `${path}.heights`),
+        sizes: to_integers(fields.sizes, `${path}.sizes`),
+        order: to_indices(fields.order, `${path}.order`),
+        linkage: check_string(fields.linkage, `${path}.linkage`),
+    };
+    check_tree(tree, path);
+    return new Tree(tree);
+}
+
+// Write a Circle to the wire, checking each field and each value it holds.
+function write_circle(value: Circle, _writer: WireWriter, path: string): Json {
+    return { kind: "Circle", radius: finite_number(check_number(value.radius, `${path}.radius`), `${path}.radius`) };
+}
+
+// Read a Circle from the wire, converting each field at its path.
+function read_circle(json: unknown, _reader: WireReader, path: string): Circle {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Circle({ radius: check_number(fields.radius, `${path}.radius`) });
+}
+
+// Write a Square to the wire, checking each field and each value it holds.
+function write_square(value: Square, _writer: WireWriter, path: string): Json {
+    return {
+        kind: "Square",
+        side: finite_number(check_number(value.side, `${path}.side`), `${path}.side`),
+        angle: finite_number(check_number(value.angle, `${path}.angle`), `${path}.angle`),
+    };
+}
+
+// Read a Square from the wire, converting each field at its path.
+function read_square(json: unknown, _reader: WireReader, path: string): Square {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Square({
+        side: check_number(fields.side, `${path}.side`),
+        angle: check_number(fields.angle, `${path}.angle`),
+    });
+}
+
+// Write a Triangle to the wire, checking each field and each value it holds.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- every writer and reader takes them.
+function write_triangle(_value: Triangle, _writer: WireWriter, _path: string): Json {
+    return { kind: "Triangle" };
+}
+
+// Read a Triangle from the wire, converting each field at its path.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- every writer and reader takes them.
+function read_triangle(_json: unknown, _reader: WireReader, _path: string): Triangle {
+    return new Triangle({});
+}
+
+// Write an AutomaticColors to the wire, checking each field and each value it holds.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- every writer and reader takes them.
+function write_automatic_colors(_value: AutomaticColors, _writer: WireWriter, _path: string): Json {
+    return { kind: "AutomaticColors" };
+}
+
+// Read an AutomaticColors from the wire, converting each field at its path.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- every writer and reader takes them.
+function read_automatic_colors(_json: unknown, _reader: WireReader, _path: string): AutomaticColors {
+    return new AutomaticColors({});
+}
+
+// Write a NamedPalette to the wire, checking each field and each value it holds.
+function write_named_palette(value: NamedPalette, _writer: WireWriter, path: string): Json {
+    return { kind: "NamedPalette", name: check_string(value.name, `${path}.name`) };
+}
+
+// Read a NamedPalette from the wire, converting each field at its path.
+function read_named_palette(json: unknown, _reader: WireReader, path: string): NamedPalette {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new NamedPalette({ name: check_string(fields.name, `${path}.name`) });
+}
+
+// Write a ContinuousPalette to the wire, checking each field and each value it holds.
+function write_continuous_palette(value: ContinuousPalette, writer: WireWriter, path: string): Json {
+    return {
+        kind: "ContinuousPalette",
+        values: writer.vector(to_numbers(value.values, `${path}.values`), `${path}.values`),
+        colors: writer.vector(
+            check_array(value.colors, `${path}.colors`, (value_1, path_1) => check_string(value_1, path_1)),
+            `${path}.colors`,
+        ),
+    };
+}
+
+// Read a ContinuousPalette from the wire, converting each field at its path.
+function read_continuous_palette(json: unknown, reader: WireReader, path: string): ContinuousPalette {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new ContinuousPalette({
+        values: to_numbers(reader.vector(fields.values), `${path}.values`),
+        colors: check_array(reader.vector(fields.colors), `${path}.colors`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    });
+}
+
+// Write a CategoricalPalette to the wire, checking each field and each value it holds.
+function write_categorical_palette(value: CategoricalPalette, writer: WireWriter, path: string): Json {
+    return {
+        kind: "CategoricalPalette",
+        keys: writer.vector(
+            check_array(value.keys, `${path}.keys`, (value_1, path_1) => check_string(value_1, path_1)),
+            `${path}.keys`,
+        ),
+        colors: writer.vector(
+            check_array(value.colors, `${path}.colors`, (value_1, path_1) => check_string(value_1, path_1)),
+            `${path}.colors`,
+        ),
+    };
+}
+
+// Read a CategoricalPalette from the wire, converting each field at its path.
+function read_categorical_palette(json: unknown, reader: WireReader, path: string): CategoricalPalette {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new CategoricalPalette({
+        keys: check_array(reader.vector(fields.keys), `${path}.keys`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+        colors: check_array(reader.vector(fields.colors), `${path}.colors`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    });
+}
+
+// Write a Size to the wire, checking each field and each value it holds.
+function write_size(value: Size, _writer: WireWriter, path: string): Json {
+    return {
+        width: check_integer(value.width, `${path}.width`),
+        height: check_integer(value.height, `${path}.height`),
+    };
+}
+
+// Read a Size from the wire, converting each field at its path.
+function read_size(json: unknown, _reader: WireReader, path: string): Size {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Size({
+        width: check_integer(fields.width, `${path}.width`),
+        height: check_integer(fields.height, `${path}.height`),
+    });
+}
+
+// Write a Box to the wire, checking each field and each value it holds.
+function write_box(value: Box, _writer: WireWriter, path: string): Json {
+    return {
+        x0: finite_number(check_number(value.x0, `${path}.x0`), `${path}.x0`),
+        x1: finite_number(check_number(value.x1, `${path}.x1`), `${path}.x1`),
+    };
+}
+
+// Read a Box from the wire, converting each field at its path.
+function read_box(json: unknown, _reader: WireReader, path: string): Box {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Box({ x0: check_number(fields.x0, `${path}.x0`), x1: check_number(fields.x1, `${path}.x1`) });
+}
+
+// Write a HoverTexts to the wire, checking each field and each value it holds.
+function write_hover_texts(value: HoverTexts, writer: WireWriter, path: string): Json {
+    return {
+        kind: "HoverTexts",
+        texts: writer.vector(
+            check_array(value.texts, `${path}.texts`, (value_1, path_1) => check_string(value_1, path_1)),
+            `${path}.texts`,
+        ),
+    };
+}
+
+// Read a HoverTexts from the wire, converting each field at its path.
+function read_hover_texts(json: unknown, reader: WireReader, path: string): HoverTexts {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new HoverTexts({
+        texts: check_array(reader.vector(fields.texts), `${path}.texts`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    });
+}
+
+// Write a HoverValues to the wire, checking each field and each value it holds.
+function write_hover_values(value: HoverValues, writer: WireWriter, path: string): Json {
+    return {
+        kind: "HoverValues",
+        values: writer.vector(to_numbers_or_strings(value.values, `${path}.values`), `${path}.values`),
+        title: check_string(value.title, `${path}.title`),
+    };
+}
+
+// Read a HoverValues from the wire, converting each field at its path.
+function read_hover_values(json: unknown, reader: WireReader, path: string): HoverValues {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new HoverValues({
+        values: to_numbers_or_strings(reader.vector(fields.values), `${path}.values`),
+        title: check_string(fields.title, `${path}.title`),
+    });
+}
+
+// Write a MatrixHoverTexts to the wire, checking each field and each value it holds.
+function write_matrix_hover_texts(value: MatrixHoverTexts, writer: WireWriter, path: string): Json {
+    return {
+        kind: "MatrixHoverTexts",
+        texts: writer.matrix(walk_matrix(value.texts, `${path}.texts`, to_string_matrix), `${path}.texts`),
+    };
+}
+
+// Read a MatrixHoverTexts from the wire, converting each field at its path.
+function read_matrix_hover_texts(json: unknown, reader: WireReader, path: string): MatrixHoverTexts {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new MatrixHoverTexts({ texts: to_string_matrix(reader.matrix(fields.texts), `${path}.texts`) });
+}
+
+// Write a MatrixHoverValues to the wire, checking each field and each value it holds.
+function write_matrix_hover_values(value: MatrixHoverValues, writer: WireWriter, path: string): Json {
+    return {
+        kind: "MatrixHoverValues",
+        values: writer.matrix(
+            walk_matrix(value.values, `${path}.values`, to_number_or_string_matrix),
+            `${path}.values`,
+        ),
+        title: check_string(value.title, `${path}.title`),
+    };
+}
+
+// Read a MatrixHoverValues from the wire, converting each field at its path.
+function read_matrix_hover_values(json: unknown, reader: WireReader, path: string): MatrixHoverValues {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new MatrixHoverValues({
+        values: to_number_or_string_matrix(reader.matrix(fields.values), `${path}.values`),
+        title: check_string(fields.title, `${path}.title`),
+    });
+}
+
+// Write a NumberFormat to the wire, checking each field and each value it holds.
+function write_number_format(value: NumberFormat, _writer: WireWriter, path: string): Json {
+    return {
+        kind: "NumberFormat",
+        digits: check_maybe(value.digits, `${path}.digits`, (value_1, path_1) => check_integer(value_1, path_1)),
+    };
+}
+
+// Read a NumberFormat from the wire, converting each field at its path.
+function read_number_format(json: unknown, _reader: WireReader, path: string): NumberFormat {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new NumberFormat({
+        digits: check_maybe(fields.digits, `${path}.digits`, (value_1, path_1) => check_integer(value_1, path_1)),
+    });
+}
+
+// Write a PercentFormat to the wire, checking each field and each value it holds.
+function write_percent_format(value: PercentFormat, _writer: WireWriter, path: string): Json {
+    return {
+        kind: "PercentFormat",
+        digits: check_maybe(value.digits, `${path}.digits`, (value_1, path_1) => check_integer(value_1, path_1)),
+    };
+}
+
+// Read a PercentFormat from the wire, converting each field at its path.
+function read_percent_format(json: unknown, _reader: WireReader, path: string): PercentFormat {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new PercentFormat({
+        digits: check_maybe(fields.digits, `${path}.digits`, (value_1, path_1) => check_integer(value_1, path_1)),
+    });
+}
+
+// Write a LogFormat to the wire, checking each field and each value it holds.
+function write_log_format(value: LogFormat, writer: WireWriter, path: string): Json {
+    return {
+        kind: "LogFormat",
+        format: write_value(
+            check_member(value.format, `${path}.format`, BASE_HOVER_FORMAT_UNION),
+            writer,
+            `${path}.format`,
+        ),
+        log_base: finite_number(check_number(value.log_base, `${path}.log_base`), `${path}.log_base`),
+    };
+}
+
+// Read a LogFormat from the wire, converting each field at its path.
+function read_log_format(json: unknown, reader: WireReader, path: string): LogFormat {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new LogFormat({
+        format: read_base_hover_format(fields.format, reader, `${path}.format`),
+        log_base: check_number(fields.log_base, `${path}.log_base`),
+    });
+}
+
+// Write a Point to the wire, checking each field and each value it holds.
+function write_point(value: Point, _writer: WireWriter, path: string): Json {
+    return {
+        x: finite_number(check_number(value.x, `${path}.x`), `${path}.x`),
+        y: finite_number(check_number(value.y, `${path}.y`), `${path}.y`),
+    };
+}
+
+// Read a Point from the wire, converting each field at its path.
+function read_point(json: unknown, _reader: WireReader, path: string): Point {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Point({ x: check_number(fields.x, `${path}.x`), y: check_number(fields.y, `${path}.y`) });
+}
+
+// Write an Edge to the wire, checking each field and each value it holds.
+function write_edge(value: Edge, _writer: WireWriter, path: string): Json {
+    return { source: check_index(value.source, `${path}.source`), target: check_index(value.target, `${path}.target`) };
+}
+
+// Read an Edge from the wire, converting each field at its path.
+function read_edge(json: unknown, _reader: WireReader, path: string): Edge {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Edge({
+        source: check_index(fields.source, `${path}.source`),
+        target: check_index(fields.target, `${path}.target`),
+    });
+}
+
+// Write a LineData to the wire, checking each field and each value it holds.
+function write_line_data(value: LineData, writer: WireWriter, path: string): Json {
+    return {
+        ys: writer.vector(to_numbers(value.ys, `${path}.ys`), `${path}.ys`),
+        name: check_maybe(value.name, `${path}.name`, (value_1, path_1) => check_string(value_1, path_1)),
+        distribution: check_enum(
+            value.distribution,
+            `${path}.distribution`,
+            DISTRIBUTION_STYLE_VALUES,
+            "DistributionStyle",
+        ),
+        distributions: check_array(value.distributions, `${path}.distributions`, (value_1, path_1) =>
+            check_enum(value_1, path_1, DISTRIBUTION_STYLE_VALUES, "DistributionStyle"),
+        ),
+        style: check_maybe(value.style, `${path}.style`, (value_1, path_1) =>
+            check_enum(value_1, path_1, LINE_STYLE_VALUES, "LineStyle"),
+        ),
+    };
+}
+
+// Read a LineData from the wire, converting each field at its path.
+function read_line_data(json: unknown, reader: WireReader, path: string): LineData {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new LineData({
+        ys: to_numbers(reader.vector(fields.ys), `${path}.ys`),
+        name: check_maybe(fields.name, `${path}.name`, (value_1, path_1) => check_string(value_1, path_1)),
+        distribution: check_enum(
+            fields.distribution,
+            `${path}.distribution`,
+            DISTRIBUTION_STYLE_VALUES,
+            "DistributionStyle",
+        ),
+        distributions: check_array(fields.distributions, `${path}.distributions`, (value_1, path_1) =>
+            check_enum(value_1, path_1, DISTRIBUTION_STYLE_VALUES, "DistributionStyle"),
+        ),
+        style: check_maybe(fields.style, `${path}.style`, (value_1, path_1) =>
+            check_enum(value_1, path_1, LINE_STYLE_VALUES, "LineStyle"),
+        ),
+    });
+}
+
+// Write a SizesConfiguration to the wire, checking each field and each value it holds.
+function write_sizes_configuration(value: SizesConfiguration, _writer: WireWriter, path: string): Json {
+    return {
+        smallest: finite_number(check_number(value.smallest, `${path}.smallest`), `${path}.smallest`),
+        span: finite_number(check_number(value.span, `${path}.span`), `${path}.span`),
+        title: check_maybe(value.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1)),
+    };
+}
+
+// Read a SizesConfiguration from the wire, converting each field at its path.
+function read_sizes_configuration(json: unknown, _reader: WireReader, path: string): SizesConfiguration {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new SizesConfiguration({
+        smallest: check_number(fields.smallest, `${path}.smallest`),
+        span: check_number(fields.span, `${path}.span`),
+        title: check_maybe(fields.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1)),
+    });
+}
+
+// Write a ScattersConfiguration to the wire, checking each field and each value it holds.
+function write_scatters_configuration(value: ScattersConfiguration, writer: WireWriter, path: string): Json {
+    return {
+        sizes: write_sizes_configuration(
+            check_instance(value.sizes, `${path}.sizes`, SizesConfiguration, "SizesConfiguration"),
+            writer,
+            `${path}.sizes`,
+        ),
+        outline_width: finite_number(
+            check_number(value.outline_width, `${path}.outline_width`),
+            `${path}.outline_width`,
+        ),
+    };
+}
+
+// Read a ScattersConfiguration from the wire, converting each field at its path.
+function read_scatters_configuration(json: unknown, reader: WireReader, path: string): ScattersConfiguration {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new ScattersConfiguration({
+        sizes: read_sizes_configuration(fields.sizes, reader, `${path}.sizes`),
+        outline_width: check_number(fields.outline_width, `${path}.outline_width`),
+    });
+}
+
+// Write a PointsGraphData to the wire, checking each field and each value it holds.
+function write_points_graph_data(value: PointsGraphData, writer: WireWriter, path: string): Json {
+    return {
+        kind: "PointsGraphData",
+        xs: writer.vector(to_numbers(value.xs, `${path}.xs`), `${path}.xs`),
+        sizes: check_maybe(value.sizes, `${path}.sizes`, (value_1, path_1) =>
+            writer.vector(to_numbers(value_1, path_1), path_1),
+        ),
+        counts: writer.integer_vector(to_integers(value.counts, `${path}.counts`), `${path}.counts`),
+        mask: check_maybe(value.mask, `${path}.mask`, (value_1, path_1) =>
+            writer.vector(
+                check_array(value_1, path_1, (value_2, path_2) => check_boolean(value_2, path_2)),
+                path_1,
+            ),
+        ),
+        names: check_maybe(value.names, `${path}.names`, (value_1, path_1) =>
+            writer.vector(
+                check_array(value_1, path_1, (value_2, path_2) => check_string(value_2, path_2)),
+                path_1,
+            ),
+        ),
+        labels: check_maybe(value.labels, `${path}.labels`, (value_1, path_1) =>
+            non_empty(
+                check_array(value_1, path_1, (value_2, path_2) =>
+                    check_maybe(value_2, path_2, (value_3, path_3) => check_string(value_3, path_3)),
+                ),
+                path_1,
+            ),
+        ),
+        order: writer.integer_vector(to_indices(value.order, `${path}.order`), `${path}.order`),
+        highlighted: check_maybe(value.highlighted, `${path}.highlighted`, (value_1, path_1) =>
+            check_index(value_1, path_1),
+        ),
+        matrix: writer.matrix(walk_matrix(value.matrix, `${path}.matrix`, to_number_matrix), `${path}.matrix`),
+        marks: check_maybe(value.marks, `${path}.marks`, (value_1, path_1) =>
+            writer.matrix(walk_matrix(value_1, path_1, to_string_matrix), path_1),
+        ),
+        hovers: check_maybe(value.hovers, `${path}.hovers`, (value_1, path_1) =>
+            writer.vector(to_numbers_or_strings(value_1, path_1), path_1),
+        ),
+        cell_hovers: check_maybe(value.cell_hovers, `${path}.cell_hovers`, (value_1, path_1) =>
+            writer.matrix(walk_matrix(value_1, path_1, to_number_or_string_matrix), path_1),
+        ),
+        hover_lines: to_array(value.hover_lines, `${path}.hover_lines`, (value_1, path_1) =>
+            write_value(check_member(value_1, path_1, HOVER_LINE_UNION), writer, path_1),
+        ),
+        matrix_hover_lines: to_array(value.matrix_hover_lines, `${path}.matrix_hover_lines`, (value_1, path_1) =>
+            write_value(check_member(value_1, path_1, MATRIX_HOVER_LINE_UNION), writer, path_1),
+        ),
+        selection: check_maybe(value.selection, `${path}.selection`, (value_1, path_1) =>
+            write_box(check_instance(value_1, path_1, Box, "Box"), writer, path_1),
+        ),
+        tree: check_maybe(value.tree, `${path}.tree`, (value_1, path_1) =>
+            write_tree(check_instance(value_1, path_1, Tree, "Tree"), writer, path_1),
+        ),
+        polygon: check_maybe(value.polygon, `${path}.polygon`, (value_1, path_1) =>
+            to_array(value_1, path_1, (value_2, path_2) =>
+                write_point(check_instance(value_2, path_2, Point, "Point"), writer, path_2),
+            ),
+        ),
+        edges: check_maybe(value.edges, `${path}.edges`, (value_1, path_1) =>
+            to_array(value_1, path_1, (value_2, path_2) =>
+                write_edge(check_instance(value_2, path_2, Edge, "Edge"), writer, path_2),
+            ),
+        ),
+        edge_styles: check_maybe(value.edge_styles, `${path}.edge_styles`, (value_1, path_1) =>
+            check_array(value_1, path_1, (value_2, path_2) =>
+                check_enum(value_2, path_2, LINE_STYLE_VALUES, "LineStyle"),
+            ),
+        ),
+        outline_styles: check_maybe(value.outline_styles, `${path}.outline_styles`, (value_1, path_1) =>
+            check_array(value_1, path_1, (value_2, path_2) =>
+                check_maybe(value_2, path_2, (value_3, path_3) =>
+                    check_enum(value_3, path_3, LINE_STYLE_VALUES, "LineStyle"),
+                ),
+            ),
+        ),
+        styles: check_array(value.styles, `${path}.styles`, (value_1, path_1) =>
+            check_enum(value_1, path_1, LINE_STYLE_VALUES, "LineStyle"),
+        ),
+        lines: to_array(value.lines, `${path}.lines`, (value_1, path_1) =>
+            write_line_data(check_instance(value_1, path_1, LineData, "LineData"), writer, path_1),
+        ),
+    };
+}
+
+// Read a PointsGraphData from the wire, converting each field at its path.
+function read_points_graph_data(json: unknown, reader: WireReader, path: string): PointsGraphData {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new PointsGraphData({
+        xs: to_numbers(reader.vector(fields.xs), `${path}.xs`),
+        sizes: check_maybe(fields.sizes, `${path}.sizes`, (value_1, path_1) =>
+            to_numbers(reader.vector(value_1), path_1),
+        ),
+        counts: to_integers(reader.vector(fields.counts), `${path}.counts`),
+        mask: check_maybe(fields.mask, `${path}.mask`, (value_1, path_1) =>
+            check_array(reader.vector(value_1), path_1, (value_2, path_2) => check_boolean(value_2, path_2)),
+        ),
+        names: check_maybe(fields.names, `${path}.names`, (value_1, path_1) =>
+            check_array(reader.vector(value_1), path_1, (value_2, path_2) => check_string(value_2, path_2)),
+        ),
+        labels: check_maybe(fields.labels, `${path}.labels`, (value_1, path_1) =>
+            check_array(value_1, path_1, (value_2, path_2) =>
+                check_maybe(value_2, path_2, (value_3, path_3) => check_string(value_3, path_3)),
+            ),
+        ),
+        order: to_indices(reader.indices(fields.order, `${path}.order`), `${path}.order`),
+        highlighted: check_maybe(fields.highlighted, `${path}.highlighted`, (value_1, path_1) =>
+            check_index(value_1, path_1),
+        ),
+        matrix: to_number_matrix(reader.matrix(fields.matrix), `${path}.matrix`),
+        marks: check_maybe(fields.marks, `${path}.marks`, (value_1, path_1) =>
+            to_string_matrix(reader.matrix(value_1), path_1),
+        ),
+        hovers: check_maybe(fields.hovers, `${path}.hovers`, (value_1, path_1) =>
+            to_numbers_or_strings(reader.vector(value_1), path_1),
+        ),
+        cell_hovers: check_maybe(fields.cell_hovers, `${path}.cell_hovers`, (value_1, path_1) =>
+            to_number_or_string_matrix(reader.matrix(value_1), path_1),
+        ),
+        hover_lines: to_array(fields.hover_lines, `${path}.hover_lines`, (value_1, path_1) =>
+            read_hover_line(value_1, reader, path_1),
+        ),
+        matrix_hover_lines: to_array(fields.matrix_hover_lines, `${path}.matrix_hover_lines`, (value_1, path_1) =>
+            read_matrix_hover_line(value_1, reader, path_1),
+        ),
+        selection: check_maybe(fields.selection, `${path}.selection`, (value_1, path_1) =>
+            read_box(value_1, reader, path_1),
+        ),
+        tree: check_maybe(fields.tree, `${path}.tree`, (value_1, path_1) => read_tree(value_1, reader, path_1)),
+        polygon: check_maybe(fields.polygon, `${path}.polygon`, (value_1, path_1) =>
+            to_array(value_1, path_1, (value_2, path_2) => read_point(value_2, reader, path_2)),
+        ),
+        edges: check_maybe(fields.edges, `${path}.edges`, (value_1, path_1) =>
+            to_array(value_1, path_1, (value_2, path_2) => read_edge(value_2, reader, path_2)),
+        ),
+        edge_styles: check_maybe(fields.edge_styles, `${path}.edge_styles`, (value_1, path_1) =>
+            check_array(value_1, path_1, (value_2, path_2) =>
+                check_enum(value_2, path_2, LINE_STYLE_VALUES, "LineStyle"),
+            ),
+        ),
+        outline_styles: check_maybe(fields.outline_styles, `${path}.outline_styles`, (value_1, path_1) =>
+            check_array(value_1, path_1, (value_2, path_2) =>
+                check_maybe(value_2, path_2, (value_3, path_3) =>
+                    check_enum(value_3, path_3, LINE_STYLE_VALUES, "LineStyle"),
+                ),
+            ),
+        ),
+        styles: check_array(fields.styles, `${path}.styles`, (value_1, path_1) =>
+            check_enum(value_1, path_1, LINE_STYLE_VALUES, "LineStyle"),
+        ),
+        lines: to_array(fields.lines, `${path}.lines`, (value_1, path_1) => read_line_data(value_1, reader, path_1)),
+    });
+}
+
+// Write a PointsGraphConfiguration to the wire, checking each field and each value it holds.
+function write_points_graph_configuration(value: PointsGraphConfiguration, writer: WireWriter, path: string): Json {
+    return {
+        kind: "PointsGraphConfiguration",
+        mode: check_enum(value.mode, `${path}.mode`, MODE_VALUES, "Mode"),
+        shape: write_value(check_member(value.shape, `${path}.shape`, SHAPE_UNION), writer, `${path}.shape`),
+        palette: write_value(check_member(value.palette, `${path}.palette`, PALETTE_UNION), writer, `${path}.palette`),
+        box: write_box(check_instance(value.box, `${path}.box`, Box, "Box"), writer, `${path}.box`),
+        size: write_size(check_instance(value.size, `${path}.size`, Size, "Size"), writer, `${path}.size`),
+        width: check_maybe(value.width, `${path}.width`, (value_1, path_1) => check_integer(value_1, path_1)),
+        is_shown: check_boolean(value.is_shown, `${path}.is_shown`),
+        title: check_string(value.title, `${path}.title`),
+        hover_format: write_value(
+            check_member(value.hover_format, `${path}.hover_format`, HOVER_FORMAT_UNION),
+            writer,
+            `${path}.hover_format`,
+        ),
+        borders: write_scatters_configuration(
+            check_instance(value.borders, `${path}.borders`, ScattersConfiguration, "ScattersConfiguration"),
+            writer,
+            `${path}.borders`,
+        ),
+    };
+}
+
+// Read a PointsGraphConfiguration from the wire, converting each field at its path.
+function read_points_graph_configuration(json: unknown, reader: WireReader, path: string): PointsGraphConfiguration {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new PointsGraphConfiguration({
+        mode: check_enum(fields.mode, `${path}.mode`, MODE_VALUES, "Mode"),
+        shape: read_shape(fields.shape, reader, `${path}.shape`),
+        palette: read_palette(fields.palette, reader, `${path}.palette`),
+        box: read_box(fields.box, reader, `${path}.box`),
+        size: read_size(fields.size, reader, `${path}.size`),
+        width: check_maybe(fields.width, `${path}.width`, (value_1, path_1) => check_integer(value_1, path_1)),
+        is_shown: check_boolean(fields.is_shown, `${path}.is_shown`),
+        title: check_string(fields.title, `${path}.title`),
+        hover_format: read_hover_format(fields.hover_format, reader, `${path}.hover_format`),
+        borders: read_scatters_configuration(fields.borders, reader, `${path}.borders`),
+    });
+}
+
+// Write a PointsGraph to the wire, checking each field and each value it holds.
+function write_points_graph(value: PointsGraph, writer: WireWriter, path: string): Json {
+    return {
+        kind: "PointsGraph",
+        data: write_points_graph_data(
+            check_instance(value.data, `${path}.data`, PointsGraphData, "PointsGraphData"),
+            writer,
+            `${path}.data`,
+        ),
+        configuration: write_points_graph_configuration(
+            check_instance(
+                value.configuration,
+                `${path}.configuration`,
+                PointsGraphConfiguration,
+                "PointsGraphConfiguration",
+            ),
+            writer,
+            `${path}.configuration`,
+        ),
+    };
+}
+
+// Read a PointsGraph from the wire, converting each field at its path.
+function read_points_graph(json: unknown, reader: WireReader, path: string): PointsGraph {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new PointsGraph({
+        data: read_points_graph_data(fields.data, reader, `${path}.data`),
+        configuration: read_points_graph_configuration(fields.configuration, reader, `${path}.configuration`),
+    });
+}
+
+// Write a Placement to the wire, checking each field and each value it holds.
+function write_placement(value: Placement, writer: WireWriter, path: string): Json {
+    return {
+        order: non_empty(inline_numbers(to_indices(value.order, `${path}.order`), `${path}.order`), `${path}.order`),
+        tree: check_maybe(value.tree, `${path}.tree`, (value_1, path_1) =>
+            write_tree(check_instance(value_1, path_1, Tree, "Tree"), writer, path_1),
+        ),
+        bounds: write_box(check_instance(value.bounds, `${path}.bounds`, Box, "Box"), writer, `${path}.bounds`),
+        mode: check_enum(value.mode, `${path}.mode`, MODE_VALUES, "Mode"),
+        scales: writer.vector(to_numbers(value.scales, `${path}.scales`), `${path}.scales`),
+        status: check_enum(value.status, `${path}.status`, STATUS_VALUES, "Status"),
+    };
+}
+
+// Read a Placement from the wire, converting each field at its path.
+function read_placement(json: unknown, reader: WireReader, path: string): Placement {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Placement({
+        order: to_indices(fields.order, `${path}.order`),
+        tree: check_maybe(fields.tree, `${path}.tree`, (value_1, path_1) => read_tree(value_1, reader, path_1)),
+        bounds: read_box(fields.bounds, reader, `${path}.bounds`),
+        mode: check_enum(fields.mode, `${path}.mode`, MODE_VALUES, "Mode"),
+        scales: to_numbers(reader.vector(fields.scales), `${path}.scales`),
+        status: check_enum(fields.status, `${path}.status`, STATUS_VALUES, "Status"),
+    });
+}
+
+// Write a Drawn to the wire, checking each field and each value it holds.
+function write_drawn(value: Drawn, writer: WireWriter, path: string): Json {
+    return {
+        kind: "Drawn",
+        placement: write_placement(
+            check_instance(value.placement, `${path}.placement`, Placement, "Placement"),
+            writer,
+            `${path}.placement`,
+        ),
+    };
+}
+
+// Read a Drawn from the wire, converting each field at its path.
+function read_drawn(json: unknown, reader: WireReader, path: string): Drawn {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Drawn({ placement: read_placement(fields.placement, reader, `${path}.placement`) });
+}
+
+// Write a Failed to the wire, checking each field and each value it holds.
+function write_failed(value: Failed, _writer: WireWriter, path: string): Json {
+    return { kind: "Failed", message: check_string(value.message, `${path}.message`) };
+}
+
+// Read a Failed from the wire, converting each field at its path.
+function read_failed(json: unknown, _reader: WireReader, path: string): Failed {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new Failed({ message: check_string(fields.message, `${path}.message`) });
+}
+
+// Read a Shape from the wire, by its kind.
+function read_shape(json: unknown, reader: WireReader, path: string): Shape {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "Circle":
+            return read_circle(json, reader, path);
+        case "Square":
+            return read_square(json, reader, path);
+        case "Triangle":
+            return read_triangle(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "Shape");
+    }
+}
+
+// Read a Polygon from the wire, by its kind.
+function read_polygon(json: unknown, reader: WireReader, path: string): Polygon {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "Square":
+            return read_square(json, reader, path);
+        case "Triangle":
+            return read_triangle(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "Polygon");
+    }
+}
+
+// Read a Palette from the wire, by its kind.
+function read_palette(json: unknown, reader: WireReader, path: string): Palette {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "AutomaticColors":
+            return read_automatic_colors(json, reader, path);
+        case "NamedPalette":
+            return read_named_palette(json, reader, path);
+        case "ContinuousPalette":
+            return read_continuous_palette(json, reader, path);
+        case "CategoricalPalette":
+            return read_categorical_palette(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "Palette");
+    }
+}
+
+// Read a HoverLine from the wire, by its kind.
+function read_hover_line(json: unknown, reader: WireReader, path: string): HoverLine {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "HoverTexts":
+            return read_hover_texts(json, reader, path);
+        case "HoverValues":
+            return read_hover_values(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "HoverLine");
+    }
+}
+
+// Read a MatrixHoverLine from the wire, by its kind.
+function read_matrix_hover_line(json: unknown, reader: WireReader, path: string): MatrixHoverLine {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "MatrixHoverTexts":
+            return read_matrix_hover_texts(json, reader, path);
+        case "MatrixHoverValues":
+            return read_matrix_hover_values(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "MatrixHoverLine");
+    }
+}
+
+// Read a HoverFormat from the wire, by its kind.
+function read_hover_format(json: unknown, reader: WireReader, path: string): HoverFormat {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "NumberFormat":
+            return read_number_format(json, reader, path);
+        case "PercentFormat":
+            return read_percent_format(json, reader, path);
+        case "LogFormat":
+            return read_log_format(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "HoverFormat");
+    }
+}
+
+// Read a BaseHoverFormat from the wire, by its kind.
+function read_base_hover_format(json: unknown, reader: WireReader, path: string): BaseHoverFormat {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "NumberFormat":
+            return read_number_format(json, reader, path);
+        case "PercentFormat":
+            return read_percent_format(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "BaseHoverFormat");
+    }
+}
+
+// Read an AbstractGraphData from the wire, by its kind.
+function read_abstract_graph_data(json: unknown, reader: WireReader, path: string): AbstractGraphData {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "PointsGraphData":
+            return read_points_graph_data(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "AbstractGraphData");
+    }
+}
+
+// Read an AbstractGraphConfiguration from the wire, by its kind.
+function read_abstract_graph_configuration(
+    json: unknown,
+    reader: WireReader,
+    path: string,
+): AbstractGraphConfiguration {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "PointsGraphConfiguration":
+            return read_points_graph_configuration(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "AbstractGraphConfiguration");
+    }
+}
+
+// Read a Graph from the wire, by its kind.
+function read_graph(json: unknown, reader: WireReader, path: string): Graph {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "PointsGraph":
+            return read_points_graph(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "Graph");
+    }
+}
+
+// Read an Outcome from the wire, by its kind.
+function read_outcome(json: unknown, reader: WireReader, path: string): Outcome {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "Drawn":
+            return read_drawn(json, reader, path);
+        case "Failed":
+            return read_failed(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "Outcome");
+    }
+}
+
+// Write a value of any struct of the schema to the wire.
+function write_value(value: unknown, writer: WireWriter, path: string): Json {
+    if (value instanceof Circle) {
+        return write_circle(value, writer, path);
+    }
+    if (value instanceof Square) {
+        return write_square(value, writer, path);
+    }
+    if (value instanceof Triangle) {
+        return write_triangle(value, writer, path);
+    }
+    if (value instanceof AutomaticColors) {
+        return write_automatic_colors(value, writer, path);
+    }
+    if (value instanceof NamedPalette) {
+        return write_named_palette(value, writer, path);
+    }
+    if (value instanceof ContinuousPalette) {
+        return write_continuous_palette(value, writer, path);
+    }
+    if (value instanceof CategoricalPalette) {
+        return write_categorical_palette(value, writer, path);
+    }
+    if (value instanceof Size) {
+        return write_size(value, writer, path);
+    }
+    if (value instanceof Box) {
+        return write_box(value, writer, path);
+    }
+    if (value instanceof HoverTexts) {
+        return write_hover_texts(value, writer, path);
+    }
+    if (value instanceof HoverValues) {
+        return write_hover_values(value, writer, path);
+    }
+    if (value instanceof MatrixHoverTexts) {
+        return write_matrix_hover_texts(value, writer, path);
+    }
+    if (value instanceof MatrixHoverValues) {
+        return write_matrix_hover_values(value, writer, path);
+    }
+    if (value instanceof NumberFormat) {
+        return write_number_format(value, writer, path);
+    }
+    if (value instanceof PercentFormat) {
+        return write_percent_format(value, writer, path);
+    }
+    if (value instanceof LogFormat) {
+        return write_log_format(value, writer, path);
+    }
+    if (value instanceof Point) {
+        return write_point(value, writer, path);
+    }
+    if (value instanceof Edge) {
+        return write_edge(value, writer, path);
+    }
+    if (value instanceof LineData) {
+        return write_line_data(value, writer, path);
+    }
+    if (value instanceof SizesConfiguration) {
+        return write_sizes_configuration(value, writer, path);
+    }
+    if (value instanceof ScattersConfiguration) {
+        return write_scatters_configuration(value, writer, path);
+    }
+    if (value instanceof PointsGraphData) {
+        return write_points_graph_data(value, writer, path);
+    }
+    if (value instanceof PointsGraphConfiguration) {
+        return write_points_graph_configuration(value, writer, path);
+    }
+    if (value instanceof PointsGraph) {
+        return write_points_graph(value, writer, path);
+    }
+    if (value instanceof Placement) {
+        return write_placement(value, writer, path);
+    }
+    if (value instanceof Drawn) {
+        return write_drawn(value, writer, path);
+    }
+    if (value instanceof Failed) {
+        return write_failed(value, writer, path);
+    }
+    throw type_error(path, "a value of a struct of the schema", value);
+}
+
+/* eslint-disable @typescript-eslint/naming-convention -- the names of the types. */
+/** The types of the schema (its structs and unions), by name, which {@link from_wire} reads. */
+export interface SchemaTypes {
+    /** A {@link Circle}. */
+    Circle: Circle;
+    /** A {@link Square}. */
+    Square: Square;
+    /** A {@link Triangle}. */
+    Triangle: Triangle;
+    /** An {@link AutomaticColors}. */
+    AutomaticColors: AutomaticColors;
+    /** A {@link NamedPalette}. */
+    NamedPalette: NamedPalette;
+    /** A {@link ContinuousPalette}. */
+    ContinuousPalette: ContinuousPalette;
+    /** A {@link CategoricalPalette}. */
+    CategoricalPalette: CategoricalPalette;
+    /** A {@link Size}. */
+    Size: Size;
+    /** A {@link Box}. */
+    Box: Box;
+    /** A {@link HoverTexts}. */
+    HoverTexts: HoverTexts;
+    /** A {@link HoverValues}. */
+    HoverValues: HoverValues;
+    /** A {@link MatrixHoverTexts}. */
+    MatrixHoverTexts: MatrixHoverTexts;
+    /** A {@link MatrixHoverValues}. */
+    MatrixHoverValues: MatrixHoverValues;
+    /** A {@link NumberFormat}. */
+    NumberFormat: NumberFormat;
+    /** A {@link PercentFormat}. */
+    PercentFormat: PercentFormat;
+    /** A {@link LogFormat}. */
+    LogFormat: LogFormat;
+    /** A {@link Point}. */
+    Point: Point;
+    /** An {@link Edge}. */
+    Edge: Edge;
+    /** A {@link LineData}. */
+    LineData: LineData;
+    /** A {@link SizesConfiguration}. */
+    SizesConfiguration: SizesConfiguration;
+    /** A {@link ScattersConfiguration}. */
+    ScattersConfiguration: ScattersConfiguration;
+    /** A {@link PointsGraphData}. */
+    PointsGraphData: PointsGraphData;
+    /** A {@link PointsGraphConfiguration}. */
+    PointsGraphConfiguration: PointsGraphConfiguration;
+    /** A {@link PointsGraph}. */
+    PointsGraph: PointsGraph;
+    /** A {@link Placement}. */
+    Placement: Placement;
+    /** A {@link Drawn}. */
+    Drawn: Drawn;
+    /** A {@link Failed}. */
+    Failed: Failed;
+    /** A {@link Shape}. */
+    Shape: Shape;
+    /** A {@link Polygon}. */
+    Polygon: Polygon;
+    /** A {@link Palette}. */
+    Palette: Palette;
+    /** A {@link HoverLine}. */
+    HoverLine: HoverLine;
+    /** A {@link MatrixHoverLine}. */
+    MatrixHoverLine: MatrixHoverLine;
+    /** A {@link HoverFormat}. */
+    HoverFormat: HoverFormat;
+    /** A {@link BaseHoverFormat}. */
+    BaseHoverFormat: BaseHoverFormat;
+    /** An {@link AbstractGraphData}. */
+    AbstractGraphData: AbstractGraphData;
+    /** An {@link AbstractGraphConfiguration}. */
+    AbstractGraphConfiguration: AbstractGraphConfiguration;
+    /** A {@link Graph}. */
+    Graph: Graph;
+    /** An {@link Outcome}. */
+    Outcome: Outcome;
+}
+/* eslint-enable @typescript-eslint/naming-convention */
+
+// The ajv check and the reader of each type of the schema, by name.
+const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[Name]> } = {
+    Circle: { check: checks.check_circle, read: read_circle },
+    Square: { check: checks.check_square, read: read_square },
+    Triangle: { check: checks.check_triangle, read: read_triangle },
+    AutomaticColors: { check: checks.check_automatic_colors, read: read_automatic_colors },
+    NamedPalette: { check: checks.check_named_palette, read: read_named_palette },
+    ContinuousPalette: { check: checks.check_continuous_palette, read: read_continuous_palette },
+    CategoricalPalette: { check: checks.check_categorical_palette, read: read_categorical_palette },
+    Size: { check: checks.check_size, read: read_size },
+    Box: { check: checks.check_box, read: read_box },
+    HoverTexts: { check: checks.check_hover_texts, read: read_hover_texts },
+    HoverValues: { check: checks.check_hover_values, read: read_hover_values },
+    MatrixHoverTexts: { check: checks.check_matrix_hover_texts, read: read_matrix_hover_texts },
+    MatrixHoverValues: { check: checks.check_matrix_hover_values, read: read_matrix_hover_values },
+    NumberFormat: { check: checks.check_number_format, read: read_number_format },
+    PercentFormat: { check: checks.check_percent_format, read: read_percent_format },
+    LogFormat: { check: checks.check_log_format, read: read_log_format },
+    Point: { check: checks.check_point, read: read_point },
+    Edge: { check: checks.check_edge, read: read_edge },
+    LineData: { check: checks.check_line_data, read: read_line_data },
+    SizesConfiguration: { check: checks.check_sizes_configuration, read: read_sizes_configuration },
+    ScattersConfiguration: { check: checks.check_scatters_configuration, read: read_scatters_configuration },
+    PointsGraphData: { check: checks.check_points_graph_data, read: read_points_graph_data },
+    PointsGraphConfiguration: { check: checks.check_points_graph_configuration, read: read_points_graph_configuration },
+    PointsGraph: { check: checks.check_points_graph, read: read_points_graph },
+    Placement: { check: checks.check_placement, read: read_placement },
+    Drawn: { check: checks.check_drawn, read: read_drawn },
+    Failed: { check: checks.check_failed, read: read_failed },
+    Shape: { check: checks.check_shape, read: read_shape },
+    Polygon: { check: checks.check_polygon, read: read_polygon },
+    Palette: { check: checks.check_palette, read: read_palette },
+    HoverLine: { check: checks.check_hover_line, read: read_hover_line },
+    MatrixHoverLine: { check: checks.check_matrix_hover_line, read: read_matrix_hover_line },
+    HoverFormat: { check: checks.check_hover_format, read: read_hover_format },
+    BaseHoverFormat: { check: checks.check_base_hover_format, read: read_base_hover_format },
+    AbstractGraphData: { check: checks.check_abstract_graph_data, read: read_abstract_graph_data },
+    AbstractGraphConfiguration: {
+        check: checks.check_abstract_graph_configuration,
+        read: read_abstract_graph_configuration,
+    },
+    Graph: { check: checks.check_graph, read: read_graph },
+    Outcome: { check: checks.check_outcome, read: read_outcome },
+};
+
+/**
+ * Write a value of a struct of the schema to its wire form: the text of a message, and the binary buffers it refers to.
+ * The message is `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, where `buffers` describes each binary
+ * buffer (`{"dtype": ..., "length": ...}` for a vector, and `{"dtype": ..., "rows": ..., "columns": ..., "layout":
+ * ...}` for a matrix). Each array which may be a buffer is a buffer of its own dtype, with little-endian values, and a
+ * matrix keeps its layout. A buffer of a typed array is a view of its memory, with no copy. The same array in several
+ * fields is written once, and their references share its buffer. Indices are written 0-based.
+ *
+ * Each value is checked while it is written, as `check` does. Values on the wire must also be finite, and arrays of
+ * scalars must not be empty. Strings in a buffer must not hold a NUL.
+ *
+ * @param value The value.
+ *
+ * @param name The name of the value in error paths.
+ *
+ * @returns The text of the message, and its binary buffers.
+ *
+ * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+ *
+ * @throws {RangeError} If a value (at the path in the message) is out of its range.
+ */
+export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): Wire {
+    const writer = new WireWriter();
+    return writer.message(SCHEMA_VERSION, write_value(value, writer, name));
+}
+
+/**
+ * Read a value of a type of the schema (a struct or a union) from its wire form: the text of a message, and the binary
+ * buffers it refers to. The message is `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}` (see {@link
+ * to_wire}). It is checked against the schema first. An array given as a buffer becomes a typed array of the buffer's
+ * dtype (a view of the buffer if it is aligned for it, and otherwise a copy), and a matrix keeps the buffer's layout. A
+ * reference to a buffer of indices may give their `"base"` (0 or 1), and they become 0-based. The references which read
+ * a buffer the same way share its values. An inline array becomes an array of its field's default type (e.g. a
+ * `Float32Array` of numbers). An inline array of numbers which can't be a buffer (e.g. the heights of a tree) is a
+ * `Float64Array`, since its numbers are JSON's doubles.
+ *
+ * @param type_name The name of the type, e.g. `"PointsGraph"`.
+ *
+ * @param json The text of the message.
+ *
+ * @param buffers The binary buffers the message refers to.
+ *
+ * @param name The name of the value in error paths.
+ *
+ * @returns The value.
+ *
+ * @throws {Error} If the message doesn't fit the type, naming the path of the problem. A `TypeError` or a `RangeError`
+ * names the path of a value of the wrong kind or out of its range.
+ */
+export function from_wire<Name extends keyof SchemaTypes>(
+    type_name: Name,
+    json: string,
+    buffers: readonly ArrayBufferView[],
+    name = "value",
+): SchemaTypes[Name] {
+    if (!Object.hasOwn(WIRE_TYPES, type_name)) {
+        throw type_error("from_wire", "the name of a type of the schema", type_name);
+    }
+    return value_from_wire(WIRE_TYPES[type_name], json, buffers, name, SCHEMA_VERSION);
+}
 
 // The values of Mode.
 const MODE_VALUES: readonly Mode[] = ["fast", "slow"];

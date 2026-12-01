@@ -15,20 +15,230 @@ export interface SchemaCheck {
     readonly errors?: readonly SchemaCheckError[] | null;
 }
 
+/** Check a complete `AbstractGraphConfiguration` value. */
+export declare const check_abstract_graph_configuration: SchemaCheck;
+
+/** Check a complete `AbstractGraphData` value. */
+export declare const check_abstract_graph_data: SchemaCheck;
+
+/** Check a complete `AbstractPartData` value. */
+export declare const check_abstract_part_data: SchemaCheck;
+
+/** Check a complete `Graph` value. */
+export declare const check_graph: SchemaCheck;
+
+/** Check a complete `PixelSize` value. */
+export declare const check_pixel_size: SchemaCheck;
+
+/** Check a complete `MaybePixelSize` value. */
+export declare const check_maybe_pixel_size: SchemaCheck;
+
+/** Check a complete `MarginsConfiguration` value. */
+export declare const check_margins_configuration: SchemaCheck;
+
+/** Check a complete `FigureConfiguration` value. */
+export declare const check_figure_configuration: SchemaCheck;
+
+/** Check a complete `ScaleConfiguration` value. */
+export declare const check_scale_configuration: SchemaCheck;
+
+/** Check a complete `AxisConfiguration` value. */
+export declare const check_axis_configuration: SchemaCheck;
+
+/** Check a complete `LineConfiguration` value. */
+export declare const check_line_configuration: SchemaCheck;
+
+/** Check a complete `BandConfiguration` value. */
+export declare const check_band_configuration: SchemaCheck;
+
+/** Check a complete `BandsConfiguration` value. */
+export declare const check_bands_configuration: SchemaCheck;
+
+/** Check a complete `BandsData` value. */
+export declare const check_bands_data: SchemaCheck;
+
+/** Check a complete `Palette` value. */
+export declare const check_palette: SchemaCheck;
+
+/** Check a complete `AutomaticColors` value. */
+export declare const check_automatic_colors: SchemaCheck;
+
+/** Check a complete `NamedPalette` value. */
+export declare const check_named_palette: SchemaCheck;
+
+/** Check a complete `ContinuousPalette` value. */
+export declare const check_continuous_palette: SchemaCheck;
+
+/** Check a complete `CategoricalPalette` value. */
+export declare const check_categorical_palette: SchemaCheck;
+
+/** Check a complete `LegendConfiguration` value. */
+export declare const check_legend_configuration: SchemaCheck;
+
+/** Check a complete `SizesConfiguration` value. */
+export declare const check_sizes_configuration: SchemaCheck;
+
+/** Check a complete `ColorsConfiguration` value. */
+export declare const check_colors_configuration: SchemaCheck;
+
+/** Check a complete `VectorValuesData` value. */
+export declare const check_vector_values_data: SchemaCheck;
+
+/** Check a complete `HoverFormat` value. */
+export declare const check_hover_format: SchemaCheck;
+
+/** Check a complete `BaseHoverFormat` value. */
+export declare const check_base_hover_format: SchemaCheck;
+
+/** Check a complete `NumberFormat` value. */
+export declare const check_number_format: SchemaCheck;
+
+/** Check a complete `PercentFormat` value. */
+export declare const check_percent_format: SchemaCheck;
+
+/** Check a complete `ScientificFormat` value. */
+export declare const check_scientific_format: SchemaCheck;
+
+/** Check a complete `LogFormat` value. */
+export declare const check_log_format: SchemaCheck;
+
+/** Check a complete `VectorHoverLine` value. */
+export declare const check_vector_hover_line: SchemaCheck;
+
+/** Check a complete `VectorHoverTexts` value. */
+export declare const check_vector_hover_texts: SchemaCheck;
+
+/** Check a complete `VectorHoverValues` value. */
+export declare const check_vector_hover_values: SchemaCheck;
+
+/** Check a complete `MatrixHoverLine` value. */
+export declare const check_matrix_hover_line: SchemaCheck;
+
+/** Check a complete `MatrixHoverTexts` value. */
+export declare const check_matrix_hover_texts: SchemaCheck;
+
+/** Check a complete `MatrixHoverValues` value. */
+export declare const check_matrix_hover_values: SchemaCheck;
+
+/** Check a complete `VectorEntitiesData` value. */
+export declare const check_vector_entities_data: SchemaCheck;
+
+/** Check a complete `ArrangementData` value. */
+export declare const check_arrangement_data: SchemaCheck;
+
+/** Check a complete `MatrixValuesData` value. */
+export declare const check_matrix_values_data: SchemaCheck;
+
+/** Check a complete `MatrixEntitiesData` value. */
+export declare const check_matrix_entities_data: SchemaCheck;
+
+/** Check a complete `AnnotationData` value. */
+export declare const check_annotation_data: SchemaCheck;
+
+/** Check a complete `AnnotationSize` value. */
+export declare const check_annotation_size: SchemaCheck;
+
+/** Check a complete `SubGraphsConfiguration` value. */
+export declare const check_sub_graphs_configuration: SchemaCheck;
+
+/** Check a complete `ScattersConfiguration` value. */
+export declare const check_scatters_configuration: SchemaCheck;
+
+/** Check a complete `LabelsConfiguration` value. */
+export declare const check_labels_configuration: SchemaCheck;
+
+/** Check a complete `PointsGraphConfiguration` value. */
+export declare const check_points_graph_configuration: SchemaCheck;
+
+/** Check a complete `PointsData` value. */
+export declare const check_points_data: SchemaCheck;
+
+/** Check a complete `BordersData` value. */
+export declare const check_borders_data: SchemaCheck;
+
+/** Check a complete `Edge` value. */
+export declare const check_edge: SchemaCheck;
+
+/** Check a complete `EdgesData` value. */
+export declare const check_edges_data: SchemaCheck;
+
+/** Check a complete `Box` value. */
+export declare const check_box: SchemaCheck;
+
+/** Check a complete `Point` value. */
+export declare const check_point: SchemaCheck;
+
+/** Check a complete `SelectionData` value. */
+export declare const check_selection_data: SchemaCheck;
+
+/** Check a complete `PointsGraphData` value. */
+export declare const check_points_graph_data: SchemaCheck;
+
 /** Check a complete `PointsGraph` value. */
 export declare const check_points_graph: SchemaCheck;
+
+/** Check a complete `LineGraphConfiguration` value. */
+export declare const check_line_graph_configuration: SchemaCheck;
+
+/** Check a complete `LineGraphData` value. */
+export declare const check_line_graph_data: SchemaCheck;
 
 /** Check a complete `LineGraph` value. */
 export declare const check_line_graph: SchemaCheck;
 
+/** Check a complete `LinesGraphConfiguration` value. */
+export declare const check_lines_graph_configuration: SchemaCheck;
+
+/** Check a complete `LineData` value. */
+export declare const check_line_data: SchemaCheck;
+
+/** Check a complete `LinesGraphData` value. */
+export declare const check_lines_graph_data: SchemaCheck;
+
 /** Check a complete `LinesGraph` value. */
 export declare const check_lines_graph: SchemaCheck;
+
+/** Check a complete `BarsConfiguration` value. */
+export declare const check_bars_configuration: SchemaCheck;
+
+/** Check a complete `BarsGraphConfiguration` value. */
+export declare const check_bars_graph_configuration: SchemaCheck;
+
+/** Check a complete `BarsGraphData` value. */
+export declare const check_bars_graph_data: SchemaCheck;
 
 /** Check a complete `BarsGraph` value. */
 export declare const check_bars_graph: SchemaCheck;
 
+/** Check a complete `SeriesBarsGraphConfiguration` value. */
+export declare const check_series_bars_graph_configuration: SchemaCheck;
+
+/** Check a complete `SeriesData` value. */
+export declare const check_series_data: SchemaCheck;
+
+/** Check a complete `SeriesBarsGraphData` value. */
+export declare const check_series_bars_graph_data: SchemaCheck;
+
 /** Check a complete `SeriesBarsGraph` value. */
 export declare const check_series_bars_graph: SchemaCheck;
+
+/** Check a complete `DistributionConfiguration` value. */
+export declare const check_distribution_configuration: SchemaCheck;
+
+/** Check a complete `DistributionGraphConfiguration` value. */
+export declare const check_distribution_graph_configuration: SchemaCheck;
+
+/** Check a complete `DistributionsGraphConfiguration` value. */
+export declare const check_distributions_graph_configuration: SchemaCheck;
+
+/** Check a complete `DistributionData` value. */
+export declare const check_distribution_data: SchemaCheck;
+
+/** Check a complete `DistributionGraphData` value. */
+export declare const check_distribution_graph_data: SchemaCheck;
+
+/** Check a complete `DistributionsGraphData` value. */
+export declare const check_distributions_graph_data: SchemaCheck;
 
 /** Check a complete `DistributionGraph` value. */
 export declare const check_distribution_graph: SchemaCheck;
@@ -36,5 +246,32 @@ export declare const check_distribution_graph: SchemaCheck;
 /** Check a complete `DistributionsGraph` value. */
 export declare const check_distributions_graph: SchemaCheck;
 
+/** Check a complete `HeatmapSideConfiguration` value. */
+export declare const check_heatmap_side_configuration: SchemaCheck;
+
+/** Check a complete `EntriesConfiguration` value. */
+export declare const check_entries_configuration: SchemaCheck;
+
+/** Check a complete `HeatmapGraphConfiguration` value. */
+export declare const check_heatmap_graph_configuration: SchemaCheck;
+
+/** Check a complete `HeatmapSideData` value. */
+export declare const check_heatmap_side_data: SchemaCheck;
+
+/** Check a complete `HeatmapGraphData` value. */
+export declare const check_heatmap_graph_data: SchemaCheck;
+
 /** Check a complete `HeatmapGraph` value. */
 export declare const check_heatmap_graph: SchemaCheck;
+
+/** Check a complete `PixelRectangle` value. */
+export declare const check_pixel_rectangle: SchemaCheck;
+
+/** Check a complete `GraphSizes` value. */
+export declare const check_graph_sizes: SchemaCheck;
+
+/** Check a complete `SidePlacement` value. */
+export declare const check_side_placement: SchemaCheck;
+
+/** Check a complete `HeatmapGraphPlacement` value. */
+export declare const check_heatmap_graph_placement: SchemaCheck;
