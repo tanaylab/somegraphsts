@@ -33,6 +33,37 @@ export const standalone_code = (
     require_tool("ajv/dist/standalone") as { default: (ajv: Ajv, references: Record<string, string>) => string }
 ).default;
 
+/* eslint-disable @typescript-eslint/naming-convention -- opentype.js's names. */
+
+/** The parts of a GSUB ligature substitution subtable (lookup type 4) the scripts use. */
+export interface OpentypeLigatureSubtable {
+    coverage: object;
+    // The ligatures of each glyph of the coverage, in its order: the glyphs which follow it, and the ligature glyph.
+    ligatureSets: readonly (readonly { components: readonly number[]; ligGlyph: number }[])[];
+}
+
+/** The parts of an opentype.js GSUB table the scripts use. */
+export interface OpentypeGsub {
+    scripts: readonly { tag: string; script: { defaultLangSys: { featureIndexes: readonly number[] } } }[];
+    features: readonly { tag: string; feature: { lookupListIndexes: readonly number[] } }[];
+    lookups: readonly { lookupType: number; subtables: readonly OpentypeLigatureSubtable[] }[];
+}
+
+/** The parts of an opentype.js font the scripts use. */
+export interface OpentypeFont {
+    unitsPerEm: number;
+    glyphs: { get(index: number): { advanceWidth: number | undefined } };
+    tables: { gsub: OpentypeGsub | undefined };
+    substitution: { expandCoverage(coverage: object): number[] };
+    charToGlyphIndex(character: string): number;
+    getKerningValue(left_index: number, right_index: number): number;
+}
+
+/* eslint-enable @typescript-eslint/naming-convention */
+
+/** The opentype.js font parser. */
+export const opentype = require_tool("opentype.js") as { parse(buffer: ArrayBufferLike): OpentypeFont };
+
 /**
  * Format a source with prettier, using the configuration of the TypeScript sources.
  *

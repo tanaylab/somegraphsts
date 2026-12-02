@@ -25,7 +25,8 @@ C_TEST_HEADERS = $(wildcard c/test/*.h)
 C_ALL = $(C_SOURCES) $(C_HEADERS) $(C_TESTS) $(C_TEST_HEADERS)
 C_WARNINGS = -Wall -Wextra -Werror -Wdocumentation
 C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS)
-TS_SOURCES = $(wildcard ts/src/*.ts) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
+TS_LIBRARY = $(wildcard ts/src/*.ts) $(wildcard ts/src/render/*.ts)
+TS_SOURCES = $(TS_LIBRARY) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
 # The consumer of the packed package, whose examples the usage page shows.
 TS_CONSUMER = $(wildcard ts/test/consumer/*)
 TS_DOCS = ts/usage.md $(TS_CONSUMER)
@@ -35,7 +36,10 @@ TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc
 SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
 SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
-GENERATED_TS = $(WASM_TS) $(SCHEMA_TS)
+# The metrics of the figures' font, Lato, which the renderer measures texts with.
+FONT = fonts/Lato-Regular.ttf
+METRICS_TS = ts/src/render/lato_metrics.ts
+GENERATED_TS = $(WASM_TS) $(SCHEMA_TS) $(METRICS_TS)
 WASM = dist/wasm/somegraphs.wasm
 # The npm package's entry is the unminified module, with its bundled declarations. The minified bundle beside them is
 # for direct use in a page and in Kaleido.
@@ -199,6 +203,10 @@ $(WASM_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
 $(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) typescript ts/src/schema
 
+# The TypeScript module of the font's metrics is committed, like the schema's code.
+$(METRICS_TS): $(FONT) scripts/extract_font_metrics.ts scripts/typescript_tools.ts
+	$(NODE) scripts/extract_font_metrics.ts $< $@
+
 # The Julia code of the schema, which SomeGraphs.jl vendors.
 $(JULIA_SCHEMA): $(SCHEMAS) $(SCRIPTS) $(JULIA_FORMAT_ENV)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) julia $(dir $@)
@@ -211,14 +219,14 @@ $(PYTHON_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 $(R_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) r $(dir $@)
 
-$(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
+$(BUNDLE): $(TS_LIBRARY) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
 
-$(MODULE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
+$(MODULE): $(TS_LIBRARY) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --outfile=../$@
 
 # The declarations keep the doc comments, so editors show them. The generator also type-checks what it wrote.
-$(DECLARATIONS): $(wildcard ts/src/*.ts) $(GENERATED_TS) ts/tsconfig.json
+$(DECLARATIONS): $(TS_LIBRARY) $(GENERATED_TS) ts/tsconfig.json
 	$(NPX) dts-bundle-generator --project tsconfig.json --no-banner --silent --out-file ../$@ src/index.ts
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
@@ -264,7 +272,7 @@ build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.co
 
 # Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the
 # generated goldens. Giving c8 an exclude replaces its defaults, so those which matter are repeated.
-build/.did.test-scripts: $(SCRIPTS) $(wildcard ts/src/*.ts) $(SCHEMA_TS) $(JULIA_FORMAT_ENV) $(REFERENCE_ENV) | build
+build/.did.test-scripts: $(SCRIPTS) $(TS_LIBRARY) $(SCHEMA_TS) $(JULIA_FORMAT_ENV) $(REFERENCE_ENV) | build
 	$(TS_TOOLS)/c8 --reporter=lcovonly --reports-dir=build/coverage/scripts \
 	    --temp-directory=build/coverage/scripts/tmp --src=scripts --all=false \
 	    --include 'scripts/**' --exclude '**/*.test.ts' --exclude '**/*.d.ts' --exclude 'scripts/test/golden/**' \
@@ -463,7 +471,7 @@ $(TODO_X):
 
 # The generated outputs which are committed are staged here, after everything is built. Parallel `git add`s would race.
 staged: ci
-	@git add -A docs dist ts/src/schema julia/src
+	@git add -A docs dist ts/src/schema $(METRICS_TS) julia/src
 	@changes=$$(git status --porcelain); status=0; grep -E '^(.[^ ]|\?\?)' <<< "$$changes" || status=$$?; \
 	if [ $$status -eq 0 ]; then echo "not everything is staged" >&2; exit 1; fi; \
 	if [ $$status -ne 1 ]; then exit $$status; fi
