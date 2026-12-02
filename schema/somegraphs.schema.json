@@ -558,7 +558,7 @@
             }
         },
         "Stacking": {
-            "description": "If stacking elements, how to do so:\n\n  - `StackValues` just adds the raw values on top of each other.\n  - `StackFractions` normalizes the values so their sum is 1. This can be combined with setting the `percent` of the `scale` of the relevant {AxisConfiguration} to display percents.",
+            "description": "If stacking elements, how to do so:\n\n  - `StackValues` just adds the raw values on top of each other. In a series bars graph, only the lowest series of each value axis may have negative values.\n  - `StackFractions` normalizes the values so their sum is 1. This can be combined with setting the `percent` of the `scale` of the relevant {AxisConfiguration} to display percents.",
             "type": "string",
             "enum": ["StackValues", "StackFractions"]
         },

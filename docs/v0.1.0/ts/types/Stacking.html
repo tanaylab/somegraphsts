@@ -13,7 +13,8 @@
 <div class="tsd-signature"><span class="tsd-kind-type-alias">Stacking</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;StackValues&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;StackFractions&quot;</span></div>
 <div class="tsd-comment tsd-typography"><p>If stacking elements, how to do so:</p>
 <ul>
-<li><code>StackValues</code> just adds the raw values on top of each other.</li>
+<li><code>StackValues</code> just adds the raw values on top of each other. In a series bars graph, only the lowest series of
+each value axis may have negative values.</li>
 <li><code>StackFractions</code> normalizes the values so their sum is 1. This can be combined with setting the <code>percent</code> of the
 <code>scale</code> of the relevant <a href="../classes/AxisConfiguration.html" class="tsd-kind-class">AxisConfiguration</a> to display percents.</li>
 </ul>

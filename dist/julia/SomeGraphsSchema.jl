@@ -323,7 +323,8 @@ Styles of drawing a line:
 
 If stacking elements, how to do so:
 
-  - `StackValues` just adds the raw values on top of each other.
+  - `StackValues` just adds the raw values on top of each other. In a series bars graph, only the lowest series of each
+    value axis may have negative values.
   - `StackFractions` normalizes the values so their sum is 1. This can be combined with setting the `percent` of the
     `scale` of the relevant [`AxisConfiguration`](@ref) to display percents.
 """
