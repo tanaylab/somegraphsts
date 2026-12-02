@@ -60,6 +60,12 @@ const UNIFIED_LINES_REASON =
 // The Xs of the 2nd line of the stacked lines fixtures, which ends at 90, before the 1st line ends at 100.
 const UNIFIED_SECOND_LINE_XS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 90, 100];
 
+// Why an unnamed series isn't in the legend.
+const UNNAMED_SERIES_REASON =
+    "SomeGraphs.jl shows every series in the legend when some series has a name, but the legend's labels (and its " +
+    "size) are only of the named series. So Plotly shows an unnamed series as `trace 1`. Ours shows only the named " +
+    "series.";
+
 // The deliberate differences of our figures from SomeGraphs.jl's.
 export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     { fixture: "lines.values", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
@@ -83,6 +89,7 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         value: UNIFIED_SECOND_LINE_XS,
         reason: UNIFIED_LINES_REASON,
     },
+    { fixture: "series_bars.nothing", path: "data[1].showlegend", value: false, reason: UNNAMED_SERIES_REASON },
 ];
 
 // The fields and the indices of a path (written as `first_difference` writes it).

@@ -32,6 +32,13 @@ export const MESSAGE_DIFFERENCES: Readonly<Record<string, MessageDifference>> = 
         path: "graph.configuration.edges.colors.palette",
         reason: NO_FIELD_REASON,
     },
+    "series_bars.invalid.title": {
+        message:
+            "can't specify both graph.data.series[*].values.title and graph.data.series[*].name\n" +
+            "together with graph.configuration.sub_graphs.separate",
+        path: "graph.data.series",
+        reason: "The message names a field of every series (`series[*]`). The path is of the series.",
+    },
 };
 
 // The fields of a Box, in the order of the entries of SomeGraphs.jl's tuple of a box.
@@ -61,8 +68,9 @@ export const JULIA_RENAMES: readonly JuliaRename[] = [
 /** The renames which some message used, so a test can check that each is needed. */
 export const USED_RENAMES = new Set<JuliaRename>();
 
-// A path of a graph in a message.
-const JULIA_PATH = /graph(?:\.\w+|\[[\d, ]+\])*/g;
+// A path of a graph in a message, with the paths (relative to its parent) which it is combined with by `&` (e.g.
+// `graph.data.bars.mask & series[2].bars.mask`).
+const JULIA_PATH = /graph(?:\.\w+|\[[\d, ]+\])*(?: & \w+(?:\.\w+|\[[\d, ]+\])*)*/g;
 
 // An expression of SomeGraphs.jl which starts with an entry of a vector, written after the vector's path (e.g.
 // `graph.data.x.vector.([6] + `).

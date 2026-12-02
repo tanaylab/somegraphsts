@@ -3,25 +3,30 @@
 
 import {
     type AnnotationData,
-    type AnnotationSize,
     type AxisConfiguration,
     type BarsConfiguration,
     BarsGraph,
     type BarsGraphConfiguration,
     type BarsGraphData,
+    type LegendConfiguration,
     type MaybePixelSize,
     ScaleConfiguration,
     type SeriesBarsGraph,
+    type SeriesBarsGraphConfiguration,
+    type SeriesBarsGraphData,
+    type SeriesData,
     type ValuesOrientation,
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
 import {
     is_categorical_axis,
+    joined_hovers,
     type MaybeRange,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
     type Size,
+    sub_graphs_gap,
     validate_annotation_data,
     validate_annotation_size,
     validate_axis_configuration,
@@ -31,6 +36,8 @@ import {
     validate_figure_configuration,
     validate_hover_formats,
     validate_hover_lines_length,
+    validate_some_are_shown,
+    validate_sub_graphs_configuration,
     validate_unpositioned_axis,
 } from "./common.ts";
 import { text_width } from "./text_widths.ts";
@@ -72,6 +79,7 @@ import {
     type PlotlyLayout,
     push_horizontal_bands_shapes,
     push_vertical_bands_shapes,
+    scale_axis_value,
     scale_axis_values,
     scaled_zero,
     set_layout_axis,
@@ -79,8 +87,10 @@ import {
     set_layout_legend,
     set_layout_margins,
     set_layout_pixel_patches,
+    shared_values_title,
     type SidePanelItem,
     SidesContent,
+    sub_graphs_gaps,
     sub_graphs_overheads,
     type SubGraph,
     tick_labels_gap,
@@ -92,7 +102,9 @@ import {
 import {
     InvalidGraphError,
     location,
+    number_text,
     validate_is_at_least,
+    validate_is_color,
     validate_mask_is_not_empty,
     validate_vector_entries,
     validate_vector_is_finite,
@@ -111,12 +123,15 @@ export type AnyBarsGraph = BarsGraph | SeriesBarsGraph;
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function validate_any_bars_graph(graph: AnyBarsGraph): void {
-    if (!(graph instanceof BarsGraph)) {
-        throw new Error("not implemented");
+    if (graph instanceof BarsGraph) {
+        validate_bars_graph_data(["data"], graph.data);
+        validate_bars_graph_configuration(["configuration"], graph.configuration);
+        validate_bars_graph(graph);
+    } else {
+        validate_series_bars_graph_data(["data"], graph.data);
+        validate_series_bars_graph_configuration(["configuration"], graph.configuration);
+        validate_series_bars_graph(graph);
     }
-    validate_bars_graph_data(["data"], graph.data);
-    validate_bars_graph_configuration(["configuration"], graph.configuration);
-    validate_bars_graph(graph);
 }
 
 /**
@@ -128,8 +143,7 @@ export function validate_any_bars_graph(graph: AnyBarsGraph): void {
  */
 export function any_bars_graph_to_figure(graph: AnyBarsGraph): PlotlyFigure {
     validate_any_bars_graph(graph);
-    // Only a bars graph passes the validation.
-    return bars_graph_to_figure(graph as BarsGraph);
+    return graph instanceof BarsGraph ? bars_graph_to_figure(graph) : series_bars_graph_to_figure(graph);
 }
 
 // Validate the configuration of the bars: the gap between them is at least 0.
@@ -247,17 +261,35 @@ function bars_data_sizing(graph: BarsGraph): DataSizing {
     };
 }
 
-// The number of positions of the bars of a bars graph along the bar axis: one per shown bar.
-function n_bar_positions(graph: BarsGraph): number {
-    const mask = graph.data.bars.mask;
-    return mask === null
-        ? (graph.data.values.vector as NumberArray).length
-        : mask.filter((is_shown) => is_shown).length;
+// The number of positions of the bars of a bar graph along the bar axis. For a bars graph, one per shown bar. For a
+// series bars graph, one per entry which at least one shown series shows.
+function n_bar_positions(graph: AnyBarsGraph): number {
+    if (graph instanceof BarsGraph) {
+        const mask = graph.data.bars.mask;
+        return mask === null
+            ? (graph.data.values.vector as NumberArray).length
+            : mask.filter((is_shown) => is_shown).length;
+    }
+
+    const n_entries = series_n_bars(graph.data);
+    const is_shown_per_entry = Array.from({ length: n_entries }, () => false);
+    for (const series of graph.data.series) {
+        if (series.is_shown) {
+            const series_mask = combined_mask(graph.data.bars.mask, series.bars.mask);
+            if (series_mask === null) {
+                return n_entries;
+            }
+            series_mask.forEach((is_shown, index) => {
+                is_shown_per_entry[index] ||= is_shown;
+            });
+        }
+    }
+    return is_shown_per_entry.filter((is_shown) => is_shown).length;
 }
 
-// The pixels of the gaps between the bars of a bars graph, along the bar axis. Plotly puts half a gap on each side of
+// The pixels of the gaps between the bars of a bar graph, along the bar axis. Plotly puts half a gap on each side of
 // each position.
-function bars_gaps(graph: BarsGraph): PixelsSpent {
+function bars_gaps(graph: AnyBarsGraph): PixelsSpent {
     const gap = graph.configuration.bars.gap;
     const n_positions = n_bar_positions(graph);
     if (gap === 0) {
@@ -272,6 +304,7 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;
     const annotations_data = displayed_annotations(data.annotations, data.annotations_order);
+    const sub_graphs = bars_sub_graphs(graph, annotations_data.length);
     const implicit_values_range: MaybeRange = { minimum: null, maximum: null };
 
     // The values were validated to be numeric.
@@ -297,7 +330,7 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
 
     const traces: PlotlyObject[] = [];
     push_bar_trace(traces, {
-        sub_graph: bars_sub_graph(1, annotations_data.length, configuration.annotations),
+        sub_graph: bars_sub_graph(1, sub_graphs),
         basis_sub_graph: null,
         values: masked_values(values, mask, order),
         value_scale,
@@ -308,6 +341,7 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
         hovers,
         names,
         name: null,
+        is_shown_in_legend: false,
         implicit_values_range,
         colors_scale_index: colors.colors_scale_index,
     });
@@ -324,7 +358,7 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
         has_legend_only_traces,
         next_legend_index: { value: 0 },
         annotations_data,
-        annotation_size: configuration.annotations,
+        sub_graphs,
         entries_hovers,
         mask,
         order: masked_values(
@@ -334,23 +368,37 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
         ),
     });
 
-    const sizing = bars_data_sizing(graph);
+    return bars_figure(graph, traces, {
+        has_hovers: hovers !== null,
+        series_legend_labels: [],
+        implicit_values_range,
+        specific_scaled_ranges: null,
+        colors,
+        annotations_data,
+        annotations_colors,
+        has_legend_only_traces: has_legend_only_traces.value,
+    });
+}
+
+// The Plotly figure of the `traces` of a bar graph, with its layout (see `bars_layout`) for the final size of the
+// figure.
+function bars_figure(
+    graph: AnyBarsGraph,
+    traces: readonly PlotlyObject[],
+    options: Omit<BarsLayoutOptions, "size" | "plot_size" | "sides_content" | "has_tick_names" | "pixel_patches">,
+): PlotlyFigure {
+    const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
     // Each pass of the layout records its own pixel patches; the last pass is the final one.
     const final_pixel_patches: { value: PixelPatches | null } = { value: null };
-    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+    const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) => {
         const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
         final_pixel_patches.value = pixel_patches;
         return bars_layout(graph, {
+            ...options,
             size,
             plot_size,
             sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-            has_tick_names: data.bars.names !== null,
-            has_hovers: hovers !== null,
-            implicit_values_range,
-            colors,
-            annotations_data,
-            annotations_colors,
-            has_legend_only_traces: has_legend_only_traces.value,
+            has_tick_names: graph.data.bars.names !== null,
             pixel_patches,
         });
     });
@@ -359,10 +407,549 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
     return plotly_figure(traces, layout);
 }
 
-// The sub-graph of the bars of a bars graph (`index` 1) or of one of its annotations (the negated 1-based `index` of
-// the annotation), among its `n_annotations` of an `annotation_size`. A bars graph has a single graph.
-function bars_sub_graph(index: number, n_annotations: number, annotation_size: AnnotationSize): SubGraph {
-    return { index, n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size };
+// The sub-graphs of a bar graph along its value axis, but for the index of one of them (see `SubGraph`).
+type BarsSubGraphs = Omit<SubGraph, "index">;
+
+// The sub-graphs of a bar graph along its value axis, with `n_annotations`. A bars graph has a single graph. A series
+// bars graph has a value axis per series or per side of a pair (see `series_arrangement`).
+function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): BarsSubGraphs {
+    const annotation_size = graph.configuration.annotations;
+    if (graph instanceof BarsGraph) {
+        return { n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size };
+    }
+    const configuration = graph.configuration;
+    return {
+        n_graphs: series_arrangement(graph).n_axes,
+        graphs_gap: value_axes_gap(configuration),
+        is_mirrored: configuration.mirrored,
+        n_annotations,
+        annotation_size,
+    };
+}
+
+// The sub-graph of a value axis (of a 1-based `index`) or of an annotation (the negated 1-based `index` of the
+// annotation), among the `sub_graphs` of a bar graph.
+function bars_sub_graph(index: number, sub_graphs: BarsSubGraphs): SubGraph {
+    return { index, ...sub_graphs };
+}
+
+// Validate the configuration of a series bars graph. The value axis isn't positioned. Stacking can't be combined with
+// separate sub-graphs, nor with a log scale value axis.
+function validate_series_bars_graph_configuration(where: Where, configuration: SeriesBarsGraphConfiguration): void {
+    validate_figure_configuration([...where, "figure"], configuration.figure);
+    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+    validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
+    validate_bar_axis(where, configuration.bar_axis);
+    validate_bars_configuration([...where, "bars"], configuration.bars);
+    validate_annotation_size([...where, "annotations"], configuration.annotations);
+    validate_sub_graphs_configuration([...where, "sub_graphs"], configuration.sub_graphs);
+
+    const stacking_where = [...where, "stacking"];
+    if (configuration.stacking !== null && configuration.sub_graphs.separate) {
+        // SomeGraphs.jl's message ends with a newline.
+        throw new InvalidGraphError(
+            stacking_where,
+            `can't specify both ${location(stacking_where)}\n` +
+                `and ${location([...where, "sub_graphs", "separate"])}\n`,
+        );
+    }
+    if (configuration.stacking !== null && configuration.value_axis.scale.log_base !== null) {
+        throw new InvalidGraphError(
+            stacking_where,
+            `can't specify both ${location(stacking_where)} ` +
+                `and ${location([...where, "value_axis", "scale", "log_base"])}`,
+        );
+    }
+}
+
+// Validate one series of a series bars graph. Its values are required, numeric, finite and not empty. Every per-bar
+// vector of its bars has an entry per bar. Its bars can't have an order, since they line up with the shared bars. Its
+// color (if any) is a color.
+function validate_series_data(where: Where, series: SeriesData): void {
+    const values_where = [...where, "values", "vector"];
+    const values = validate_numeric_values(values_where, series.values.vector, true);
+    validate_vector_is_not_empty(values_where, values);
+    const n_bars = values.length;
+
+    const bars_where = [...where, "bars"];
+    validate_vector_length([...bars_where, "names"], series.bars.names, values_where, n_bars);
+    validate_hover_lines_length(bars_where, series.bars.hover_lines, values_where, n_bars);
+    validate_hover_formats(bars_where, series.bars.hover_lines);
+    validate_vector_length([...bars_where, "mask"], series.bars.mask, values_where, n_bars);
+    validate_entities_order(bars_where, series.bars, values_where, n_bars, { is_ordered: false });
+    validate_is_color([...where, "color"], series.color);
+}
+
+// Validate the data of a series bars graph. There are some series, each valid, all with the same number of bars, and
+// some of them are shown. Every per-bar vector of the shared bars has an entry per bar, and so does each annotation.
+// The shared mask and each shown series show some bars. The orders of the series and of the annotations have an entry
+// per series and per annotation. The series share the title of their values.
+function validate_series_bars_graph_data(where: Where, data: SeriesBarsGraphData): void {
+    const series_where = [...where, "series"];
+    validate_vector_is_not_empty(series_where, data.series);
+    validate_vector_entries(series_where, data.series, null, (series, entry_where) => {
+        validate_series_data(entry_where, series);
+    });
+
+    const first_values_where = [...series_where, 0, "values", "vector"];
+    const n_bars = series_n_bars(data);
+    data.series.forEach((series, series_index) => {
+        validate_vector_length(
+            [...series_where, series_index, "values", "vector"],
+            series.values.vector,
+            first_values_where,
+            n_bars,
+        );
+    });
+
+    validate_vector_length([...where, "order"], data.order, series_where, data.series.length);
+    validate_some_are_shown(series_where, data.series);
+
+    const bars_where = [...where, "bars"];
+    const mask_where = [...bars_where, "mask"];
+    validate_vector_length([...bars_where, "names"], data.bars.names, first_values_where, n_bars);
+    validate_hover_lines_length(bars_where, data.bars.hover_lines, first_values_where, n_bars);
+    validate_hover_formats(bars_where, data.bars.hover_lines);
+    validate_vector_length(mask_where, data.bars.mask, first_values_where, n_bars);
+    validate_mask_is_not_empty(mask_where, data.bars.mask);
+    data.series.forEach((series, series_index) => {
+        if (series.is_shown) {
+            const shared_mask = data.bars.mask;
+            if (shared_mask === null) {
+                validate_mask_is_not_empty([...series_where, series_index, "bars", "mask"], series.bars.mask);
+            } else if (!(combined_mask(shared_mask, series.bars.mask) as readonly boolean[]).includes(true)) {
+                throw new InvalidGraphError(
+                    mask_where,
+                    `all entries hidden by ${location(mask_where)} & series[${String(series_index)}].bars.mask`,
+                );
+            }
+        }
+    });
+    validate_entities_order(bars_where, data.bars, first_values_where, n_bars, { is_ordered: true });
+
+    const annotations_where = [...where, "annotations"];
+    validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
+        validate_annotation_data(annotation_where, annotation, first_values_where, n_bars);
+    });
+    validate_vector_length(
+        [...where, "annotations_order"],
+        data.annotations_order,
+        annotations_where,
+        data.annotations.length,
+    );
+
+    shared_values_title(
+        series_where,
+        "values",
+        data.series.map((series) => series.values),
+    );
+}
+
+// The number of bars of each series of the data of a series bars graph, which was validated to have some series of
+// numeric values.
+function series_n_bars(data: SeriesBarsGraphData): number {
+    return ((data.series[0] as SeriesData).values.vector as NumberArray).length;
+}
+
+// Validate the combination of the data and the configuration of a series bars graph. Along a log scale value axis,
+// the values plus the axis' log regularization must be above zero. Stacking fractions requires non-negative (scaled)
+// values. Stacking adds up the series bar by bar, so the bars of one series can't be masked on their own. Separate
+// sub-graphs title each value axis by the name of its series, so the series can't also have a title of their values.
+// Mirrored, the series are pairs, so there is an even number of them.
+function validate_series_bars_graph(graph: SeriesBarsGraph): void {
+    const configuration = graph.configuration;
+    const stacking_where = ["configuration", "stacking"];
+    graph.data.series.forEach((series, series_index) => {
+        const series_where = ["data", "series", series_index];
+        const values_where = [...series_where, "values", "vector"];
+        // The values were validated to be numeric.
+        const values = numeric_values(series.values) as NumberArray;
+        validate_values(values_where, values, ["configuration", "value_axis"], configuration.value_axis);
+
+        if (configuration.stacking === "StackFractions") {
+            validate_vector_entries(values_where, values, null, (value, value_where) => {
+                const scaled_value = scale_axis_value(configuration.value_axis.scale, value);
+                if (scaled_value < 0) {
+                    throw new InvalidGraphError(
+                        value_where,
+                        `too low scaled ${location(value_where)}: ${number_text(scaled_value, "float64")}\n` +
+                            "is not at least: 0\n" +
+                            `when using ${location(stacking_where)}: StackFractions`,
+                    );
+                }
+            });
+        }
+
+        if (configuration.stacking !== null && series.bars.mask !== null) {
+            const mask_where = [...series_where, "bars", "mask"];
+            throw new InvalidGraphError(
+                mask_where,
+                `can't specify both ${location(mask_where)}\nand ${location(stacking_where)}`,
+            );
+        }
+    });
+
+    const arrangement = series_arrangement(graph);
+    if (
+        series_value_axis_title(graph) !== null &&
+        arrangement.series_indices.some(
+            (series_index) => (graph.data.series[series_index] as SeriesData).name !== null,
+        ) &&
+        configuration.sub_graphs.separate
+    ) {
+        throw new InvalidGraphError(
+            ["data", "series"],
+            "can't specify both graph.data.series[*].values.title and graph.data.series[*].name\n" +
+                `together with ${location(["configuration", "sub_graphs", "separate"])}`,
+        );
+    }
+
+    const n_series = graph.data.series.length;
+    if (configuration.mirrored && n_series % 2 !== 0) {
+        const series_where = ["data", "series"];
+        throw new InvalidGraphError(
+            series_where,
+            `odd number of ${location(series_where)}: ${String(n_series)}\n` +
+                `when using ${location(["configuration", "mirrored"])}`,
+        );
+    }
+}
+
+// How the series of a series bars graph are laid out: the (0-based) indices of the series which are drawn, in the
+// order they are drawn in, the (1-based) value axis each of them is drawn on, and the number of value axes.
+interface SeriesArrangement {
+    readonly series_indices: readonly number[];
+    readonly axis_indices: readonly number[];
+    readonly n_axes: number;
+}
+
+// Lay out the series of a series bars graph: reorder them by the `order`, then leave out the ones which aren't
+// `is_shown`. Separate sub-graphs have a value axis per shown series, and otherwise they share one.
+//
+// Mirrored, the series are paired by adjacent positions in the order, and the pairing is what `is_shown` may not
+// disturb. Hiding one side leaves the other where it is, and a pair is left out only when neither of its sides is
+// shown. Each side of a pair has a value axis. Separate sub-graphs have a pair of value axes per shown pair, and
+// otherwise all the pairs share one pair of them.
+function series_arrangement(graph: SeriesBarsGraph): SeriesArrangement {
+    const series = graph.data.series;
+    const order = graph.data.order;
+    const ordered_indices = order === null ? series.map((_series, index) => index) : Array.from(order);
+    const is_separate = graph.configuration.sub_graphs.separate;
+    const is_shown = (series_index: number) => (series[series_index] as SeriesData).is_shown;
+
+    const series_indices: number[] = [];
+    const axis_indices: number[] = [];
+
+    if (!graph.configuration.mirrored) {
+        for (const series_index of ordered_indices) {
+            if (is_shown(series_index)) {
+                series_indices.push(series_index);
+                axis_indices.push(is_separate ? series_indices.length : 1);
+            }
+        }
+        return { series_indices, axis_indices, n_axes: is_separate ? series_indices.length : 1 };
+    }
+
+    let n_pairs = 0;
+    for (let pair_position = 0; pair_position < Math.floor(ordered_indices.length / 2); pair_position += 1) {
+        const sides_indices = ordered_indices.slice(2 * pair_position, 2 * pair_position + 2);
+        if (sides_indices.some(is_shown)) {
+            n_pairs += 1;
+            sides_indices.forEach((side_index, side) => {
+                if (is_shown(side_index)) {
+                    series_indices.push(side_index);
+                    axis_indices.push(is_separate ? 2 * (n_pairs - 1) + side + 1 : side + 1);
+                }
+            });
+        }
+    }
+    return { series_indices, axis_indices, n_axes: is_separate ? 2 * n_pairs : 2 };
+}
+
+// The title of the values shared by the series of a series bars graph, if any.
+function series_value_axis_title(graph: SeriesBarsGraph): string | null {
+    return shared_values_title(
+        ["data", "series"],
+        "values",
+        graph.data.series.map((series) => series.values),
+    );
+}
+
+// The combination of the mask shared by all the series and the mask of one series (if any).
+function combined_mask(
+    shared_mask: readonly boolean[] | null,
+    series_mask: readonly boolean[] | null,
+): readonly boolean[] | null {
+    if (shared_mask === null) {
+        return series_mask;
+    } else if (series_mask === null) {
+        return shared_mask;
+    } else {
+        return shared_mask.map((is_shown, index) => is_shown && series_mask[index] === true);
+    }
+}
+
+// Whether the annotations of a series bars graph (whose series have an `arrangement`) are the spine between the two
+// sides of a mirrored graph (see `plotly_sub_graph_domain`), which is inside its data area.
+function is_annotations_spine(graph: SeriesBarsGraph, arrangement: SeriesArrangement): boolean {
+    return (
+        graph.configuration.mirrored &&
+        arrangement.n_axes === 2 &&
+        displayed_annotations(graph.data.annotations, graph.data.annotations_order).length > 0
+    );
+}
+
+// The sizing of the data area of a series bars graph. The annotations are stacked along the value axis, outside the
+// data area unless they are the spine between the two sides of a mirrored graph. The value axes are placed along the
+// value axis, with the gaps between them inside the data area. The gaps between the bars are along the bar axis. Each
+// separate sub-graph (a series, or a pair of series if mirrored) is at least the `minimal_size` along the value axis.
+function series_bars_data_sizing(graph: SeriesBarsGraph): DataSizing {
+    const configuration = graph.configuration;
+    const arrangement = series_arrangement(graph);
+    const annotations_overheads = sub_graphs_overheads({
+        n_annotations: displayed_annotations(graph.data.annotations, graph.data.annotations_order).length,
+        annotation_size: configuration.annotations,
+    });
+    const is_spine = is_annotations_spine(graph, arrangement);
+    const overheads = is_spine ? [] : annotations_overheads;
+    const value_axes_gaps = [
+        ...sub_graphs_gaps({
+            n_graphs: arrangement.n_axes,
+            graphs_gap: sub_graphs_gap(configuration.sub_graphs),
+            is_mirrored: configuration.mirrored,
+        }),
+        ...(is_spine ? annotations_overheads : []),
+    ];
+    const bar_gaps = bars_gaps(graph);
+
+    const sizing = default_data_sizing(configuration.figure);
+    let least_value_length = 0;
+    const sub_graphs = configuration.sub_graphs;
+    if (sub_graphs.separate) {
+        const n_sub_graphs = configuration.mirrored ? arrangement.n_axes / 2 : arrangement.n_axes;
+        least_value_length = n_sub_graphs * sub_graphs.minimal_size;
+    }
+    const { width, height } = sizing.least_net_size;
+
+    const is_vertical = configuration.values_orientation === "VerticalValues";
+    return {
+        overheads: is_vertical ? { width: [], height: overheads } : { width: overheads, height: [] },
+        gaps: is_vertical ? { width: bar_gaps, height: value_axes_gaps } : { width: value_axes_gaps, height: bar_gaps },
+        least_net_size: is_vertical
+            ? { width, height: Math.max(height, least_value_length) }
+            : { width: Math.max(width, least_value_length), height },
+    };
+}
+
+// The value axis of the other side of the same pair (of a 1-based `value_axis_index`), which shows the same range, so
+// that both sides are drawn to the same scale.
+function mirror_value_axis_index(value_axis_index: number): number {
+    return value_axis_index + (value_axis_index % 2 === 1 ? 1 : -1);
+}
+
+// The (1-based) value axes whose ranges cover the values drawn on a value axis (of a 1-based `value_axis_index`).
+// Mirrored, this is both sides of its pair.
+function range_axes_indices(value_axis_index: number, is_mirrored: boolean): number[] {
+    return is_mirrored ? [value_axis_index, mirror_value_axis_index(value_axis_index)] : [value_axis_index];
+}
+
+// The pixels between the value axes of a series bars graph, or `null` if they are drawn on top of each other.
+// Mirrored, the two axes of a pair are adjacent whether or not the pairs are separate sub-graphs, so their gap is an
+// explicit zero, which keeps them apart.
+function value_axes_gap(configuration: SeriesBarsGraphConfiguration): number | null {
+    const gap = sub_graphs_gap(configuration.sub_graphs);
+    return configuration.mirrored ? (gap ?? 0) : gap;
+}
+
+// The Plotly figure of a valid series bars graph (see `graph_to_figure`).
+function series_bars_graph_to_figure(graph: SeriesBarsGraph): PlotlyFigure {
+    const data = graph.data;
+    const configuration = graph.configuration;
+    const value_scale = configuration.value_axis.scale;
+    const bar_axis_title = configuration.bar_axis.title;
+    const stacking = configuration.stacking;
+    const is_mirrored = configuration.mirrored;
+    const { series_indices, axis_indices, n_axes } = series_arrangement(graph);
+    const annotations_data = displayed_annotations(data.annotations, data.annotations_order);
+    const sub_graphs = bars_sub_graphs(graph, annotations_data.length);
+    const n_bars = series_n_bars(data);
+    const shared_mask = data.bars.mask;
+    const shared_order = data.bars.order;
+
+    // Default names are given before masking, so hidden bars don't shift the names of the rest.
+    const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
+    const shared_hovers = entities_hovers(data.bars, bar_axis_title);
+
+    // The hidden bars take part in the ranges (unless the axis says otherwise). Unstacked, the series share a range.
+    // Stacked, each series has a range of its own, and the totals of each axis say how far it has to reach. Several
+    // value axes each have a range of their own.
+    const common_implicit_values_range: MaybeRange = { minimum: null, maximum: null };
+    let implicit_values_range = common_implicit_values_range;
+    const specific_scaled_ranges: MaybeRange[] | null =
+        n_axes === 1 ? null : Array.from({ length: n_axes }, () => ({ minimum: null, maximum: null }));
+    // The totals of the (scaled) values of the shown bars, and of all the bars, of the stacked series of each axis. An
+    // axis without shown series (one side of a mirrored pair) has none.
+    const total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
+    const all_total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
+
+    // Only named series are shown in the legend, which separate sub-graphs don't have.
+    const is_legend_shown =
+        !configuration.sub_graphs.separate &&
+        series_indices.some((series_index) => (data.series[series_index] as SeriesData).name !== null);
+    let has_hovers = false;
+
+    const traces: PlotlyObject[] = [];
+    const series_bar_traces: BarTrace[] = [];
+    for (const [position, series_index] of series_indices.entries()) {
+        const series = data.series[series_index] as SeriesData;
+        const axis_index = axis_indices[position] as number;
+        const series_mask = combined_mask(shared_mask, series.bars.mask);
+        // The values were validated to be numeric.
+        const all_values = numeric_values(series.values) as NumberArray;
+        const values = masked_values(all_values, series_mask, shared_order);
+
+        const series_hover = series.hover;
+        const hovers = joined_hovers(
+            series_hover === null ? null : values.map(() => series_hover),
+            masked_values(shared_hovers, series_mask, shared_order),
+            masked_values(entities_hovers(series.bars, bar_axis_title), series_mask, shared_order),
+        );
+        has_hovers ||= hovers !== null;
+
+        if (stacking !== null) {
+            implicit_values_range = { minimum: null, maximum: null };
+        }
+
+        const bar_trace = push_bar_trace(traces, {
+            sub_graph: bars_sub_graph(axis_index, sub_graphs),
+            basis_sub_graph: null,
+            values,
+            value_scale,
+            values_orientation: configuration.values_orientation,
+            color: series.color,
+            hovers,
+            names: masked_values(default_names, series_mask, shared_order),
+            name: series.name,
+            is_shown_in_legend: is_legend_shown && series.name !== null,
+            implicit_values_range,
+            colors_scale_index: null,
+        });
+        series_bar_traces.push(bar_trace);
+        const scaled_values = bar_trace.scaled_values;
+        const all_scaled_values = scale_axis_values(value_scale, all_values, false);
+
+        if (stacking === null) {
+            collect_hidden_range(implicit_values_range, value_scale, all_scaled_values, series_mask);
+            if (specific_scaled_ranges !== null) {
+                for (const range_axis_index of range_axes_indices(axis_index, is_mirrored)) {
+                    const specific_scaled_range = specific_scaled_ranges[range_axis_index - 1] as MaybeRange;
+                    collect_range(specific_scaled_range, scaled_values);
+                    collect_hidden_range(specific_scaled_range, value_scale, all_scaled_values, series_mask);
+                }
+            }
+        } else {
+            const total_scaled_values = total_scaled_values_per_axis[axis_index - 1] ?? null;
+            const all_total_scaled_values = all_total_scaled_values_per_axis[axis_index - 1] ?? null;
+            if (total_scaled_values === null || all_total_scaled_values === null) {
+                total_scaled_values_per_axis[axis_index - 1] = [...scaled_values];
+                all_total_scaled_values_per_axis[axis_index - 1] = [...all_scaled_values];
+            } else {
+                scaled_values.forEach((scaled_value, index) => {
+                    total_scaled_values[index] = (total_scaled_values[index] as number) + scaled_value;
+                });
+                all_scaled_values.forEach((scaled_value, index) => {
+                    all_total_scaled_values[index] = (all_total_scaled_values[index] as number) + scaled_value;
+                });
+            }
+        }
+    }
+
+    switch (stacking) {
+        case null:
+            break;
+
+        // The ranges cover the totals of each axis, and with a single axis, also the bars of the last series.
+        case "StackValues":
+            total_scaled_values_per_axis.forEach((total_scaled_values, axis_position) => {
+                const all_total_scaled_values = all_total_scaled_values_per_axis[axis_position] ?? null;
+                if (total_scaled_values !== null && all_total_scaled_values !== null) {
+                    const ranges =
+                        specific_scaled_ranges === null
+                            ? [implicit_values_range]
+                            : range_axes_indices(axis_position + 1, true).map(
+                                  (range_axis_index) => specific_scaled_ranges[range_axis_index - 1] as MaybeRange,
+                              );
+                    for (const range of ranges) {
+                        collect_range(range, total_scaled_values);
+                        collect_hidden_range(range, value_scale, all_total_scaled_values, shared_mask);
+                    }
+                }
+            });
+            break;
+
+        // Each bar is its part of the total of its axis (or its percent, on a percent value axis). A total of 0 leaves
+        // its bars as they are.
+        case "StackFractions": {
+            const fraction_scale = value_scale.percent ? 100 : 1;
+            const values_key = configuration.values_orientation === "VerticalValues" ? "y" : "x";
+            series_bar_traces.forEach(({ trace, scaled_values }, position) => {
+                const total_scaled_values = total_scaled_values_per_axis[
+                    (axis_indices[position] as number) - 1
+                ] as readonly number[];
+                trace[values_key] = scaled_values.map((scaled_value, index) => {
+                    const total_scaled_value = total_scaled_values[index] as number;
+                    return (scaled_value / (total_scaled_value === 0 ? 1 : total_scaled_value)) * fraction_scale;
+                });
+            });
+            implicit_values_range = { minimum: 0, maximum: fraction_scale };
+            specific_scaled_ranges?.forEach((_range, axis_position) => {
+                specific_scaled_ranges[axis_position] = { minimum: 0, maximum: fraction_scale };
+            });
+            break;
+        }
+    }
+
+    collect_zero_range(implicit_values_range, configuration.value_axis, configuration.bar_axis);
+    for (const specific_scaled_range of specific_scaled_ranges ?? []) {
+        collect_zero_range(specific_scaled_range, configuration.value_axis, configuration.bar_axis);
+    }
+
+    const has_legend_only_traces = { value: false };
+    const annotations_colors = push_annotations_traces(traces, {
+        names: default_names,
+        is_grid_shown: configuration.value_axis.show_grid,
+        values_orientation: configuration.values_orientation,
+        next_colors_scale_index: { value: 1 },
+        has_legend_only_traces,
+        next_legend_index: { value: is_legend_shown ? 1 : 0 },
+        annotations_data,
+        sub_graphs,
+        entries_hovers: shared_hovers,
+        mask: shared_mask,
+        order: masked_values(
+            Array.from({ length: n_bars }, (_value, index) => index),
+            shared_mask,
+            shared_order,
+        ),
+    });
+
+    const series_legend_labels = is_legend_shown
+        ? series_indices.flatMap((series_index) => {
+              const name = (data.series[series_index] as SeriesData).name;
+              return name === null ? [] : [name];
+          })
+        : [];
+
+    return bars_figure(graph, traces, {
+        has_hovers,
+        series_legend_labels,
+        implicit_values_range,
+        specific_scaled_ranges,
+        colors: null,
+        annotations_data,
+        annotations_colors,
+        has_legend_only_traces: has_legend_only_traces.value,
+    });
 }
 
 // Widen a range to include zero, which is where a bar is measured from, for a `ZeroPosition` of the `bar_axis`. So a
@@ -387,7 +974,7 @@ const FAR_BARS_BASE = -1.0e6;
 // They are drawn in the axes of the `sub_graph` (along the values axis) and of the `basis_sub_graph` (if any, along the
 // other axis). The bars have a `color` (if any): a single color, a color per bar, or a value per bar on the Plotly
 // color axis of the `colors_scale_index`. A bar's hover (if any) is its entry of the `hovers`. The trace's `name` (if
-// any) names it in Plotly's hover.
+// any) names it in Plotly's hover, and in the legend if it `is_shown_in_legend`.
 function push_bar_trace(
     traces: PlotlyObject[],
     options: {
@@ -400,10 +987,11 @@ function push_bar_trace(
         readonly hovers: readonly string[] | null;
         readonly names: readonly string[];
         readonly name: string | null;
+        readonly is_shown_in_legend: boolean;
         readonly implicit_values_range: MaybeRange;
         readonly colors_scale_index: number | null;
     },
-): void {
+): BarTrace {
     const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers, names } = options;
     const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
         basis_sub_graph,
@@ -422,7 +1010,7 @@ function push_bar_trace(
     }
 
     const is_vertical = values_orientation === "VerticalValues";
-    traces.push({
+    const trace = {
         type: "bar",
         x: is_vertical ? names : plotly_values,
         y: is_vertical ? plotly_values : names,
@@ -437,8 +1025,16 @@ function push_bar_trace(
         customdata: hovers,
         hovertemplate: hovers === null ? null : "%{customdata}<extra></extra>",
         hoverinfo: hovers === null ? "none" : null,
-        showlegend: false,
-    });
+        showlegend: options.is_shown_in_legend,
+    };
+    traces.push(trace);
+    return { trace, scaled_values };
+}
+
+// A trace of bars which was pushed, and the scaled values of its bars.
+interface BarTrace {
+    readonly trace: PlotlyObject;
+    readonly scaled_values: readonly number[];
 }
 
 // Push the traces of the annotations (see `push_annotation_traces`), and return the configured colors of each.
@@ -452,7 +1048,7 @@ function push_annotations_traces(
         readonly has_legend_only_traces: { value: boolean };
         readonly next_legend_index: { value: number };
         readonly annotations_data: readonly AnnotationData[];
-        readonly annotation_size: AnnotationSize;
+        readonly sub_graphs: BarsSubGraphs;
         readonly entries_hovers: readonly string[] | null;
         readonly mask: readonly boolean[] | null;
         readonly order: readonly number[];
@@ -463,16 +1059,15 @@ function push_annotations_traces(
         push_annotation_traces(traces, {
             ...options,
             annotation_index: annotation_index + 1,
-            n_annotations: annotations_data.length,
             annotation_data,
         }),
     );
 }
 
-// Push the traces of one annotation (of a 1-based `annotation_index`): a bar of the annotation's color for each shown
-// entry, and the legend-only traces of its categorical legend (if it is shown), each a Plotly legend of its own. The
-// annotation's values, the `entries_hovers` and the `names` cover all the entries. The `order` selects the shown
-// entries, in the order they are shown in, and the `mask` (if any) marks them.
+// Push the traces of one annotation (of a 1-based `annotation_index` among the `sub_graphs`): a bar of the
+// annotation's color for each shown entry, and the legend-only traces of its categorical legend (if it is shown), each
+// a Plotly legend of its own. The annotation's values, the `entries_hovers` and the `names` cover all the entries. The
+// `order` selects the shown entries, in the order they are shown in, and the `mask` (if any) marks them.
 function push_annotation_traces(
     traces: PlotlyObject[],
     options: {
@@ -480,9 +1075,8 @@ function push_annotation_traces(
         readonly is_grid_shown: boolean;
         readonly values_orientation: ValuesOrientation;
         readonly annotation_index: number;
-        readonly n_annotations: number;
         readonly annotation_data: AnnotationData;
-        readonly annotation_size: AnnotationSize;
+        readonly sub_graphs: BarsSubGraphs;
         readonly entries_hovers: readonly string[] | null;
         readonly next_colors_scale_index: { value: number };
         readonly has_legend_only_traces: { value: boolean };
@@ -517,7 +1111,7 @@ function push_annotation_traces(
     // The annotation has values, so it has a color per entry.
     const final_colors_values = colors.final_colors_values as readonly (string | number)[];
     push_bar_trace(traces, {
-        sub_graph: bars_sub_graph(-options.annotation_index, options.n_annotations, options.annotation_size),
+        sub_graph: bars_sub_graph(-options.annotation_index, options.sub_graphs),
         basis_sub_graph: null,
         values: order.map(() => 1),
         value_scale: new ScaleConfiguration({ minimum: 0, maximum: 1 }),
@@ -526,6 +1120,7 @@ function push_annotation_traces(
         hovers: entries_hovers === null ? null : order.map((index) => entries_hovers[index] as string),
         names: order.map((index) => options.names[index] as string),
         name: annotation_title,
+        is_shown_in_legend: false,
         implicit_values_range: { minimum: null, maximum: null },
         colors_scale_index: colors.colors_scale_index,
     });
@@ -555,26 +1150,36 @@ function push_annotation_legend_trace(
     });
 }
 
-// The layout of a bars graph of a figure `size`, for a plot of `plot_size` pixels: the figure, the value bands, the
-// axis of the values and the axis of the names of the bars, the annotations, and the side panel. The content of the
-// sides is added to the `sides_content`. The side panel holds one legend per categorical annotation (in the order of
-// their traces), then the color bars.
-function bars_layout(
-    graph: BarsGraph,
-    options: {
-        readonly size: MaybePixelSize;
-        readonly plot_size: Size;
-        readonly sides_content: SidesContent;
-        readonly has_tick_names: boolean;
-        readonly has_hovers: boolean;
-        readonly implicit_values_range: MaybeRange;
-        readonly colors: ConfiguredColors;
-        readonly annotations_data: readonly AnnotationData[];
-        readonly annotations_colors: readonly ConfiguredColors[];
-        readonly has_legend_only_traces: boolean;
-        readonly pixel_patches: PixelPatches;
-    },
-): PlotlyLayout {
+// What the layout of a bar graph is built from (see `bars_layout`). The `series_legend_labels` are those of the legend
+// of the series (empty if there is none). The `specific_scaled_ranges` are the implicit ranges of each value axis, if
+// there are several. The `colors` are those of the bars, if they have colors of their own.
+interface BarsLayoutOptions {
+    readonly size: MaybePixelSize;
+    readonly plot_size: Size;
+    readonly sides_content: SidesContent;
+    readonly has_tick_names: boolean;
+    readonly has_hovers: boolean;
+    readonly series_legend_labels: readonly string[];
+    readonly implicit_values_range: MaybeRange;
+    readonly specific_scaled_ranges: readonly MaybeRange[] | null;
+    readonly colors: ConfiguredColors | null;
+    readonly annotations_data: readonly AnnotationData[];
+    readonly annotations_colors: readonly ConfiguredColors[];
+    readonly has_legend_only_traces: boolean;
+    readonly pixel_patches: PixelPatches;
+}
+
+// The title of the values given in the data of a bar graph, if any. The bar axis is titled by the configuration alone,
+// since its names are entities rather than values, and have no title of their own.
+function data_value_axis_title(graph: AnyBarsGraph): string | null {
+    return graph instanceof BarsGraph ? graph.data.values.title : series_value_axis_title(graph);
+}
+
+// The layout of a bar graph of a figure `size`, for a plot of `plot_size` pixels: the figure, the value bands (of a
+// bars graph), the value axes and the axis of the names of the bars, the annotations, and the side panel. The content
+// of the sides is added to the `sides_content`. The side panel holds the legend of the series (if any), then one legend
+// per categorical annotation (in the order of their traces), then the color bars.
+function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLayout {
     const { plot_size, sides_content, colors, annotations_data, annotations_colors, pixel_patches } = options;
     const data = graph.data;
     const configuration = graph.configuration;
@@ -585,46 +1190,51 @@ function bars_layout(
     const value_axis_letter = is_vertical ? "y" : "x";
     const bar_axis_letter = is_vertical ? "x" : "y";
     const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
-    // The annotations are placed along the value axis.
+    const specific_scaled_ranges =
+        options.specific_scaled_ranges?.map((specific_scaled_range) =>
+            final_scaled_range(specific_scaled_range, value_axis.scale),
+        ) ?? null;
+    // The sub-graphs and annotations are placed along the value axis.
     const pixel_length = is_vertical ? plot_size.height : plot_size.width;
     const n_annotations = annotations_data.length;
-    const annotation_size = configuration.annotations;
+    const sub_graphs = bars_sub_graphs(graph, n_annotations);
 
     // The value axis comes after the axes of the annotations.
     const shapes: PlotlyObject[] = [];
-    const values_ref = plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true }) as string;
-    if (is_vertical) {
-        push_horizontal_bands_shapes(
+    if (graph instanceof BarsGraph) {
+        const values_ref = plotly_axis(value_axis_letter, 1 + n_annotations, {
+            is_short: true,
+            is_forced: true,
+        }) as string;
+        const push_bands_shapes = is_vertical ? push_horizontal_bands_shapes : push_vertical_bands_shapes;
+        push_bands_shapes(
             shapes,
             value_axis,
             scaled_values_range,
-            data.value_bands,
-            configuration.value_bands,
-            values_ref,
-        );
-    } else {
-        push_vertical_bands_shapes(
-            shapes,
-            value_axis,
-            scaled_values_range,
-            data.value_bands,
-            configuration.value_bands,
+            graph.data.value_bands,
+            graph.configuration.value_bands,
             values_ref,
         );
     }
 
-    // Each categorical annotation shown in a legend has a legend of its own.
-    const legends = annotations_data.flatMap((annotation_data, annotation_index) => {
+    // The series have a legend of their own, and so does each categorical annotation shown in a legend.
+    const legends: {
+        readonly title: string | null;
+        readonly labels: readonly string[];
+        readonly legend_configuration: LegendConfiguration | null;
+    }[] = [];
+    if (options.series_legend_labels.length > 0) {
+        legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null });
+    }
+    annotations_data.forEach((annotation_data, annotation_index) => {
         const annotation_colors = annotations_colors[annotation_index] as ConfiguredColors;
-        return annotation_colors.is_shown_in_legend && annotation_colors.final_categorical_palette !== null
-            ? [
-                  {
-                      title: annotation_colors.colors_title,
-                      labels: categorical_legend_labels(annotation_colors),
-                      legend_configuration: annotation_data.colors.legend,
-                  },
-              ]
-            : [];
+        if (annotation_colors.is_shown_in_legend && annotation_colors.final_categorical_palette !== null) {
+            legends.push({
+                title: annotation_colors.colors_title,
+                labels: categorical_legend_labels(annotation_colors),
+                legend_configuration: annotation_data.colors.legend,
+            });
+        }
     });
 
     const layout = plotly_layout(figure, {
@@ -636,6 +1246,19 @@ function bars_layout(
         shapes,
     });
 
+    if (!(graph instanceof BarsGraph)) {
+        switch (graph.configuration.stacking) {
+            case null:
+                break;
+            case "StackValues":
+                layout.barmode = "stack";
+                break;
+            case "StackFractions":
+                layout.barmode = "relative";
+                break;
+        }
+    }
+
     // Plotly's gap is a fraction of each position of the bars, whose number divides the bar axis.
     const bars_gap_rate = configuration.bars.gap * n_bar_positions(graph);
     layout.bargap = bars_gap_rate / (is_vertical ? plot_size.width : plot_size.height);
@@ -645,26 +1268,55 @@ function bars_layout(
         add_pixel_patch(pixel_patches, { path: "bargap", scalar, base: 0, rate: bars_gap_rate });
     }
 
-    const value_axis_name = plotly_axis(value_axis_letter, 1 + n_annotations) as string;
-    const value_sub_graph = bars_sub_graph(1, n_annotations, annotation_size);
-    set_layout_axis(layout, value_axis_name, value_axis, {
-        sides_content,
-        title: data.values.title ?? value_axis.title,
-        range: scaled_values_range,
-        line_place: null,
-        domain: plotly_sub_graph_domain(value_sub_graph, pixel_length),
-    });
-    add_sub_graph_domain_pixel_patch(pixel_patches, { axis: value_axis_name, sub_graph: value_sub_graph });
+    // Only a value axis of its own (one of several) is titled by its series. When the pairs share their axes, the
+    // series are named in the legend instead.
+    const values_title = data_value_axis_title(graph) ?? value_axis.title;
+    const series_index_per_axis: (number | null)[] = Array.from({ length: sub_graphs.n_graphs }, () => null);
+    if (!(graph instanceof BarsGraph) && specific_scaled_ranges !== null && graph.configuration.sub_graphs.separate) {
+        const arrangement = series_arrangement(graph);
+        arrangement.series_indices.forEach((series_index, position) => {
+            series_index_per_axis[(arrangement.axis_indices[position] as number) - 1] = series_index;
+        });
+    }
 
-    // The line of a `ZeroPosition` of the bar axis is Plotly's zero line of the value axis. Where 0 can't be shown, it
-    // is the bar axis' own line at the plot's edge, as for a `MinimumPosition`.
+    const value_axes_names: string[] = [];
+    series_index_per_axis.forEach((series_index, axis_position) => {
+        const value_axis_name = plotly_axis(value_axis_letter, axis_position + 1 + n_annotations) as string;
+        value_axes_names.push(value_axis_name);
+        const sub_graph = bars_sub_graph(axis_position + 1, sub_graphs);
+        const series_name =
+            series_index === null ? null : ((data as SeriesBarsGraphData).series[series_index] as SeriesData).name;
+        set_layout_axis(layout, value_axis_name, value_axis, {
+            sides_content,
+            title: series_name ?? values_title,
+            range: specific_scaled_ranges?.[axis_position] ?? scaled_values_range,
+            line_place: null,
+            domain: plotly_sub_graph_domain(sub_graph, pixel_length),
+            // Mirrored, the 1st axis of each pair grows away from the shared bar axis, which is to its right.
+            is_reversed: sub_graphs.is_mirrored && axis_position % 2 === 0,
+        });
+        add_sub_graph_domain_pixel_patch(pixel_patches, { axis: value_axis_name, sub_graph });
+    });
+
+    // The line of a `ZeroPosition` of the bar axis is Plotly's zero line of each value axis, at the zero of every
+    // sub-graph. Where 0 can't be shown, it is the bar axis' own line at the plot's edge, as for a `MinimumPosition`.
     const zero = scaled_zero(value_axis.scale);
     const is_zero_shown = zero !== null && scaled_values_range.minimum <= zero && zero <= scaled_values_range.maximum;
     if (bar_axis.position === "ZeroPosition" && is_zero_shown) {
-        (layout[value_axis_name] as PlotlyObject).zeroline = true;
+        for (const value_axis_name of value_axes_names) {
+            (layout[value_axis_name] as PlotlyObject).zeroline = true;
+        }
     }
     const is_edge_line =
         bar_axis.position === "MinimumPosition" || (bar_axis.position === "ZeroPosition" && !is_zero_shown);
+
+    // The bar axis is drawn against the 1st axis of the other direction, which is the 1st annotation when there is one.
+    // That is where the names belong for any other graph (outside everything), but a mirrored pair puts its annotations
+    // in the spine, so there the names are anchored to the 1st of the two sides instead.
+    const bar_axis_anchor =
+        sub_graphs.is_mirrored && sub_graphs.n_graphs === 2 && n_annotations > 0
+            ? plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true })
+            : null;
 
     const show_tick_names = options.has_tick_names && bar_axis.show_ticks;
     const is_vertical_bar_axis = bar_axis_letter === "y";
@@ -681,6 +1333,7 @@ function bars_layout(
         tickfont: show_tick_names ? { size: bar_axis.ticks_font_size } : null,
         title: bar_axis_title,
         automargin: true,
+        anchor: bar_axis_anchor,
         showline: is_edge_line ? true : null,
     };
 
@@ -706,7 +1359,7 @@ function bars_layout(
     layout.annotations = [];
     annotations_data.forEach((annotation_data, annotation_index) => {
         const annotation_axis_name = plotly_axis(value_axis_letter, annotation_index + 1) as string;
-        const sub_graph = bars_sub_graph(-(annotation_index + 1), n_annotations, annotation_size);
+        const sub_graph = bars_sub_graph(-(annotation_index + 1), sub_graphs);
         push_plotly_annotation(layout.annotations as PlotlyObject[], {
             values_sub_graph: sub_graph,
             values_orientation: configuration.values_orientation,
@@ -743,7 +1396,7 @@ function bars_layout(
         );
     });
 
-    for (const configured of [colors, ...annotations_colors]) {
+    for (const configured of [...(colors === null ? [] : [colors]), ...annotations_colors]) {
         if (configured.colors_scale_index !== null) {
             set_layout_colorscale({
                 layout,

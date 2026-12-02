@@ -81161,6 +81161,26 @@ function validate_annotation_size(where, annotation_size) {
   validate_is_above([...where, "size"], annotation_size.size, 0, "integer");
   validate_is_at_least([...where, "gap"], annotation_size.gap, 0, "integer");
 }
+var SUB_GRAPHS_PIXELS = [
+  ["gap", 10],
+  ["minimal_size", 10]
+];
+function validate_sub_graphs_configuration(where, sub_graphs) {
+  for (const [field, default_pixels] of SUB_GRAPHS_PIXELS) {
+    if (sub_graphs[field] !== default_pixels && !sub_graphs.separate) {
+      const field_where = [...where, field];
+      throw new InvalidGraphError(
+        field_where,
+        `can't specify ${location(field_where)} w/o ${location([...where, "separate"])}`
+      );
+    }
+  }
+  validate_is_at_least([...where, "gap"], sub_graphs.gap, 0, "integer");
+  validate_is_at_least([...where, "minimal_size"], sub_graphs.minimal_size, 0, "integer");
+}
+function sub_graphs_gap(sub_graphs) {
+  return sub_graphs.separate ? sub_graphs.gap : null;
+}
 var PLOTLY_DEFAULT_WIDTH = 700;
 var PLOTLY_DEFAULT_HEIGHT = 450;
 var SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
@@ -92393,6 +92413,14 @@ function sub_graphs_overheads(options) {
   const { size, gap } = annotation_size;
   return [[`${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`, n_annotations * (size + gap)]];
 }
+function sub_graphs_gaps(options) {
+  const { n_graphs, graphs_gap, is_mirrored } = options;
+  const n_gaps = n_sub_graph_gaps(n_graphs, is_mirrored);
+  if (graphs_gap === null || graphs_gap === 0 || n_gaps === 0) {
+    return [];
+  }
+  return [[`${String(n_gaps)} gaps between graphs of ${String(graphs_gap)}`, n_gaps * graphs_gap]];
+}
 function plotly_sub_graph_domain(sub_graph, pixel_length) {
   const offsets = sub_graph_offsets(sub_graph, 1, 1 / pixel_length);
   if (offsets === null) {
@@ -92681,16 +92709,19 @@ function categorical_legend_labels(colors) {
 
 // src/render/bars.ts
 function validate_any_bars_graph(graph) {
-  if (!(graph instanceof BarsGraph)) {
-    throw new Error("not implemented");
+  if (graph instanceof BarsGraph) {
+    validate_bars_graph_data(["data"], graph.data);
+    validate_bars_graph_configuration(["configuration"], graph.configuration);
+    validate_bars_graph(graph);
+  } else {
+    validate_series_bars_graph_data(["data"], graph.data);
+    validate_series_bars_graph_configuration(["configuration"], graph.configuration);
+    validate_series_bars_graph(graph);
   }
-  validate_bars_graph_data(["data"], graph.data);
-  validate_bars_graph_configuration(["configuration"], graph.configuration);
-  validate_bars_graph(graph);
 }
 function any_bars_graph_to_figure(graph) {
   validate_any_bars_graph(graph);
-  return bars_graph_to_figure(graph);
+  return graph instanceof BarsGraph ? bars_graph_to_figure(graph) : series_bars_graph_to_figure(graph);
 }
 function validate_bars_configuration(where, bars) {
   validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
@@ -92787,8 +92818,24 @@ function bars_data_sizing(graph) {
   };
 }
 function n_bar_positions(graph) {
-  const mask = graph.data.bars.mask;
-  return mask === null ? graph.data.values.vector.length : mask.filter((is_shown) => is_shown).length;
+  if (graph instanceof BarsGraph) {
+    const mask = graph.data.bars.mask;
+    return mask === null ? graph.data.values.vector.length : mask.filter((is_shown) => is_shown).length;
+  }
+  const n_entries = series_n_bars(graph.data);
+  const is_shown_per_entry = Array.from({ length: n_entries }, () => false);
+  for (const series of graph.data.series) {
+    if (series.is_shown) {
+      const series_mask = combined_mask(graph.data.bars.mask, series.bars.mask);
+      if (series_mask === null) {
+        return n_entries;
+      }
+      series_mask.forEach((is_shown, index) => {
+        is_shown_per_entry[index] ||= is_shown;
+      });
+    }
+  }
+  return is_shown_per_entry.filter((is_shown) => is_shown).length;
 }
 function bars_gaps(graph) {
   const gap = graph.configuration.bars.gap;
@@ -92803,6 +92850,7 @@ function bars_graph_to_figure(graph) {
   const configuration = graph.configuration;
   const value_scale = configuration.value_axis.scale;
   const annotations_data = displayed_annotations(data.annotations, data.annotations_order);
+  const sub_graphs = bars_sub_graphs(graph, annotations_data.length);
   const implicit_values_range = { minimum: null, maximum: null };
   const values = numeric_values(data.values);
   const n_bars = values.length;
@@ -92822,7 +92870,7 @@ function bars_graph_to_figure(graph) {
   });
   const traces = [];
   push_bar_trace(traces, {
-    sub_graph: bars_sub_graph(1, annotations_data.length, configuration.annotations),
+    sub_graph: bars_sub_graph(1, sub_graphs),
     basis_sub_graph: null,
     values: masked_values(values, mask, order),
     value_scale,
@@ -92831,6 +92879,7 @@ function bars_graph_to_figure(graph) {
     hovers,
     names,
     name: null,
+    is_shown_in_legend: false,
     implicit_values_range,
     colors_scale_index: colors.colors_scale_index
   });
@@ -92845,7 +92894,7 @@ function bars_graph_to_figure(graph) {
     has_legend_only_traces,
     next_legend_index: { value: 0 },
     annotations_data,
-    annotation_size: configuration.annotations,
+    sub_graphs,
     entries_hovers,
     mask,
     order: masked_values(
@@ -92854,30 +92903,446 @@ function bars_graph_to_figure(graph) {
       order
     )
   });
-  const sizing = bars_data_sizing(graph);
+  return bars_figure(graph, traces, {
+    has_hovers: hovers !== null,
+    series_legend_labels: [],
+    implicit_values_range,
+    specific_scaled_ranges: null,
+    colors,
+    annotations_data,
+    annotations_colors,
+    has_legend_only_traces: has_legend_only_traces.value
+  });
+}
+function bars_figure(graph, traces, options) {
+  const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
   const final_pixel_patches = { value: null };
-  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+  const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) => {
     const pixel_patches = { scalars: {}, patches: [] };
     final_pixel_patches.value = pixel_patches;
     return bars_layout(graph, {
+      ...options,
       size,
       plot_size,
       sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-      has_tick_names: data.bars.names !== null,
-      has_hovers: hovers !== null,
-      implicit_values_range,
-      colors,
-      annotations_data,
-      annotations_colors,
-      has_legend_only_traces: has_legend_only_traces.value,
+      has_tick_names: graph.data.bars.names !== null,
       pixel_patches
     });
   });
   set_layout_pixel_patches(layout, final_pixel_patches.value);
   return plotly_figure(traces, layout);
 }
-function bars_sub_graph(index, n_annotations, annotation_size) {
-  return { index, n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size };
+function bars_sub_graphs(graph, n_annotations) {
+  const annotation_size = graph.configuration.annotations;
+  if (graph instanceof BarsGraph) {
+    return { n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size };
+  }
+  const configuration = graph.configuration;
+  return {
+    n_graphs: series_arrangement(graph).n_axes,
+    graphs_gap: value_axes_gap(configuration),
+    is_mirrored: configuration.mirrored,
+    n_annotations,
+    annotation_size
+  };
+}
+function bars_sub_graph(index, sub_graphs) {
+  return { index, ...sub_graphs };
+}
+function validate_series_bars_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
+  validate_bar_axis(where, configuration.bar_axis);
+  validate_bars_configuration([...where, "bars"], configuration.bars);
+  validate_annotation_size([...where, "annotations"], configuration.annotations);
+  validate_sub_graphs_configuration([...where, "sub_graphs"], configuration.sub_graphs);
+  const stacking_where = [...where, "stacking"];
+  if (configuration.stacking !== null && configuration.sub_graphs.separate) {
+    throw new InvalidGraphError(
+      stacking_where,
+      `can't specify both ${location(stacking_where)}
+and ${location([...where, "sub_graphs", "separate"])}
+`
+    );
+  }
+  if (configuration.stacking !== null && configuration.value_axis.scale.log_base !== null) {
+    throw new InvalidGraphError(
+      stacking_where,
+      `can't specify both ${location(stacking_where)} and ${location([...where, "value_axis", "scale", "log_base"])}`
+    );
+  }
+}
+function validate_series_data(where, series) {
+  const values_where = [...where, "values", "vector"];
+  const values = validate_numeric_values(values_where, series.values.vector, true);
+  validate_vector_is_not_empty(values_where, values);
+  const n_bars = values.length;
+  const bars_where = [...where, "bars"];
+  validate_vector_length([...bars_where, "names"], series.bars.names, values_where, n_bars);
+  validate_hover_lines_length(bars_where, series.bars.hover_lines, values_where, n_bars);
+  validate_hover_formats(bars_where, series.bars.hover_lines);
+  validate_vector_length([...bars_where, "mask"], series.bars.mask, values_where, n_bars);
+  validate_entities_order(bars_where, series.bars, values_where, n_bars, { is_ordered: false });
+  validate_is_color([...where, "color"], series.color);
+}
+function validate_series_bars_graph_data(where, data) {
+  const series_where = [...where, "series"];
+  validate_vector_is_not_empty(series_where, data.series);
+  validate_vector_entries(series_where, data.series, null, (series, entry_where) => {
+    validate_series_data(entry_where, series);
+  });
+  const first_values_where = [...series_where, 0, "values", "vector"];
+  const n_bars = series_n_bars(data);
+  data.series.forEach((series, series_index) => {
+    validate_vector_length(
+      [...series_where, series_index, "values", "vector"],
+      series.values.vector,
+      first_values_where,
+      n_bars
+    );
+  });
+  validate_vector_length([...where, "order"], data.order, series_where, data.series.length);
+  validate_some_are_shown(series_where, data.series);
+  const bars_where = [...where, "bars"];
+  const mask_where = [...bars_where, "mask"];
+  validate_vector_length([...bars_where, "names"], data.bars.names, first_values_where, n_bars);
+  validate_hover_lines_length(bars_where, data.bars.hover_lines, first_values_where, n_bars);
+  validate_hover_formats(bars_where, data.bars.hover_lines);
+  validate_vector_length(mask_where, data.bars.mask, first_values_where, n_bars);
+  validate_mask_is_not_empty(mask_where, data.bars.mask);
+  data.series.forEach((series, series_index) => {
+    if (series.is_shown) {
+      const shared_mask = data.bars.mask;
+      if (shared_mask === null) {
+        validate_mask_is_not_empty([...series_where, series_index, "bars", "mask"], series.bars.mask);
+      } else if (!combined_mask(shared_mask, series.bars.mask).includes(true)) {
+        throw new InvalidGraphError(
+          mask_where,
+          `all entries hidden by ${location(mask_where)} & series[${String(series_index)}].bars.mask`
+        );
+      }
+    }
+  });
+  validate_entities_order(bars_where, data.bars, first_values_where, n_bars, { is_ordered: true });
+  const annotations_where = [...where, "annotations"];
+  validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
+    validate_annotation_data(annotation_where, annotation, first_values_where, n_bars);
+  });
+  validate_vector_length(
+    [...where, "annotations_order"],
+    data.annotations_order,
+    annotations_where,
+    data.annotations.length
+  );
+  shared_values_title(
+    series_where,
+    "values",
+    data.series.map((series) => series.values)
+  );
+}
+function series_n_bars(data) {
+  return data.series[0].values.vector.length;
+}
+function validate_series_bars_graph(graph) {
+  const configuration = graph.configuration;
+  const stacking_where = ["configuration", "stacking"];
+  graph.data.series.forEach((series, series_index) => {
+    const series_where = ["data", "series", series_index];
+    const values_where = [...series_where, "values", "vector"];
+    const values = numeric_values(series.values);
+    validate_values(values_where, values, ["configuration", "value_axis"], configuration.value_axis);
+    if (configuration.stacking === "StackFractions") {
+      validate_vector_entries(values_where, values, null, (value, value_where) => {
+        const scaled_value = scale_axis_value(configuration.value_axis.scale, value);
+        if (scaled_value < 0) {
+          throw new InvalidGraphError(
+            value_where,
+            `too low scaled ${location(value_where)}: ${number_text2(scaled_value, "float64")}
+is not at least: 0
+when using ${location(stacking_where)}: StackFractions`
+          );
+        }
+      });
+    }
+    if (configuration.stacking !== null && series.bars.mask !== null) {
+      const mask_where = [...series_where, "bars", "mask"];
+      throw new InvalidGraphError(
+        mask_where,
+        `can't specify both ${location(mask_where)}
+and ${location(stacking_where)}`
+      );
+    }
+  });
+  const arrangement = series_arrangement(graph);
+  if (series_value_axis_title(graph) !== null && arrangement.series_indices.some(
+    (series_index) => graph.data.series[series_index].name !== null
+  ) && configuration.sub_graphs.separate) {
+    throw new InvalidGraphError(
+      ["data", "series"],
+      `can't specify both graph.data.series[*].values.title and graph.data.series[*].name
+together with ${location(["configuration", "sub_graphs", "separate"])}`
+    );
+  }
+  const n_series = graph.data.series.length;
+  if (configuration.mirrored && n_series % 2 !== 0) {
+    const series_where = ["data", "series"];
+    throw new InvalidGraphError(
+      series_where,
+      `odd number of ${location(series_where)}: ${String(n_series)}
+when using ${location(["configuration", "mirrored"])}`
+    );
+  }
+}
+function series_arrangement(graph) {
+  const series = graph.data.series;
+  const order = graph.data.order;
+  const ordered_indices = order === null ? series.map((_series, index) => index) : Array.from(order);
+  const is_separate = graph.configuration.sub_graphs.separate;
+  const is_shown = (series_index) => series[series_index].is_shown;
+  const series_indices = [];
+  const axis_indices = [];
+  if (!graph.configuration.mirrored) {
+    for (const series_index of ordered_indices) {
+      if (is_shown(series_index)) {
+        series_indices.push(series_index);
+        axis_indices.push(is_separate ? series_indices.length : 1);
+      }
+    }
+    return { series_indices, axis_indices, n_axes: is_separate ? series_indices.length : 1 };
+  }
+  let n_pairs = 0;
+  for (let pair_position = 0; pair_position < Math.floor(ordered_indices.length / 2); pair_position += 1) {
+    const sides_indices = ordered_indices.slice(2 * pair_position, 2 * pair_position + 2);
+    if (sides_indices.some(is_shown)) {
+      n_pairs += 1;
+      sides_indices.forEach((side_index, side) => {
+        if (is_shown(side_index)) {
+          series_indices.push(side_index);
+          axis_indices.push(is_separate ? 2 * (n_pairs - 1) + side + 1 : side + 1);
+        }
+      });
+    }
+  }
+  return { series_indices, axis_indices, n_axes: is_separate ? 2 * n_pairs : 2 };
+}
+function series_value_axis_title(graph) {
+  return shared_values_title(
+    ["data", "series"],
+    "values",
+    graph.data.series.map((series) => series.values)
+  );
+}
+function combined_mask(shared_mask, series_mask) {
+  if (shared_mask === null) {
+    return series_mask;
+  } else if (series_mask === null) {
+    return shared_mask;
+  } else {
+    return shared_mask.map((is_shown, index) => is_shown && series_mask[index] === true);
+  }
+}
+function is_annotations_spine(graph, arrangement) {
+  return graph.configuration.mirrored && arrangement.n_axes === 2 && displayed_annotations(graph.data.annotations, graph.data.annotations_order).length > 0;
+}
+function series_bars_data_sizing(graph) {
+  const configuration = graph.configuration;
+  const arrangement = series_arrangement(graph);
+  const annotations_overheads = sub_graphs_overheads({
+    n_annotations: displayed_annotations(graph.data.annotations, graph.data.annotations_order).length,
+    annotation_size: configuration.annotations
+  });
+  const is_spine = is_annotations_spine(graph, arrangement);
+  const overheads = is_spine ? [] : annotations_overheads;
+  const value_axes_gaps = [
+    ...sub_graphs_gaps({
+      n_graphs: arrangement.n_axes,
+      graphs_gap: sub_graphs_gap(configuration.sub_graphs),
+      is_mirrored: configuration.mirrored
+    }),
+    ...is_spine ? annotations_overheads : []
+  ];
+  const bar_gaps = bars_gaps(graph);
+  const sizing = default_data_sizing(configuration.figure);
+  let least_value_length = 0;
+  const sub_graphs = configuration.sub_graphs;
+  if (sub_graphs.separate) {
+    const n_sub_graphs = configuration.mirrored ? arrangement.n_axes / 2 : arrangement.n_axes;
+    least_value_length = n_sub_graphs * sub_graphs.minimal_size;
+  }
+  const { width, height } = sizing.least_net_size;
+  const is_vertical = configuration.values_orientation === "VerticalValues";
+  return {
+    overheads: is_vertical ? { width: [], height: overheads } : { width: overheads, height: [] },
+    gaps: is_vertical ? { width: bar_gaps, height: value_axes_gaps } : { width: value_axes_gaps, height: bar_gaps },
+    least_net_size: is_vertical ? { width, height: Math.max(height, least_value_length) } : { width: Math.max(width, least_value_length), height }
+  };
+}
+function mirror_value_axis_index(value_axis_index) {
+  return value_axis_index + (value_axis_index % 2 === 1 ? 1 : -1);
+}
+function range_axes_indices(value_axis_index, is_mirrored) {
+  return is_mirrored ? [value_axis_index, mirror_value_axis_index(value_axis_index)] : [value_axis_index];
+}
+function value_axes_gap(configuration) {
+  const gap = sub_graphs_gap(configuration.sub_graphs);
+  return configuration.mirrored ? gap ?? 0 : gap;
+}
+function series_bars_graph_to_figure(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const value_scale = configuration.value_axis.scale;
+  const bar_axis_title = configuration.bar_axis.title;
+  const stacking = configuration.stacking;
+  const is_mirrored = configuration.mirrored;
+  const { series_indices, axis_indices, n_axes } = series_arrangement(graph);
+  const annotations_data = displayed_annotations(data.annotations, data.annotations_order);
+  const sub_graphs = bars_sub_graphs(graph, annotations_data.length);
+  const n_bars = series_n_bars(data);
+  const shared_mask = data.bars.mask;
+  const shared_order = data.bars.order;
+  const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
+  const shared_hovers = entities_hovers(data.bars, bar_axis_title);
+  const common_implicit_values_range = { minimum: null, maximum: null };
+  let implicit_values_range = common_implicit_values_range;
+  const specific_scaled_ranges = n_axes === 1 ? null : Array.from({ length: n_axes }, () => ({ minimum: null, maximum: null }));
+  const total_scaled_values_per_axis = Array.from({ length: n_axes }, () => null);
+  const all_total_scaled_values_per_axis = Array.from({ length: n_axes }, () => null);
+  const is_legend_shown = !configuration.sub_graphs.separate && series_indices.some((series_index) => data.series[series_index].name !== null);
+  let has_hovers = false;
+  const traces = [];
+  const series_bar_traces = [];
+  for (const [position, series_index] of series_indices.entries()) {
+    const series = data.series[series_index];
+    const axis_index = axis_indices[position];
+    const series_mask = combined_mask(shared_mask, series.bars.mask);
+    const all_values = numeric_values(series.values);
+    const values = masked_values(all_values, series_mask, shared_order);
+    const series_hover = series.hover;
+    const hovers = joined_hovers(
+      series_hover === null ? null : values.map(() => series_hover),
+      masked_values(shared_hovers, series_mask, shared_order),
+      masked_values(entities_hovers(series.bars, bar_axis_title), series_mask, shared_order)
+    );
+    has_hovers ||= hovers !== null;
+    if (stacking !== null) {
+      implicit_values_range = { minimum: null, maximum: null };
+    }
+    const bar_trace = push_bar_trace(traces, {
+      sub_graph: bars_sub_graph(axis_index, sub_graphs),
+      basis_sub_graph: null,
+      values,
+      value_scale,
+      values_orientation: configuration.values_orientation,
+      color: series.color,
+      hovers,
+      names: masked_values(default_names, series_mask, shared_order),
+      name: series.name,
+      is_shown_in_legend: is_legend_shown && series.name !== null,
+      implicit_values_range,
+      colors_scale_index: null
+    });
+    series_bar_traces.push(bar_trace);
+    const scaled_values = bar_trace.scaled_values;
+    const all_scaled_values = scale_axis_values(value_scale, all_values, false);
+    if (stacking === null) {
+      collect_hidden_range(implicit_values_range, value_scale, all_scaled_values, series_mask);
+      if (specific_scaled_ranges !== null) {
+        for (const range_axis_index of range_axes_indices(axis_index, is_mirrored)) {
+          const specific_scaled_range = specific_scaled_ranges[range_axis_index - 1];
+          collect_range(specific_scaled_range, scaled_values);
+          collect_hidden_range(specific_scaled_range, value_scale, all_scaled_values, series_mask);
+        }
+      }
+    } else {
+      const total_scaled_values = total_scaled_values_per_axis[axis_index - 1] ?? null;
+      const all_total_scaled_values = all_total_scaled_values_per_axis[axis_index - 1] ?? null;
+      if (total_scaled_values === null || all_total_scaled_values === null) {
+        total_scaled_values_per_axis[axis_index - 1] = [...scaled_values];
+        all_total_scaled_values_per_axis[axis_index - 1] = [...all_scaled_values];
+      } else {
+        scaled_values.forEach((scaled_value, index) => {
+          total_scaled_values[index] = total_scaled_values[index] + scaled_value;
+        });
+        all_scaled_values.forEach((scaled_value, index) => {
+          all_total_scaled_values[index] = all_total_scaled_values[index] + scaled_value;
+        });
+      }
+    }
+  }
+  switch (stacking) {
+    case null:
+      break;
+    // The ranges cover the totals of each axis, and with a single axis, also the bars of the last series.
+    case "StackValues":
+      total_scaled_values_per_axis.forEach((total_scaled_values, axis_position) => {
+        const all_total_scaled_values = all_total_scaled_values_per_axis[axis_position] ?? null;
+        if (total_scaled_values !== null && all_total_scaled_values !== null) {
+          const ranges = specific_scaled_ranges === null ? [implicit_values_range] : range_axes_indices(axis_position + 1, true).map(
+            (range_axis_index) => specific_scaled_ranges[range_axis_index - 1]
+          );
+          for (const range of ranges) {
+            collect_range(range, total_scaled_values);
+            collect_hidden_range(range, value_scale, all_total_scaled_values, shared_mask);
+          }
+        }
+      });
+      break;
+    // Each bar is its part of the total of its axis (or its percent, on a percent value axis). A total of 0 leaves
+    // its bars as they are.
+    case "StackFractions": {
+      const fraction_scale = value_scale.percent ? 100 : 1;
+      const values_key = configuration.values_orientation === "VerticalValues" ? "y" : "x";
+      series_bar_traces.forEach(({ trace, scaled_values }, position) => {
+        const total_scaled_values = total_scaled_values_per_axis[axis_indices[position] - 1];
+        trace[values_key] = scaled_values.map((scaled_value, index) => {
+          const total_scaled_value = total_scaled_values[index];
+          return scaled_value / (total_scaled_value === 0 ? 1 : total_scaled_value) * fraction_scale;
+        });
+      });
+      implicit_values_range = { minimum: 0, maximum: fraction_scale };
+      specific_scaled_ranges?.forEach((_range, axis_position) => {
+        specific_scaled_ranges[axis_position] = { minimum: 0, maximum: fraction_scale };
+      });
+      break;
+    }
+  }
+  collect_zero_range(implicit_values_range, configuration.value_axis, configuration.bar_axis);
+  for (const specific_scaled_range of specific_scaled_ranges ?? []) {
+    collect_zero_range(specific_scaled_range, configuration.value_axis, configuration.bar_axis);
+  }
+  const has_legend_only_traces = { value: false };
+  const annotations_colors = push_annotations_traces(traces, {
+    names: default_names,
+    is_grid_shown: configuration.value_axis.show_grid,
+    values_orientation: configuration.values_orientation,
+    next_colors_scale_index: { value: 1 },
+    has_legend_only_traces,
+    next_legend_index: { value: is_legend_shown ? 1 : 0 },
+    annotations_data,
+    sub_graphs,
+    entries_hovers: shared_hovers,
+    mask: shared_mask,
+    order: masked_values(
+      Array.from({ length: n_bars }, (_value, index) => index),
+      shared_mask,
+      shared_order
+    )
+  });
+  const series_legend_labels = is_legend_shown ? series_indices.flatMap((series_index) => {
+    const name = data.series[series_index].name;
+    return name === null ? [] : [name];
+  }) : [];
+  return bars_figure(graph, traces, {
+    has_hovers,
+    series_legend_labels,
+    implicit_values_range,
+    specific_scaled_ranges,
+    colors: null,
+    annotations_data,
+    annotations_colors,
+    has_legend_only_traces: has_legend_only_traces.value
+  });
 }
 function collect_zero_range(scaled_range, value_axis, bar_axis) {
   if (bar_axis.position === "ZeroPosition" && value_axis.scale.log_base === null) {
@@ -92901,7 +93366,7 @@ function push_bar_trace(traces, options) {
     plotly_values = plotly_values.map((plotly_value) => plotly_value - FAR_BARS_BASE);
   }
   const is_vertical = values_orientation === "VerticalValues";
-  traces.push({
+  const trace = {
     type: "bar",
     x: is_vertical ? names : plotly_values,
     y: is_vertical ? plotly_values : names,
@@ -92916,8 +93381,10 @@ function push_bar_trace(traces, options) {
     customdata: hovers,
     hovertemplate: hovers === null ? null : "%{customdata}<extra></extra>",
     hoverinfo: hovers === null ? "none" : null,
-    showlegend: false
-  });
+    showlegend: options.is_shown_in_legend
+  };
+  traces.push(trace);
+  return { trace, scaled_values };
 }
 function push_annotations_traces(traces, options) {
   const { annotations_data } = options;
@@ -92925,7 +93392,6 @@ function push_annotations_traces(traces, options) {
     (annotation_data, annotation_index) => push_annotation_traces(traces, {
       ...options,
       annotation_index: annotation_index + 1,
-      n_annotations: annotations_data.length,
       annotation_data
     })
   );
@@ -92952,7 +93418,7 @@ function push_annotation_traces(traces, options) {
   }
   const final_colors_values = colors.final_colors_values;
   push_bar_trace(traces, {
-    sub_graph: bars_sub_graph(-options.annotation_index, options.n_annotations, options.annotation_size),
+    sub_graph: bars_sub_graph(-options.annotation_index, options.sub_graphs),
     basis_sub_graph: null,
     values: order.map(() => 1),
     value_scale: new ScaleConfiguration({ minimum: 0, maximum: 1 }),
@@ -92961,6 +93427,7 @@ function push_annotation_traces(traces, options) {
     hovers: entries_hovers === null ? null : order.map((index) => entries_hovers[index]),
     names: order.map((index) => options.names[index]),
     name: annotation_title,
+    is_shown_in_legend: false,
     implicit_values_range: { minimum: null, maximum: null },
     colors_scale_index: colors.colors_scale_index
   });
@@ -92982,6 +93449,9 @@ function push_annotation_legend_trace(traces, options) {
     hoverinfo: "skip"
   });
 }
+function data_value_axis_title(graph) {
+  return graph instanceof BarsGraph ? graph.data.values.title : series_value_axis_title(graph);
+}
 function bars_layout(graph, options) {
   const { plot_size, sides_content, colors, annotations_data, annotations_colors, pixel_patches } = options;
   const data = graph.data;
@@ -92993,39 +93463,41 @@ function bars_layout(graph, options) {
   const value_axis_letter = is_vertical ? "y" : "x";
   const bar_axis_letter = is_vertical ? "x" : "y";
   const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
+  const specific_scaled_ranges = options.specific_scaled_ranges?.map(
+    (specific_scaled_range) => final_scaled_range(specific_scaled_range, value_axis.scale)
+  ) ?? null;
   const pixel_length = is_vertical ? plot_size.height : plot_size.width;
   const n_annotations = annotations_data.length;
-  const annotation_size = configuration.annotations;
+  const sub_graphs = bars_sub_graphs(graph, n_annotations);
   const shapes = [];
-  const values_ref = plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true });
-  if (is_vertical) {
-    push_horizontal_bands_shapes(
+  if (graph instanceof BarsGraph) {
+    const values_ref = plotly_axis(value_axis_letter, 1 + n_annotations, {
+      is_short: true,
+      is_forced: true
+    });
+    const push_bands_shapes = is_vertical ? push_horizontal_bands_shapes : push_vertical_bands_shapes;
+    push_bands_shapes(
       shapes,
       value_axis,
       scaled_values_range,
-      data.value_bands,
-      configuration.value_bands,
-      values_ref
-    );
-  } else {
-    push_vertical_bands_shapes(
-      shapes,
-      value_axis,
-      scaled_values_range,
-      data.value_bands,
-      configuration.value_bands,
+      graph.data.value_bands,
+      graph.configuration.value_bands,
       values_ref
     );
   }
-  const legends = annotations_data.flatMap((annotation_data, annotation_index) => {
+  const legends = [];
+  if (options.series_legend_labels.length > 0) {
+    legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null });
+  }
+  annotations_data.forEach((annotation_data, annotation_index) => {
     const annotation_colors = annotations_colors[annotation_index];
-    return annotation_colors.is_shown_in_legend && annotation_colors.final_categorical_palette !== null ? [
-      {
+    if (annotation_colors.is_shown_in_legend && annotation_colors.final_categorical_palette !== null) {
+      legends.push({
         title: annotation_colors.colors_title,
         labels: categorical_legend_labels(annotation_colors),
         legend_configuration: annotation_data.colors.legend
-      }
-    ] : [];
+      });
+    }
   });
   const layout = plotly_layout(figure, {
     size: options.size,
@@ -93035,6 +93507,18 @@ function bars_layout(graph, options) {
     has_hovers: options.has_hovers,
     shapes
   });
+  if (!(graph instanceof BarsGraph)) {
+    switch (graph.configuration.stacking) {
+      case null:
+        break;
+      case "StackValues":
+        layout.barmode = "stack";
+        break;
+      case "StackFractions":
+        layout.barmode = "relative";
+        break;
+    }
+  }
   const bars_gap_rate = configuration.bars.gap * n_bar_positions(graph);
   layout.bargap = bars_gap_rate / (is_vertical ? plot_size.width : plot_size.height);
   if (bars_gap_rate > 0) {
@@ -93042,22 +93526,40 @@ function bars_layout(graph, options) {
     add_pixel_scalar(pixel_patches, scalar, bar_axis_letter);
     add_pixel_patch(pixel_patches, { path: "bargap", scalar, base: 0, rate: bars_gap_rate });
   }
-  const value_axis_name = plotly_axis(value_axis_letter, 1 + n_annotations);
-  const value_sub_graph = bars_sub_graph(1, n_annotations, annotation_size);
-  set_layout_axis(layout, value_axis_name, value_axis, {
-    sides_content,
-    title: data.values.title ?? value_axis.title,
-    range: scaled_values_range,
-    line_place: null,
-    domain: plotly_sub_graph_domain(value_sub_graph, pixel_length)
+  const values_title = data_value_axis_title(graph) ?? value_axis.title;
+  const series_index_per_axis = Array.from({ length: sub_graphs.n_graphs }, () => null);
+  if (!(graph instanceof BarsGraph) && specific_scaled_ranges !== null && graph.configuration.sub_graphs.separate) {
+    const arrangement = series_arrangement(graph);
+    arrangement.series_indices.forEach((series_index, position) => {
+      series_index_per_axis[arrangement.axis_indices[position] - 1] = series_index;
+    });
+  }
+  const value_axes_names = [];
+  series_index_per_axis.forEach((series_index, axis_position) => {
+    const value_axis_name = plotly_axis(value_axis_letter, axis_position + 1 + n_annotations);
+    value_axes_names.push(value_axis_name);
+    const sub_graph = bars_sub_graph(axis_position + 1, sub_graphs);
+    const series_name = series_index === null ? null : data.series[series_index].name;
+    set_layout_axis(layout, value_axis_name, value_axis, {
+      sides_content,
+      title: series_name ?? values_title,
+      range: specific_scaled_ranges?.[axis_position] ?? scaled_values_range,
+      line_place: null,
+      domain: plotly_sub_graph_domain(sub_graph, pixel_length),
+      // Mirrored, the 1st axis of each pair grows away from the shared bar axis, which is to its right.
+      is_reversed: sub_graphs.is_mirrored && axis_position % 2 === 0
+    });
+    add_sub_graph_domain_pixel_patch(pixel_patches, { axis: value_axis_name, sub_graph });
   });
-  add_sub_graph_domain_pixel_patch(pixel_patches, { axis: value_axis_name, sub_graph: value_sub_graph });
   const zero = scaled_zero(value_axis.scale);
   const is_zero_shown = zero !== null && scaled_values_range.minimum <= zero && zero <= scaled_values_range.maximum;
   if (bar_axis.position === "ZeroPosition" && is_zero_shown) {
-    layout[value_axis_name].zeroline = true;
+    for (const value_axis_name of value_axes_names) {
+      layout[value_axis_name].zeroline = true;
+    }
   }
   const is_edge_line = bar_axis.position === "MinimumPosition" || bar_axis.position === "ZeroPosition" && !is_zero_shown;
+  const bar_axis_anchor = sub_graphs.is_mirrored && sub_graphs.n_graphs === 2 && n_annotations > 0 ? plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true }) : null;
   const show_tick_names = options.has_tick_names && bar_axis.show_ticks;
   const is_vertical_bar_axis = bar_axis_letter === "y";
   const bar_axis_screen_ticks_angle = axis_screen_ticks_angle(bar_axis.ticks_angle, is_vertical_bar_axis);
@@ -93073,6 +93575,7 @@ function bars_layout(graph, options) {
     tickfont: show_tick_names ? { size: bar_axis.ticks_font_size } : null,
     title: bar_axis_title,
     automargin: true,
+    anchor: bar_axis_anchor,
     showline: is_edge_line ? true : null
   };
   const bars_names = data.bars.names;
@@ -93093,7 +93596,7 @@ function bars_layout(graph, options) {
   layout.annotations = [];
   annotations_data.forEach((annotation_data, annotation_index) => {
     const annotation_axis_name = plotly_axis(value_axis_letter, annotation_index + 1);
-    const sub_graph = bars_sub_graph(-(annotation_index + 1), n_annotations, annotation_size);
+    const sub_graph = bars_sub_graph(-(annotation_index + 1), sub_graphs);
     push_plotly_annotation(layout.annotations, {
       values_sub_graph: sub_graph,
       values_orientation: configuration.values_orientation,
@@ -93128,7 +93631,7 @@ function bars_layout(graph, options) {
       })
     );
   });
-  for (const configured of [colors, ...annotations_colors]) {
+  for (const configured of [...colors === null ? [] : [colors], ...annotations_colors]) {
     if (configured.colors_scale_index !== null) {
       set_layout_colorscale({
         layout,

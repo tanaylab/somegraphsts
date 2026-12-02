@@ -21,6 +21,7 @@ import {
     NumberFormat,
     type ScaleConfiguration,
     type SizesConfiguration,
+    type SubGraphsConfiguration,
     type VectorEntitiesData,
     type VectorHoverLine,
 } from "../schema/types.ts";
@@ -1374,6 +1375,43 @@ export function validate_annotation_data(
 export function validate_annotation_size(where: Where, annotation_size: AnnotationSize): void {
     validate_is_above([...where, "size"], annotation_size.size, 0, "integer");
     validate_is_at_least([...where, "gap"], annotation_size.gap, 0, "integer");
+}
+
+// The default pixels of the sub-graphs, which can be changed only if they are separate.
+const SUB_GRAPHS_PIXELS = [
+    ["gap", 10],
+    ["minimal_size", 10],
+] as const;
+
+/**
+ * Validate the configuration of sub-graphs. Only separate sub-graphs may change the defaults of their gap and least
+ * size, which are at least 0.
+ *
+ * @param where Where the configuration is.
+ * @param sub_graphs The configuration.
+ */
+export function validate_sub_graphs_configuration(where: Where, sub_graphs: SubGraphsConfiguration): void {
+    for (const [field, default_pixels] of SUB_GRAPHS_PIXELS) {
+        if (sub_graphs[field] !== default_pixels && !sub_graphs.separate) {
+            const field_where = [...where, field];
+            throw new InvalidGraphError(
+                field_where,
+                `can't specify ${location(field_where)} w/o ${location([...where, "separate"])}`,
+            );
+        }
+    }
+    validate_is_at_least([...where, "gap"], sub_graphs.gap, 0, "integer");
+    validate_is_at_least([...where, "minimal_size"], sub_graphs.minimal_size, 0, "integer");
+}
+
+/**
+ * The pixels between separate sub-graphs, or `null` if they aren't separate.
+ *
+ * @param sub_graphs The configuration of the sub-graphs.
+ * @returns The pixels, if any.
+ */
+export function sub_graphs_gap(sub_graphs: SubGraphsConfiguration): number | null {
+    return sub_graphs.separate ? sub_graphs.gap : null;
 }
 
 /** A Plotly object: a trace, the layout, or a part of them, as JSON. */

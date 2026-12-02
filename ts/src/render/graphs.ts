@@ -80,6 +80,16 @@ function not_drawn_graph_error(): Error {
  * and a numeric one a color bar. The pixels of the gaps between the bars and of the annotations stay the same when the
  * page's script draws the figure at another size.
  *
+ * A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
+ * any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
+ * hover of a bar is the series' hover, then the shared hover of the bar, then the series' hover of the bar. By
+ * default, the series are groups of bars side by side. The names of the series may be shown in a legend; only the
+ * named series are in it. Stacked series are drawn on top of each other, in the order. Stacking fractions shows each
+ * bar's part of the total of its position (or its percent, on a percent value axis), so the value axis spans 0 to 1 (or
+ * 100). Separate sub-graphs draw each series on a value axis of its own, titled by its name. Mirrored series are pairs,
+ * whose 1st series grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still
+ * draws its other side. When all the pairs share the same two value axes, the annotations are between them.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.

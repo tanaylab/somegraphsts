@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 
 import { type DrawnGraph, graph_to_figure, validate_graph } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { BarsGraph, LineGraph, LinesGraph, PointsGraph } from "../src/schema/types.ts";
+import { BarsGraph, LineGraph, LinesGraph, PointsGraph, SeriesBarsGraph } from "../src/schema/types.ts";
 import {
     COLOR_PATHS,
     DELIBERATE_DIFFERENCES,
@@ -31,12 +31,19 @@ const DRAWN_KINDS = [
     { kind: "line", graph_class: LineGraph, n_fixtures: 16, n_invalid_fixtures: 8 },
     { kind: "lines", graph_class: LinesGraph, n_fixtures: 24, n_invalid_fixtures: 10 },
     { kind: "bars", graph_class: BarsGraph, n_fixtures: 71, n_invalid_fixtures: 6 },
+    { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 92, n_invalid_fixtures: 26 },
 ] as const;
+
+// Why the size of a figure is checked when it is drawn.
+const DRAWN_SIZE_REASON = "The size of a figure is checked when it is drawn, against the least size of its plot.";
 
 // The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
 const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
     "points.position.value.~range":
         "The position of an axis' line is checked when it is drawn, against the range of the other axis.",
+    "series_bars.horizontal.gap.minimal_size": DRAWN_SIZE_REASON,
+    "series_bars.invalid.annotations.size": DRAWN_SIZE_REASON,
+    "series_bars.vertical.gap.minimal_size": DRAWN_SIZE_REASON,
 };
 
 for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {

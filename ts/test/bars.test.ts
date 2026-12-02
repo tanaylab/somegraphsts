@@ -11,6 +11,7 @@ import {
     CategoricalPalette,
     NumberFormat,
     SeriesBarsGraph,
+    type SeriesData,
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
@@ -370,12 +371,157 @@ describe("validate_graph of a bars graph", () => {
     });
 });
 
+// A valid series bars graph: 2 series (A and B) of 4 bars each.
+function series_bars_graph(): SeriesBarsGraph {
+    return new SeriesBarsGraph({
+        data: {
+            series: [
+                { name: "A", values: { vector: new Float64Array([1, 2, 3, 4]) } },
+                { name: "B", values: { vector: new Float64Array([3, 2, 1, 0]) } },
+            ],
+        },
+    });
+}
+
+// Check that changing a valid series bars graph makes it invalid, with an error at a path, of a message.
+function assert_series_invalid(change: (graph: SeriesBarsGraph) => void, path: string, message: string): void {
+    const graph = series_bars_graph();
+    change(graph);
+    assert.throws(
+        () => {
+            validate_graph(graph);
+        },
+        (error: unknown) => {
+            assert.ok(error instanceof InvalidGraphError);
+            assert.equal(error.path, path);
+            assert.equal(error.message, message);
+            return true;
+        },
+    );
+}
+
 describe("validate_graph of a series bars graph", () => {
-    it("is not implemented", () => {
-        assert.throws(() => {
-            validate_graph(new SeriesBarsGraph());
-        }, new Error("not implemented"));
-        assert.throws(() => graph_to_figure(new SeriesBarsGraph()), new Error("not implemented"));
+    it("accepts a valid graph", () => {
+        validate_graph(series_bars_graph());
+    });
+
+    it("requires some series", () => {
+        assert_series_invalid(
+            (graph) => {
+                graph.data.series = [];
+            },
+            "graph.data.series",
+            "empty vector graph.data.series",
+        );
+    });
+
+    it("requires some bars in each series", () => {
+        assert_series_invalid(
+            (graph) => {
+                (graph.data.series[1] as SeriesData).values.vector = new Float64Array();
+            },
+            "graph.data.series[1].values.vector",
+            "empty vector graph.data.series[1].values.vector",
+        );
+    });
+
+    it("requires a name per bar of a series", () => {
+        assert_series_invalid(
+            (graph) => {
+                (graph.data.series[1] as SeriesData).bars.names = ["a", "b"];
+            },
+            "graph.data.series[1].bars.names",
+            "invalid length of graph.data.series[1].bars.names: 2\n" +
+                "is different from length of graph.data.series[1].values.vector: 4",
+        );
+    });
+
+    it("requires hover formats of numbers", () => {
+        const strings_line = () =>
+            new VectorHoverValues({ values: ["a", "b", "c", "d"], hover_format: new NumberFormat() });
+        assert_series_invalid(
+            (graph) => {
+                graph.data.bars.hover_lines = [strings_line()];
+            },
+            "graph.data.bars.hover_lines[0].hover_format",
+            "can't specify graph.data.bars.hover_lines[0].hover_format\n" +
+                "for the strings in graph.data.bars.hover_lines[0].values",
+        );
+        assert_series_invalid(
+            (graph) => {
+                (graph.data.series[0] as SeriesData).bars.hover_lines = [strings_line()];
+            },
+            "graph.data.series[0].bars.hover_lines[0].hover_format",
+            "can't specify graph.data.series[0].bars.hover_lines[0].hover_format\n" +
+                "for the strings in graph.data.series[0].bars.hover_lines[0].values",
+        );
+    });
+});
+
+// The figure of the valid series bars graph, changed.
+function changed_series_figure(change: (graph: SeriesBarsGraph) => void): ReturnType<typeof graph_to_figure> {
+    const graph = series_bars_graph();
+    change(graph);
+    return graph_to_figure(graph);
+}
+
+// The range of a Plotly axis of a layout.
+function axis_range(figure: ReturnType<typeof graph_to_figure>, axis: string): unknown {
+    return (figure.layout[axis] as Record<string, unknown>).range;
+}
+
+describe("graph_to_figure of a series bars graph", () => {
+    it("draws a mirrored stack with a hidden side", () => {
+        for (const [stacking, maximum] of [
+            ["StackValues", 4],
+            ["StackFractions", 1],
+        ] as const) {
+            const figure = changed_series_figure((graph) => {
+                graph.configuration.mirrored = true;
+                graph.configuration.stacking = stacking;
+                (graph.data.series[1] as SeriesData).is_shown = false;
+            });
+            assert.equal(figure.data.length, 1, stacking);
+            assert.deepEqual(axis_range(figure, "yaxis"), [maximum, 0], stacking);
+            assert.deepEqual(axis_range(figure, "yaxis2"), [0, maximum], stacking);
+        }
+    });
+
+    it("draws the fractions of the stacks without changing the values", () => {
+        const figure = changed_series_figure((graph) => {
+            graph.configuration.stacking = "StackFractions";
+            graph.configuration.value_axis.scale.percent = true;
+            (graph.data.series[0] as SeriesData).values.vector = new Float64Array([0, 1, 2, 3]);
+            (graph.data.series[1] as SeriesData).values.vector = new Float64Array([0, 3, 2, 1]);
+        });
+        assert.equal(figure.layout.barmode, "relative");
+        assert.deepEqual(figure.data[0]?.y, [0, 25, 50, 75]);
+        assert.deepEqual(figure.data[1]?.y, [0, 75, 50, 25]);
+        assert.deepEqual(axis_range(figure, "yaxis"), [0, 100]);
+
+        const graph = series_bars_graph();
+        graph.configuration.stacking = "StackFractions";
+        graph_to_figure(graph);
+        assert.deepEqual((graph.data.series[0] as SeriesData).values.vector, new Float64Array([1, 2, 3, 4]));
+        assert.deepEqual((graph.data.series[1] as SeriesData).values.vector, new Float64Array([3, 2, 1, 0]));
+    });
+
+    it("shows only the named series in the legend", () => {
+        const figure = changed_series_figure((graph) => {
+            (graph.data.series[1] as SeriesData).name = null;
+        });
+        assert.equal(figure.data[0]?.showlegend, true);
+        assert.equal(figure.data[1]?.showlegend, false);
+    });
+
+    it("has a bar position per entry which a shown series shows", () => {
+        const figure = changed_series_figure((graph) => {
+            (graph.data.series[0] as SeriesData).bars.mask = [true, true, false, false];
+            (graph.data.series[1] as SeriesData).is_shown = false;
+        });
+        const margin = figure.layout.margin as Record<string, number>;
+        const plot_width = 700 - (margin.l as number) - (margin.r as number);
+        assert.equal(figure.layout.bargap, (2 * 2) / plot_width);
     });
 });
 
