@@ -110,6 +110,7 @@ import {
     validate_vector_is_finite,
     validate_vector_is_not_empty,
     validate_vector_length,
+    vector_number_type,
     type Where,
 } from "./validations.ts";
 
@@ -555,7 +556,8 @@ function series_n_bars(data: SeriesBarsGraphData): number {
 // the values plus the axis' log regularization must be above zero. Stacking fractions requires non-negative (scaled)
 // values. Stacking adds up the series bar by bar, so the bars of one series can't be masked on their own. Separate
 // sub-graphs title each value axis by the name of its series, so the series can't also have a title of their values.
-// Mirrored, the series are pairs, so there is an even number of them.
+// Mirrored, the series are pairs, so there is an even number of them. Stacking values requires non-negative values,
+// except in the lowest series of each value axis (see `validate_stacked_values`).
 function validate_series_bars_graph(graph: SeriesBarsGraph): void {
     const configuration = graph.configuration;
     const stacking_where = ["configuration", "stacking"];
@@ -613,6 +615,38 @@ function validate_series_bars_graph(graph: SeriesBarsGraph): void {
                 `when using ${location(["configuration", "mirrored"])}`,
         );
     }
+
+    if (configuration.stacking === "StackValues") {
+        validate_stacked_values(graph, arrangement);
+    }
+}
+
+// Validate the values of a series bars graph (whose series have an `arrangement`) which stacks its values. Each bar of
+// a stack starts where the bar below it ends, so only the lowest series of each value axis (the first one drawn on it)
+// may have negative values. Every value of every other series must be at least 0, including the values of hidden bars
+// and of hidden series.
+function validate_stacked_values(graph: SeriesBarsGraph, arrangement: SeriesArrangement): void {
+    const { series_indices, axis_indices } = arrangement;
+    const lowest_series_indices = series_indices.filter(
+        (_series_index, position) => axis_indices.indexOf(axis_indices[position] as number) === position,
+    );
+    graph.data.series.forEach((series, series_index) => {
+        if (!lowest_series_indices.includes(series_index)) {
+            const values_where = ["data", "series", series_index, "values", "vector"];
+            // The values were validated to be numeric.
+            const values = numeric_values(series.values) as NumberArray;
+            validate_vector_entries(values_where, values, null, (value, value_where) => {
+                if (value < 0) {
+                    throw new InvalidGraphError(
+                        value_where,
+                        `too low ${location(value_where)}: ${number_text(value, vector_number_type(values))}\n` +
+                            "is not at least: 0\n" +
+                            `when using ${location(["configuration", "stacking"])}: StackValues`,
+                    );
+                }
+            });
+        }
+    });
 }
 
 // How the series of a series bars graph are laid out: the (0-based) indices of the series which are drawn, in the
@@ -780,15 +814,14 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph): PlotlyFigure {
     const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
     const shared_hovers = entities_hovers(data.bars, bar_axis_title);
 
-    // The hidden bars take part in the ranges (unless the axis says otherwise). Unstacked, the series share a range.
-    // Stacked, each series has a range of its own, and the totals of each axis say how far it has to reach. Several
-    // value axes each have a range of their own.
-    const common_implicit_values_range: MaybeRange = { minimum: null, maximum: null };
-    let implicit_values_range = common_implicit_values_range;
+    // The hidden bars take part in the ranges (unless the axis says otherwise). Unstacked, the ranges cover the values.
+    // Stacked, each bar starts where the bar below it ends, so the ranges cover the running totals of each axis.
+    // Several value axes each have a range of their own.
+    let implicit_values_range: MaybeRange = { minimum: null, maximum: null };
     const specific_scaled_ranges: MaybeRange[] | null =
         n_axes === 1 ? null : Array.from({ length: n_axes }, () => ({ minimum: null, maximum: null }));
-    // The totals of the (scaled) values of the shown bars, and of all the bars, of the stacked series of each axis. An
-    // axis without shown series (one side of a mirrored pair) has none.
+    // The running totals of the (scaled) values of the shown bars, and of all the bars, of the stacked series of each
+    // axis, which end up as their totals. An axis without shown series (one side of a mirrored pair) has none.
     const total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
     const all_total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
 
@@ -816,10 +849,6 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph): PlotlyFigure {
         );
         has_hovers ||= hovers !== null;
 
-        if (stacking !== null) {
-            implicit_values_range = { minimum: null, maximum: null };
-        }
-
         const bar_trace = push_bar_trace(traces, {
             sub_graph: bars_sub_graph(axis_index, sub_graphs),
             basis_sub_graph: null,
@@ -831,7 +860,8 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph): PlotlyFigure {
             names: masked_values(default_names, series_mask, shared_order),
             name: series.name,
             is_shown_in_legend: is_legend_shown && series.name !== null,
-            implicit_values_range,
+            // Stacked, the ranges are collected from the running totals below.
+            implicit_values_range: stacking === null ? implicit_values_range : { minimum: null, maximum: null },
             colors_scale_index: null,
         });
         series_bar_traces.push(bar_trace);
@@ -861,30 +891,33 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph): PlotlyFigure {
                     all_total_scaled_values[index] = (all_total_scaled_values[index] as number) + scaled_value;
                 });
             }
+
+            // The bars of this series end at the running totals, which the shared range and those of the axis cover.
+            if (stacking === "StackValues") {
+                const ranges = [
+                    implicit_values_range,
+                    ...(specific_scaled_ranges === null
+                        ? []
+                        : range_axes_indices(axis_index, is_mirrored).map(
+                              (range_axis_index) => specific_scaled_ranges[range_axis_index - 1] as MaybeRange,
+                          )),
+                ];
+                for (const range of ranges) {
+                    collect_range(range, total_scaled_values_per_axis[axis_index - 1] as number[]);
+                    collect_hidden_range(
+                        range,
+                        value_scale,
+                        all_total_scaled_values_per_axis[axis_index - 1] as number[],
+                        shared_mask,
+                    );
+                }
+            }
         }
     }
 
     switch (stacking) {
         case null:
-            break;
-
-        // The ranges cover the totals of each axis, and with a single axis, also the bars of the last series.
         case "StackValues":
-            total_scaled_values_per_axis.forEach((total_scaled_values, axis_position) => {
-                const all_total_scaled_values = all_total_scaled_values_per_axis[axis_position] ?? null;
-                if (total_scaled_values !== null && all_total_scaled_values !== null) {
-                    const ranges =
-                        specific_scaled_ranges === null
-                            ? [implicit_values_range]
-                            : range_axes_indices(axis_position + 1, true).map(
-                                  (range_axis_index) => specific_scaled_ranges[range_axis_index - 1] as MaybeRange,
-                              );
-                    for (const range of ranges) {
-                        collect_range(range, total_scaled_values);
-                        collect_hidden_range(range, value_scale, all_total_scaled_values, shared_mask);
-                    }
-                }
-            });
             break;
 
         // Each bar is its part of the total of its axis (or its percent, on a percent value axis). A total of 0 leaves
@@ -1268,11 +1301,11 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         add_pixel_patch(pixel_patches, { path: "bargap", scalar, base: 0, rate: bars_gap_rate });
     }
 
-    // Only a value axis of its own (one of several) is titled by its series. When the pairs share their axes, the
-    // series are named in the legend instead.
+    // Only a value axis of its own (in separate sub-graphs, even a single one) is titled by its series. When the series
+    // share their axes, they are named in the legend instead.
     const values_title = data_value_axis_title(graph) ?? value_axis.title;
     const series_index_per_axis: (number | null)[] = Array.from({ length: sub_graphs.n_graphs }, () => null);
-    if (!(graph instanceof BarsGraph) && specific_scaled_ranges !== null && graph.configuration.sub_graphs.separate) {
+    if (!(graph instanceof BarsGraph) && graph.configuration.sub_graphs.separate) {
         const arrangement = series_arrangement(graph);
         arrangement.series_indices.forEach((series_index, position) => {
             series_index_per_axis[(arrangement.axis_indices[position] as number) - 1] = series_index;

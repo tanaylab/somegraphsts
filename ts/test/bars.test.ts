@@ -456,7 +456,118 @@ describe("validate_graph of a series bars graph", () => {
                 "for the strings in graph.data.series[0].bars.hover_lines[0].values",
         );
     });
+
+    it("accepts negative stacked values in the lowest series", () => {
+        const graph = series_bars_graph();
+        graph.configuration.stacking = "StackValues";
+        (graph.data.series[0] as SeriesData).values.vector = new Float64Array([1, -2, 3, 4]);
+        validate_graph(graph);
+        graph.data.order = new Int32Array([1, 0]);
+        (graph.data.series[0] as SeriesData).values.vector = new Float64Array([1, 2, 3, 4]);
+        (graph.data.series[1] as SeriesData).values.vector = new Float64Array([3, -2, 1, 0]);
+        validate_graph(graph);
+        graph.data.order = null;
+        (graph.data.series[0] as SeriesData).is_shown = false;
+        validate_graph(graph);
+    });
+
+    it("requires non-negative stacked values above the lowest series", () => {
+        assert_series_invalid(
+            (graph) => {
+                graph.configuration.stacking = "StackValues";
+                (graph.data.series[1] as SeriesData).values.vector = new Float64Array([3, 2, -3, 0]);
+            },
+            "graph.data.series[1].values.vector[2]",
+            stacked_too_low_message("graph.data.series[1].values.vector[2]", "-3.0"),
+        );
+        assert_series_invalid(
+            (graph) => {
+                graph.configuration.stacking = "StackValues";
+                graph.data.order = new Int32Array([1, 0]);
+                (graph.data.series[0] as SeriesData).values.vector = new Float32Array([1, -2.5, 3, 4]);
+            },
+            "graph.data.series[0].values.vector[1]",
+            stacked_too_low_message("graph.data.series[0].values.vector[1]", "-2.5"),
+        );
+    });
+
+    it("requires non-negative stacked values above the lowest series in hidden bars and series", () => {
+        assert_series_invalid(
+            (graph) => {
+                graph.configuration.stacking = "StackValues";
+                graph.data.bars.mask = [true, true, false, true];
+                (graph.data.series[1] as SeriesData).values.vector = new Float64Array([3, 2, -3, 0]);
+            },
+            "graph.data.series[1].values.vector[2]",
+            stacked_too_low_message("graph.data.series[1].values.vector[2]", "-3.0"),
+        );
+        assert_series_invalid(
+            (graph) => {
+                graph.configuration.stacking = "StackValues";
+                (graph.data.series[1] as SeriesData).is_shown = false;
+                (graph.data.series[1] as SeriesData).values.vector = new Float64Array([3, 2, -3, 0]);
+            },
+            "graph.data.series[1].values.vector[2]",
+            stacked_too_low_message("graph.data.series[1].values.vector[2]", "-3.0"),
+        );
+    });
+
+    it("requires non-negative stacked values above the lowest series of each side of a mirrored graph", () => {
+        validate_graph(
+            mirrored_stack_graph([
+                [-1, 1],
+                [-2, 2],
+                [1, 1],
+                [2, 2],
+            ]),
+        );
+        assert.throws(
+            () => {
+                validate_graph(
+                    mirrored_stack_graph([
+                        [-1, 1],
+                        [-2, 2],
+                        [1, 1],
+                        [2, -2],
+                    ]),
+                );
+            },
+            (error: unknown) => {
+                assert.ok(error instanceof InvalidGraphError);
+                assert.equal(error.path, "graph.data.series[3].values.vector[1]");
+                assert.equal(error.message, stacked_too_low_message("graph.data.series[3].values.vector[1]", "-2.0"));
+                return true;
+            },
+        );
+    });
 });
+
+// The message of a negative value (of a path and a text) of a stacked series above the lowest one of its value axis.
+function stacked_too_low_message(path: string, value_text: string): string {
+    return (
+        `too low ${path}: ${value_text}\n` +
+        "is not at least: 0\n" +
+        "when using graph.configuration.stacking: StackValues"
+    );
+}
+
+// A series bars graph which stacks the values of series, in an order (if any).
+function stack_graph(vectors: readonly number[][], order: readonly number[] | null = null): SeriesBarsGraph {
+    return new SeriesBarsGraph({
+        data: {
+            series: vectors.map((vector) => ({ values: { vector: new Float64Array(vector) } })),
+            order: order === null ? null : new Int32Array(order),
+        },
+        configuration: { stacking: "StackValues" },
+    });
+}
+
+// A mirrored series bars graph which stacks the values of series, paired in their order.
+function mirrored_stack_graph(vectors: readonly number[][]): SeriesBarsGraph {
+    const graph = stack_graph(vectors);
+    graph.configuration.mirrored = true;
+    return graph;
+}
 
 // The figure of the valid series bars graph, changed.
 function changed_series_figure(change: (graph: SeriesBarsGraph) => void): ReturnType<typeof graph_to_figure> {
@@ -522,6 +633,44 @@ describe("graph_to_figure of a series bars graph", () => {
         const margin = figure.layout.margin as Record<string, number>;
         const plot_width = 700 - (margin.l as number) - (margin.r as number);
         assert.equal(figure.layout.bargap, (2 * 2) / plot_width);
+    });
+
+    it("ranges a stack of values over the running totals of its bars", () => {
+        assert.deepEqual(axis_range(graph_to_figure(stack_graph([[-8], [10]])), "yaxis"), [-8, 2]);
+        assert.deepEqual(axis_range(graph_to_figure(stack_graph([[10], [-8]], [1, 0])), "yaxis"), [-8, 2]);
+        const figure = graph_to_figure(
+            stack_graph([
+                [-5, 2, 1],
+                [1, 3, 0],
+                [2, 4, 1],
+            ]),
+        );
+        assert.equal(figure.layout.barmode, "stack");
+        assert.deepEqual(figure.data[0]?.y, [-5, 2, 1]);
+        assert.deepEqual(axis_range(figure, "yaxis"), [-5, 9]);
+    });
+
+    it("ranges both sides of a mirrored stack of values over the running totals of both", () => {
+        const figure = graph_to_figure(
+            mirrored_stack_graph([
+                [-2, 1],
+                [-4, 0],
+                [3, 3],
+                [1, 1],
+            ]),
+        );
+        assert.deepEqual(axis_range(figure, "yaxis"), [4, -4]);
+        assert.deepEqual(axis_range(figure, "yaxis2"), [-4, 4]);
+    });
+
+    it("titles the value axis of a single separate sub-graph by its series", () => {
+        const figure = changed_series_figure((graph) => {
+            graph.configuration.sub_graphs.separate = true;
+            (graph.data.series[1] as SeriesData).is_shown = false;
+        });
+        const yaxis = figure.layout.yaxis as Record<string, Record<string, unknown>>;
+        assert.equal(yaxis.title?.text, "A");
+        assert.equal(figure.data[0]?.showlegend, false);
     });
 });
 

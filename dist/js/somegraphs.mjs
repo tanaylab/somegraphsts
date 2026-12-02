@@ -93093,6 +93093,31 @@ together with ${location(["configuration", "sub_graphs", "separate"])}`
 when using ${location(["configuration", "mirrored"])}`
     );
   }
+  if (configuration.stacking === "StackValues") {
+    validate_stacked_values(graph, arrangement);
+  }
+}
+function validate_stacked_values(graph, arrangement) {
+  const { series_indices, axis_indices } = arrangement;
+  const lowest_series_indices = series_indices.filter(
+    (_series_index, position) => axis_indices.indexOf(axis_indices[position]) === position
+  );
+  graph.data.series.forEach((series, series_index) => {
+    if (!lowest_series_indices.includes(series_index)) {
+      const values_where = ["data", "series", series_index, "values", "vector"];
+      const values = numeric_values(series.values);
+      validate_vector_entries(values_where, values, null, (value, value_where) => {
+        if (value < 0) {
+          throw new InvalidGraphError(
+            value_where,
+            `too low ${location(value_where)}: ${number_text2(value, vector_number_type(values))}
+is not at least: 0
+when using ${location(["configuration", "stacking"])}: StackValues`
+          );
+        }
+      });
+    }
+  });
 }
 function series_arrangement(graph) {
   const series = graph.data.series;
@@ -93203,8 +93228,7 @@ function series_bars_graph_to_figure(graph) {
   const shared_order = data.bars.order;
   const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
   const shared_hovers = entities_hovers(data.bars, bar_axis_title);
-  const common_implicit_values_range = { minimum: null, maximum: null };
-  let implicit_values_range = common_implicit_values_range;
+  let implicit_values_range = { minimum: null, maximum: null };
   const specific_scaled_ranges = n_axes === 1 ? null : Array.from({ length: n_axes }, () => ({ minimum: null, maximum: null }));
   const total_scaled_values_per_axis = Array.from({ length: n_axes }, () => null);
   const all_total_scaled_values_per_axis = Array.from({ length: n_axes }, () => null);
@@ -93225,9 +93249,6 @@ function series_bars_graph_to_figure(graph) {
       masked_values(entities_hovers(series.bars, bar_axis_title), series_mask, shared_order)
     );
     has_hovers ||= hovers !== null;
-    if (stacking !== null) {
-      implicit_values_range = { minimum: null, maximum: null };
-    }
     const bar_trace = push_bar_trace(traces, {
       sub_graph: bars_sub_graph(axis_index, sub_graphs),
       basis_sub_graph: null,
@@ -93239,7 +93260,8 @@ function series_bars_graph_to_figure(graph) {
       names: masked_values(default_names, series_mask, shared_order),
       name: series.name,
       is_shown_in_legend: is_legend_shown && series.name !== null,
-      implicit_values_range,
+      // Stacked, the ranges are collected from the running totals below.
+      implicit_values_range: stacking === null ? implicit_values_range : { minimum: null, maximum: null },
       colors_scale_index: null
     });
     series_bar_traces.push(bar_trace);
@@ -93268,25 +93290,28 @@ function series_bars_graph_to_figure(graph) {
           all_total_scaled_values[index] = all_total_scaled_values[index] + scaled_value;
         });
       }
+      if (stacking === "StackValues") {
+        const ranges = [
+          implicit_values_range,
+          ...specific_scaled_ranges === null ? [] : range_axes_indices(axis_index, is_mirrored).map(
+            (range_axis_index) => specific_scaled_ranges[range_axis_index - 1]
+          )
+        ];
+        for (const range of ranges) {
+          collect_range(range, total_scaled_values_per_axis[axis_index - 1]);
+          collect_hidden_range(
+            range,
+            value_scale,
+            all_total_scaled_values_per_axis[axis_index - 1],
+            shared_mask
+          );
+        }
+      }
     }
   }
   switch (stacking) {
     case null:
-      break;
-    // The ranges cover the totals of each axis, and with a single axis, also the bars of the last series.
     case "StackValues":
-      total_scaled_values_per_axis.forEach((total_scaled_values, axis_position) => {
-        const all_total_scaled_values = all_total_scaled_values_per_axis[axis_position] ?? null;
-        if (total_scaled_values !== null && all_total_scaled_values !== null) {
-          const ranges = specific_scaled_ranges === null ? [implicit_values_range] : range_axes_indices(axis_position + 1, true).map(
-            (range_axis_index) => specific_scaled_ranges[range_axis_index - 1]
-          );
-          for (const range of ranges) {
-            collect_range(range, total_scaled_values);
-            collect_hidden_range(range, value_scale, all_total_scaled_values, shared_mask);
-          }
-        }
-      });
       break;
     // Each bar is its part of the total of its axis (or its percent, on a percent value axis). A total of 0 leaves
     // its bars as they are.
@@ -93528,7 +93553,7 @@ function bars_layout(graph, options) {
   }
   const values_title = data_value_axis_title(graph) ?? value_axis.title;
   const series_index_per_axis = Array.from({ length: sub_graphs.n_graphs }, () => null);
-  if (!(graph instanceof BarsGraph) && specific_scaled_ranges !== null && graph.configuration.sub_graphs.separate) {
+  if (!(graph instanceof BarsGraph) && graph.configuration.sub_graphs.separate) {
     const arrangement = series_arrangement(graph);
     arrangement.series_indices.forEach((series_index, position) => {
       series_index_per_axis[arrangement.axis_indices[position] - 1] = series_index;
