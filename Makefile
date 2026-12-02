@@ -261,9 +261,12 @@ build/.did.determinism: build/native/test_sum $(GENERATED_TS) ts/test/determinis
 	diff build/determinism.native.txt build/determinism.wasm.txt
 	@touch $@
 
+# The renderer's tests load the generated code of the schema, which isn't covered here (the scripts' round trips test
+# it). Giving c8 an exclude replaces its defaults, so those which matter are repeated.
 build/.did.test-ts: $(TS_SOURCES) $(SCRIPTS) $(GENERATED_TS) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
-	    --src=src --all=false node --test 'test/*.test.ts'
+	    --src=src --all=false --exclude 'test/**' --exclude '**/*.d.ts' --exclude 'src/schema/**' \
+	    node --test 'test/*.test.ts'
 	@touch $@
 
 build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts | build

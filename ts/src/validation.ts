@@ -419,9 +419,22 @@ function validation_error(
     }
 }
 
-// A JSON pointer as a path in the caller's syntax: `root.field[index].field`, with consecutive indices as `[i, j]`.
-// Field names are identifiers, so a segment of digits is an array index.
-function dotted_path(root: string, instance_path: string, extra: readonly string[], index_base: IndexBase): string {
+/**
+ * A JSON pointer as a path in the caller's syntax: `root.field[index].field`, with consecutive indices as `[i, j]`.
+ * Field names are identifiers, so a segment of digits is an array index.
+ *
+ * @param root The name of the value the pointer is in (e.g. `graph`).
+ * @param instance_path The JSON pointer (empty for the value itself).
+ * @param extra More segments after the pointer's (field names, or 0-based indices).
+ * @param index_base The base of the indices in the path.
+ * @returns The path.
+ */
+export function dotted_path(
+    root: string,
+    instance_path: string,
+    extra: readonly string[],
+    index_base: IndexBase,
+): string {
     if (instance_path !== "" && !instance_path.startsWith("/")) {
         throw new Error(`not a JSON pointer: ${instance_path}`); // UNTESTED
     }

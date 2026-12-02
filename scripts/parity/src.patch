@@ -1,0 +1,125 @@
+--- a/src/bars.jl
++++ b/src/bars.jl
+@@ -325,7 +325,7 @@
+     return mask === nothing ? length(graph.data.values.vector) : count(mask)
+ end
+
+-function Common.graph_to_figure(graph::BarsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::BarsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     traces = Vector{GenericTrace}()
+@@ -954,7 +954,7 @@
+     end
+ end
+
+-function Common.graph_to_figure(graph::SeriesBarsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::SeriesBarsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     traces = Vector{GenericTrace}()
+--- a/src/common.jl
++++ b/src/common.jl
+@@ -204,10 +204,19 @@
+     return getfield(graph, name)
+ end
+
++# Called with a graph which failed, the exception, and the name of the function which threw it (`validate` or
++# `graph_to_figure`), before the exception is rethrown. The parity capture of SomeGraphs.js sets it.
++const INVALID_GRAPH_HOOK = Ref{Function}((_graph, _exception, _thrower) -> nothing)
++
+ function Validations.validate(context::ValidationContext, graph::Graph)::Nothing
+-    validate_field(context, "data", graph.data)
+-    validate_field(context, "configuration", graph.configuration)
+-    validate_graph(graph)
++    try
++        validate_field(context, "data", graph.data)
++        validate_field(context, "configuration", graph.configuration)
++        validate_graph(graph)
++    catch exception
++        INVALID_GRAPH_HOOK[](graph, exception, "validate")
++        rethrow()
++    end
+     return nothing
+ end
+
+@@ -571,6 +580,19 @@
+ """
+ function graph_to_figure end
+
++# The figure of each kind of graph. The graph is validated first, so the hook sees only the exceptions of drawing.
++function unhooked_graph_to_figure end
++
++function graph_to_figure(graph::Graph; kind::FigureKind = PlainFigure)::PlotlyFigure
++    validate(ValidationContext(["graph"]), graph)
++    try
++        return unhooked_graph_to_figure(graph; kind)
++    catch exception
++        INVALID_GRAPH_HOOK[](graph, exception, "graph_to_figure")
++        rethrow()
++    end
++end
++
+ """
+     graph_to_json(graph::Graph; kind::FigureKind = PlainFigure)::AbstractString
+
+--- a/src/distributions.jl
++++ b/src/distributions.jl
+@@ -734,7 +734,7 @@
+     return nothing
+ end
+
+-function Common.graph_to_figure(graph::DistributionGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::DistributionGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     traces = Vector{GenericTrace}()
+@@ -787,7 +787,7 @@
+     return plotly_figure(traces, layout)
+ end
+
+-function Common.graph_to_figure(graph::DistributionsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::DistributionsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     implicit_values_range = MaybeRange()
+--- a/src/heatmaps.jl
++++ b/src/heatmaps.jl
+@@ -898,7 +898,7 @@
+     return nothing
+ end
+
+-function Common.graph_to_figure(graph::HeatmapGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::HeatmapGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     traces = Vector{GenericTrace}()
+--- a/src/scatters.jl
++++ b/src/scatters.jl
+@@ -1103,7 +1103,7 @@
+     return nothing
+ end
+
+-function Common.graph_to_figure(graph::PointsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::PointsGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     traces = Vector{GenericTrace}()
+@@ -1971,7 +1971,7 @@
+     )
+ end
+
+-function Common.graph_to_figure(graph::LineGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::LineGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     points_xs = numeric_values(graph.data.x)
+@@ -2456,7 +2456,7 @@
+     return nothing
+ end
+
+-function Common.graph_to_figure(graph::LinesGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
++function Common.unhooked_graph_to_figure(graph::LinesGraph; kind::FigureKind = PlainFigure)::PlotlyFigure
+     validate(ValidationContext(["graph"]), graph)
+
+     lines = graph.data.lines

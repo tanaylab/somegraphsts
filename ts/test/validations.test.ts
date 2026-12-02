@@ -1,0 +1,263 @@
+import "./plotly_globals.ts";
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+    InvalidGraphError,
+    is_color,
+    is_string_vector,
+    location,
+    number_text,
+    validate_is_above,
+    validate_is_at_least,
+    validate_is_at_most,
+    validate_is_color,
+    validate_is_finite,
+    validate_is_range,
+    validate_mask_is_not_empty,
+    validate_vector_entries,
+    validate_vector_is_finite,
+    validate_vector_is_not_empty,
+    validate_vector_length,
+    vector_number_type,
+    type Where,
+} from "../src/render/validations.ts";
+
+// Where the values of the tests are.
+const WHERE: Where = ["data", "lines", 1, "x"];
+const OTHER_WHERE: Where = ["data", "lines", 2, "x"];
+
+// Check that a validation throws an `InvalidGraphError` of a path and a message.
+function assert_invalid(validation: () => void, path: string, message: string): void {
+    assert.throws(validation, (error: unknown) => {
+        assert.ok(error instanceof InvalidGraphError);
+        assert.equal(error.path, path);
+        assert.equal(error.message, message);
+        return true;
+    });
+}
+
+describe("InvalidGraphError", () => {
+    it("has the path and the message", () => {
+        const error = new InvalidGraphError(WHERE, "wrong");
+        assert.ok(error instanceof Error);
+        assert.equal(error.name, "InvalidGraphError");
+        assert.equal(error.path, "graph.data.lines[1].x");
+        assert.equal(error.message, "wrong");
+    });
+});
+
+describe("location", () => {
+    it("is the root of no fields", () => {
+        assert.equal(location([]), "graph");
+    });
+
+    it("writes consecutive indices together", () => {
+        assert.equal(location(["data", "entries", "matrix", 0, 2]), "graph.data.entries.matrix[0, 2]");
+    });
+});
+
+describe("number_text", () => {
+    it("writes an integer as is", () => {
+        assert.equal(number_text(-3, "integer"), "-3");
+    });
+
+    it("writes a float as Julia does", () => {
+        assert.equal(number_text(-1, "float32"), "-1.0");
+        assert.equal(number_text(0, "float32"), "0.0");
+        assert.equal(number_text(-0, "float64"), "-0.0");
+        assert.equal(number_text(0.1, "float32"), "0.1");
+        assert.equal(number_text(Math.fround(0.1), "float32"), "0.1");
+        assert.equal(number_text(Math.fround(0.1), "float64"), "0.10000000149011612");
+        assert.equal(number_text(1.5e-4, "float32"), "0.00015");
+        assert.equal(number_text(1e-5, "float32"), "1.0e-5");
+        assert.equal(number_text(1.25e-5, "float64"), "1.25e-5");
+        assert.equal(number_text(123456, "float32"), "123456.0");
+        assert.equal(number_text(999999, "float32"), "999999.0");
+        assert.equal(number_text(1e6, "float32"), "1.0e6");
+        assert.equal(number_text(1234567, "float64"), "1.234567e6");
+        assert.equal(number_text(12345678, "float32"), "1.2345678e7");
+    });
+
+    it("writes the floats which aren't finite as Julia does", () => {
+        assert.equal(number_text(NaN, "float32"), "NaN");
+        assert.equal(number_text(Infinity, "float64"), "Inf");
+        assert.equal(number_text(-Infinity, "float32"), "-Inf");
+    });
+
+    it("knows the type of the numbers of a vector", () => {
+        assert.equal(vector_number_type(new Float64Array(1)), "float64");
+        assert.equal(vector_number_type(new Float32Array(1)), "float32");
+        assert.equal(vector_number_type(new Int32Array(1)), "float32");
+    });
+});
+
+describe("the bounds", () => {
+    it("accept a missing value", () => {
+        validate_is_at_least(WHERE, null, 0, "integer");
+        validate_is_above(WHERE, null, 0, "integer");
+        validate_is_at_most(WHERE, null, 0, "integer");
+        validate_is_finite(WHERE, null, "float32");
+    });
+
+    it("accept a value within them", () => {
+        validate_is_at_least(WHERE, 0, 0, "integer");
+        validate_is_above(WHERE, 0.5, 0, "float32");
+        validate_is_at_most(WHERE, 1, 1, "integer");
+        validate_is_finite(WHERE, -1e30, "float32");
+    });
+
+    it("reject a value beyond them", () => {
+        assert_invalid(
+            () => {
+                validate_is_at_least(WHERE, -1, 0, "float32");
+            },
+            "graph.data.lines[1].x",
+            "too low graph.data.lines[1].x: -1.0\nis not at least: 0",
+        );
+        assert_invalid(
+            () => {
+                validate_is_above(WHERE, 0, 0, "integer");
+            },
+            "graph.data.lines[1].x",
+            "too low graph.data.lines[1].x: 0\nis not above: 0",
+        );
+        assert_invalid(
+            () => {
+                validate_is_above(WHERE, -1, 0, "float32", "(an expression)");
+            },
+            "graph.data.lines[1].x",
+            "too low (an expression): -1.0\nis not above: 0",
+        );
+        assert_invalid(
+            () => {
+                validate_is_at_most(WHERE, 2, 1, "integer");
+            },
+            "graph.data.lines[1].x",
+            "too high graph.data.lines[1].x: 2\nis not at most: 1",
+        );
+        assert_invalid(
+            () => {
+                validate_is_finite(WHERE, -Infinity, "float32");
+            },
+            "graph.data.lines[1].x",
+            "non-finite graph.data.lines[1].x: -Inf",
+        );
+    });
+});
+
+describe("the colors", () => {
+    it("are those Plotly accepts", () => {
+        assert.ok(is_color("red"));
+        assert.ok(is_color(" RED "));
+        assert.ok(is_color("#f00"));
+        assert.ok(is_color("oklch(0.6 0.2 30)"));
+        assert.ok(!is_color("f00"));
+        assert.ok(!is_color("Oobleck"));
+        assert.ok(!is_color(""));
+    });
+
+    it("are validated if specified", () => {
+        validate_is_color(WHERE, null);
+        validate_is_color(WHERE, "lightgrey");
+        assert_invalid(
+            () => {
+                validate_is_color(WHERE, "Oobleck");
+            },
+            "graph.data.lines[1].x",
+            "invalid graph.data.lines[1].x: Oobleck",
+        );
+    });
+});
+
+describe("validate_is_range", () => {
+    it("accepts a missing limit", () => {
+        validate_is_range(WHERE, null, OTHER_WHERE, 0, "float32");
+        validate_is_range(WHERE, 1, OTHER_WHERE, null, "float32");
+    });
+
+    it("accepts a non-empty range", () => {
+        validate_is_range(WHERE, 0, OTHER_WHERE, 1, "float32");
+    });
+
+    it("rejects an empty range", () => {
+        assert_invalid(
+            () => {
+                validate_is_range(WHERE, 1, OTHER_WHERE, 1, "float32");
+            },
+            "graph.data.lines[1].x",
+            "range low limit graph.data.lines[1].x: 1.0\nis not below high limit graph.data.lines[2].x: 1.0",
+        );
+    });
+});
+
+describe("the vectors", () => {
+    it("have the expected length", () => {
+        validate_vector_length(WHERE, null, OTHER_WHERE, 3);
+        validate_vector_length(WHERE, [1, 2, 3], OTHER_WHERE, 3);
+        assert_invalid(
+            () => {
+                validate_vector_length(WHERE, new Float32Array(2), OTHER_WHERE, 3);
+            },
+            "graph.data.lines[1].x",
+            "invalid length of graph.data.lines[1].x: 2\nis different from length of graph.data.lines[2].x: 3",
+        );
+    });
+
+    it("aren't empty", () => {
+        validate_vector_is_not_empty(WHERE, ["a"]);
+        assert_invalid(
+            () => {
+                validate_vector_is_not_empty(WHERE, []);
+            },
+            "graph.data.lines[1].x",
+            "empty vector graph.data.lines[1].x",
+        );
+    });
+
+    it("are masked by a mask which shows something", () => {
+        validate_mask_is_not_empty(WHERE, null);
+        validate_mask_is_not_empty(WHERE, [false, true]);
+        assert_invalid(
+            () => {
+                validate_mask_is_not_empty(WHERE, [false, false]);
+            },
+            "graph.data.lines[1].x",
+            "all entries hidden by graph.data.lines[1].x",
+        );
+    });
+
+    it("validate the entries which the mask shows", () => {
+        const validated: [string, string, number][] = [];
+        const validation = (entry: string, entry_where: Where, index: number) => {
+            validated.push([entry, location(entry_where), index]);
+        };
+        validate_vector_entries(WHERE, null, null, validation);
+        validate_vector_entries(WHERE, ["a", "b", "c"], [true, false, true], validation);
+        assert.deepEqual(validated, [
+            ["a", "graph.data.lines[1].x[0]", 0],
+            ["c", "graph.data.lines[1].x[2]", 2],
+        ]);
+        validate_vector_entries(WHERE, ["d"], null, validation);
+        assert.deepEqual(validated.at(-1), ["d", "graph.data.lines[1].x[0]", 0]);
+    });
+
+    it("of numbers are finite", () => {
+        validate_vector_is_finite(WHERE, null);
+        validate_vector_is_finite(WHERE, ["NaN"]);
+        validate_vector_is_finite(WHERE, new Float32Array([1, 2]));
+        assert_invalid(
+            () => {
+                validate_vector_is_finite(WHERE, new Float64Array([1, NaN, Infinity]));
+            },
+            "graph.data.lines[1].x[1]",
+            "non-finite graph.data.lines[1].x[1]: NaN",
+        );
+    });
+
+    it("hold strings in an array, and numbers in a typed array", () => {
+        assert.ok(is_string_vector(["a"]));
+        assert.ok(!is_string_vector(new Float32Array(1)));
+    });
+});

@@ -1,0 +1,648 @@
+import "./plotly_globals.ts";
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+    continuous_colors_scale,
+    is_default_scale,
+    NAMED_COLOR_SCALES,
+    validate_axis_configuration,
+    validate_bands_configuration,
+    validate_colors_configuration,
+    validate_entities_order,
+    validate_figure_configuration,
+    validate_hover_lines_length,
+    validate_legend_configuration,
+    validate_line_configuration,
+    validate_named_palette,
+    validate_scale_configuration,
+    validate_sizes_configuration,
+} from "../src/render/common.ts";
+import { InvalidGraphError, is_color, type Where } from "../src/render/validations.ts";
+import {
+    AutomaticColors,
+    AxisConfiguration,
+    BandsConfiguration,
+    CategoricalPalette,
+    ColorsConfiguration,
+    type ColorsConfigurationOptions,
+    ContinuousPalette,
+    FigureConfiguration,
+    LegendConfiguration,
+    LineConfiguration,
+    NamedPalette,
+    ScaleConfiguration,
+    SizesConfiguration,
+    VectorEntitiesData,
+    VectorHoverValues,
+} from "../src/schema/types.ts";
+
+// Where the configurations of the tests are, and its path.
+const WHERE: Where = ["configuration", "part"];
+const PART = "graph.configuration.part";
+
+// Check that a validation throws an `InvalidGraphError` at a path (under the part), of a message.
+function assert_invalid(validation: () => void, path: string, message: string): void {
+    assert.throws(validation, (error: unknown) => {
+        assert.ok(error instanceof InvalidGraphError);
+        assert.equal(error.path, `${PART}${path}`);
+        assert.equal(error.message, message);
+        return true;
+    });
+}
+
+describe("the named color scales", () => {
+    it("space a list of colors evenly", () => {
+        assert.deepEqual(continuous_colors_scale(["red", "white", "blue"]), [
+            [0, "red"],
+            [0.5, "white"],
+            [1, "blue"],
+        ]);
+    });
+
+    it("go from 0 to 1 through valid colors", () => {
+        assert.equal(NAMED_COLOR_SCALES.size, 27);
+        for (const [name, scale] of NAMED_COLOR_SCALES) {
+            assert.equal(scale[0]?.[0], 0, name);
+            assert.equal(scale.at(-1)?.[0], 1, name);
+            scale.forEach(([value, color], index) => {
+                assert.ok(index === 0 || value >= (scale[index - 1]?.[0] ?? Infinity), name);
+                assert.ok(is_color(color), `${name}: ${color}`);
+            });
+        }
+    });
+});
+
+describe("validate_figure_configuration", () => {
+    it("accepts the defaults", () => {
+        validate_figure_configuration(WHERE, new FigureConfiguration());
+    });
+
+    it("requires non-negative margins", () => {
+        assert_invalid(
+            () => {
+                validate_figure_configuration(WHERE, new FigureConfiguration({ margins: { top: -1 } }));
+            },
+            ".margins.top",
+            `too low ${PART}.margins.top: -1\nis not at least: 0`,
+        );
+    });
+
+    it("requires positive sizes", () => {
+        assert_invalid(
+            () => {
+                validate_figure_configuration(WHERE, new FigureConfiguration({ data_size: { height: 0 } }));
+            },
+            ".data_size.height",
+            `too low ${PART}.data_size.height: 0\nis not above: 0`,
+        );
+    });
+
+    it("requires a dimension in the size or the data size, not both", () => {
+        validate_figure_configuration(
+            WHERE,
+            new FigureConfiguration({ size: { width: 100 }, data_size: { height: 10 } }),
+        );
+        assert_invalid(
+            () => {
+                validate_figure_configuration(
+                    WHERE,
+                    new FigureConfiguration({ size: { width: 100 }, data_size: { width: 10 } }),
+                );
+            },
+            ".size.width",
+            `can't specify both ${PART}.size.width\nand ${PART}.data_size.width`,
+        );
+    });
+
+    it("requires valid colors", () => {
+        assert_invalid(
+            () => {
+                validate_figure_configuration(WHERE, new FigureConfiguration({ paper_color: "Oobleck" }));
+            },
+            ".paper_color",
+            `invalid ${PART}.paper_color: Oobleck`,
+        );
+    });
+});
+
+describe("validate_scale_configuration", () => {
+    it("accepts a log scale whose limits have a log", () => {
+        validate_scale_configuration(
+            WHERE,
+            new ScaleConfiguration({ log_base: "Log10Base", log_regularization: 1, minimum: -0.5, maximum: 10 }),
+        );
+    });
+
+    it("requires finite limits", () => {
+        assert_invalid(
+            () => {
+                validate_scale_configuration(WHERE, new ScaleConfiguration({ maximum: Infinity }));
+            },
+            ".maximum",
+            `non-finite ${PART}.maximum: Inf`,
+        );
+    });
+
+    it("requires a non-empty range", () => {
+        assert_invalid(
+            () => {
+                validate_scale_configuration(WHERE, new ScaleConfiguration({ minimum: 2, maximum: 1 }));
+            },
+            ".minimum",
+            `range low limit ${PART}.minimum: 2.0\nis not below high limit ${PART}.maximum: 1.0`,
+        );
+    });
+
+    it("requires a log base for a log regularization", () => {
+        assert_invalid(
+            () => {
+                validate_scale_configuration(WHERE, new ScaleConfiguration({ log_regularization: 1 }));
+            },
+            ".log_regularization",
+            `non-zero non-log ${PART}.log_regularization: 1.0`,
+        );
+    });
+
+    it("requires a non-negative log regularization", () => {
+        assert_invalid(
+            () => {
+                validate_scale_configuration(
+                    WHERE,
+                    new ScaleConfiguration({ log_base: "Log2Base", log_regularization: -1 }),
+                );
+            },
+            ".log_regularization",
+            `too low ${PART}.log_regularization: -1.0\nis not at least: 0`,
+        );
+    });
+
+    it("requires limits which have a log", () => {
+        assert_invalid(
+            () => {
+                validate_scale_configuration(WHERE, new ScaleConfiguration({ log_base: "Log2Base", maximum: 0 }));
+            },
+            ".maximum",
+            `too low ${PART}.(maximum + log_regularization): 0.0\nis not above: 0`,
+        );
+    });
+
+    it("requires non-negative ticks digits", () => {
+        assert_invalid(
+            () => {
+                validate_scale_configuration(WHERE, new ScaleConfiguration({ ticks_digits: -1 }));
+            },
+            ".ticks_digits",
+            `too low ${PART}.ticks_digits: -1\nis not at least: 0`,
+        );
+    });
+
+    it("knows the default scale", () => {
+        assert.ok(is_default_scale(new ScaleConfiguration({ ticks_digits: 2 })));
+        assert.ok(!is_default_scale(new ScaleConfiguration({ include_hidden: false })));
+    });
+});
+
+describe("validate_axis_configuration", () => {
+    it("accepts a value position with its value", () => {
+        validate_axis_configuration(
+            WHERE,
+            new AxisConfiguration({ position: "ValuePosition", position_value: 1, ticks_angle: -90 }),
+        );
+    });
+
+    it("requires the value of a value position", () => {
+        assert_invalid(
+            () => {
+                validate_axis_configuration(WHERE, new AxisConfiguration({ position: "ValuePosition" }));
+            },
+            ".position_value",
+            `must specify ${PART}.position_value for a ValuePosition`,
+        );
+    });
+
+    it("requires a value position for a value", () => {
+        assert_invalid(
+            () => {
+                validate_axis_configuration(
+                    WHERE,
+                    new AxisConfiguration({ position: "ZeroPosition", position_value: 1 }),
+                );
+            },
+            ".position_value",
+            `can't specify ${PART}.position_value w/o a ValuePosition`,
+        );
+    });
+
+    it("requires a ticks angle up to 90", () => {
+        assert_invalid(
+            () => {
+                validate_axis_configuration(WHERE, new AxisConfiguration({ ticks_angle: 91 }));
+            },
+            ".ticks_angle",
+            `too high ${PART}.ticks_angle: 91.0\nis not at most: 90`,
+        );
+    });
+
+    it("validates its scale", () => {
+        assert_invalid(
+            () => {
+                validate_axis_configuration(WHERE, new AxisConfiguration({ scale: { ticks_digits: -2 } }));
+            },
+            ".scale.ticks_digits",
+            `too low ${PART}.scale.ticks_digits: -2\nis not at least: 0`,
+        );
+    });
+});
+
+describe("validate_line_configuration", () => {
+    it("requires a positive width", () => {
+        assert_invalid(
+            () => {
+                validate_line_configuration(WHERE, new LineConfiguration({ width: 0 }));
+            },
+            ".width",
+            `too low ${PART}.width: 0.0\nis not above: 0`,
+        );
+    });
+});
+
+describe("validate_bands_configuration", () => {
+    const linear_axis = new AxisConfiguration();
+    const log_axis = new AxisConfiguration({ scale: { log_base: "Log10Base" } });
+
+    it("accepts offsets in order", () => {
+        validate_bands_configuration(
+            WHERE,
+            new BandsConfiguration({ low: { offset: 0.5 }, middle: { offset: 1 }, high: { offset: 2 } }),
+            log_axis,
+        );
+    });
+
+    it("requires positive offsets along a log scale axis", () => {
+        validate_bands_configuration(WHERE, new BandsConfiguration({ middle: { offset: 0 } }), linear_axis);
+        assert_invalid(
+            () => {
+                validate_bands_configuration(WHERE, new BandsConfiguration({ middle: { offset: 0 } }), log_axis);
+            },
+            ".middle.offset",
+            `too low ${PART}.middle.offset: 0.0\nis not above: 0`,
+        );
+    });
+
+    it("requires offsets in order", () => {
+        assert_invalid(
+            () => {
+                validate_bands_configuration(
+                    WHERE,
+                    new BandsConfiguration({ low: { offset: 2 }, high: { offset: 1 } }),
+                    linear_axis,
+                );
+            },
+            ".low.offset",
+            `range low limit ${PART}.low.offset: 2.0\nis not below high limit ${PART}.high.offset: 1.0`,
+        );
+    });
+});
+
+describe("validate_legend_configuration", () => {
+    it("accepts the fields of a shown legend", () => {
+        validate_legend_configuration(
+            WHERE,
+            new LegendConfiguration({
+                show: true,
+                width: 100,
+                height: 1,
+                column: 1,
+                order: -1,
+                font_size: 8,
+                title_font_size: 20,
+            }),
+        );
+    });
+
+    it("requires a shown legend for its fields", () => {
+        assert_invalid(
+            () => {
+                validate_legend_configuration(WHERE, new LegendConfiguration({ order: 1 }));
+            },
+            ".order",
+            `can't specify ${PART}.order w/o ${PART}.show`,
+        );
+        assert_invalid(
+            () => {
+                validate_legend_configuration(WHERE, new LegendConfiguration({ title_font_size: 10 }));
+            },
+            ".title_font_size",
+            `can't specify ${PART}.title_font_size w/o ${PART}.show`,
+        );
+    });
+
+    it("requires a height up to 1", () => {
+        assert_invalid(
+            () => {
+                validate_legend_configuration(WHERE, new LegendConfiguration({ show: true, height: 1.5 }));
+            },
+            ".height",
+            `too high ${PART}.height: 1.5\nis not at most: 1`,
+        );
+    });
+
+    it("requires a column from 1", () => {
+        assert_invalid(
+            () => {
+                validate_legend_configuration(WHERE, new LegendConfiguration({ show: true, column: 0 }));
+            },
+            ".column",
+            `too low ${PART}.column: 0\nis not at least: 1`,
+        );
+    });
+});
+
+describe("validate_sizes_configuration", () => {
+    it("accepts a fixed size", () => {
+        validate_sizes_configuration(WHERE, new SizesConfiguration({ fixed: 3 }));
+    });
+
+    it("rejects percents and ticks", () => {
+        assert_invalid(
+            () => {
+                validate_sizes_configuration(WHERE, new SizesConfiguration({ scale: { percent: true } }));
+            },
+            ".scale.percent",
+            `unsupported ${PART}.scale.percent\n(sizes are not shown as percents)`,
+        );
+        assert_invalid(
+            () => {
+                validate_sizes_configuration(WHERE, new SizesConfiguration({ scale: { ticks_digits: 1 } }));
+            },
+            ".scale.ticks_digits",
+            `unsupported ${PART}.scale.ticks_digits\n(sizes are shown without ticks)`,
+        );
+    });
+
+    it("requires a positive fixed size", () => {
+        assert_invalid(
+            () => {
+                validate_sizes_configuration(WHERE, new SizesConfiguration({ fixed: 0 }));
+            },
+            ".fixed",
+            `too low ${PART}.fixed: 0.0\nis not above: 0`,
+        );
+    });
+
+    it("rejects a scale or a legend with a fixed size", () => {
+        assert_invalid(
+            () => {
+                validate_sizes_configuration(WHERE, new SizesConfiguration({ fixed: 3, scale: { minimum: 1 } }));
+            },
+            ".fixed",
+            `can't specify both ${PART}.fixed\nand ${PART}.scale`,
+        );
+        assert_invalid(
+            () => {
+                validate_sizes_configuration(WHERE, new SizesConfiguration({ fixed: 3, legend: { show: true } }));
+            },
+            ".fixed",
+            `can't specify both ${PART}.fixed\nand ${PART}.legend.show`,
+        );
+    });
+
+    it("requires a positive span", () => {
+        assert_invalid(
+            () => {
+                validate_sizes_configuration(WHERE, new SizesConfiguration({ span: -1 }));
+            },
+            ".span",
+            `too low ${PART}.span: -1.0\nis not above: 0`,
+        );
+    });
+});
+
+// Validate a colors configuration of some options.
+function validate_colors(options: ColorsConfigurationOptions): void {
+    validate_colors_configuration(WHERE, new ColorsConfiguration(options));
+}
+
+describe("validate_colors_configuration", () => {
+    it("accepts a fixed color", () => {
+        validate_colors({ fixed: "red" });
+    });
+
+    it("rejects a palette, a numeric scale or a legend with a fixed color", () => {
+        assert_invalid(
+            () => {
+                validate_colors({ fixed: "red", palette: new AutomaticColors() });
+            },
+            ".fixed",
+            `can't specify both ${PART}.fixed\nand ${PART}.palette`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ fixed: "red", scale: { percent: true } });
+            },
+            ".fixed",
+            `can't specify both ${PART}.fixed\nand any of ${PART}.scale.(minimum,maximum,log_base,percent)`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ fixed: "red", legend: { show: true } });
+            },
+            ".fixed",
+            `can't specify both ${PART}.fixed\nand ${PART}.legend.show`,
+        );
+    });
+
+    it("requires a valid fixed color", () => {
+        assert_invalid(
+            () => {
+                validate_colors({ fixed: "Oobleck" });
+            },
+            ".fixed",
+            `invalid ${PART}.fixed: Oobleck`,
+        );
+    });
+
+    it("validates the name of a named palette", () => {
+        validate_colors({ palette: new NamedPalette({ name: "RdBu_r_c:0.2:0.2_o:0.01:magenta_u:0.01:darkgreen" }) });
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new NamedPalette({ name: "Bleus_r" }) });
+            },
+            ".palette.name",
+            `invalid ${PART}.palette.name: Bleus`,
+        );
+    });
+
+    it("accepts a valid continuous palette", () => {
+        validate_colors({
+            palette: new ContinuousPalette({ values: [1, 2, 2, 3], colors: ["red", "green", "blue", "white"] }),
+            scale: { log_base: "Log10Base" },
+        });
+    });
+
+    it("requires values and a color for each in a continuous palette", () => {
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new ContinuousPalette({ values: [], colors: [] }) });
+            },
+            ".palette.values",
+            `empty vector ${PART}.palette.values`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new ContinuousPalette({ values: [0, 1], colors: ["red"] }) });
+            },
+            ".palette.colors",
+            `invalid length of ${PART}.palette.colors: 1\nis different from length of ${PART}.palette.values: 2`,
+        );
+    });
+
+    it("requires ordered values of a continuous palette", () => {
+        assert_invalid(
+            () => {
+                validate_colors({
+                    palette: new ContinuousPalette({ values: [0, 2, 1], colors: ["red", "green", "blue"] }),
+                });
+            },
+            ".palette.values[1]",
+            `palette value ${PART}.palette.values[1]: 2.0\nis above value ${PART}.palette.values[2]: 1.0`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new ContinuousPalette({ values: [1, 1], colors: ["red", "blue"] }) });
+            },
+            ".palette.values[0]",
+            `range low limit ${PART}.palette.values[0]: 1.0\nis not below high limit ${PART}.palette.values[1]: 1.0`,
+        );
+    });
+
+    it("requires valid colors of a continuous palette", () => {
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new ContinuousPalette({ values: [0, 1], colors: ["red", "Oobleck"] }) });
+            },
+            ".palette.colors[1]",
+            `invalid ${PART}.palette.colors[1]: Oobleck`,
+        );
+    });
+
+    it("requires values of a continuous palette which have a log along a log scale", () => {
+        assert_invalid(
+            () => {
+                validate_colors({
+                    palette: new ContinuousPalette({ values: [0, 1], colors: ["red", "blue"] }),
+                    scale: { log_base: "Log2Base" },
+                });
+            },
+            ".palette.values[0]",
+            `too low ${PART}.(palette.values[0] + scale.log_regularization): 0.0\nis not above: 0`,
+        );
+    });
+
+    it("accepts a valid categorical palette", () => {
+        validate_colors({ palette: new CategoricalPalette({ keys: ["a", "b"], colors: ["red", "blue"] }) });
+    });
+
+    it("requires distinct keys and a color for each in a categorical palette", () => {
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new CategoricalPalette({ keys: [], colors: [] }) });
+            },
+            ".palette",
+            `empty dict ${PART}.palette`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new CategoricalPalette({ keys: ["a", "b"], colors: ["red"] }) });
+            },
+            ".palette.colors",
+            `invalid length of ${PART}.palette.colors: 1\nis different from length of ${PART}.palette.keys: 2`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({
+                    palette: new CategoricalPalette({ keys: ["a", "b", "a"], colors: ["red", "green", "blue"] }),
+                });
+            },
+            ".palette.keys[2]",
+            `duplicate key ${PART}.palette.keys[2]: a`,
+        );
+    });
+
+    it("rejects a numeric scale with a categorical palette", () => {
+        assert_invalid(
+            () => {
+                validate_colors({
+                    palette: new CategoricalPalette({ keys: ["a"], colors: ["red"] }),
+                    scale: { minimum: 0 },
+                });
+            },
+            ".palette",
+            `can't specify both categorical ${PART}.palette\n` +
+                `and any of ${PART}.scale.(minimum,maximum,log_base,percent)`,
+        );
+    });
+});
+
+describe("validate_named_palette", () => {
+    // Check that a palette name has an invalid suffix.
+    function assert_invalid_suffix(name: string): void {
+        assert_invalid(
+            () => {
+                validate_named_palette([...WHERE, "name"], name);
+            },
+            ".name",
+            `invalid ${PART}.name: ${name}`,
+        );
+    }
+
+    it("accepts the suffixes", () => {
+        for (const name of ["Blues_r", "Blues_z:0.3:0.2", "RdBu_c:0:0.5", "Reds_o:0.01:magenta", "Reds_u:0.5:#00f"]) {
+            validate_named_palette(WHERE, name);
+        }
+    });
+
+    it("rejects a bad suffix", () => {
+        for (const name of [
+            "Blues_",
+            "Blues_r:1",
+            "Blues_x:0.1:0.2",
+            "Blues_z:0.1",
+            "Blues_z:0.1:0.2:0.3",
+            "Blues_z:1:0.2",
+            "Blues_c:0.1: ",
+            "Blues_o:0.1:Oobleck",
+            "Blues_u:-0.1:red",
+        ]) {
+            assert_invalid_suffix(name);
+        }
+    });
+});
+
+describe("validate_hover_lines_length", () => {
+    it("requires an entry per entity in each line", () => {
+        const lines = [new VectorHoverValues({ values: [1, 2] }), new VectorHoverValues({ values: ["a"] })];
+        assert_invalid(
+            () => {
+                validate_hover_lines_length(WHERE, lines, ["data", "x"], 2);
+            },
+            ".hover_lines[1]",
+            `invalid length of ${PART}.hover_lines[1]: 1\nis different from length of graph.data.x: 2`,
+        );
+    });
+});
+
+describe("validate_entities_order", () => {
+    it("requires an entry per entity", () => {
+        validate_entities_order(WHERE, new VectorEntitiesData({ order: [1, 0] }), ["data", "x"], 2);
+        assert_invalid(
+            () => {
+                validate_entities_order(WHERE, new VectorEntitiesData({ order: [0] }), ["data", "x"], 2);
+            },
+            ".order",
+            `invalid length of ${PART}.order: 1\nis different from length of graph.data.x: 2`,
+        );
+    });
+});

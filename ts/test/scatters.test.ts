@@ -1,0 +1,341 @@
+import "./plotly_globals.ts";
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { validate_graph } from "../src/render/scatters.ts";
+import { InvalidGraphError } from "../src/render/validations.ts";
+import { Box, Edge, Point, PointsGraph, VectorHoverTexts } from "../src/schema/types.ts";
+import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
+import { invalid_fixture_names, read_invalid_fixture, wire_case_value } from "./parity_fixtures.ts";
+
+// The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
+const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
+    "points.position.value.~range":
+        "The position of an axis' line is checked when it is drawn, against the range of the other axis.",
+};
+
+// The fixtures of the invalid points graphs.
+const POINTS_FIXTURES = invalid_fixture_names().filter((name) => read_invalid_fixture(name).type === "PointsGraph");
+
+// The listed message differences which some fixture used.
+const used_differences = new Set<string>();
+
+describe("the invalid points graphs of SomeGraphs.jl", () => {
+    it("exist", () => {
+        assert.ok(POINTS_FIXTURES.length > 0);
+    });
+
+    it("are rejected when drawn only as listed", () => {
+        assert.deepEqual(
+            POINTS_FIXTURES.filter((name) => read_invalid_fixture(name).thrown_by === "graph_to_figure"),
+            Object.keys(DRAWING_FIXTURES).sort(),
+        );
+    });
+
+    for (const name of POINTS_FIXTURES) {
+        const fixture = read_invalid_fixture(name);
+        if (fixture.thrown_by !== "validate") {
+            continue;
+        }
+        it(`reject ${name}`, () => {
+            const graph = wire_case_value(fixture);
+            assert.ok(graph instanceof PointsGraph);
+            const difference = MESSAGE_DIFFERENCES[name];
+            if (difference !== undefined) {
+                used_differences.add(name);
+            }
+            const message = difference?.message ?? our_message_of(fixture.message);
+            const path = difference?.path ?? message_path(message);
+            assert.throws(
+                () => {
+                    validate_graph(graph);
+                },
+                (error: unknown) => {
+                    assert.ok(error instanceof InvalidGraphError);
+                    assert.equal(error.message, message);
+                    assert.equal(error.path, path);
+                    return true;
+                },
+            );
+        });
+    }
+
+    it("use every listed message difference and rename", () => {
+        assert.deepEqual(
+            [...used_differences].sort(),
+            Object.keys(MESSAGE_DIFFERENCES)
+                .filter((name) => name.startsWith("points."))
+                .sort(),
+        );
+        assert.equal(USED_RENAMES.size, JULIA_RENAMES.length);
+    });
+});
+
+// A valid points graph: 11 points, on a parabola.
+function points_graph(): PointsGraph {
+    const xs = Array.from({ length: 11 }, (_value, index) => index * 10);
+    return new PointsGraph({
+        data: { x: { vector: xs }, y: { vector: xs.map((x) => (x / 10) ** 2) } },
+    });
+}
+
+// Check that changing a valid points graph makes it invalid, with an error at a path, of a message.
+function assert_invalid(change: (graph: PointsGraph) => void, path: string, message: string): void {
+    const graph = points_graph();
+    change(graph);
+    assert.throws(
+        () => {
+            validate_graph(graph);
+        },
+        (error: unknown) => {
+            assert.ok(error instanceof InvalidGraphError);
+            assert.equal(error.path, path);
+            assert.equal(error.message, message);
+            return true;
+        },
+    );
+}
+
+// Check that changing a valid points graph leaves it valid.
+function assert_valid(change: (graph: PointsGraph) => void): void {
+    const graph = points_graph();
+    change(graph);
+    validate_graph(graph);
+}
+
+describe("validate_graph of a points graph", () => {
+    it("accepts a valid graph", () => {
+        validate_graph(points_graph());
+    });
+
+    describe("of the data", () => {
+        it("requires numeric coordinates", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.y.vector = null;
+                },
+                "graph.data.y.vector",
+                "must specify graph.data.y.vector",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.x.vector = new Float32Array([1, NaN]);
+                },
+                "graph.data.x.vector[1]",
+                "non-finite graph.data.x.vector[1]: NaN",
+            );
+        });
+
+        it("requires some points", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.x.vector = new Float32Array();
+                    graph.data.y.vector = new Float32Array();
+                },
+                "graph.data.x.vector",
+                "empty vector graph.data.x.vector",
+            );
+        });
+
+        it("requires an entry per point", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.y.vector = [1, 2];
+                },
+                "graph.data.y.vector",
+                "invalid length of graph.data.y.vector: 2\nis different from length of graph.data.x.vector: 11",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.points.entities.hover_lines = [new VectorHoverTexts({ texts: ["a"] })];
+                },
+                "graph.data.points.entities.hover_lines[0]",
+                "invalid length of graph.data.points.entities.hover_lines[0]: 1\n" +
+                    "is different from length of graph.data.x.vector: 11",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.points.entities.order = [0];
+                },
+                "graph.data.points.entities.order",
+                "invalid length of graph.data.points.entities.order: 1\n" +
+                    "is different from length of graph.data.x.vector: 11",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.borders.mask = [true];
+                },
+                "graph.data.borders.mask",
+                "invalid length of graph.data.borders.mask: 1\nis different from length of graph.data.x.vector: 11",
+            );
+        });
+
+        it("accepts labels of named points", () => {
+            assert_valid((graph) => {
+                graph.data.points.entities.names = Array.from({ length: 11 }, (_value, index) => String(index));
+                graph.data.points.label_directions = Array.from({ length: 11 }, () => "UpDirection" as const);
+            });
+            assert_valid((graph) => {
+                graph.data.points.label_directions = Array.from({ length: 11 }, () => null);
+            });
+        });
+
+        it("requires finite border colors", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.borders.colors.vector = new Float64Array(11).fill(Infinity);
+                },
+                "graph.data.borders.colors.vector[0]",
+                "non-finite graph.data.borders.colors.vector[0]: Inf",
+            );
+        });
+
+        it("requires an entry per edge", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.edges.sizes.vector = [1];
+                },
+                "graph.data.edges.sizes.vector",
+                "invalid length of graph.data.edges.sizes.vector: 1\n" +
+                    "is different from length of graph.data.edges.points: 0",
+            );
+        });
+
+        it("requires edges between points", () => {
+            assert_valid((graph) => {
+                graph.data.edges.points = [new Edge({ source: 0, target: 10 })];
+            });
+            assert_valid((graph) => {
+                graph.data.edges.points = [new Edge({ source: 0, target: 11 })];
+                graph.data.edges.entities.mask = [false];
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.data.edges.points = [new Edge({ source: 0, target: 1 }), new Edge({ source: 0, target: 11 })];
+                },
+                "graph.data.edges.points[1].target",
+                "too high graph.data.edges.points[1].target: 11\nis not at most: 10",
+            );
+        });
+    });
+
+    describe("of the selection", () => {
+        it("accepts a box or a polygon", () => {
+            assert_valid((graph) => {
+                graph.data.selection.box = new Box({ x0: 0, x1: 10, y0: 0, y1: 10 });
+            });
+            assert_valid((graph) => {
+                graph.data.selection.polygon = [
+                    new Point({ x: 0, y: 0 }),
+                    new Point({ x: 1, y: 0 }),
+                    new Point({ x: 0, y: 1 }),
+                ];
+            });
+        });
+
+        it("requires finite coordinates", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.selection.box = new Box({ x0: 0, x1: NaN, y0: 0, y1: 10 });
+                },
+                "graph.data.selection.box.x1",
+                "non-finite graph.data.selection.box.x1: NaN",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.selection.polygon = [
+                        new Point({ x: 0, y: 0 }),
+                        new Point({ x: 1, y: Infinity }),
+                        new Point({ x: 0, y: 1 }),
+                    ];
+                },
+                "graph.data.selection.polygon[1]",
+                "non-finite graph.data.selection.polygon[1]: Inf",
+            );
+        });
+
+        it("requires the X limits of a box in order", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.selection.box = new Box({ x0: 2, x1: 1, y0: 0, y1: 10 });
+                },
+                "graph.data.selection.box.x0",
+                "range low limit graph.data.selection.box.x0: 2.0\n" +
+                    "is above high limit graph.data.selection.box.x1: 1.0",
+            );
+        });
+
+        it("requires a polygon of at least 3 vertices", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.selection.polygon = [new Point({ x: 0, y: 0 })];
+                },
+                "graph.data.selection.polygon",
+                "too few vertices in graph.data.selection.polygon: 1\nis not at least: 3",
+            );
+        });
+
+        it("requires coordinates which have a log along a log scale axis", () => {
+            assert_valid((graph) => {
+                graph.configuration.x_axis.scale.log_base = "Log10Base";
+                graph.data.x.vector = graph.data.y.vector;
+                graph.configuration.x_axis.scale.log_regularization = 1;
+                graph.data.selection.box = new Box({ x0: 0, x1: 10, y0: -10, y1: 10 });
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.y_axis.scale.log_base = "Log2Base";
+                    graph.configuration.y_axis.scale.log_regularization = 1;
+                    graph.data.selection.box = new Box({ x0: 0, x1: 10, y0: -1, y1: 10 });
+                },
+                "graph.data.selection.box.y0",
+                "too low (graph.data.selection.box.y0 + graph.configuration.y_axis.scale.log_regularization): 0.0\n" +
+                    "is not above: 0",
+            );
+        });
+    });
+
+    describe("of the configuration", () => {
+        it("requires the sizes of a shown legend of sizes", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.borders.sizes.legend.show = true;
+                },
+                "graph.data.borders.sizes.vector",
+                "must specify graph.data.borders.sizes.vector\nfor graph.configuration.borders.sizes.legend.show",
+            );
+        });
+
+        it("accepts solid label lines", () => {
+            assert_valid((graph) => {
+                graph.configuration.labels.border.style = "SolidLine";
+            });
+        });
+
+        it("requires matching scales for the diagonal bands", () => {
+            assert_valid((graph) => {
+                graph.configuration.diagonal_bands.middle.offset = 1;
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.y_axis.scale.percent = true;
+                    graph.data.diagonal_bands.high_offset = 2;
+                },
+                "graph.configuration.x_axis.scale.percent",
+                "diagonal bands require graph.configuration.(x_axis.scale.percent == y_axis.scale.percent)",
+            );
+        });
+
+        it("requires the coordinates to have a log along a log scale axis", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.x_axis.scale.log_base = "Log10Base";
+                },
+                "graph.data.x.vector[0]",
+                "too low graph.data.x.vector.([0] + graph.configuration.x_axis.scale.log_regularization): 0.0\n" +
+                    "is not above: 0",
+            );
+        });
+    });
+});

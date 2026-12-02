@@ -1,6 +1,7 @@
 # Capture a graph of SomeGraphs.jl's tests as the parity fixtures of SomeGraphs.js: the graph as the wire JSON of the
 # schema's structs, its Plotly figure as JSON, and a heatmap's placement as wire JSON. The tests' `test_html` calls
-# `capture_graph` (see `test_html_hook.jl`).
+# `capture_graph` (see `test_html_hook.jl`). A graph which fails to validate or to draw is captured with its error by
+# `capture_invalid_graph`, which the patched SomeGraphs.jl calls (see `src.patch`).
 #
 # The converter maps SomeGraphs.jl's structs to the schema's structs of the same names, field by field. The fields which
 # `differences.json` lists as missing from the schema (the caches of drawing) are skipped. Any other field the schema
@@ -11,9 +12,11 @@
 module ParityCapture
 
 export capture_graph
+export capture_invalid_graph
 
 import Distances
 import JSON
+import NestedTests
 import SomeGraphs
 
 using OrderedCollections
@@ -123,6 +126,80 @@ function captured_case(make_case::Function, page_path::AbstractString)::Maybe{Or
         end
         return nothing
     end
+end
+
+# The directory of the fixtures of the invalid graphs, beside the pages.
+const INVALID_DIRECTORY = joinpath("actual", "invalid")
+
+# The text of the fixture of each invalid graph, by its name. A later pass of a test may repeat a throw.
+const INVALID_FIXTURES = Dict{String, String}()
+
+"""
+    capture_invalid_graph(graph::SomeGraphs.Graph, exception::Any, thrower::AbstractString)::Nothing
+
+Write the fixture of a `graph` whose `validate` or `graph_to_figure` (the `thrower`) threw an `exception`, as
+`actual/invalid/<name>.json`. The name is the NestedTests path of the current test, with `.` for `/`. Another throw in
+the same test, of another graph or error, adds `.2`, `.3` and so on to the name. The same throw again is skipped. The
+fixture is the wire case of the graph, with the `test`, the `thrown_by` and the `message` (as `showerror` shows the
+exception).
+
+A graph which the schema rejects isn't written. Its test, its message and the schema's error are added to
+`actual/invalid_rejected.txt` instead. A graph which the converter fails on is added to `actual/capture_failures.txt`.
+"""
+function capture_invalid_graph(graph::SomeGraphs.Graph, exception::Any, thrower::AbstractString)::Nothing
+    if exception isa InterruptException
+        return nothing
+    end
+    test = NestedTests.test_name()
+    message = sprint(showerror, exception)
+    if isempty(test)
+        error("a graph failed outside of any test: $(message)")
+    end
+    fixture = try
+        graph_case(graph)
+    catch conversion_exception
+        if conversion_exception isa InterruptException
+            rethrow()
+        end
+        conversion_message = sprint(showerror, conversion_exception)
+        # The converter fails with an `ErrorException`, and the schema with any other.
+        if conversion_exception isa ErrorException
+            open(joinpath("actual", "capture_failures.txt"), "a") do file
+                println(file, "$(test): $(conversion_message)")
+                return nothing
+            end
+        else
+            open(joinpath("actual", "invalid_rejected.txt"), "a") do file
+                println(file, "$(test): $(indented(message))")
+                println(file, "    rejected by the schema: $(indented(conversion_message))")
+                return nothing
+            end
+        end
+        return nothing
+    end
+    fixture["test"] = test
+    fixture["thrown_by"] = thrower
+    fixture["message"] = message
+    text = JSON.json(fixture)
+    base_name = replace(test, "/" => ".")
+    name = base_name
+    n_names = 1
+    while haskey(INVALID_FIXTURES, name)
+        if INVALID_FIXTURES[name] == text
+            return nothing
+        end
+        n_names += 1
+        name = "$(base_name).$(n_names)"
+    end
+    INVALID_FIXTURES[name] = text
+    mkpath(INVALID_DIRECTORY)
+    write_json(joinpath(INVALID_DIRECTORY, "$(name).json"), fixture)
+    return nothing
+end
+
+# A text whose lines after the first are indented, for a list of texts.
+function indented(text::AbstractString)::String
+    return replace(text, "\n" => "\n    ")
 end
 
 # The wire case of a graph, whose type is named after its data (`PointsGraph` for `PointsGraphData`).

@@ -1,0 +1,99 @@
+// The parity fixtures, which `make capture` captures from the tests of SomeGraphs.jl: each graph's wire case, and each
+// invalid graph's wire case with the error SomeGraphs.jl gave for it.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { from_wire, SCHEMA_VERSION, type SchemaTypes } from "../src/schema/types.ts";
+
+/** The directory of the fixtures of the invalid graphs. */
+export const INVALID_FIXTURES = join(import.meta.dirname, "..", "..", "scripts", "test", "parity", "invalid");
+
+/** A buffer of a wire case: its dtype, its values, and a matrix's rows, columns and layout. */
+interface CaseBuffer {
+    readonly dtype: string;
+    readonly values: readonly (number | boolean | string)[];
+    readonly rows?: number;
+    readonly columns?: number;
+    readonly layout?: string;
+}
+
+/** A wire case: the name of the type of a value, its wire value, and its buffers. */
+interface WireCase {
+    readonly type: keyof SchemaTypes;
+    readonly value: unknown;
+    readonly buffers: readonly CaseBuffer[];
+}
+
+/** The fixture of an invalid graph: its wire case, and the error which SomeGraphs.jl gave for it. */
+export interface InvalidFixture extends WireCase {
+    /** The NestedTests path of the test which gave the graph. */
+    readonly test: string;
+    /** The function which threw the error: `validate`, or `graph_to_figure` when drawing the valid graph. */
+    readonly thrown_by: "validate" | "graph_to_figure";
+    /** The error, as Julia's `showerror` shows it. */
+    readonly message: string;
+}
+
+/**
+ * The names of the fixtures of the invalid graphs, which are the paths of their tests with `.` for `/`.
+ *
+ * @returns The names, sorted.
+ */
+export function invalid_fixture_names(): string[] {
+    return readdirSync(INVALID_FIXTURES)
+        .filter((file) => file.endsWith(".json"))
+        .map((file) => file.slice(0, -".json".length))
+        .sort();
+}
+
+/**
+ * Read the fixture of an invalid graph.
+ *
+ * @param name The name of the fixture.
+ * @returns The fixture.
+ */
+export function read_invalid_fixture(name: string): InvalidFixture {
+    return JSON.parse(readFileSync(join(INVALID_FIXTURES, `${name}.json`), "utf8")) as InvalidFixture;
+}
+
+/**
+ * The value of a wire case, read with `from_wire`.
+ *
+ * @param wire_case The wire case.
+ * @returns The value.
+ */
+export function wire_case_value(wire_case: WireCase): SchemaTypes[keyof SchemaTypes] {
+    const descriptions = wire_case.buffers.map(({ dtype, values, rows, columns, layout }) =>
+        layout === undefined ? { dtype, length: values.length } : { dtype, rows, columns, layout },
+    );
+    const message = { version: SCHEMA_VERSION, buffers: descriptions, value: wire_case.value };
+    return from_wire(wire_case.type, JSON.stringify(message), wire_case.buffers.map(encoded_buffer));
+}
+
+// The typed array of each numeric dtype.
+const NUMBER_ARRAYS: Readonly<Record<string, new (values: readonly number[]) => ArrayBufferView>> = {
+    float32: Float32Array,
+    float64: Float64Array,
+    int8: Int8Array,
+    int16: Int16Array,
+    int32: Int32Array,
+    uint8: Uint8Array,
+    uint16: Uint16Array,
+    uint32: Uint32Array,
+};
+
+// The bytes of a buffer of a wire case.
+function encoded_buffer({ dtype, values }: CaseBuffer): ArrayBufferView {
+    if (dtype === "string") {
+        return new TextEncoder().encode(values.map((value) => `${String(value)}\0`).join(""));
+    }
+    if (dtype === "bool") {
+        return new Uint8Array(values.map((value) => (value === true ? 1 : 0)));
+    }
+    const array = NUMBER_ARRAYS[dtype];
+    if (array === undefined) {
+        throw new Error(`a buffer of a fixture has an unknown dtype: ${dtype}`);
+    }
+    return new array(values.map(Number));
+}
