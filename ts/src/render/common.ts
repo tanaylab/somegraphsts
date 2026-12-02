@@ -1,5 +1,5 @@
-// The parts shared by all the kinds of graphs: the named color scales, and the validation of the configurations and
-// data which every kind of graph may have.
+// The parts shared by all the kinds of graphs: the named color scales, the validation of the configurations and data
+// which every kind of graph may have, the Plotly figure, angles in degrees, and the texts of hover lines.
 
 import type {
     AxisConfiguration,
@@ -20,6 +20,7 @@ import type {
 import {
     InvalidGraphError,
     is_color,
+    is_string_vector,
     location,
     number_text,
     validate_is_above,
@@ -924,4 +925,148 @@ export function validate_entities_order(
     n_entities: number,
 ): void {
     validate_vector_length([...where, "order"], entities.order, base_where, n_entities);
+}
+
+/** A Plotly object: a trace, the layout, or a part of them, as JSON. */
+export type PlotlyObject = Record<string, unknown>;
+
+/** A Plotly figure, as JSON: its traces, its layout, its configuration and its (empty) frames. */
+export interface PlotlyFigure {
+    /** The traces. */
+    readonly data: PlotlyObject[];
+    /** The layout. */
+    readonly layout: PlotlyObject;
+    /** The configuration of the figure's behavior in a page. */
+    readonly config: PlotlyObject;
+    /** The frames of an animation (none). */
+    readonly frames: PlotlyObject[];
+}
+
+/** Plotly's default width of a figure, in pixels. */
+export const PLOTLY_DEFAULT_WIDTH = 700;
+
+/** Plotly's default height of a figure, in pixels. */
+export const PLOTLY_DEFAULT_HEIGHT = 450;
+
+/** A range of values: its `minimum` and its `maximum`. */
+export interface Range {
+    /** The lowest value. */
+    readonly minimum: number;
+    /** The highest value. */
+    readonly maximum: number;
+}
+
+/** A size in pixels, which may be fractional. */
+export interface Size {
+    /** The width. */
+    readonly width: number;
+    /** The height. */
+    readonly height: number;
+}
+
+/**
+ * The sine of an angle in degrees, as Julia's `sind` computes it: exactly 0, 1 or -1 at the multiples of 90.
+ *
+ * @param degrees The angle.
+ * @returns The sine.
+ */
+export function sind(degrees: number): number {
+    const reduced = degrees % 360;
+    const magnitude = Math.abs(reduced);
+    const sign = Math.sign(reduced);
+    if (reduced === 0) {
+        return reduced;
+    } else if (magnitude < 45) {
+        return Math.sin(radians(reduced));
+    } else if (magnitude <= 135) {
+        return sign * Math.cos(radians(90 - magnitude));
+    } else if (magnitude === 180) {
+        return sign * 0;
+    } else if (magnitude < 225) {
+        return Math.sin(radians((180 - magnitude) * sign));
+    } else if (magnitude <= 315) {
+        return -sign * Math.cos(radians(270 - magnitude));
+    } else {
+        return Math.sin(radians(reduced - sign * 360));
+    }
+}
+
+/**
+ * The cosine of an angle in degrees, as Julia's `cosd` computes it: exactly 0, 1 or -1 at the multiples of 90.
+ *
+ * @param degrees The angle.
+ * @returns The cosine.
+ */
+export function cosd(degrees: number): number {
+    const magnitude = Math.abs(degrees % 360);
+    if (magnitude <= 45) {
+        return Math.cos(radians(magnitude));
+    } else if (magnitude < 135) {
+        return Math.sin(radians(90 - magnitude));
+    } else if (magnitude <= 225) {
+        return -Math.cos(radians(180 - magnitude));
+    } else if (magnitude < 315) {
+        return Math.sin(radians(magnitude - 270));
+    } else {
+        return Math.cos(radians(360 - magnitude));
+    }
+}
+
+/**
+ * The angle in degrees of a direction, as Julia's `atand` computes it: from the X axis toward the Y axis, from -180 to
+ * 180.
+ *
+ * @param y The Y of the direction.
+ * @param x The X of the direction.
+ * @returns The angle.
+ */
+export function atand(y: number, x: number): number {
+    return Math.atan2(y, x) * (180 / Math.PI);
+}
+
+// An angle in degrees, in radians.
+function radians(degrees: number): number {
+    return degrees * (Math.PI / 180);
+}
+
+/**
+ * The hover text of each entry: its hover lines joined by `<br>`, in their order, or `null` if there are none. A line
+ * which the hover of an entry already has is not added again (e.g. when the same property both annotates and groups
+ * the entities).
+ *
+ * @param hover_lines The hover lines.
+ * @returns The text of each entry.
+ */
+export function hover_lines_texts(hover_lines: readonly VectorHoverLine[]): string[] | null {
+    let joined_texts: string[] | null = null;
+    for (const line of hover_lines) {
+        joined_texts = joined_hover_texts(joined_texts, hover_line_texts(line));
+    }
+    return joined_texts;
+}
+
+// The text of each entry of a hover line: its text, or its value prefixed by the line's title (if any). Only values
+// which are strings without a format are shown as text.
+function hover_line_texts(line: VectorHoverLine): readonly string[] {
+    if (line.kind === "VectorHoverTexts") {
+        return line.texts;
+    }
+    const values = line.values;
+    if (!is_string_vector(values) || line.hover_format !== null) {
+        throw new Error("not implemented: hover values which are numbers, or have a hover_format");
+    }
+    const title = line.title;
+    return title === null ? values : values.map((value) => `${title}: ${value}`);
+}
+
+// The hover text of each entry with the `texts` of one more line added below the `joined_texts` of the lines before it,
+// unless the entry already has that line.
+function joined_hover_texts(joined_texts: readonly string[] | null, texts: readonly string[]): string[] {
+    if (joined_texts === null) {
+        return [...texts];
+    }
+    return texts.map((text, index) => {
+        const joined_text = joined_texts[index] as string;
+        return joined_text.split("<br>").includes(text) ? joined_text : `${joined_text}<br>${text}`;
+    });
 }

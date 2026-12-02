@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type FigureDifference, first_difference, type Tolerance } from "./figure_comparison.ts";
+import { type FigureDifference, first_difference, PIXEL_PATHS, type PixelPath } from "./figure_comparison.ts";
 
 // A Plotly binary array of some values, in the typed array of its dtype, with an optional shape.
 function binary_array(dtype: string, values: ArrayBufferView, shape?: unknown): Record<string, unknown> {
@@ -21,14 +21,14 @@ function figure(): Record<string, unknown> {
     };
 }
 
-// The difference of the comparison of the figure with a changed figure, with the tolerances.
+// The difference of the comparison of the figure with a changed figure, with the pixel paths.
 function changed_difference(
     change: (changed: Record<string, unknown>) => void,
-    tolerances: readonly Tolerance[] = [],
+    pixel_paths: readonly PixelPath[] = [],
 ): FigureDifference | null {
     const changed = figure();
     change(changed);
-    return first_difference(changed, figure(), tolerances);
+    return first_difference(changed, figure(), pixel_paths);
 }
 
 // The trace of a figure at an index.
@@ -36,8 +36,8 @@ function trace(changed: Record<string, unknown>, index: number): Record<string, 
     return (changed.data as Record<string, unknown>[])[index] as Record<string, unknown>;
 }
 
-// The tolerance of the X coordinates of every trace.
-const X_TOLERANCE: Tolerance = { path: "data[*].x", maximal_difference: 0.01, reason: "a test" };
+// The X coordinates of every trace, as pixel values.
+const X_PIXELS: PixelPath = { path: "data[*].x", reason: "a test" };
 
 describe("first_difference", () => {
     it("finds no difference between the same figures", () => {
@@ -196,28 +196,47 @@ describe("first_difference of binary arrays", () => {
     });
 });
 
-describe("first_difference with tolerances", () => {
-    it("allows a difference within the tolerance at any index", () => {
+describe("first_difference with the relative tolerance", () => {
+    it("allows a relative difference within it", () => {
+        assert.equal(first_difference([1000, -0.001], [1000.0005, -0.001_000_000_5]), null);
+    });
+
+    it("finds a relative difference beyond it", () => {
+        assert.deepEqual(first_difference([1000], [1000.002]), { path: "[0]", actual: 1000, expected: 1000.002 });
+    });
+
+    it("finds any difference from 0", () => {
+        assert.deepEqual(first_difference([1e-300], [0]), { path: "[0]", actual: 1e-300, expected: 0 });
+    });
+
+    it("applies to the values of a binary array", () => {
+        const values = new Float64Array([1, 2.000_000_1]);
+        assert.equal(first_difference(binary_array("f8", values), binary_array("f8", new Float64Array([1, 2]))), null);
+    });
+});
+
+describe("first_difference with pixel paths", () => {
+    it("allows a difference of a pixel at any index", () => {
         assert.equal(
             changed_difference(
                 (changed) => {
-                    trace(changed, 0).x = [1.005, 2.5, 3];
+                    trace(changed, 0).x = [2, 1.5, 4];
                 },
-                [X_TOLERANCE],
+                [X_PIXELS],
             ),
             null,
         );
     });
 
-    it("finds a difference beyond the tolerance", () => {
+    it("finds a difference beyond a pixel", () => {
         assert.deepEqual(
             changed_difference(
                 (changed) => {
-                    trace(changed, 0).x = [1.02, 2.5, 3];
+                    trace(changed, 0).x = [2.5, 2.5, 3];
                 },
-                [X_TOLERANCE],
+                [X_PIXELS],
             ),
-            { path: "data[0].x[0]", actual: 1.02, expected: 1 },
+            { path: "data[0].x[0]", actual: 2.5, expected: 1 },
         );
     });
 
@@ -225,62 +244,46 @@ describe("first_difference with tolerances", () => {
         assert.deepEqual(
             changed_difference(
                 (changed) => {
-                    trace(changed, 0).y = [0.105, -0.5, null];
+                    trace(changed, 0).y = [0.5, -0.5, null];
                 },
-                [X_TOLERANCE],
+                [X_PIXELS],
             )?.path,
             "data[0].y[0]",
         );
-        const tolerance = { path: "layout.x", maximal_difference: 1, reason: "a test" };
         assert.deepEqual(
             changed_difference(
                 (changed) => {
                     changed.layout = { xaxis: { range: [0, 10.5] }, title: { text: "Title" }, showlegend: false };
                 },
-                [tolerance],
+                [{ path: "layout.x", reason: "a test" }],
             )?.path,
             "layout.xaxis.range[1]",
         );
     });
 
     it("applies to the values of a binary array", () => {
-        const tolerance = { path: "data[1].z", maximal_difference: 0.5, reason: "a test" };
         assert.equal(
             changed_difference(
                 (changed) => {
-                    trace(changed, 1).z = binary_array("f4", new Float32Array([1, 2, 3, 4, 5, 6.25]), "2,3");
+                    trace(changed, 1).z = binary_array("f4", new Float32Array([1, 2, 3, 4, 5, 7]), "2,3");
                 },
-                [tolerance],
+                [{ path: "data[1].z", reason: "a test" }],
             ),
             null,
-        );
-    });
-
-    it("takes the first tolerance which covers the path", () => {
-        const strict = { path: "data[0]", maximal_difference: 0, reason: "a test" };
-        assert.equal(
-            changed_difference(
-                (changed) => {
-                    trace(changed, 0).x = [1.005, 2.5, 3];
-                },
-                [X_TOLERANCE, strict],
-            ),
-            null,
-        );
-        assert.deepEqual(
-            changed_difference(
-                (changed) => {
-                    trace(changed, 0).x = [1.005, 2.5, 3];
-                },
-                [strict, X_TOLERANCE],
-            )?.path,
-            "data[0].x[0]",
         );
     });
 
     it("escapes the other characters of its path", () => {
-        const tolerance = { path: "a.b+c", maximal_difference: 1, reason: "a test" };
-        assert.equal(first_difference({ a: { "b+c": 1 } }, { a: { "b+c": 2 } }, [tolerance]), null);
-        assert.deepEqual(first_difference({ a: { bbc: 1 } }, { a: { bbc: 2 } }, [tolerance])?.path, "a.bbc");
+        const pixel_path = { path: "a.b+c", reason: "a test" };
+        assert.equal(first_difference({ a: { "b+c": 1 } }, { a: { "b+c": 2 } }, [pixel_path]), null);
+        assert.deepEqual(first_difference({ a: { bbc: 1 } }, { a: { bbc: 2 } }, [pixel_path])?.path, "a.bbc");
+    });
+
+    it("are listed each once, with a reason", () => {
+        const paths = PIXEL_PATHS.map(({ path }) => path);
+        assert.equal(new Set(paths).size, paths.length);
+        for (const { path, reason } of PIXEL_PATHS) {
+            assert.notEqual(reason, "", path);
+        }
     });
 });

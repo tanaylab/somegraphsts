@@ -4,9 +4,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+    atand,
     continuous_colors_scale,
+    cosd,
+    hover_lines_texts,
     is_default_scale,
     NAMED_COLOR_SCALES,
+    sind,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_colors_configuration,
@@ -32,9 +36,11 @@ import {
     LegendConfiguration,
     LineConfiguration,
     NamedPalette,
+    NumberFormat,
     ScaleConfiguration,
     SizesConfiguration,
     VectorEntitiesData,
+    VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
 
@@ -644,5 +650,67 @@ describe("validate_entities_order", () => {
             ".order",
             `invalid length of ${PART}.order: 1\nis different from length of graph.data.x: 2`,
         );
+    });
+});
+
+describe("the trigonometry in degrees", () => {
+    it("is exact at the multiples of 90", () => {
+        for (const [degrees, sine, cosine] of [
+            [0, 0, 1],
+            [90, 1, 0],
+            [180, 0, -1],
+            [270, -1, 0],
+            [360, 0, 1],
+            [-90, -1, 0],
+            [-180, -0, -1],
+            [450, 1, 0],
+        ]) {
+            assert.equal(sind(degrees as number), sine, `sind(${String(degrees)})`);
+            assert.equal(cosd(degrees as number), cosine, `cosd(${String(degrees)})`);
+        }
+        assert.ok(Object.is(sind(-180), -0));
+    });
+
+    it("is near the sine and cosine elsewhere", () => {
+        for (let degrees = -350; degrees <= 350; degrees += 25) {
+            const radians = (degrees * Math.PI) / 180;
+            assert.ok(Math.abs(sind(degrees) - Math.sin(radians)) < 1e-15, `sind(${String(degrees)})`);
+            assert.ok(Math.abs(cosd(degrees) - Math.cos(radians)) < 1e-15, `cosd(${String(degrees)})`);
+        }
+    });
+
+    it("gives the angle of a direction", () => {
+        assert.equal(atand(1, 1), 45);
+        assert.equal(atand(-1, 0), -90);
+        assert.equal(atand(0, -1), 180);
+    });
+});
+
+describe("hover_lines_texts", () => {
+    it("is null without lines", () => {
+        assert.equal(hover_lines_texts([]), null);
+    });
+
+    it("joins the lines of each entry, without repeating a line", () => {
+        assert.deepEqual(
+            hover_lines_texts([
+                new VectorHoverTexts({ texts: ["a", "b"] }),
+                new VectorHoverValues({ values: ["c", "d"], title: "T" }),
+                new VectorHoverValues({ values: ["a", "e"] }),
+            ]),
+            ["a<br>T: c", "b<br>T: d<br>e"],
+        );
+    });
+
+    it("doesn't yet show numbers, or values with a format", () => {
+        for (const line of [
+            new VectorHoverValues({ values: [1, 2] }),
+            new VectorHoverValues({ values: ["a", "b"], hover_format: new NumberFormat() }),
+        ]) {
+            assert.throws(
+                () => hover_lines_texts([line]),
+                new Error("not implemented: hover values which are numbers, or have a hover_format"),
+            );
+        }
     });
 });

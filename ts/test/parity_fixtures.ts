@@ -1,13 +1,16 @@
-// The parity fixtures, which `make capture` captures from the tests of SomeGraphs.jl: each graph's wire case, and each
-// invalid graph's wire case with the error SomeGraphs.jl gave for it.
+// The parity fixtures, which `make capture` captures from the tests of SomeGraphs.jl: each graph's wire case with the
+// figure SomeGraphs.jl drew for it, and each invalid graph's wire case with the error SomeGraphs.jl gave for it.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { from_wire, SCHEMA_VERSION, type SchemaTypes } from "../src/schema/types.ts";
 
+/** The directory of the fixtures of the graphs. */
+export const GRAPH_FIXTURES = join(import.meta.dirname, "..", "..", "scripts", "test", "parity");
+
 /** The directory of the fixtures of the invalid graphs. */
-export const INVALID_FIXTURES = join(import.meta.dirname, "..", "..", "scripts", "test", "parity", "invalid");
+export const INVALID_FIXTURES = join(GRAPH_FIXTURES, "invalid");
 
 /** A buffer of a wire case: its dtype, its values, and a matrix's rows, columns and layout. */
 interface CaseBuffer {
@@ -33,6 +36,38 @@ export interface InvalidFixture extends WireCase {
     readonly thrown_by: "validate" | "graph_to_figure";
     /** The error, as Julia's `showerror` shows it. */
     readonly message: string;
+}
+
+/**
+ * The names of the fixtures of the graphs, which are the paths of their pages in the tests of SomeGraphs.jl.
+ *
+ * @returns The names, sorted.
+ */
+export function graph_fixture_names(): string[] {
+    return readdirSync(GRAPH_FIXTURES)
+        .filter((file) => file.endsWith(".input.json"))
+        .map((file) => file.slice(0, -".input.json".length))
+        .sort();
+}
+
+/**
+ * Read the wire case of the fixture of a graph.
+ *
+ * @param name The name of the fixture.
+ * @returns The wire case of the graph.
+ */
+export function read_graph_input(name: string): WireCase {
+    return JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.input.json`), "utf8")) as WireCase;
+}
+
+/**
+ * Read the figure of the fixture of a graph, as SomeGraphs.jl drew it.
+ *
+ * @param name The name of the fixture.
+ * @returns The figure, as parsed JSON.
+ */
+export function read_graph_figure(name: string): unknown {
+    return JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.figure.json`), "utf8"));
 }
 
 /**

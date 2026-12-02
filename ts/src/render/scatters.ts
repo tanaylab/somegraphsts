@@ -1,8 +1,13 @@
-// The points graph: a scatter of points, maybe with edges between them. This validates it before it is drawn.
+// The points graph: a scatter of points, maybe with edges between them. This validates it, then draws it as a Plotly
+// figure.
 
 import type {
     AxisConfiguration,
+    BandsConfiguration,
+    BandsData,
+    ColorsConfiguration,
     LabelsConfiguration,
+    MaybePixelSize,
     PointsGraph,
     PointsGraphConfiguration,
     PointsGraphData,
@@ -10,7 +15,12 @@ import type {
     ScattersConfiguration,
     SelectionData,
 } from "../schema/types.ts";
+import type { IntegerArray, NumberArray } from "../schema_support.ts";
 import {
+    atand,
+    type PlotlyFigure,
+    type PlotlyObject,
+    type Range,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_colors_configuration,
@@ -21,11 +31,28 @@ import {
     validate_sizes_configuration,
 } from "./common.ts";
 import {
+    add_markers,
+    axis_line_place,
+    entities_hovers,
+    final_scaled_range,
+    finalize_layout,
+    least_plot_pixel_size,
+    masked_values,
     numeric_values,
+    plotly_axis_values,
+    plotly_figure,
+    plotly_layout,
+    type PlotlyLayout,
+    range_values,
+    scale_axis_values,
+    set_layout_axis,
+    set_layout_margins,
+    SidesContent,
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
     validate_values,
+    zero_forced_range,
 } from "./utilities.ts";
 import {
     InvalidGraphError,
@@ -390,4 +417,449 @@ function validate_selection_coordinate(
             `(${location(where)} + ${location(axis_where)}.scale.log_regularization)`,
         );
     }
+}
+
+/**
+ * The Plotly figure of a points graph, after validating it. Each shown point is a marker. A point outside the explicit
+ * range of an axis is clamped to the plot's border, as an arrow pointing toward its real place. The hover of a point
+ * shows its name and its hover lines. The `customdata` of each marker is the (1-based) index of its point, so a
+ * selection can be mapped back to the points.
+ *
+ * @param graph The graph.
+ * @returns The figure.
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ */
+export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
+    validate_graph(graph);
+    const feature = unsupported_feature(graph); // TODOX
+    if (feature !== null) {
+        throw new Error(`not implemented: ${feature}`);
+    }
+
+    const data = graph.data;
+    const configuration = graph.configuration;
+    const points = data.points;
+    // The coordinates were validated to be numeric.
+    const scaled_points_xs = scaled_data(
+        configuration.x_axis,
+        numeric_values(data.x) as NumberArray,
+        points.entities.mask,
+    );
+    const scaled_points_ys = scaled_data(
+        configuration.y_axis,
+        numeric_values(data.y) as NumberArray,
+        points.entities.mask,
+    );
+    const configured_points = configured_scatters(configuration.points, {
+        mask: points.entities.mask,
+        order: points.entities.order,
+        is_unsized_middle: true,
+    });
+    const points_hovers = entities_hovers(points.entities, configuration.points_title);
+
+    const traces: PlotlyObject[] = [];
+    push_points_traces(traces, { scaled_points_xs, scaled_points_ys, configured_points, points_hovers });
+
+    const markers = points_markers({ scaled_points_xs, scaled_points_ys, configured_points });
+    const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+        const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+        const layout = scatters_layout(graph, {
+            size,
+            scaled_xs_range: scaled_points_xs.range,
+            scaled_ys_range: scaled_points_ys.range,
+            has_hovers: points_hovers !== null,
+            sides_content,
+            markers,
+        });
+        set_layout_margins(layout, configuration.figure, sides_content);
+        return layout;
+    });
+
+    return plotly_figure(traces, layout);
+}
+
+// TODOX: The first feature of a points graph which isn't drawn yet, if any.
+function unsupported_feature(graph: PointsGraph): string | null {
+    const data = graph.data;
+    const configuration = graph.configuration;
+    if (data.points.colors.vector !== null) {
+        return "colors data";
+    }
+    if (data.points.sizes.vector !== null) {
+        return "sizes data";
+    }
+    if (
+        data.borders.colors.vector !== null ||
+        data.borders.sizes.vector !== null ||
+        data.borders.mask !== null ||
+        configuration.borders.colors.fixed !== null ||
+        configuration.borders.sizes.fixed !== null
+    ) {
+        return "borders";
+    }
+    if (data.edges.points !== null) {
+        return "edges";
+    }
+    if (configuration.x_axis.scale.log_base !== null || configuration.y_axis.scale.log_base !== null) {
+        return "log scales";
+    }
+    if (configuration.same_scale) {
+        return "same scale";
+    }
+    if (
+        has_bands(configuration.vertical_bands, data.vertical_bands) ||
+        has_bands(configuration.horizontal_bands, data.horizontal_bands) ||
+        has_bands(configuration.diagonal_bands, data.diagonal_bands)
+    ) {
+        return "bands";
+    }
+    if (data.selection.box !== null || data.selection.polygon !== null) {
+        return "selection";
+    }
+    if (data.points.label_directions?.some((direction) => direction !== null) ?? false) {
+        return "point labels";
+    }
+    return null;
+}
+
+// TODOX: Whether any band has an offset.
+function has_bands(bands_configuration: BandsConfiguration, bands_data: BandsData): boolean {
+    return (
+        bands_configuration.low.offset !== null ||
+        bands_configuration.middle.offset !== null ||
+        bands_configuration.high.offset !== null ||
+        bands_data.low_offset !== null ||
+        bands_data.middle_offset !== null ||
+        bands_data.high_offset !== null
+    );
+}
+
+// Whether (and how) a value was clamped into the axis' explicit range.
+type Clamping = "NotClamped" | "ClampedToMinimum" | "ClampedToMaximum";
+
+// The scaled values of an axis, their range, and how each value was clamped.
+interface ScaledData {
+    readonly scale_configuration: ScaleConfiguration;
+    readonly values: readonly number[];
+    readonly range: Range;
+    readonly clamping_per_value: readonly Clamping[];
+}
+
+// The scaled values of an axis, and their range (which covers the hidden values too, unless the axis says otherwise).
+function scaled_data(
+    axis_configuration: AxisConfiguration,
+    values: ArrayLike<number>,
+    mask: readonly boolean[] | null,
+): ScaledData {
+    const scale = axis_configuration.scale;
+    const scaled_values = scale_axis_values(scale, values);
+    const ranged_values = range_values(scale, scaled_values, mask);
+    const implicit_scaled_range = {
+        minimum: ranged_values.reduce((minimum, value) => Math.min(minimum, value)),
+        maximum: ranged_values.reduce((maximum, value) => Math.max(maximum, value)),
+    };
+    const clamping_per_value = Array.from(values, (value): Clamping => {
+        if (scale.minimum !== null && value < scale.minimum) {
+            return "ClampedToMinimum";
+        } else if (scale.maximum !== null && value > scale.maximum) {
+            return "ClampedToMaximum";
+        } else {
+            return "NotClamped";
+        }
+    });
+    return {
+        scale_configuration: scale,
+        values: scaled_values,
+        range: final_scaled_range(implicit_scaled_range, scale),
+        clamping_per_value,
+    };
+}
+
+// The angle (degrees, clockwise from up) of the arrow of a point clamped by its `x_clamping` and/or `y_clamping`.
+function clamped_arrow_angle(x_clamping: Clamping, y_clamping: Clamping): number {
+    return atand(clamping_direction(x_clamping), clamping_direction(y_clamping));
+}
+
+// The direction along an axis toward which a value was clamped.
+function clamping_direction(clamping: Clamping): number {
+    switch (clamping) {
+        case "ClampedToMinimum":
+            return -1;
+        case "ClampedToMaximum":
+            return 1;
+        case "NotClamped":
+            return 0;
+    }
+}
+
+// How the points are drawn: their colors, their size in pixels, which are shown and in which order, and their outline.
+interface ConfiguredScatters {
+    readonly colors_configuration: ColorsConfiguration;
+    readonly pixel_size: number;
+    readonly mask: readonly boolean[] | null;
+    readonly order: IntegerArray | null;
+    readonly outline_width: number;
+    readonly outline_color: string;
+}
+
+// Apply the configuration of the points to their data. Without size data, points are drawn in the middle of their range
+// of sizes (if `is_unsized_middle`), and borders and edges at its smallest.
+function configured_scatters(
+    scatters_configuration: ScattersConfiguration,
+    options: {
+        readonly mask: readonly boolean[] | null;
+        readonly order: IntegerArray | null;
+        readonly is_unsized_middle: boolean;
+    },
+): ConfiguredScatters {
+    const sizes = scatters_configuration.sizes;
+    return {
+        colors_configuration: scatters_configuration.colors,
+        pixel_size: sizes.fixed ?? sizes.smallest + (options.is_unsized_middle ? sizes.span / 2 : 0),
+        mask: options.mask,
+        order: options.order,
+        outline_width: scatters_configuration.outline_width,
+        outline_color: scatters_configuration.outline_color,
+    };
+}
+
+// The markers of a scatter graph, which may extend past the plot's border: the scaled `xs` and `ys` of each marker, and
+// its `radii` in pixels.
+interface ScatterMarkers {
+    readonly xs: readonly number[];
+    readonly ys: readonly number[];
+    readonly radii: readonly number[];
+}
+
+// The markers of the shown points of a points graph. A clamped point is an arrow whose tip is at the plot's border, so
+// it doesn't extend past it. An outline is centered on the marker's edge, so half of it is outside the marker.
+function points_markers(options: {
+    readonly scaled_points_xs: ScaledData;
+    readonly scaled_points_ys: ScaledData;
+    readonly configured_points: ConfiguredScatters;
+}): ScatterMarkers {
+    const { scaled_points_xs, scaled_points_ys, configured_points } = options;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const radii: number[] = [];
+    const radius = (configured_points.pixel_size + configured_points.outline_width) / 2;
+    scaled_points_xs.values.forEach((x, index) => {
+        if (
+            (configured_points.mask?.[index] ?? true) &&
+            scaled_points_xs.clamping_per_value[index] === "NotClamped" &&
+            scaled_points_ys.clamping_per_value[index] === "NotClamped"
+        ) {
+            xs.push(x);
+            ys.push(scaled_points_ys.values[index] as number);
+            radii.push(radius);
+        }
+    });
+    return { xs, ys, radii };
+}
+
+// Plotly's default colors, which it gives in turn to each trace that doesn't specify one.
+const PLOTLY_DEFAULT_COLORS = [
+    "#1f77b4",
+    "#ff7f0e",
+    "#2ca02c",
+    "#d62728",
+    "#9467bd",
+    "#8c564b",
+    "#e377c2",
+    "#7f7f7f",
+    "#bcbd22",
+    "#17becf",
+] as const;
+
+// The color of the trace at a (1-based) `position`. If `is_pinned` and it has none, this is the Plotly default it would
+// have had.
+function pinned_trace_color(color: string | null, position: number, is_pinned: boolean): string | null {
+    if (color === null && is_pinned) {
+        return PLOTLY_DEFAULT_COLORS[(position - 1) % PLOTLY_DEFAULT_COLORS.length] as string;
+    }
+    return color;
+}
+
+// Push the traces of the points, in their fixed color (if any).
+function push_points_traces(
+    traces: PlotlyObject[],
+    options: {
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_points_ys: ScaledData;
+        readonly configured_points: ConfiguredScatters;
+        readonly points_hovers: readonly string[] | null;
+    },
+): void {
+    push_points_trace(traces, {
+        ...options,
+        mask: options.configured_points.mask,
+        color: options.configured_points.colors_configuration.fixed,
+    });
+}
+
+// Push the trace of the points of a `mask` (if any), in a `color` (if any). The clamped points are a trace of their
+// own, drawn as arrows pointing toward their real place.
+function push_points_trace(
+    traces: PlotlyObject[],
+    options: {
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_points_ys: ScaledData;
+        readonly configured_points: ConfiguredScatters;
+        readonly points_hovers: readonly string[] | null;
+        readonly mask: readonly boolean[] | null;
+        readonly color: string | null;
+    },
+): void {
+    const { scaled_points_xs, scaled_points_ys, configured_points, points_hovers, mask, color } = options;
+    const order = configured_points.order;
+    const x_clamping_per_point = scaled_points_xs.clamping_per_value;
+    const y_clamping_per_point = scaled_points_ys.clamping_per_value;
+    const is_clamped_per_point = x_clamping_per_point.map(
+        (x_clamping, index) =>
+            (x_clamping !== "NotClamped" || y_clamping_per_point[index] !== "NotClamped") && (mask?.[index] ?? true),
+    );
+    const has_clamped = is_clamped_per_point.includes(true);
+
+    // Without a color, Plotly gives each trace the next of its default colors. The clamped points are a trace of their
+    // own, so both traces get the color which the first would have had.
+    const trace_color = pinned_trace_color(
+        color,
+        traces.length + 1,
+        color === null && configured_points.colors_configuration.fixed === null && has_clamped,
+    );
+
+    // The (1-based) index of the point of each marker, as SomeGraphs.jl gives it.
+    const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
+
+    // A trace of the points of the `part_mask`, which are drawn as arrows if they are clamped.
+    const part_trace = (part_mask: readonly boolean[] | null, is_clamped: boolean): PlotlyObject => {
+        const hovers = points_hovers === null ? null : masked_values(points_hovers, part_mask, order);
+        const angles = is_clamped
+            ? masked_values(
+                  x_clamping_per_point.map((x_clamping, index) =>
+                      clamped_arrow_angle(x_clamping, y_clamping_per_point[index] as Clamping),
+                  ),
+                  part_mask,
+                  order,
+              )
+            : null;
+        return {
+            type: "scatter",
+            x: plotly_axis_values(
+                scaled_points_xs.scale_configuration,
+                masked_values(scaled_points_xs.values, part_mask, order),
+            ),
+            y: plotly_axis_values(
+                scaled_points_ys.scale_configuration,
+                masked_values(scaled_points_ys.values, part_mask, order),
+            ),
+            customdata: masked_values(point_numbers, part_mask, order),
+            text: hovers,
+            marker: {
+                size: configured_points.pixel_size,
+                color: trace_color ?? configured_points.colors_configuration.fixed,
+                symbol: is_clamped ? "arrow-up" : null,
+                angle: angles,
+                line: { width: configured_points.outline_width, color: configured_points.outline_color },
+                showscale: false,
+            },
+            showlegend: false,
+            hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
+            hoverinfo: hovers === null ? "none" : null,
+            mode: "markers",
+            // Markers at the plot's border extend past it, into the margins which hold them.
+            cliponaxis: false,
+        };
+    };
+
+    if (!has_clamped) {
+        traces.push(part_trace(mask, false));
+    } else {
+        const unclamped_mask = is_clamped_per_point.map((is_clamped, index) => !is_clamped && (mask?.[index] ?? true));
+        traces.push(part_trace(unclamped_mask, false));
+        traces.push(part_trace(is_clamped_per_point, true));
+    }
+}
+
+// The layout of a scatter graph of a figure `size`: the figure, the axes, and the markers which extend past the plot's
+// border, whose content is added to the `sides_content`.
+function scatters_layout(
+    graph: PointsGraph,
+    options: {
+        readonly size: MaybePixelSize;
+        readonly scaled_xs_range: Range;
+        readonly scaled_ys_range: Range;
+        readonly has_hovers: boolean;
+        readonly sides_content: SidesContent;
+        readonly markers: ScatterMarkers;
+    },
+): PlotlyLayout {
+    const { size, scaled_xs_range, scaled_ys_range, has_hovers, sides_content, markers } = options;
+    const configuration = graph.configuration;
+    const layout = plotly_layout(configuration.figure, {
+        size,
+        sides_content,
+        title: graph.data.figure_title,
+        has_legend: false,
+        has_hovers,
+    });
+
+    const x_axis = configuration.x_axis;
+    const y_axis = configuration.y_axis;
+    const [shown_xs_range, shown_ys_range] = shown_ranges(configuration, scaled_xs_range, scaled_ys_range);
+
+    add_markers(sides_content, {
+        x_fractions: range_fractions(markers.xs, shown_xs_range),
+        y_fractions: range_fractions(markers.ys, shown_ys_range),
+        radii: markers.radii,
+    });
+
+    const x_line_place = axis_line_place(x_axis, {
+        field: "x_axis",
+        other_axis_configuration: y_axis,
+        other_range: shown_ys_range,
+        other_least_pixel_length: sides_content.least_plot_size.height,
+    });
+    const y_line_place = axis_line_place(y_axis, {
+        field: "y_axis",
+        other_axis_configuration: x_axis,
+        other_range: shown_xs_range,
+        other_least_pixel_length: sides_content.least_plot_size.width,
+    });
+
+    set_layout_axis(layout, "xaxis", x_axis, {
+        sides_content,
+        title: graph.data.x.title ?? x_axis.title,
+        range: shown_xs_range,
+        line_place: x_line_place,
+    });
+    set_layout_axis(layout, "yaxis", y_axis, {
+        sides_content,
+        title: graph.data.y.title ?? y_axis.title,
+        range: shown_ys_range,
+        line_place: y_line_place,
+    });
+
+    return layout;
+}
+
+// The fraction of the `range` (from 0 to 1) at which each of the (scaled) `values` is.
+function range_fractions(values: readonly number[], range: Range): number[] {
+    const span = range.maximum - range.minimum;
+    return values.map((value) => (span > 0 ? (value - range.minimum) / span : 0.5));
+}
+
+// The (scaled) ranges which the x and y axes of a scatter graph show. The line of an axis at a `ZeroPosition` is at the
+// other axis' 0, so that axis shows it if it can.
+function shown_ranges(
+    configuration: PointsGraphConfiguration,
+    scaled_xs_range: Range,
+    scaled_ys_range: Range,
+): readonly [Range, Range] {
+    const x_axis = configuration.x_axis;
+    const y_axis = configuration.y_axis;
+    return [
+        y_axis.position === "ZeroPosition" ? zero_forced_range(scaled_xs_range, x_axis.scale) : scaled_xs_range,
+        x_axis.position === "ZeroPosition" ? zero_forced_range(scaled_ys_range, y_axis.scale) : scaled_ys_range,
+    ];
 }

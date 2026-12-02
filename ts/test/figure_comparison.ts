@@ -1,13 +1,17 @@
-// The comparison of 2 Plotly figures, as parsed JSON, for the parity of the renderer with SomeGraphs.jl. Values compare
-// exactly, unless a tolerance lists their path.
+// The comparison of 2 Plotly figures, as parsed JSON, for the parity of the renderer with SomeGraphs.jl. Numbers
+// compare within a relative tolerance, and at a pixel path also within a pixel. Everything else compares exactly.
 
-// A path where numbers may differ by up to a maximal difference, and why. The path is written as `first_difference`
-// writes it, with `[*]` for any index (e.g. `data[*].x`). It covers every path under it.
-export interface Tolerance {
+// A pattern of the paths of pixel values, where numbers may also differ by a pixel, and why. The path is written as
+// `first_difference` writes it, with `[*]` for any index (e.g. `layout.annotations[*].xshift`). It covers every path
+// under it.
+export interface PixelPath {
     readonly path: string;
-    readonly maximal_difference: number;
     readonly reason: string;
 }
+
+// The pixel paths of the figures. The renderer rounds as natural JavaScript code does, and SomeGraphs.jl rounds its
+// Float32 values, so a pixel value may be off by one.
+export const PIXEL_PATHS: readonly PixelPath[] = [];
 
 // The first path where 2 figures differ, with the actual and the expected values there (`undefined` for a missing
 // one).
@@ -17,17 +21,17 @@ export interface FigureDifference {
     readonly expected: unknown;
 }
 
+// The relative difference within which numbers are the same: a few Float32 ulps.
+const RELATIVE_TOLERANCE = 1e-6;
+
+// The difference within which numbers at a pixel path are the same.
+const PIXEL_DIFFERENCE = 1;
+
 // A Plotly binary array: its dtype, its base64 bytes, and its shape (by default, a vector of all its values).
 interface BinaryArray {
     readonly dtype: string;
     readonly bdata: string;
     readonly shape?: unknown;
-}
-
-// A tolerance, with the regular expression of its path.
-interface PathTolerance {
-    readonly pattern: RegExp;
-    readonly maximal_difference: number;
 }
 
 // The type of a typed array of numbers.
@@ -53,22 +57,23 @@ const BINARY_ARRAY_TYPES: Readonly<Record<string, NumbersArrayType>> = {
 // same if they have the same keys, with the same values. Their keys are compared in sorted order. Arrays are the same
 // if they have the same length, and the same values in the same order. A binary array is the same as another binary
 // array with the same dtype, the same shape, and the same decoded values. Numbers are the same if they are equal (so
-// `0` and `-0` are), both `NaN`, or within the maximal difference of the first tolerance which covers their path.
-// Anything else is the same if it is identical.
+// `0` and `-0` are), both `NaN`, or within the relative tolerance. At a path which a pixel path covers, they are also
+// the same if they differ by at most a pixel. Anything else is the same if it is identical.
 export function first_difference(
     actual: unknown,
     expected: unknown,
-    tolerances: readonly Tolerance[] = [],
+    pixel_paths: readonly PixelPath[] = [],
 ): FigureDifference | null {
-    const path_tolerances = tolerances.map(({ path, maximal_difference }) => ({
-        pattern: path_pattern(path),
-        maximal_difference,
-    }));
-    return difference_at(actual, expected, "", path_tolerances);
+    return difference_at(
+        actual,
+        expected,
+        "",
+        pixel_paths.map(({ path }) => path_pattern(path)),
+    );
 }
 
-// The regular expression of the path of a tolerance: the path, with any index for each `[*]`, then either its end or
-// a deeper part of the path.
+// The regular expression of a pixel path: the path, with any index for each `[*]`, then either its end or a deeper part
+// of the path.
 function path_pattern(path: string): RegExp {
     const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\[\\*\\]", "\\[\\d+\\]");
     return new RegExp(`^${escaped}(?=$|[.[])`);
@@ -79,22 +84,22 @@ function difference_at(
     actual: unknown,
     expected: unknown,
     path: string,
-    tolerances: readonly PathTolerance[],
+    pixel_patterns: readonly RegExp[],
 ): FigureDifference | null {
     if (is_binary_array(actual) && is_binary_array(expected)) {
-        return binary_arrays_difference(actual, expected, path, tolerances);
+        return binary_arrays_difference(actual, expected, path, pixel_patterns);
     }
     if (is_binary_array(actual) || is_binary_array(expected)) {
         return { path, actual, expected };
     }
     if (Array.isArray(actual) && Array.isArray(expected)) {
-        return arrays_difference(actual, expected, path, tolerances);
+        return arrays_difference(actual, expected, path, pixel_patterns);
     }
     if (is_object(actual) && is_object(expected)) {
-        return objects_difference(actual, expected, path, tolerances);
+        return objects_difference(actual, expected, path, pixel_patterns);
     }
     if (typeof actual === "number" && typeof expected === "number") {
-        return is_same_number(actual, expected, path, tolerances) ? null : { path, actual, expected };
+        return is_same_number(actual, expected, path, pixel_patterns) ? null : { path, actual, expected };
     }
     return actual === expected ? null : { path, actual, expected };
 }
@@ -104,13 +109,13 @@ function arrays_difference(
     actual: readonly unknown[],
     expected: readonly unknown[],
     path: string,
-    tolerances: readonly PathTolerance[],
+    pixel_patterns: readonly RegExp[],
 ): FigureDifference | null {
     if (actual.length !== expected.length) {
         return { path: `${path}.length`, actual: actual.length, expected: expected.length };
     }
     for (const [index, item] of actual.entries()) {
-        const difference = difference_at(item, expected[index], `${path}[${String(index)}]`, tolerances);
+        const difference = difference_at(item, expected[index], `${path}[${String(index)}]`, pixel_patterns);
         if (difference !== null) {
             return difference;
         }
@@ -123,7 +128,7 @@ function objects_difference(
     actual: Readonly<Record<string, unknown>>,
     expected: Readonly<Record<string, unknown>>,
     path: string,
-    tolerances: readonly PathTolerance[],
+    pixel_patterns: readonly RegExp[],
 ): FigureDifference | null {
     const keys = [...new Set([...Object.keys(actual), ...Object.keys(expected)])].sort();
     for (const key of keys) {
@@ -131,7 +136,7 @@ function objects_difference(
         if (!Object.hasOwn(actual, key) || !Object.hasOwn(expected, key)) {
             return { path: key_path, actual: actual[key], expected: expected[key] };
         }
-        const difference = difference_at(actual[key], expected[key], key_path, tolerances);
+        const difference = difference_at(actual[key], expected[key], key_path, pixel_patterns);
         if (difference !== null) {
             return difference;
         }
@@ -145,7 +150,7 @@ function binary_arrays_difference(
     actual: BinaryArray,
     expected: BinaryArray,
     path: string,
-    tolerances: readonly PathTolerance[],
+    pixel_patterns: readonly RegExp[],
 ): FigureDifference | null {
     if (actual.dtype !== expected.dtype) {
         return { path: `${path}.dtype`, actual: actual.dtype, expected: expected.dtype };
@@ -157,16 +162,19 @@ function binary_arrays_difference(
     if (actual_shape.join(",") !== expected_shape.join(",")) {
         return { path: `${path}.shape`, actual: actual_shape, expected: expected_shape };
     }
-    return arrays_difference(Array.from(actual_values), Array.from(expected_values), path, tolerances);
+    return arrays_difference(Array.from(actual_values), Array.from(expected_values), path, pixel_patterns);
 }
 
 // Whether 2 numbers at a path are the same.
-function is_same_number(actual: number, expected: number, path: string, tolerances: readonly PathTolerance[]): boolean {
+function is_same_number(actual: number, expected: number, path: string, pixel_patterns: readonly RegExp[]): boolean {
     if (actual === expected || (Number.isNaN(actual) && Number.isNaN(expected))) {
         return true;
     }
-    const tolerance = tolerances.find(({ pattern }) => pattern.test(path));
-    return tolerance !== undefined && Math.abs(actual - expected) <= tolerance.maximal_difference;
+    const difference = Math.abs(actual - expected);
+    if (difference <= RELATIVE_TOLERANCE * Math.max(Math.abs(actual), Math.abs(expected))) {
+        return true;
+    }
+    return difference <= PIXEL_DIFFERENCE && pixel_patterns.some((pattern) => pattern.test(path));
 }
 
 // Whether a value is a Plotly binary array.

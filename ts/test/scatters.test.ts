@@ -3,11 +3,165 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { validate_graph } from "../src/render/scatters.ts";
+import { graph_to_figure, validate_graph } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import { Box, Edge, Point, PointsGraph, VectorHoverTexts } from "../src/schema/types.ts";
+import { first_difference, PIXEL_PATHS } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
-import { invalid_fixture_names, read_invalid_fixture, wire_case_value } from "./parity_fixtures.ts";
+import {
+    graph_fixture_names,
+    invalid_fixture_names,
+    read_graph_figure,
+    read_graph_input,
+    read_invalid_fixture,
+    wire_case_value,
+} from "./parity_fixtures.ts";
+
+// TODOX: The fixtures of the points graphs which aren't drawn yet, each with the first feature it needs which isn't.
+const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
+    "points.automatic": "colors data",
+    "points.automatic.legend": "colors data",
+    "points.borders.categorical": "borders",
+    "points.borders.categorical.legend": "borders",
+    "points.borders.continuous": "borders",
+    "points.borders.continuous.legend": "borders",
+    "points.borders.named": "borders",
+    "points.borders.named.outline": "borders",
+    "points.borders.size": "borders",
+    "points.borders.sizes": "borders",
+    "points.borders.sizes.legend": "borders",
+    "points.borders.sizes.size": "borders",
+    "points.borders.sizes.sizes": "sizes data",
+    "points.categorical": "colors data",
+    "points.categorical.legend": "colors data",
+    "points.categorical.mask": "colors data",
+    "points.categorical.named": "colors data",
+    "points.categorical.ordered": "colors data",
+    "points.clamped": "colors data",
+    "points.clamped.automatic": "colors data",
+    "points.continuous": "colors data",
+    "points.continuous.legend": "colors data",
+    "points.continuous.log10": "colors data",
+    "points.continuous.log10.legend": "colors data",
+    "points.continuous.log10.legend.borders": "colors data",
+    "points.continuous.log10.legend.categorical": "colors data",
+    "points.continuous.log10.legend.fonts": "colors data",
+    "points.continuous.log10.legend.width": "colors data",
+    "points.continuous.log2": "colors data",
+    "points.continuous.log2.legend": "colors data",
+    "points.continuous.log2.legend.borders": "colors data",
+    "points.continuous.log2.legend.categorical": "colors data",
+    "points.continuous.log2.legend.fonts": "colors data",
+    "points.continuous.log2.legend.width": "colors data",
+    "points.continuous.named": "colors data",
+    "points.continuous.scale": "colors data",
+    "points.continuous.scale.legend": "colors data",
+    "points.density": "colors data",
+    "points.density.priorities": "colors data",
+    "points.diagonal": "bands",
+    "points.diagonal.fill": "bands",
+    "points.diagonal.left": "bands",
+    "points.diagonal.left.fill": "bands",
+    "points.diagonal.right": "bands",
+    "points.diagonal.right.fill": "bands",
+    "points.diagonal.width": "bands",
+    "points.edges": "edges",
+    "points.edges.below": "edges",
+    "points.edges.categorical": "edges",
+    "points.edges.categorical.legend": "edges",
+    "points.edges.categorical.priorities": "edges",
+    "points.edges.hovers": "edges",
+    "points.edges.mask": "edges",
+    "points.edges.named": "edges",
+    "points.edges.outline.black": "edges",
+    "points.edges.outline.none": "edges",
+    "points.edges.size": "edges",
+    "points.edges.sizes": "edges",
+    "points.edges.sizes.legend": "edges",
+    "points.edges.style": "edges",
+    "points.edges.styles": "edges",
+    "points.horizontal": "bands",
+    "points.horizontal.fill": "bands",
+    "points.horizontal.width": "bands",
+    "points.log10": "log scales",
+    "points.log10.bands": "log scales",
+    "points.log10.bands.fill": "log scales",
+    "points.log10.diagonal": "log scales",
+    "points.log10.diagonal.fill": "log scales",
+    "points.log10.hovers": "log scales",
+    "points.log2": "log scales",
+    "points.log2.bands": "log scales",
+    "points.log2.bands.fill": "log scales",
+    "points.log2.diagonal": "log scales",
+    "points.log2.diagonal.fill": "log scales",
+    "points.log2.hovers": "log scales",
+    "points.mask.!hidden": "colors data",
+    "points.named": "colors data",
+    "points.offsets.no-colors": "colors data",
+    "points.offsets.one-colors": "colors data",
+    "points.offsets.two-colors": "colors data",
+    "points.order": "colors data",
+    "points.order.mask": "colors data",
+    "points.points.categorical.priorities": "colors data",
+    "points.same_scale": "same scale",
+    "points.same_scale.explicit": "same scale",
+    "points.same_scale.log10": "log scales",
+    "points.same_scale.maximum": "same scale",
+    "points.same_scale.minimum": "same scale",
+    "points.same_scale.page": "colors data",
+    "points.same_scale.sized": "colors data",
+    "points.same_scale.titles": "same scale",
+    "points.selection.box": "selection",
+    "points.selection.log": "log scales",
+    "points.selection.polygon": "selection",
+    "points.sizes": "sizes data",
+    "points.sizes.legend": "sizes data",
+    "points.sizes.legend.categorical": "colors data",
+    "points.sizes.legend.colors": "colors data",
+    "points.sizes.legend.configuration": "sizes data",
+    "points.sizes.legend.log10": "sizes data",
+    "points.sizes.legend.log2": "sizes data",
+    "points.sizes.legend.minimum": "sizes data",
+    "points.sizes.legend.override": "sizes data",
+    "points.ticks_digits": "colors data",
+    "points.ticks_digits.log2": "log scales",
+    "points.vertical": "bands",
+    "points.vertical.fill": "bands",
+    "points.vertical.width": "bands",
+};
+
+// The fixtures of the points graphs, without those of the labels of the points.
+const GRAPH_FIXTURES = graph_fixture_names().filter(
+    (name) => read_graph_input(name).type === "PointsGraph" && !name.startsWith("points.labels"),
+);
+
+describe("the points graphs of SomeGraphs.jl", () => {
+    it("exist", () => {
+        assert.equal(GRAPH_FIXTURES.length, 121);
+    });
+
+    it("are listed as unsupported only if they exist", () => {
+        for (const name of Object.keys(UNSUPPORTED_FIXTURES)) {
+            assert.ok(GRAPH_FIXTURES.includes(name), name);
+        }
+    });
+
+    for (const name of GRAPH_FIXTURES) {
+        const graph = wire_case_value(read_graph_input(name));
+        assert.ok(graph instanceof PointsGraph);
+        const feature = UNSUPPORTED_FIXTURES[name];
+        if (feature === undefined) {
+            it(`draw ${name}`, () => {
+                const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
+                assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS), null);
+            });
+        } else {
+            it(`don't draw ${name} yet`, () => {
+                assert.throws(() => graph_to_figure(graph), new Error(`not implemented: ${feature}`));
+            });
+        }
+    }
+});
 
 // The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
 const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
@@ -337,5 +491,56 @@ describe("validate_graph of a points graph", () => {
                     "is not above: 0",
             );
         });
+    });
+});
+
+// The layout of the figure of the valid points graph, changed.
+function changed_layout(change: (graph: PointsGraph) => void): Record<string, unknown> {
+    const graph = points_graph();
+    change(graph);
+    return graph_to_figure(graph).layout;
+}
+
+describe("graph_to_figure of a points graph", () => {
+    it("titles the figure above the plot", () => {
+        const layout = changed_layout((graph) => {
+            graph.data.figure_title = "Title";
+        });
+        assert.deepEqual(layout.title, {
+            text: "Title",
+            yref: "container",
+            y: 1,
+            yanchor: "top",
+            pad: { t: 10 },
+            font: { size: 17 },
+        });
+        assert.equal((layout.margin as Record<string, unknown>).t, 10 + 17 + 10);
+    });
+
+    it("draws an axis without its ticks", () => {
+        const layout = changed_layout((graph) => {
+            graph.configuration.x_axis.show_ticks = false;
+        });
+        const x_axis = layout.xaxis as Record<string, unknown>;
+        assert.equal(x_axis.showticklabels, false);
+        assert.equal(x_axis.tickfont, undefined);
+        // The bottom margin holds half of the bottom marker, and half of the lowest tick label of the Y axis.
+        assert.equal((layout.margin as Record<string, unknown>).b, 10 + 7);
+    });
+
+    it("turns the tick labels of the axes", () => {
+        const layout = changed_layout((graph) => {
+            graph.configuration.x_axis.ticks_angle = 45;
+            graph.configuration.y_axis.ticks_angle = 30;
+        });
+        assert.equal((layout.xaxis as Record<string, unknown>).tickangle, 45);
+        assert.equal((layout.yaxis as Record<string, unknown>).tickangle, -60);
+    });
+
+    it("doesn't label the points yet", () => {
+        const graph = points_graph();
+        graph.data.points.entities.names = Array.from({ length: 11 }, (_value, index) => String(index));
+        graph.data.points.label_directions = Array.from({ length: 11 }, () => "UpDirection" as const);
+        assert.throws(() => graph_to_figure(graph), new Error("not implemented: point labels"));
     });
 });
