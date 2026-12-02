@@ -2249,8 +2249,8 @@ export interface EdgesDataOptions {
 	entities?: VectorEntitiesDataInput;
 }
 /**
- * A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right
- * corner is (`x1`, `y1`).
+ * A box in the units of the `x` and `y` data of a graph: its X range (`x0` to `x1`), then its Y range (`y0` to `y1`).
+ * Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).
  */
 export declare class Box {
 	#private;
@@ -2263,12 +2263,12 @@ export declare class Box {
 	/** The minimal X. */
 	get x0(): number;
 	set x0(value: number);
-	/** The minimal Y. */
-	get y0(): number;
-	set y0(value: number);
 	/** The maximal X. */
 	get x1(): number;
 	set x1(value: number);
+	/** The minimal Y. */
+	get y0(): number;
+	set y0(value: number);
 	/** The maximal Y. */
 	get y1(): number;
 	set y1(value: number);
@@ -2284,10 +2284,10 @@ export declare class Box {
 export interface BoxOptions {
 	/** The minimal X. */
 	x0: number;
-	/** The minimal Y. */
-	y0: number;
 	/** The maximal X. */
 	x1: number;
+	/** The minimal Y. */
+	y0: number;
 	/** The maximal Y. */
 	y1: number;
 }
@@ -4726,8 +4726,8 @@ export type EdgesDataInput = EdgesData | readonly [
 /** A {@link Box}, an array of its fields in order, or an object of them. */
 export type BoxInput = Box | readonly [
 	x0: number,
-	y0: number,
 	x1: number,
+	y0: number,
 	y1: number
 ] | BoxOptions;
 /** A {@link Point}, an array of its fields in order, or an object of them. */

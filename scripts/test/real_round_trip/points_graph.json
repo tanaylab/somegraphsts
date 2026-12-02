@@ -54,7 +54,7 @@
             "vertical_bands": { "low_offset": 1, "middle_offset": 2, "high_offset": 3 },
             "horizontal_bands": { "low_offset": null, "middle_offset": 0.5, "high_offset": null },
             "diagonal_bands": { "low_offset": null, "middle_offset": null, "high_offset": null },
-            "selection": { "box": { "x0": 0, "y0": 1, "x1": 2.5, "y1": 4 }, "polygon": null }
+            "selection": { "box": { "x0": 0, "x1": 2.5, "y0": 1, "y1": 4 }, "polygon": null }
         },
         "configuration": {
             "kind": "PointsGraphConfiguration",

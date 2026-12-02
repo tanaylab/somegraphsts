@@ -2853,17 +2853,17 @@ end
 """
     @kwdef mutable struct Box
         x0::Float32
-        y0::Float32
         x1::Float32
+        y0::Float32
         y1::Float32
     end
 
-A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right corner
-is (`x1`, `y1`).
+A box in the units of the `x` and `y` data of a graph: its X range (`x0` to `x1`), then its Y range (`y0` to `y1`). Its
+lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).
 
   - `x0`: The minimal X.
-  - `y0`: The minimal Y.
   - `x1`: The maximal X.
+  - `y0`: The minimal Y.
   - `y1`: The maximal Y.
 """
 @kwdef mutable struct Box
@@ -2872,23 +2872,23 @@ is (`x1`, `y1`).
     """
     x0::Float32
     """
-    The minimal Y.
-    """
-    y0::Float32
-    """
     The maximal X.
     """
     x1::Float32
+    """
+    The minimal Y.
+    """
+    y0::Float32
     """
     The maximal Y.
     """
     y1::Float32
 
-    function Box(x0, y0, x1, y1)
+    function Box(x0, x1, y0, y1)
         return new(
             checked_number(x0, "Box.x0"),
-            checked_number(y0, "Box.y0"),
             checked_number(x1, "Box.x1"),
+            checked_number(y0, "Box.y0"),
             checked_number(y1, "Box.y1"),
         )
     end
@@ -2898,11 +2898,11 @@ function Base.setproperty!(value::Box, name::Symbol, field_value)
     if name === :x0
         return setfield!(value, :x0, checked_number(field_value, "Box.x0"))
     end
-    if name === :y0
-        return setfield!(value, :y0, checked_number(field_value, "Box.y0"))
-    end
     if name === :x1
         return setfield!(value, :x1, checked_number(field_value, "Box.x1"))
+    end
+    if name === :y0
+        return setfield!(value, :y0, checked_number(field_value, "Box.y0"))
     end
     if name === :y1
         return setfield!(value, :y1, checked_number(field_value, "Box.y1"))
@@ -5469,7 +5469,7 @@ function Base.convert(::Type{EdgesData}, value::Tuple{Any, Any, Any, Any, Any}):
 end
 
 function Base.convert(::Type{Box}, value::Tuple{Any, Any, Any, Any})::Box
-    return Box(; x0 = value[1], y0 = value[2], x1 = value[3], y1 = value[4])
+    return Box(; x0 = value[1], x1 = value[2], y0 = value[3], y1 = value[4])
 end
 
 function Base.convert(::Type{Point}, value::Tuple{Any, Any})::Point
@@ -8659,18 +8659,18 @@ end
 function write_struct(value::Box, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "x0" => write_number(value.x0, "$(path).x0"),
-        "y0" => write_number(value.y0, "$(path).y0"),
         "x1" => write_number(value.x1, "$(path).x1"),
+        "y0" => write_number(value.y0, "$(path).y0"),
         "y1" => write_number(value.y1, "$(path).y1"),
     )
 end
 
 function read_struct(::Type{Box}, @nospecialize(json), ::WireReader, path::AbstractString)::Box
-    object = read_object(json, path, ("x0", "y0", "x1", "y1"), nothing)
+    object = read_object(json, path, ("x0", "x1", "y0", "y1"), nothing)
     return Box(
         read_float32(object["x0"], "$(path).x0"),
-        read_float32(object["y0"], "$(path).y0"),
         read_float32(object["x1"], "$(path).x1"),
+        read_float32(object["y0"], "$(path).y0"),
         read_float32(object["y1"], "$(path).y1"),
     )
 end

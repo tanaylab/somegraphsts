@@ -3415,27 +3415,27 @@ EdgesData <- function(
     )
 )
 
-#' A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right
-#' corner is (`x1`, `y1`).
+#' A box in the units of the `x` and `y` data of a graph: its X range (`x0` to `x1`), then its Y range (`y0` to `y1`).
+#' Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).
 #'
 #' @param x0 The minimal X.
-#' @param y0 The minimal Y.
 #' @param x1 The maximal X.
+#' @param y0 The minimal Y.
 #' @param y1 The maximal Y.
 #' @return A new \code{Box}.
 #' @export
-Box <- function(x0, y0, x1, y1) {
-    .new_struct(c("Box", "SchemaStruct"), list(x0 = x0, y0 = y0, x1 = x1, y1 = y1))
+Box <- function(x0, x1, y0, y1) {
+    .new_struct(c("Box", "SchemaStruct"), list(x0 = x0, x1 = x1, y0 = y0, y1 = y1))
 }
 
-.struct_fields$Box <- list(x0 = .check_float, y0 = .check_float, x1 = .check_float, y1 = .check_float)
+.struct_fields$Box <- list(x0 = .check_float, x1 = .check_float, y0 = .check_float, y1 = .check_float)
 
 .struct_wire$Box <- list(
     kind = NULL,
     fields = list(
         x0 = list(write = .write_number, read = .read_float),
-        y0 = list(write = .write_number, read = .read_float),
         x1 = list(write = .write_number, read = .read_float),
+        y0 = list(write = .write_number, read = .read_float),
         y1 = list(write = .write_number, read = .read_float)
     )
 )

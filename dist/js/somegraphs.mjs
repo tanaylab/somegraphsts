@@ -19510,13 +19510,13 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
-    if (data.y0 === void 0) {
+    if (data.x1 === void 0) {
       const err1 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "y0" },
-        message: "must have required property 'y0'"
+        params: { missingProperty: "x1" },
+        message: "must have required property 'x1'"
       };
       if (vErrors === null) {
         vErrors = [err1];
@@ -19525,13 +19525,13 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
-    if (data.x1 === void 0) {
+    if (data.y0 === void 0) {
       const err2 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "x1" },
-        message: "must have required property 'x1'"
+        params: { missingProperty: "y0" },
+        message: "must have required property 'y0'"
       };
       if (vErrors === null) {
         vErrors = [err2];
@@ -19556,7 +19556,7 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!(key0 === "x0" || key0 === "y0" || key0 === "x1" || key0 === "y1")) {
+      if (!(key0 === "x0" || key0 === "x1" || key0 === "y0" || key0 === "y1")) {
         const err4 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -19621,13 +19621,13 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
         errors++;
       }
     }
-    if (data.y0 !== void 0) {
-      let data1 = data.y0;
+    if (data.x1 !== void 0) {
+      let data1 = data.x1;
       if (typeof data1 == "number" && isFinite(data1)) {
         if (data1 >= 34028235677973366e22 || isNaN(data1)) {
           const err8 = {
-            instancePath: instancePath + "/y0",
-            schemaPath: "#/properties/y0/exclusiveMaximum",
+            instancePath: instancePath + "/x1",
+            schemaPath: "#/properties/x1/exclusiveMaximum",
             keyword: "exclusiveMaximum",
             params: { comparison: "<", limit: 34028235677973366e22 },
             message: "must be < 3.4028235677973366e+38"
@@ -19641,8 +19641,8 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
         }
         if (data1 <= -34028235677973366e22 || isNaN(data1)) {
           const err9 = {
-            instancePath: instancePath + "/y0",
-            schemaPath: "#/properties/y0/exclusiveMinimum",
+            instancePath: instancePath + "/x1",
+            schemaPath: "#/properties/x1/exclusiveMinimum",
             keyword: "exclusiveMinimum",
             params: { comparison: ">", limit: -34028235677973366e22 },
             message: "must be > -3.4028235677973366e+38"
@@ -19656,8 +19656,8 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
         }
       } else {
         const err10 = {
-          instancePath: instancePath + "/y0",
-          schemaPath: "#/properties/y0/type",
+          instancePath: instancePath + "/x1",
+          schemaPath: "#/properties/x1/type",
           keyword: "type",
           params: { type: "number" },
           message: "must be number"
@@ -19670,13 +19670,13 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
         errors++;
       }
     }
-    if (data.x1 !== void 0) {
-      let data2 = data.x1;
+    if (data.y0 !== void 0) {
+      let data2 = data.y0;
       if (typeof data2 == "number" && isFinite(data2)) {
         if (data2 >= 34028235677973366e22 || isNaN(data2)) {
           const err11 = {
-            instancePath: instancePath + "/x1",
-            schemaPath: "#/properties/x1/exclusiveMaximum",
+            instancePath: instancePath + "/y0",
+            schemaPath: "#/properties/y0/exclusiveMaximum",
             keyword: "exclusiveMaximum",
             params: { comparison: "<", limit: 34028235677973366e22 },
             message: "must be < 3.4028235677973366e+38"
@@ -19690,8 +19690,8 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
         }
         if (data2 <= -34028235677973366e22 || isNaN(data2)) {
           const err12 = {
-            instancePath: instancePath + "/x1",
-            schemaPath: "#/properties/x1/exclusiveMinimum",
+            instancePath: instancePath + "/y0",
+            schemaPath: "#/properties/y0/exclusiveMinimum",
             keyword: "exclusiveMinimum",
             params: { comparison: ">", limit: -34028235677973366e22 },
             message: "must be > -3.4028235677973366e+38"
@@ -19705,8 +19705,8 @@ function validate270(data, { instancePath = "", parentData, parentDataProperty, 
         }
       } else {
         const err13 = {
-          instancePath: instancePath + "/x1",
-          schemaPath: "#/properties/x1/type",
+          instancePath: instancePath + "/y0",
+          schemaPath: "#/properties/y0/type",
           keyword: "type",
           params: { type: "number" },
           message: "must be number"
@@ -43943,13 +43943,13 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
-    if (data.y0 === void 0) {
+    if (data.x1 === void 0) {
       const err1 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "y0" },
-        message: "must have required property 'y0'"
+        params: { missingProperty: "x1" },
+        message: "must have required property 'x1'"
       };
       if (vErrors === null) {
         vErrors = [err1];
@@ -43958,13 +43958,13 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
-    if (data.x1 === void 0) {
+    if (data.y0 === void 0) {
       const err2 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "x1" },
-        message: "must have required property 'x1'"
+        params: { missingProperty: "y0" },
+        message: "must have required property 'y0'"
       };
       if (vErrors === null) {
         vErrors = [err2];
@@ -43989,7 +43989,7 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!(key0 === "x0" || key0 === "y0" || key0 === "x1" || key0 === "y1")) {
+      if (!(key0 === "x0" || key0 === "x1" || key0 === "y0" || key0 === "y1")) {
         const err4 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -44054,13 +44054,13 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
         errors++;
       }
     }
-    if (data.y0 !== void 0) {
-      let data1 = data.y0;
+    if (data.x1 !== void 0) {
+      let data1 = data.x1;
       if (typeof data1 == "number" && isFinite(data1)) {
         if (data1 >= 34028235677973366e22 || isNaN(data1)) {
           const err8 = {
-            instancePath: instancePath + "/y0",
-            schemaPath: "#/properties/y0/exclusiveMaximum",
+            instancePath: instancePath + "/x1",
+            schemaPath: "#/properties/x1/exclusiveMaximum",
             keyword: "exclusiveMaximum",
             params: { comparison: "<", limit: 34028235677973366e22 },
             message: "must be < 3.4028235677973366e+38"
@@ -44074,8 +44074,8 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
         }
         if (data1 <= -34028235677973366e22 || isNaN(data1)) {
           const err9 = {
-            instancePath: instancePath + "/y0",
-            schemaPath: "#/properties/y0/exclusiveMinimum",
+            instancePath: instancePath + "/x1",
+            schemaPath: "#/properties/x1/exclusiveMinimum",
             keyword: "exclusiveMinimum",
             params: { comparison: ">", limit: -34028235677973366e22 },
             message: "must be > -3.4028235677973366e+38"
@@ -44089,8 +44089,8 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
         }
       } else {
         const err10 = {
-          instancePath: instancePath + "/y0",
-          schemaPath: "#/properties/y0/type",
+          instancePath: instancePath + "/x1",
+          schemaPath: "#/properties/x1/type",
           keyword: "type",
           params: { type: "number" },
           message: "must be number"
@@ -44103,13 +44103,13 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
         errors++;
       }
     }
-    if (data.x1 !== void 0) {
-      let data2 = data.x1;
+    if (data.y0 !== void 0) {
+      let data2 = data.y0;
       if (typeof data2 == "number" && isFinite(data2)) {
         if (data2 >= 34028235677973366e22 || isNaN(data2)) {
           const err11 = {
-            instancePath: instancePath + "/x1",
-            schemaPath: "#/properties/x1/exclusiveMaximum",
+            instancePath: instancePath + "/y0",
+            schemaPath: "#/properties/y0/exclusiveMaximum",
             keyword: "exclusiveMaximum",
             params: { comparison: "<", limit: 34028235677973366e22 },
             message: "must be < 3.4028235677973366e+38"
@@ -44123,8 +44123,8 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
         }
         if (data2 <= -34028235677973366e22 || isNaN(data2)) {
           const err12 = {
-            instancePath: instancePath + "/x1",
-            schemaPath: "#/properties/x1/exclusiveMinimum",
+            instancePath: instancePath + "/y0",
+            schemaPath: "#/properties/y0/exclusiveMinimum",
             keyword: "exclusiveMinimum",
             params: { comparison: ">", limit: -34028235677973366e22 },
             message: "must be > -3.4028235677973366e+38"
@@ -44138,8 +44138,8 @@ function validate532(data, { instancePath = "", parentData, parentDataProperty, 
         }
       } else {
         const err13 = {
-          instancePath: instancePath + "/x1",
-          schemaPath: "#/properties/x1/type",
+          instancePath: instancePath + "/y0",
+          schemaPath: "#/properties/y0/type",
           keyword: "type",
           params: { type: "number" },
           message: "must be number"
@@ -59744,8 +59744,8 @@ var EdgesData = class {
 };
 var Box = class {
   #x0;
-  #y0;
   #x1;
+  #y0;
   #y1;
   /**
    * Construct a {@link Box} from its fields. Each field is checked (and converted) as when it is set.
@@ -59753,10 +59753,10 @@ var Box = class {
    * @param options The fields.
    */
   constructor(options) {
-    check_options(options, "Box", ["x0", "y0", "x1", "y1"]);
+    check_options(options, "Box", ["x0", "x1", "y0", "y1"]);
     this.#x0 = check_number(options.x0, "Box.x0");
-    this.#y0 = check_number(options.y0, "Box.y0");
     this.#x1 = check_number(options.x1, "Box.x1");
+    this.#y0 = check_number(options.y0, "Box.y0");
     this.#y1 = check_number(options.y1, "Box.y1");
   }
   /** The minimal X. */
@@ -59766,19 +59766,19 @@ var Box = class {
   set x0(value) {
     this.#x0 = check_number(value, "Box.x0");
   }
-  /** The minimal Y. */
-  get y0() {
-    return this.#y0;
-  }
-  set y0(value) {
-    this.#y0 = check_number(value, "Box.y0");
-  }
   /** The maximal X. */
   get x1() {
     return this.#x1;
   }
   set x1(value) {
     this.#x1 = check_number(value, "Box.x1");
+  }
+  /** The minimal Y. */
+  get y0() {
+    return this.#y0;
+  }
+  set y0(value) {
+    this.#y0 = check_number(value, "Box.y0");
   }
   /** The maximal Y. */
   get y1() {
@@ -59795,8 +59795,8 @@ var Box = class {
    */
   check(path = "value") {
     check_number(this.#x0, `${path}.x0`);
-    check_number(this.#y0, `${path}.y0`);
     check_number(this.#x1, `${path}.x1`);
+    check_number(this.#y0, `${path}.y0`);
     check_number(this.#y1, `${path}.y1`);
   }
 };
@@ -64427,8 +64427,8 @@ function read_edges_data(json, reader, path) {
 function write_box(value, _writer, path) {
   return {
     x0: finite_number(check_number(value.x0, `${path}.x0`), `${path}.x0`),
-    y0: finite_number(check_number(value.y0, `${path}.y0`), `${path}.y0`),
     x1: finite_number(check_number(value.x1, `${path}.x1`), `${path}.x1`),
+    y0: finite_number(check_number(value.y0, `${path}.y0`), `${path}.y0`),
     y1: finite_number(check_number(value.y1, `${path}.y1`), `${path}.y1`)
   };
 }
@@ -64436,8 +64436,8 @@ function read_box(json, _reader, path) {
   const fields = json;
   return new Box({
     x0: check_number(fields.x0, `${path}.x0`),
-    y0: check_number(fields.y0, `${path}.y0`),
     x1: check_number(fields.x1, `${path}.x1`),
+    y0: check_number(fields.y0, `${path}.y0`),
     y1: check_number(fields.y1, `${path}.y1`)
   });
 }
@@ -66846,7 +66846,7 @@ var EDGES_DATA_STRUCT = {
 var BOX_STRUCT = {
   name: "Box",
   type: Box,
-  fields: ["x0", "y0", "x1", "y1"],
+  fields: ["x0", "x1", "y0", "y1"],
   build: (fields) => new Box(options_of(fields))
 };
 var POINT_STRUCT = {

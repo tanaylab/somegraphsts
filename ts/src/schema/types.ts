@@ -4302,15 +4302,15 @@ export interface EdgesDataOptions {
 }
 
 /**
- * A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right
- * corner is (`x1`, `y1`).
+ * A box in the units of the `x` and `y` data of a graph: its X range (`x0` to `x1`), then its Y range (`y0` to `y1`).
+ * Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).
  */
 export class Box {
     #x0: number;
 
-    #y0: number;
-
     #x1: number;
+
+    #y0: number;
 
     #y1: number;
 
@@ -4320,10 +4320,10 @@ export class Box {
      * @param options The fields.
      */
     constructor(options: BoxOptions) {
-        check_options(options, "Box", ["x0", "y0", "x1", "y1"]);
+        check_options(options, "Box", ["x0", "x1", "y0", "y1"]);
         this.#x0 = check_number(options.x0, "Box.x0");
-        this.#y0 = check_number(options.y0, "Box.y0");
         this.#x1 = check_number(options.x1, "Box.x1");
+        this.#y0 = check_number(options.y0, "Box.y0");
         this.#y1 = check_number(options.y1, "Box.y1");
     }
 
@@ -4336,15 +4336,6 @@ export class Box {
         this.#x0 = check_number(value, "Box.x0");
     }
 
-    /** The minimal Y. */
-    get y0(): number {
-        return this.#y0;
-    }
-
-    set y0(value: number) {
-        this.#y0 = check_number(value, "Box.y0");
-    }
-
     /** The maximal X. */
     get x1(): number {
         return this.#x1;
@@ -4352,6 +4343,15 @@ export class Box {
 
     set x1(value: number) {
         this.#x1 = check_number(value, "Box.x1");
+    }
+
+    /** The minimal Y. */
+    get y0(): number {
+        return this.#y0;
+    }
+
+    set y0(value: number) {
+        this.#y0 = check_number(value, "Box.y0");
     }
 
     /** The maximal Y. */
@@ -4371,8 +4371,8 @@ export class Box {
      */
     check(path = "value"): void {
         check_number(this.#x0, `${path}.x0`);
-        check_number(this.#y0, `${path}.y0`);
         check_number(this.#x1, `${path}.x1`);
+        check_number(this.#y0, `${path}.y0`);
         check_number(this.#y1, `${path}.y1`);
     }
 }
@@ -4381,10 +4381,10 @@ export class Box {
 export interface BoxOptions {
     /** The minimal X. */
     x0: number;
-    /** The minimal Y. */
-    y0: number;
     /** The maximal X. */
     x1: number;
+    /** The minimal Y. */
+    y0: number;
     /** The maximal Y. */
     y1: number;
 }
@@ -9689,7 +9689,7 @@ export type EdgesDataInput =
     | EdgesDataOptions;
 
 /** A {@link Box}, an array of its fields in order, or an object of them. */
-export type BoxInput = Box | readonly [x0: number, y0: number, x1: number, y1: number] | BoxOptions;
+export type BoxInput = Box | readonly [x0: number, x1: number, y0: number, y1: number] | BoxOptions;
 
 /** A {@link Point}, an array of its fields in order, or an object of them. */
 export type PointInput = Point | readonly [x: number, y: number] | PointOptions;
@@ -11214,8 +11214,8 @@ function read_edges_data(json: unknown, reader: WireReader, path: string): Edges
 function write_box(value: Box, _writer: WireWriter, path: string): Json {
     return {
         x0: finite_number(check_number(value.x0, `${path}.x0`), `${path}.x0`),
-        y0: finite_number(check_number(value.y0, `${path}.y0`), `${path}.y0`),
         x1: finite_number(check_number(value.x1, `${path}.x1`), `${path}.x1`),
+        y0: finite_number(check_number(value.y0, `${path}.y0`), `${path}.y0`),
         y1: finite_number(check_number(value.y1, `${path}.y1`), `${path}.y1`),
     };
 }
@@ -11225,8 +11225,8 @@ function read_box(json: unknown, _reader: WireReader, path: string): Box {
     const fields = json as Readonly<Record<string, unknown>>;
     return new Box({
         x0: check_number(fields.x0, `${path}.x0`),
-        y0: check_number(fields.y0, `${path}.y0`),
         x1: check_number(fields.x1, `${path}.x1`),
+        y0: check_number(fields.y0, `${path}.y0`),
         y1: check_number(fields.y1, `${path}.y1`),
     });
 }
@@ -13978,7 +13978,7 @@ const EDGES_DATA_STRUCT: StructShape<EdgesData> = {
 const BOX_STRUCT: StructShape<Box> = {
     name: "Box",
     type: Box,
-    fields: ["x0", "y0", "x1", "y1"],
+    fields: ["x0", "x1", "y0", "y1"],
     build: (fields) => new Box(options_of(fields)),
 };
 

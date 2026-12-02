@@ -4935,18 +4935,18 @@ class EdgesData(SchemaStruct):
 
 class Box(SchemaStruct):
     """
-    A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right
-    corner is (`x1`, `y1`).
+    A box in the units of the `x` and `y` data of a graph: its X range (`x0` to `x1`), then its Y range (`y0` to `y1`).
+    Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).
     """
 
-    __slots__ = ("x0", "y0", "x1", "y1")
+    __slots__ = ("x0", "x1", "y0", "y1")
 
-    _FIELD_NAMES = ("x0", "y0", "x1", "y1")
+    _FIELD_NAMES = ("x0", "x1", "y0", "y1")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "x0": _check_scalar_float,
-        "y0": _check_scalar_float,
         "x1": _check_scalar_float,
+        "y0": _check_scalar_float,
         "y1": _check_scalar_float,
     }
 
@@ -4954,8 +4954,8 @@ class Box(SchemaStruct):
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("x0", _write_float, _read_scalar_float),
-        ("y0", _write_float, _read_scalar_float),
         ("x1", _write_float, _read_scalar_float),
+        ("y0", _write_float, _read_scalar_float),
         ("y1", _write_float, _read_scalar_float),
     )
 
@@ -4964,14 +4964,14 @@ class Box(SchemaStruct):
     The minimal X.
     """
 
-    y0: float
-    """
-    The minimal Y.
-    """
-
     x1: float
     """
     The maximal X.
+    """
+
+    y0: float
+    """
+    The minimal Y.
     """
 
     y1: float
@@ -4979,10 +4979,10 @@ class Box(SchemaStruct):
     The maximal Y.
     """
 
-    def __init__(self, *, x0: float, y0: float, x1: float, y1: float) -> None:
+    def __init__(self, *, x0: float, x1: float, y0: float, y1: float) -> None:
         setattr(self, "x0", x0)
-        setattr(self, "y0", y0)
         setattr(self, "x1", x1)
+        setattr(self, "y0", y0)
         setattr(self, "y1", y1)
 
 

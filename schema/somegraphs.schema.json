@@ -1208,14 +1208,14 @@
             }
         },
         "Box": {
-            "description": "A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).",
+            "description": "A box in the units of the `x` and `y` data of a graph: its X range (`x0` to `x1`), then its Y range (`y0` to `y1`). Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).",
             "type": "object",
             "additionalProperties": false,
-            "required": ["x0", "y0", "x1", "y1"],
+            "required": ["x0", "x1", "y0", "y1"],
             "properties": {
                 "x0": { "description": "The minimal X.", "type": "number" },
-                "y0": { "description": "The minimal Y.", "type": "number" },
                 "x1": { "description": "The maximal X.", "type": "number" },
+                "y0": { "description": "The minimal Y.", "type": "number" },
                 "y1": { "description": "The maximal Y.", "type": "number" }
             }
         },

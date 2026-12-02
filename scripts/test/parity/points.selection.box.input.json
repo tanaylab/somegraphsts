@@ -15,7 +15,7 @@
                 "colors": { "vector": null, "title": null },
                 "sizes": { "vector": null, "title": null }
             },
-            "selection": { "box": { "x1": 5.0, "y1": 50.0, "x0": 25.0, "y0": 75.0 }, "polygon": null },
+            "selection": { "box": { "x1": 75.0, "y1": 50.0, "x0": 25.0, "y0": 5.0 }, "polygon": null },
             "figure_title": null,
             "x": { "vector": { "$buffer": 0 }, "title": null },
             "horizontal_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
