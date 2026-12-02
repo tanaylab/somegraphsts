@@ -3,7 +3,7 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { ContinuousColors, MaybeRange } from "../src/render/common.ts";
+import type { ContinuousColors, MaybeRange, PlotlyObject } from "../src/render/common.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import {
     add_markers,
@@ -24,6 +24,7 @@ import {
     entities_hovers,
     far_range,
     FAR_TRACE_RANGE_SPANS,
+    fill_color,
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
@@ -46,6 +47,8 @@ import {
     plotly_sub_graph_domain,
     plotly_ticks,
     type PlotlyLayout,
+    push_twin_log_axis_traces,
+    push_vertical_bands_shapes,
     range_values,
     rotated_label_extent,
     scale_axis_value,
@@ -55,6 +58,7 @@ import {
     set_layout_axis,
     set_layout_colorscale,
     set_layout_legend,
+    set_layout_twin_log_axis,
     shared_values_title,
     shown_indices,
     type SidePanelPart,
@@ -186,6 +190,10 @@ describe("validate_graph_bands", () => {
             "graph.data.bands.low_offset",
             "too low graph.data.bands.low_offset: -1.0\nis not above: 0",
         );
+    });
+
+    it("accepts any finite offsets of the data without an axis", () => {
+        validate_graph_bands("bands", new BandsConfiguration(), new BandsData({ low_offset: -1 }));
     });
 });
 
@@ -437,6 +445,28 @@ describe("plotly_ticks", () => {
         ]);
     });
 
+    it("keeps a tick within 1e-4 of the span past the range, as Plotly does", () => {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.005, maximum: 99.995 }, 5, 12).labels, [
+            "0",
+            "20",
+            "40",
+            "60",
+            "80",
+            "100",
+        ]);
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.02, maximum: 99.98 }, 5, 12).labels, [
+            "20",
+            "40",
+            "60",
+            "80",
+        ]);
+        const log10_scale = new ScaleConfiguration({ log_base: "Log10Base" });
+        const range = { minimum: Math.log10(43), maximum: Math.fround(Math.log10(150)) };
+        assert.equal(plotly_ticks(log10_scale, range, 8, 12).labels.at(-1), "150");
+        const decades = { minimum: 0, maximum: 4 - 3e-4 };
+        assert.deepEqual(plotly_ticks(log10_scale, decades, 5, 12).labels.at(-1), "10k");
+    });
+
     it("shows a single value with up to 3 significant digits", () => {
         assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.125, maximum: 0.125 }, 5, 12), {
             values: [0.125],
@@ -659,6 +689,155 @@ describe("the axes", () => {
         });
         assert.equal(layout.annotations?.[0]?.x, 0.75);
     });
+
+    it("may leave its range, or an end of it, for Plotly to pick", () => {
+        const labels_range = { minimum: 0, maximum: 100 };
+        const partial = axis_layout(new AxisConfiguration(), { range: { minimum: 0, maximum: null }, labels_range });
+        assert.deepEqual((partial.xaxis2 as Record<string, unknown>).range, [0, null]);
+        const picked = axis_layout(new AxisConfiguration(), { range: null, labels_range });
+        assert.equal((picked.xaxis2 as Record<string, unknown>).range, null);
+    });
+
+    it("has the labels of its labels range", () => {
+        // How far the tick labels of a vertical axis reach left of the plot, for a labels range.
+        function labels_depth(labels_range: { readonly minimum: number; readonly maximum: number }): number {
+            const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
+            const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
+            set_layout_axis(layout, "yaxis", new AxisConfiguration(), {
+                sides_content,
+                title: null,
+                range: null,
+                labels_range,
+                line_place: null,
+            });
+            return sides_content.left;
+        }
+        assert.ok(labels_depth({ minimum: 0, maximum: 100_000 }) > labels_depth({ minimum: 0, maximum: 1 }));
+    });
+});
+
+describe("the twin log axis", () => {
+    // The layout of a twin log axis of a letter, with its sides content.
+    function twin_layout(letter: "x" | "y"): [PlotlyLayout, SidesContent] {
+        const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
+        const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
+        set_layout_twin_log_axis(layout, {
+            letter,
+            twin_index: 2,
+            axis_configuration: new AxisConfiguration({ scale: { log_base: "Log10Base" } }),
+            title: "Title",
+            range: { minimum: 0, maximum: 2 },
+            sides_content,
+        });
+        return [layout, sides_content];
+    }
+
+    it("is a hidden linear axis, with a Plotly log axis over it", () => {
+        const [layout, sides_content] = twin_layout("y");
+        const axis = layout.yaxis as Record<string, unknown>;
+        assert.equal(axis.type, null);
+        assert.equal(axis.showticklabels, false);
+        assert.equal(axis.showgrid, false);
+        assert.equal(axis.gridcolor, null);
+        assert.equal(axis.title, null);
+        const twin_axis = layout.yaxis2 as Record<string, unknown>;
+        assert.equal(twin_axis.type, "log");
+        assert.deepEqual(twin_axis.range, [0, 2]);
+        assert.equal(twin_axis.overlaying, "y");
+        assert.equal(twin_axis.tickmode, "auto");
+        assert.equal(twin_axis.side, "left");
+        assert.deepEqual((twin_axis.title as Record<string, unknown>).text, "Title");
+        assert.ok(sides_content.left > 0);
+    });
+
+    it("is at the bottom of a horizontal axis", () => {
+        const [layout, sides_content] = twin_layout("x");
+        assert.equal((layout.xaxis2 as Record<string, unknown>).side, "bottom");
+        assert.ok(sides_content.bottom > 0);
+    });
+
+    it("has an empty trace per cross axis", () => {
+        const traces: PlotlyObject[] = [];
+        push_twin_log_axis_traces(traces, { letter: "x", twin_index: 2 });
+        push_twin_log_axis_traces(traces, { letter: "y", twin_index: 3, n_cross_axes: 2 });
+        assert.deepEqual(traces, [
+            { type: "scatter", xaxis: "x2", yaxis: "y", hoverinfo: "skip", showlegend: false },
+            { type: "scatter", yaxis: "y3", xaxis: "x", hoverinfo: "skip", showlegend: false },
+            { type: "scatter", yaxis: "y3", xaxis: "x2", hoverinfo: "skip", showlegend: false },
+        ]);
+    });
+});
+
+describe("the shapes of straight bands", () => {
+    // The shapes of bands of some data offsets, along the values of an axis, with some options.
+    function bands_shapes(
+        bands_data: BandsData,
+        axis: AxisConfiguration,
+        options: Parameters<typeof push_vertical_bands_shapes>[5],
+    ): PlotlyObject[] {
+        const shapes: PlotlyObject[] = [];
+        const bands = new BandsConfiguration({ low: { line: { is_filled: true } } });
+        push_vertical_bands_shapes(shapes, axis, { minimum: 0, maximum: 1 }, bands_data, bands, options);
+        return shapes;
+    }
+
+    it("stretch across the whole other axis by default", () => {
+        const shapes = bands_shapes(new BandsData({ middle_offset: 0.5 }), new AxisConfiguration(), {});
+        assert.deepEqual(shapes, [
+            {
+                type: "line",
+                line: { color: null, width: null, dash: null },
+                x0: 0.5,
+                x1: 0.5,
+                xref: "x",
+                y0: 0,
+                y1: 1,
+                yref: "y domain",
+            },
+        ]);
+    });
+
+    it("stretch across the domain of an axis, at the scaled offsets", () => {
+        const shapes = bands_shapes(new BandsData({ low_offset: 0.25 }), new AxisConfiguration(), {
+            values_ref: "x2",
+            cross_ref: "y3 domain",
+            bands_scale: 4,
+        });
+        assert.deepEqual(
+            shapes.map(({ x0, x1, xref, yref }) => [x0, x1, xref, yref]),
+            [
+                [1, 1, "x2", "y3 domain"],
+                [-1000, 1, "x2", "y3 domain"],
+            ],
+        );
+    });
+
+    it("are at the log values of a linear axis of a Log10Base scale", () => {
+        const axis = new AxisConfiguration({ scale: { log_base: "Log10Base" } });
+        const log_shapes = bands_shapes(new BandsData({ low_offset: 10 }), axis, {});
+        assert.deepEqual(
+            log_shapes.map(({ x0, x1 }) => [x0, x1]),
+            [
+                [10, 10],
+                [1e-37, 10],
+            ],
+        );
+        const linear_shapes = bands_shapes(new BandsData({ low_offset: 10 }), axis, { is_plotly_log: false });
+        assert.deepEqual(
+            linear_shapes.map(({ x0, x1 }) => [x0, x1]),
+            [
+                [1, 1],
+                [-1000, 1],
+            ],
+        );
+    });
+});
+
+describe("fill_color", () => {
+    it("is the color, twice as transparent", () => {
+        assert.equal(fill_color("red"), "#FF000080");
+        assert.equal(fill_color("rgba(0, 0, 255, 0.5)"), "#0000FF40");
+    });
 });
 
 describe("the sub-graphs", () => {
@@ -792,6 +971,10 @@ describe("the sub-graphs", () => {
                 values_orientation: "HorizontalValues",
             }),
             [1, null, null, null],
+        );
+        assert.deepEqual(
+            plotly_sub_graph_axes({ basis_sub_graph: sub_graph(2, 3, {}), values_orientation: "VerticalValues" }),
+            [2, 0, null, null],
         );
     });
 
@@ -1724,18 +1907,26 @@ describe("far_range", () => {
             minimum: 1 - 2000,
             maximum: 3 + 2000,
         });
-        assert.deepEqual(far_range({ minimum: 1, maximum: 3 }, new ScaleConfiguration(), FAR_TRACE_RANGE_SPANS), {
-            minimum: 1 - 20,
-            maximum: 3 + 20,
-        });
+        assert.deepEqual(
+            far_range({ minimum: 1, maximum: 3 }, new ScaleConfiguration(), { spans: FAR_TRACE_RANGE_SPANS }),
+            { minimum: 1 - 20, maximum: 3 + 20 },
+        );
     });
 
     it("keeps the exponents of a Plotly log axis within a Float32", () => {
         const scale = new ScaleConfiguration({ log_base: "Log10Base" });
         assert.deepEqual(far_range({ minimum: -1, maximum: 1 }, scale), { minimum: -37, maximum: 37 });
-        assert.deepEqual(far_range({ minimum: -1, maximum: 1 }, scale, FAR_TRACE_RANGE_SPANS), {
+        assert.deepEqual(far_range({ minimum: -1, maximum: 1 }, scale, { spans: FAR_TRACE_RANGE_SPANS }), {
             minimum: -21,
             maximum: 21,
+        });
+    });
+
+    it("doesn't clamp the exponents of a linear axis of log values", () => {
+        const scale = new ScaleConfiguration({ log_base: "Log10Base" });
+        assert.deepEqual(far_range({ minimum: -1, maximum: 1 }, scale, { is_plotly_log: false }), {
+            minimum: -2001,
+            maximum: 2001,
         });
     });
 });

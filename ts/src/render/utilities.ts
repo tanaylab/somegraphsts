@@ -65,18 +65,18 @@ import {
 /**
  * Validate that the configuration and the data of bands (a `field` of both the graph's data and configuration) are
  * compatible. A filled middle band requires the low and the high offsets, either of which may be given by the data.
- * The offsets of the data must be in order, and along a log scale axis they must be positive.
+ * The offsets of the data must be in order, and along a log scale axis (if any) they must be positive.
  *
  * @param field The field of the bands in the graph's data and configuration.
  * @param bands_configuration The configuration of the bands.
  * @param bands_data The data of the bands.
- * @param axis The configuration of the axis of the bands' offsets.
+ * @param axis The configuration of the axis of the bands' offsets, if any.
  */
 export function validate_graph_bands(
     field: string,
     bands_configuration: BandsConfiguration,
     bands_data: BandsData,
-    axis: AxisConfiguration,
+    axis: AxisConfiguration | null = null,
 ): void {
     const configuration_where = ["configuration", field];
     const data_where = ["data", field];
@@ -117,7 +117,7 @@ export function validate_graph_bands(
             "float32",
         );
     }
-    if (axis.scale.log_base !== null) {
+    if (axis !== null && axis.scale.log_base !== null) {
         for (const [offset_field, offset] of offsets) {
             validate_is_above([...data_where, offset_field], offset, 0, "float32");
         }
@@ -625,15 +625,18 @@ export interface AxisLinePlace {
  * an axis' title with its line.
  *
  * The axis' tick labels and title are added to the `sides_content`, which the margins are computed from. The labels are
- * the widest Plotly could pick for the `range`. Plotly draws the title just beyond the labels.
+ * the widest Plotly could pick for the `labels_range`, which is the `range` by default. Plotly picks whatever end of
+ * the range is `null` (or the whole range, if there is none). The `labels_range` must then be the widest range Plotly
+ * may pick. Plotly draws the title just beyond the labels.
  *
  * @param layout The layout.
  * @param axis The name of the Plotly axis. An axis whose name starts with `y` is vertical.
  * @param axis_configuration The configuration of the axis.
- * @param options The content of the sides of the plot, the axis' title (if any), its (scaled) range, where its line is
- * drawn across the plot (if it is), its domain (by default, the whole plot), whether it has ticks (by default, it
- * does), whether it is reversed (by default, it isn't), and whether a `Log10Base` axis is a Plotly log axis (by
- * default, it is).
+ * @param options The content of the sides of the plot, the axis' title (if any), its (scaled) range (if any, either of
+ * whose ends may be `null`), the (scaled) range of its tick labels (by default, its range), where its line is drawn
+ * across the plot (if it is), its domain (by default, the whole plot), whether it has ticks (by default, it does),
+ * whether it is reversed (by default, it isn't), and whether a `Log10Base` axis is a Plotly log axis (by default, it
+ * is).
  */
 export function set_layout_axis(
     layout: PlotlyLayout,
@@ -642,7 +645,8 @@ export function set_layout_axis(
     options: {
         readonly sides_content: SidesContent;
         readonly title: string | null;
-        readonly range: Range;
+        readonly range: Readonly<MaybeRange> | null;
+        readonly labels_range?: Range;
         readonly line_place: AxisLinePlace | null;
         readonly domain?: readonly [number, number] | null;
         readonly is_tick_axis?: boolean;
@@ -651,6 +655,11 @@ export function set_layout_axis(
     },
 ): void {
     const { sides_content, title, range, line_place } = options;
+    const labels_range =
+        options.labels_range ??
+        (range === null || range.minimum === null || range.maximum === null
+            ? null
+            : { minimum: range.minimum, maximum: range.maximum });
     const domain = options.domain ?? null;
     const is_reversed = options.is_reversed ?? false;
     const show_ticks = (options.is_tick_axis ?? true) && axis_configuration.show_ticks;
@@ -660,7 +669,16 @@ export function set_layout_axis(
     const screen_ticks_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
     const font_size = axis_configuration.ticks_font_size;
 
-    const labels = show_ticks ? axis_ticks_candidates(scale, range, font_size) : { widths: [], positions: [] };
+    let labels: { readonly widths: readonly number[]; readonly positions: readonly number[] } = {
+        widths: [],
+        positions: [],
+    };
+    if (show_ticks) {
+        if (labels_range === null) {
+            throw new Error(`internal error: the tick labels of ${axis} without a range`); // UNTESTED
+        }
+        labels = axis_ticks_candidates(scale, labels_range, font_size);
+    }
     const [domain_start, domain_end] = domain ?? [0, 1];
     const labels_depth = add_labels(sides_content, {
         widths: labels.widths,
@@ -701,7 +719,7 @@ export function set_layout_axis(
         title: plotly_axis_title,
         automargin: true,
         type: is_log_axis ? "log" : null,
-        range: is_reversed ? [range.maximum, range.minimum] : [range.minimum, range.maximum],
+        range: range === null ? null : is_reversed ? [range.maximum, range.minimum] : [range.minimum, range.maximum],
         showgrid: axis_configuration.show_grid,
         gridcolor: axis_configuration.show_grid ? axis_configuration.grid_color : null,
         showticklabels: show_ticks,
@@ -751,6 +769,82 @@ function push_edge_axis_title(
         yref: "paper",
         showarrow: false,
     });
+}
+
+/**
+ * Add the 1st Plotly axis of a letter to a `layout`, for a `Log10Base` axis whose traces must be given the scaled (log)
+ * values. This is needed when Plotly computes something from the values (such as a histogram), since it would compute
+ * it from the real values on a Plotly log axis.
+ *
+ * The 1st axis is a hidden linear axis, which the traces use. A twin Plotly log axis (at the `twin_index`) is drawn
+ * over it, with the same range, so it shows the ticks of the real values. Plotly only draws it where a trace uses it
+ * (see {@link push_twin_log_axis_traces}). The twin axis' labels and title are added to the `sides_content` (see
+ * {@link set_layout_axis}).
+ *
+ * @param layout The layout.
+ * @param options The letter of the axes, the (1-based) index of the twin axis, the configuration of the axis, its title
+ * (if any), its (scaled) range, and the content of the sides of the plot.
+ */
+export function set_layout_twin_log_axis(
+    layout: PlotlyLayout,
+    options: {
+        readonly letter: "x" | "y";
+        readonly twin_index: number;
+        readonly axis_configuration: AxisConfiguration;
+        readonly title: string | null;
+        readonly range: Range;
+        readonly sides_content: SidesContent;
+    },
+): void {
+    const { letter, twin_index, axis_configuration, title, range, sides_content } = options;
+
+    const axis = plotly_axis(letter, 1) as string;
+    set_layout_axis(layout, axis, axis_configuration, {
+        sides_content,
+        title: null,
+        range,
+        line_place: null,
+        is_tick_axis: false,
+        is_plotly_log: false,
+    });
+    const plotly_hidden_axis = layout[axis] as PlotlyObject;
+    plotly_hidden_axis.showgrid = false;
+    plotly_hidden_axis.gridcolor = null;
+
+    const twin_axis = plotly_axis(letter, twin_index) as string;
+    set_layout_axis(layout, twin_axis, axis_configuration, { sides_content, title, range, line_place: null });
+    const plotly_twin_axis = layout[twin_axis] as PlotlyObject;
+    plotly_twin_axis.overlaying = letter;
+    // Plotly gives an overlaying axis the ticks of the axis it overlays, unless told to pick its own.
+    plotly_twin_axis.tickmode = "auto";
+    plotly_twin_axis.side = letter === "x" ? "bottom" : "left";
+}
+
+/**
+ * Push to the `traces` an empty trace on the twin Plotly log axis (see {@link set_layout_twin_log_axis}) for each of
+ * the cross axes (of the other letter), since Plotly only draws an axis (and its grid) in the sub-graphs where a trace
+ * uses it.
+ *
+ * @param traces The traces.
+ * @param options The letter of the axes, the (1-based) index of the twin axis, and the number of the cross axes (by
+ * default, 1).
+ */
+export function push_twin_log_axis_traces(
+    traces: PlotlyObject[],
+    options: { readonly letter: "x" | "y"; readonly twin_index: number; readonly n_cross_axes?: number },
+): void {
+    const { letter, twin_index } = options;
+    const n_cross_axes = options.n_cross_axes ?? 1;
+    const other_letter = letter === "x" ? "y" : "x";
+    for (let cross_axis_index = 1; cross_axis_index <= n_cross_axes; cross_axis_index += 1) {
+        traces.push({
+            type: "scatter",
+            [`${letter}axis`]: plotly_axis(letter, twin_index, { is_short: true }),
+            [`${other_letter}axis`]: plotly_axis(other_letter, cross_axis_index, { is_short: true, is_forced: true }),
+            hoverinfo: "skip",
+            showlegend: false,
+        });
+    }
 }
 
 /**
@@ -918,8 +1012,8 @@ const PLAIN_LOG_TICKS_EXPONENTS: readonly number[] = [-3, -2, -1, 0, 1, 2, 3];
 // The ticks of a `Log10Base` scale whose (log) values are in the `scaled_range`, when Plotly aims at `n_ticks` ticks:
 // the log values of the ticks, and their labels, which show the real values (with SI suffixes). They are chosen the way
 // plotly.js 4.1.1 chooses the ticks of a log axis (`calcTicks` and `autoTicks`), from the same candidates as the legend
-// of sizes. With `ticks_digits`, the powers of 10 which Plotly labels without an SI prefix show these digits. The
-// labels are `font_size` pixels.
+// of sizes, in the range widened as Plotly widens it. With `ticks_digits`, the powers of 10 which Plotly labels without
+// an SI prefix show these digits. The labels are `font_size` pixels.
 function log10_plotly_ticks(
     scaled_range: Range,
     n_ticks: number,
@@ -930,6 +1024,7 @@ function log10_plotly_ticks(
     const scaled_maximum = scaled_range.maximum;
     const decades = scaled_maximum - scaled_minimum;
     const rough_step = decades / n_ticks;
+    const ticks_range = plotly_ticks_range(scaled_range);
     let are_digits = false;
 
     let chosen: readonly ScaledTick[];
@@ -937,21 +1032,21 @@ function log10_plotly_ticks(
         chosen = [[scaled_minimum, single_value_places(10 ** scaled_minimum)]];
     } else if (rough_step > 0.7) {
         // Every k-th power of 10. The candidates are the digits, then 1, 2 and 5, then every power, every 2nd, etc.
-        const candidates = log10_candidates(scaled_minimum, scaled_maximum);
+        const candidates = log10_candidates(ticks_range.minimum, ticks_range.maximum);
         chosen = candidates[Math.min(1 + Math.ceil(rough_step), candidates.length - 1)] as ScaledTick[];
     } else if (decades < 1) {
         // Linear steps of the real values.
         const linear_minimum = 10 ** scaled_minimum;
         const linear_maximum = 10 ** scaled_maximum;
         const { values, places } = linear_ticks(
-            linear_minimum,
-            linear_maximum,
+            10 ** ticks_range.minimum,
+            10 ** ticks_range.maximum,
             (linear_maximum - linear_minimum) / (1.5 * n_ticks),
         );
         chosen = values.map((value) => [Math.log10(value), places] as const);
     } else {
         // Every digit, or only 1, 2 and 5, in each decade.
-        chosen = log10_candidates(scaled_minimum, scaled_maximum)[rough_step > 0.3 ? 1 : 0] as ScaledTick[];
+        chosen = log10_candidates(ticks_range.minimum, ticks_range.maximum)[rough_step > 0.3 ? 1 : 0] as ScaledTick[];
         are_digits = true;
     }
 
@@ -1422,7 +1517,8 @@ export function plotly_ticks(
         values = [scaled_range.minimum];
         places = single_value_places(scaled_range.minimum);
     } else {
-        ({ values, places } = linear_ticks(scaled_range.minimum, scaled_range.maximum, span / n_ticks));
+        const ticks_range = plotly_ticks_range(scaled_range);
+        ({ values, places } = linear_ticks(ticks_range.minimum, ticks_range.maximum, span / n_ticks));
     }
 
     const ticks_digits = scale.ticks_digits;
@@ -1440,8 +1536,19 @@ export function plotly_ticks(
     return { values, labels };
 }
 
-// The ticks Plotly picks between a `minimum` and a `maximum` for a `rough_step`: the multiples of a step of 2, 5 or 10
-// times a power of 10 (rounding the rough step up, as Plotly's `roundUp`), and the decimal places the step needs.
+// How much Plotly widens the range of an axis (by this fraction of its span, past each end) when it picks its ticks,
+// so a tick which the rounding of the range left just outside it is still drawn.
+const PLOTLY_TICKS_RANGE_EPSILON = 0.0001;
+
+// The `range` of an axis, widened as Plotly widens it when it picks its ticks.
+function plotly_ticks_range(range: Range): Range {
+    const delta = (range.maximum - range.minimum) * PLOTLY_TICKS_RANGE_EPSILON;
+    return { minimum: range.minimum - delta, maximum: range.maximum + delta };
+}
+
+// The ticks Plotly picks between a `minimum` and a `maximum` (of a range already widened by `plotly_ticks_range`) for
+// a `rough_step`: the multiples of a step of 2, 5 or 10 times a power of 10 (rounding the rough step up, as Plotly's
+// `roundUp`), and the decimal places the step needs.
 function linear_ticks(
     minimum: number,
     maximum: number,
@@ -1450,8 +1557,8 @@ function linear_ticks(
     const power = Math.floor(Math.log10(rough_step));
     const multiplier = rough_step / 10 ** power;
     const step = (multiplier < 2 ? 2 : multiplier < 5 ? 5 : 10) * 10 ** power;
-    const first_index = Math.ceil(minimum / step - 1e-9);
-    const last_index = Math.floor(maximum / step + 1e-9);
+    const first_index = Math.ceil(minimum / step);
+    const last_index = Math.floor(maximum / step);
     const values: number[] = [];
     for (let index = first_index; index <= last_index; index += 1) {
         values.push(index * step);
@@ -2377,6 +2484,9 @@ const SIZES_LEGEND_MAXIMAL_ENTRIES = 6;
 // The least entries in the legend of sizes, unless even the next finer candidate has sizes too close.
 const SIZES_LEGEND_MINIMAL_ENTRIES = 3;
 
+// How far past the ends of its (log) range the legend of sizes of a `Log10Base` scale may have an entry.
+const SIZES_LEGEND_LOG_SLACK = 1e-9;
+
 /**
  * The entries of the legend of the sizes values, as mapped by the configuration of sizes (see
  * {@link scale_size_values}). Each is drawn with a symbol of its pixel size, labeled the way the ticks of an axis with
@@ -2489,7 +2599,8 @@ function sizes_legend_candidates(sizes_mapping: SizesMapping): ScaledTick[][] {
     if (sizes_mapping.sizes_configuration.scale.log_base === "Log10Base") {
         // Within less than a decade, linear steps of the real values are nicer (as Plotly does for its log axes).
         if (scaled_maximum - scaled_minimum >= 1) {
-            return log10_candidates(scaled_minimum, scaled_maximum);
+            // A tiny slack keeps the powers of 10 at the ends, whose logs may be off by an ulp.
+            return log10_candidates(scaled_minimum - SIZES_LEGEND_LOG_SLACK, scaled_maximum + SIZES_LEGEND_LOG_SLACK);
         }
         return linear_candidates_of(10 ** scaled_minimum, 10 ** scaled_maximum).map((candidate) =>
             candidate.map(([value, places]) => [Math.log10(value), places] as const),
@@ -2563,7 +2674,7 @@ function log10_candidates(scaled_minimum: number, scaled_maximum: number): Scale
     const candidates: ScaledTick[][] = [];
     const first_power = Math.floor(scaled_minimum);
     const last_power = Math.ceil(scaled_maximum);
-    const is_in_range = (value: number) => scaled_minimum - 1e-9 <= value && value <= scaled_maximum + 1e-9;
+    const is_in_range = (value: number) => scaled_minimum <= value && value <= scaled_maximum;
 
     for (const multipliers of [
         [1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -2715,14 +2826,20 @@ const FAR_RANGE_LOG10_EXPONENT = 37;
  *
  * @param range The range.
  * @param scale The configuration of the scale of the axis.
- * @param spans How many spans of the range it extends past each of its ends.
+ * @param options How many spans of the range it extends past each of its ends (by default, 1000), and whether a
+ * `Log10Base` axis is a Plotly log axis (by default, it is).
  * @returns The far range.
  */
-export function far_range(range: Range, scale: ScaleConfiguration, spans = FAR_RANGE_SPANS): Range {
+export function far_range(
+    range: Range,
+    scale: ScaleConfiguration,
+    options: { readonly spans?: number; readonly is_plotly_log?: boolean } = {},
+): Range {
+    const spans = options.spans ?? FAR_RANGE_SPANS;
     const span = range.maximum - range.minimum;
     const minimum = range.minimum - spans * span;
     const maximum = range.maximum + spans * span;
-    if (scale.log_base !== "Log10Base") {
+    if (!(options.is_plotly_log ?? true) || scale.log_base !== "Log10Base") {
         return { minimum, maximum };
     }
     const clamped = (exponent: number): number =>
@@ -2737,12 +2854,15 @@ export function far_range(range: Range, scale: ScaleConfiguration, spans = FAR_R
  * far past the `scaled_values_range`, so they reach the plot's edges even if the axis is widened. The shapes are in
  * the layout rather than in the traces, so the fills can be below the traces.
  *
+ * A graph of sub-graphs pushes the bands once per sub-graph, across its own axis (the `cross_ref`), so they don't
+ * stretch across the gaps between the sub-graphs.
+ *
  * @param shapes The shapes of the layout.
  * @param axis_configuration The configuration of the X axis.
  * @param scaled_values_range The (scaled) range of the values of the X axis.
  * @param bands_data The data of the bands.
  * @param bands_configuration The configuration of the bands.
- * @param values_ref The short name of the Plotly X axis of the offsets (see {@link plotly_axis}).
+ * @param options Where the bands are, and how their offsets are scaled (see {@link StraightBandsOptions}).
  */
 export function push_vertical_bands_shapes(
     shapes: PlotlyObject[],
@@ -2750,16 +2870,30 @@ export function push_vertical_bands_shapes(
     scaled_values_range: Range,
     bands_data: BandsData,
     bands_configuration: BandsConfiguration,
-    values_ref = "x",
+    options: StraightBandsOptions = {},
 ): void {
     push_straight_bands_shapes(shapes, {
+        ...options,
         values_letter: "x",
-        values_ref,
         axis_configuration,
         scaled_values_range,
         bands_data,
         bands_configuration,
     });
+}
+
+/**
+ * Where vertical or horizontal bands are, and how their offsets are scaled (see {@link push_vertical_bands_shapes}).
+ */
+export interface StraightBandsOptions {
+    /** The short name of the Plotly axis of the offsets (see {@link plotly_axis}), by default `x` or `y`. */
+    readonly values_ref?: string;
+    /** The Plotly reference of what the bands stretch across, by default the whole other axis (e.g. `y domain`). */
+    readonly cross_ref?: string;
+    /** The factor of the scaled offsets (by default, 1), e.g. the number of values when the offsets are fractions. */
+    readonly bands_scale?: number;
+    /** Whether a `Log10Base` axis of the offsets is a Plotly log axis (by default, it is). */
+    readonly is_plotly_log?: boolean;
 }
 
 /**
@@ -2771,7 +2905,7 @@ export function push_vertical_bands_shapes(
  * @param scaled_values_range The (scaled) range of the values of the Y axis.
  * @param bands_data The data of the bands.
  * @param bands_configuration The configuration of the bands.
- * @param values_ref The short name of the Plotly Y axis of the offsets (see {@link plotly_axis}).
+ * @param options Where the bands are, and how their offsets are scaled (see {@link StraightBandsOptions}).
  */
 export function push_horizontal_bands_shapes(
     shapes: PlotlyObject[],
@@ -2779,11 +2913,11 @@ export function push_horizontal_bands_shapes(
     scaled_values_range: Range,
     bands_data: BandsData,
     bands_configuration: BandsConfiguration,
-    values_ref = "y",
+    options: StraightBandsOptions = {},
 ): void {
     push_straight_bands_shapes(shapes, {
+        ...options,
         values_letter: "y",
-        values_ref,
         axis_configuration,
         scaled_values_range,
         bands_data,
@@ -2792,35 +2926,37 @@ export function push_horizontal_bands_shapes(
 }
 
 // Push the shapes of bands whose offsets are values of the `values_letter` axis (`x` for vertical bands, `y` for
-// horizontal ones) named `values_ref`, which stretch across the whole of the other axis.
+// horizontal ones), which stretch across the other axis.
 function push_straight_bands_shapes(
     shapes: PlotlyObject[],
-    options: {
+    options: StraightBandsOptions & {
         readonly values_letter: "x" | "y";
-        readonly values_ref: string;
         readonly axis_configuration: AxisConfiguration;
         readonly scaled_values_range: Range;
         readonly bands_data: BandsData;
         readonly bands_configuration: BandsConfiguration;
     },
 ): void {
-    const { values_letter, values_ref, axis_configuration, scaled_values_range, bands_data, bands_configuration } =
-        options;
+    const { values_letter, axis_configuration, scaled_values_range, bands_data, bands_configuration } = options;
     const scale = axis_configuration.scale;
     const cross_letter = values_letter === "x" ? "y" : "x";
-    // The coordinates of a shape from a `low` to a `high` scaled value, across the whole plot.
+    const values_ref = options.values_ref ?? values_letter;
+    const cross_ref = options.cross_ref ?? `${cross_letter} domain`;
+    const bands_scale = options.bands_scale ?? 1;
+    const is_plotly_log = options.is_plotly_log ?? true;
+    // The coordinates of a shape from a `low` to a `high` scaled value, across the other axis.
     const coordinates = (low: number, high: number): PlotlyObject => ({
-        [`${values_letter}0`]: plotly_axis_value(scale, low),
-        [`${values_letter}1`]: plotly_axis_value(scale, high),
+        [`${values_letter}0`]: plotly_axis_value(scale, low, is_plotly_log),
+        [`${values_letter}1`]: plotly_axis_value(scale, high, is_plotly_log),
         [`${values_letter}ref`]: values_ref,
         [`${cross_letter}0`]: 0,
         [`${cross_letter}1`]: 1,
-        [`${cross_letter}ref`]: `${cross_letter} domain`,
+        [`${cross_letter}ref`]: cross_ref,
     });
     const scaled_offset = (offset: number | null): number | null =>
-        offset === null ? null : scale_axis_value(scale, offset);
+        offset === null ? null : scale_axis_value(scale, offset) * bands_scale;
 
-    const far_scaled_values_range = far_range(scaled_values_range, scale);
+    const far_scaled_values_range = far_range(scaled_values_range, scale, { is_plotly_log });
     const { low, middle, high } = bands_configuration;
     const scaled_low_offset = scaled_offset(bands_data.low_offset ?? low.offset);
     const scaled_middle_offset = scaled_offset(bands_data.middle_offset ?? middle.offset);
@@ -3159,10 +3295,19 @@ class PathParts {
     }
 }
 
-// The fill of a band whose line has the `line_color` (black, as Plotly draws a shape's line, by default): the same
-// color, twice as transparent, as an upper case hex color with its opacity.
+// The fill of a band whose line has the `line_color` (black, as Plotly draws a shape's line, by default).
 function band_fill_color(line_color: string | null): string {
-    const { r, g, b, alpha } = plotly_color.parse(line_color ?? "black");
+    return fill_color(line_color ?? "black");
+}
+
+/**
+ * The fill of a line of a color: the same color, twice as transparent, as an upper case hex color with its opacity.
+ *
+ * @param line_color The color of the line.
+ * @returns The color of the fill.
+ */
+export function fill_color(line_color: string): string {
+    const { r, g, b, alpha } = plotly_color.parse(line_color);
     const bytes = [r, g, b, alpha * 0.5].map((channel) =>
         Math.round(channel * 255)
             .toString(16)
@@ -3219,15 +3364,16 @@ export function scale_axis_values(scale: ScaleConfiguration, values: ArrayLike<n
 }
 
 /**
- * Convert a scaled value (see {@link scale_axis_value}) to the coordinate Plotly expects. A `Log10Base` axis is a
- * Plotly log axis, which expects the real (not log) value. Otherwise, the coordinate is the scaled value.
+ * Convert a scaled value (see {@link scale_axis_value}) to the coordinate Plotly expects. A `Log10Base` axis is (by
+ * default) a Plotly log axis, which expects the real (not log) value. Otherwise, the coordinate is the scaled value.
  *
  * @param scale The configuration of the scale.
  * @param scaled_value The scaled value.
+ * @param is_plotly_log Whether a `Log10Base` axis is a Plotly log axis.
  * @returns The coordinate.
  */
-export function plotly_axis_value(scale: ScaleConfiguration, scaled_value: number): number {
-    return scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
+export function plotly_axis_value(scale: ScaleConfiguration, scaled_value: number, is_plotly_log = true): number {
+    return is_plotly_log && scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
 }
 
 /**
@@ -3528,19 +3674,19 @@ export function add_sub_graph_domain_pixel_patch(
 
 /**
  * The (1-based) indices of the Plotly X and Y axes of a sub-graph, and the zero of each (if any). The sub-graph of the
- * values is along the values axis, and the sub-graph of the basis (if any) is along the other axis.
+ * values (if any) is along the values axis, and the sub-graph of the basis (if any) is along the other axis.
  *
- * @param options The sub-graph along the basis axis (if any), the sub-graph along the values axis, and which axis is
- * the values axis.
+ * @param options The sub-graph along the basis axis (if any), the sub-graph along the values axis (if any, by default
+ * none), and which axis is the values axis.
  * @returns The index of the X axis (if any), its zero (if any), the index of the Y axis (if any) and its zero (if any).
  */
 export function plotly_sub_graph_axes(options: {
     readonly basis_sub_graph: SubGraph | null;
-    readonly values_sub_graph: SubGraph;
+    readonly values_sub_graph?: SubGraph | null;
     readonly values_orientation: ValuesOrientation;
 }): readonly [number | null, number | null, number | null, number | null] {
     const [basis_axis_index, basis_zero] = plotly_sub_graph_axis(options.basis_sub_graph);
-    const [values_axis_index, values_zero] = plotly_sub_graph_axis(options.values_sub_graph);
+    const [values_axis_index, values_zero] = plotly_sub_graph_axis(options.values_sub_graph ?? null);
     return options.values_orientation === "VerticalValues"
         ? [basis_axis_index, basis_zero, values_axis_index, values_zero]
         : [values_axis_index, values_zero, basis_axis_index, basis_zero];

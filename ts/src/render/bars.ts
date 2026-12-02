@@ -1250,7 +1250,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
             scaled_values_range,
             graph.data.value_bands,
             graph.configuration.value_bands,
-            values_ref,
+            { values_ref },
         );
     }
 

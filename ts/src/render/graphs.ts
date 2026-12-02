@@ -1,12 +1,22 @@
 // The graphs of every kind which is drawn: validating a graph, and drawing it as a Plotly figure, by its kind.
 
-import { BarsGraph, LineGraph, LinesGraph, PointsGraph, SeriesBarsGraph } from "../schema/types.ts";
+import {
+    BarsGraph,
+    DistributionGraph,
+    DistributionsGraph,
+    LineGraph,
+    LinesGraph,
+    PointsGraph,
+    SeriesBarsGraph,
+} from "../schema/types.ts";
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
 import type { PlotlyFigure } from "./common.ts";
+import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
 
-/** A graph of a kind which is drawn. */
-export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph;
+/** A graph of a kind which is drawn. Drawing a distributions graph is not implemented. */
+export type DrawnGraph =
+    PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph;
 
 /**
  * Validate a graph before it is drawn: its data, its configuration, and their combination.
@@ -19,6 +29,8 @@ export function validate_graph(graph: DrawnGraph): void {
         validate_scatters_graph(graph);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
         validate_any_bars_graph(graph);
+    } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
+        validate_any_distribution_graph(graph);
     } else {
         throw not_drawn_graph_error();
     }
@@ -26,7 +38,9 @@ export function validate_graph(graph: DrawnGraph): void {
 
 // The error for a value which isn't a graph of a kind which is drawn.
 function not_drawn_graph_error(): Error {
-    return new Error("not a PointsGraph, LineGraph, LinesGraph, BarsGraph or SeriesBarsGraph");
+    return new Error(
+        "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph or DistributionsGraph",
+    );
 }
 
 /**
@@ -90,6 +104,18 @@ function not_drawn_graph_error(): Error {
  * whose 1st series grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still
  * draws its other side. When all the pairs share the same two value axes, the annotations are between them.
  *
+ * A distribution graph draws the values of its distribution which its mask shows, along the value axis, in its style.
+ * Plotly computes the density of a curve or a violin, the quartiles and outliers of a box, and the bins of a
+ * histogram. A cumulative curve is a line through the values in ascending order. Each point is at the count of the
+ * values up to it (or down to it, if descending), maybe as a fraction or a percent. A run of equal values is drawn by
+ * its two ends. A filled cumulative curve is filled down to the value axis. An unfilled curve, violin or box has a fill
+ * of no color. The hovers are shown only on the values drawn as points: along a cumulative curve, and on the outliers
+ * of a box. So a box without outliers or a histogram can't have hovers. The density axis shows the counts of a
+ * histogram or of a cumulative curve, and has no ticks otherwise. Plotly picks whatever end of the density range of a
+ * histogram isn't given. On a `Log10Base` value axis, Plotly is given the log values, on a hidden linear axis, so it
+ * computes the distribution of the logs. A twin Plotly log axis over it shows the ticks of the real values. The
+ * cumulative bands are lines across the plot at fractions of the counts, and the fills between them.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
@@ -99,6 +125,8 @@ export function graph_to_figure(graph: DrawnGraph): PlotlyFigure {
         return scatters_graph_to_figure(graph);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
         return any_bars_graph_to_figure(graph);
+    } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
+        return any_distribution_graph_to_figure(graph);
     }
     throw not_drawn_graph_error();
 }

@@ -860,6 +860,24 @@ export function is_categorical_axis(axis: AxisConfiguration): boolean {
 }
 
 /**
+ * Whether the configuration of an axis is left at its defaults, other than its `position` (which is validated on its
+ * own).
+ *
+ * @param axis The configuration.
+ * @returns Whether it is.
+ */
+export function is_default_axis(axis: AxisConfiguration): boolean {
+    return (
+        is_categorical_axis(axis) &&
+        axis.show_ticks &&
+        axis.ticks_angle === null &&
+        axis.ticks_font_size === 12 &&
+        axis.title === null &&
+        axis.title_font_size === 14
+    );
+}
+
+/**
  * Validate that the configuration of an axis which isn't positioned leaves its `position` at `EdgePosition`.
  *
  * @param where Where the configuration is.
@@ -887,16 +905,20 @@ export function validate_line_configuration(where: Where, line: LineConfiguratio
 }
 
 /**
- * Validate the configuration of a band. Along a log scale axis, its offset must be positive.
+ * Validate the configuration of a band. Along a log scale axis (if any), its offset must be positive.
  *
  * @param where Where the configuration is.
  * @param band The configuration.
- * @param axis The configuration of the axis of the band's offset.
+ * @param axis The configuration of the axis of the band's offset, if any.
  */
-export function validate_band_configuration(where: Where, band: BandConfiguration, axis: AxisConfiguration): void {
+export function validate_band_configuration(
+    where: Where,
+    band: BandConfiguration,
+    axis: AxisConfiguration | null = null,
+): void {
     const offset_where = [...where, "offset"];
     validate_is_finite(offset_where, band.offset, "float32");
-    if (axis.scale.log_base !== null) {
+    if (axis !== null && axis.scale.log_base !== null) {
         validate_is_above(offset_where, band.offset, 0, "float32");
     }
     validate_line_configuration([...where, "line"], band.line);
@@ -907,9 +929,13 @@ export function validate_band_configuration(where: Where, band: BandConfiguratio
  *
  * @param where Where the configuration is.
  * @param bands The configuration.
- * @param axis The configuration of the axis of the bands' offsets.
+ * @param axis The configuration of the axis of the bands' offsets, if any.
  */
-export function validate_bands_configuration(where: Where, bands: BandsConfiguration, axis: AxisConfiguration): void {
+export function validate_bands_configuration(
+    where: Where,
+    bands: BandsConfiguration,
+    axis: AxisConfiguration | null = null,
+): void {
     for (const [field, band] of [
         ["low", bands.low],
         ["middle", bands.middle],

@@ -5238,8 +5238,8 @@ export interface PlotlyFigure {
 	/** The frames of an animation (none). */
 	readonly frames: PlotlyObject[];
 }
-/** A graph of a kind which is drawn. */
-export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph;
+/** A graph of a kind which is drawn. Drawing a distributions graph is not implemented. */
+export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph;
 /**
  * The Plotly figure of a graph, after validating it.
  *
@@ -5300,6 +5300,18 @@ export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | Seri
  * 100). Separate sub-graphs draw each series on a value axis of its own, titled by its name. Mirrored series are pairs,
  * whose 1st series grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still
  * draws its other side. When all the pairs share the same two value axes, the annotations are between them.
+ *
+ * A distribution graph draws the values of its distribution which its mask shows, along the value axis, in its style.
+ * Plotly computes the density of a curve or a violin, the quartiles and outliers of a box, and the bins of a
+ * histogram. A cumulative curve is a line through the values in ascending order. Each point is at the count of the
+ * values up to it (or down to it, if descending), maybe as a fraction or a percent. A run of equal values is drawn by
+ * its two ends. A filled cumulative curve is filled down to the value axis. An unfilled curve, violin or box has a fill
+ * of no color. The hovers are shown only on the values drawn as points: along a cumulative curve, and on the outliers
+ * of a box. So a box without outliers or a histogram can't have hovers. The density axis shows the counts of a
+ * histogram or of a cumulative curve, and has no ticks otherwise. Plotly picks whatever end of the density range of a
+ * histogram isn't given. On a `Log10Base` value axis, Plotly is given the log values, on a hidden linear axis, so it
+ * computes the distribution of the logs. A twin Plotly log axis over it shows the ticks of the real values. The
+ * cumulative bands are lines across the plot at fractions of the counts, and the fills between them.
  *
  * @param graph The graph.
  * @returns The figure.

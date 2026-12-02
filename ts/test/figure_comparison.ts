@@ -66,6 +66,26 @@ const UNNAMED_SERIES_REASON =
     "size) are only of the named series. So Plotly shows an unnamed series as `trace 1`. Ours shows only the named " +
     "series.";
 
+// Why an unfilled curve, violin or box has a fill of no color.
+const UNFILLED_REASON =
+    "SomeGraphs.jl gives an unfilled curve, violin or box no `fillcolor`, so Plotly fills it anyway, with the color " +
+    "of its line at half its opacity. Ours gives it a fill of no color.";
+
+// The deliberate difference of a distribution fixture whose curve, violin or box isn't filled.
+function unfilled_difference(fixture: string): DeliberateDifference {
+    return { fixture, path: "data[0].fillcolor", value: "rgba(0,0,0,0)", reason: UNFILLED_REASON };
+}
+
+// Why a margin beside the tick labels of a log axis differs.
+const EDGE_LABEL_REASON =
+    "Julia's tick estimator drops an edge label which Plotly draws; ours counts the labels as Plotly chooses them " +
+    "(range widened by 1e-4 of its span)";
+
+// The deliberate difference of a fixture whose (right or top) margin holds an edge label of a log axis.
+function edge_label_difference(fixture: string, margin: "r" | "t", value: number): DeliberateDifference {
+    return { fixture, path: `layout.margin.${margin}`, value, reason: EDGE_LABEL_REASON };
+}
+
 // The deliberate differences of our figures from SomeGraphs.jl's.
 export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     { fixture: "lines.values", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
@@ -90,6 +110,58 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         reason: UNIFIED_LINES_REASON,
     },
     { fixture: "series_bars.nothing", path: "data[1].showlegend", value: false, reason: UNNAMED_SERIES_REASON },
+    unfilled_difference("distribution.box.horizontal.line"),
+    unfilled_difference("distribution.box.vertical.line"),
+    unfilled_difference("distribution.box_outliers.horizontal.line"),
+    unfilled_difference("distribution.box_outliers.vertical.line"),
+    unfilled_difference("distribution.curve.horizontal.line"),
+    unfilled_difference("distribution.curve.vertical.line"),
+    unfilled_difference("distribution.curve_box.horizontal.line"),
+    unfilled_difference("distribution.curve_box.vertical.line"),
+    unfilled_difference("distribution.violin.horizontal.line"),
+    unfilled_difference("distribution.violin.vertical.line"),
+    unfilled_difference("distribution.violin_box.horizontal.line"),
+    unfilled_difference("distribution.violin_box.vertical.line"),
+    edge_label_difference("distribution.box.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.box.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.box.vertical.log10", "t", 16),
+    edge_label_difference("distribution.box.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.box_outliers.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.box_outliers.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.box_outliers.vertical.log10", "t", 16),
+    edge_label_difference("distribution.box_outliers.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.cumulative.counts.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.cumulative.counts.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.cumulative.counts.vertical.log10", "t", 16),
+    edge_label_difference("distribution.cumulative.counts.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.cumulative.fractions.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.cumulative.fractions.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.cumulative.fractions.vertical.log10", "t", 16),
+    edge_label_difference("distribution.cumulative.fractions.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.cumulative.percents.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.cumulative.percents.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.cumulative.percents.vertical.log10", "t", 16),
+    edge_label_difference("distribution.cumulative.percents.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.curve.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.curve.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.curve.vertical.log10", "t", 16),
+    edge_label_difference("distribution.curve.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.curve_box.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.curve_box.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.curve_box.vertical.log10", "t", 16),
+    edge_label_difference("distribution.curve_box.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.histogram.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.histogram.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.histogram.vertical.log10", "t", 16),
+    edge_label_difference("distribution.histogram.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.violin.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.violin.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.violin.vertical.log10", "t", 16),
+    edge_label_difference("distribution.violin.vertical.percent.log10", "t", 16),
+    edge_label_difference("distribution.violin_box.horizontal.log10", "r", 21),
+    edge_label_difference("distribution.violin_box.horizontal.percent.log10", "r", 25),
+    edge_label_difference("distribution.violin_box.vertical.log10", "t", 16),
+    edge_label_difference("distribution.violin_box.vertical.percent.log10", "t", 16),
 ];
 
 // The fields and the indices of a path (written as `first_difference` writes it).
@@ -104,7 +176,8 @@ function is_container(value: unknown): value is JsonContainer {
 }
 
 // The figure we expect for a fixture: SomeGraphs.jl's figure, with our value at the path of each deliberate difference
-// of the fixture, which is added to the `used_differences`. Our value there must differ from SomeGraphs.jl's.
+// of the fixture, which is added to the `used_differences`. Our value there must differ from SomeGraphs.jl's. It may
+// be a field which SomeGraphs.jl's figure doesn't have, of an object which it has.
 export function expected_figure(
     fixture: string,
     julia_figure: unknown,
@@ -119,7 +192,12 @@ export function expected_figure(
             for (const key of keys) {
                 container = is_container(container) ? container[key] : undefined;
             }
-            if (last_key === undefined || !is_container(container) || !Object.hasOwn(container, last_key)) {
+            // An object may get a new field, but an array can't get a new entry.
+            if (
+                last_key === undefined ||
+                !is_container(container) ||
+                (Array.isArray(container) ? !Object.hasOwn(container, last_key) : typeof last_key !== "string")
+            ) {
                 throw new Error(`${fixture}: no ${difference.path} for a deliberate difference`);
             }
             if (first_difference(difference.value, container[last_key]) === null) {

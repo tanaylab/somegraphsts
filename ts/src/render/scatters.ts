@@ -2112,7 +2112,7 @@ function fill_to_bottom_mode(
     if (!is_fill_baseline_needed(y_axis)) {
         return "tozeroy";
     }
-    const far_scaled_ys_range = far_range(scaled_ys_range, y_axis.scale, FAR_TRACE_RANGE_SPANS);
+    const far_scaled_ys_range = far_range(scaled_ys_range, y_axis.scale, { spans: FAR_TRACE_RANGE_SPANS });
     traces.push({
         type: "scatter",
         x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),

@@ -4,6 +4,9 @@ import { describe, it } from "node:test";
 import {
     COLOR_PATHS,
     type ColorPath,
+    DELIBERATE_DIFFERENCES,
+    type DeliberateDifference,
+    expected_figure,
     type FigureDifference,
     first_difference,
     PIXEL_PATHS,
@@ -393,6 +396,59 @@ describe("first_difference with color paths", () => {
         assert.equal(new Set(paths).size, paths.length);
         for (const { path, reason } of COLOR_PATHS) {
             assert.notEqual(reason, "", path);
+        }
+    });
+});
+
+describe("expected_figure", () => {
+    // The expected figure of a fixture, from a figure of SomeGraphs.jl, and the deliberate differences it used.
+    function expected_of(fixture: string, julia_figure: unknown): [unknown, Set<DeliberateDifference>] {
+        const used_differences = new Set<DeliberateDifference>();
+        return [expected_figure(fixture, julia_figure, used_differences), used_differences];
+    }
+
+    it("is SomeGraphs.jl's figure for a fixture without deliberate differences", () => {
+        const [expected, used_differences] = expected_of("points", figure());
+        assert.deepEqual(expected, figure());
+        assert.equal(used_differences.size, 0);
+    });
+
+    it("replaces a value of SomeGraphs.jl's figure", () => {
+        const julia_figure = { layout: { margin: { r: 15, t: 10 } } };
+        const [expected, used_differences] = expected_of("distribution.box.horizontal.log10", julia_figure);
+        assert.deepEqual(expected, { layout: { margin: { r: 21, t: 10 } } });
+        assert.deepEqual(julia_figure, { layout: { margin: { r: 15, t: 10 } } });
+        assert.equal(used_differences.size, 1);
+    });
+
+    it("adds a field to an object of SomeGraphs.jl's figure", () => {
+        const [expected] = expected_of("distribution.box.horizontal.line", { data: [{ type: "box" }] });
+        assert.deepEqual(expected, { data: [{ type: "box", fillcolor: "rgba(0,0,0,0)" }] });
+    });
+
+    it("fails without the object of the path", () => {
+        assert.throws(
+            () => expected_of("distribution.box.horizontal.line", { data: [] }),
+            /^Error: distribution.box.horizontal.line: no data\[0\].fillcolor for a deliberate difference$/,
+        );
+        assert.throws(
+            () => expected_of("lines.values", { data: [{ x: 1 }] }),
+            /^Error: lines.values: no data\[1\].x for a deliberate difference$/,
+        );
+    });
+
+    it("fails on a value which is SomeGraphs.jl's", () => {
+        assert.throws(
+            () => expected_of("distribution.box.horizontal.log10", { layout: { margin: { r: 21 } } }),
+            /^Error: distribution\.box\.horizontal\.log10: a deliberate difference which is .* layout\.margin\.r$/,
+        );
+    });
+
+    it("are listed each once per fixture and path, with a reason", () => {
+        const keys = DELIBERATE_DIFFERENCES.map(({ fixture, path }) => `${fixture} ${path}`);
+        assert.equal(new Set(keys).size, keys.length);
+        for (const { fixture, reason } of DELIBERATE_DIFFERENCES) {
+            assert.notEqual(reason, "", fixture);
         }
     });
 });

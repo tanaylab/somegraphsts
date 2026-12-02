@@ -5,7 +5,15 @@ import { describe, it } from "node:test";
 
 import { type DrawnGraph, graph_to_figure, validate_graph } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { BarsGraph, LineGraph, LinesGraph, PointsGraph, SeriesBarsGraph } from "../src/schema/types.ts";
+import {
+    BarsGraph,
+    DistributionGraph,
+    DistributionsGraph,
+    LineGraph,
+    LinesGraph,
+    PointsGraph,
+    SeriesBarsGraph,
+} from "../src/schema/types.ts";
 import {
     COLOR_PATHS,
     DELIBERATE_DIFFERENCES,
@@ -32,6 +40,7 @@ const DRAWN_KINDS = [
     { kind: "lines", graph_class: LinesGraph, n_fixtures: 24, n_invalid_fixtures: 10 },
     { kind: "bars", graph_class: BarsGraph, n_fixtures: 71, n_invalid_fixtures: 6 },
     { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 92, n_invalid_fixtures: 26 },
+    { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 274, n_invalid_fixtures: 40 },
 ] as const;
 
 // Why the size of a figure is checked when it is drawn.
@@ -217,9 +226,21 @@ describe("the orders of the graphs", () => {
 });
 
 describe("the graphs which aren't drawn", () => {
+    it("are a distributions graph", () => {
+        const graph = new DistributionsGraph();
+        const error = new Error("not implemented: drawing a DistributionsGraph");
+        assert.throws(() => graph_to_figure(graph), error);
+        assert.throws(() => {
+            validate_graph(graph);
+        }, error);
+    });
+
     it("are anything but a graph of a kind which is drawn", () => {
         const not_a_graph = {} as unknown as DrawnGraph;
-        const error = new Error("not a PointsGraph, LineGraph, LinesGraph, BarsGraph or SeriesBarsGraph");
+        const error = new Error(
+            "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph or " +
+                "DistributionsGraph",
+        );
         assert.throws(() => graph_to_figure(not_a_graph), error);
         assert.throws(() => {
             validate_graph(not_a_graph);

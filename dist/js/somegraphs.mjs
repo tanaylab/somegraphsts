@@ -80837,6 +80837,9 @@ function validate_axis_configuration(where, axis) {
 function is_categorical_axis(axis) {
   return is_default_scale(axis.scale) && axis.show_grid && axis.grid_color === "lightgrey";
 }
+function is_default_axis(axis) {
+  return is_categorical_axis(axis) && axis.show_ticks && axis.ticks_angle === null && axis.ticks_font_size === 12 && axis.title === null && axis.title_font_size === 14;
+}
 function validate_unpositioned_axis(where, axis) {
   if (axis.position !== "EdgePosition") {
     const position_where = [...where, "position"];
@@ -80851,15 +80854,15 @@ function validate_line_configuration(where, line) {
   validate_is_above([...where, "width"], line.width, 0, "float32");
   validate_is_color([...where, "color"], line.color);
 }
-function validate_band_configuration(where, band, axis) {
+function validate_band_configuration(where, band, axis = null) {
   const offset_where = [...where, "offset"];
   validate_is_finite(offset_where, band.offset, "float32");
-  if (axis.scale.log_base !== null) {
+  if (axis !== null && axis.scale.log_base !== null) {
     validate_is_above(offset_where, band.offset, 0, "float32");
   }
   validate_line_configuration([...where, "line"], band.line);
 }
-function validate_bands_configuration(where, bands, axis) {
+function validate_bands_configuration(where, bands, axis = null) {
   for (const [field, band] of [
     ["low", bands.low],
     ["middle", bands.middle],
@@ -90629,7 +90632,7 @@ function text_width(text, font_size = 12) {
 
 // src/render/utilities.ts
 var import_color3 = __toESM(require_color(), 1);
-function validate_graph_bands(field, bands_configuration, bands_data, axis) {
+function validate_graph_bands(field, bands_configuration, bands_data, axis = null) {
   const configuration_where = ["configuration", field];
   const data_where = ["data", field];
   if (bands_configuration.middle.line.is_filled) {
@@ -90667,7 +90670,7 @@ function validate_graph_bands(field, bands_configuration, bands_data, axis) {
       "float32"
     );
   }
-  if (axis.scale.log_base !== null) {
+  if (axis !== null && axis.scale.log_base !== null) {
     for (const [offset_field, offset] of offsets) {
       validate_is_above([...data_where, offset_field], offset, 0, "float32");
     }
@@ -90923,6 +90926,7 @@ var PLOTLY_ANNOTATION_PADDING = 2;
 var AXIS_TITLE_STANDOFF = 10;
 function set_layout_axis(layout, axis, axis_configuration, options) {
   const { sides_content, title, range, line_place } = options;
+  const labels_range = options.labels_range ?? (range === null || range.minimum === null || range.maximum === null ? null : { minimum: range.minimum, maximum: range.maximum });
   const domain = options.domain ?? null;
   const is_reversed = options.is_reversed ?? false;
   const show_ticks = (options.is_tick_axis ?? true) && axis_configuration.show_ticks;
@@ -90931,7 +90935,16 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
   const is_vertical_axis = axis.startsWith("y");
   const screen_ticks_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
   const font_size = axis_configuration.ticks_font_size;
-  const labels = show_ticks ? axis_ticks_candidates(scale, range, font_size) : { widths: [], positions: [] };
+  let labels = {
+    widths: [],
+    positions: []
+  };
+  if (show_ticks) {
+    if (labels_range === null) {
+      throw new Error(`internal error: the tick labels of ${axis} without a range`);
+    }
+    labels = axis_ticks_candidates(scale, labels_range, font_size);
+  }
   const [domain_start, domain_end] = domain ?? [0, 1];
   const labels_depth = add_labels(sides_content, {
     widths: labels.widths,
@@ -90969,7 +90982,7 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
     title: plotly_axis_title,
     automargin: true,
     type: is_log_axis ? "log" : null,
-    range: is_reversed ? [range.maximum, range.minimum] : [range.minimum, range.maximum],
+    range: range === null ? null : is_reversed ? [range.maximum, range.minimum] : [range.minimum, range.maximum],
     showgrid: axis_configuration.show_grid,
     gridcolor: axis_configuration.show_grid ? axis_configuration.grid_color : null,
     showticklabels: show_ticks,
@@ -91005,6 +91018,41 @@ function push_edge_axis_title(layout, options) {
     yref: "paper",
     showarrow: false
   });
+}
+function set_layout_twin_log_axis(layout, options) {
+  const { letter, twin_index, axis_configuration, title, range, sides_content } = options;
+  const axis = plotly_axis(letter, 1);
+  set_layout_axis(layout, axis, axis_configuration, {
+    sides_content,
+    title: null,
+    range,
+    line_place: null,
+    is_tick_axis: false,
+    is_plotly_log: false
+  });
+  const plotly_hidden_axis = layout[axis];
+  plotly_hidden_axis.showgrid = false;
+  plotly_hidden_axis.gridcolor = null;
+  const twin_axis = plotly_axis(letter, twin_index);
+  set_layout_axis(layout, twin_axis, axis_configuration, { sides_content, title, range, line_place: null });
+  const plotly_twin_axis = layout[twin_axis];
+  plotly_twin_axis.overlaying = letter;
+  plotly_twin_axis.tickmode = "auto";
+  plotly_twin_axis.side = letter === "x" ? "bottom" : "left";
+}
+function push_twin_log_axis_traces(traces, options) {
+  const { letter, twin_index } = options;
+  const n_cross_axes = options.n_cross_axes ?? 1;
+  const other_letter = letter === "x" ? "y" : "x";
+  for (let cross_axis_index = 1; cross_axis_index <= n_cross_axes; cross_axis_index += 1) {
+    traces.push({
+      type: "scatter",
+      [`${letter}axis`]: plotly_axis(letter, twin_index, { is_short: true }),
+      [`${other_letter}axis`]: plotly_axis(other_letter, cross_axis_index, { is_short: true, is_forced: true }),
+      hoverinfo: "skip",
+      showlegend: false
+    });
+  }
 }
 function set_layout_colorscale(options) {
   const {
@@ -91087,24 +91135,25 @@ function log10_plotly_ticks(scaled_range, n_ticks, ticks_digits, font_size) {
   const scaled_maximum = scaled_range.maximum;
   const decades = scaled_maximum - scaled_minimum;
   const rough_step = decades / n_ticks;
+  const ticks_range = plotly_ticks_range(scaled_range);
   let are_digits = false;
   let chosen;
   if (decades === 0) {
     chosen = [[scaled_minimum, single_value_places(10 ** scaled_minimum)]];
   } else if (rough_step > 0.7) {
-    const candidates = log10_candidates(scaled_minimum, scaled_maximum);
+    const candidates = log10_candidates(ticks_range.minimum, ticks_range.maximum);
     chosen = candidates[Math.min(1 + Math.ceil(rough_step), candidates.length - 1)];
   } else if (decades < 1) {
     const linear_minimum = 10 ** scaled_minimum;
     const linear_maximum = 10 ** scaled_maximum;
     const { values, places } = linear_ticks(
-      linear_minimum,
-      linear_maximum,
+      10 ** ticks_range.minimum,
+      10 ** ticks_range.maximum,
       (linear_maximum - linear_minimum) / (1.5 * n_ticks)
     );
     chosen = values.map((value) => [Math.log10(value), places]);
   } else {
-    chosen = log10_candidates(scaled_minimum, scaled_maximum)[rough_step > 0.3 ? 1 : 0];
+    chosen = log10_candidates(ticks_range.minimum, ticks_range.maximum)[rough_step > 0.3 ? 1 : 0];
     are_digits = true;
   }
   const labels = chosen.map(([scaled_value, places]) => {
@@ -91367,7 +91416,8 @@ function plotly_ticks(scale, scaled_range, n_ticks, font_size) {
     values = [scaled_range.minimum];
     places = single_value_places(scaled_range.minimum);
   } else {
-    ({ values, places } = linear_ticks(scaled_range.minimum, scaled_range.maximum, span / n_ticks));
+    const ticks_range = plotly_ticks_range(scaled_range);
+    ({ values, places } = linear_ticks(ticks_range.minimum, ticks_range.maximum, span / n_ticks));
   }
   const ticks_digits = scale.ticks_digits;
   const labels = values.map((value) => {
@@ -91383,12 +91433,17 @@ function plotly_ticks(scale, scaled_range, n_ticks, font_size) {
   });
   return { values, labels };
 }
+var PLOTLY_TICKS_RANGE_EPSILON = 1e-4;
+function plotly_ticks_range(range) {
+  const delta = (range.maximum - range.minimum) * PLOTLY_TICKS_RANGE_EPSILON;
+  return { minimum: range.minimum - delta, maximum: range.maximum + delta };
+}
 function linear_ticks(minimum, maximum, rough_step) {
   const power = Math.floor(Math.log10(rough_step));
   const multiplier = rough_step / 10 ** power;
   const step = (multiplier < 2 ? 2 : multiplier < 5 ? 5 : 10) * 10 ** power;
-  const first_index = Math.ceil(minimum / step - 1e-9);
-  const last_index = Math.floor(maximum / step + 1e-9);
+  const first_index = Math.ceil(minimum / step);
+  const last_index = Math.floor(maximum / step);
   const values = [];
   for (let index = first_index; index <= last_index; index += 1) {
     values.push(index * step);
@@ -91884,6 +91939,7 @@ var SizesMapping = class {
 var SIZES_LEGEND_MINIMAL_PIXELS_GAP = 1;
 var SIZES_LEGEND_MAXIMAL_ENTRIES = 6;
 var SIZES_LEGEND_MINIMAL_ENTRIES = 3;
+var SIZES_LEGEND_LOG_SLACK = 1e-9;
 function sizes_legend_entries(sizes_configuration, values, mask) {
   const sizes_mapping = new SizesMapping(sizes_configuration, values, mask);
   const scale = sizes_configuration.scale;
@@ -91947,7 +92003,7 @@ function sizes_legend_candidates(sizes_mapping) {
   const scaled_maximum = sizes_mapping.scaled_maximum_value;
   if (sizes_mapping.sizes_configuration.scale.log_base === "Log10Base") {
     if (scaled_maximum - scaled_minimum >= 1) {
-      return log10_candidates(scaled_minimum, scaled_maximum);
+      return log10_candidates(scaled_minimum - SIZES_LEGEND_LOG_SLACK, scaled_maximum + SIZES_LEGEND_LOG_SLACK);
     }
     return linear_candidates_of(10 ** scaled_minimum, 10 ** scaled_maximum).map(
       (candidate) => candidate.map(([value, places]) => [Math.log10(value), places])
@@ -91996,7 +92052,7 @@ function log10_candidates(scaled_minimum, scaled_maximum) {
   const candidates = [];
   const first_power = Math.floor(scaled_minimum);
   const last_power = Math.ceil(scaled_maximum);
-  const is_in_range = (value) => scaled_minimum - 1e-9 <= value && value <= scaled_maximum + 1e-9;
+  const is_in_range = (value) => scaled_minimum <= value && value <= scaled_maximum;
   for (const multipliers of [
     [1, 2, 3, 4, 5, 6, 7, 8, 9],
     [1, 2, 5]
@@ -92082,30 +92138,31 @@ function plotly_line_dash(line_style) {
 var FAR_RANGE_SPANS = 1e3;
 var FAR_TRACE_RANGE_SPANS = 10;
 var FAR_RANGE_LOG10_EXPONENT = 37;
-function far_range(range, scale, spans = FAR_RANGE_SPANS) {
+function far_range(range, scale, options = {}) {
+  const spans = options.spans ?? FAR_RANGE_SPANS;
   const span = range.maximum - range.minimum;
   const minimum = range.minimum - spans * span;
   const maximum = range.maximum + spans * span;
-  if (scale.log_base !== "Log10Base") {
+  if (!(options.is_plotly_log ?? true) || scale.log_base !== "Log10Base") {
     return { minimum, maximum };
   }
   const clamped = (exponent) => Math.min(Math.max(exponent, -FAR_RANGE_LOG10_EXPONENT), FAR_RANGE_LOG10_EXPONENT);
   return { minimum: clamped(minimum), maximum: clamped(maximum) };
 }
-function push_vertical_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration, values_ref = "x") {
+function push_vertical_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration, options = {}) {
   push_straight_bands_shapes(shapes, {
+    ...options,
     values_letter: "x",
-    values_ref,
     axis_configuration,
     scaled_values_range,
     bands_data,
     bands_configuration
   });
 }
-function push_horizontal_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration, values_ref = "y") {
+function push_horizontal_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration, options = {}) {
   push_straight_bands_shapes(shapes, {
+    ...options,
     values_letter: "y",
-    values_ref,
     axis_configuration,
     scaled_values_range,
     bands_data,
@@ -92113,19 +92170,23 @@ function push_horizontal_bands_shapes(shapes, axis_configuration, scaled_values_
   });
 }
 function push_straight_bands_shapes(shapes, options) {
-  const { values_letter, values_ref, axis_configuration, scaled_values_range, bands_data, bands_configuration } = options;
+  const { values_letter, axis_configuration, scaled_values_range, bands_data, bands_configuration } = options;
   const scale = axis_configuration.scale;
   const cross_letter = values_letter === "x" ? "y" : "x";
+  const values_ref = options.values_ref ?? values_letter;
+  const cross_ref = options.cross_ref ?? `${cross_letter} domain`;
+  const bands_scale = options.bands_scale ?? 1;
+  const is_plotly_log = options.is_plotly_log ?? true;
   const coordinates = (low2, high2) => ({
-    [`${values_letter}0`]: plotly_axis_value(scale, low2),
-    [`${values_letter}1`]: plotly_axis_value(scale, high2),
+    [`${values_letter}0`]: plotly_axis_value(scale, low2, is_plotly_log),
+    [`${values_letter}1`]: plotly_axis_value(scale, high2, is_plotly_log),
     [`${values_letter}ref`]: values_ref,
     [`${cross_letter}0`]: 0,
     [`${cross_letter}1`]: 1,
-    [`${cross_letter}ref`]: `${cross_letter} domain`
+    [`${cross_letter}ref`]: cross_ref
   });
-  const scaled_offset = (offset) => offset === null ? null : scale_axis_value(scale, offset);
-  const far_scaled_values_range = far_range(scaled_values_range, scale);
+  const scaled_offset = (offset) => offset === null ? null : scale_axis_value(scale, offset) * bands_scale;
+  const far_scaled_values_range = far_range(scaled_values_range, scale, { is_plotly_log });
   const { low, middle, high } = bands_configuration;
   const scaled_low_offset = scaled_offset(bands_data.low_offset ?? low.offset);
   const scaled_middle_offset = scaled_offset(bands_data.middle_offset ?? middle.offset);
@@ -92347,7 +92408,10 @@ var PathParts = class {
   }
 };
 function band_fill_color(line_color) {
-  const { r, g, b, alpha } = import_color3.default.parse(line_color ?? "black");
+  return fill_color(line_color ?? "black");
+}
+function fill_color(line_color) {
+  const { r, g, b, alpha } = import_color3.default.parse(line_color);
   const bytes = [r, g, b, alpha * 0.5].map(
     (channel) => Math.round(channel * 255).toString(16).toUpperCase().padStart(2, "0")
   );
@@ -92380,8 +92444,8 @@ function scale_axis_values(scale, values, is_clamped = true) {
   }
   return Array.from(values, (value) => scale_axis_value(scale, value, is_clamped));
 }
-function plotly_axis_value(scale, scaled_value) {
-  return scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
+function plotly_axis_value(scale, scaled_value, is_plotly_log = true) {
+  return is_plotly_log && scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
 }
 function plotly_axis_values(scale, scaled_values) {
   return scale.log_base === "Log10Base" ? scaled_values.map((scaled_value) => plotly_axis_value(scale, scaled_value)) : scaled_values;
@@ -92499,7 +92563,7 @@ function add_sub_graph_domain_pixel_patch(pixel_patches, options) {
 }
 function plotly_sub_graph_axes(options) {
   const [basis_axis_index, basis_zero] = plotly_sub_graph_axis(options.basis_sub_graph);
-  const [values_axis_index, values_zero] = plotly_sub_graph_axis(options.values_sub_graph);
+  const [values_axis_index, values_zero] = plotly_sub_graph_axis(options.values_sub_graph ?? null);
   return options.values_orientation === "VerticalValues" ? [basis_axis_index, basis_zero, values_axis_index, values_zero] : [values_axis_index, values_zero, basis_axis_index, basis_zero];
 }
 function plotly_sub_graph_axis(sub_graph) {
@@ -93532,7 +93596,7 @@ function bars_layout(graph, options) {
       scaled_values_range,
       graph.data.value_bands,
       graph.configuration.value_bands,
-      values_ref
+      { values_ref }
     );
   }
   const legends = [];
@@ -93757,6 +93821,492 @@ function slanted_label_anchor(screen_angle, options) {
   } else {
     return straight_anchor;
   }
+}
+
+// src/render/distributions.ts
+function validate_any_distribution_graph(graph) {
+  if (!(graph instanceof DistributionGraph)) {
+    throw new Error("not implemented: drawing a DistributionsGraph");
+  }
+  validate_distribution_graph_data(["data"], graph.data);
+  validate_distribution_graph_configuration(["configuration"], graph.configuration);
+  validate_distribution_graph(graph);
+}
+function any_distribution_graph_to_figure(graph) {
+  validate_any_distribution_graph(graph);
+  return distribution_graph_to_figure(graph);
+}
+var BOX_STYLES = /* @__PURE__ */ new Set(["BoxDistribution", "BoxOutliersDistribution"]);
+var BOXED_STYLES = /* @__PURE__ */ new Set([
+  "BoxDistribution",
+  "ViolinBoxDistribution",
+  "CurveBoxDistribution"
+]);
+var CURVE_STYLES = /* @__PURE__ */ new Set(["CurveDistribution", "CurveBoxDistribution"]);
+var DENSITY_STYLES = /* @__PURE__ */ new Set(["HistogramDistribution", "CumulativeDistribution"]);
+var TWIN_LOG_AXIS_INDEX = 2;
+function validate_distribution_configuration(where, distribution) {
+  const line_where = [...where, "line"];
+  const line = distribution.line;
+  validate_line_configuration(line_where, line);
+  if (line.style !== "SolidLine") {
+    const style_where = [...line_where, "style"];
+    throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style ?? "nothing"}`);
+  }
+  const style_text = `${location([...where, "style"])}: ${distribution.style}`;
+  if (distribution.style === "HistogramDistribution") {
+    if (line.width !== null) {
+      const width_where = [...line_where, "width"];
+      throw new InvalidGraphError(
+        width_where,
+        `unsupported ${location(width_where)}: ${number_text2(line.width, "float32")}
+for ${style_text}`
+      );
+    }
+    if (!line.is_filled) {
+      const is_filled_where = [...line_where, "is_filled"];
+      throw new InvalidGraphError(
+        is_filled_where,
+        `unsupported ${location(is_filled_where)}: false
+for ${style_text}`
+      );
+    }
+  }
+  if (distribution.normalize && !DENSITY_STYLES.has(distribution.style)) {
+    const normalize_where = [...where, "normalize"];
+    throw new InvalidGraphError(normalize_where, `specified ${location(normalize_where)}
+for ${style_text}`);
+  }
+  if (distribution.cumulative_descending && distribution.style !== "CumulativeDistribution") {
+    const descending_where = [...where, "cumulative_descending"];
+    throw new InvalidGraphError(
+      descending_where,
+      `specified ${location(descending_where)}
+for non-cumulative ${style_text}`
+    );
+  }
+}
+function validate_distribution_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_distribution_configuration([...where, "distribution"], configuration.distribution);
+  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+  validate_axis_configuration([...where, "density_axis"], configuration.density_axis);
+  const cumulative_bands_where = [...where, "cumulative_bands"];
+  validate_bands_configuration(cumulative_bands_where, configuration.cumulative_bands);
+  for (const side of ["low", "middle", "high"]) {
+    validate_is_fraction([...cumulative_bands_where, side, "offset"], configuration.cumulative_bands[side].offset);
+  }
+  const density_axis = configuration.density_axis;
+  if (density_axis.scale.log_base !== null) {
+    const log_base_where = [...where, "density_axis", "scale", "log_base"];
+    throw new InvalidGraphError(
+      log_base_where,
+      `unsupported ${location(log_base_where)}: ${density_axis.scale.log_base}`
+    );
+  }
+  validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
+  validate_unpositioned_axis([...where, "density_axis"], density_axis);
+  const style = configuration.distribution.style;
+  const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
+  if (!DENSITY_STYLES.has(style) && !is_default_axis(density_axis)) {
+    const density_axis_where = [...where, "density_axis"];
+    throw new InvalidGraphError(density_axis_where, `specified ${location(density_axis_where)}
+for ${style_text}`);
+  }
+  if (density_axis.scale.percent && !configuration.distribution.normalize) {
+    const percent_where = [...where, "density_axis", "scale", "percent"];
+    throw new InvalidGraphError(
+      percent_where,
+      `specified ${location(percent_where)}
+without ${location([...where, "distribution", "normalize"])}`
+    );
+  }
+  const cumulative_bands = configuration.cumulative_bands;
+  if (style !== "CumulativeDistribution" && (cumulative_bands.low.offset !== null || cumulative_bands.middle.offset !== null || cumulative_bands.high.offset !== null)) {
+    throw new InvalidGraphError(
+      cumulative_bands_where,
+      `specified ${location(cumulative_bands_where)}
+for non-cumulative ${style_text}`
+    );
+  }
+}
+function validate_is_fraction(where, offset) {
+  validate_is_at_least(where, offset, 0, "float32");
+  validate_is_at_most(where, offset, 1, "float32");
+}
+function validate_distribution_data(where, distribution) {
+  const values_where = [...where, "values", "vector"];
+  const values = validate_numeric_values(values_where, distribution.values.vector, true);
+  validate_vector_is_not_empty(values_where, values);
+  const n_values = values.length;
+  const points_where = [...where, "points"];
+  const points = distribution.points;
+  validate_vector_length([...points_where, "names"], points.names, values_where, n_values);
+  validate_hover_lines_length(points_where, points.hover_lines, values_where, n_values);
+  validate_hover_formats(points_where, points.hover_lines);
+  validate_vector_length([...points_where, "mask"], points.mask, values_where, n_values);
+  if (distribution.is_shown) {
+    validate_mask_is_not_empty([...points_where, "mask"], points.mask);
+  }
+  validate_entities_order(points_where, points, values_where, n_values, { is_ordered: false });
+  validate_is_color([...where, "color"], distribution.color);
+}
+function validate_distribution_graph_data(where, data) {
+  const distribution_where = [...where, "distribution"];
+  validate_distribution_data(distribution_where, data.distribution);
+  if (!data.distribution.is_shown) {
+    throw new InvalidGraphError(distribution_where, `not is_shown ${location(distribution_where)}`);
+  }
+}
+function validate_distribution_graph(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  validate_values(
+    ["data", "distribution", "values", "vector"],
+    numeric_values(data.distribution.values),
+    ["configuration", "value_axis"],
+    configuration.value_axis
+  );
+  validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
+  const cumulative_bands = data.cumulative_bands;
+  validate_graph_bands("cumulative_bands", configuration.cumulative_bands, cumulative_bands);
+  const style = configuration.distribution.style;
+  if (style !== "CumulativeDistribution" && (cumulative_bands.low_offset !== null || cumulative_bands.middle_offset !== null || cumulative_bands.high_offset !== null)) {
+    const cumulative_bands_where = ["data", "cumulative_bands"];
+    throw new InvalidGraphError(
+      cumulative_bands_where,
+      `specified ${location(cumulative_bands_where)}
+for non-cumulative ${location(["configuration", "distribution", "style"])}: ${style}`
+    );
+  }
+  for (const offset_field of ["low_offset", "middle_offset", "high_offset"]) {
+    validate_is_fraction(["data", "cumulative_bands", offset_field], cumulative_bands[offset_field]);
+  }
+  validate_pointless_hovers(["data", "distribution"], data.distribution, style);
+}
+function validate_pointless_hovers(where, distribution, style) {
+  if (style !== "BoxDistribution" && style !== "HistogramDistribution") {
+    return;
+  }
+  const points = distribution.points;
+  for (const [field_where, is_specified] of [
+    [[...where, "hover"], distribution.hover !== null],
+    [[...where, "points", "names"], points.names !== null],
+    [[...where, "points", "hover_lines"], points.hover_lines.length > 0]
+  ]) {
+    if (is_specified) {
+      throw new InvalidGraphError(
+        field_where,
+        `no effect for specified ${location(field_where)}
+for ${location(["configuration", "distribution", "style"])}: ${style}`
+      );
+    }
+  }
+}
+function displayed_values(distribution) {
+  return masked_values(numeric_values(distribution.values), distribution.points.mask, null);
+}
+function displayed_hovers(distribution, n_values, points_title) {
+  const hover = distribution.hover;
+  const points = distribution.points;
+  return joined_hovers(
+    hover === null ? null : Array.from({ length: n_values }, () => hover),
+    masked_values(entities_hovers(points, points_title), points.mask, null)
+  );
+}
+function collect_hidden_values_range(implicit_values_range, value_axis, distribution) {
+  const scale = value_axis.scale;
+  collect_hidden_range(
+    implicit_values_range,
+    scale,
+    scale_axis_values(scale, numeric_values(distribution.values), false),
+    distribution.points.mask
+  );
+}
+function axes_letters(distribution) {
+  return distribution.values_orientation === "VerticalValues" ? ["y", "x"] : ["x", "y"];
+}
+function distribution_graph_to_figure(graph) {
+  const configuration = graph.configuration;
+  const distribution = graph.data.distribution;
+  const implicit_values_range = { minimum: null, maximum: null };
+  const values = displayed_values(distribution);
+  const hovers = displayed_hovers(distribution, values.length, configuration.distribution.points_title);
+  const line = configuration.distribution.line;
+  const traces = [
+    distribution_trace({
+      values,
+      hovers,
+      name: distribution.name ?? "Trace",
+      color: distribution.color ?? line.color,
+      width: line.width,
+      is_filled: line.is_filled,
+      configuration,
+      sub_graph: null,
+      implicit_values_range
+    })
+  ];
+  collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
+  if (configuration.value_axis.scale.log_base === "Log10Base") {
+    const [value_axis_letter] = axes_letters(configuration.distribution);
+    push_twin_log_axis_traces(traces, { letter: value_axis_letter, twin_index: TWIN_LOG_AXIS_INDEX });
+  }
+  const sizing = default_data_sizing(configuration.figure);
+  const layout = finalize_layout(
+    configuration.figure,
+    sizing,
+    (size, plot_size) => distribution_layout(graph, {
+      size,
+      sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
+      implicit_values_range,
+      has_hovers: hovers !== null
+    })
+  );
+  return plotly_figure(traces, layout);
+}
+function histogram_density_histnorm(configuration) {
+  if (configuration.distribution.style !== "HistogramDistribution") {
+    return null;
+  } else if (configuration.density_axis.scale.percent) {
+    return "percent";
+  } else if (configuration.distribution.normalize) {
+    return "probability";
+  } else {
+    return null;
+  }
+}
+function histogram_density_labels_range(configuration, n_values) {
+  switch (histogram_density_histnorm(configuration)) {
+    case "percent":
+      return { minimum: 0, maximum: 100 };
+    case "probability":
+      return { minimum: 0, maximum: 1 };
+    default:
+      return { minimum: 0, maximum: n_values };
+  }
+}
+function cumulative_curve(scaled_values, hovers, options) {
+  const { is_descending, is_normalized, is_percent } = options;
+  const n_values = scaled_values.length;
+  const permutation = Array.from({ length: n_values }, (_value, index) => index).sort(
+    (left, right) => scaled_values[left] - scaled_values[right]
+  );
+  const sorted_values = permutation.map((index) => scaled_values[index]);
+  const kept_positions = sorted_values.map((_value, position) => position).filter(
+    (position) => position === 0 || position === n_values - 1 || sorted_values[position - 1] !== sorted_values[position] || sorted_values[position] !== sorted_values[position + 1]
+  );
+  const cumulative_value = (position) => {
+    const count = is_descending ? n_values - position : position + 1;
+    if (is_percent) {
+      return count * 100 / n_values;
+    } else if (is_normalized) {
+      return count / n_values;
+    } else {
+      return count;
+    }
+  };
+  return {
+    scaled_values: kept_positions.map((position) => sorted_values[position]),
+    cumulative_values: kept_positions.map(cumulative_value),
+    hovers: hovers === null ? null : kept_positions.map((position) => hovers[permutation[position]])
+  };
+}
+function distribution_trace(options) {
+  const { values, hovers, name, color, width, is_filled, configuration } = options;
+  const distribution = configuration.distribution;
+  const style = distribution.style;
+  const is_vertical = distribution.values_orientation === "VerticalValues";
+  const scaled_values = scale_axis_values(configuration.value_axis.scale, values, false);
+  collect_range(options.implicit_values_range, scaled_values);
+  const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
+    basis_sub_graph: options.sub_graph,
+    values_orientation: distribution.values_orientation
+  });
+  const axes = {
+    xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
+    yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
+    x0,
+    y0
+  };
+  if (style === "CumulativeDistribution") {
+    const curve = cumulative_curve(scaled_values, hovers, {
+      is_descending: distribution.cumulative_descending,
+      is_normalized: distribution.normalize,
+      is_percent: configuration.density_axis.scale.percent
+    });
+    return {
+      type: "scatter",
+      x: is_vertical ? curve.cumulative_values : curve.scaled_values,
+      y: is_vertical ? curve.scaled_values : curve.cumulative_values,
+      ...axes,
+      mode: "lines",
+      name,
+      text: curve.hovers,
+      hovertemplate: curve.hovers === null ? null : "%{text}<extra></extra>",
+      hoverinfo: curve.hovers === null ? "none" : null,
+      line: { color, width },
+      fill: is_filled ? is_vertical ? "tozerox" : "tozeroy" : "none"
+    };
+  }
+  const is_histogram = style === "HistogramDistribution";
+  const points_hovers = is_histogram ? null : hovers;
+  let fillcolor = null;
+  if (!is_histogram) {
+    fillcolor = !is_filled ? NO_COLOR : color === null ? null : fill_color(color);
+  }
+  return {
+    type: BOX_STYLES.has(style) ? "box" : is_histogram ? "histogram" : "violin",
+    x: is_vertical ? null : scaled_values,
+    y: is_vertical ? scaled_values : null,
+    ...axes,
+    histnorm: histogram_density_histnorm(configuration),
+    orientation: is_histogram ? null : is_vertical ? "v" : "h",
+    side: CURVE_STYLES.has(style) ? "positive" : null,
+    box: { visible: BOXED_STYLES.has(style) },
+    boxpoints: style === "BoxOutliersDistribution" ? "outliers" : style === "BoxDistribution" ? false : null,
+    name,
+    text: points_hovers,
+    // The hover is the text alone, on the points alone, without Plotly's statistics of the whole distribution.
+    hovertemplate: points_hovers === null ? null : "%{text}<extra></extra>",
+    hoveron: points_hovers === null ? null : "points",
+    hoverinfo: points_hovers === null ? "none" : null,
+    // A histogram has neither a line nor a fill color, only the color of its bars.
+    line: { color: is_histogram ? null : color, width: is_histogram ? null : width },
+    fillcolor,
+    marker: { color: is_histogram ? color : null },
+    spanmode: "hard"
+  };
+}
+function distribution_layout(graph, options) {
+  const { size, sides_content, has_hovers } = options;
+  const configuration = graph.configuration;
+  const distribution = graph.data.distribution;
+  const value_axis = configuration.value_axis;
+  const density_axis = configuration.density_axis;
+  const style = configuration.distribution.style;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
+  const density_axis_name = `${density_axis_letter}axis`;
+  const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
+  const shapes = [];
+  const push_value_bands_shapes = is_vertical ? push_horizontal_bands_shapes : push_vertical_bands_shapes;
+  push_value_bands_shapes(
+    shapes,
+    value_axis,
+    scaled_values_range,
+    graph.data.value_bands,
+    configuration.value_bands,
+    {
+      is_plotly_log: false
+    }
+  );
+  const layout = plotly_layout(configuration.figure, {
+    size,
+    sides_content,
+    title: graph.data.figure_title,
+    has_legend: false,
+    has_hovers,
+    shapes
+  });
+  if (style === "HistogramDistribution") {
+    layout.bargap = 0;
+    layout.barmode = "overlay";
+  }
+  const value_axis_title = distribution.values.title ?? value_axis.title;
+  if (value_axis.scale.log_base === "Log10Base") {
+    set_layout_twin_log_axis(layout, {
+      letter: value_axis_letter,
+      twin_index: TWIN_LOG_AXIS_INDEX,
+      axis_configuration: value_axis,
+      title: value_axis_title,
+      range: scaled_values_range,
+      sides_content
+    });
+  } else {
+    set_layout_axis(layout, `${value_axis_letter}axis`, value_axis, {
+      sides_content,
+      title: value_axis_title,
+      range: scaled_values_range,
+      line_place: null
+    });
+  }
+  const density_scale = density_axis.scale;
+  const density_range = {
+    minimum: density_scale.minimum === null ? null : scale_axis_value(density_scale, density_scale.minimum),
+    maximum: density_scale.maximum === null ? null : scale_axis_value(density_scale, density_scale.maximum)
+  };
+  const density_axis_title = distribution.name ?? density_axis.title;
+  const n_values = displayed_values(distribution).length;
+  if (style === "CumulativeDistribution") {
+    let cumulative_maximum = n_values;
+    let bands_scale = n_values;
+    if (density_scale.percent) {
+      cumulative_maximum = 100;
+      bands_scale = 1;
+    } else if (configuration.distribution.normalize) {
+      cumulative_maximum = 1;
+      bands_scale = 1;
+    }
+    const cumulative_range = {
+      minimum: density_range.minimum ?? 0,
+      maximum: density_range.maximum ?? cumulative_maximum
+    };
+    set_layout_axis(layout, density_axis_name, density_axis, {
+      sides_content,
+      title: density_axis_title,
+      range: cumulative_range,
+      line_place: null
+    });
+    const push_cumulative_bands_shapes = is_vertical ? push_vertical_bands_shapes : push_horizontal_bands_shapes;
+    push_cumulative_bands_shapes(
+      shapes,
+      density_axis,
+      cumulative_range,
+      graph.data.cumulative_bands,
+      configuration.cumulative_bands,
+      { bands_scale }
+    );
+  } else if (style === "HistogramDistribution") {
+    const labels_range = histogram_density_labels_range(configuration, n_values);
+    set_layout_axis(layout, density_axis_name, density_axis, {
+      sides_content,
+      title: density_axis_title,
+      range: density_range,
+      labels_range: {
+        minimum: density_range.minimum ?? labels_range.minimum,
+        maximum: density_range.maximum ?? labels_range.maximum
+      },
+      line_place: null
+    });
+  } else {
+    set_layout_tickless_density_axis(layout, density_axis_name, {
+      title: distribution.name,
+      title_font_size: density_axis.title_font_size,
+      sides_content
+    });
+  }
+  set_layout_margins(layout, configuration.figure, sides_content);
+  return layout;
+}
+function set_layout_tickless_density_axis(layout, axis, options) {
+  const { title, title_font_size, sides_content } = options;
+  const plotly_axis_title = plotly_title(title);
+  if (plotly_axis_title !== null) {
+    plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
+    plotly_axis_title.font = { size: title_font_size };
+  }
+  layout[axis] = { showticklabels: false, title: plotly_axis_title, automargin: true };
+  add_labels(sides_content, {
+    widths: [],
+    positions: [],
+    height: 0,
+    screen_angle: 0,
+    is_vertical_axis: axis.startsWith("y"),
+    gap: 0,
+    title_height: title === null ? 0 : title_font_size,
+    standoff: AXIS_TITLE_STANDOFF
+  });
 }
 
 // src/render/label_placement.ts
@@ -95725,7 +96275,7 @@ function fill_to_bottom_mode(traces, options) {
   if (!is_fill_baseline_needed(y_axis)) {
     return "tozeroy";
   }
-  const far_scaled_ys_range = far_range(scaled_ys_range, y_axis.scale, FAR_TRACE_RANGE_SPANS);
+  const far_scaled_ys_range = far_range(scaled_ys_range, y_axis.scale, { spans: FAR_TRACE_RANGE_SPANS });
   traces.push({
     type: "scatter",
     x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
@@ -96120,13 +96670,17 @@ function set_layout_point_labels_meta(layout, graph, options) {
 
 // src/render/graphs.ts
 function not_drawn_graph_error() {
-  return new Error("not a PointsGraph, LineGraph, LinesGraph, BarsGraph or SeriesBarsGraph");
+  return new Error(
+    "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph or DistributionsGraph"
+  );
 }
 function graph_to_figure(graph) {
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
     return scatters_graph_to_figure(graph);
   } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
     return any_bars_graph_to_figure(graph);
+  } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
+    return any_distribution_graph_to_figure(graph);
   }
   throw not_drawn_graph_error();
 }

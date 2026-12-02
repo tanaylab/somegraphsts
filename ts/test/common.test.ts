@@ -12,6 +12,7 @@ import {
     ensure_cached_scale,
     float32_text,
     hover_lines_texts,
+    is_default_axis,
     is_default_scale,
     joined_hovers,
     NAMED_COLOR_SCALES,
@@ -410,6 +411,7 @@ describe("validate_bands_configuration", () => {
 
     it("requires positive offsets along a log scale axis", () => {
         validate_bands_configuration(WHERE, new BandsConfiguration({ middle: { offset: 0 } }), linear_axis);
+        validate_bands_configuration(WHERE, new BandsConfiguration({ middle: { offset: 0 } }));
         assert_invalid(
             () => {
                 validate_bands_configuration(WHERE, new BandsConfiguration({ middle: { offset: 0 } }), log_axis);
@@ -431,6 +433,27 @@ describe("validate_bands_configuration", () => {
             ".low.offset",
             `range low limit ${PART}.low.offset: 2.0\nis not below high limit ${PART}.high.offset: 1.0`,
         );
+    });
+});
+
+describe("is_default_axis", () => {
+    it("is an axis left at its defaults, but for its position", () => {
+        assert.equal(is_default_axis(new AxisConfiguration()), true);
+        assert.equal(is_default_axis(new AxisConfiguration({ position: "MinimumPosition" })), true);
+    });
+
+    it("isn't an axis with any other field changed", () => {
+        for (const axis of [
+            new AxisConfiguration({ show_grid: false }),
+            new AxisConfiguration({ scale: { percent: true } }),
+            new AxisConfiguration({ show_ticks: false }),
+            new AxisConfiguration({ ticks_angle: 0 }),
+            new AxisConfiguration({ ticks_font_size: 10 }),
+            new AxisConfiguration({ title: "Title" }),
+            new AxisConfiguration({ title_font_size: 10 }),
+        ]) {
+            assert.equal(is_default_axis(axis), false);
+        }
     });
 });
 
