@@ -17,5 +17,6 @@
         "verbatimModuleSyntax": true,
         "skipLibCheck": true
     },
-    "include": ["src", "test", "browser_tests", "playwright.config.ts", "../scripts"]
+    "include": ["src", "test", "browser_tests", "playwright.config.ts", "../scripts"],
+    "exclude": ["test/consumer"]
 }

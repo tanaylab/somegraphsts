@@ -35,13 +35,15 @@ Non-goals are:
   - `scripts/` holds the development tools, and their tests. The generator is in `scripts/generator/`.
 
   - `dist/` holds the published outputs, with one directory per language. `dist/wasm/` holds the WebAssembly module.
-    `dist/js/` holds the JavaScript bundle (with the WebAssembly module embedded). `dist/julia/`, `dist/python/` and
+    `dist/js/` holds the npm package. Its entry is the JavaScript module `somegraphs.mjs`, with its TypeScript
+    declarations `somegraphs.d.ts`. The minified bundle `somegraphs.js` is for direct use in a page and in Kaleido. Both
+    bundles embed the WebAssembly module. `dist/julia/`, `dist/python/` and
     `dist/r/` hold the generated code of the language wrappers. Consumers only ever use this directory.
 
   - `julia/` is a Julia package whose source is a link to the generated Julia code in `dist/julia/`. Its `deps/` holds
     the toolchain shared by the Julia packages, which checks the code as it checks every package.
 
-  - `docs/` holds the generated documentation of the TypeScript API and of the C API.
+  - `docs/` holds the generated documentation of the TypeScript API (with its usage page) and of the C API.
 
 ## Development
 

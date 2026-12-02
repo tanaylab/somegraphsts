@@ -4,6 +4,8 @@
  * The graph structs are described by a single schema, the graphs are rendered (using Plotly) by this package, and the
  * heavy numeric work runs in WebAssembly compiled from C. Thin wrappers make this usable from Julia, Python and R.
  *
+ * @document ../usage.md
+ *
  * @packageDocumentation
  */
 

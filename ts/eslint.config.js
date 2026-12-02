@@ -41,6 +41,7 @@ export default tseslint.config(
             ],
         },
     },
-    // The schema checks are code which ajv generated.
-    { ignores: ["eslint.config.js", "node_modules", "coverage", "**/check_schema.js"] },
+    // The schema checks are code which ajv generated. The consumer imports the packed package, which only its copy
+    // under ../build has, so the gate type-checks it there instead.
+    { ignores: ["eslint.config.js", "node_modules", "coverage", "**/check_schema.js", "test/consumer"] },
 );

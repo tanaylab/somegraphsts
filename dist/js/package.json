@@ -3,10 +3,14 @@
     "version": "0.1.0",
     "description": "Language-agnostic graphs: a single schema, a TypeScript renderer, and WebAssembly numerics.",
     "type": "module",
-    "main": "somegraphs.js",
+    "main": "somegraphs.mjs",
+    "types": "somegraphs.d.ts",
     "exports": {
-        ".": "./somegraphs.js"
+        ".": {
+            "types": "./somegraphs.d.ts",
+            "default": "./somegraphs.mjs"
+        }
     },
-    "files": ["somegraphs.js"],
+    "files": ["somegraphs.mjs", "somegraphs.d.ts", "somegraphs.js"],
     "license": "MIT"
 }

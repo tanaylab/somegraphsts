@@ -26,6 +26,9 @@ C_ALL = $(C_SOURCES) $(C_HEADERS) $(C_TESTS) $(C_TEST_HEADERS)
 C_WARNINGS = -Wall -Wextra -Werror -Wdocumentation
 C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS)
 TS_SOURCES = $(wildcard ts/src/*.ts) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
+# The consumer of the packed package, whose examples the usage page shows.
+TS_CONSUMER = $(wildcard ts/test/consumer/*)
+TS_DOCS = ts/usage.md $(TS_CONSUMER)
 # The tracked scripts and the untracked ones which aren't ignored (so not e.g. the coverage files of the Julia tests).
 SCRIPTS = $(shell git ls-files --cached --others --exclude-standard scripts)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
@@ -34,11 +37,15 @@ WASM_TS = ts/src/generated/somegraphs_wasm.ts
 SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
 GENERATED_TS = $(WASM_TS) $(SCHEMA_TS)
 WASM = dist/wasm/somegraphs.wasm
+# The npm package's entry is the unminified module, with its bundled declarations. The minified bundle beside them is
+# for direct use in a page and in Kaleido.
 BUNDLE = dist/js/somegraphs.js
+MODULE = dist/js/somegraphs.mjs
+DECLARATIONS = dist/js/somegraphs.d.ts
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
-DIST = $(WASM) $(BUNDLE) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
 # julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
 # in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
 # runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
@@ -86,7 +93,7 @@ pc: ci staged
 
 format: build/.did.format-ts build/.did.format-c build/.did.format-python build/.did.format-julia
 
-build/.did.format-ts: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
+build/.did.format-ts: $(TS_SOURCES) $(TS_DOCS) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) prettier --check .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --check scripts
 	@touch $@
@@ -127,7 +134,7 @@ reformat: $(JULIA_FORMAT_ENV)
 
 text: build/.did.text
 
-build/.did.text: $(TS_SOURCES) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | build
+build/.did.text: $(TS_SOURCES) $(TS_DOCS) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | build
 	scripts/check_text.sh
 	@touch $@
 
@@ -202,6 +209,13 @@ $(R_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 
 $(BUNDLE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
 	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
+
+$(MODULE): $(wildcard ts/src/*.ts) $(GENERATED_TS)
+	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --outfile=../$@
+
+# The declarations keep the doc comments, so editors show them. The generator also type-checks what it wrote.
+$(DECLARATIONS): $(wildcard ts/src/*.ts) $(GENERATED_TS) ts/tsconfig.json
+	$(NPX) dts-bundle-generator --project tsconfig.json --no-banner --silent --out-file ../$@ src/index.ts
 
 # Tests: the C natively (also under the sanitizers), the determinism of the WebAssembly build against the native one,
 # the TypeScript unit tests, the browser tests of the published bundle, the tests of the scripts, and the tests of the
@@ -383,11 +397,11 @@ build/.did.coverage: build/.did.test-ts build/.did.test-scripts build/.did.test-
 	    build/coverage/python.lcov build/coverage/r.lcov
 	@touch $@
 
-# Documentation: TypeDoc for the TypeScript API, Doxygen for the C API. Both fail on any warning.
+# Documentation: TypeDoc for the TypeScript API and its usage page, Doxygen for the C API. Both fail on any warning.
 
 docs: build/.did.docs
 
-build/.did.docs: $(TS_SOURCES) ts/typedoc.json $(GENERATED_TS) $(C_HEADERS) c/Doxyfile | build
+build/.did.docs: $(TS_SOURCES) $(TS_DOCS) ts/typedoc.json $(GENERATED_TS) $(C_HEADERS) c/Doxyfile | build
 	$(NPX) typedoc
 	doxygen c/Doxyfile
 	@touch $@
@@ -400,11 +414,32 @@ build/.did.exports: $(WASM) c/exports.txt scripts/wasm_exports.ts | build
 	$(NODE) scripts/wasm_exports.ts $(WASM) | diff c/exports.txt -
 	@touch $@
 
-pack: build/.did.pack
+pack: build/.did.pack build/.did.pack-consumer
 
-# The npm package is dist/js: the bundle (with the WebAssembly module embedded) and its package.json.
-build/.did.pack: $(BUNDLE) dist/js/package.json | build
-	cd dist/js && npm pack --dry-run 2>&1 | grep -E 'somegraphs\.js$$' | wc -l | grep -qx 1
+# The npm package is dist/js: the module, its declarations, the minified bundle (each with the WebAssembly module
+# embedded) and its package.json.
+PACKED = build/pack/somegraphs.tgz
+$(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) dist/js/package.json | build
+	rm -rf $(dir $@)
+	mkdir -p $(dir $@)
+	cd dist/js && npm pack --quiet --pack-destination ../../$(dir $@) > /dev/null
+	mv $(dir $@)somegraphs-*.tgz $@
+
+build/.did.pack: $(PACKED)
+	tar -tzf $(PACKED) | sort | diff - <(printf 'package/%s\n' package.json somegraphs.d.ts somegraphs.js somegraphs.mjs)
+	@touch $@
+
+# A consumer project installs the packed package, and imports it by its name. It is type-checked with the bundler and
+# the nodenext resolutions, then run.
+CONSUMER = build/consumer
+build/.did.pack-consumer: $(PACKED) $(TS_CONSUMER)
+	rm -rf $(CONSUMER)
+	mkdir -p $(CONSUMER)/node_modules/somegraphs
+	tar -xzf $(PACKED) --strip-components=1 -C $(CONSUMER)/node_modules/somegraphs
+	cp ts/test/consumer/* $(CONSUMER)/
+	$(TS_TOOLS)/tsc --project $(CONSUMER) --module esnext --moduleResolution bundler
+	$(TS_TOOLS)/tsc --project $(CONSUMER) --module nodenext --moduleResolution nodenext
+	$(NODE) $(CONSUMER)/consumer.ts
 	@touch $@
 
 # Nothing must be left marked as temporary, and everything must be staged for the commit.

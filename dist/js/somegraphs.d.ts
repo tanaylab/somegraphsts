@@ -1,0 +1,5214 @@
+/**
+ * Sum Float32 values in the SomeGraphs WebAssembly module.
+ *
+ * The sum is accumulated in Float64, in a fixed order, so it is the same in every browser and on every server.
+ *
+ * @param values The values to sum.
+ * @returns The sum of the values.
+ */
+export declare function sum_float32(values: Float32Array): Promise<number>;
+/** The typed arrays which a number field holds as they are, without a copy. */
+export type NumberArray = Float32Array | Float64Array | Int8Array | Int16Array | Int32Array | Uint8Array | Uint16Array | Uint32Array;
+/**
+ * The typed arrays which an integer or an index field holds as they are, without a copy. A `Float64Array` must hold
+ * integers. An index is never negative.
+ */
+export type IntegerArray = Int8Array | Int16Array | Int32Array | Uint8Array | Uint16Array | Uint32Array | Float64Array;
+/**
+ * What a field of numbers, integers or indices accepts. A typed array which the field holds ({@link NumberArray} or
+ * {@link IntegerArray}) is kept as it is. A `BigInt64Array` or a `BigUint64Array` is converted: to a `Float64Array` for
+ * numbers (which holds integers exactly up to 2^53), and to an `Int32Array` for integers and indices. Any other array
+ * is copied into a `Float32Array` (for numbers) or an `Int32Array` (for integers and indices), after each element is
+ * checked.
+ */
+export type NumbersInput = ArrayLike<number> | BigInt64Array | BigUint64Array;
+/** The values of a {@link Matrix}: a typed array of numbers, or an array of strings or of booleans. */
+export type MatrixValues = NumberArray | string[] | boolean[];
+/** The order of the values of a {@link Matrix}: row by row (`"row_major"`), or column by column (`"column_major"`). */
+export type MatrixLayout = "row_major" | "column_major";
+/** The fields of a new {@link Matrix}. */
+export interface MatrixOptions<Values extends MatrixValues> {
+	/** The values, in the order of the layout. There are `rows * columns` of them. */
+	values: Values;
+	/** The number of rows. */
+	rows: number;
+	/** The number of columns. */
+	columns: number;
+	/** The order of the values. The default is `"row_major"`. */
+	layout?: MatrixLayout;
+}
+/**
+ * A matrix: its values in one array, in the order of its layout. A field which holds a matrix also accepts an array of
+ * rows, which becomes a `"row_major"` matrix. {@link Matrix.from_rows} and {@link Matrix.from_columns} build one from
+ * nested arrays.
+ */
+export declare class Matrix<Values extends MatrixValues = MatrixValues> {
+	/** The values, in the order of the layout. */
+	readonly values: Values;
+	/** The number of rows. */
+	readonly rows: number;
+	/** The number of columns. */
+	readonly columns: number;
+	/** The order of the values. */
+	readonly layout: MatrixLayout;
+	/**
+	 * Construct a matrix from its values, its numbers of rows and columns, and its layout.
+	 *
+	 * @param options The fields of the matrix.
+	 */
+	constructor(options: MatrixOptions<Values>);
+	/**
+	 * A `"row_major"` matrix of numbers (in a `Float32Array`) from its rows.
+	 *
+	 * @param rows The rows, which aren't empty and all have the same length.
+	 * @returns The matrix.
+	 */
+	static from_rows(rows: readonly ArrayLike<number>[]): Matrix<Float32Array>;
+	/**
+	 * A `"row_major"` matrix of strings from its rows.
+	 *
+	 * @param rows The rows, which aren't empty and all have the same length.
+	 * @returns The matrix.
+	 */
+	static from_rows(rows: readonly (readonly string[])[]): Matrix<string[]>;
+	/**
+	 * A `"row_major"` matrix of booleans from its rows.
+	 *
+	 * @param rows The rows, which aren't empty and all have the same length.
+	 * @returns The matrix.
+	 */
+	static from_rows(rows: readonly (readonly boolean[])[]): Matrix<boolean[]>;
+	/**
+	 * A `"column_major"` matrix of numbers (in a `Float32Array`) from its columns.
+	 *
+	 * @param columns The columns, which aren't empty and all have the same length.
+	 * @returns The matrix.
+	 */
+	static from_columns(columns: readonly ArrayLike<number>[]): Matrix<Float32Array>;
+	/**
+	 * A `"column_major"` matrix of strings from its columns.
+	 *
+	 * @param columns The columns, which aren't empty and all have the same length.
+	 * @returns The matrix.
+	 */
+	static from_columns(columns: readonly (readonly string[])[]): Matrix<string[]>;
+	/**
+	 * A `"column_major"` matrix of booleans from its columns.
+	 *
+	 * @param columns The columns, which aren't empty and all have the same length.
+	 * @returns The matrix.
+	 */
+	static from_columns(columns: readonly (readonly boolean[])[]): Matrix<boolean[]>;
+}
+/** The wire form of a value. */
+export interface Wire {
+	/** The text of the message: `{"version": ..., "buffers": [...], "value": ...}`. */
+	readonly json: string;
+	/** The binary buffers the message refers to, in order. */
+	readonly buffers: Uint8Array[];
+}
+/** The version of the schema, which every message on the wire carries. */
+export declare const SCHEMA_VERSION = "1.0";
+/**
+ * An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R
+ * wrappers convert them to and from 1-based.
+ */
+export type Index = number;
+/**
+ * A hierarchical clustering of some entries, in the layout of SciPy's linkage. The leaf `i` is the node `i`, and the
+ * merge `k` is the node `n_leaves + k`. Each merge joins two earlier nodes, which no other merge joins. The Julia
+ * wrapper converts it to and from a `Clustering.Hclust`, the Python wrapper to and from a SciPy linkage matrix, and the
+ * R wrapper to and from an `hclust`.
+ */
+export declare class Tree {
+	#private;
+	/** The name of the linkage method which built the tree (e.g. `ward`). */
+	linkage: string;
+	/**
+	 * Construct a {@link Tree} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: TreeOptions);
+	/** The first node each merge joins. */
+	get lefts(): IntegerArray;
+	set lefts(value: NumbersInput);
+	/** The second node each merge joins. */
+	get rights(): IntegerArray;
+	set rights(value: NumbersInput);
+	/** The height of each merge (the distance between the nodes it joins). */
+	get heights(): NumberArray;
+	set heights(value: NumbersInput);
+	/** The number of leaves under each merge. */
+	get sizes(): IntegerArray;
+	set sizes(value: NumbersInput);
+	/** The leaves, in the order of the dendrogram. */
+	get order(): IntegerArray;
+	set order(value: NumbersInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link Tree}. */
+export interface TreeOptions {
+	/** The first node each merge joins. */
+	lefts: NumbersInput;
+	/** The second node each merge joins. */
+	rights: NumbersInput;
+	/** The height of each merge (the distance between the nodes it joins). */
+	heights: NumbersInput;
+	/** The number of leaves under each merge. */
+	sizes: NumbersInput;
+	/** The leaves, in the order of the dendrogram. */
+	order: NumbersInput;
+	/** The name of the linkage method which built the tree (e.g. `ward`). */
+	linkage: string;
+}
+/**
+ * A configuration of a {@link Graph} specifies how to display the data while being (as much as possible) independent of
+ * the data itself. That is, it should be possible to apply the same configuration to multiple sets of data to generate
+ * multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
+ * for specific entities in the data.
+ */
+export type AbstractGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration | LinesGraphConfiguration | BarsGraphConfiguration | SeriesBarsGraphConfiguration | DistributionGraphConfiguration | DistributionsGraphConfiguration | HeatmapGraphConfiguration;
+/**
+ * Some data of a {@link Graph} specifies what to display the data while being (as much as possible) independent of how
+ * to display it. That is, it should be possible to apply multiple sets of data to the same configuration to generate
+ * multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it
+ * for specific entities in the data.
+ */
+export type AbstractGraphData = PointsGraphData | LineGraphData | LinesGraphData | BarsGraphData | SeriesBarsGraphData | DistributionGraphData | DistributionsGraphData | HeatmapGraphData;
+/**
+ * One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own
+ * `name` (shown in the legend), a `hover` prefixed to the hover of each of its entries, an `is_shown` which leaves it
+ * out of the graph, and a `color`. It also holds the `entities` of its entries (the `bars` of a series of bars, the
+ * `points` of a line). In addition it holds whatever other data is needed for the part - `values` or `x` and `y`
+ * coordinates, `width`, etc.
+ */
+export type AbstractPartData = LineData | SeriesData | DistributionData;
+/**
+ * The type of a figure we can display. This is a combination of some {@link AbstractGraphData} and {@link
+ * AbstractGraphConfiguration}.
+ */
+export type Graph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
+/** A width and a height, in whole pixels, which are 1/96 of an inch. */
+export declare class PixelSize {
+	#private;
+	/**
+	 * Construct a {@link PixelSize} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: PixelSizeOptions);
+	/** The width. */
+	get width(): number;
+	set width(value: number);
+	/** The height. */
+	get height(): number;
+	set height(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link PixelSize}. */
+export interface PixelSizeOptions {
+	/** The width. */
+	width: number;
+	/** The height. */
+	height: number;
+}
+/**
+ * A width and a height in whole pixels, which are 1/96 of an inch. Either or both may be given. A dimension which is
+ * `null` isn't given. By default, neither is given.
+ */
+export declare class MaybePixelSize {
+	#private;
+	/**
+	 * Construct a {@link MaybePixelSize} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: MaybePixelSizeOptions);
+	/** The width, if given. */
+	get width(): number | null;
+	set width(value: number | null);
+	/** The height, if given. */
+	get height(): number | null;
+	set height(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link MaybePixelSize}. A field which isn't given has its default. */
+export interface MaybePixelSizeOptions {
+	/** The width, if given. */
+	width?: number | null;
+	/** The height, if given. */
+	height?: number | null;
+}
+/**
+ * Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what
+ * lies on its side of the plot's area: the tick labels and titles of the axes, the titles of the annotations, the
+ * figure's title (above) and the side panel (to the right). The space these take is estimated from their texts, for the
+ * widest labels Plotly may draw. If an estimate falls short and something is clipped, increase that side's margin.
+ */
+export declare class MarginsConfiguration {
+	#private;
+	/**
+	 * Construct a {@link MarginsConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: MarginsConfigurationOptions);
+	/** The left margin. */
+	get left(): number;
+	set left(value: number);
+	/** The bottom margin. */
+	get bottom(): number;
+	set bottom(value: number);
+	/** The right margin. */
+	get right(): number;
+	set right(value: number);
+	/** The top margin. */
+	get top(): number;
+	set top(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link MarginsConfiguration}. A field which isn't given has its default. */
+export interface MarginsConfigurationOptions {
+	/** The left margin. */
+	left?: number;
+	/** The bottom margin. */
+	bottom?: number;
+	/** The right margin. */
+	right?: number;
+	/** The top margin. */
+	top?: number;
+}
+/**
+ * Generic configuration that applies to the whole figure. Each complete {@link AbstractGraphConfiguration} contains a
+ * `figure` field of this type.
+ *
+ * The optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified
+ * in the same units.
+ *
+ * Instead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the
+ * `data_size` (see {@link GraphSizes}). The figure's size is then whatever holds this data area, beside the margins,
+ * annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same
+ * size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension
+ * is an error.
+ *
+ * You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
+ * area, that is, the margins).
+ *
+ * The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+ *
+ * The legends and color scales of a graph (see {@link LegendConfiguration}) are in a side panel to the right of the
+ * plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
+ * plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each
+ * other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's
+ * height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't
+ * specified, the fractions are computed for Plotly's default height (450 pixels).
+ *
+ * A size too small for the graph's content is an error. The net data area (see {@link GraphSizes}) must be at least the
+ * `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which
+ * isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
+ */
+export declare class FigureConfiguration {
+	#private;
+	/** The color of the area behind the graph itself. */
+	background_color: string;
+	/** The color of the area around the graph. */
+	paper_color: string;
+	/**
+	 * Construct a {@link FigureConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: FigureConfigurationOptions);
+	/** The margins around the graph. */
+	get margins(): MarginsConfiguration;
+	set margins(value: MarginsConfigurationInput);
+	/** The size of the figure in pixels (either dimension may be `null`). */
+	get size(): MaybePixelSize;
+	set size(value: MaybePixelSizeInput);
+	/**
+	 * The size of the data area in pixels, from which the figure's size is derived (either dimension may be `null`).
+	 */
+	get data_size(): MaybePixelSize;
+	set data_size(value: MaybePixelSizeInput);
+	/** The least size of the net data area in pixels. */
+	get minimal_net_data_size(): PixelSize;
+	set minimal_net_data_size(value: PixelSizeInput);
+	/** The font size of the figure's title, in pixels. */
+	get title_font_size(): number;
+	set title_font_size(value: number);
+	/**
+	 * The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends
+	 * of a column.
+	 */
+	get legends_gap(): number;
+	set legends_gap(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link FigureConfiguration}. A field which isn't given has its default. */
+export interface FigureConfigurationOptions {
+	/** The margins around the graph. */
+	margins?: MarginsConfigurationInput;
+	/** The size of the figure in pixels (either dimension may be `null`). */
+	size?: MaybePixelSizeInput;
+	/**
+	 * The size of the data area in pixels, from which the figure's size is derived (either dimension may be `null`).
+	 */
+	data_size?: MaybePixelSizeInput;
+	/** The least size of the net data area in pixels. */
+	minimal_net_data_size?: PixelSizeInput;
+	/** The color of the area behind the graph itself. */
+	background_color?: string;
+	/** The color of the area around the graph. */
+	paper_color?: string;
+	/** The font size of the figure's title, in pixels. */
+	title_font_size?: number;
+	/**
+	 * The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends
+	 * of a column.
+	 */
+	legends_gap?: number;
+}
+/**
+ * The orientation of the values axis in a distribution(s) or bars graph:
+ *
+ *   - `HorizontalValues` shows the values in the horizontal (X) axis.
+ *   - `VerticalValues` shows the values in the vertical (Y) axis.
+ *
+ * The default depends on the graph (see its configuration).
+ */
+export type ValuesOrientation = "HorizontalValues" | "VerticalValues";
+/**
+ * Supported bases for taking the log of values (when log scaling is enabled):
+ *
+ *   - `Log10Base` converts values to their log (base 10). The ticks show the real values (such as 1, 10, 100 or 1, 2,
+ *     5, 10), using SI suffixes (such as 10k or 1M). Plotly picks the ticks, so they adapt to the size of the graph and
+ *     to zooming.
+ *   - `Log2Base` converts values to their log (base 2). The ticks show the log values, with a subscript 2 prefix.
+ *
+ * Stacking can't be combined with a log scale.
+ */
+export type LogBase = "Log10Base" | "Log2Base";
+/**
+ * How to map data values to the range they are shown in. This is the numeric half of an {@link AxisConfiguration}, and
+ * is also what colors and sizes are mapped through, since neither of these is a drawn axis.
+ *
+ * Everything is optional; by default, the `minimum` and `maximum` are computed automatically from the data. Entities
+ * hidden by a mask (see {@link VectorEntitiesData}) still take part in this computation, so hiding some of them does
+ * not move the range. Set `include_hidden` to `false` to compute the range from the shown entities only.
+ *
+ * If `log_base` is specified, then the `log_regularization` is added to the value to avoid zero values, and the values
+ * are shown according to the {@link LogBase}. Otherwise, `log_regularization` must be 0.
+ *
+ * If `percent` is set, then the values are multiplied by 100 and a `%` suffix is added to the tick labels.
+ *
+ * If `ticks_digits` is set, the tick labels show that many digits after the decimal point (e.g., `0.100` with 3
+ * digits). On a linear scale, this applies to every tick. On a `Log10Base` scale, it applies only to the powers of 10
+ * from 0.001 to 1000 (as far as the digits can show them). The digits between them, and the smaller and larger powers
+ * (shown with SI prefixes, e.g. `10k`), are labeled as usual. On a `Log2Base` scale, it applies to the exponents the
+ * ticks show (e.g., an exponent of `-3.0` with 1 digit). It can't be used for sizes.
+ *
+ * The minimum/maximum, data values, color palette values etc. are all in the original scale. That is, you should be
+ * able to control log scale and/or percent scaling without changing anything else.
+ */
+export declare class ScaleConfiguration {
+	#private;
+	/** Whether entities hidden by a mask still take part in the automatic range. */
+	include_hidden: boolean;
+	/** Scale the values by a logarithm of this base. */
+	log_base: LogBase | null;
+	/** Show the values as percents. */
+	percent: boolean;
+	/**
+	 * Construct a {@link ScaleConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: ScaleConfigurationOptions);
+	/** The minimal value shown. */
+	get minimum(): number | null;
+	set minimum(value: number | null);
+	/** The maximal value shown. */
+	get maximum(): number | null;
+	set maximum(value: number | null);
+	/** Added to the values before taking their logarithm. */
+	get log_regularization(): number;
+	set log_regularization(value: number);
+	/**
+	 * The digits after the decimal point of the tick labels (on a log10 scale, only of its powers of 10; on a log2
+	 * scale, of the exponents).
+	 */
+	get ticks_digits(): number | null;
+	set ticks_digits(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link ScaleConfiguration}. A field which isn't given has its default. */
+export interface ScaleConfigurationOptions {
+	/** The minimal value shown. */
+	minimum?: number | null;
+	/** The maximal value shown. */
+	maximum?: number | null;
+	/** Whether entities hidden by a mask still take part in the automatic range. */
+	include_hidden?: boolean;
+	/** Scale the values by a logarithm of this base. */
+	log_base?: LogBase | null;
+	/** Added to the values before taking their logarithm. */
+	log_regularization?: number;
+	/** Show the values as percents. */
+	percent?: boolean;
+	/**
+	 * The digits after the decimal point of the tick labels (on a log10 scale, only of its powers of 10; on a log2
+	 * scale, of the exponents).
+	 */
+	ticks_digits?: number | null;
+}
+/**
+ * Where the line of an axis is drawn, with its ticks and their labels, across the other axis:
+ *
+ *   - `EdgePosition` draws no line. The ticks and labels are at the edge of the plot.
+ *   - `MinimumPosition` draws it at the minimum of the other axis' values.
+ *   - `ZeroPosition` draws it at the other axis' 0, which is forced into its range. If 0 can't be shown (a log axis, or
+ *     an explicit range which excludes it), it is drawn at the minimum of the other axis' values.
+ *   - `ValuePosition` draws it at the `position_value` of the other axis, which must be in its range.
+ */
+export type AxisPosition = "EdgePosition" | "MinimumPosition" | "ZeroPosition" | "ValuePosition";
+/**
+ * Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown
+ * in (see {@link ScaleConfiguration}); the rest says how the axis is drawn.
+ *
+ * The plot spans exactly the range of the values, after the `minimum` and `maximum` of the `scale` are applied. Markers
+ * of points at the ends of the range aren't clipped: they extend past the plot's border, and the margins grow to hold
+ * them.
+ *
+ * The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
+ * {@link AxisPosition}); the `position_value` is given only with `ValuePosition`, in the other axis' values. The title
+ * of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are positioned, at
+ * the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. The position of every
+ * other axis must be left at its default of `EdgePosition`. Each graph configuration says whether its axes are
+ * positioned.
+ *
+ * The `show_ticks` and the `show_grid` (the lines across the plot at the ticks) can be disabled, for a cleaner (though
+ * less informative) graph appearance. By default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the
+ * tick labels and is measured relative to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90
+ * or -90 stands it perpendicular, positive being clockwise. By default (`null`) the labels are horizontal, which is the
+ * readable orientation for numbers regardless of the axis direction. The titles of the annotations next to the tick
+ * labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles
+ * of neighbouring annotations don't overlap.
+ *
+ * The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
+ * (in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.
+ *
+ * If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
+ * correct title depends on the data set, so you can override this in the data.
+ */
+export declare class AxisConfiguration {
+	#private;
+	/** Where the line of the axis is drawn, across the other axis. */
+	position: AxisPosition;
+	/** Show the tick labels. */
+	show_ticks: boolean;
+	/** Show the grid lines. */
+	show_grid: boolean;
+	/** The color of the grid lines. */
+	grid_color: string;
+	/** The title of the axis. */
+	title: string | null;
+	/**
+	 * Construct an {@link AxisConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: AxisConfigurationOptions);
+	/** How to scale the values shown in the axis. */
+	get scale(): ScaleConfiguration;
+	set scale(value: ScaleConfigurationInput);
+	/** The value of the other axis where the line of the axis is drawn, for a `ValuePosition`. */
+	get position_value(): number | null;
+	set position_value(value: number | null);
+	/** Rotate the tick labels by this angle, in degrees. */
+	get ticks_angle(): number | null;
+	set ticks_angle(value: number | null);
+	/** The font size of the tick labels, in pixels. */
+	get ticks_font_size(): number;
+	set ticks_font_size(value: number);
+	/** The font size of the title, in pixels. */
+	get title_font_size(): number;
+	set title_font_size(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link AxisConfiguration}. A field which isn't given has its default. */
+export interface AxisConfigurationOptions {
+	/** How to scale the values shown in the axis. */
+	scale?: ScaleConfigurationInput;
+	/** Where the line of the axis is drawn, across the other axis. */
+	position?: AxisPosition;
+	/** The value of the other axis where the line of the axis is drawn, for a `ValuePosition`. */
+	position_value?: number | null;
+	/** Show the tick labels. */
+	show_ticks?: boolean;
+	/** Rotate the tick labels by this angle, in degrees. */
+	ticks_angle?: number | null;
+	/** The font size of the tick labels, in pixels. */
+	ticks_font_size?: number;
+	/** Show the grid lines. */
+	show_grid?: boolean;
+	/** The color of the grid lines. */
+	grid_color?: string;
+	/** The title of the axis. */
+	title?: string | null;
+	/** The font size of the title, in pixels. */
+	title_font_size?: number;
+}
+/**
+ * Styles of drawing a line:
+ *
+ *   - `SolidLine` draws a solid line (the default).
+ *   - `DashLine` draws a dashed line.
+ *   - `DotLine` draws a dotted line.
+ *   - `DashDotLine` draws a dash-dotted line.
+ */
+export type LineStyle = "SolidLine" | "DashLine" | "DotLine" | "DashDotLine";
+/**
+ * Configure a line in a graph.
+ *
+ * If `style` is `null` no line is drawn. If `is_filled` then the region defined by the line (below it in a lines graph)
+ * is filled. A line with no style and no fill is not drawn but can still be used to define a region (e.g., for a {@link
+ * BandsConfiguration}).
+ *
+ * By default, the `color` is chosen automatically.
+ */
+export declare class LineConfiguration {
+	#private;
+	/** The style of the line, or `null` not to show it at all. */
+	style: LineStyle | null;
+	/** Fill the area below (or to the left of) the line. */
+	is_filled: boolean;
+	/** The color of the line. */
+	color: string | null;
+	/**
+	 * Construct a {@link LineConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LineConfigurationOptions);
+	/** The width of the line in pixels. */
+	get width(): number | null;
+	set width(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LineConfiguration}. A field which isn't given has its default. */
+export interface LineConfigurationOptions {
+	/** The width of the line in pixels. */
+	width?: number | null;
+	/** The style of the line, or `null` not to show it at all. */
+	style?: LineStyle | null;
+	/** Fill the area below (or to the left of) the line. */
+	is_filled?: boolean;
+	/** The color of the line. */
+	color?: string | null;
+}
+/**
+ * Configure a region of the graph defined by some band of values.
+ *
+ * The `offset` specifies the band's defining line position. We allow up to three bands in a complete {@link
+ * BandsConfiguration}. A band exists only if its `offset` is specified, in which case the `line` specifies how to
+ * render its defining line. The low and high bands are defined the region below and above their defining line's
+ * `offset`. If both are defined, the middle band `offset` defines the center line of the band; the band can still be
+ * filled even if this offset is not specified.
+ */
+export declare class BandConfiguration {
+	#private;
+	/**
+	 * Construct a {@link BandConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BandConfigurationOptions);
+	/** The offset of the band, or `null` not to show it at all. */
+	get offset(): number | null;
+	set offset(value: number | null);
+	/** How to draw the boundary line of the band. */
+	get line(): LineConfiguration;
+	set line(value: LineConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BandConfiguration}. A field which isn't given has its default. */
+export interface BandConfigurationOptions {
+	/** The offset of the band, or `null` not to show it at all. */
+	offset?: number | null;
+	/** How to draw the boundary line of the band. */
+	line?: LineConfigurationInput;
+}
+/**
+ * Configure the partition of the graph up to three band regions. The `low` and `high` bands are for the "outer" regions
+ * (so their lines are at their border, dotted and dashed by default) and the `middle` band is for the "inner" region
+ * between them (so its line is inside it, solid by default).
+ */
+export declare class BandsConfiguration {
+	#private;
+	/**
+	 * Construct a {@link BandsConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BandsConfigurationOptions);
+	/** The band separating the low region. */
+	get low(): BandConfiguration;
+	set low(value: BandConfigurationInput);
+	/** The band in the middle region. */
+	get middle(): BandConfiguration;
+	set middle(value: BandConfigurationInput);
+	/** The band separating the high region. */
+	get high(): BandConfiguration;
+	set high(value: BandConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BandsConfiguration}. A field which isn't given has its default. */
+export interface BandsConfigurationOptions {
+	/** The band separating the low region. */
+	low?: BandConfigurationInput;
+	/** The band in the middle region. */
+	middle?: BandConfigurationInput;
+	/** The band separating the high region. */
+	high?: BandConfigurationInput;
+}
+/** Specify data for bands. */
+export declare class BandsData {
+	#private;
+	/**
+	 * Construct a {@link BandsData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BandsDataOptions);
+	/** The offset of the band separating the low region. */
+	get low_offset(): number | null;
+	set low_offset(value: number | null);
+	/** The offset of the band in the middle region. */
+	get middle_offset(): number | null;
+	set middle_offset(value: number | null);
+	/** The offset of the band separating the high region. */
+	get high_offset(): number | null;
+	set high_offset(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BandsData}. A field which isn't given has its default. */
+export interface BandsDataOptions {
+	/** The offset of the band separating the low region. */
+	low_offset?: number | null;
+	/** The offset of the band in the middle region. */
+	middle_offset?: number | null;
+	/** The offset of the band separating the high region. */
+	high_offset?: number | null;
+}
+/**
+ * How to map colors data to colors (see {@link ColorsConfiguration}): {@link AutomaticColors}, a {@link NamedPalette},
+ * a {@link ContinuousPalette} or a {@link CategoricalPalette}.
+ */
+export type Palette = AutomaticColors | NamedPalette | ContinuousPalette | CategoricalPalette;
+/**
+ * A marker for the `palette` of a {@link ColorsConfiguration} specifying that string color values are categorical keys
+ * (rather than explicit color names), to be shown as separate series whose colors are picked automatically (the same
+ * way colors are picked for any other series). This is the only way to have separate auto-colored series without
+ * specifying the colors at all.
+ */
+export declare class AutomaticColors {
+	/** Identifies this member of {@link Palette}. */
+	readonly kind = "AutomaticColors";
+	/**
+	 * Construct an {@link AutomaticColors} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options?: AutomaticColorsOptions);
+	/** Check this value. It has no fields, so there is nothing to check. */
+	check(): void;
+}
+/** The fields of a new {@link AutomaticColors}, which has none. */
+export type AutomaticColorsOptions = Record<string, never>;
+/**
+ * A named color scale. The builtin color scales are from [Plotly](https://plotly.com/python/builtin-colorscales/), both
+ * linear: `Blackbody`, `Bluered`, `Blues`, `Cividis`, `Earth`, `Electric`, `Greens`, `Greys`, `Hot`, `Jet`, `Picnic`,
+ * `Portland`, `Rainbow`, `RdBu`, `Reds`, `Viridis`, `YlGnBu`, `YlOrRd` and cyclical: `Twilight`, `IceFire`, `Edge`,
+ * `Phase`, `HSV`, `mrybm`, `mygbm`. In addition, `BuWtRd` is useful for showing +/- diff values and `WtYlOrRdDm` is
+ * useful for showing absolute values.
+ *
+ * A `_r` suffix specifies reversing the order of the scale.
+ *
+ * You can also append a final `_z:<value_fraction>:<color_fraction>` suffix to the name. This will map values in the
+ * bottom 0..`value_fraction` of the range to white, and map the rest of the values to the top `color_fraction`..1 range
+ * of the scale. For example, `Blues_z:0.3:0.2` will color the bottom 30% of the values in white, and color the top 70%
+ * of the values to the top 80% of the `Blues` scale.
+ *
+ * A `_c:<value_fraction>:<color_fraction>` works similarly to the `_z` suffix, except that the fractions are centered
+ * on 0.5 (the middle) of the values and color ranges. This is meant to be applied when the values range is +/-Diff, and
+ * the scale has white in the middle. For example `RdBu_c:0.3:0.2` will color the 30% of the values near the 0 middle in
+ * white, and color the rest of the values using the top and bottom 40% of the `RdBu` scale.
+ *
+ * An `_o:<value_fraction>:<color>` suffix maps the scale to the range 0..`1-value_fraction`, and all the values above
+ * this to the `color`, to denote overflow (too high) values. For example, `Blues_o:0.01:magenta` will color all the
+ * values in the bottom 99% of the values range to `Blues`, and the top 1% of the range to magenta. A `_u` suffix works
+ * similarly but applies to the bottom range of the values.
+ *
+ * You can combine multiple suffixes together, for example `Reds_z:0.2:0.2_o:0.01:magenta` or
+ * `RdBu_r_c:0.2:0.2_o:0.01:magenta_u:0.01:darkgreen`.
+ *
+ * The suffixes use `1e-6` as a color difference "too small to matter". Don't use fractions this small in them.
+ */
+export declare class NamedPalette {
+	/** Identifies this member of {@link Palette}. */
+	readonly kind = "NamedPalette";
+	/** The name of the color scale, with its suffixes (if any). */
+	name: string;
+	/**
+	 * Construct a {@link NamedPalette} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: NamedPaletteOptions);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link NamedPalette}. */
+export interface NamedPaletteOptions {
+	/** The name of the color scale, with its suffixes (if any). */
+	name: string;
+}
+/**
+ * A continuous palette, mapping numeric values to colors. The values must be in non-decreasing order, and the overall
+ * range of values must not be empty.
+ */
+export declare class ContinuousPalette {
+	#private;
+	/** Identifies this member of {@link Palette}. */
+	readonly kind = "ContinuousPalette";
+	/** The color of each value. */
+	colors: string[];
+	/**
+	 * Construct a {@link ContinuousPalette} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: ContinuousPaletteOptions);
+	/** The values, in non-decreasing order. */
+	get values(): NumberArray;
+	set values(value: NumbersInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link ContinuousPalette}. */
+export interface ContinuousPaletteOptions {
+	/** The values, in non-decreasing order. */
+	values: NumbersInput;
+	/** The color of each value. */
+	colors: string[];
+}
+/**
+ * A categorical palette, mapping string values to colors. An empty string color means the entity will not be shown (as
+ * if it was masked or never included in the data). The legend lists the values in the order of the palette.
+ */
+export declare class CategoricalPalette {
+	/** Identifies this member of {@link Palette}. */
+	readonly kind = "CategoricalPalette";
+	/** The values, in the order of the legend. */
+	keys: string[];
+	/** The color of each value. */
+	colors: string[];
+	/**
+	 * Construct a {@link CategoricalPalette} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: CategoricalPaletteOptions);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link CategoricalPalette}. */
+export interface CategoricalPaletteOptions {
+	/** The values, in the order of the legend. */
+	keys: string[];
+	/** The color of each value. */
+	colors: string[];
+}
+/**
+ * Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other
+ * fields control its place in the side panel to the right of the graph and its text, and can only be specified (or
+ * changed from their defaults) if `show` is set.
+ *
+ * The `width` is in pixels. By default it is computed from the legend's content. The `height` is a fraction of the
+ * plot's height. The `column` is the index of the side panel's column the legend is placed in, where 1 is the column
+ * next to the plot. By default the legends are packed into columns automatically.
+ *
+ * The legends of a column are placed from the top by their `order`. By default this is 1 for a categorical legend, 2
+ * for a color scale and 3 for a legend of sizes, and legends of the same `order` keep the order of the graph's parts.
+ * For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
+ * the color scales.
+ *
+ * The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
+ * `title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the
+ * `font_size`.
+ */
+export declare class LegendConfiguration {
+	#private;
+	/** Show the legend. */
+	show: boolean;
+	/**
+	 * Construct a {@link LegendConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LegendConfigurationOptions);
+	/** The width of the legend in pixels (computed from its content by default). */
+	get width(): number | null;
+	set width(value: number | null);
+	/** The height of the legend as a fraction of the plot's height. */
+	get height(): number | null;
+	set height(value: number | null);
+	/** The (1-based) column of the side panel the legend is in. */
+	get column(): number | null;
+	set column(value: number | null);
+	/** The order of the legend in its column. */
+	get order(): number | null;
+	set order(value: number | null);
+	/** The font size of the entries (or of the tick labels of a color scale), in pixels. */
+	get font_size(): number;
+	set font_size(value: number);
+	/** The font size of the title, in pixels. */
+	get title_font_size(): number;
+	set title_font_size(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LegendConfiguration}. A field which isn't given has its default. */
+export interface LegendConfigurationOptions {
+	/** Show the legend. */
+	show?: boolean;
+	/** The width of the legend in pixels (computed from its content by default). */
+	width?: number | null;
+	/** The height of the legend as a fraction of the plot's height. */
+	height?: number | null;
+	/** The (1-based) column of the side panel the legend is in. */
+	column?: number | null;
+	/** The order of the legend in its column. */
+	order?: number | null;
+	/** The font size of the entries (or of the tick labels of a color scale), in pixels. */
+	font_size?: number;
+	/** The font size of the title, in pixels. */
+	title_font_size?: number;
+}
+/**
+ * Configure how to map sizes data to a size in pixels (1/96th of an inch). If `fixed` is specified, it is the size to
+ * be used, the `scale` and `legend` must be left at their defaults, the `smallest` and `span` are not used, and no
+ * sizes data may be specified. Otherwise, sizes data must be specified. The `scale` maps the sizes data: values at most
+ * its `minimum` (or the minimal value) are mapped to the `smallest` size in pixels, values at least its `maximum` (or
+ * the maximal value) are mapped to a size with an additional `span` in pixels, and if `log_base` is set the log of the
+ * values (plus the `log_regularization`) is used instead. The `percent` and `ticks_digits` of the `scale` do not apply
+ * to sizes and must be left unset.
+ *
+ * If the `legend` is shown, it is to the side of the graph and shows some sizes and the values they stand for (it
+ * requires sizes data, so it can't be combined with `fixed`). The entries are chosen automatically. The legend takes
+ * its place in the side panel (see {@link FigureConfiguration}). It is a Plotly legend, which can only draw a point up
+ * to 21 pixels, a border up to 10 pixels, and an edge up to 10 pixels; larger sizes are drawn at these limits (with the
+ * right labels).
+ *
+ * If `title` is specified, it will be used when showing the legend. However, in some cases the correct title depends on
+ * the data set, so you can override this in the data.
+ */
+export declare class SizesConfiguration {
+	#private;
+	/** The title to use when showing the legend. */
+	title: string | null;
+	/**
+	 * Construct a {@link SizesConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: SizesConfigurationOptions);
+	/** Use this fixed size for everything, instead of scaling the data. */
+	get fixed(): number | null;
+	set fixed(value: number | null);
+	/** How to scale the data values. */
+	get scale(): ScaleConfiguration;
+	set scale(value: ScaleConfigurationInput);
+	/** The size of the smallest data value. */
+	get smallest(): number;
+	set smallest(value: number);
+	/** Added to the `smallest` size for the largest data value. */
+	get span(): number;
+	set span(value: number);
+	/** The legend of the sizes. */
+	get legend(): LegendConfiguration;
+	set legend(value: LegendConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SizesConfiguration}. A field which isn't given has its default. */
+export interface SizesConfigurationOptions {
+	/** Use this fixed size for everything, instead of scaling the data. */
+	fixed?: number | null;
+	/** How to scale the data values. */
+	scale?: ScaleConfigurationInput;
+	/** The size of the smallest data value. */
+	smallest?: number;
+	/** Added to the `smallest` size for the largest data value. */
+	span?: number;
+	/** The legend of the sizes. */
+	legend?: LegendConfigurationInput;
+	/** The title to use when showing the legend. */
+	title?: string | null;
+}
+/**
+ * Configure how to color some data. Supported combinations of configuration and data are:
+ *
+ * | `fixed` | `palette` | colors data | `scale` | `legend.show` | Behavior |
+ * |:--- |:--- |:--- |:--- |:--- |:--- |
+ * | color name | `null` | `null` | Restricted(S) | `false` | Named fixed (1) |
+ * | `null` | `null` | `null` | Restricted(S) | `false` | Auto fixed (2) |
+ * | `null` | `null` | str[] | Restricted(S) | `false` | Named data (3) |
+ * | `null` | `null` | num[] | Any | Any | Auto scale (4) |
+ * | `null` | {@link NamedPalette} | num[] | Any | Any | Named scale (5) |
+ * | `null` | {@link ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
+ * | `null` | {@link CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
+ * | `null` | {@link AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
+ *
+ * Any other combination of configuration is not allowed.
+ *
+ * **Restricted Scale:** The `scale` can't specify `log_base`, `percent`, `minimum`, `maximum` as they make no sense in
+ * this case.
+ *
+ * **Named fixed (1):** All the data entities will be given the same `fixed` color.
+ *
+ * **Auto fixed (2):** All the data entities will be given the same color, chosen automatically by Plotly.
+ *
+ * **Named data (3):** The colors data contains explicit color names. An empty color name will prevent the matching data
+ * from being plotted.
+ *
+ * **Auto scale (4):** The colors data (transformed by the `scale`) will be shown in a color scale chosen by Plotly.
+ *
+ * **Named scale (5):** The colors data (transformed by the `scale`) will be shown using the named color scale (see
+ * {@link NamedPalette}).
+ *
+ * **Manual scale (6):** The colors data (transformed by the `scale`) will be shown using the specified palette (whose
+ * values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range of
+ * values must not be empty.
+ *
+ * **Categorical (7):** The colors data contains values of the categorical palette. An empty color name in the data or
+ * the palette will prevent the matching data from being plotted.
+ *
+ * **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see {@link
+ * AutomaticColors}).
+ *
+ * If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
+ * be shown in a color scale. Either takes its place in the side panel (see {@link FigureConfiguration}). A color scale
+ * is half the plot's height by default.
+ *
+ * If `title` is specified, it will be used when showing the legend (whatever it is). However, in some cases the correct
+ * title depends on the data set, so you can override this in the data.
+ */
+export declare class ColorsConfiguration {
+	#private;
+	/** Give all the entities this same color. */
+	fixed: string | null;
+	/** The title to use when showing the legend. */
+	title: string | null;
+	/**
+	 * Construct a {@link ColorsConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: ColorsConfigurationOptions);
+	/** How to map the colors data to actual colors. */
+	get palette(): Palette | null;
+	set palette(value: PaletteInput | null);
+	/** How to scale the (numeric) colors data. */
+	get scale(): ScaleConfiguration;
+	set scale(value: ScaleConfigurationInput);
+	/** The legend (or color scale) of the colors. */
+	get legend(): LegendConfiguration;
+	set legend(value: LegendConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link ColorsConfiguration}. A field which isn't given has its default. */
+export interface ColorsConfigurationOptions {
+	/** How to map the colors data to actual colors. */
+	palette?: PaletteInput | null;
+	/** Give all the entities this same color. */
+	fixed?: string | null;
+	/** How to scale the (numeric) colors data. */
+	scale?: ScaleConfigurationInput;
+	/** The legend (or color scale) of the colors. */
+	legend?: LegendConfigurationInput;
+	/** The title to use when showing the legend. */
+	title?: string | null;
+}
+/**
+ * If stacking elements, how to do so:
+ *
+ *   - `StackValues` just adds the raw values on top of each other.
+ *   - `StackFractions` normalizes the values so their sum is 1. This can be combined with setting the `percent` of the
+ *     `scale` of the relevant {@link AxisConfiguration} to display percents.
+ */
+export type Stacking = "StackValues" | "StackFractions";
+/**
+ * A value per entity for one role of a graph (the X coordinates of points, their colors, the names of bars, ...), and
+ * the title of these values (which becomes the axis title, the colors title, ...). A role that is not in use has no
+ * `vector`. Whether string values are allowed depends on the role.
+ */
+export declare class VectorValuesData {
+	#private;
+	/** The title of the values. */
+	title: string | null;
+	/**
+	 * Construct a {@link VectorValuesData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: VectorValuesDataOptions);
+	/** The values, one per entity; either numbers or strings, depending on the role. */
+	get vector(): NumberArray | string[] | null;
+	set vector(value: NumbersInput | readonly string[] | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link VectorValuesData}. A field which isn't given has its default. */
+export interface VectorValuesDataOptions {
+	/** The values, one per entity; either numbers or strings, depending on the role. */
+	vector?: NumbersInput | readonly string[] | null;
+	/** The title of the values. */
+	title?: string | null;
+}
+/**
+ * How to show each value as hover text: a {@link BaseHoverFormat}, or a {@link LogFormat}, which adds the exponent of
+ * the value to one.
+ */
+export type HoverFormat = BaseHoverFormat | LogFormat;
+/**
+ * How to show each value as hover text, without its exponent: a {@link NumberFormat}, a {@link PercentFormat} or a
+ * {@link ScientificFormat}.
+ */
+export type BaseHoverFormat = NumberFormat | PercentFormat | ScientificFormat;
+/**
+ * Show each value as a decimal number with these fields. Exactly one of `digits` and `sigdigits` must be given. A fixed
+ * number of `digits` suits a linear scale, and `sigdigits` suits a log scale. If `separated`, the digits are grouped by
+ * 3. The same holds for the other formats.
+ */
+export declare class NumberFormat {
+	#private;
+	/** Identifies this member of {@link BaseHoverFormat}. */
+	readonly kind = "NumberFormat";
+	/** Group the digits by 3, with a narrow no-break space. */
+	separated: boolean;
+	/**
+	 * Construct a {@link NumberFormat} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: NumberFormatOptions);
+	/** The number of digits after the decimal point, if fixed. */
+	get digits(): number | null;
+	set digits(value: number | null);
+	/** The number of significant digits, if not fixed. */
+	get sigdigits(): number | null;
+	set sigdigits(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link NumberFormat}. A field which isn't given has its default. */
+export interface NumberFormatOptions {
+	/** The number of digits after the decimal point, if fixed. */
+	digits?: number | null;
+	/** The number of significant digits, if not fixed. */
+	sigdigits?: number | null;
+	/** Group the digits by 3, with a narrow no-break space. */
+	separated?: boolean;
+}
+/**
+ * Show each value (a fraction) as a percent with these fields (e.g., `25.0%` for `0.25` with 1 digit, or `0.123%` for
+ * `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is set.
+ */
+export declare class PercentFormat {
+	#private;
+	/** Identifies this member of {@link BaseHoverFormat}. */
+	readonly kind = "PercentFormat";
+	/** Group the digits by 3, with a narrow no-break space. */
+	separated: boolean;
+	/**
+	 * Construct a {@link PercentFormat} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: PercentFormatOptions);
+	/** The number of digits after the decimal point, if fixed. */
+	get digits(): number | null;
+	set digits(value: number | null);
+	/** The number of significant digits, if not fixed. */
+	get sigdigits(): number | null;
+	set sigdigits(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link PercentFormat}. A field which isn't given has its default. */
+export interface PercentFormatOptions {
+	/** The number of digits after the decimal point, if fixed. */
+	digits?: number | null;
+	/** The number of significant digits, if not fixed. */
+	sigdigits?: number | null;
+	/** Group the digits by 3, with a narrow no-break space. */
+	separated?: boolean;
+}
+/** Show each value in scientific notation with these fields (e.g., `1.23e-02` for `0.012345` with 2 digits). */
+export declare class ScientificFormat {
+	#private;
+	/** Identifies this member of {@link BaseHoverFormat}. */
+	readonly kind = "ScientificFormat";
+	/** Group the digits by 3, with a narrow no-break space. */
+	separated: boolean;
+	/**
+	 * Construct a {@link ScientificFormat} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options: ScientificFormatOptions);
+	/** The number of digits after the decimal point. */
+	get digits(): number;
+	set digits(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link ScientificFormat}. A field which isn't given has its default. */
+export interface ScientificFormatOptions {
+	/** The number of digits after the decimal point. */
+	digits: number;
+	/** Group the digits by 3, with a narrow no-break space. */
+	separated?: boolean;
+}
+/**
+ * Show each value by the `format`, followed by its exponent in the `log_base`, marked as the ticks of a `Log2Base` axis
+ * are. This matches an axis or a color scale with this `log_base`. If `percent`, the exponent is of the percent (`100`
+ * times the value), as for an axis whose `scale.percent` is set. The exponent has 2 digits after the decimal point. A
+ * value which isn't positive has no exponent. Without a `log_base`, this is just the `format`.
+ */
+export declare class LogFormat {
+	#private;
+	/** Identifies this member of {@link HoverFormat}. */
+	readonly kind = "LogFormat";
+	/** The base of the exponent, or `null` for none. */
+	log_base: LogBase | null;
+	/** Show the exponent of the percent. */
+	percent: boolean;
+	/**
+	 * Construct a {@link LogFormat} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options: LogFormatOptions);
+	/** How to show the value itself. */
+	get format(): BaseHoverFormat;
+	set format(value: BaseHoverFormatInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LogFormat}. A field which isn't given has its default. */
+export interface LogFormatOptions {
+	/** How to show the value itself. */
+	format: BaseHoverFormatInput;
+	/** The base of the exponent, or `null` for none. */
+	log_base: LogBase | null;
+	/** Show the exponent of the percent. */
+	percent?: boolean;
+}
+/**
+ * A line of the hover of each of some {@link VectorEntitiesData}: either the text of each entity ({@link
+ * VectorHoverTexts}), or {@link VectorHoverValues} to show as text.
+ */
+export type VectorHoverLine = VectorHoverTexts | VectorHoverValues;
+/** A line of the hover of each of some {@link VectorEntitiesData}: the text of each entity. */
+export declare class VectorHoverTexts {
+	/** Identifies this member of {@link VectorHoverLine}. */
+	readonly kind = "VectorHoverTexts";
+	/** The text of each entity. */
+	texts: string[];
+	/**
+	 * Construct a {@link VectorHoverTexts} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: VectorHoverTextsOptions);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link VectorHoverTexts}. */
+export interface VectorHoverTextsOptions {
+	/** The text of each entity. */
+	texts: string[];
+}
+/**
+ * A line of the hover of each of some {@link VectorEntitiesData}: its entry of the `values` as text, by the
+ * `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating
+ * point value is shown with 3 significant digits, an integer value is shown in full, and a string is shown as is. The
+ * text is made when the figure is built, so the line holds the `values` themselves.
+ */
+export declare class VectorHoverValues {
+	#private;
+	/** Identifies this member of {@link VectorHoverLine}. */
+	readonly kind = "VectorHoverValues";
+	/** The title of the line. */
+	title: string | null;
+	/**
+	 * Construct a {@link VectorHoverValues} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options: VectorHoverValuesOptions);
+	/** The value of each entity. */
+	get values(): NumberArray | string[];
+	set values(value: NumbersInput | readonly string[]);
+	/** How to show each value. */
+	get hover_format(): HoverFormat | null;
+	set hover_format(value: HoverFormatInput | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link VectorHoverValues}. A field which isn't given has its default. */
+export interface VectorHoverValuesOptions {
+	/** The value of each entity. */
+	values: NumbersInput | readonly string[];
+	/** The title of the line. */
+	title?: string | null;
+	/** How to show each value. */
+	hover_format?: HoverFormatInput | null;
+}
+/**
+ * A line of the hover of each of the cells of {@link MatrixEntitiesData}: either the text of each cell ({@link
+ * MatrixHoverTexts}), or {@link MatrixHoverValues} to show as text.
+ */
+export type MatrixHoverLine = MatrixHoverTexts | MatrixHoverValues;
+/** A line of the hover of each of the cells of {@link MatrixEntitiesData}: the text of each cell. */
+export declare class MatrixHoverTexts {
+	#private;
+	/** Identifies this member of {@link MatrixHoverLine}. */
+	readonly kind = "MatrixHoverTexts";
+	/**
+	 * Construct a {@link MatrixHoverTexts} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: MatrixHoverTextsOptions);
+	/** The text of each cell. */
+	get texts(): Matrix<string[]>;
+	set texts(value: Matrix<string[]> | readonly (readonly string[])[]);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link MatrixHoverTexts}. */
+export interface MatrixHoverTextsOptions {
+	/** The text of each cell. */
+	texts: Matrix<string[]> | readonly (readonly string[])[];
+}
+/**
+ * The {@link VectorHoverValues} of a matrix, a line of the hover of each of the cells of {@link MatrixEntitiesData}.
+ */
+export declare class MatrixHoverValues {
+	#private;
+	/** Identifies this member of {@link MatrixHoverLine}. */
+	readonly kind = "MatrixHoverValues";
+	/** The title of the line. */
+	title: string | null;
+	/**
+	 * Construct a {@link MatrixHoverValues} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options: MatrixHoverValuesOptions);
+	/** The value of each cell. */
+	get values(): Matrix<NumberArray> | Matrix<string[]>;
+	set values(value: Matrix<NumberArray> | readonly ArrayLike<number>[] | Matrix<string[]> | readonly (readonly string[])[]);
+	/** How to show each value. */
+	get hover_format(): HoverFormat | null;
+	set hover_format(value: HoverFormatInput | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link MatrixHoverValues}. A field which isn't given has its default. */
+export interface MatrixHoverValuesOptions {
+	/** The value of each cell. */
+	values: Matrix<NumberArray> | readonly ArrayLike<number>[] | Matrix<string[]> | readonly (readonly string[])[];
+	/** The title of the line. */
+	title?: string | null;
+	/** How to show each value. */
+	hover_format?: HoverFormatInput | null;
+}
+/**
+ * The names, hovers, mask and order of one set of entities of a graph (the points of a points graph, the bars of a bars
+ * graph, ...), shared by all the roles of these entities.
+ *
+ * The `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of their
+ * axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to say
+ * about an entity *in addition* to its name. Each line is a {@link VectorHoverLine}, with an entry per entity. They are
+ * joined when the figure is built, in their order, and a line which the hover of an entity already has is not repeated.
+ * Putting values into the graph adds a line. Hovers are only shown in interactive graphs (or when saving an HTML file).
+ * Without any hover lines or names, an entity has no hover at all.
+ *
+ * The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along
+ * an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that
+ * axis. Points (of a scatter or of a distribution) are titled by the `points_title` of the graph's configuration.
+ * Without a title, the name line is just the name.
+ *
+ * The mask hides an arbitrary subset of the entities. Hidden entities are still part of the data: they take part in
+ * whatever is computed from it (axis ranges, clustering), unless the relevant configuration says otherwise (see
+ * `include_hidden` in {@link ScaleConfiguration}). They are just not drawn.
+ *
+ * The `order` is a permutation of the entities. What it means depends on the graph: the order the points of a scatter
+ * graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a heatmap.
+ * It describes all the entities, hidden ones included. A graph which has no use for an order of some entities rejects
+ * it rather than ignoring it.
+ */
+export declare class VectorEntitiesData {
+	#private;
+	/** The name of each entity. */
+	names: string[] | null;
+	/** Which entities to show. */
+	mask: boolean[] | null;
+	/**
+	 * Construct a {@link VectorEntitiesData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: VectorEntitiesDataOptions);
+	/** The lines of the hover of each entity, joined when the figure is built. */
+	get hover_lines(): VectorHoverLine[];
+	set hover_lines(value: readonly VectorHoverLineInput[]);
+	/**
+	 * The order of the entities. What it means depends on the graph: the draw order of points and edges, the order of
+	 * bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
+	 */
+	get order(): IntegerArray | null;
+	set order(value: NumbersInput | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link VectorEntitiesData}. A field which isn't given has its default. */
+export interface VectorEntitiesDataOptions {
+	/** The name of each entity. */
+	names?: string[] | null;
+	/** The lines of the hover of each entity, joined when the figure is built. */
+	hover_lines?: readonly VectorHoverLineInput[];
+	/** Which entities to show. */
+	mask?: boolean[] | null;
+	/**
+	 * The order of the entities. What it means depends on the graph: the draw order of points and edges, the order of
+	 * bars along the bar axis, the layout of a heatmap axis. It is rejected where it has no meaning.
+	 */
+	order?: NumbersInput | null;
+}
+/**
+ * The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering
+ * tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.
+ *
+ * By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
+ * specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
+ * `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
+ * dimension holds whatever features you want to cluster by, and need not match.
+ *
+ * Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see {@link
+ * HeatmapSideConfiguration} for how they take part in the layout.
+ *
+ * If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
+ * different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
+ * level of grouping nested in the groups. Neither has a title.
+ *
+ * The `order_by` values (numbers, one per entry) give the order of the entities instead of their `order`. The entries
+ * are ordered by ascending value, and entries with the same value keep their order. Specifying both `order_by` and the
+ * `order` of the entities is an error. The `order_by` has no title.
+ *
+ * The `arrange_by` matrix and the `order_by` values do different things. The matrix holds the features the entries are
+ * clustered by, so it decides which entries end up next to each other. The values say where the entries should go. When
+ * the side is clustered, the tree is built from the matrix, and then its branches are reordered to be as close as
+ * possible to the `order_by` order. Otherwise the `order_by` order is the final order. The matrix then only shapes the
+ * tree built around that order (an `OrderTree`), if there is one.
+ */
+export declare class ArrangementData {
+	#private;
+	/** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
+	hclust: Tree | null;
+	/**
+	 * Construct an {@link ArrangementData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: ArrangementDataOptions);
+	/** The group of each entry, either numbers or names. The groups have no title. */
+	get groups(): VectorValuesData;
+	set groups(value: VectorValuesDataInput);
+	/**
+	 * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
+	 * another group, so the subgroups need not be unique. The subgroups have no title.
+	 */
+	get subgroups(): VectorValuesData;
+	set subgroups(value: VectorValuesDataInput);
+	/**
+	 * The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with the
+	 * same number keep their order. The values have no title.
+	 */
+	get order_by(): VectorValuesData;
+	set order_by(value: VectorValuesDataInput);
+	/** The features to cluster the entries by, instead of the entries values. */
+	get arrange_by(): Matrix<NumberArray> | null;
+	set arrange_by(value: Matrix<NumberArray> | readonly ArrayLike<number>[] | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link ArrangementData}. A field which isn't given has its default. */
+export interface ArrangementDataOptions {
+	/** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
+	hclust?: Tree | null;
+	/** The group of each entry, either numbers or names. The groups have no title. */
+	groups?: VectorValuesDataInput;
+	/**
+	 * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
+	 * another group, so the subgroups need not be unique. The subgroups have no title.
+	 */
+	subgroups?: VectorValuesDataInput;
+	/**
+	 * The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with the
+	 * same number keep their order. The values have no title.
+	 */
+	order_by?: VectorValuesDataInput;
+	/** The features to cluster the entries by, instead of the entries values. */
+	arrange_by?: Matrix<NumberArray> | readonly ArrayLike<number>[] | null;
+}
+/**
+ * A value per row per column of a graph (the entries of a heatmap), and the title of these values (which becomes the
+ * colors title).
+ */
+export declare class MatrixValuesData {
+	#private;
+	/** The title of the values. */
+	title: string | null;
+	/**
+	 * Construct a {@link MatrixValuesData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: MatrixValuesDataOptions);
+	/** The values, a row per row and a column per column. */
+	get matrix(): Matrix<NumberArray> | null;
+	set matrix(value: Matrix<NumberArray> | readonly ArrayLike<number>[] | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link MatrixValuesData}. A field which isn't given has its default. */
+export interface MatrixValuesDataOptions {
+	/** The values, a row per row and a column per column. */
+	matrix?: Matrix<NumberArray> | readonly ArrayLike<number>[] | null;
+	/** The title of the values. */
+	title?: string | null;
+}
+/**
+ * The hovers of the entities of a graph which are arranged in rows and columns (the cells of a heatmap). Each line is a
+ * {@link MatrixHoverLine}, with an entry per cell. They are joined as the lines of {@link VectorEntitiesData} are.
+ * Hovers are only shown in interactive graphs (or when saving an HTML file).
+ *
+ * There's no mask here, unlike {@link VectorEntitiesData}. A cell always occupies the slot of its row and its column,
+ * so there's nothing to hide; to drop a cell, hide its whole row or column.
+ */
+export declare class MatrixEntitiesData {
+	#private;
+	/**
+	 * Construct a {@link MatrixEntitiesData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: MatrixEntitiesDataOptions);
+	/** The lines of the hover of each entity, joined when the figure is built. */
+	get hover_lines(): MatrixHoverLine[];
+	set hover_lines(value: readonly MatrixHoverLineInput[]);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link MatrixEntitiesData}. A field which isn't given has its default. */
+export interface MatrixEntitiesDataOptions {
+	/** The lines of the hover of each entity, joined when the figure is built. */
+	hover_lines?: readonly MatrixHoverLineInput[];
+}
+/**
+ * An annotation to attach to an axis. This applies to discrete axes (bars axis for a {@link BarsGraph} or the rows
+ * and/or columns of a {@link HeatmapGraph}). The `values` are required, one per entry of the axis. Hovering an
+ * annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the
+ * annotation's view adds a line of the value to these hovers. Setting the `values` directly adds no such line. An
+ * annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.
+ *
+ * The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
+ * annotation next to the axis, and titles its legend or color scale.
+ *
+ * The `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones) is
+ * tightly coupled with the data.
+ *
+ * If you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of
+ * at most two color scales in a graph, because "reasons".
+ */
+export declare class AnnotationData {
+	#private;
+	/** Whether to show the annotation. */
+	is_shown: boolean;
+	/**
+	 * Construct an {@link AnnotationData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: AnnotationDataOptions);
+	/** A value per annotated entity, either numbers or category names; their title is the title of the annotation. */
+	get values(): VectorValuesData;
+	set values(value: VectorValuesDataInput);
+	/** How to color the annotation values. */
+	get colors(): ColorsConfiguration;
+	set colors(value: ColorsConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link AnnotationData}. A field which isn't given has its default. */
+export interface AnnotationDataOptions {
+	/** A value per annotated entity, either numbers or category names; their title is the title of the annotation. */
+	values?: VectorValuesDataInput;
+	/** How to color the annotation values. */
+	colors?: ColorsConfigurationInput;
+	/** Whether to show the annotation. */
+	is_shown?: boolean;
+}
+/**
+ * Specify the sizes of annotations shown to the side of an axis, with a gap between each other and the graph itself, in
+ * pixels. By default, an annotation is as tall as its title (a 12 pixels font with 2 pixels of padding on each side),
+ * and the gap is a hairline, so the annotations read as one block.
+ */
+export declare class AnnotationSize {
+	#private;
+	/**
+	 * Construct an {@link AnnotationSize} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: AnnotationSizeOptions);
+	/** The size of each annotation, in pixels. */
+	get size(): number;
+	set size(value: number);
+	/** The gap between annotations, in pixels. */
+	get gap(): number;
+	set gap(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link AnnotationSize}. A field which isn't given has its default. */
+export interface AnnotationSizeOptions {
+	/** The size of each annotation, in pixels. */
+	size?: number;
+	/** The gap between annotations, in pixels. */
+	gap?: number;
+}
+/**
+ * Specify whether the parts of a graph (e.g., its series or distributions) are shown in `separate` sub-graphs, next to
+ * each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is at
+ * least `minimal_size` pixels along the axis they are laid out on. That is, the least net data area along that axis
+ * (see {@link FigureConfiguration}) is at least the number of sub-graphs times the `minimal_size`. If not `separate`,
+ * the `gap` and `minimal_size` must be left at their defaults.
+ */
+export declare class SubGraphsConfiguration {
+	#private;
+	/** Whether each part is shown in its own sub-graph. */
+	separate: boolean;
+	/**
+	 * Construct a {@link SubGraphsConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: SubGraphsConfigurationOptions);
+	/** The gap between the sub-graphs, in pixels. */
+	get gap(): number;
+	set gap(value: number);
+	/** The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along. */
+	get minimal_size(): number;
+	set minimal_size(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SubGraphsConfiguration}. A field which isn't given has its default. */
+export interface SubGraphsConfigurationOptions {
+	/** Whether each part is shown in its own sub-graph. */
+	separate?: boolean;
+	/** The gap between the sub-graphs, in pixels. */
+	gap?: number;
+	/** The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along. */
+	minimal_size?: number;
+}
+/**
+ * Configure points (or borders, which are just larger points drawn under the actual points) or edges in a scatter
+ * graph. Point sizes are the diameter of the points. Border sizes are added to the point sizes. Edge sizes are the
+ * width of the lines. Points without size data are drawn in the middle of their range of sizes (12 pixels by default).
+ * Borders and edges without size data are drawn at the smallest size.
+ *
+ * Each point, border or edge is drawn with an outline of the `outline_width` (in pixels) and the `outline_color`. The
+ * outline separates overlapping points: each point's outline is drawn over the points drawn before it. An outline of an
+ * edge is a solid line under it, even if the edge is dashed. An `outline_width` of 0 draws no outlines.
+ */
+export declare class ScattersConfiguration {
+	#private;
+	/** The color of the outline of each entity. */
+	outline_color: string;
+	/**
+	 * Construct a {@link ScattersConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: ScattersConfigurationOptions);
+	/** How to color the entities. */
+	get colors(): ColorsConfiguration;
+	set colors(value: ColorsConfigurationInput);
+	/** How to size the entities. */
+	get sizes(): SizesConfiguration;
+	set sizes(value: SizesConfigurationInput);
+	/** The width (in pixels) of the outline of each entity, 0 for none. */
+	get outline_width(): number;
+	set outline_width(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link ScattersConfiguration}. A field which isn't given has its default. */
+export interface ScattersConfigurationOptions {
+	/** How to color the entities. */
+	colors?: ColorsConfigurationInput;
+	/** How to size the entities. */
+	sizes?: SizesConfigurationInput;
+	/** The width (in pixels) of the outline of each entity, 0 for none. */
+	outline_width?: number;
+	/** The color of the outline of each entity. */
+	outline_color?: string;
+}
+/**
+ * The general direction of a point's label from the point (see {@link LabelsConfiguration}). The label is placed near
+ * this direction, as far as it fits without hiding other labels or points. All directions are on the screen.
+ *
+ * `AnyDirection` is for a label whose direction doesn't matter. It is placed wherever it fits best. Among places which
+ * fit equally well, it prefers those closer to above its point.
+ *
+ * `UpDirection`, `UpRightDirection`, `RightDirection`, `DownRightDirection`, `DownDirection`, `DownLeftDirection`,
+ * `LeftDirection` and `UpLeftDirection` are the same for every point.
+ *
+ * The rest depend on where the point is in the rectangle of the shown values. `AwayFromCenterDirection` and
+ * `TowardsCenterDirection` are relative to the rectangle's center. `AwayFromRisingDiagonalDirection` and
+ * `TowardsRisingDiagonalDirection` are perpendicular (on the screen) to the rectangle's rising diagonal, from its
+ * bottom left corner to its top right corner. `AwayFromFallingDiagonalDirection` and `TowardsFallingDiagonalDirection`
+ * are perpendicular to its falling diagonal, from its top left corner to its bottom right corner.
+ * `AwayFromTopLeftDirection`, `TowardsTopLeftDirection`, `AwayFromTopRightDirection`, `TowardsTopRightDirection`,
+ * `AwayFromBottomLeftDirection`, `TowardsBottomLeftDirection`, `AwayFromBottomRightDirection` and
+ * `TowardsBottomRightDirection` are relative to one of the rectangle's corners. A point exactly at the center, on the
+ * diagonal, or at the corner, has its label above it.
+ */
+export type LabelDirection = "AnyDirection" | "UpDirection" | "UpRightDirection" | "RightDirection" | "DownRightDirection" | "DownDirection" | "DownLeftDirection" | "LeftDirection" | "UpLeftDirection" | "AwayFromCenterDirection" | "TowardsCenterDirection" | "AwayFromRisingDiagonalDirection" | "TowardsRisingDiagonalDirection" | "AwayFromFallingDiagonalDirection" | "TowardsFallingDiagonalDirection" | "AwayFromTopLeftDirection" | "TowardsTopLeftDirection" | "AwayFromTopRightDirection" | "TowardsTopRightDirection" | "AwayFromBottomLeftDirection" | "TowardsBottomLeftDirection" | "AwayFromBottomRightDirection" | "TowardsBottomRightDirection";
+/**
+ * Configure the labels of the points of a {@link PointsGraphData} which have a direction in its `label_directions`.
+ * Each label is the name of its point, shown next to the point in the general direction given for it (see {@link
+ * LabelDirection}), and connected to it by a `line`. SomeGraphs places the labels so they hide each other and the
+ * points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels of
+ * points outside the shown range of a zoomed figure are hidden.
+ *
+ * The text is `font_size` pixels, in the `color`. If the `color` is `null`, each label is in the color of its point.
+ *
+ * If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
+ * around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is `null`, each
+ * line is in the color of its point. If its `style` is `null`, no line is drawn. The `border` and the `line` can only
+ * be solid, and their `is_filled` must not be set.
+ *
+ * The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
+ */
+export declare class LabelsConfiguration {
+	#private;
+	/** The color of the labels' text, or `null` for the color of each point. */
+	color: string | null;
+	/** The color filling the box of each label. */
+	background_color: string | null;
+	/**
+	 * Construct a {@link LabelsConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LabelsConfigurationOptions);
+	/** The font size of the labels, in pixels. */
+	get font_size(): number;
+	set font_size(value: number);
+	/** The border around the box of each label. */
+	get border(): LineConfiguration;
+	set border(value: LineConfigurationInput);
+	/** The line connecting each label to its point. */
+	get line(): LineConfiguration;
+	set line(value: LineConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LabelsConfiguration}. A field which isn't given has its default. */
+export interface LabelsConfigurationOptions {
+	/** The font size of the labels, in pixels. */
+	font_size?: number;
+	/** The color of the labels' text, or `null` for the color of each point. */
+	color?: string | null;
+	/** The color filling the box of each label. */
+	background_color?: string | null;
+	/** The border around the box of each label. */
+	border?: LineConfigurationInput;
+	/** The line connecting each label to its point. */
+	line?: LineConfigurationInput;
+}
+/**
+ * Configure a graph for showing a scatter of points and/or edges.
+ *
+ * The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+ *
+ * The `labels` configure how the labels of the points are shown (see {@link LabelsConfiguration}).
+ *
+ * The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their
+ * sizes can draw.
+ *
+ * If `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted
+ * above the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.
+ *
+ * The `borders` is used if the {@link PointsGraphData} contains the `borders` colors, sizes and/or mask, or if the
+ * `borders` specifies a `fixed` color or size. This allows displaying some additional data per point.
+ *
+ * Using the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The
+ * `diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes
+ * have the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X +
+ * offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is
+ * a rare case where we must break orthogonality between flags, as switching between linear and log scales must be
+ * accompanied by patching the diagonal band offsets to match.
+ *
+ * If `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively.
+ * Plotly keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is
+ * given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the
+ * bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is
+ * laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the
+ * bottom. An HTML page of the graph does the same whatever its width. Like `diagonal_bands`, this requires both axes to
+ * have the same `log_base` and `percent`.
+ *
+ * A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
+ * real place.
+ *
+ * The points at the extreme values aren't clipped by the plot's border: they extend past it, and the margins grow to
+ * hold them. The arrow of a point outside an explicit range ends at the plot's border, inside the plot.
+ *
+ * Both axes are positioned (see {@link AxisConfiguration}). By default, the line of each axis is at the minimum of the
+ * other axis' values.
+ *
+ * There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the `points`,
+ * `borders` and/or `edges`. There's no way to create a legend for edge styles.
+ *
+ * Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+ * didn't find (m)any use cases for them.
+ */
+export declare class PointsGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "PointsGraphConfiguration";
+	/** Give one unit the same length on both axes. */
+	same_scale: boolean;
+	/** The title of the names of the points in their hovers, as `title: name`. */
+	points_title: string | null;
+	/** The style of the edges. */
+	edges_style: LineStyle;
+	/** Draw the edges above the points. */
+	edges_over_points: boolean;
+	/**
+	 * Construct a {@link PointsGraphConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: PointsGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** The horizontal axis. */
+	get x_axis(): AxisConfiguration;
+	set x_axis(value: AxisConfigurationInput);
+	/** The vertical axis. */
+	get y_axis(): AxisConfiguration;
+	set y_axis(value: AxisConfigurationInput);
+	/** How to show the points. */
+	get points(): ScattersConfiguration;
+	set points(value: ScattersConfigurationInput);
+	/** How to show the labels of the points. */
+	get labels(): LabelsConfiguration;
+	set labels(value: LabelsConfigurationInput);
+	/** How to show the borders drawn under the points. */
+	get borders(): ScattersConfiguration;
+	set borders(value: ScattersConfigurationInput);
+	/** How to show the edges between points. */
+	get edges(): ScattersConfiguration;
+	set edges(value: ScattersConfigurationInput);
+	/** Bands partitioning the graph by the horizontal axis. */
+	get vertical_bands(): BandsConfiguration;
+	set vertical_bands(value: BandsConfigurationInput);
+	/** Bands partitioning the graph by the vertical axis. */
+	get horizontal_bands(): BandsConfiguration;
+	set horizontal_bands(value: BandsConfigurationInput);
+	/** Bands partitioning the graph parallel to the X = Y line. */
+	get diagonal_bands(): BandsConfiguration;
+	set diagonal_bands(value: BandsConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link PointsGraphConfiguration}. A field which isn't given has its default. */
+export interface PointsGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** The horizontal axis. */
+	x_axis?: AxisConfigurationInput;
+	/** The vertical axis. */
+	y_axis?: AxisConfigurationInput;
+	/** Give one unit the same length on both axes. */
+	same_scale?: boolean;
+	/** How to show the points. */
+	points?: ScattersConfigurationInput;
+	/** The title of the names of the points in their hovers, as `title: name`. */
+	points_title?: string | null;
+	/** How to show the labels of the points. */
+	labels?: LabelsConfigurationInput;
+	/** How to show the borders drawn under the points. */
+	borders?: ScattersConfigurationInput;
+	/** How to show the edges between points. */
+	edges?: ScattersConfigurationInput;
+	/** The style of the edges. */
+	edges_style?: LineStyle;
+	/** Draw the edges above the points. */
+	edges_over_points?: boolean;
+	/** Bands partitioning the graph by the horizontal axis. */
+	vertical_bands?: BandsConfigurationInput;
+	/** Bands partitioning the graph by the vertical axis. */
+	horizontal_bands?: BandsConfigurationInput;
+	/** Bands partitioning the graph parallel to the X = Y line. */
+	diagonal_bands?: BandsConfigurationInput;
+}
+/**
+ * The per-point data of a {@link PointsGraphData}, other than the coordinates: the `colors` and `sizes` values, and the
+ * names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It mirrors
+ * the `points` of the {@link PointsGraphConfiguration}.
+ *
+ * The `label_directions` give the points shown with a label (see {@link LabelsConfiguration}). Each is the general
+ * direction of the label of its point (see {@link LabelDirection}), or `null` for no label. The label is the point's
+ * name, so specifying any direction requires the names. Hidden points have no labels.
+ */
+export declare class PointsData {
+	#private;
+	/** The {@link LabelDirection} of the label of each point (or `null` for no label), if any. */
+	label_directions: (LabelDirection | null)[] | null;
+	/**
+	 * Construct a {@link PointsData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: PointsDataOptions);
+	/** The color of each point; their title is the legend title. */
+	get colors(): VectorValuesData;
+	set colors(value: VectorValuesDataInput);
+	/** The size of each point; their title is the sizes legend title. */
+	get sizes(): VectorValuesData;
+	set sizes(value: VectorValuesDataInput);
+	/** The names, hovers, mask and draw order of the points. */
+	get entities(): VectorEntitiesData;
+	set entities(value: VectorEntitiesDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link PointsData}. A field which isn't given has its default. */
+export interface PointsDataOptions {
+	/** The color of each point; their title is the legend title. */
+	colors?: VectorValuesDataInput;
+	/** The size of each point; their title is the sizes legend title. */
+	sizes?: VectorValuesDataInput;
+	/** The names, hovers, mask and draw order of the points. */
+	entities?: VectorEntitiesDataInput;
+	/** The {@link LabelDirection} of the label of each point (or `null` for no label), if any. */
+	label_directions?: (LabelDirection | null)[] | null;
+}
+/**
+ * The per-point data of the borders of a {@link PointsGraphData}: the `colors` and `sizes` values, and the `mask` of
+ * the borders. Borders share the hovers and order of the points. It mirrors the `borders` of the {@link
+ * PointsGraphConfiguration}.
+ */
+export declare class BordersData {
+	#private;
+	/** Which borders to show. */
+	mask: boolean[] | null;
+	/**
+	 * Construct a {@link BordersData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BordersDataOptions);
+	/** The color of the border of each point; their title is the legend title. */
+	get colors(): VectorValuesData;
+	set colors(value: VectorValuesDataInput);
+	/** The size added to each point for its border; their title is the sizes legend title. */
+	get sizes(): VectorValuesData;
+	set sizes(value: VectorValuesDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BordersData}. A field which isn't given has its default. */
+export interface BordersDataOptions {
+	/** The color of the border of each point; their title is the legend title. */
+	colors?: VectorValuesDataInput;
+	/** The size added to each point for its border; their title is the sizes legend title. */
+	sizes?: VectorValuesDataInput;
+	/** Which borders to show. */
+	mask?: boolean[] | null;
+}
+/** An edge between two points, given by their indices. */
+export declare class Edge {
+	#private;
+	/**
+	 * Construct an {@link Edge} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: EdgeOptions);
+	/** The index of the point the edge starts at. */
+	get source(): Index;
+	set source(value: Index);
+	/** The index of the point the edge ends at. */
+	get target(): Index;
+	set target(value: Index);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link Edge}. */
+export interface EdgeOptions {
+	/** The index of the point the edge starts at. */
+	source: Index;
+	/** The index of the point the edge ends at. */
+	target: Index;
+}
+/**
+ * The edges of a {@link PointsGraphData}: straight lines between pairs of `points` (given by their indices). The
+ * `colors` and `sizes` (widths) override the `edges`, and the `styles` override the `edges_style`, of the {@link
+ * PointsGraphConfiguration} per edge. The `entities` hold the names, mask and order of the edges; the order is the
+ * order the edges are drawn in. The hovers of the edges are ignored. Plotly hovers an edge only at its ends, where its
+ * points hide it.
+ *
+ * Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
+ * didn't find (m)any use cases for them.
+ */
+export declare class EdgesData {
+	#private;
+	/** The style of each edge. */
+	styles: LineStyle[] | null;
+	/**
+	 * Construct an {@link EdgesData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: EdgesDataOptions);
+	/** The pairs of point indices to draw edges between, an {@link Edge} each. */
+	get points(): Edge[] | null;
+	set points(value: readonly EdgeInput[] | null);
+	/** The color of each edge; their title is the legend title. */
+	get colors(): VectorValuesData;
+	set colors(value: VectorValuesDataInput);
+	/** The width of each edge; their title is the sizes legend title. */
+	get sizes(): VectorValuesData;
+	set sizes(value: VectorValuesDataInput);
+	/** The names, mask and draw order of the edges. Their hovers are ignored. */
+	get entities(): VectorEntitiesData;
+	set entities(value: VectorEntitiesDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link EdgesData}. A field which isn't given has its default. */
+export interface EdgesDataOptions {
+	/** The pairs of point indices to draw edges between, an {@link Edge} each. */
+	points?: readonly EdgeInput[] | null;
+	/** The color of each edge; their title is the legend title. */
+	colors?: VectorValuesDataInput;
+	/** The width of each edge; their title is the sizes legend title. */
+	sizes?: VectorValuesDataInput;
+	/** The style of each edge. */
+	styles?: LineStyle[] | null;
+	/** The names, mask and draw order of the edges. Their hovers are ignored. */
+	entities?: VectorEntitiesDataInput;
+}
+/**
+ * A box in the units of the `x` and `y` data of a graph. Its lower left corner is (`x0`, `y0`), and its upper right
+ * corner is (`x1`, `y1`).
+ */
+export declare class Box {
+	#private;
+	/**
+	 * Construct a {@link Box} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: BoxOptions);
+	/** The minimal X. */
+	get x0(): number;
+	set x0(value: number);
+	/** The minimal Y. */
+	get y0(): number;
+	set y0(value: number);
+	/** The maximal X. */
+	get x1(): number;
+	set x1(value: number);
+	/** The maximal Y. */
+	get y1(): number;
+	set y1(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link Box}. */
+export interface BoxOptions {
+	/** The minimal X. */
+	x0: number;
+	/** The minimal Y. */
+	y0: number;
+	/** The maximal X. */
+	x1: number;
+	/** The maximal Y. */
+	y1: number;
+}
+/** A point in the units of the `x` and `y` data of a graph. */
+export declare class Point {
+	#private;
+	/**
+	 * Construct a {@link Point} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: PointOptions);
+	/** The X of the point. */
+	get x(): number;
+	set x(value: number);
+	/** The Y of the point. */
+	get y(): number;
+	set y(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link Point}. */
+export interface PointOptions {
+	/** The X of the point. */
+	x: number;
+	/** The Y of the point. */
+	y: number;
+}
+/**
+ * The selection of a {@link PointsGraphData}: an area of the graph. The area is either a `box` (a {@link Box}), or a
+ * `polygon` (a {@link Point} per vertex), but not both. The coordinates are in the same units as the `x` and `y` data,
+ * like the offsets of {@link BandsData}.
+ *
+ * The area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A
+ * polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in
+ * log scale.
+ *
+ * Selecting points in an interactive figure does not change this field. The interactive display reports the new
+ * selection.
+ */
+export declare class SelectionData {
+	#private;
+	/**
+	 * Construct a {@link SelectionData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: SelectionDataOptions);
+	/** A selected box, in the units of the `x` and `y` data. */
+	get box(): Box | null;
+	set box(value: BoxInput | null);
+	/** A selected polygon, in the units of the `x` and `y` data. */
+	get polygon(): Point[] | null;
+	set polygon(value: readonly PointInput[] | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SelectionData}. A field which isn't given has its default. */
+export interface SelectionDataOptions {
+	/** A selected box, in the units of the `x` and `y` data. */
+	box?: BoxInput | null;
+	/** A selected polygon, in the units of the `x` and `y` data. */
+	polygon?: readonly PointInput[] | null;
+}
+/**
+ * The data for a scatter graph of points.
+ *
+ * The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+ * titles. If specified, the `points` and `borders` colors and sizes values must also be of the same size, as must the
+ * hovers and masks. Colors can be explicit color names if no `palette` is specified in the configuration; otherwise,
+ * they are either numeric values or category names depending on the type of palette specified. Sizes are the diameter
+ * in pixels (1/96th of an inch); border sizes are added to the point sizes. The colors titles are used for the legends,
+ * if the `legend` of the relevant colors configuration is shown (you can't show it if the colors data contains explicit
+ * color names). Similarly, the sizes titles are used for the legends of sizes, if the `legend` of the relevant sizes
+ * configuration is shown.
+ *
+ * The `edges` draw straight lines between pairs of points; see {@link EdgesData}.
+ *
+ * The `selection` marks an area of the graph and the points inside it; see {@link SelectionData}.
+ *
+ * The masks of the points, borders and edges allow disabling an arbitrary subset of them. This is often more convenient
+ * than excluding the data from the arrays. This is also useful for defining points which are only used to draw edges
+ * between them and aren't drawn as actual points. The properties of excluded entities, other than their coordinates,
+ * are ignored (e.g., the colors of masked points need not be valid color names). Numeric values are the exception: they
+ * must be finite whether the entity is drawn or not.
+ *
+ * If the points and/or edges `order` is specified, we reorder the points and/or edges accordingly. This allows
+ * controlling which points and/or edges will appear on top of the others. Due to Plotly limitations, when using
+ * categorical colors, all the points (or edges) of one category must all be either above or below all the points of
+ * each other category. We therefore compute an overall priority for each category as the mean reordered index of all
+ * the points (or edges) of that category, and reorder the categories based on that.
+ */
+export declare class PointsGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "PointsGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/**
+	 * Construct a {@link PointsGraphData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: PointsGraphDataOptions);
+	/** The horizontal coordinate of each point; their title is the horizontal axis title. */
+	get x(): VectorValuesData;
+	set x(value: VectorValuesDataInput);
+	/** The vertical coordinate of each point; their title is the vertical axis title. */
+	get y(): VectorValuesData;
+	set y(value: VectorValuesDataInput);
+	/** The colors, sizes, hovers, mask and order of the points. */
+	get points(): PointsData;
+	set points(value: PointsDataInput);
+	/** The colors, sizes and mask of the borders of the points. */
+	get borders(): BordersData;
+	set borders(value: BordersDataInput);
+	/** The edges between the points. */
+	get edges(): EdgesData;
+	set edges(value: EdgesDataInput);
+	/** Override the offsets of the vertical bands. */
+	get vertical_bands(): BandsData;
+	set vertical_bands(value: BandsDataInput);
+	/** Override the offsets of the horizontal bands. */
+	get horizontal_bands(): BandsData;
+	set horizontal_bands(value: BandsDataInput);
+	/** Override the offsets of the diagonal bands. */
+	get diagonal_bands(): BandsData;
+	set diagonal_bands(value: BandsDataInput);
+	/** The selected area, which Plotly shows as selected. */
+	get selection(): SelectionData;
+	set selection(value: SelectionDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link PointsGraphData}. A field which isn't given has its default. */
+export interface PointsGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The horizontal coordinate of each point; their title is the horizontal axis title. */
+	x?: VectorValuesDataInput;
+	/** The vertical coordinate of each point; their title is the vertical axis title. */
+	y?: VectorValuesDataInput;
+	/** The colors, sizes, hovers, mask and order of the points. */
+	points?: PointsDataInput;
+	/** The colors, sizes and mask of the borders of the points. */
+	borders?: BordersDataInput;
+	/** The edges between the points. */
+	edges?: EdgesDataInput;
+	/** Override the offsets of the vertical bands. */
+	vertical_bands?: BandsDataInput;
+	/** Override the offsets of the horizontal bands. */
+	horizontal_bands?: BandsDataInput;
+	/** Override the offsets of the diagonal bands. */
+	diagonal_bands?: BandsDataInput;
+	/** The selected area, which Plotly shows as selected. */
+	selection?: SelectionDataInput;
+}
+/**
+ * A graph visualizing scattered points (possibly with edges between them). See {@link PointsGraphData} and {@link
+ * PointsGraphConfiguration}.
+ */
+export declare class PointsGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "PointsGraph";
+	/**
+	 * Construct a {@link PointsGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: PointsGraphOptions);
+	/** What to display. */
+	get data(): PointsGraphData;
+	set data(value: PointsGraphDataInput);
+	/** How to display it. */
+	get configuration(): PointsGraphConfiguration;
+	set configuration(value: PointsGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
+export interface PointsGraphOptions {
+	/** What to display. */
+	data?: PointsGraphDataInput;
+	/** How to display it. */
+	configuration?: PointsGraphConfigurationInput;
+}
+/**
+ * Configure a graph for showing a single line.
+ *
+ * If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
+ * `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale`
+ * are similar to {@link PointsGraphConfiguration}.
+ *
+ * Both axes are positioned, as in {@link PointsGraphConfiguration}.
+ */
+export declare class LineGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "LineGraphConfiguration";
+	/** Give one unit the same length on both axes. */
+	same_scale: boolean;
+	/** Show a point at each of the line's coordinates. */
+	show_points: boolean;
+	/** The color of the points. */
+	points_color: string | null;
+	/** The title of the names of the points in their hovers, as `title: name`. */
+	points_title: string | null;
+	/**
+	 * Construct a {@link LineGraphConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LineGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** The horizontal axis. */
+	get x_axis(): AxisConfiguration;
+	set x_axis(value: AxisConfigurationInput);
+	/** The vertical axis. */
+	get y_axis(): AxisConfiguration;
+	set y_axis(value: AxisConfigurationInput);
+	/** How to show the line. */
+	get line(): LineConfiguration;
+	set line(value: LineConfigurationInput);
+	/** The diameter of the points, in pixels. */
+	get points_size(): number | null;
+	set points_size(value: number | null);
+	/** Bands partitioning the graph by the horizontal axis. */
+	get vertical_bands(): BandsConfiguration;
+	set vertical_bands(value: BandsConfigurationInput);
+	/** Bands partitioning the graph by the vertical axis. */
+	get horizontal_bands(): BandsConfiguration;
+	set horizontal_bands(value: BandsConfigurationInput);
+	/** Bands partitioning the graph parallel to the X = Y line. */
+	get diagonal_bands(): BandsConfiguration;
+	set diagonal_bands(value: BandsConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LineGraphConfiguration}. A field which isn't given has its default. */
+export interface LineGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** The horizontal axis. */
+	x_axis?: AxisConfigurationInput;
+	/** The vertical axis. */
+	y_axis?: AxisConfigurationInput;
+	/** Give one unit the same length on both axes. */
+	same_scale?: boolean;
+	/** How to show the line. */
+	line?: LineConfigurationInput;
+	/** Show a point at each of the line's coordinates. */
+	show_points?: boolean;
+	/** The diameter of the points, in pixels. */
+	points_size?: number | null;
+	/** The color of the points. */
+	points_color?: string | null;
+	/** The title of the names of the points in their hovers, as `title: name`. */
+	points_title?: string | null;
+	/** Bands partitioning the graph by the horizontal axis. */
+	vertical_bands?: BandsConfigurationInput;
+	/** Bands partitioning the graph by the vertical axis. */
+	horizontal_bands?: BandsConfigurationInput;
+	/** Bands partitioning the graph parallel to the X = Y line. */
+	diagonal_bands?: BandsConfigurationInput;
+}
+/**
+ * The data for a single line graph.
+ *
+ * The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
+ * titles. The `points` hold the hovers and mask of the points, which must be of the same size if specified. Masked
+ * points are left out of the line.
+ */
+export declare class LineGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "LineGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/**
+	 * Construct a {@link LineGraphData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LineGraphDataOptions);
+	/** The horizontal coordinate of each point of the line; their title is the horizontal axis title. */
+	get x(): VectorValuesData;
+	set x(value: VectorValuesDataInput);
+	/** The vertical coordinate of each point of the line; their title is the vertical axis title. */
+	get y(): VectorValuesData;
+	set y(value: VectorValuesDataInput);
+	/** The names, hovers and mask of the points of the line. */
+	get points(): VectorEntitiesData;
+	set points(value: VectorEntitiesDataInput);
+	/** Override the offsets of the vertical bands. */
+	get vertical_bands(): BandsData;
+	set vertical_bands(value: BandsDataInput);
+	/** Override the offsets of the horizontal bands. */
+	get horizontal_bands(): BandsData;
+	set horizontal_bands(value: BandsDataInput);
+	/** Override the offsets of the diagonal bands. */
+	get diagonal_bands(): BandsData;
+	set diagonal_bands(value: BandsDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LineGraphData}. A field which isn't given has its default. */
+export interface LineGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The horizontal coordinate of each point of the line; their title is the horizontal axis title. */
+	x?: VectorValuesDataInput;
+	/** The vertical coordinate of each point of the line; their title is the vertical axis title. */
+	y?: VectorValuesDataInput;
+	/** The names, hovers and mask of the points of the line. */
+	points?: VectorEntitiesDataInput;
+	/** Override the offsets of the vertical bands. */
+	vertical_bands?: BandsDataInput;
+	/** Override the offsets of the horizontal bands. */
+	horizontal_bands?: BandsDataInput;
+	/** Override the offsets of the diagonal bands. */
+	diagonal_bands?: BandsDataInput;
+}
+/** A graph showing a single line. See {@link LineGraphData} and {@link LineGraphConfiguration}. */
+export declare class LineGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "LineGraph";
+	/**
+	 * Construct a {@link LineGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LineGraphOptions);
+	/** What to display. */
+	get data(): LineGraphData;
+	set data(value: LineGraphDataInput);
+	/** How to display it. */
+	get configuration(): LineGraphConfiguration;
+	set configuration(value: LineGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LineGraph}. A field which isn't given has its default. */
+export interface LineGraphOptions {
+	/** What to display. */
+	data?: LineGraphDataInput;
+	/** How to display it. */
+	configuration?: LineGraphConfigurationInput;
+}
+/**
+ * Configure a graph for showing multiple lines.
+ *
+ * This is similar to {@link LineGraphConfiguration}, with the addition of the `legend`. If it is shown, then the data
+ * must specify the `name` of each shown line.
+ *
+ * If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log `y_axis`.
+ * Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With `StackFractions`,
+ * the (scaled) values must not be negative.
+ *
+ * Both axes are positioned, as in {@link PointsGraphConfiguration}.
+ */
+export declare class LinesGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "LinesGraphConfiguration";
+	/** Give one unit the same length on both axes. */
+	same_scale: boolean;
+	/** Show a point at each of the lines' coordinates. */
+	show_points: boolean;
+	/** The color of the points. */
+	points_color: string | null;
+	/** The title of the names of the points in their hovers, as `title: name`. */
+	points_title: string | null;
+	/** Stack the lines on top of each other. */
+	stacking: Stacking | null;
+	/**
+	 * Construct a {@link LinesGraphConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LinesGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** The horizontal axis. */
+	get x_axis(): AxisConfiguration;
+	set x_axis(value: AxisConfigurationInput);
+	/** The vertical axis. */
+	get y_axis(): AxisConfiguration;
+	set y_axis(value: AxisConfigurationInput);
+	/** How to show the lines. */
+	get line(): LineConfiguration;
+	set line(value: LineConfigurationInput);
+	/** The diameter of the points, in pixels. */
+	get points_size(): number | null;
+	set points_size(value: number | null);
+	/** Bands partitioning the graph by the horizontal axis. */
+	get vertical_bands(): BandsConfiguration;
+	set vertical_bands(value: BandsConfigurationInput);
+	/** Bands partitioning the graph by the vertical axis. */
+	get horizontal_bands(): BandsConfiguration;
+	set horizontal_bands(value: BandsConfigurationInput);
+	/** Bands partitioning the graph parallel to the X = Y line. */
+	get diagonal_bands(): BandsConfiguration;
+	set diagonal_bands(value: BandsConfigurationInput);
+	/** The legend of the lines. */
+	get legend(): LegendConfiguration;
+	set legend(value: LegendConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LinesGraphConfiguration}. A field which isn't given has its default. */
+export interface LinesGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** The horizontal axis. */
+	x_axis?: AxisConfigurationInput;
+	/** The vertical axis. */
+	y_axis?: AxisConfigurationInput;
+	/** Give one unit the same length on both axes. */
+	same_scale?: boolean;
+	/** How to show the lines. */
+	line?: LineConfigurationInput;
+	/** Show a point at each of the lines' coordinates. */
+	show_points?: boolean;
+	/** The diameter of the points, in pixels. */
+	points_size?: number | null;
+	/** The color of the points. */
+	points_color?: string | null;
+	/** The title of the names of the points in their hovers, as `title: name`. */
+	points_title?: string | null;
+	/** Bands partitioning the graph by the horizontal axis. */
+	vertical_bands?: BandsConfigurationInput;
+	/** Bands partitioning the graph by the vertical axis. */
+	horizontal_bands?: BandsConfigurationInput;
+	/** Bands partitioning the graph parallel to the X = Y line. */
+	diagonal_bands?: BandsConfigurationInput;
+	/** The legend of the lines. */
+	legend?: LegendConfigurationInput;
+	/** Stack the lines on top of each other. */
+	stacking?: Stacking | null;
+}
+/**
+ * One line of a {@link LinesGraphData}. The `x` and `y` values are required, numeric, and of the same size (the number
+ * of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of the
+ * line. The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover of each point. A line which is
+ * not `is_shown` is left out of the graph. The `color`, `width`, `style`, `points_size` and `points_color` override the
+ * {@link LinesGraphConfiguration} for this line; a `null` means the configuration default is used.
+ */
+export declare class LineData {
+	#private;
+	/** Identifies this member of {@link AbstractPartData}. */
+	readonly kind = "LineData";
+	/** The name of the line, shown in the legend. */
+	name: string | null;
+	/** Prefixed to the hover of each point of the line. */
+	hover: string | null;
+	/** Whether to show the line at all. */
+	is_shown: boolean;
+	/** The color of the line. */
+	color: string | null;
+	/** The style of the line. */
+	style: LineStyle | null;
+	/** The color of the points of the line. */
+	points_color: string | null;
+	/**
+	 * Construct a {@link LineData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LineDataOptions);
+	/** The horizontal coordinate of each point of the line; their title is the horizontal axis title. */
+	get x(): VectorValuesData;
+	set x(value: VectorValuesDataInput);
+	/** The vertical coordinate of each point of the line; their title is the vertical axis title. */
+	get y(): VectorValuesData;
+	set y(value: VectorValuesDataInput);
+	/** The names, hovers and mask of the points of the line. */
+	get points(): VectorEntitiesData;
+	set points(value: VectorEntitiesDataInput);
+	/** The width of the line, in pixels. */
+	get width(): number | null;
+	set width(value: number | null);
+	/** The diameter of the points of the line, in pixels. */
+	get points_size(): number | null;
+	set points_size(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LineData}. A field which isn't given has its default. */
+export interface LineDataOptions {
+	/** The horizontal coordinate of each point of the line; their title is the horizontal axis title. */
+	x?: VectorValuesDataInput;
+	/** The vertical coordinate of each point of the line; their title is the vertical axis title. */
+	y?: VectorValuesDataInput;
+	/** The names, hovers and mask of the points of the line. */
+	points?: VectorEntitiesDataInput;
+	/** The name of the line, shown in the legend. */
+	name?: string | null;
+	/** Prefixed to the hover of each point of the line. */
+	hover?: string | null;
+	/** Whether to show the line at all. */
+	is_shown?: boolean;
+	/** The color of the line. */
+	color?: string | null;
+	/** The width of the line, in pixels. */
+	width?: number | null;
+	/** The style of the line. */
+	style?: LineStyle | null;
+	/** The diameter of the points of the line, in pixels. */
+	points_size?: number | null;
+	/** The color of the points of the line. */
+	points_color?: string | null;
+}
+/**
+ * The data for a multi-line graph, a {@link LineData} per line.
+ *
+ * The axes titles are the titles of the `x` (and `y`) values of the lines: all the lines that give one must give the
+ * same. The `name` of every shown line is required if the `legend` of the {@link LinesGraphConfiguration} is shown.
+ *
+ * If `order` is specified, we draw the lines in that order, so later lines appear on top of (or, when stacking, above)
+ * earlier ones.
+ */
+export declare class LinesGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "LinesGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/**
+	 * Construct a {@link LinesGraphData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LinesGraphDataOptions);
+	/** The lines to show. */
+	get lines(): LineData[];
+	set lines(value: readonly LineDataInput[]);
+	/** The order to draw the lines in, controlling which are on top. */
+	get order(): IntegerArray | null;
+	set order(value: NumbersInput | null);
+	/** Override the offsets of the vertical bands. */
+	get vertical_bands(): BandsData;
+	set vertical_bands(value: BandsDataInput);
+	/** Override the offsets of the horizontal bands. */
+	get horizontal_bands(): BandsData;
+	set horizontal_bands(value: BandsDataInput);
+	/** Override the offsets of the diagonal bands. */
+	get diagonal_bands(): BandsData;
+	set diagonal_bands(value: BandsDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LinesGraphData}. A field which isn't given has its default. */
+export interface LinesGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The lines to show. */
+	lines?: readonly LineDataInput[];
+	/** The order to draw the lines in, controlling which are on top. */
+	order?: NumbersInput | null;
+	/** Override the offsets of the vertical bands. */
+	vertical_bands?: BandsDataInput;
+	/** Override the offsets of the horizontal bands. */
+	horizontal_bands?: BandsDataInput;
+	/** Override the offsets of the diagonal bands. */
+	diagonal_bands?: BandsDataInput;
+}
+/** A graph showing multiple lines. See {@link LinesGraphData} and {@link LinesGraphConfiguration}. */
+export declare class LinesGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "LinesGraph";
+	/**
+	 * Construct a {@link LinesGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: LinesGraphOptions);
+	/** What to display. */
+	get data(): LinesGraphData;
+	set data(value: LinesGraphDataInput);
+	/** How to display it. */
+	get configuration(): LinesGraphConfiguration;
+	set configuration(value: LinesGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
+export interface LinesGraphOptions {
+	/** What to display. */
+	data?: LinesGraphDataInput;
+	/** How to display it. */
+	configuration?: LinesGraphConfigurationInput;
+}
+/**
+ * Configure the bars of a bars graph. The `gap` is the pixels between adjacent bars. The gaps are part of the data
+ * area, so many bars need a wide enough plot (see {@link FigureConfiguration}).
+ */
+export declare class BarsConfiguration {
+	#private;
+	/**
+	 * Construct a {@link BarsConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BarsConfigurationOptions);
+	/** The gap between adjacent bars, in pixels. */
+	get gap(): number;
+	set gap(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BarsConfiguration}. A field which isn't given has its default. */
+export interface BarsConfigurationOptions {
+	/** The gap between adjacent bars, in pixels. */
+	gap?: number;
+}
+/**
+ * Configure a graph for showing a single series of bars.
+ *
+ * By default the values are the `y` axis (`VerticalValues`). You can flip the axes using the `values_orientation`. You
+ * can specify bands for this axis using `value_bands`. The `bars` configure the bars themselves (see {@link
+ * BarsConfiguration}). The `colors` is used to control the color of the bars (if not specified, chosen automatically by
+ * Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors' `legend` can
+ * only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations shown next
+ * to the bars.
+ *
+ * The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
+ * the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see {@link
+ * AxisPosition}) draws a line across the bars: by default (`ZeroPosition`) at the zero of the values, which is where a
+ * bar is measured from. Then the `value_axis` always shows zero, however far from it the values are, so the bars show
+ * their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`) overrides
+ * this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the line is drawn
+ * there. A `MinimumPosition` draws the line at the plot's edge, under the bars, and an `EdgePosition` draws none. A
+ * `ValuePosition` isn't supported. The `value_axis` isn't positioned, so it must keep its default `EdgePosition`.
+ */
+export declare class BarsGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "BarsGraphConfiguration";
+	/** Whether the values are shown in the vertical or the horizontal axis. */
+	values_orientation: ValuesOrientation;
+	/**
+	 * Construct a {@link BarsGraphConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BarsGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** The axis showing the values of the bars. */
+	get value_axis(): AxisConfiguration;
+	set value_axis(value: AxisConfigurationInput);
+	/** The axis listing the bars. */
+	get bar_axis(): AxisConfiguration;
+	set bar_axis(value: AxisConfigurationInput);
+	/** Bands partitioning the graph by the value axis. */
+	get value_bands(): BandsConfiguration;
+	set value_bands(value: BandsConfigurationInput);
+	/** How to color the bars. */
+	get colors(): ColorsConfiguration;
+	set colors(value: ColorsConfigurationInput);
+	/** How to show the bars. */
+	get bars(): BarsConfiguration;
+	set bars(value: BarsConfigurationInput);
+	/** The size of the annotations shown next to the bars. */
+	get annotations(): AnnotationSize;
+	set annotations(value: AnnotationSizeInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BarsGraphConfiguration}. A field which isn't given has its default. */
+export interface BarsGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** The axis showing the values of the bars. */
+	value_axis?: AxisConfigurationInput;
+	/** The axis listing the bars. */
+	bar_axis?: AxisConfigurationInput;
+	/** Bands partitioning the graph by the value axis. */
+	value_bands?: BandsConfigurationInput;
+	/** Whether the values are shown in the vertical or the horizontal axis. */
+	values_orientation?: ValuesOrientation;
+	/** How to color the bars. */
+	colors?: ColorsConfigurationInput;
+	/** How to show the bars. */
+	bars?: BarsConfigurationInput;
+	/** The size of the annotations shown next to the bars. */
+	annotations?: AnnotationSizeInput;
+}
+/**
+ * The data for a graph of a single series of bars.
+ *
+ * The `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names,
+ * hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the
+ * graph, and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all
+ * bars have the same color); their title is the title of the color scale. You can even add annotations to the bars.
+ *
+ * If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
+ * including the ones that are not `is_shown`.
+ */
+export declare class BarsGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "BarsGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/**
+	 * Construct a {@link BarsGraphData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BarsGraphDataOptions);
+	/** The value of each bar; their title is the value axis title. */
+	get values(): VectorValuesData;
+	set values(value: VectorValuesDataInput);
+	/** The names, hovers and mask of the bars. */
+	get bars(): VectorEntitiesData;
+	set bars(value: VectorEntitiesDataInput);
+	/** The color of each bar; their title is the color scale title. */
+	get colors(): VectorValuesData;
+	set colors(value: VectorValuesDataInput);
+	/** Annotations shown next to the bars. */
+	get annotations(): AnnotationData[];
+	set annotations(value: readonly AnnotationDataInput[]);
+	/** The order to show the annotations in. */
+	get annotations_order(): IntegerArray | null;
+	set annotations_order(value: NumbersInput | null);
+	/** Override the offsets of the value bands. */
+	get value_bands(): BandsData;
+	set value_bands(value: BandsDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BarsGraphData}. A field which isn't given has its default. */
+export interface BarsGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The value of each bar; their title is the value axis title. */
+	values?: VectorValuesDataInput;
+	/** The names, hovers and mask of the bars. */
+	bars?: VectorEntitiesDataInput;
+	/** The color of each bar; their title is the color scale title. */
+	colors?: VectorValuesDataInput;
+	/** Annotations shown next to the bars. */
+	annotations?: readonly AnnotationDataInput[];
+	/** The order to show the annotations in. */
+	annotations_order?: NumbersInput | null;
+	/** Override the offsets of the value bands. */
+	value_bands?: BandsDataInput;
+}
+/** A graph showing a single series of bars. See {@link BarsGraphData} and {@link BarsGraphConfiguration}. */
+export declare class BarsGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "BarsGraph";
+	/**
+	 * Construct a {@link BarsGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: BarsGraphOptions);
+	/** What to display. */
+	get data(): BarsGraphData;
+	set data(value: BarsGraphDataInput);
+	/** How to display it. */
+	get configuration(): BarsGraphConfiguration;
+	set configuration(value: BarsGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link BarsGraph}. A field which isn't given has its default. */
+export interface BarsGraphOptions {
+	/** What to display. */
+	data?: BarsGraphDataInput;
+	/** How to display it. */
+	configuration?: BarsGraphConfigurationInput;
+}
+/**
+ * Configure a graph for showing multiple series of bars.
+ *
+ * This is similar to {@link BarsGraphConfiguration}, without the `colors` and `value_bands` (the colors of the bars are
+ * those of their series), and with an optional `stacking` for stacking the bars of the different series on top of each
+ * other. Alternatively, setting `sub_graphs.separate` will plot each series in its own separate sub-graph (see {@link
+ * SubGraphsConfiguration}); stacking can't be combined with separate sub-graphs. If neither is specified, then the bars
+ * will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking can't be combined
+ * with a log `value_axis`.
+ *
+ * The `bar_axis` and the `value_axis` are as in {@link BarsGraphConfiguration}. With a `ZeroPosition` of the
+ * `bar_axis`, the line is drawn at zero in each value axis.
+ *
+ * If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the
+ * left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair
+ * therefore needs a value axis per side, and both of them show the same range, so the two sides are drawn to the same
+ * scale. Without separate sub-graphs all the pairs share the same two value axes and are shown as groups (or stacked,
+ * given `stacking`). With them, each pair is a sub-graph, with two value axes of its own, and the `sub_graphs.gap`
+ * separates the pairs.
+ */
+export declare class SeriesBarsGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "SeriesBarsGraphConfiguration";
+	/** Whether the values are shown in the vertical or the horizontal axis. */
+	values_orientation: ValuesOrientation;
+	/** Stack the series on top of each other. */
+	stacking: Stacking | null;
+	/** Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction. */
+	mirrored: boolean;
+	/**
+	 * Construct a {@link SeriesBarsGraphConfiguration} from its fields. Each field is checked (and converted) as when
+	 * it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: SeriesBarsGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** The axis showing the values of the bars. */
+	get value_axis(): AxisConfiguration;
+	set value_axis(value: AxisConfigurationInput);
+	/** The axis listing the bars. */
+	get bar_axis(): AxisConfiguration;
+	set bar_axis(value: AxisConfigurationInput);
+	/** How to show the bars. */
+	get bars(): BarsConfiguration;
+	set bars(value: BarsConfigurationInput);
+	/** The size of the annotations shown next to the bars. */
+	get annotations(): AnnotationSize;
+	set annotations(value: AnnotationSizeInput);
+	/**
+	 * Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
+	 */
+	get sub_graphs(): SubGraphsConfiguration;
+	set sub_graphs(value: SubGraphsConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SeriesBarsGraphConfiguration}. A field which isn't given has its default. */
+export interface SeriesBarsGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** The axis showing the values of the bars. */
+	value_axis?: AxisConfigurationInput;
+	/** The axis listing the bars. */
+	bar_axis?: AxisConfigurationInput;
+	/** Whether the values are shown in the vertical or the horizontal axis. */
+	values_orientation?: ValuesOrientation;
+	/** How to show the bars. */
+	bars?: BarsConfigurationInput;
+	/** The size of the annotations shown next to the bars. */
+	annotations?: AnnotationSizeInput;
+	/**
+	 * Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
+	 */
+	sub_graphs?: SubGraphsConfigurationInput;
+	/** Stack the series on top of each other. */
+	stacking?: Stacking | null;
+	/** Show the series in pairs, the 1st of each pair growing away from the bar axis in the opposite direction. */
+	mirrored?: boolean;
+}
+/**
+ * One series of a {@link SeriesBarsGraphData}. The `values` are required and numeric, one per bar; their title is the
+ * value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone. The
+ * `name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names can't
+ * then be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the
+ * series. A series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a
+ * `null` means the color is chosen automatically by Plotly.
+ */
+export declare class SeriesData {
+	#private;
+	/** Identifies this member of {@link AbstractPartData}. */
+	readonly kind = "SeriesData";
+	/** The name of the series. */
+	name: string | null;
+	/** Prefixed to the hover of each bar of the series. */
+	hover: string | null;
+	/** Whether to show the series at all. */
+	is_shown: boolean;
+	/** The color of all the bars of the series. */
+	color: string | null;
+	/**
+	 * Construct a {@link SeriesData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: SeriesDataOptions);
+	/** The value of each bar of the series; their title is the value axis title shared by all the series. */
+	get values(): VectorValuesData;
+	set values(value: VectorValuesDataInput);
+	/** The names, hovers and mask of the bars of this series alone. */
+	get bars(): VectorEntitiesData;
+	set bars(value: VectorEntitiesDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SeriesData}. A field which isn't given has its default. */
+export interface SeriesDataOptions {
+	/** The value of each bar of the series; their title is the value axis title shared by all the series. */
+	values?: VectorValuesDataInput;
+	/** The names, hovers and mask of the bars of this series alone. */
+	bars?: VectorEntitiesDataInput;
+	/** The name of the series. */
+	name?: string | null;
+	/** Prefixed to the hover of each bar of the series. */
+	hover?: string | null;
+	/** Whether to show the series at all. */
+	is_shown?: boolean;
+	/** The color of all the bars of the series. */
+	color?: string | null;
+}
+/**
+ * The data for a graph of multiple series of bars, a {@link SeriesData} per series.
+ *
+ * All the series must have the same number of bars. The value axis title is the title of the series' values: all the
+ * series that give one must give the same. The `bars` hold the names, hovers, mask and order shared by the bars of all
+ * the series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order (if
+ * any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own, but
+ * not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and with
+ * `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even add
+ * annotations to the bars.
+ *
+ * If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base;
+ * with separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including
+ * the ones that are not `is_shown`; these are then left out, so hiding a series shifts the rest rather than leaving a
+ * gap.
+ *
+ * The hover of a bar in a series is the `hover` of the series, then the shared hover of the bar, then the hover of the
+ * bar in the series, skipping whichever is not specified.
+ */
+export declare class SeriesBarsGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "SeriesBarsGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/**
+	 * Construct a {@link SeriesBarsGraphData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: SeriesBarsGraphDataOptions);
+	/** The series of bars. */
+	get series(): SeriesData[];
+	set series(value: readonly SeriesDataInput[]);
+	/** The order to show the series in. */
+	get order(): IntegerArray | null;
+	set order(value: NumbersInput | null);
+	/** The names, hovers and mask of the bars, shared by all the series. */
+	get bars(): VectorEntitiesData;
+	set bars(value: VectorEntitiesDataInput);
+	/** Annotations shown next to the bars. */
+	get annotations(): AnnotationData[];
+	set annotations(value: readonly AnnotationDataInput[]);
+	/** The order to show the annotations in. */
+	get annotations_order(): IntegerArray | null;
+	set annotations_order(value: NumbersInput | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SeriesBarsGraphData}. A field which isn't given has its default. */
+export interface SeriesBarsGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The series of bars. */
+	series?: readonly SeriesDataInput[];
+	/** The order to show the series in. */
+	order?: NumbersInput | null;
+	/** The names, hovers and mask of the bars, shared by all the series. */
+	bars?: VectorEntitiesDataInput;
+	/** Annotations shown next to the bars. */
+	annotations?: readonly AnnotationDataInput[];
+	/** The order to show the annotations in. */
+	annotations_order?: NumbersInput | null;
+}
+/**
+ * A graph showing multiple series of bars. See {@link SeriesBarsGraphData} and {@link SeriesBarsGraphConfiguration}.
+ */
+export declare class SeriesBarsGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "SeriesBarsGraph";
+	/**
+	 * Construct a {@link SeriesBarsGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: SeriesBarsGraphOptions);
+	/** What to display. */
+	get data(): SeriesBarsGraphData;
+	set data(value: SeriesBarsGraphDataInput);
+	/** How to display it. */
+	get configuration(): SeriesBarsGraphConfiguration;
+	set configuration(value: SeriesBarsGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SeriesBarsGraph}. A field which isn't given has its default. */
+export interface SeriesBarsGraphOptions {
+	/** What to display. */
+	data?: SeriesBarsGraphDataInput;
+	/** How to display it. */
+	configuration?: SeriesBarsGraphConfigurationInput;
+}
+/**
+ * Possible styles for visualizing a distribution:
+ *
+ *   - `CurveDistribution` draws a density curve (the default).
+ *   - `ViolinDistribution` draws a density curve, mirrored below the values axis.
+ *   - `BoxDistribution` draws a box with whiskers to show important distribution values.
+ *   - `BoxOutliersDistribution` draws a box with outlier points and whiskers to show important distribution values.
+ *   - `CurveBoxDistribution` combines a curve and a box.
+ *   - `ViolinBoxDistribution` combines a violin and a box.
+ *   - `HistogramDistribution` draws a histogram of the distribution.
+ *   - `CumulativeDistribution` draws a cumulative distribution (aka "CDF"). This one allows for additional
+ *     configuration options.
+ */
+export type DistributionStyle = "CurveDistribution" | "ViolinDistribution" | "BoxDistribution" | "BoxOutliersDistribution" | "CurveBoxDistribution" | "ViolinBoxDistribution" | "HistogramDistribution" | "CumulativeDistribution";
+/**
+ * Configure the style of the distribution(s) in a graph.
+ *
+ * The `values_orientation` will determine the overall orientation of the graph.
+ *
+ * The `line.color` is chosen automatically by default. You can override it by the `color` of the {@link
+ * DistributionData} (per distribution, when showing multiple ones). By default, the distribution is filled. Plotly only
+ * allows for solid lines for distributions, and always fills histogram plots without any line.
+ *
+ * If `normalize` is set, the density axis shows the fraction of the entries instead of their count; this is only
+ * allowed for `HistogramDistribution` and `CumulativeDistribution`. For a `CumulativeDistribution`, if
+ * `cumulative_descending` is set, we count the entries down to some value (so the graph is descending) instead of up to
+ * some value (so the graph is ascending).
+ *
+ * The `points_title` (if any) titles the names of the values drawn as points in their hovers, as `title: name`.
+ */
+export declare class DistributionConfiguration {
+	#private;
+	/** Whether the values are shown in the vertical or the horizontal axis. */
+	values_orientation: ValuesOrientation;
+	/** The style used to show the distribution. */
+	style: DistributionStyle;
+	/** Normalize the density (or the histogram counts). */
+	normalize: boolean;
+	/** Show the cumulative distribution in descending order. */
+	cumulative_descending: boolean;
+	/** The title of the names of the values drawn as points in their hovers, as `title: name`. */
+	points_title: string | null;
+	/**
+	 * Construct a {@link DistributionConfiguration} from its fields. Each field is checked (and converted) as when it
+	 * is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionConfigurationOptions);
+	/** How to show the outline of the distribution. */
+	get line(): LineConfiguration;
+	set line(value: LineConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionConfiguration}. A field which isn't given has its default. */
+export interface DistributionConfigurationOptions {
+	/** Whether the values are shown in the vertical or the horizontal axis. */
+	values_orientation?: ValuesOrientation;
+	/** The style used to show the distribution. */
+	style?: DistributionStyle;
+	/** How to show the outline of the distribution. */
+	line?: LineConfigurationInput;
+	/** Normalize the density (or the histogram counts). */
+	normalize?: boolean;
+	/** Show the cumulative distribution in descending order. */
+	cumulative_descending?: boolean;
+	/** The title of the names of the values drawn as points in their hovers, as `title: name`. */
+	points_title?: string | null;
+}
+/**
+ * Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
+ * counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its
+ * default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`, and
+ * its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style`
+ * is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
+ * `distribution.normalize` and `density_axis.scale.percent` settings.
+ *
+ * Neither axis is positioned (see {@link AxisConfiguration}), so both must keep their default `EdgePosition`.
+ */
+export declare class DistributionGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "DistributionGraphConfiguration";
+	/**
+	 * Construct a {@link DistributionGraphConfiguration} from its fields. Each field is checked (and converted) as when
+	 * it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** How to show the distribution. */
+	get distribution(): DistributionConfiguration;
+	set distribution(value: DistributionConfigurationInput);
+	/** The axis showing the values. */
+	get value_axis(): AxisConfiguration;
+	set value_axis(value: AxisConfigurationInput);
+	/** Bands partitioning the graph by the value axis. */
+	get value_bands(): BandsConfiguration;
+	set value_bands(value: BandsConfigurationInput);
+	/** The axis showing the density. */
+	get density_axis(): AxisConfiguration;
+	set density_axis(value: AxisConfigurationInput);
+	/** Bands partitioning the graph by the cumulative axis. */
+	get cumulative_bands(): BandsConfiguration;
+	set cumulative_bands(value: BandsConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionGraphConfiguration}. A field which isn't given has its default. */
+export interface DistributionGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** How to show the distribution. */
+	distribution?: DistributionConfigurationInput;
+	/** The axis showing the values. */
+	value_axis?: AxisConfigurationInput;
+	/** Bands partitioning the graph by the value axis. */
+	value_bands?: BandsConfigurationInput;
+	/** The axis showing the density. */
+	density_axis?: AxisConfigurationInput;
+	/** Bands partitioning the graph by the cumulative axis. */
+	cumulative_bands?: BandsConfigurationInput;
+}
+/**
+ * Configure a graph for showing multiple distributions.
+ *
+ * This is similar to {@link DistributionGraphConfiguration}, with additions to deal with having multiple distributions.
+ * The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The
+ * inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the
+ * `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a
+ * `series_axis.title`.
+ *
+ * By default, the distributions are plotted next to each other, each in its own sub-graph (see {@link
+ * SubGraphsConfiguration}). If `sub_graphs.separate` is `false`, overlay the distributions on top of each other; this
+ * can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show through.
+ *
+ * With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
+ * to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
+ * parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not
+ * applicable. Otherwise, the `series_axis` must be left at its default.
+ *
+ * No axis is positioned, as in the single-distribution graph (see {@link AxisConfiguration}), so all three must keep
+ * their default `EdgePosition`.
+ */
+export declare class DistributionsGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "DistributionsGraphConfiguration";
+	/**
+	 * Construct a {@link DistributionsGraphConfiguration} from its fields. Each field is checked (and converted) as
+	 * when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionsGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** How to show each distribution. */
+	get distribution(): DistributionConfiguration;
+	set distribution(value: DistributionConfigurationInput);
+	/** The axis showing the values. */
+	get value_axis(): AxisConfiguration;
+	set value_axis(value: AxisConfigurationInput);
+	/** Bands partitioning the graph by the value axis. */
+	get value_bands(): BandsConfiguration;
+	set value_bands(value: BandsConfigurationInput);
+	/** The axis showing the density. */
+	get density_axis(): AxisConfiguration;
+	set density_axis(value: AxisConfigurationInput);
+	/** The axis listing the distributions. */
+	get series_axis(): AxisConfiguration;
+	set series_axis(value: AxisConfigurationInput);
+	/** Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size. */
+	get sub_graphs(): SubGraphsConfiguration;
+	set sub_graphs(value: SubGraphsConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionsGraphConfiguration}. A field which isn't given has its default. */
+export interface DistributionsGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** How to show each distribution. */
+	distribution?: DistributionConfigurationInput;
+	/** The axis showing the values. */
+	value_axis?: AxisConfigurationInput;
+	/** Bands partitioning the graph by the value axis. */
+	value_bands?: BandsConfigurationInput;
+	/** The axis showing the density. */
+	density_axis?: AxisConfigurationInput;
+	/** The axis listing the distributions. */
+	series_axis?: AxisConfigurationInput;
+	/** Whether each distribution has a sub-graph of its own, the gap between them, and their minimal size. */
+	sub_graphs?: SubGraphsConfigurationInput;
+}
+/**
+ * One distribution of a {@link DistributionGraphData} or a {@link DistributionsGraphData}. The `values` are required
+ * and numeric; their title is the value axis title (shared by all the distributions of a multiple distributions graph).
+ * The `points` hold the hovers and mask of these values; masked values are left out of the distribution. Hovers are
+ * shown for the values that are drawn as points (along the cumulative curve, or the outliers of a box). The `hover` (if
+ * any) is prefixed to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple
+ * distributions graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out
+ * of a multiple distributions graph. The `color` overrides the configuration for this distribution; a `null` means the
+ * configuration default is used.
+ */
+export declare class DistributionData {
+	#private;
+	/** Identifies this member of {@link AbstractPartData}. */
+	readonly kind = "DistributionData";
+	/** The name of the distribution. */
+	name: string | null;
+	/** Prefixed to the hover of each value. */
+	hover: string | null;
+	/** Whether to show the distribution at all (in a graph of multiple distributions). */
+	is_shown: boolean;
+	/** The color of the distribution. */
+	color: string | null;
+	/**
+	 * Construct a {@link DistributionData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionDataOptions);
+	/** The values whose distribution is shown; their title is the value axis title. */
+	get values(): VectorValuesData;
+	set values(value: VectorValuesDataInput);
+	/** The names, hovers and mask of the values. */
+	get points(): VectorEntitiesData;
+	set points(value: VectorEntitiesDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionData}. A field which isn't given has its default. */
+export interface DistributionDataOptions {
+	/** The values whose distribution is shown; their title is the value axis title. */
+	values?: VectorValuesDataInput;
+	/** The names, hovers and mask of the values. */
+	points?: VectorEntitiesDataInput;
+	/** The name of the distribution. */
+	name?: string | null;
+	/** Prefixed to the hover of each value. */
+	hover?: string | null;
+	/** Whether to show the distribution at all (in a graph of multiple distributions). */
+	is_shown?: boolean;
+	/** The color of the distribution. */
+	color?: string | null;
+}
+/**
+ * The data for a single distribution graph: the `distribution` (see {@link DistributionData}), whose `is_shown` must be
+ * `true`. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify the
+ * `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph. This
+ * will override whatever is specified in the configuration.
+ *
+ * The `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.
+ */
+export declare class DistributionGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "DistributionGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/**
+	 * Construct a {@link DistributionGraphData} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionGraphDataOptions);
+	/** The distribution to show. */
+	get distribution(): DistributionData;
+	set distribution(value: DistributionDataInput);
+	/** Override the offsets of the value bands. */
+	get value_bands(): BandsData;
+	set value_bands(value: BandsDataInput);
+	/** Override the offsets of the cumulative bands. */
+	get cumulative_bands(): BandsData;
+	set cumulative_bands(value: BandsDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionGraphData}. A field which isn't given has its default. */
+export interface DistributionGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The distribution to show. */
+	distribution?: DistributionDataInput;
+	/** Override the offsets of the value bands. */
+	value_bands?: BandsDataInput;
+	/** Override the offsets of the cumulative bands. */
+	cumulative_bands?: BandsDataInput;
+}
+/**
+ * The data for a multiple distributions graph, a {@link DistributionData} per distribution. By default, all the titles
+ * are empty. You can specify the overall `figure_title`. The value axis title is the title of the `values` of the
+ * distributions: all the distributions that give one must give the same.
+ *
+ * If `order` is specified, we reorder the distributions accordingly. This allows controlling which distributions will
+ * appear on top of the others.
+ *
+ * The `density_axis_title` titles the inner density axis. The `series_axis_title` titles the cross-series names axis
+ * and may only be specified with separate sub-graphs (`sub_graphs.separate`). At most one of the two may be specified;
+ * with separate sub-graphs, whichever is given is used to title the series axis.
+ */
+export declare class DistributionsGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "DistributionsGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/** The title of the axis showing the density. */
+	density_axis_title: string | null;
+	/** The title of the axis listing the distributions. */
+	series_axis_title: string | null;
+	/**
+	 * Construct a {@link DistributionsGraphData} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionsGraphDataOptions);
+	/** The distributions to show. */
+	get distributions(): DistributionData[];
+	set distributions(value: readonly DistributionDataInput[]);
+	/** The order to show the distributions in. */
+	get order(): IntegerArray | null;
+	set order(value: NumbersInput | null);
+	/** Override the offsets of the value bands. */
+	get value_bands(): BandsData;
+	set value_bands(value: BandsDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionsGraphData}. A field which isn't given has its default. */
+export interface DistributionsGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The distributions to show. */
+	distributions?: readonly DistributionDataInput[];
+	/** The order to show the distributions in. */
+	order?: NumbersInput | null;
+	/** The title of the axis showing the density. */
+	density_axis_title?: string | null;
+	/** The title of the axis listing the distributions. */
+	series_axis_title?: string | null;
+	/** Override the offsets of the value bands. */
+	value_bands?: BandsDataInput;
+}
+/**
+ * A graph for visualizing a single distribution. See {@link DistributionGraphData} and {@link
+ * DistributionGraphConfiguration}.
+ */
+export declare class DistributionGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "DistributionGraph";
+	/**
+	 * Construct a {@link DistributionGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionGraphOptions);
+	/** What to display. */
+	get data(): DistributionGraphData;
+	set data(value: DistributionGraphDataInput);
+	/** How to display it. */
+	get configuration(): DistributionGraphConfiguration;
+	set configuration(value: DistributionGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
+export interface DistributionGraphOptions {
+	/** What to display. */
+	data?: DistributionGraphDataInput;
+	/** How to display it. */
+	configuration?: DistributionGraphConfigurationInput;
+}
+/**
+ * A graph for visualizing multiple distributions. See {@link DistributionsGraphData} and {@link
+ * DistributionsGraphConfiguration}.
+ */
+export declare class DistributionsGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "DistributionsGraph";
+	/**
+	 * Construct a {@link DistributionsGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: DistributionsGraphOptions);
+	/** What to display. */
+	get data(): DistributionsGraphData;
+	set data(value: DistributionsGraphDataInput);
+	/** How to display it. */
+	get configuration(): DistributionsGraphConfiguration;
+	set configuration(value: DistributionsGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link DistributionsGraph}. A field which isn't given has its default. */
+export interface DistributionsGraphOptions {
+	/** What to display. */
+	data?: DistributionsGraphDataInput;
+	/** How to display it. */
+	configuration?: DistributionsGraphConfigurationInput;
+}
+/**
+ * Specify where the tree of a heatmap side comes from.
+ *
+ *   - `GivenTree` uses the `hclust` of the arrangement.
+ *   - `ClusteredTree` clusters the data (using the `linkage` and `metric`, and the `groups` and `arrange_by` of the
+ *     arrangement).
+ *   - `OrderTree` builds a tree around the target order, so the leaves are exactly the target order.
+ *   - `SameTree` uses the tree of the other side. This can only be applied to square matrices and can't be specified
+ *     for both sides.
+ *
+ * A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the
+ * `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tree is built.
+ */
+export type TreeSource = "GivenTree" | "ClusteredTree" | "OrderTree" | "SameTree";
+/**
+ * Specify where the order of a heatmap side comes from.
+ *
+ *   - `GivenTreeOrder` uses the leaves of the given tree, as they are.
+ *   - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree (using
+ *     the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
+ *   - `GivenOrder` uses the `order` of the entities.
+ *   - `EntryOrder` uses the entries as they are.
+ *   - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data.
+ *   - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified
+ *     for both sides.
+ *
+ * The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are
+ * reordered toward the target, so the final order only approximates the target. An `OrderTree` is built around the
+ * target, so the final order is the target.
+ */
+export type OrderSource = "GivenTreeOrder" | "OptimalTreeReorder" | "RCompatibleTreeReorder" | "GivenOrder" | "EntryOrder" | "SlantedOrder" | "SlantedPreSquaredOrder" | "SameOrder";
+/** Specify the linkage to use when performing hierarchical clustering. The default is `WardLinkage`. */
+export type HeatmapLinkage = "SingleLinkage" | "AverageLinkage" | "CompleteLinkage" | "WardLinkage" | "WardPreSquaredLinkage";
+/**
+ * Specify the distance metric to use when clustering a heatmap side:
+ *
+ *   - `EuclideanMetric` is the straight-line distance (the default).
+ *   - `CorrelationMetric` is 1 minus the Pearson correlation.
+ *   - `CosineMetric` is 1 minus the cosine similarity.
+ *   - `ManhattanMetric` is the sum of the absolute differences.
+ */
+export type HeatmapMetric = "EuclideanMetric" | "CorrelationMetric" | "CosineMetric" | "ManhattanMetric";
+/** Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`. */
+export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBottomLeft" | "HeatmapBottomRight";
+/**
+ * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
+ * `title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
+ *
+ * A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see {@link
+ * GraphSizes}). A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
+ *
+ * The entries are labelled by their names from the {@link HeatmapSideData}, if they have any. Set `show_ticks` to
+ * `false` to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the
+ * first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
+ * the axis, as in {@link AxisConfiguration}). The titles of the other side's annotations line up with these labels, so
+ * they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring
+ * annotations don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles have the same
+ * size. A smaller size fits more labels.
+ *
+ * If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
+ * 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
+ * (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have
+ * twice the room of an entry. This requires `show_ticks`.
+ *
+ * The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
+ * comes from (see {@link TreeSource}) and the `order_source` says where the order comes from (see {@link OrderSource}).
+ * A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the
+ * `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given in the arrangement. Otherwise no tree
+ * is built, and specifying `linkage` or `metric` is an error. Nothing that is specified is ever ignored.
+ *
+ * "Toward the target" means the branches of the tree are reordered to be as close as possible to the target order, so
+ * the final order is the leaves and only approximates the target. "Around the target" means the tree is built so that
+ * its leaves are exactly the target.
+ *
+ * | tree source   | `hclust`  | order source     | `order`      | final tree        | final order               |
+ * |:------------- |:--------- |:---------------- |:------------ |:----------------- |:------------------------- |
+ * | Given         | required  | `GivenTreeOrder` | forbidden    | given             | leaves, as is             |
+ * | Given         | required  | tree-reorder     | forbidden    | given             | leaves, reordered         |
+ * | Given         | required  | target-order     | `GivenOrder` | given             | leaves, toward the target |
+ * | Same          | forbidden | `GivenTreeOrder` | forbidden    | the other side's  | leaves, as is             |
+ * | Same          | forbidden | tree-reorder     | forbidden    | the other side's  | leaves, reordered         |
+ * | Same          | forbidden | target-order     | `GivenOrder` | the other side's  | leaves, toward the target |
+ * | Clustered     | forbidden | tree-reorder     | forbidden    | clustered         | leaves, reordered         |
+ * | Clustered     | forbidden | target-order     | `GivenOrder` | clustered         | leaves, toward the target |
+ * | Order         | forbidden | target-order     | `GivenOrder` | around the target | the target                |
+ * | (none)        | forbidden | target-order     | `GivenOrder` |                   | the target                |
+ * | anything else |           |                  |              | INVALID           |                           |
+ *
+ * The `order` column says which order source requires the `order` data; the other sources forbid it. In both tables,
+ * the `order` is the `order` of the entities, or the order given by the `order_by` values of the arrangement (see
+ * {@link ArrangementData}). The invalid remainder is `GivenTreeOrder` without a given or same tree, and `OrderTree`
+ * with `GivenTreeOrder` or a tree-reorder, which is circular.
+ *
+ * `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
+ * builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
+ *
+ * Both sources default to `null`, which infers them from what is given:
+ *
+ * | `order` given | `hclust` given | tree needed | tree source     | order source         |
+ * |:------------- |:-------------- |:----------- |:--------------- |:-------------------- |
+ * | no            | no             | no          | (none)          | `EntryOrder`         |
+ * | no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |
+ * | yes           | no             | no          | (none)          | `GivenOrder`         |
+ * | yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |
+ * | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |
+ * | yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |
+ *
+ * One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers
+ * `GivenOrder` (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`.
+ * An explicit `SameOrder` with a tree needed and nothing given infers `SameTree`. An explicit `SameTree` infers
+ * `SameOrder`.
+ *
+ * A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
+ * default, `EuclideanMetric`). Neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an
+ * error.
+ *
+ * By default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries does
+ * not move the rest. Set `include_hidden` to `false` to cluster the shown entries only. Either way the resulting order
+ * and tree (see {@link HeatmapGraphPlacement}) describe all the entries; when the hidden ones were left out of the
+ * clustering, they come last, joined to the root of the tree. This has no effect on a tree given in the `hclust` of the
+ * arrangement, which is used as is.
+ *
+ * If groups are specified for the entries in the {@link HeatmapSideData}, they can be used to constrain the clustering,
+ * and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is the width of
+ * the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.
+ *
+ * If subgroups are also specified, they are a second, finer level of grouping nested in the groups; each group is
+ * contiguous, and within it each subgroup is contiguous. Their `subgroups_gap` works the same way, and defaults to 0
+ * because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
+ * `subgroups_gap` requires subgroups.
+ *
+ * Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap.
+ * Likewise, an `arrange_by` matrix (in the {@link HeatmapSideData}) must have an effect.
+ *
+ * The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
+ * grow and shrink with the plot when it is resized, as the entries do.
+ *
+ * Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a
+ * level specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the
+ * order of their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while
+ * clustering the subgroups inside each of them.
+ *
+ * If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
+ * pixels. The default of 0 shows no dendogram.
+ *
+ * If a dendogram tree is shown, the `dendogram_line` can be used to control it. The default color is black. The
+ * `is_filled` field shouldn't be set as it has no meaning here.
+ */
+export declare class HeatmapSideConfiguration {
+	#private;
+	/** The title of the axis. */
+	title: string | null;
+	/** Show the tick labels (the names of the entries). */
+	show_ticks: boolean;
+	/** Show every other tick label on the opposite side of the heatmap. */
+	alternate_names: boolean;
+	/** Where the tree of the entries comes from, if one is needed; by default, inferred from what is given. */
+	tree_source: TreeSource | null;
+	/** Where the order of the entries comes from; by default, inferred from what is given. */
+	order_source: OrderSource | null;
+	/** The linkage used when clustering the entries. */
+	linkage: HeatmapLinkage | null;
+	/** The distance metric used when clustering the entries. */
+	metric: HeatmapMetric | null;
+	/** Whether entries hidden by the mask take part in a computed clustering. */
+	include_hidden: boolean;
+	/**
+	 * Construct a {@link HeatmapSideConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: HeatmapSideConfigurationOptions);
+	/** The font size of the title, in pixels. */
+	get title_font_size(): number;
+	set title_font_size(value: number);
+	/** Rotate the tick labels by this angle, in degrees. */
+	get ticks_angle(): number | null;
+	set ticks_angle(value: number | null);
+	/** The font size of the tick labels, in pixels. */
+	get ticks_font_size(): number;
+	set ticks_font_size(value: number);
+	/** The size of the annotations shown next to the entries. */
+	get annotations(): AnnotationSize;
+	set annotations(value: AnnotationSizeInput);
+	/** The gap between groups of entries, in pixels; 0 is no gap. */
+	get groups_gap(): number;
+	set groups_gap(value: number);
+	/** The gap between subgroups of entries, in pixels; 0 is no gap. */
+	get subgroups_gap(): number;
+	set subgroups_gap(value: number);
+	/** The size of the dendogram, in pixels; 0 is no dendogram. */
+	get dendogram_size(): number;
+	set dendogram_size(value: number);
+	/** How to draw the dendogram. */
+	get dendogram_line(): LineConfiguration;
+	set dendogram_line(value: LineConfigurationInput);
+	/** The most shown entries per pixel of the net data area; a smaller figure is an error. */
+	get max_entries_per_pixel(): number;
+	set max_entries_per_pixel(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link HeatmapSideConfiguration}. A field which isn't given has its default. */
+export interface HeatmapSideConfigurationOptions {
+	/** The title of the axis. */
+	title?: string | null;
+	/** The font size of the title, in pixels. */
+	title_font_size?: number;
+	/** Show the tick labels (the names of the entries). */
+	show_ticks?: boolean;
+	/** Rotate the tick labels by this angle, in degrees. */
+	ticks_angle?: number | null;
+	/** The font size of the tick labels, in pixels. */
+	ticks_font_size?: number;
+	/** Show every other tick label on the opposite side of the heatmap. */
+	alternate_names?: boolean;
+	/** The size of the annotations shown next to the entries. */
+	annotations?: AnnotationSizeInput;
+	/** Where the tree of the entries comes from, if one is needed; by default, inferred from what is given. */
+	tree_source?: TreeSource | null;
+	/** Where the order of the entries comes from; by default, inferred from what is given. */
+	order_source?: OrderSource | null;
+	/** The linkage used when clustering the entries. */
+	linkage?: HeatmapLinkage | null;
+	/** The distance metric used when clustering the entries. */
+	metric?: HeatmapMetric | null;
+	/** Whether entries hidden by the mask take part in a computed clustering. */
+	include_hidden?: boolean;
+	/** The gap between groups of entries, in pixels; 0 is no gap. */
+	groups_gap?: number;
+	/** The gap between subgroups of entries, in pixels; 0 is no gap. */
+	subgroups_gap?: number;
+	/** The size of the dendogram, in pixels; 0 is no dendogram. */
+	dendogram_size?: number;
+	/** How to draw the dendogram. */
+	dendogram_line?: LineConfigurationInput;
+	/** The most shown entries per pixel of the net data area; a smaller figure is an error. */
+	max_entries_per_pixel?: number;
+}
+/**
+ * Configure the entries of a heatmap. The `colors` map the values of the entries to colors. Due to Plotly's
+ * limitations, only continuous color palettes are supported, and a `fixed` color can't be specified.
+ */
+export declare class EntriesConfiguration {
+	#private;
+	/**
+	 * Construct an {@link EntriesConfiguration} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: EntriesConfigurationOptions);
+	/** How to color the entries (only continuous palettes are supported). */
+	get colors(): ColorsConfiguration;
+	set colors(value: ColorsConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link EntriesConfiguration}. A field which isn't given has its default. */
+export interface EntriesConfigurationOptions {
+	/** How to color the entries (only continuous palettes are supported). */
+	colors?: ColorsConfigurationInput;
+}
+/**
+ * Configure a graph showing a heatmap.
+ *
+ * This displays a matrix of values using a rectangle at each position. Due to Plotly's limitations, you still have to
+ * manually tweak the graph size for best results; there's no way to directly control the width and height of the
+ * rectangles.
+ *
+ * The `entries` configure the entries (see {@link EntriesConfiguration}); the `rows` and `columns` configure each side
+ * (see {@link HeatmapSideConfiguration}).
+ */
+export declare class HeatmapGraphConfiguration {
+	#private;
+	/** Identifies this member of {@link AbstractGraphConfiguration}. */
+	readonly kind = "HeatmapGraphConfiguration";
+	/** Where the first entry of the matrix is shown. */
+	origin: HeatmapOrigin;
+	/**
+	 * Construct a {@link HeatmapGraphConfiguration} from its fields. Each field is checked (and converted) as when it
+	 * is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: HeatmapGraphConfigurationOptions);
+	/** How to size the overall figure. */
+	get figure(): FigureConfiguration;
+	set figure(value: FigureConfigurationInput);
+	/** How to show the entries. */
+	get entries(): EntriesConfiguration;
+	set entries(value: EntriesConfigurationInput);
+	/** How to show the rows. */
+	get rows(): HeatmapSideConfiguration;
+	set rows(value: HeatmapSideConfigurationInput);
+	/** How to show the columns. */
+	get columns(): HeatmapSideConfiguration;
+	set columns(value: HeatmapSideConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link HeatmapGraphConfiguration}. A field which isn't given has its default. */
+export interface HeatmapGraphConfigurationOptions {
+	/** How to size the overall figure. */
+	figure?: FigureConfigurationInput;
+	/** How to show the entries. */
+	entries?: EntriesConfigurationInput;
+	/** How to show the rows. */
+	rows?: HeatmapSideConfigurationInput;
+	/** How to show the columns. */
+	columns?: HeatmapSideConfigurationInput;
+	/** Where the first entry of the matrix is shown. */
+	origin?: HeatmapOrigin;
+}
+/**
+ * The data of one side (the rows or the columns) of a {@link HeatmapGraphData}. The `entities` hold the names, hovers,
+ * mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side
+ * configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to the
+ * entries. If `annotations_order` is specified, they are shown in that order; it describes all the annotations,
+ * including the ones that are not `is_shown`.
+ *
+ * Hidden entries (see the mask of {@link VectorEntitiesData}) are not drawn, but they are still part of the data: the
+ * clustering sees them (unless the `include_hidden` of the side configuration is `false`), and the order (a permutation
+ * or a tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see
+ * {@link HeatmapGraphPlacement}) can be given to another graph of the same data, whether or not the two hide the same
+ * entries. At least one entry must be shown.
+ */
+export declare class HeatmapSideData {
+	#private;
+	/**
+	 * Construct a {@link HeatmapSideData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: HeatmapSideDataOptions);
+	/** The names (shown as the tick labels), hovers, mask and order of the entries. */
+	get entities(): VectorEntitiesData;
+	set entities(value: VectorEntitiesDataInput);
+	/** What else the entries are arranged by. */
+	get arrangement(): ArrangementData;
+	set arrangement(value: ArrangementDataInput);
+	/** Annotations shown next to the entries. */
+	get annotations(): AnnotationData[];
+	set annotations(value: readonly AnnotationDataInput[]);
+	/** The order to show the annotations in. */
+	get annotations_order(): IntegerArray | null;
+	set annotations_order(value: NumbersInput | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link HeatmapSideData}. A field which isn't given has its default. */
+export interface HeatmapSideDataOptions {
+	/** The names (shown as the tick labels), hovers, mask and order of the entries. */
+	entities?: VectorEntitiesDataInput;
+	/** What else the entries are arranged by. */
+	arrangement?: ArrangementDataInput;
+	/** Annotations shown next to the entries. */
+	annotations?: readonly AnnotationDataInput[];
+	/** The order to show the annotations in. */
+	annotations_order?: NumbersInput | null;
+}
+/**
+ * The data for a graph showing a heatmap (matrix) of entries.
+ *
+ * This is shown as a 2D image where each matrix entry is a small rectangle with some color. Due to Plotly limitation,
+ * colors must be continuous. The `entries` values are required; their title is the title of the colors scale. The
+ * `cells` hold the hovers of the entries. The hover for each rectangle is a combination of the hovers of the cell, of
+ * its row and of its column.
+ *
+ * The `rows` and `columns` hold the data of each side (see {@link HeatmapSideData}). A cell is shown if both its row
+ * and its column are shown; there is no mask of its own. The values of the hidden cells still take part in the range of
+ * the colors scale, unless `include_hidden` is disabled in the `entries.colors.scale` of the configuration.
+ *
+ * The `order` of the entities of each side and the `hclust` of its arrangement (see {@link ArrangementData}) take part
+ * in the layout of the side as described in {@link HeatmapSideConfiguration}. The `groups` and `subgroups` of the
+ * arrangement constrain a `ClusteredTree`. They can still be specified to denote gaps in the heatmap, even when they do
+ * not impact the tree and/or order.
+ */
+export declare class HeatmapGraphData {
+	#private;
+	/** Identifies this member of {@link AbstractGraphData}. */
+	readonly kind = "HeatmapGraphData";
+	/** The title of the figure. */
+	figure_title: string | null;
+	/**
+	 * Construct a {@link HeatmapGraphData} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: HeatmapGraphDataOptions);
+	/** The value of each entry, a row per row and a column per column; their title is the colors legend title. */
+	get entries(): MatrixValuesData;
+	set entries(value: MatrixValuesDataInput);
+	/** The hovers of the entries. */
+	get cells(): MatrixEntitiesData;
+	set cells(value: MatrixEntitiesDataInput);
+	/** The data of the rows. */
+	get rows(): HeatmapSideData;
+	set rows(value: HeatmapSideDataInput);
+	/** The data of the columns. */
+	get columns(): HeatmapSideData;
+	set columns(value: HeatmapSideDataInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link HeatmapGraphData}. A field which isn't given has its default. */
+export interface HeatmapGraphDataOptions {
+	/** The title of the figure. */
+	figure_title?: string | null;
+	/** The value of each entry, a row per row and a column per column; their title is the colors legend title. */
+	entries?: MatrixValuesDataInput;
+	/** The hovers of the entries. */
+	cells?: MatrixEntitiesDataInput;
+	/** The data of the rows. */
+	rows?: HeatmapSideDataInput;
+	/** The data of the columns. */
+	columns?: HeatmapSideDataInput;
+}
+/** A graph showing a heatmap. See {@link HeatmapGraphData} and {@link HeatmapGraphConfiguration}. */
+export declare class HeatmapGraph {
+	#private;
+	/** Identifies this member of {@link Graph}. */
+	readonly kind = "HeatmapGraph";
+	/**
+	 * Construct a {@link HeatmapGraph} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: HeatmapGraphOptions);
+	/** What to display. */
+	get data(): HeatmapGraphData;
+	set data(value: HeatmapGraphDataInput);
+	/** How to display it. */
+	get configuration(): HeatmapGraphConfiguration;
+	set configuration(value: HeatmapGraphConfigurationInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link HeatmapGraph}. A field which isn't given has its default. */
+export interface HeatmapGraphOptions {
+	/** What to display. */
+	data?: HeatmapGraphDataInput;
+	/** How to display it. */
+	configuration?: HeatmapGraphConfigurationInput;
+}
+/** A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner. */
+export declare class PixelRectangle {
+	#private;
+	/**
+	 * Construct a {@link PixelRectangle} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: PixelRectangleOptions);
+	/** The left edge. */
+	get left(): number;
+	set left(value: number);
+	/** The top edge. */
+	get top(): number;
+	set top(value: number);
+	/** The width. */
+	get width(): number;
+	set width(value: number);
+	/** The height. */
+	get height(): number;
+	set height(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link PixelRectangle}. */
+export interface PixelRectangleOptions {
+	/** The left edge. */
+	left: number;
+	/** The top edge. */
+	top: number;
+	/** The width. */
+	width: number;
+	/** The height. */
+	height: number;
+}
+/**
+ * The sizes of the figure of a graph, in pixels, as the figure was laid out when it was drawn. Along each axis the
+ * figure holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the
+ * dendrogram (if any).
+ */
+export declare class GraphSizes {
+	#private;
+	/**
+	 * Construct a {@link GraphSizes} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: GraphSizesOptions);
+	/** The size of the whole figure. */
+	get figure(): PixelSize;
+	set figure(value: PixelSizeInput);
+	/**
+	 * The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The
+	 * right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
+	 * and the bottom margin the rest of its height.
+	 */
+	get plot(): PixelRectangle;
+	set plot(value: PixelRectangleInput);
+	/**
+	 * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
+	 * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
+	 * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+	 */
+	get data(): PixelRectangle;
+	set data(value: PixelRectangleInput);
+	/** The size of the net data area, which is the data area less these gaps. */
+	get net_data(): PixelSize;
+	set net_data(value: PixelSizeInput);
+	/**
+	 * The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
+	 * {@link FigureConfiguration}, and the `max_entries_per_pixel` of the sides of a heatmap).
+	 */
+	get minimal(): PixelSize;
+	set minimal(value: PixelSizeInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link GraphSizes}. */
+export interface GraphSizesOptions {
+	/** The size of the whole figure. */
+	figure: PixelSizeInput;
+	/**
+	 * The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The
+	 * right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
+	 * and the bottom margin the rest of its height.
+	 */
+	plot: PixelRectangleInput;
+	/**
+	 * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
+	 * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
+	 * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+	 */
+	data: PixelRectangleInput;
+	/** The size of the net data area, which is the data area less these gaps. */
+	net_data: PixelSizeInput;
+	/**
+	 * The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
+	 * {@link FigureConfiguration}, and the `max_entries_per_pixel` of the sides of a heatmap).
+	 */
+	minimal: PixelSizeInput;
+}
+/**
+ * Where the entries of one side of a heatmap were put: their final order, and the tree they were put by, if one was
+ * needed. These describe the order of the data, not the order it is displayed in. Applying the `origin` is up to
+ * whoever shows the graph, as is skipping the hidden entries (the order and the tree include them).
+ */
+export declare class SidePlacement {
+	#private;
+	/** The tree of the entries, or `null` if no tree was needed (see the {@link TreeSource}). */
+	hclust: Tree | null;
+	/**
+	 * Construct a {@link SidePlacement} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: SidePlacementOptions);
+	/**
+	 * The order of the entries of the data, that is, the index of the original entry shown at each position. This is
+	 * always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
+	 */
+	get order(): IntegerArray;
+	set order(value: NumbersInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link SidePlacement}. */
+export interface SidePlacementOptions {
+	/**
+	 * The order of the entries of the data, that is, the index of the original entry shown at each position. This is
+	 * always a permutation of the indices of the entries, which for a side that isn't reordered at all is the identity.
+	 */
+	order: NumbersInput;
+	/** The tree of the entries, or `null` if no tree was needed (see the {@link TreeSource}). */
+	hclust: Tree | null;
+}
+/** The computed placement of the rows and of the columns of a heatmap graph, as returned by drawing the graph. */
+export declare class HeatmapGraphPlacement {
+	#private;
+	/**
+	 * Construct a {@link HeatmapGraphPlacement} from its fields. Each field is checked (and converted) as when it is
+	 * set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: HeatmapGraphPlacementOptions);
+	/** The placement of the rows. */
+	get rows(): SidePlacement;
+	set rows(value: SidePlacementInput);
+	/** The placement of the columns. */
+	get columns(): SidePlacement;
+	set columns(value: SidePlacementInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link HeatmapGraphPlacement}. */
+export interface HeatmapGraphPlacementOptions {
+	/** The placement of the rows. */
+	rows: SidePlacementInput;
+	/** The placement of the columns. */
+	columns: SidePlacementInput;
+}
+/** A {@link PixelSize}, an array of its fields in order, or an object of them. */
+export type PixelSizeInput = PixelSize | readonly [
+	width: number,
+	height: number
+] | PixelSizeOptions;
+/** A {@link MaybePixelSize}, an array of its fields in order, or an object of them. */
+export type MaybePixelSizeInput = MaybePixelSize | readonly [
+	width: number | null,
+	height: number | null
+] | MaybePixelSizeOptions;
+/** A {@link MarginsConfiguration}, an array of its fields in order, or an object of them. */
+export type MarginsConfigurationInput = MarginsConfiguration | readonly [
+	left: number,
+	bottom: number,
+	right: number,
+	top: number
+] | MarginsConfigurationOptions;
+/** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
+export type FigureConfigurationInput = FigureConfiguration | readonly [
+	margins: MarginsConfigurationInput,
+	size: MaybePixelSizeInput,
+	data_size: MaybePixelSizeInput,
+	minimal_net_data_size: PixelSizeInput,
+	background_color: string,
+	paper_color: string,
+	title_font_size: number,
+	legends_gap: number
+] | FigureConfigurationOptions;
+/** A {@link ScaleConfiguration}, an array of its fields in order, or an object of them. */
+export type ScaleConfigurationInput = ScaleConfiguration | readonly [
+	minimum: number | null,
+	maximum: number | null,
+	include_hidden: boolean,
+	log_base: LogBase | null,
+	log_regularization: number,
+	percent: boolean,
+	ticks_digits: number | null
+] | ScaleConfigurationOptions;
+/** An {@link AxisConfiguration}, an array of its fields in order, or an object of them. */
+export type AxisConfigurationInput = AxisConfiguration | readonly [
+	scale: ScaleConfigurationInput,
+	position: AxisPosition,
+	position_value: number | null,
+	show_ticks: boolean,
+	ticks_angle: number | null,
+	ticks_font_size: number,
+	show_grid: boolean,
+	grid_color: string,
+	title: string | null,
+	title_font_size: number
+] | AxisConfigurationOptions;
+/** A {@link LineConfiguration}, an array of its fields in order, or an object of them. */
+export type LineConfigurationInput = LineConfiguration | readonly [
+	width: number | null,
+	style: LineStyle | null,
+	is_filled: boolean,
+	color: string | null
+] | LineConfigurationOptions;
+/** A {@link BandConfiguration}, an array of its fields in order, or an object of them. */
+export type BandConfigurationInput = BandConfiguration | readonly [
+	offset: number | null,
+	line: LineConfigurationInput
+] | BandConfigurationOptions;
+/** A {@link BandsConfiguration}, an array of its fields in order, or an object of them. */
+export type BandsConfigurationInput = BandsConfiguration | readonly [
+	low: BandConfigurationInput,
+	middle: BandConfigurationInput,
+	high: BandConfigurationInput
+] | BandsConfigurationOptions;
+/** A {@link BandsData}, an array of its fields in order, or an object of them. */
+export type BandsDataInput = BandsData | readonly [
+	low_offset: number | null,
+	middle_offset: number | null,
+	high_offset: number | null
+] | BandsDataOptions;
+/** A {@link Palette}, or one of its shorthands. */
+export type PaletteInput = Palette | string | ReadonlyMap<string, string> | Readonly<Record<string, string>> | readonly (readonly [
+	number,
+	string
+])[];
+/** A {@link LegendConfiguration}, an array of its fields in order, or an object of them. */
+export type LegendConfigurationInput = LegendConfiguration | readonly [
+	show: boolean,
+	width: number | null,
+	height: number | null,
+	column: number | null,
+	order: number | null,
+	font_size: number,
+	title_font_size: number
+] | LegendConfigurationOptions;
+/** A {@link SizesConfiguration}, an array of its fields in order, or an object of them. */
+export type SizesConfigurationInput = SizesConfiguration | readonly [
+	fixed: number | null,
+	scale: ScaleConfigurationInput,
+	smallest: number,
+	span: number,
+	legend: LegendConfigurationInput,
+	title: string | null
+] | SizesConfigurationOptions;
+/** A {@link ColorsConfiguration}, an array of its fields in order, or an object of them. */
+export type ColorsConfigurationInput = ColorsConfiguration | readonly [
+	palette: PaletteInput | null,
+	fixed: string | null,
+	scale: ScaleConfigurationInput,
+	legend: LegendConfigurationInput,
+	title: string | null
+] | ColorsConfigurationOptions;
+/** A {@link VectorValuesData}, an array of its fields in order, or an object of them. */
+export type VectorValuesDataInput = VectorValuesData | readonly [
+	vector: NumbersInput | readonly string[] | null,
+	title: string | null
+] | VectorValuesDataOptions;
+/** A {@link HoverFormat}, or one of its shorthands. */
+export type HoverFormatInput = HoverFormat;
+/** A {@link BaseHoverFormat}, or one of its shorthands. */
+export type BaseHoverFormatInput = BaseHoverFormat;
+/** A {@link VectorHoverLine}, or one of its shorthands. */
+export type VectorHoverLineInput = VectorHoverLine | string[];
+/** A {@link MatrixHoverLine}, or one of its shorthands. */
+export type MatrixHoverLineInput = MatrixHoverLine | Matrix<string[]> | readonly (readonly string[])[];
+/** A {@link VectorEntitiesData}, an array of its fields in order, or an object of them. */
+export type VectorEntitiesDataInput = VectorEntitiesData | readonly [
+	names: string[] | null,
+	hover_lines: readonly VectorHoverLineInput[],
+	mask: boolean[] | null,
+	order: NumbersInput | null
+] | VectorEntitiesDataOptions;
+/** An {@link ArrangementData}, an array of its fields in order, or an object of them. */
+export type ArrangementDataInput = ArrangementData | readonly [
+	hclust: Tree | null,
+	groups: VectorValuesDataInput,
+	subgroups: VectorValuesDataInput,
+	order_by: VectorValuesDataInput,
+	arrange_by: Matrix<NumberArray> | readonly ArrayLike<number>[] | null
+] | ArrangementDataOptions;
+/** A {@link MatrixValuesData}, an array of its fields in order, or an object of them. */
+export type MatrixValuesDataInput = MatrixValuesData | readonly [
+	matrix: Matrix<NumberArray> | readonly ArrayLike<number>[] | null,
+	title: string | null
+] | MatrixValuesDataOptions;
+/** A {@link MatrixEntitiesData}, an array of its fields in order, or an object of them. */
+export type MatrixEntitiesDataInput = MatrixEntitiesData | readonly [
+	hover_lines: readonly MatrixHoverLineInput[]
+] | MatrixEntitiesDataOptions;
+/** An {@link AnnotationData}, an array of its fields in order, or an object of them. */
+export type AnnotationDataInput = AnnotationData | readonly [
+	values: VectorValuesDataInput,
+	colors: ColorsConfigurationInput,
+	is_shown: boolean
+] | AnnotationDataOptions;
+/** An {@link AnnotationSize}, an array of its fields in order, or an object of them. */
+export type AnnotationSizeInput = AnnotationSize | readonly [
+	size: number,
+	gap: number
+] | AnnotationSizeOptions;
+/** A {@link SubGraphsConfiguration}, an array of its fields in order, or an object of them. */
+export type SubGraphsConfigurationInput = SubGraphsConfiguration | readonly [
+	separate: boolean,
+	gap: number,
+	minimal_size: number
+] | SubGraphsConfigurationOptions;
+/** A {@link ScattersConfiguration}, an array of its fields in order, or an object of them. */
+export type ScattersConfigurationInput = ScattersConfiguration | readonly [
+	colors: ColorsConfigurationInput,
+	sizes: SizesConfigurationInput,
+	outline_width: number,
+	outline_color: string
+] | ScattersConfigurationOptions;
+/** A {@link LabelsConfiguration}, an array of its fields in order, or an object of them. */
+export type LabelsConfigurationInput = LabelsConfiguration | readonly [
+	font_size: number,
+	color: string | null,
+	background_color: string | null,
+	border: LineConfigurationInput,
+	line: LineConfigurationInput
+] | LabelsConfigurationOptions;
+/** A {@link PointsGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type PointsGraphConfigurationInput = PointsGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	x_axis: AxisConfigurationInput,
+	y_axis: AxisConfigurationInput,
+	same_scale: boolean,
+	points: ScattersConfigurationInput,
+	points_title: string | null,
+	labels: LabelsConfigurationInput,
+	borders: ScattersConfigurationInput,
+	edges: ScattersConfigurationInput,
+	edges_style: LineStyle,
+	edges_over_points: boolean,
+	vertical_bands: BandsConfigurationInput,
+	horizontal_bands: BandsConfigurationInput,
+	diagonal_bands: BandsConfigurationInput
+] | PointsGraphConfigurationOptions;
+/** A {@link PointsData}, an array of its fields in order, or an object of them. */
+export type PointsDataInput = PointsData | readonly [
+	colors: VectorValuesDataInput,
+	sizes: VectorValuesDataInput,
+	entities: VectorEntitiesDataInput,
+	label_directions: (LabelDirection | null)[] | null
+] | PointsDataOptions;
+/** A {@link BordersData}, an array of its fields in order, or an object of them. */
+export type BordersDataInput = BordersData | readonly [
+	colors: VectorValuesDataInput,
+	sizes: VectorValuesDataInput,
+	mask: boolean[] | null
+] | BordersDataOptions;
+/** An {@link Edge}, an array of its fields in order, or an object of them. */
+export type EdgeInput = Edge | readonly [
+	source: Index,
+	target: Index
+] | EdgeOptions;
+/** An {@link EdgesData}, an array of its fields in order, or an object of them. */
+export type EdgesDataInput = EdgesData | readonly [
+	points: readonly EdgeInput[] | null,
+	colors: VectorValuesDataInput,
+	sizes: VectorValuesDataInput,
+	styles: LineStyle[] | null,
+	entities: VectorEntitiesDataInput
+] | EdgesDataOptions;
+/** A {@link Box}, an array of its fields in order, or an object of them. */
+export type BoxInput = Box | readonly [
+	x0: number,
+	y0: number,
+	x1: number,
+	y1: number
+] | BoxOptions;
+/** A {@link Point}, an array of its fields in order, or an object of them. */
+export type PointInput = Point | readonly [
+	x: number,
+	y: number
+] | PointOptions;
+/** A {@link SelectionData}, an array of its fields in order, or an object of them. */
+export type SelectionDataInput = SelectionData | readonly [
+	box: BoxInput | null,
+	polygon: readonly PointInput[] | null
+] | SelectionDataOptions;
+/** A {@link PointsGraphData}, an array of its fields in order, or an object of them. */
+export type PointsGraphDataInput = PointsGraphData | readonly [
+	figure_title: string | null,
+	x: VectorValuesDataInput,
+	y: VectorValuesDataInput,
+	points: PointsDataInput,
+	borders: BordersDataInput,
+	edges: EdgesDataInput,
+	vertical_bands: BandsDataInput,
+	horizontal_bands: BandsDataInput,
+	diagonal_bands: BandsDataInput,
+	selection: SelectionDataInput
+] | PointsGraphDataOptions;
+/** A {@link LineGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type LineGraphConfigurationInput = LineGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	x_axis: AxisConfigurationInput,
+	y_axis: AxisConfigurationInput,
+	same_scale: boolean,
+	line: LineConfigurationInput,
+	show_points: boolean,
+	points_size: number | null,
+	points_color: string | null,
+	points_title: string | null,
+	vertical_bands: BandsConfigurationInput,
+	horizontal_bands: BandsConfigurationInput,
+	diagonal_bands: BandsConfigurationInput
+] | LineGraphConfigurationOptions;
+/** A {@link LineGraphData}, an array of its fields in order, or an object of them. */
+export type LineGraphDataInput = LineGraphData | readonly [
+	figure_title: string | null,
+	x: VectorValuesDataInput,
+	y: VectorValuesDataInput,
+	points: VectorEntitiesDataInput,
+	vertical_bands: BandsDataInput,
+	horizontal_bands: BandsDataInput,
+	diagonal_bands: BandsDataInput
+] | LineGraphDataOptions;
+/** A {@link LinesGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type LinesGraphConfigurationInput = LinesGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	x_axis: AxisConfigurationInput,
+	y_axis: AxisConfigurationInput,
+	same_scale: boolean,
+	line: LineConfigurationInput,
+	show_points: boolean,
+	points_size: number | null,
+	points_color: string | null,
+	points_title: string | null,
+	vertical_bands: BandsConfigurationInput,
+	horizontal_bands: BandsConfigurationInput,
+	diagonal_bands: BandsConfigurationInput,
+	legend: LegendConfigurationInput,
+	stacking: Stacking | null
+] | LinesGraphConfigurationOptions;
+/** A {@link LineData}, an array of its fields in order, or an object of them. */
+export type LineDataInput = LineData | readonly [
+	x: VectorValuesDataInput,
+	y: VectorValuesDataInput,
+	points: VectorEntitiesDataInput,
+	name: string | null,
+	hover: string | null,
+	is_shown: boolean,
+	color: string | null,
+	width: number | null,
+	style: LineStyle | null,
+	points_size: number | null,
+	points_color: string | null
+] | LineDataOptions;
+/** A {@link LinesGraphData}, an array of its fields in order, or an object of them. */
+export type LinesGraphDataInput = LinesGraphData | readonly [
+	figure_title: string | null,
+	lines: readonly LineDataInput[],
+	order: NumbersInput | null,
+	vertical_bands: BandsDataInput,
+	horizontal_bands: BandsDataInput,
+	diagonal_bands: BandsDataInput
+] | LinesGraphDataOptions;
+/** A {@link BarsConfiguration}, an array of its fields in order, or an object of them. */
+export type BarsConfigurationInput = BarsConfiguration | readonly [
+	gap: number
+] | BarsConfigurationOptions;
+/** A {@link BarsGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type BarsGraphConfigurationInput = BarsGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	value_axis: AxisConfigurationInput,
+	bar_axis: AxisConfigurationInput,
+	value_bands: BandsConfigurationInput,
+	values_orientation: ValuesOrientation,
+	colors: ColorsConfigurationInput,
+	bars: BarsConfigurationInput,
+	annotations: AnnotationSizeInput
+] | BarsGraphConfigurationOptions;
+/** A {@link BarsGraphData}, an array of its fields in order, or an object of them. */
+export type BarsGraphDataInput = BarsGraphData | readonly [
+	figure_title: string | null,
+	values: VectorValuesDataInput,
+	bars: VectorEntitiesDataInput,
+	colors: VectorValuesDataInput,
+	annotations: readonly AnnotationDataInput[],
+	annotations_order: NumbersInput | null,
+	value_bands: BandsDataInput
+] | BarsGraphDataOptions;
+/** A {@link SeriesBarsGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type SeriesBarsGraphConfigurationInput = SeriesBarsGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	value_axis: AxisConfigurationInput,
+	bar_axis: AxisConfigurationInput,
+	values_orientation: ValuesOrientation,
+	bars: BarsConfigurationInput,
+	annotations: AnnotationSizeInput,
+	sub_graphs: SubGraphsConfigurationInput,
+	stacking: Stacking | null,
+	mirrored: boolean
+] | SeriesBarsGraphConfigurationOptions;
+/** A {@link SeriesData}, an array of its fields in order, or an object of them. */
+export type SeriesDataInput = SeriesData | readonly [
+	values: VectorValuesDataInput,
+	bars: VectorEntitiesDataInput,
+	name: string | null,
+	hover: string | null,
+	is_shown: boolean,
+	color: string | null
+] | SeriesDataOptions;
+/** A {@link SeriesBarsGraphData}, an array of its fields in order, or an object of them. */
+export type SeriesBarsGraphDataInput = SeriesBarsGraphData | readonly [
+	figure_title: string | null,
+	series: readonly SeriesDataInput[],
+	order: NumbersInput | null,
+	bars: VectorEntitiesDataInput,
+	annotations: readonly AnnotationDataInput[],
+	annotations_order: NumbersInput | null
+] | SeriesBarsGraphDataOptions;
+/** A {@link DistributionConfiguration}, an array of its fields in order, or an object of them. */
+export type DistributionConfigurationInput = DistributionConfiguration | readonly [
+	values_orientation: ValuesOrientation,
+	style: DistributionStyle,
+	line: LineConfigurationInput,
+	normalize: boolean,
+	cumulative_descending: boolean,
+	points_title: string | null
+] | DistributionConfigurationOptions;
+/** A {@link DistributionGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type DistributionGraphConfigurationInput = DistributionGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	distribution: DistributionConfigurationInput,
+	value_axis: AxisConfigurationInput,
+	value_bands: BandsConfigurationInput,
+	density_axis: AxisConfigurationInput,
+	cumulative_bands: BandsConfigurationInput
+] | DistributionGraphConfigurationOptions;
+/** A {@link DistributionsGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type DistributionsGraphConfigurationInput = DistributionsGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	distribution: DistributionConfigurationInput,
+	value_axis: AxisConfigurationInput,
+	value_bands: BandsConfigurationInput,
+	density_axis: AxisConfigurationInput,
+	series_axis: AxisConfigurationInput,
+	sub_graphs: SubGraphsConfigurationInput
+] | DistributionsGraphConfigurationOptions;
+/** A {@link DistributionData}, an array of its fields in order, or an object of them. */
+export type DistributionDataInput = DistributionData | readonly [
+	values: VectorValuesDataInput,
+	points: VectorEntitiesDataInput,
+	name: string | null,
+	hover: string | null,
+	is_shown: boolean,
+	color: string | null
+] | DistributionDataOptions;
+/** A {@link DistributionGraphData}, an array of its fields in order, or an object of them. */
+export type DistributionGraphDataInput = DistributionGraphData | readonly [
+	figure_title: string | null,
+	distribution: DistributionDataInput,
+	value_bands: BandsDataInput,
+	cumulative_bands: BandsDataInput
+] | DistributionGraphDataOptions;
+/** A {@link DistributionsGraphData}, an array of its fields in order, or an object of them. */
+export type DistributionsGraphDataInput = DistributionsGraphData | readonly [
+	figure_title: string | null,
+	distributions: readonly DistributionDataInput[],
+	order: NumbersInput | null,
+	density_axis_title: string | null,
+	series_axis_title: string | null,
+	value_bands: BandsDataInput
+] | DistributionsGraphDataOptions;
+/** A {@link HeatmapSideConfiguration}, an array of its fields in order, or an object of them. */
+export type HeatmapSideConfigurationInput = HeatmapSideConfiguration | readonly [
+	title: string | null,
+	title_font_size: number,
+	show_ticks: boolean,
+	ticks_angle: number | null,
+	ticks_font_size: number,
+	alternate_names: boolean,
+	annotations: AnnotationSizeInput,
+	tree_source: TreeSource | null,
+	order_source: OrderSource | null,
+	linkage: HeatmapLinkage | null,
+	metric: HeatmapMetric | null,
+	include_hidden: boolean,
+	groups_gap: number,
+	subgroups_gap: number,
+	dendogram_size: number,
+	dendogram_line: LineConfigurationInput,
+	max_entries_per_pixel: number
+] | HeatmapSideConfigurationOptions;
+/** An {@link EntriesConfiguration}, an array of its fields in order, or an object of them. */
+export type EntriesConfigurationInput = EntriesConfiguration | readonly [
+	colors: ColorsConfigurationInput
+] | EntriesConfigurationOptions;
+/** A {@link HeatmapGraphConfiguration}, an array of its fields in order, or an object of them. */
+export type HeatmapGraphConfigurationInput = HeatmapGraphConfiguration | readonly [
+	figure: FigureConfigurationInput,
+	entries: EntriesConfigurationInput,
+	rows: HeatmapSideConfigurationInput,
+	columns: HeatmapSideConfigurationInput,
+	origin: HeatmapOrigin
+] | HeatmapGraphConfigurationOptions;
+/** A {@link HeatmapSideData}, an array of its fields in order, or an object of them. */
+export type HeatmapSideDataInput = HeatmapSideData | readonly [
+	entities: VectorEntitiesDataInput,
+	arrangement: ArrangementDataInput,
+	annotations: readonly AnnotationDataInput[],
+	annotations_order: NumbersInput | null
+] | HeatmapSideDataOptions;
+/** A {@link HeatmapGraphData}, an array of its fields in order, or an object of them. */
+export type HeatmapGraphDataInput = HeatmapGraphData | readonly [
+	figure_title: string | null,
+	entries: MatrixValuesDataInput,
+	cells: MatrixEntitiesDataInput,
+	rows: HeatmapSideDataInput,
+	columns: HeatmapSideDataInput
+] | HeatmapGraphDataOptions;
+/** A {@link PixelRectangle}, an array of its fields in order, or an object of them. */
+export type PixelRectangleInput = PixelRectangle | readonly [
+	left: number,
+	top: number,
+	width: number,
+	height: number
+] | PixelRectangleOptions;
+/** A {@link SidePlacement}, an array of its fields in order, or an object of them. */
+export type SidePlacementInput = SidePlacement | readonly [
+	order: NumbersInput,
+	hclust: Tree | null
+] | SidePlacementOptions;
+/** The types of the schema (its structs and unions), by name, which {@link from_wire} reads. */
+export interface SchemaTypes {
+	/** A {@link PixelSize}. */
+	PixelSize: PixelSize;
+	/** A {@link MaybePixelSize}. */
+	MaybePixelSize: MaybePixelSize;
+	/** A {@link MarginsConfiguration}. */
+	MarginsConfiguration: MarginsConfiguration;
+	/** A {@link FigureConfiguration}. */
+	FigureConfiguration: FigureConfiguration;
+	/** A {@link ScaleConfiguration}. */
+	ScaleConfiguration: ScaleConfiguration;
+	/** An {@link AxisConfiguration}. */
+	AxisConfiguration: AxisConfiguration;
+	/** A {@link LineConfiguration}. */
+	LineConfiguration: LineConfiguration;
+	/** A {@link BandConfiguration}. */
+	BandConfiguration: BandConfiguration;
+	/** A {@link BandsConfiguration}. */
+	BandsConfiguration: BandsConfiguration;
+	/** A {@link BandsData}. */
+	BandsData: BandsData;
+	/** An {@link AutomaticColors}. */
+	AutomaticColors: AutomaticColors;
+	/** A {@link NamedPalette}. */
+	NamedPalette: NamedPalette;
+	/** A {@link ContinuousPalette}. */
+	ContinuousPalette: ContinuousPalette;
+	/** A {@link CategoricalPalette}. */
+	CategoricalPalette: CategoricalPalette;
+	/** A {@link LegendConfiguration}. */
+	LegendConfiguration: LegendConfiguration;
+	/** A {@link SizesConfiguration}. */
+	SizesConfiguration: SizesConfiguration;
+	/** A {@link ColorsConfiguration}. */
+	ColorsConfiguration: ColorsConfiguration;
+	/** A {@link VectorValuesData}. */
+	VectorValuesData: VectorValuesData;
+	/** A {@link NumberFormat}. */
+	NumberFormat: NumberFormat;
+	/** A {@link PercentFormat}. */
+	PercentFormat: PercentFormat;
+	/** A {@link ScientificFormat}. */
+	ScientificFormat: ScientificFormat;
+	/** A {@link LogFormat}. */
+	LogFormat: LogFormat;
+	/** A {@link VectorHoverTexts}. */
+	VectorHoverTexts: VectorHoverTexts;
+	/** A {@link VectorHoverValues}. */
+	VectorHoverValues: VectorHoverValues;
+	/** A {@link MatrixHoverTexts}. */
+	MatrixHoverTexts: MatrixHoverTexts;
+	/** A {@link MatrixHoverValues}. */
+	MatrixHoverValues: MatrixHoverValues;
+	/** A {@link VectorEntitiesData}. */
+	VectorEntitiesData: VectorEntitiesData;
+	/** An {@link ArrangementData}. */
+	ArrangementData: ArrangementData;
+	/** A {@link MatrixValuesData}. */
+	MatrixValuesData: MatrixValuesData;
+	/** A {@link MatrixEntitiesData}. */
+	MatrixEntitiesData: MatrixEntitiesData;
+	/** An {@link AnnotationData}. */
+	AnnotationData: AnnotationData;
+	/** An {@link AnnotationSize}. */
+	AnnotationSize: AnnotationSize;
+	/** A {@link SubGraphsConfiguration}. */
+	SubGraphsConfiguration: SubGraphsConfiguration;
+	/** A {@link ScattersConfiguration}. */
+	ScattersConfiguration: ScattersConfiguration;
+	/** A {@link LabelsConfiguration}. */
+	LabelsConfiguration: LabelsConfiguration;
+	/** A {@link PointsGraphConfiguration}. */
+	PointsGraphConfiguration: PointsGraphConfiguration;
+	/** A {@link PointsData}. */
+	PointsData: PointsData;
+	/** A {@link BordersData}. */
+	BordersData: BordersData;
+	/** An {@link Edge}. */
+	Edge: Edge;
+	/** An {@link EdgesData}. */
+	EdgesData: EdgesData;
+	/** A {@link Box}. */
+	Box: Box;
+	/** A {@link Point}. */
+	Point: Point;
+	/** A {@link SelectionData}. */
+	SelectionData: SelectionData;
+	/** A {@link PointsGraphData}. */
+	PointsGraphData: PointsGraphData;
+	/** A {@link PointsGraph}. */
+	PointsGraph: PointsGraph;
+	/** A {@link LineGraphConfiguration}. */
+	LineGraphConfiguration: LineGraphConfiguration;
+	/** A {@link LineGraphData}. */
+	LineGraphData: LineGraphData;
+	/** A {@link LineGraph}. */
+	LineGraph: LineGraph;
+	/** A {@link LinesGraphConfiguration}. */
+	LinesGraphConfiguration: LinesGraphConfiguration;
+	/** A {@link LineData}. */
+	LineData: LineData;
+	/** A {@link LinesGraphData}. */
+	LinesGraphData: LinesGraphData;
+	/** A {@link LinesGraph}. */
+	LinesGraph: LinesGraph;
+	/** A {@link BarsConfiguration}. */
+	BarsConfiguration: BarsConfiguration;
+	/** A {@link BarsGraphConfiguration}. */
+	BarsGraphConfiguration: BarsGraphConfiguration;
+	/** A {@link BarsGraphData}. */
+	BarsGraphData: BarsGraphData;
+	/** A {@link BarsGraph}. */
+	BarsGraph: BarsGraph;
+	/** A {@link SeriesBarsGraphConfiguration}. */
+	SeriesBarsGraphConfiguration: SeriesBarsGraphConfiguration;
+	/** A {@link SeriesData}. */
+	SeriesData: SeriesData;
+	/** A {@link SeriesBarsGraphData}. */
+	SeriesBarsGraphData: SeriesBarsGraphData;
+	/** A {@link SeriesBarsGraph}. */
+	SeriesBarsGraph: SeriesBarsGraph;
+	/** A {@link DistributionConfiguration}. */
+	DistributionConfiguration: DistributionConfiguration;
+	/** A {@link DistributionGraphConfiguration}. */
+	DistributionGraphConfiguration: DistributionGraphConfiguration;
+	/** A {@link DistributionsGraphConfiguration}. */
+	DistributionsGraphConfiguration: DistributionsGraphConfiguration;
+	/** A {@link DistributionData}. */
+	DistributionData: DistributionData;
+	/** A {@link DistributionGraphData}. */
+	DistributionGraphData: DistributionGraphData;
+	/** A {@link DistributionsGraphData}. */
+	DistributionsGraphData: DistributionsGraphData;
+	/** A {@link DistributionGraph}. */
+	DistributionGraph: DistributionGraph;
+	/** A {@link DistributionsGraph}. */
+	DistributionsGraph: DistributionsGraph;
+	/** A {@link HeatmapSideConfiguration}. */
+	HeatmapSideConfiguration: HeatmapSideConfiguration;
+	/** An {@link EntriesConfiguration}. */
+	EntriesConfiguration: EntriesConfiguration;
+	/** A {@link HeatmapGraphConfiguration}. */
+	HeatmapGraphConfiguration: HeatmapGraphConfiguration;
+	/** A {@link HeatmapSideData}. */
+	HeatmapSideData: HeatmapSideData;
+	/** A {@link HeatmapGraphData}. */
+	HeatmapGraphData: HeatmapGraphData;
+	/** A {@link HeatmapGraph}. */
+	HeatmapGraph: HeatmapGraph;
+	/** A {@link PixelRectangle}. */
+	PixelRectangle: PixelRectangle;
+	/** A {@link GraphSizes}. */
+	GraphSizes: GraphSizes;
+	/** A {@link SidePlacement}. */
+	SidePlacement: SidePlacement;
+	/** A {@link HeatmapGraphPlacement}. */
+	HeatmapGraphPlacement: HeatmapGraphPlacement;
+	/** An {@link AbstractGraphConfiguration}. */
+	AbstractGraphConfiguration: AbstractGraphConfiguration;
+	/** An {@link AbstractGraphData}. */
+	AbstractGraphData: AbstractGraphData;
+	/** An {@link AbstractPartData}. */
+	AbstractPartData: AbstractPartData;
+	/** A {@link Graph}. */
+	Graph: Graph;
+	/** A {@link Palette}. */
+	Palette: Palette;
+	/** A {@link HoverFormat}. */
+	HoverFormat: HoverFormat;
+	/** A {@link BaseHoverFormat}. */
+	BaseHoverFormat: BaseHoverFormat;
+	/** A {@link VectorHoverLine}. */
+	VectorHoverLine: VectorHoverLine;
+	/** A {@link MatrixHoverLine}. */
+	MatrixHoverLine: MatrixHoverLine;
+}
+/**
+ * Write a value of a struct of the schema to its wire form: the text of a message, and the binary buffers it refers to.
+ * The message is `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, where `buffers` describes each binary
+ * buffer (`{"dtype": ..., "length": ...}` for a vector, and `{"dtype": ..., "rows": ..., "columns": ..., "layout":
+ * ...}` for a matrix). Each array which may be a buffer is a buffer of its own dtype, with little-endian values, and a
+ * matrix keeps its layout. A buffer of a typed array is a view of its memory, with no copy. The same array in several
+ * fields is written once, and their references share its buffer. Indices are written 0-based.
+ *
+ * Each value is checked while it is written, as `check` does. Values on the wire must also be finite, and arrays of
+ * scalars must not be empty. Strings in a buffer must not hold a NUL.
+ *
+ * @param value The value.
+ *
+ * @param name The name of the value in error paths.
+ *
+ * @returns The text of the message, and its binary buffers.
+ *
+ * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+ *
+ * @throws {RangeError} If a value (at the path in the message) is out of its range.
+ */
+export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], name?: string): Wire;
+/**
+ * Read a value of a type of the schema (a struct or a union) from its wire form: the text of a message, and the binary
+ * buffers it refers to. The message is `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}` (see {@link
+ * to_wire}). It is checked against the schema first. An array given as a buffer becomes a typed array of the buffer's
+ * dtype (a view of the buffer if it is aligned for it, and otherwise a copy), and a matrix keeps the buffer's layout. A
+ * reference to a buffer of indices may give their `"base"` (0 or 1), and they become 0-based. The references which read
+ * a buffer the same way share its values. An inline array becomes an array of its field's default type (e.g. a
+ * `Float32Array` of numbers). An inline array of numbers which can't be a buffer (e.g. the heights of a tree) is a
+ * `Float64Array`, since its numbers are JSON's doubles.
+ *
+ * @param type_name The name of the type, e.g. `"PointsGraph"`.
+ *
+ * @param json The text of the message.
+ *
+ * @param buffers The binary buffers the message refers to.
+ *
+ * @param name The name of the value in error paths.
+ *
+ * @returns The value.
+ *
+ * @throws {Error} If the message doesn't fit the type, naming the path of the problem. A `TypeError` or a `RangeError`
+ * names the path of a value of the wrong kind or out of its range.
+ */
+export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Name, json: string, buffers: readonly ArrayBufferView[], name?: string): SchemaTypes[Name];
+/** The version of the SomeGraphs.js package. */
+export declare const VERSION = "0.1.0";
+
+export {};
