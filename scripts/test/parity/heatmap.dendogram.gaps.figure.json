@@ -1,0 +1,276 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "coloraxis": "coloraxis",
+            "hoverinfo": "none",
+            "hoverongaps": false,
+            "meta": {
+                "some_graphs_hovers": {
+                    "columns": ["D", "", "C", "", "A", "B"],
+                    "rows": ["X", "", "Y", "Z"],
+                    "z_scale": { "percent": false, "regularization": 0.0 }
+                }
+            },
+            "name": "",
+            "transpose": true,
+            "type": "heatmap",
+            "x": [
+                0.5, 1.5, 1.5346620082855225, 2.5346620082855225, 2.569324016571045, 3.569324016571045,
+                4.569324016571045
+            ],
+            "y": [0.5, 1.5, 1.546012282371521, 2.5460121631622314, 3.5460121631622314],
+            "z": {
+                "bdata": "AABAQAAAwH8AAIBAAAAwQQAAwH8AAMB/AADAfwAAwH8AAABAAADAfwAAoEAAACBBAADAfwAAwH8AAMB/AADAfwAAAAAAAMB/AADgQAAAAEEAAIA/AADAfwAAwEAAABBB",
+                "dtype": "f4",
+                "shape": "6,4"
+            }
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "black" },
+            "mode": "lines",
+            "name": "",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [
+                0.0,
+                9.165151596069336,
+                9.165151596069336,
+                0.0,
+                null,
+                0.0,
+                14.094916343688965,
+                14.094916343688965,
+                9.165151596069336,
+                null
+            ],
+            "xaxis": "x2",
+            "y": [
+                2.0460124015808105,
+                2.0460124015808105,
+                3.0460124015808105,
+                3.0460124015808105,
+                null,
+                1.0,
+                1.0,
+                2.5460124015808105,
+                2.5460124015808105,
+                null
+            ]
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "black" },
+            "mode": "lines",
+            "name": "",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [
+                3.069324016571045,
+                3.069324016571045,
+                4.069324016571045,
+                4.069324016571045,
+                null,
+                2.0346620082855225,
+                2.0346620082855225,
+                3.569324016571045,
+                3.569324016571045,
+                null,
+                1.0,
+                1.0,
+                2.801992893218994,
+                2.801992893218994,
+                null
+            ],
+            "y": [
+                0.0,
+                1.7320507764816284,
+                1.7320507764816284,
+                0.0,
+                null,
+                0.0,
+                1.7320507764816284,
+                1.7320507764816284,
+                1.7320507764816284,
+                null,
+                0.0,
+                1.7320507764816284,
+                1.7320507764816284,
+                1.7320507764816284,
+                null
+            ],
+            "yaxis": "y2"
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "coloraxis": { "cmax": 11.0, "cmin": 0.0, "showscale": false },
+        "font": { "family": "Lato, sans-serif" },
+        "hoverlabel": { "align": "left" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 23, "r": 10, "t": 10 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [
+                    {
+                        "base": [0.0, 1.0],
+                        "path": "yaxis.domain",
+                        "rate": [-0.0, -80.00000306218865],
+                        "scalar": "height"
+                    },
+                    {
+                        "base": [0.0, 1.0],
+                        "path": "xaxis.domain",
+                        "rate": [-0.0, -79.99999627284716],
+                        "scalar": "width"
+                    },
+                    {
+                        "base": [1.0, 1.0],
+                        "path": "yaxis2.domain",
+                        "rate": [-80.00000306218865, -0.0],
+                        "scalar": "height"
+                    },
+                    {
+                        "base": [1.0, 1.0],
+                        "path": "xaxis2.domain",
+                        "rate": [-79.99999627284716, -0.0],
+                        "scalar": "width"
+                    },
+                    {
+                        "base": [0.5, 1.5, 1.5, 2.5, 3.5],
+                        "path": "y",
+                        "rate": [0.0, 0.0, 5.0, 5.0, 5.0],
+                        "scalar": "rows",
+                        "trace": 0
+                    },
+                    {
+                        "base": [2.0, 2.0, 3.0, 3.0, null, 1.0, 1.0, 2.5, 2.5, null],
+                        "path": "y",
+                        "rate": [5.0, 5.0, 5.0, 5.0, null, 0.0, 0.0, 5.0, 5.0, null],
+                        "scalar": "rows",
+                        "trace": 1
+                    },
+                    { "base": [1.0, 2.0, 3.0], "path": "yaxis.tickvals", "rate": [0.0, 5.0, 5.0], "scalar": "rows" },
+                    { "base": [0.5, 3.5], "path": "yaxis.range", "rate": [0.0, 5.0], "scalar": "rows" },
+                    { "base": 1.5, "path": "shapes[2].y0", "rate": 0.0, "scalar": "rows" },
+                    { "base": 0.0, "path": "shapes[2].x0", "rate": -0.0, "scalar": "width" },
+                    { "base": 1.5, "path": "shapes[2].y1", "rate": 5.0, "scalar": "rows" },
+                    { "base": 1.0, "path": "shapes[2].x1", "rate": -79.99999627284716, "scalar": "width" },
+                    {
+                        "base": [0.5, 1.5, 1.5, 2.5, 2.5, 3.5, 4.5],
+                        "path": "x",
+                        "rate": [0.0, 0.0, 5.0, 5.0, 10.0, 10.0, 10.0],
+                        "scalar": "columns",
+                        "trace": 0
+                    },
+                    {
+                        "base": [3.0, 3.0, 4.0, 4.0, null, 2.0, 2.0, 3.5, 3.5, null, 1.0, 1.0, 2.75, 2.75, null],
+                        "path": "x",
+                        "rate": [10.0, 10.0, 10.0, 10.0, null, 5.0, 5.0, 10.0, 10.0, null, 0.0, 0.0, 7.5, 7.5, null],
+                        "scalar": "columns",
+                        "trace": 2
+                    },
+                    {
+                        "base": [1.0, 2.0, 3.0, 4.0],
+                        "path": "xaxis.tickvals",
+                        "rate": [0.0, 5.0, 10.0, 10.0],
+                        "scalar": "columns"
+                    },
+                    { "base": [0.5, 4.5], "path": "xaxis.range", "rate": [0.0, 10.0], "scalar": "columns" },
+                    { "base": 1.5, "path": "shapes[0].x0", "rate": 0.0, "scalar": "columns" },
+                    { "base": 0.0, "path": "shapes[0].y0", "rate": -0.0, "scalar": "height" },
+                    { "base": 1.5, "path": "shapes[0].x1", "rate": 5.0, "scalar": "columns" },
+                    { "base": 1.0, "path": "shapes[0].y1", "rate": -80.00000306218865, "scalar": "height" },
+                    { "base": 2.5, "path": "shapes[1].x0", "rate": 5.0, "scalar": "columns" },
+                    { "base": 0.0, "path": "shapes[1].y0", "rate": -0.0, "scalar": "height" },
+                    { "base": 2.5, "path": "shapes[1].x1", "rate": 10.0, "scalar": "columns" },
+                    { "base": 1.0, "path": "shapes[1].y1", "rate": -80.00000306218865, "scalar": "height" }
+                ],
+                "scalars": {
+                    "columns": { "axis": "x", "entries": 4, "gap_pixels": 10, "part": [1.0, -79.99999840557575] },
+                    "height": { "axis": "y" },
+                    "rows": { "axis": "y", "entries": 3, "gap_pixels": 5, "part": [1.0, -80.00000242888927] },
+                    "width": { "axis": "x" }
+                }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "shapes": [
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 1.5,
+                "x1": 1.5346620455384254,
+                "y0": 0.0,
+                "y1": 0.8053527921438217,
+                "yref": "paper"
+            },
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 2.5346620455384254,
+                "x1": 2.569324091076851,
+                "y0": 0.0,
+                "y1": 0.8053527921438217,
+                "yref": "paper"
+            },
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 0.0,
+                "x1": 0.8800599724054337,
+                "xref": "paper",
+                "y0": 1.5,
+                "y1": 1.54601227119565
+            }
+        ],
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.8800599724054337],
+            "range": [0.5, 4.569324016571045],
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "ticktext": ["D", "C", "A", "B"],
+            "tickvals": [1.0, 2.0346620082855225, 3.069324016571045, 4.069324016571045],
+            "zeroline": false
+        },
+        "xaxis2": {
+            "automargin": true,
+            "domain": [0.8800599724054337, 1.0],
+            "range": [0.0, 14.094916343688965],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.8053527921438217],
+            "range": [0.5, 3.5460124015808105],
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "ticktext": ["X", "Y", "Z"],
+            "tickvals": [1.0, 2.0460124015808105, 3.0460124015808105],
+            "zeroline": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.8053527921438217, 1.0],
+            "range": [0.0, 1.7320507764816284],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        }
+    }
+}

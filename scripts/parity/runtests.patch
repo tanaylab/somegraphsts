@@ -1,0 +1,14 @@
+--- a/test/runtests.jl
++++ b/test/runtests.jl
+@@ -171,8 +171,10 @@
+     return nothing
+ end
+
++include(joinpath(ENV["SOME_GRAPHS_JS"], "scripts", "parity", "test_html_hook.jl"))
++
+ # Like `test_svg`, for an HTML page.
+-function test_html(graph::Graph, path::AbstractString; expected::AbstractString = path)::Nothing
++function original_test_html(graph::Graph, path::AbstractString; expected::AbstractString = path)::Nothing
+     actual_path = new_actual_path(path)
+     save_graph(graph, actual_path)
+     actual_html = open(actual_path, "r") do file

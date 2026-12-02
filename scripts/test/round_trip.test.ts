@@ -11,6 +11,10 @@ const ROUND_TRIP = join(import.meta.dirname, "round_trip");
 // The canonical wire cases of the real schema.
 const REAL_ROUND_TRIP = join(import.meta.dirname, "real_round_trip");
 
+// The parity fixtures, captured from the tests of SomeGraphs.jl (see `make capture`). Each graph's input, and each
+// heatmap's placement, is a canonical wire case of the real schema.
+const PARITY = join(import.meta.dirname, "parity");
+
 // The wire functions of a generated module, for a type given by its name in a case.
 interface WireModule {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the generated module's name.
@@ -264,6 +268,28 @@ function round_trip_cases(directory: string, module: WireModule): void {
 
 describe("the canonical wire cases of the real schema", () => {
     round_trip_cases(REAL_ROUND_TRIP, real_schema as unknown as WireModule);
+});
+
+describe("the parity fixtures", () => {
+    const module = real_schema as unknown as WireModule;
+    const types = real_schema as unknown as Readonly<Record<string, abstract new () => unknown>>;
+    const names = readdirSync(PARITY)
+        .filter((name) => name.endsWith(".input.json") || name.endsWith(".placement.json"))
+        .sort();
+    it("exist", () => {
+        assert.ok(names.some((name) => name.endsWith(".input.json")));
+        assert.ok(names.some((name) => name.endsWith(".placement.json")));
+    });
+    for (const name of names) {
+        it(`read ${name}`, () => {
+            const fixture = read_case(name, PARITY) as ValidCase;
+            const message = message_of(fixture.value, descriptions_of(fixture.buffers), module.SCHEMA_VERSION);
+            const buffers = fixture.buffers.map(encoded_buffer);
+            const type = types[fixture.type];
+            assert.ok(type !== undefined, fixture.type);
+            assert.ok(module.from_wire(fixture.type, JSON.stringify(message), buffers) instanceof type);
+        });
+    }
 });
 
 describe("the canonical wire cases", () => {

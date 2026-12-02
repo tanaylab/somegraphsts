@@ -1,0 +1,56 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "cliponaxis": false,
+            "hoverinfo": "none",
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [
+                0.0, 3.4594316482543945, 4.392317295074463, 4.954196453094482, 5.3575520515441895, 5.672425270080566,
+                5.930737495422363, 6.149746894836426, 6.339849948883057, 6.5077948570251465, 6.658211708068848
+            ],
+            "y": [
+                0.0, 1.0, 2.321928024291992, 3.321928024291992, 4.087462902069092, 4.700439929962158, 5.209453582763672,
+                5.643856048583984, 6.02236795425415, 6.3575520515441895, 6.658211708068848
+            ]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 29, "r": 10, "t": 10 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 6.658211708068848],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "tickprefix": "<sub>2</sub>",
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 6.658211708068848],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "tickprefix": "<sub>2</sub>",
+            "zeroline": false
+        }
+    }
+}

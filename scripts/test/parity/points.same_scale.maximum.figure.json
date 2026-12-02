@@ -1,0 +1,58 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "cliponaxis": false,
+            "customdata": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            "hoverinfo": "none",
+            "marker": { "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0],
+            "y": [0.0, 1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 64.0, 81.0, 100.0]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 21, "t": 17 },
+        "meta": { "some_graphs_axis_lines": { "xaxis": 0.0, "yaxis": 0.0 } },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "autorange": true,
+            "autorangeoptions": { "clipmax": 120.0, "clipmin": 0.0, "include": [0.0, 120.0] },
+            "constrain": "range",
+            "constraintoward": "right",
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "autorange": true,
+            "autorangeoptions": { "clipmax": 100.0, "clipmin": 0.0, "include": [0.0, 100.0] },
+            "constrain": "range",
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "scaleanchor": "x",
+            "scaleratio": 1,
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "zeroline": false
+        }
+    }
+}

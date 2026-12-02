@@ -1,0 +1,56 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "hoverinfo": "none",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+            "y": [
+                0.0, 83.33332824707031, 71.42857360839844, 62.5, 55.55555725097656, 50.0, 45.45454788208008,
+                41.666664123535156, 38.46154022216797, 35.71428680419922, 33.333335876464844
+            ]
+        },
+        {
+            "hoverinfo": "none",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+            "y": [
+                0.0, 16.666667938232422, 28.571430206298828, 37.5, 44.4444465637207, 50.0, 54.54545593261719,
+                58.33333206176758, 61.5384635925293, 64.28571319580078, 66.66667175292969
+            ]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "bargap": 0.034161489456892014,
+        "barmode": "relative",
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 16, "l": 46, "r": 10, "t": 16 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [{ "base": 0, "path": "bargap", "rate": 22, "scalar": "width" }],
+                "scalars": { "width": { "axis": "x" } }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": { "automargin": true, "showgrid": false, "showticklabels": false },
+        "yaxis": {
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "ticksuffix": "<sub>%</sub>",
+            "zeroline": true
+        }
+    }
+}

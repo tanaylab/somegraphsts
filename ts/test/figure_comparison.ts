@@ -1,0 +1,209 @@
+// The comparison of 2 Plotly figures, as parsed JSON, for the parity of the renderer with SomeGraphs.jl. Values compare
+// exactly, unless a tolerance lists their path.
+
+// A path where numbers may differ by up to a maximal difference, and why. The path is written as `first_difference`
+// writes it, with `[*]` for any index (e.g. `data[*].x`). It covers every path under it.
+export interface Tolerance {
+    readonly path: string;
+    readonly maximal_difference: number;
+    readonly reason: string;
+}
+
+// The first path where 2 figures differ, with the actual and the expected values there (`undefined` for a missing
+// one).
+export interface FigureDifference {
+    readonly path: string;
+    readonly actual: unknown;
+    readonly expected: unknown;
+}
+
+// A Plotly binary array: its dtype, its base64 bytes, and its shape (by default, a vector of all its values).
+interface BinaryArray {
+    readonly dtype: string;
+    readonly bdata: string;
+    readonly shape?: unknown;
+}
+
+// A tolerance, with the regular expression of its path.
+interface PathTolerance {
+    readonly pattern: RegExp;
+    readonly maximal_difference: number;
+}
+
+// The type of a typed array of numbers.
+interface NumbersArrayType {
+    new (buffer: ArrayBuffer): ArrayLike<number>;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the typed arrays' name.
+    readonly BYTES_PER_ELEMENT: number;
+}
+
+// The typed array of each Plotly dtype.
+const BINARY_ARRAY_TYPES: Readonly<Record<string, NumbersArrayType>> = {
+    f4: Float32Array,
+    f8: Float64Array,
+    i1: Int8Array,
+    u1: Uint8Array,
+    i2: Int16Array,
+    u2: Uint16Array,
+    i4: Int32Array,
+    u4: Uint32Array,
+};
+
+// The first difference between an actual figure and an expected one, or `null` if they are the same. Objects are the
+// same if they have the same keys, with the same values. Their keys are compared in sorted order. Arrays are the same
+// if they have the same length, and the same values in the same order. A binary array is the same as another binary
+// array with the same dtype, the same shape, and the same decoded values. Numbers are the same if they are equal (so
+// `0` and `-0` are), both `NaN`, or within the maximal difference of the first tolerance which covers their path.
+// Anything else is the same if it is identical.
+export function first_difference(
+    actual: unknown,
+    expected: unknown,
+    tolerances: readonly Tolerance[] = [],
+): FigureDifference | null {
+    const path_tolerances = tolerances.map(({ path, maximal_difference }) => ({
+        pattern: path_pattern(path),
+        maximal_difference,
+    }));
+    return difference_at(actual, expected, "", path_tolerances);
+}
+
+// The regular expression of the path of a tolerance: the path, with any index for each `[*]`, then either its end or
+// a deeper part of the path.
+function path_pattern(path: string): RegExp {
+    const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\[\\*\\]", "\\[\\d+\\]");
+    return new RegExp(`^${escaped}(?=$|[.[])`);
+}
+
+// The first difference between 2 values at a path, or `null`.
+function difference_at(
+    actual: unknown,
+    expected: unknown,
+    path: string,
+    tolerances: readonly PathTolerance[],
+): FigureDifference | null {
+    if (is_binary_array(actual) && is_binary_array(expected)) {
+        return binary_arrays_difference(actual, expected, path, tolerances);
+    }
+    if (is_binary_array(actual) || is_binary_array(expected)) {
+        return { path, actual, expected };
+    }
+    if (Array.isArray(actual) && Array.isArray(expected)) {
+        return arrays_difference(actual, expected, path, tolerances);
+    }
+    if (is_object(actual) && is_object(expected)) {
+        return objects_difference(actual, expected, path, tolerances);
+    }
+    if (typeof actual === "number" && typeof expected === "number") {
+        return is_same_number(actual, expected, path, tolerances) ? null : { path, actual, expected };
+    }
+    return actual === expected ? null : { path, actual, expected };
+}
+
+// The first difference between 2 arrays at a path, or `null`.
+function arrays_difference(
+    actual: readonly unknown[],
+    expected: readonly unknown[],
+    path: string,
+    tolerances: readonly PathTolerance[],
+): FigureDifference | null {
+    if (actual.length !== expected.length) {
+        return { path: `${path}.length`, actual: actual.length, expected: expected.length };
+    }
+    for (const [index, item] of actual.entries()) {
+        const difference = difference_at(item, expected[index], `${path}[${String(index)}]`, tolerances);
+        if (difference !== null) {
+            return difference;
+        }
+    }
+    return null;
+}
+
+// The first difference between 2 objects at a path, or `null`.
+function objects_difference(
+    actual: Readonly<Record<string, unknown>>,
+    expected: Readonly<Record<string, unknown>>,
+    path: string,
+    tolerances: readonly PathTolerance[],
+): FigureDifference | null {
+    const keys = [...new Set([...Object.keys(actual), ...Object.keys(expected)])].sort();
+    for (const key of keys) {
+        const key_path = path === "" ? key : `${path}.${key}`;
+        if (!Object.hasOwn(actual, key) || !Object.hasOwn(expected, key)) {
+            return { path: key_path, actual: actual[key], expected: expected[key] };
+        }
+        const difference = difference_at(actual[key], expected[key], key_path, tolerances);
+        if (difference !== null) {
+            return difference;
+        }
+    }
+    return null;
+}
+
+// The first difference between 2 binary arrays at a path, or `null`. A difference of values is at the index of the
+// value, in the order of the bytes.
+function binary_arrays_difference(
+    actual: BinaryArray,
+    expected: BinaryArray,
+    path: string,
+    tolerances: readonly PathTolerance[],
+): FigureDifference | null {
+    if (actual.dtype !== expected.dtype) {
+        return { path: `${path}.dtype`, actual: actual.dtype, expected: expected.dtype };
+    }
+    const actual_values = decoded_values(actual, path);
+    const expected_values = decoded_values(expected, path);
+    const actual_shape = shape_of(actual, actual_values.length, path);
+    const expected_shape = shape_of(expected, expected_values.length, path);
+    if (actual_shape.join(",") !== expected_shape.join(",")) {
+        return { path: `${path}.shape`, actual: actual_shape, expected: expected_shape };
+    }
+    return arrays_difference(Array.from(actual_values), Array.from(expected_values), path, tolerances);
+}
+
+// Whether 2 numbers at a path are the same.
+function is_same_number(actual: number, expected: number, path: string, tolerances: readonly PathTolerance[]): boolean {
+    if (actual === expected || (Number.isNaN(actual) && Number.isNaN(expected))) {
+        return true;
+    }
+    const tolerance = tolerances.find(({ pattern }) => pattern.test(path));
+    return tolerance !== undefined && Math.abs(actual - expected) <= tolerance.maximal_difference;
+}
+
+// Whether a value is a Plotly binary array.
+function is_binary_array(value: unknown): value is BinaryArray {
+    return is_object(value) && typeof value.bdata === "string" && typeof value.dtype === "string";
+}
+
+// Whether a value is a JSON object.
+function is_object(value: unknown): value is Readonly<Record<string, unknown>> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// The values of a binary array at a path, decoded from its bytes.
+function decoded_values(binary_array: BinaryArray, path: string): ArrayLike<number> {
+    const array_type = BINARY_ARRAY_TYPES[binary_array.dtype];
+    if (array_type === undefined) {
+        throw new Error(`${path}: a binary array of an unknown dtype: ${binary_array.dtype}`);
+    }
+    const bytes = Uint8Array.from(atob(binary_array.bdata), (character) => character.charCodeAt(0));
+    if (bytes.length % array_type.BYTES_PER_ELEMENT !== 0) {
+        throw new Error(`${path}: a binary array of ${String(bytes.length)} bytes of ${binary_array.dtype}`);
+    }
+    return new array_type(bytes.buffer);
+}
+
+// The shape of a binary array at a path, as its dimensions. Without a shape, it is a vector of its values. A shape is
+// given as the text of its dimensions, separated by commas, or as an array of them.
+function shape_of(binary_array: BinaryArray, n_values: number, path: string): number[] {
+    const { shape } = binary_array;
+    if (shape === undefined) {
+        return [n_values];
+    }
+    if (typeof shape === "string") {
+        return shape.split(",").map(Number);
+    }
+    if (Array.isArray(shape) && shape.every((dimension) => typeof dimension === "number")) {
+        return shape;
+    }
+    throw new Error(`${path}: a binary array of an invalid shape: ${JSON.stringify(shape)}`);
+}

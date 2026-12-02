@@ -71,6 +71,9 @@ REFERENCE = scripts/test/reference
 REFERENCE_ENV = build/.did.reference-env
 READ_JULIA = julia --project=scripts/reference scripts/reference/read_julia.jl
 READ_PYTHON = PYTHONDONTWRITEBYTECODE=1 python scripts/reference/read_python.py
+# The parity fixtures: each graph of the tests of SomeGraphs.jl, with its figure (see `make capture`).
+PARITY = scripts/test/parity
+CAPTURE_COMMIT ?= HEAD
 PYTHON_SCRIPTS = scripts/reference/read_python.py
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
@@ -83,7 +86,7 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
-    clean reference
+    clean reference capture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -110,7 +113,7 @@ build/.did.format-python: $(SCRIPTS) | build
 # The generated Julia code is formatted by the generator, and the tests and scripts by `make reformat`. This checks all.
 build/.did.format-julia: $(JULIA_SCHEMA) $(SCRIPTS) $(wildcard julia/test/*) $(JULIA_FORMAT_ENV) | build
 	scripts/check_julia_format.sh $(dir $(JULIA_SCHEMA)) julia/test $(JULIA_TESTS) $(dir $(JULIA_GOLDEN)) \
-	    scripts/reference
+	    scripts/reference scripts/parity
 	@touch $@
 
 # The environment of JuliaFormatter is a project of the package's workspace. The workspace is resolved once, so the
@@ -129,6 +132,7 @@ reformat: $(JULIA_FORMAT_ENV)
 	scripts/format_julia.sh julia/test
 	scripts/format_julia.sh $(JULIA_TESTS)
 	scripts/format_julia.sh scripts/reference
+	scripts/format_julia.sh scripts/parity
 
 # Plain text checks of every tracked source file.
 
@@ -372,6 +376,13 @@ reference: $(REFERENCE_ENV)
 	    $(READ_PYTHON) $(SOMEGRAPHSPY)/somegraphspy/*.py; printf '}\n'; } > $(REFERENCE)/somegraphspy.json
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --write $(REFERENCE)/somegraphs_jl.json \
 	    $(REFERENCE)/somegraphspy.json
+
+# Capture the parity fixtures from the tests of SomeGraphs.jl at a commit (`make capture CAPTURE_COMMIT=<commit>`, by
+# default its HEAD), in a detached worktree of it (see scripts/parity/capture.sh). The schema module the capture loads
+# takes its dependencies from the resolved environment of the harness package. The gate never runs this.
+capture: $(JULIA_SCHEMA) $(JULIA_FORMAT_ENV)
+	scripts/parity/capture.sh $(SOMEGRAPHS_JL) $(CAPTURE_COMMIT) $(PARITY)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PARITY)
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 

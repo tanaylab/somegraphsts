@@ -1,0 +1,69 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "cliponaxis": false,
+            "fill": "tozeroy",
+            "hoverinfo": "none",
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [
+                1.0, 11.0, 20.999998092651367, 31.000003814697266, 41.000003814697266, 51.000003814697266,
+                60.999996185302734, 71.00000762939453, 81.00000762939453, 90.99999237060547, 100.99999237060547
+            ],
+            "y": [
+                1.0, 2.0, 5.0, 10.0, 17.000001907348633, 26.000001907348633, 37.000003814697266, 49.999996185302734,
+                64.99999237060547, 81.99999237060547, 100.99999237060547
+            ]
+        },
+        {
+            "cliponaxis": false,
+            "fill": "tozeroy",
+            "hoverinfo": "none",
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [1.0, 90.99999237060547],
+            "y": [51.000003814697266, 1.0]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 21, "t": 16 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "exponentformat": "SI",
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 2.004321336746216],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "type": "log",
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "exponentformat": "SI",
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 2.004321336746216],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "type": "log",
+            "zeroline": false
+        }
+    }
+}

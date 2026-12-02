@@ -1,0 +1,55 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "hoverinfo": "none",
+            "orientation": "h",
+            "showlegend": false,
+            "type": "bar",
+            "x": [
+                0.0, 0.8333333134651184, 0.7142857313156128, 0.625, 0.5555555820465088, 0.5, 0.4545454680919647,
+                0.4166666567325592, 0.38461539149284363, 0.3571428656578064, 0.3333333432674408
+            ],
+            "y": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+        },
+        {
+            "hoverinfo": "none",
+            "orientation": "h",
+            "showlegend": false,
+            "type": "bar",
+            "x": [
+                0.0, 0.1666666716337204, 0.2857142984867096, 0.375, 0.4444444477558136, 0.5, 0.5454545617103577,
+                0.5833333134651184, 0.6153846383094788, 0.6428571343421936, 0.6666666865348816
+            ],
+            "y": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "bargap": 0.05352798104286194,
+        "barmode": "relative",
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 19, "r": 19, "t": 10 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [{ "base": 0, "path": "bargap", "rate": 22, "scalar": "height" }],
+                "scalars": { "height": { "axis": "y" } }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "range": [0.0, 1.0],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "zeroline": true
+        },
+        "yaxis": { "automargin": true, "showgrid": false, "showticklabels": false }
+    }
+}

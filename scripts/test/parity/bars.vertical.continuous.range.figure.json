@@ -1,0 +1,112 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "hoverinfo": "none",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4"],
+            "y": [-1.0, 0.0, 1.0, 2.0],
+            "yaxis": "y3"
+        },
+        {
+            "hoverinfo": "none",
+            "marker": { "color": [0.75, 0.5, 0.25, 0.75], "coloraxis": "coloraxis" },
+            "name": "score",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4"],
+            "y": [1.0, 1.0, 1.0, 1.0]
+        },
+        {
+            "hoverinfo": "none",
+            "marker": { "color": [0.5, 0.6000000238418579, 0.699999988079071, 0.5], "coloraxis": "coloraxis2" },
+            "name": "other score",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4"],
+            "y": [1.0, 1.0, 1.0, 1.0],
+            "yaxis": "y2"
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "annotations": [
+            {
+                "font": { "size": 12 },
+                "showarrow": false,
+                "text": "score",
+                "x": 0,
+                "xanchor": "right",
+                "xref": "x domain",
+                "y": 0.5,
+                "yanchor": "middle",
+                "yref": "y domain"
+            },
+            {
+                "font": { "size": 12 },
+                "showarrow": false,
+                "text": "other score",
+                "x": 0,
+                "xanchor": "right",
+                "xref": "x domain",
+                "y": 0.5,
+                "yanchor": "middle",
+                "yref": "y2 domain"
+            }
+        ],
+        "bargap": 0.012944984249770641,
+        "coloraxis": { "cmax": 0.75, "cmin": 0.25, "showscale": false },
+        "coloraxis2": { "cmax": 0.75, "cmin": 0.25, "showscale": false },
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 14, "l": 72, "r": 10, "t": 16 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [
+                    { "base": 0, "path": "bargap", "rate": 8, "scalar": "width" },
+                    { "base": [0.0, 1.0], "path": "yaxis3.domain", "rate": [36.0, -0.0], "scalar": "height" },
+                    { "base": [0.0, 0.0], "path": "yaxis.domain", "rate": [-0.0, 16.0], "scalar": "height" },
+                    { "base": [0.0, 0.0], "path": "yaxis2.domain", "rate": [18.0, 34.0], "scalar": "height" }
+                ],
+                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": { "automargin": true, "showgrid": false, "showticklabels": false },
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.03809523954987526],
+            "gridcolor": "lightgrey",
+            "range": [0.0, 1.0],
+            "showgrid": true,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.04285714449360967, 0.08095238404348493],
+            "gridcolor": "lightgrey",
+            "range": [0.0, 1.0],
+            "showgrid": true,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "yaxis3": {
+            "automargin": true,
+            "domain": [0.08571428898721933, 1.0],
+            "gridcolor": "lightgrey",
+            "range": [-1.0, 2.0],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "zeroline": true
+        }
+    }
+}

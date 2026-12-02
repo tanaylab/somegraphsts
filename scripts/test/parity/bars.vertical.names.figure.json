@@ -1,0 +1,42 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "customdata": ["Foo", "Bar", "Baz", "Vaz"],
+            "hovertemplate": "%{customdata}<extra></extra>",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["Foo", "Bar", "Baz", "Vaz"],
+            "y": [-1.0, 0.0, 1.0, 2.0]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "bargap": 0.012288786470890045,
+        "font": { "family": "Lato, sans-serif" },
+        "hoverlabel": { "align": "left" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 39, "r": 10, "t": 16 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [{ "base": 0, "path": "bargap", "rate": 8, "scalar": "width" }],
+                "scalars": { "width": { "axis": "x" } }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": { "automargin": true, "showgrid": false, "showticklabels": true, "tickfont": { "size": 12 } },
+        "yaxis": {
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "range": [-1.0, 2.0],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "zeroline": true
+        }
+    }
+}

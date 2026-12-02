@@ -1,0 +1,166 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "base": -1.0e6,
+            "customdata": [
+                "Foo-0",
+                "Foo-1",
+                "Foo-2",
+                "Foo-3",
+                "Foo-4",
+                "Foo-5",
+                "Foo-6",
+                "Foo-7",
+                "Foo-8",
+                "Foo-9",
+                "Foo-10"
+            ],
+            "hovertemplate": "%{customdata}<extra></extra>",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
+            "y": [
+                1.0e6, 1.0000025849626064e6, 1.0000034594316483e6, 1.000004e6, 1.0000043923172951e6, 1.00000470043993e6,
+                1.0000049541964531e6, 1.0000051699252129e6, 1.0000053575520515e6, 1.0000055235619545e6,
+                1.0000056724252701e6
+            ],
+            "y0": 0.0
+        },
+        {
+            "base": -1.0e6,
+            "customdata": [
+                "Foo-0",
+                "Foo-1",
+                "Foo-2",
+                "Foo-3",
+                "Foo-4",
+                "Foo-5",
+                "Foo-6",
+                "Foo-7",
+                "Foo-8",
+                "Foo-9",
+                "Foo-10"
+            ],
+            "hovertemplate": "%{customdata}<extra></extra>",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
+            "y": [
+                1.0e6, 1.000001e6, 1.0000023219280243e6, 1.0000033219280243e6, 1.0000040874629021e6, 1.00000470043993e6,
+                1.0000052094535828e6, 1.0000056438560486e6, 1.0000060223679543e6, 1.0000063575520515e6,
+                1.0000066582117081e6
+            ],
+            "y0": 0.0,
+            "yaxis": "y2"
+        },
+        {
+            "base": -1.0e6,
+            "customdata": [
+                "Foo-0",
+                "Foo-1",
+                "Foo-2",
+                "Foo-3",
+                "Foo-4",
+                "Foo-5",
+                "Foo-6",
+                "Foo-7",
+                "Foo-8",
+                "Foo-9",
+                "Foo-10"
+            ],
+            "hovertemplate": "%{customdata}<extra></extra>",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
+            "y": [
+                1.0000056724252701e6, 1.0000055235619545e6, 1.0000053575520515e6, 1.0000051699252129e6,
+                1.0000049541964531e6, 1.00000470043993e6, 1.0000043923172951e6, 1.000004e6, 1.0000034594316483e6,
+                1.0000025849626064e6, 1.0e6
+            ],
+            "y0": 0.0
+        },
+        {
+            "base": -1.0e6,
+            "customdata": [
+                "Foo-0",
+                "Foo-1",
+                "Foo-2",
+                "Foo-3",
+                "Foo-4",
+                "Foo-5",
+                "Foo-6",
+                "Foo-7",
+                "Foo-8",
+                "Foo-9",
+                "Foo-10"
+            ],
+            "hovertemplate": "%{customdata}<extra></extra>",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
+            "y": [
+                1.0000066582117081e6, 1.0000063575520515e6, 1.0000060223679543e6, 1.0000056438560486e6,
+                1.0000052094535828e6, 1.00000470043993e6, 1.0000040874629021e6, 1.0000033219280243e6,
+                1.0000023219280243e6, 1.000001e6, 1.0e6
+            ],
+            "y0": 0.0,
+            "yaxis": "y2"
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "bargap": 0.03400309011340141,
+        "font": { "family": "Lato, sans-serif" },
+        "hoverlabel": { "align": "left" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 29, "r": 24, "t": 12 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [
+                    { "base": 0, "path": "bargap", "rate": 22, "scalar": "width" },
+                    { "base": [0.0, 0.5], "path": "yaxis.domain", "rate": [-0.0, -0.0], "scalar": "height" },
+                    { "base": [0.5, 1.0], "path": "yaxis2.domain", "rate": [-0.0, -0.0], "scalar": "height" }
+                ],
+                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "automargin": true,
+            "showgrid": false,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 }
+        },
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.5],
+            "gridcolor": "lightgrey",
+            "range": [6.658211708068848, 0.0],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "tickprefix": "<sub>2</sub>",
+            "zeroline": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.5, 1.0],
+            "gridcolor": "lightgrey",
+            "range": [0.0, 6.658211708068848],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "tickprefix": "<sub>2</sub>",
+            "zeroline": false
+        }
+    }
+}

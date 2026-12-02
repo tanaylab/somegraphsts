@@ -1,0 +1,121 @@
+{
+    "type": "LineGraph",
+    "value": {
+        "kind": "LineGraph",
+        "data": {
+            "kind": "LineGraphData",
+            "points": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+            "diagonal_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "figure_title": null,
+            "x": { "vector": { "$buffer": 0 }, "title": null },
+            "horizontal_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "vertical_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "y": { "vector": { "$buffer": 1 }, "title": null }
+        },
+        "configuration": {
+            "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": 8.0 },
+            "diagonal_bands": {
+                "high": {
+                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "middle": {
+                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "low": {
+                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                }
+            },
+            "show_points": false,
+            "y_axis": {
+                "grid_color": "lightgrey",
+                "title_font_size": 14,
+                "ticks_font_size": 12,
+                "position_value": null,
+                "show_ticks": true,
+                "position": "MinimumPosition",
+                "title": null,
+                "scale": {
+                    "minimum": null,
+                    "include_hidden": true,
+                    "percent": false,
+                    "ticks_digits": null,
+                    "log_regularization": 0.0,
+                    "maximum": null,
+                    "log_base": null
+                },
+                "ticks_angle": null,
+                "show_grid": true
+            },
+            "horizontal_bands": {
+                "high": {
+                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "middle": {
+                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "low": {
+                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                }
+            },
+            "same_scale": false,
+            "figure": {
+                "title_font_size": 17,
+                "paper_color": "white",
+                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
+                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "background_color": "white",
+                "data_size": { "height": null, "width": null },
+                "size": { "height": null, "width": null },
+                "legends_gap": 10
+            },
+            "kind": "LineGraphConfiguration",
+            "points_title": null,
+            "points_color": null,
+            "points_size": null,
+            "x_axis": {
+                "grid_color": "lightgrey",
+                "title_font_size": 14,
+                "ticks_font_size": 12,
+                "position_value": null,
+                "show_ticks": true,
+                "position": "MinimumPosition",
+                "title": null,
+                "scale": {
+                    "minimum": null,
+                    "include_hidden": true,
+                    "percent": false,
+                    "ticks_digits": null,
+                    "log_regularization": 0.0,
+                    "maximum": null,
+                    "log_base": null
+                },
+                "ticks_angle": null,
+                "show_grid": true
+            },
+            "vertical_bands": {
+                "high": {
+                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "middle": {
+                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "low": {
+                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                }
+            }
+        }
+    },
+    "buffers": [
+        { "dtype": "float64", "values": [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0] },
+        { "dtype": "float64", "values": [0.0, 1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 64.0, 81.0, 100.0] }
+    ]
+}

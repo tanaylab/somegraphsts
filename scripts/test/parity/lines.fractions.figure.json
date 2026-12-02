@@ -1,0 +1,66 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "cliponaxis": false,
+            "fill": "none",
+            "groupnorm": "fraction",
+            "hoverinfo": "none",
+            "mode": "lines",
+            "showlegend": false,
+            "stackgroup": "stacked",
+            "type": "scatter",
+            "x": [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0],
+            "y": [0.0, 1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 64.0, 81.0, 100.0]
+        },
+        {
+            "cliponaxis": false,
+            "fill": "none",
+            "groupnorm": "fraction",
+            "hoverinfo": "none",
+            "mode": "lines",
+            "showlegend": false,
+            "stackgroup": "stacked",
+            "type": "scatter",
+            "x": [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 90.0, 90.0, 100.0],
+            "y": [
+                50.0, 44.44444274902344, 38.88888931274414, 33.333335876464844, 27.77777862548828, 22.22222137451172,
+                16.666667938232422, 11.11111068725586, 5.5555572509765625, 0.0, 0.0, 0.0
+            ]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 32, "r": 21, "t": 16 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 1.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "zeroline": false
+        }
+    }
+}

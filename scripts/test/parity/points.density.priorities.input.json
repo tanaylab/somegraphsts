@@ -1,0 +1,322 @@
+{
+    "type": "PointsGraph",
+    "value": {
+        "kind": "PointsGraph",
+        "data": {
+            "points": {
+                "colors": { "vector": { "$buffer": 2 }, "title": null },
+                "entities": { "names": null, "mask": null, "order": { "$buffer": 3 }, "hover_lines": [] },
+                "sizes": { "vector": null, "title": null },
+                "label_directions": null
+            },
+            "diagonal_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "borders": {
+                "mask": null,
+                "colors": { "vector": null, "title": null },
+                "sizes": { "vector": null, "title": null }
+            },
+            "selection": { "box": null, "polygon": null },
+            "figure_title": null,
+            "x": { "vector": { "$buffer": 0 }, "title": null },
+            "horizontal_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "kind": "PointsGraphData",
+            "vertical_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "edges": {
+                "points": null,
+                "styles": null,
+                "colors": { "vector": null, "title": null },
+                "entities": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+                "sizes": { "vector": null, "title": null }
+            },
+            "y": { "vector": { "$buffer": 1 }, "title": null }
+        },
+        "configuration": {
+            "points": {
+                "outline_color": "white",
+                "colors": {
+                    "fixed": null,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "palette": { "kind": "NamedPalette", "name": "Viridis" },
+                    "legend": {
+                        "title_font_size": 14,
+                        "height": null,
+                        "column": null,
+                        "font_size": 12,
+                        "show": false,
+                        "order": null,
+                        "width": null
+                    }
+                },
+                "sizes": {
+                    "smallest": 6.0,
+                    "fixed": 16.0,
+                    "span": 12.0,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "legend": {
+                        "title_font_size": 14,
+                        "height": null,
+                        "column": null,
+                        "font_size": 12,
+                        "show": false,
+                        "order": null,
+                        "width": null
+                    }
+                },
+                "outline_width": 1.0
+            },
+            "edges_over_points": true,
+            "borders": {
+                "outline_color": "white",
+                "colors": {
+                    "fixed": null,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "palette": null,
+                    "legend": {
+                        "title_font_size": 14,
+                        "height": null,
+                        "column": null,
+                        "font_size": 12,
+                        "show": false,
+                        "order": null,
+                        "width": null
+                    }
+                },
+                "sizes": {
+                    "smallest": 2.0,
+                    "fixed": null,
+                    "span": 8.0,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "legend": {
+                        "title_font_size": 14,
+                        "height": null,
+                        "column": null,
+                        "font_size": 12,
+                        "show": false,
+                        "order": null,
+                        "width": null
+                    }
+                },
+                "outline_width": 1.0
+            },
+            "diagonal_bands": {
+                "high": {
+                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "middle": {
+                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "low": {
+                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                }
+            },
+            "y_axis": {
+                "grid_color": "lightgrey",
+                "title_font_size": 14,
+                "ticks_font_size": 12,
+                "position_value": null,
+                "show_ticks": true,
+                "position": "MinimumPosition",
+                "title": null,
+                "scale": {
+                    "minimum": -3.0,
+                    "include_hidden": true,
+                    "percent": false,
+                    "ticks_digits": null,
+                    "log_regularization": 0.0,
+                    "maximum": 3.0,
+                    "log_base": null
+                },
+                "ticks_angle": null,
+                "show_grid": true
+            },
+            "horizontal_bands": {
+                "high": {
+                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "middle": {
+                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "low": {
+                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                }
+            },
+            "same_scale": false,
+            "figure": {
+                "title_font_size": 17,
+                "paper_color": "white",
+                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
+                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "background_color": "white",
+                "data_size": { "height": null, "width": null },
+                "size": { "height": 200, "width": 200 },
+                "legends_gap": 10
+            },
+            "kind": "PointsGraphConfiguration",
+            "points_title": null,
+            "labels": {
+                "line": { "style": "SolidLine", "is_filled": false, "color": "grey", "width": 1.0 },
+                "font_size": 12,
+                "border": { "style": null, "is_filled": false, "color": null, "width": null },
+                "background_color": null,
+                "color": "black"
+            },
+            "edges_style": "SolidLine",
+            "x_axis": {
+                "grid_color": "lightgrey",
+                "title_font_size": 14,
+                "ticks_font_size": 12,
+                "position_value": null,
+                "show_ticks": true,
+                "position": "MinimumPosition",
+                "title": null,
+                "scale": {
+                    "minimum": -3.0,
+                    "include_hidden": true,
+                    "percent": false,
+                    "ticks_digits": null,
+                    "log_regularization": 0.0,
+                    "maximum": 3.0,
+                    "log_base": null
+                },
+                "ticks_angle": null,
+                "show_grid": true
+            },
+            "vertical_bands": {
+                "high": {
+                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "middle": {
+                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                },
+                "low": {
+                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "offset": null
+                }
+            },
+            "edges": {
+                "outline_color": "white",
+                "colors": {
+                    "fixed": null,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "palette": null,
+                    "legend": {
+                        "title_font_size": 14,
+                        "height": null,
+                        "column": null,
+                        "font_size": 12,
+                        "show": false,
+                        "order": null,
+                        "width": null
+                    }
+                },
+                "sizes": {
+                    "smallest": 2.0,
+                    "fixed": null,
+                    "span": 8.0,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "legend": {
+                        "title_font_size": 14,
+                        "height": null,
+                        "column": null,
+                        "font_size": 12,
+                        "show": false,
+                        "order": null,
+                        "width": null
+                    }
+                },
+                "outline_width": 1.0
+            }
+        }
+    },
+    "buffers": [
+        {
+            "dtype": "float64",
+            "values": [
+                0.2698393176826803, 0.21199888259395777, -1.1403772919081927, 0.015375662421357001, -1.067372097104871,
+                -0.05131680407322392, 1.1476690271171557, 0.2619998741581797, -0.3294624837610639, 0.3990906575326256,
+                0.016185972979333094, -0.6295842065710322, 1.74273570356108, -1.612316716623975, -1.2696818434826393,
+                -2.3942962323946806, -0.0683194741744384, -0.6991502371264332, 1.3005476302710504, -0.3156364801379863
+            ]
+        },
+        {
+            "dtype": "float64",
+            "values": [
+                -0.1764741545510277, 0.5007984744043152, -1.0092288051861404, 0.28862095432807144, 0.3216029374844889,
+                1.1177946117474804, 0.11865114901055787, -2.173777902643006, -0.5131646448399668, -0.4180196978042471,
+                -1.7758801658517032, 0.5019767811414706, 0.6519383169746722, 1.306115558967419, -0.6077449865370641,
+                0.6968047575410379, 1.7053341710917538, -0.6584463274588279, 0.9034430051864035, -0.631083973233279
+            ]
+        },
+        {
+            "dtype": "float32",
+            "values": [
+                0.1412793, 0.124310866, 0.09647551, 0.14162605, 0.08003335, 0.09455735, 0.069288544, 0.06840274,
+                0.14863892, 0.113590084, 0.0717934, 0.095127925, 0.07026497, 0.048160434, 0.09732084, 0.04597382,
+                0.0656635, 0.1372394, 0.074083805, 0.14332993
+            ]
+        },
+        { "dtype": "int32", "values": [15, 13, 16, 7, 6, 12, 10, 18, 4, 5, 11, 2, 14, 9, 1, 17, 0, 3, 19, 8] }
+    ]
+}

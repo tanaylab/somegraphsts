@@ -1,0 +1,150 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "coloraxis": "coloraxis",
+            "hoverinfo": "none",
+            "hoverongaps": false,
+            "name": "",
+            "transpose": true,
+            "type": "heatmap",
+            "x": [
+                0.5, 1.5, 2.5, 2.517883777618408, 3.517883777618408, 4.517883777618408, 4.535767555236816,
+                5.535767555236816, 6.535767555236816, 6.625186443328857, 7.625186443328857, 8.6251859664917,
+                8.643070220947266, 9.643070220947266, 10.643070220947266, 10.660953521728516, 11.660953521728516,
+                12.660953521728516
+            ],
+            "y": [0.5, 1.5, 2.5],
+            "z": {
+                "bdata": "ZmZmZmZmAEBmZmZmZmYQQM3MzMzMzPA/zczMzMzMAEAAAAAAAAD4fwAAAAAAAPh/exSuR+F68D97FK5H4XoAQD0K16NwPQBAPQrXo3A9EEAAAAAAAAD4fwAAAAAAAPh/UrgehetRAEBSuB6F61EQQKRwPQrXo/A/pHA9CtejAEAAAAAAAAD4fwAAAAAAAPh/KVyPwvUo8D8pXI/C9SgAQBSuR+F6FABAFK5H4XoUEEAAAAAAAAD4fwAAAAAAAPh/KVyPwvUoAEApXI/C9SgQQFK4HoXrUfA/UrgehetRAEAAAAAAAAD4fwAAAAAAAPh/AAAAAAAA8D8AAAAAAAAAQAAAAAAAAABAAAAAAAAAEEA=",
+                "dtype": "f8",
+                "shape": "17,2"
+            }
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "coloraxis": { "cmax": 4.100000381469727, "cmin": 1.0, "showscale": false },
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 10, "l": 10, "r": 10, "t": 10 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [
+                    {
+                        "base": [
+                            0.5, 1.5, 2.5, 2.5, 3.5, 4.5, 4.5, 5.5, 6.5, 6.5, 7.5, 8.5, 8.5, 9.5, 10.5, 10.5, 11.5, 12.5
+                        ],
+                        "path": "x",
+                        "rate": [
+                            0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 7.0, 7.0, 7.0, 8.0, 8.0, 8.0, 9.0, 9.0, 9.0
+                        ],
+                        "scalar": "columns",
+                        "trace": 0
+                    },
+                    { "base": [0.5, 12.5], "path": "xaxis.range", "rate": [0.0, 9.0], "scalar": "columns" },
+                    { "base": 2.5, "path": "shapes[0].x0", "rate": 0.0, "scalar": "columns" },
+                    { "base": 0.0, "path": "shapes[0].y0", "rate": -0.0, "scalar": "height" },
+                    { "base": 2.5, "path": "shapes[0].x1", "rate": 1.0, "scalar": "columns" },
+                    { "base": 1.0, "path": "shapes[0].y1", "rate": -0.0, "scalar": "height" },
+                    { "base": 4.5, "path": "shapes[1].x0", "rate": 1.0, "scalar": "columns" },
+                    { "base": 0.0, "path": "shapes[1].y0", "rate": -0.0, "scalar": "height" },
+                    { "base": 4.5, "path": "shapes[1].x1", "rate": 2.0, "scalar": "columns" },
+                    { "base": 1.0, "path": "shapes[1].y1", "rate": -0.0, "scalar": "height" },
+                    { "base": 6.5, "path": "shapes[2].x0", "rate": 2.0, "scalar": "columns" },
+                    { "base": 0.0, "path": "shapes[2].y0", "rate": -0.0, "scalar": "height" },
+                    { "base": 6.5, "path": "shapes[2].x1", "rate": 7.0, "scalar": "columns" },
+                    { "base": 1.0, "path": "shapes[2].y1", "rate": -0.0, "scalar": "height" },
+                    { "base": 8.5, "path": "shapes[3].x0", "rate": 7.0, "scalar": "columns" },
+                    { "base": 0.0, "path": "shapes[3].y0", "rate": -0.0, "scalar": "height" },
+                    { "base": 8.5, "path": "shapes[3].x1", "rate": 8.0, "scalar": "columns" },
+                    { "base": 1.0, "path": "shapes[3].y1", "rate": -0.0, "scalar": "height" },
+                    { "base": 10.5, "path": "shapes[4].x0", "rate": 8.0, "scalar": "columns" },
+                    { "base": 0.0, "path": "shapes[4].y0", "rate": -0.0, "scalar": "height" },
+                    { "base": 10.5, "path": "shapes[4].x1", "rate": 9.0, "scalar": "columns" },
+                    { "base": 1.0, "path": "shapes[4].y1", "rate": -0.0, "scalar": "height" }
+                ],
+                "scalars": {
+                    "columns": { "axis": "x", "entries": 12, "gap_pixels": 9, "part": [1.0, 0.0] },
+                    "height": { "axis": "y" },
+                    "width": { "axis": "x" }
+                }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "shapes": [
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 2.5,
+                "x1": 2.5178837552666664,
+                "y0": 0.0,
+                "y1": 1.0,
+                "yref": "paper"
+            },
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 4.517883755266666,
+                "x1": 4.535767510533333,
+                "y0": 0.0,
+                "y1": 1.0,
+                "yref": "paper"
+            },
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 6.535767510533333,
+                "x1": 6.625186286866665,
+                "y0": 0.0,
+                "y1": 1.0,
+                "yref": "paper"
+            },
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 8.625186286866665,
+                "x1": 8.643070042133331,
+                "y0": 0.0,
+                "y1": 1.0,
+                "yref": "paper"
+            },
+            {
+                "fillcolor": "white",
+                "layer": "above",
+                "line": { "width": 0 },
+                "type": "rect",
+                "x0": 10.643070042133331,
+                "x1": 10.660953797399998,
+                "y0": 0.0,
+                "y1": 1.0,
+                "yref": "paper"
+            }
+        ],
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "automargin": true,
+            "range": [0.5, 12.660953521728516],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "yaxis": {
+            "automargin": true,
+            "range": [0.5, 2.5],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        }
+    }
+}

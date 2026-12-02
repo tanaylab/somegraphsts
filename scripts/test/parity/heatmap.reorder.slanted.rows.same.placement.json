@@ -1,0 +1,5 @@
+{
+    "type": "HeatmapGraphPlacement",
+    "value": { "rows": { "hclust": null, "order": [1, 0, 2] }, "columns": { "hclust": null, "order": [1, 0, 2] } },
+    "buffers": []
+}

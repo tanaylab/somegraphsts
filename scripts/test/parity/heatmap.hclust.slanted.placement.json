@@ -1,0 +1,18 @@
+{
+    "type": "HeatmapGraphPlacement",
+    "value": {
+        "rows": { "hclust": null, "order": [0, 1, 2] },
+        "columns": {
+            "hclust": {
+                "lefts": [0, 4, 5],
+                "rights": [1, 2, 3],
+                "heights": [1.7320508075688772, 1.7320508075688772, 1.7320508075688772],
+                "order": [0, 1, 2, 3],
+                "linkage": "single",
+                "sizes": [2, 3, 4]
+            },
+            "order": [0, 1, 2, 3]
+        }
+    },
+    "buffers": []
+}

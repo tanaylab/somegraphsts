@@ -1,0 +1,151 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "coloraxis": "coloraxis",
+            "hoverinfo": "none",
+            "hoverongaps": false,
+            "name": "",
+            "transpose": true,
+            "type": "heatmap",
+            "x": [0.5, 1.5, 2.5, 3.5, 4.5],
+            "xaxis": "x2",
+            "y": [0.5, 1.5, 2.5, 3.5],
+            "yaxis": "y2",
+            "z": {
+                "bdata": "AAAAAAAA4EAAAABBAACAPwAAwEAAABBBAAAAQAAAoEAAACBBAABAQAAAgEAAADBB",
+                "dtype": "f4",
+                "shape": "4,3"
+            }
+        },
+        {
+            "hoverinfo": "none",
+            "marker": {
+                "color": [0.3010300099849701, 0.1760912537574768, 0.0, 0.3010300099849701],
+                "coloraxis": "coloraxis2"
+            },
+            "name": "score",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4"],
+            "xaxis": "x2",
+            "y": [1.0, 1.0, 1.0, 1.0]
+        },
+        {
+            "hoverinfo": "none",
+            "marker": { "color": ["black", "darkgray", "lightgray"] },
+            "name": "is",
+            "orientation": "h",
+            "showlegend": false,
+            "type": "bar",
+            "x": [1.0, 1.0, 1.0],
+            "y": ["1", "2", "3"],
+            "yaxis": "y2"
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "annotations": [
+            {
+                "font": { "size": 12 },
+                "showarrow": false,
+                "text": "score",
+                "x": 0,
+                "xanchor": "right",
+                "xref": "x domain",
+                "y": 0.5,
+                "yanchor": "middle",
+                "yref": "y domain"
+            },
+            {
+                "font": { "size": 12 },
+                "showarrow": false,
+                "text": "is",
+                "textangle": -90,
+                "x": 0.5,
+                "xanchor": "center",
+                "xref": "x domain",
+                "y": 0,
+                "yanchor": "top",
+                "yref": "y domain"
+            }
+        ],
+        "bargap": 0,
+        "coloraxis": { "cmax": 11.0, "cmin": 0.0, "showscale": false },
+        "coloraxis2": {
+            "cmax": 0.3010300099849701,
+            "cmin": 0.0,
+            "colorbar": {
+                "len": 0.5,
+                "lenmode": "fraction",
+                "thickness": 30,
+                "tickfont": { "size": 12 },
+                "tickmode": "array",
+                "ticktext": ["1.0", "1.2", "1.4", "1.6", "1.8", "2.0"],
+                "tickvals": [
+                    0.0, 0.07918124604762489, 0.14612803567823807, 0.2041199826559248, 0.25527250510330607,
+                    0.3010299956639812
+                ],
+                "title": { "font": { "size": 14 }, "text": "score" },
+                "x": 1,
+                "xanchor": "left",
+                "xpad": 10.0,
+                "y": 1.0,
+                "yanchor": "top",
+                "ypad": 0
+            },
+            "showscale": true
+        },
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 21, "l": 41, "r": 69, "t": 10 },
+        "meta": {
+            "some_graphs_pixels": {
+                "patches": [
+                    { "base": [0.0, 1.0], "path": "yaxis2.domain", "rate": [18.0, -0.0], "scalar": "height" },
+                    { "base": [0.0, 1.0], "path": "xaxis2.domain", "rate": [18.0, -0.0], "scalar": "width" },
+                    { "base": [0.0, 0.0], "path": "yaxis.domain", "rate": [-0.0, 16.0], "scalar": "height" },
+                    { "base": [0.0, 0.0], "path": "xaxis.domain", "rate": [-0.0, 16.0], "scalar": "width" }
+                ],
+                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
+            }
+        },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.02711864374577999],
+            "range": [0.0, 1.0],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "xaxis2": {
+            "automargin": true,
+            "domain": [0.03050847421400249, 1.0],
+            "range": [0.5, 4.5],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.03818615898489952],
+            "range": [0.0, 1.0],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.04295942885801196, 1.0],
+            "range": [0.5, 3.5],
+            "showgrid": false,
+            "showticklabels": false,
+            "zeroline": false
+        }
+    }
+}

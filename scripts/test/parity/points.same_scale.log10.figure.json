@@ -1,0 +1,67 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "cliponaxis": false,
+            "customdata": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            "hoverinfo": "none",
+            "marker": { "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [
+                1.0, 11.0, 20.999998092651367, 31.000003814697266, 41.000003814697266, 51.000003814697266,
+                60.999996185302734, 71.00000762939453, 81.00000762939453, 90.99999237060547, 100.99999237060547
+            ],
+            "y": [
+                1.0, 2.0, 5.0, 10.0, 17.000001907348633, 26.000001907348633, 37.000003814697266, 49.999996185302734,
+                64.99999237060547, 81.99999237060547, 100.99999237060547
+            ]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 21, "t": 17 },
+        "meta": { "some_graphs_axis_lines": { "xaxis": 0.0, "yaxis": 0.0 } },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "autorange": true,
+            "autorangeoptions": { "clipmax": 100.99999237060547, "clipmin": 1.0, "include": [1.0, 100.99999237060547] },
+            "constrain": "range",
+            "exponentformat": "SI",
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "type": "log",
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "autorange": true,
+            "autorangeoptions": { "clipmax": 100.99999237060547, "clipmin": 1.0, "include": [1.0, 100.99999237060547] },
+            "constrain": "range",
+            "exponentformat": "SI",
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "scaleanchor": "x",
+            "scaleratio": 1,
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12 },
+            "type": "log",
+            "zeroline": false
+        }
+    }
+}
