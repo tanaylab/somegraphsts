@@ -1,18 +1,23 @@
-// The points graph: a scatter of points, maybe with edges between them. This validates it, then draws it as a Plotly
-// figure.
+// The scatter graphs: the points graph (a scatter of points, maybe with edges between them) and the line graph. This
+// validates them, then draws them as Plotly figures.
 
-import type {
-    AxisConfiguration,
-    Edge,
-    LabelDirection,
-    LabelsConfiguration,
-    MaybePixelSize,
+import {
+    type AxisConfiguration,
+    type Edge,
+    type LabelDirection,
+    type LabelsConfiguration,
+    LineGraph,
+    type LineGraphConfiguration,
+    type LineGraphData,
+    LinesGraph,
+    type LineStyle,
+    type MaybePixelSize,
     PointsGraph,
-    PointsGraphConfiguration,
-    PointsGraphData,
-    ScaleConfiguration,
-    ScattersConfiguration,
-    SelectionData,
+    type PointsGraphConfiguration,
+    type PointsGraphData,
+    type ScaleConfiguration,
+    type ScattersConfiguration,
+    type SelectionData,
 } from "../schema/types.ts";
 import type { IntegerArray, NumberArray } from "../schema_support.ts";
 import {
@@ -52,6 +57,8 @@ import {
     configured_colors,
     type ConfiguredColors,
     entities_hovers,
+    far_range,
+    FAR_TRACE_RANGE_SPANS,
     final_scaled_range,
     finalize_layout,
     is_plotly_object,
@@ -116,16 +123,38 @@ import {
 } from "./validations.ts";
 
 /**
- * Validate a points graph before it is drawn: its data, its configuration, and their combination.
+ * Validate a scatter graph before it is drawn: its data, its configuration, and their combination.
  *
  * @param graph The graph.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function validate_graph(graph: PointsGraph): void {
-    validate_points_graph_data(["data"], graph.data);
-    validate_points_graph_configuration(["configuration"], graph.configuration);
-    validate_points_graph(graph);
+export function validate_graph(graph: PointsGraph | LineGraph | LinesGraph): void {
+    if (graph instanceof PointsGraph) {
+        validate_points_graph_data(["data"], graph.data);
+        validate_points_graph_configuration(["configuration"], graph.configuration);
+        validate_points_graph(graph);
+    } else if (graph instanceof LineGraph) {
+        validate_line_graph_data(["data"], graph.data);
+        validate_line_graph_configuration(["configuration"], graph.configuration);
+        validate_line_graph(graph);
+    } else {
+        throw undrawn_graph_error(graph);
+    }
 }
+
+// The error for a `graph` which isn't drawn: a lines graph, or not a scatter graph at all.
+function undrawn_graph_error(graph: unknown): Error {
+    if (graph instanceof LinesGraph) {
+        return new Error("not implemented: drawing a LinesGraph");
+    }
+    return new Error("not a PointsGraph, LineGraph or LinesGraph");
+}
+
+// A scatter graph which is drawn.
+type ScattersGraph = PointsGraph | LineGraph;
+
+// The configuration of a scatter graph which is drawn.
+type ScattersGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration;
 
 // Validate the configuration of the points, the borders or the edges.
 function validate_scatters_configuration(where: Where, scatters: ScattersConfiguration): void {
@@ -181,6 +210,40 @@ function validate_points_graph_configuration(where: Where, configuration: Points
         );
     }
 
+    validate_configured_matching_scales(where, configuration);
+}
+
+// Validate the configuration of a line graph. The size and color of the points require showing them. Diagonal bands
+// and the same scale require matching scales of the axes.
+function validate_line_graph_configuration(where: Where, configuration: LineGraphConfiguration): void {
+    validate_figure_configuration([...where, "figure"], configuration.figure);
+    validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
+    validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
+    validate_line_configuration([...where, "line"], configuration.line);
+    validate_is_above([...where, "points_size"], configuration.points_size, 0, "float32");
+    validate_is_color([...where, "points_color"], configuration.points_color);
+    validate_bands_configuration([...where, "vertical_bands"], configuration.vertical_bands, configuration.x_axis);
+    validate_bands_configuration([...where, "horizontal_bands"], configuration.horizontal_bands, configuration.y_axis);
+    validate_bands_configuration([...where, "diagonal_bands"], configuration.diagonal_bands, configuration.x_axis);
+
+    if (!configuration.show_points) {
+        for (const field of ["points_size", "points_color"] as const) {
+            if (configuration[field] !== null) {
+                const field_where = [...where, field];
+                throw new InvalidGraphError(
+                    field_where,
+                    `can't specify ${location(field_where)} w/o ${location([...where, "show_points"])}`,
+                );
+            }
+        }
+    }
+
+    validate_configured_matching_scales(where, configuration);
+}
+
+// Validate that the axes of the configuration (`where`) of a scatter graph have matching scales, if its diagonal bands
+// or its same scale require them.
+function validate_configured_matching_scales(where: Where, configuration: ScattersGraphConfiguration): void {
     const diagonal_bands = configuration.diagonal_bands;
     if (
         diagonal_bands.low.offset !== null ||
@@ -238,7 +301,7 @@ function validate_points_graph_data(where: Where, data: PointsGraphData): void {
     validate_hover_formats(points_entities_where, points.entities.hover_lines);
     validate_vector_length([...points_entities_where, "mask"], points.entities.mask, x_where, n_points);
     validate_mask_is_not_empty([...points_entities_where, "mask"], points.entities.mask);
-    validate_entities_order(points_entities_where, points.entities, x_where, n_points);
+    validate_entities_order(points_entities_where, points.entities, x_where, n_points, { is_ordered: true });
     const label_directions_where = [...points_where, "label_directions"];
     const label_directions = points.label_directions;
     validate_vector_length(label_directions_where, label_directions, x_where, n_points);
@@ -272,7 +335,7 @@ function validate_points_graph_data(where: Where, data: PointsGraphData): void {
     validate_hover_lines_length(edges_entities_where, edges.entities.hover_lines, edge_points_where, n_edges);
     validate_hover_formats(edges_entities_where, edges.entities.hover_lines);
     validate_vector_length([...edges_entities_where, "mask"], edges.entities.mask, edge_points_where, n_edges);
-    validate_entities_order(edges_entities_where, edges.entities, edge_points_where, n_edges);
+    validate_entities_order(edges_entities_where, edges.entities, edge_points_where, n_edges, { is_ordered: true });
 
     const edges_colors = edges.colors.vector;
     if (edges_colors !== null && !is_string_vector(edges_colors)) {
@@ -293,6 +356,26 @@ function validate_points_graph_data(where: Where, data: PointsGraphData): void {
     });
 
     validate_selection([...where, "selection"], data.selection);
+}
+
+// Validate the data of a line graph. The coordinates are required, numeric and finite. The hovers and the mask of the
+// points have an entry per point. The points have no order, since they are connected in the order of their data.
+function validate_line_graph_data(where: Where, data: LineGraphData): void {
+    const x_where = [...where, "x", "vector"];
+    const y_where = [...where, "y", "vector"];
+    const xs = validate_numeric_values(x_where, data.x.vector, true);
+    validate_numeric_values(y_where, data.y.vector, true);
+
+    validate_vector_is_not_empty(x_where, xs);
+    const n_points = xs.length;
+    validate_vector_length(y_where, data.y.vector, x_where, n_points);
+
+    const points_where = [...where, "points"];
+    validate_hover_lines_length(points_where, data.points.hover_lines, x_where, n_points);
+    validate_hover_formats(points_where, data.points.hover_lines);
+    validate_vector_length([...points_where, "mask"], data.points.mask, x_where, n_points);
+    validate_mask_is_not_empty([...points_where, "mask"], data.points.mask);
+    validate_entities_order(points_where, data.points, x_where, n_points, { is_ordered: false });
 }
 
 // Validate a selection: a box or a polygon (not both), with finite coordinates, a box's limits in order, and a polygon
@@ -354,8 +437,7 @@ function validate_points_graph(graph: PointsGraph): void {
     const data = graph.data;
     const configuration = graph.configuration;
 
-    validate_values(["data", "x", "vector"], numeric_values(data.x), ["configuration", "x_axis"], configuration.x_axis);
-    validate_values(["data", "y", "vector"], numeric_values(data.y), ["configuration", "y_axis"], configuration.y_axis);
+    validate_scatters_graph_coordinates(graph);
 
     validate_colors(
         ["data", "points", "colors", "vector"],
@@ -396,6 +478,29 @@ function validate_points_graph(graph: PointsGraph): void {
         }
     }
 
+    validate_scatters_graph_bands(graph);
+    validate_graph_selection(graph);
+}
+
+// Validate the combination of the data and the configuration of a line graph.
+function validate_line_graph(graph: LineGraph): void {
+    validate_scatters_graph_coordinates(graph);
+    validate_scatters_graph_bands(graph);
+}
+
+// Along a log scale axis, the coordinates of a scatter graph plus the axis' log regularization must be above zero.
+function validate_scatters_graph_coordinates(graph: ScattersGraph): void {
+    const data = graph.data;
+    const configuration = graph.configuration;
+    validate_values(["data", "x", "vector"], numeric_values(data.x), ["configuration", "x_axis"], configuration.x_axis);
+    validate_values(["data", "y", "vector"], numeric_values(data.y), ["configuration", "y_axis"], configuration.y_axis);
+}
+
+// Validate the combination of the bands' data and configuration of a scatter graph. Diagonal bands, from either,
+// require matching scales of the axes.
+function validate_scatters_graph_bands(graph: ScattersGraph): void {
+    const data = graph.data;
+    const configuration = graph.configuration;
     const bands = configuration.diagonal_bands;
     const bands_data = data.diagonal_bands;
     if (
@@ -422,8 +527,6 @@ function validate_points_graph(graph: PointsGraph): void {
         configuration.y_axis,
     );
     validate_graph_bands("diagonal_bands", configuration.diagonal_bands, data.diagonal_bands, configuration.x_axis);
-
-    validate_graph_selection(graph);
 }
 
 // Along a log scale axis, the coordinates of the selection plus the axis' log regularization must be above zero, as
@@ -465,10 +568,15 @@ function validate_selection_coordinate(
 }
 
 /**
- * The Plotly figure of a points graph, after validating it. Each shown point is a marker. A point outside the explicit
- * range of an axis is clamped to the plot's border, as an arrow pointing toward its real place. The hover of a point
- * shows its name and its hover lines. The `customdata` of each marker is the (1-based) index of its point, so a
- * selection can be mapped back to the points.
+ * The Plotly figure of a points graph or a line graph, after validating it. Drawing a lines graph is not implemented.
+ *
+ * In both graphs, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
+ * plot, and the fills between them, which are shapes of the layout. With the same scale, Plotly keeps one unit the
+ * same length on both axes, and the layout's `meta` holds the value at which each axis line is, for the page's script.
+ *
+ * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
+ * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
+ * The `customdata` of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.
  *
  * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
  * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
@@ -478,22 +586,35 @@ function validate_selection_coordinate(
  * axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
  * in the side panel, right of the plot.
  *
- * A `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the plot, and the
- * fills between them, which are shapes of the layout. A selection is a Plotly selection, which outlines it and
- * highlights the points inside it. With the same scale, Plotly keeps one unit the same length on both axes, and the
- * layout's `meta` holds the value at which each axis line is, for the page's script.
+ * A selection is a Plotly selection, which outlines it and highlights the points inside it.
  *
  * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
  * are placed so they hide each other and the markers as little as possible. The layout's `meta` holds what the page's
  * script needs to place them again, for the plot area as Plotly draws it.
  *
+ * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
+ * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
+ * shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis,
+ * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
+ * fill are.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
-    validate_graph(graph);
+export function graph_to_figure(graph: PointsGraph | LineGraph | LinesGraph): PlotlyFigure {
+    if (graph instanceof PointsGraph) {
+        validate_graph(graph);
+        return points_graph_to_figure(graph);
+    } else if (graph instanceof LineGraph) {
+        validate_graph(graph);
+        return line_graph_to_figure(graph);
+    }
+    throw undrawn_graph_error(graph);
+}
 
+// The Plotly figure of a valid points graph (see `graph_to_figure`).
+function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
@@ -974,20 +1095,25 @@ function push_edge_traces(
 // Whether (and how) a value was clamped into the axis' explicit range.
 type Clamping = "NotClamped" | "ClampedToMinimum" | "ClampedToMaximum";
 
-// The scaled values of an axis, their range, and how each value was clamped.
+// The scaled values of an axis, and their range.
 interface ScaledData {
     readonly scale_configuration: ScaleConfiguration;
     readonly values: readonly number[];
     readonly range: Range;
+}
+
+// The scaled values of an axis, their range, and how each value was clamped.
+interface ClampedScaledData extends ScaledData {
     readonly clamping_per_value: readonly Clamping[];
 }
 
-// The scaled values of an axis, and their range (which covers the hidden values too, unless the axis says otherwise).
+// The scaled values of an axis, their range (which covers the hidden values too, unless the axis says otherwise), and
+// how each value was clamped.
 function scaled_data(
     axis_configuration: AxisConfiguration,
     values: ArrayLike<number>,
     mask: readonly boolean[] | null,
-): ScaledData {
+): ClampedScaledData {
     const scale = axis_configuration.scale;
     const scaled_values = scale_axis_values(scale, values);
     const ranged_values = range_values(scale, scaled_values, mask);
@@ -1117,22 +1243,27 @@ function configured_pixel_size(configured: ConfiguredScatters, index: number): n
     return configured.pixel_size ?? (configured.pixel_sizes?.[index] as number);
 }
 
-// The markers of a scatter graph, which may extend past the plot's border: the scaled `xs` and `ys` of each marker, and
-// its `radii` in pixels.
+// The markers of a scatter graph, which may extend past the plot's border: the scaled `xs` and `ys` of each marker
+// (`ys` is `null` when Plotly stacks the values), and its `radii` in pixels.
 interface ScatterMarkers {
     readonly xs: readonly number[];
-    readonly ys: readonly number[];
+    readonly ys: readonly number[] | null;
     readonly radii: readonly number[];
+}
+
+// The markers of the points of a points graph, whose `ys` are known.
+interface PointsMarkers extends ScatterMarkers {
+    readonly ys: readonly number[];
 }
 
 // The markers of the shown points of a points graph, which are as large as their borders, if `configured_borders` are
 // drawn. A clamped point is an arrow whose tip is at the plot's border, so it doesn't extend past it.
 function points_markers(options: {
-    readonly scaled_points_xs: ScaledData;
-    readonly scaled_points_ys: ScaledData;
+    readonly scaled_points_xs: ClampedScaledData;
+    readonly scaled_points_ys: ClampedScaledData;
     readonly configured_points: ConfiguredScatters;
     readonly configured_borders: ConfiguredScatters | null;
-}): ScatterMarkers {
+}): PointsMarkers {
     const { scaled_points_xs, scaled_points_ys, configured_points, configured_borders } = options;
     const xs: number[] = [];
     const ys: number[] = [];
@@ -1166,7 +1297,22 @@ function point_marker_radius(
     return Math.max(radius, border_radius);
 }
 
-// Plotly's default colors, which it gives in turn to each trace that doesn't specify one.
+// Plotly's default size of a marker (in pixels), when its size isn't set.
+const PLOTLY_MARKER_SIZE = 6;
+
+// The markers of the shown points of a line, of the `points_size` (or Plotly's default).
+function line_markers(options: {
+    readonly shown_points_xs: readonly number[];
+    readonly shown_points_ys: readonly number[];
+    readonly points_size: number | null;
+}): ScatterMarkers {
+    const { shown_points_xs, shown_points_ys, points_size } = options;
+    const radius = (points_size ?? PLOTLY_MARKER_SIZE) / 2;
+    return { xs: shown_points_xs, ys: shown_points_ys, radii: shown_points_xs.map(() => radius) };
+}
+
+// Plotly's default colors, which it gives in turn to each trace that doesn't specify one. A fill baseline (see
+// `fill_to_bottom_mode`) takes one of these too, so the color of a line is pinned to the default it would have had.
 const PLOTLY_DEFAULT_COLORS = [
     "#1f77b4",
     "#ff7f0e",
@@ -1197,8 +1343,8 @@ function pinned_trace_color(color: string | null, position: number, is_pinned: b
 function push_points_traces(
     traces: PlotlyObject[],
     options: {
-        readonly scaled_points_xs: ScaledData;
-        readonly scaled_points_ys: ScaledData;
+        readonly scaled_points_xs: ClampedScaledData;
+        readonly scaled_points_ys: ClampedScaledData;
         readonly configured_points: ConfiguredScatters;
         readonly points_hovers: readonly string[] | null;
         readonly color_per_point: (string | null)[] | null;
@@ -1269,8 +1415,8 @@ function push_points_traces(
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
-        readonly scaled_points_xs: ScaledData;
-        readonly scaled_points_ys: ScaledData;
+        readonly scaled_points_xs: ClampedScaledData;
+        readonly scaled_points_ys: ClampedScaledData;
         readonly configured_points: ConfiguredScatters;
         readonly points_hovers: readonly string[] | null;
         readonly color_per_point: (string | null)[] | null;
@@ -1330,7 +1476,7 @@ function push_points_trace(
     // A trace of the points of the `part_mask`, which are drawn as arrows if they are clamped. These are left out of
     // the legend, which shows the symbol of a trace's first point.
     const part_trace = (part_mask: readonly boolean[] | null, is_clamped: boolean): PlotlyObject => {
-        const hovers = points_hovers === null ? null : masked_values(points_hovers, part_mask, order);
+        const hovers = masked_values(points_hovers, part_mask, order);
         const angles = is_clamped
             ? masked_values(
                   x_clamping_per_point.map((x_clamping, index) =>
@@ -1409,11 +1555,188 @@ function push_points_trace(
     traces.push(part_trace(is_clamped_per_point, true));
 }
 
-// The layout of a scatter graph of a figure `size`: the figure, its shapes, the axes, and the markers which extend past
-// the plot's border, whose content is added to the `sides_content`. With the same scale, Plotly may widen a range or
-// shrink a domain, so the page's script needs the value at which each axis line is.
+// The Plotly figure of a valid line graph (see `graph_to_figure`).
+function line_graph_to_figure(graph: LineGraph): PlotlyFigure {
+    const data = graph.data;
+    const configuration = graph.configuration;
+    const mask = data.points.mask;
+    // The coordinates were validated to be numeric.
+    const scaled_points_xs = scaled_data(configuration.x_axis, numeric_values(data.x) as NumberArray, mask);
+    const scaled_points_ys = scaled_data(configuration.y_axis, numeric_values(data.y) as NumberArray, mask);
+
+    const hovers = masked_values(entities_hovers(data.points, configuration.points_title), mask, null);
+
+    // The hidden points are left out of the line, but not out of the ranges.
+    const shown_points_xs: ScaledData = {
+        scale_configuration: scaled_points_xs.scale_configuration,
+        values: masked_values(scaled_points_xs.values, mask, null),
+        range: scaled_points_xs.range,
+    };
+    const shown_points_ys: ScaledData = {
+        scale_configuration: scaled_points_ys.scale_configuration,
+        values: masked_values(scaled_points_ys.values, mask, null),
+        range: scaled_points_ys.range,
+    };
+
+    const traces: PlotlyObject[] = [];
+    const line = configuration.line;
+    const fill = line.is_filled
+        ? fill_to_bottom_mode(traces, {
+              y_axis: configuration.y_axis,
+              scaled_points_xs: shown_points_xs,
+              scaled_ys_range: scaled_points_ys.range,
+          })
+        : null;
+
+    push_line_trace(traces, {
+        scaled_points_xs: shown_points_xs,
+        scaled_points_ys: shown_points_ys,
+        hovers,
+        line_color: pinned_trace_color(line.color, 1, line.is_filled && is_fill_baseline_needed(configuration.y_axis)),
+        line_width: line.width,
+        line_style: line.style,
+        mode: configuration.show_points ? "lines+markers" : "lines",
+        points_size: configuration.points_size,
+        points_color: configuration.points_color,
+        fill,
+    });
+
+    const shapes: PlotlyObject[] = [];
+    push_vertical_bands_shapes(
+        shapes,
+        configuration.x_axis,
+        scaled_points_xs.range,
+        data.vertical_bands,
+        configuration.vertical_bands,
+    );
+    push_horizontal_bands_shapes(
+        shapes,
+        configuration.y_axis,
+        scaled_points_ys.range,
+        data.horizontal_bands,
+        configuration.horizontal_bands,
+    );
+    push_diagonal_bands_shapes(
+        shapes,
+        configuration.x_axis,
+        scaled_points_xs.range,
+        scaled_points_ys.range,
+        data.diagonal_bands,
+        configuration.diagonal_bands,
+    );
+
+    const markers = configuration.show_points
+        ? line_markers({
+              shown_points_xs: shown_points_xs.values,
+              shown_points_ys: shown_points_ys.values,
+              points_size: configuration.points_size,
+          })
+        : null;
+    const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+        const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+        const layout = scatters_layout(graph, {
+            size,
+            scaled_xs_range: scaled_points_xs.range,
+            scaled_ys_range: scaled_points_ys.range,
+            shapes,
+            has_legend: false,
+            has_hovers: hovers !== null,
+            sides_content,
+            markers,
+        });
+        set_layout_margins(layout, configuration.figure, sides_content);
+        fit_same_scale_domains(layout, configuration);
+        return layout;
+    });
+
+    return plotly_figure(traces, layout);
+}
+
+// Whether filling a line down to the bottom of the Y axis needs a baseline trace (see `fill_to_bottom_mode`).
+function is_fill_baseline_needed(y_axis: AxisConfiguration): boolean {
+    return y_axis.scale.log_base === "Log2Base";
+}
+
+// The Plotly fill mode for filling a line down to the bottom of the Y axis. Plotly's `tozeroy` fills down to zero,
+// which is the bottom of a Plotly log axis, but is the scaled value of 1 on a `Log2Base` axis. There this pushes a
+// hidden baseline trace far below the bottom of the axis, and fills down to it instead, so the fill reaches the plot's
+// bottom even if the axis is widened.
+function fill_to_bottom_mode(
+    traces: PlotlyObject[],
+    options: {
+        readonly y_axis: AxisConfiguration;
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_ys_range: Range;
+    },
+): string {
+    const { y_axis, scaled_points_xs, scaled_ys_range } = options;
+    if (!is_fill_baseline_needed(y_axis)) {
+        return "tozeroy";
+    }
+    const far_scaled_ys_range = far_range(scaled_ys_range, y_axis.scale, FAR_TRACE_RANGE_SPANS);
+    traces.push({
+        type: "scatter",
+        x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
+        y: scaled_points_xs.values.map(() => far_scaled_ys_range.minimum),
+        mode: "lines",
+        line: { width: 0 },
+        hoverinfo: "skip",
+        showlegend: false,
+    });
+    return "tonexty";
+}
+
+// Push the trace of a line through the (shown) points, with their `hovers` (if any). The points are drawn as markers if
+// the `mode` says so. The `fill` (if any) is the Plotly fill mode. A line without a style isn't drawn, but its points
+// and its fill are.
+function push_line_trace(
+    traces: PlotlyObject[],
+    options: {
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_points_ys: ScaledData;
+        readonly hovers: readonly string[] | null;
+        readonly line_color: string | null;
+        readonly line_width: number | null;
+        readonly line_style: LineStyle | null;
+        readonly mode: string;
+        readonly points_size: number | null;
+        readonly points_color: string | null;
+        readonly fill: string | null;
+    },
+): void {
+    const { scaled_points_xs, scaled_points_ys, hovers, line_style } = options;
+    traces.push({
+        type: "scatter",
+        x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
+        y: plotly_axis_values(scaled_points_ys.scale_configuration, scaled_points_ys.values),
+        text: hovers,
+        hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
+        hoverinfo: hovers === null ? "none" : null,
+        marker: { size: options.points_size, color: options.points_color },
+        showlegend: false,
+        mode: options.mode,
+        // Plotly colors a fill by its line, and only a line mode has a line, so a line which isn't drawn has no width.
+        line: {
+            color: options.line_color,
+            width: line_style === null ? 0 : options.line_width,
+            dash: line_style === null ? null : plotly_line_dash(line_style),
+        },
+        fill: options.fill,
+        // Markers at the plot's border extend past it, into the margins which hold them.
+        cliponaxis: false,
+    });
+}
+
+// The titles of the X and Y axes given in the data of a scatter graph.
+function data_axes_titles(graph: ScattersGraph): readonly [string | null, string | null] {
+    return [graph.data.x.title, graph.data.y.title];
+}
+
+// The layout of a scatter graph of a figure `size`: the figure, its shapes, the axes, and the markers (if any) which
+// extend past the plot's border, whose content is added to the `sides_content`. With the same scale, Plotly may widen a
+// range or shrink a domain, so the page's script needs the value at which each axis line is.
 function scatters_layout(
-    graph: PointsGraph,
+    graph: ScattersGraph,
     options: {
         readonly size: MaybePixelSize;
         readonly scaled_xs_range: Range;
@@ -1422,7 +1745,7 @@ function scatters_layout(
         readonly has_legend: boolean;
         readonly has_hovers: boolean;
         readonly sides_content: SidesContent;
-        readonly markers: ScatterMarkers;
+        readonly markers: ScatterMarkers | null;
     },
 ): PlotlyLayout {
     const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, markers } = options;
@@ -1436,15 +1759,18 @@ function scatters_layout(
         shapes,
     });
 
+    const [x_axis_title, y_axis_title] = data_axes_titles(graph);
     const x_axis = configuration.x_axis;
     const y_axis = configuration.y_axis;
     const [shown_xs_range, shown_ys_range] = shown_ranges(configuration, scaled_xs_range, scaled_ys_range);
 
-    add_markers(sides_content, {
-        x_fractions: range_fractions(markers.xs, shown_xs_range),
-        y_fractions: range_fractions(markers.ys, shown_ys_range),
-        radii: markers.radii,
-    });
+    if (markers !== null) {
+        add_markers(sides_content, {
+            x_fractions: range_fractions(markers.xs, shown_xs_range),
+            y_fractions: markers.ys === null ? null : range_fractions(markers.ys, shown_ys_range),
+            radii: markers.radii,
+        });
+    }
 
     const x_line_place = axis_line_place(x_axis, {
         field: "x_axis",
@@ -1461,13 +1787,13 @@ function scatters_layout(
 
     set_layout_axis(layout, "xaxis", x_axis, {
         sides_content,
-        title: graph.data.x.title ?? x_axis.title,
+        title: x_axis_title ?? x_axis.title,
         range: shown_xs_range,
         line_place: x_line_place,
     });
     set_layout_axis(layout, "yaxis", y_axis, {
         sides_content,
-        title: graph.data.y.title ?? y_axis.title,
+        title: y_axis_title ?? y_axis.title,
         range: shown_ys_range,
         line_place: y_line_place,
     });
@@ -1494,7 +1820,7 @@ function range_fractions(values: readonly number[], range: Range): number[] {
 // The (scaled) ranges which the x and y axes of a scatter graph show. The line of an axis at a `ZeroPosition` is at the
 // other axis' 0, so that axis shows it if it can.
 function shown_ranges(
-    configuration: PointsGraphConfiguration,
+    configuration: ScattersGraphConfiguration,
     scaled_xs_range: Range,
     scaled_ys_range: Range,
 ): readonly [Range, Range] {
@@ -1511,7 +1837,7 @@ function shown_ranges(
 // Plotly autoranges it to exactly its (scaled) computed range, and widens it as needed, keeping a given bound.
 function set_layout_same_scale(
     layout: PlotlyLayout,
-    configuration: PointsGraphConfiguration,
+    configuration: ScattersGraphConfiguration,
     scaled_xs_range: Range,
     scaled_ys_range: Range,
 ): void {
@@ -1549,7 +1875,7 @@ function set_layout_same_scale(
 // would shrink it to, at the left (and the top), and move the side panel to right after it, so the excess width ends up
 // past the side panel. Without a known size, Plotly shrinks the plot area itself when it draws the figure. This must be
 // called after the margins are set. In a scatter graph, only the side panel is anchored at the plot's right edge.
-function fit_same_scale_domains(layout: PlotlyLayout, configuration: PointsGraphConfiguration): void {
+function fit_same_scale_domains(layout: PlotlyLayout, configuration: ScattersGraphConfiguration): void {
     const figure_width = configuration.figure.size.width;
     const figure_height = configuration.figure.size.height;
     const x_scale = configuration.x_axis.scale;
@@ -1676,7 +2002,7 @@ function point_labels_inputs(
         readonly shown_ys_range: Range;
         readonly configured_points: ConfiguredScatters;
         readonly configured_borders: ConfiguredScatters | null;
-        readonly markers: ScatterMarkers;
+        readonly markers: PointsMarkers;
         readonly layout: PlotlyLayout;
         readonly plot_size: Size;
     },
@@ -1864,7 +2190,7 @@ function set_layout_point_labels_meta(
         readonly scaled_points_xs: ScaledData;
         readonly scaled_points_ys: ScaledData;
         readonly label_indices: readonly number[];
-        readonly markers: ScatterMarkers;
+        readonly markers: PointsMarkers;
         readonly placement_inputs: PointLabelsPlacementInputs;
     },
 ): void {

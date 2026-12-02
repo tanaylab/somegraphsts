@@ -763,13 +763,30 @@ describe("validate_hover_lines_length", () => {
 
 describe("validate_entities_order", () => {
     it("requires an entry per entity", () => {
-        validate_entities_order(WHERE, new VectorEntitiesData({ order: [1, 0] }), ["data", "x"], 2);
+        validate_entities_order(WHERE, new VectorEntitiesData({ order: [1, 0] }), ["data", "x"], 2, {
+            is_ordered: true,
+        });
         assert_invalid(
             () => {
-                validate_entities_order(WHERE, new VectorEntitiesData({ order: [0] }), ["data", "x"], 2);
+                validate_entities_order(WHERE, new VectorEntitiesData({ order: [0] }), ["data", "x"], 2, {
+                    is_ordered: true,
+                });
             },
             ".order",
             `invalid length of ${PART}.order: 1\nis different from length of graph.data.x: 2`,
+        );
+    });
+
+    it("rejects an order which the graph would ignore", () => {
+        validate_entities_order(WHERE, new VectorEntitiesData(), ["data", "x"], 2, { is_ordered: false });
+        assert_invalid(
+            () => {
+                validate_entities_order(WHERE, new VectorEntitiesData({ order: [1, 0] }), ["data", "x"], 2, {
+                    is_ordered: false,
+                });
+            },
+            ".order",
+            `no effect for specified ${PART}.order`,
         );
     });
 });

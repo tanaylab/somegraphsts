@@ -1259,20 +1259,28 @@ function validate_hover_format(where: Where, hover_format: HoverFormat): void {
 }
 
 /**
- * Validate the `order` of entities which the graph lays out by it: it has an entry per entity.
+ * Validate the `order` of entities. Where the graph lays the entities out by it, it has an entry per entity. Where the
+ * graph would ignore it, it is rejected.
  *
  * @param where Where the entities are.
  * @param entities The entities.
  * @param base_where Where the vector which has an entry per entity is.
  * @param n_entities The number of entities.
+ * @param options Whether the graph lays the entities out by their order.
  */
 export function validate_entities_order(
     where: Where,
     entities: VectorEntitiesData,
     base_where: Where,
     n_entities: number,
+    options: { readonly is_ordered: boolean },
 ): void {
-    validate_vector_length([...where, "order"], entities.order, base_where, n_entities);
+    const order_where = [...where, "order"];
+    if (options.is_ordered) {
+        validate_vector_length(order_where, entities.order, base_where, n_entities);
+    } else if (entities.order !== null) {
+        throw new InvalidGraphError(order_where, `no effect for specified ${location(order_where)}`);
+    }
 }
 
 /** A Plotly object: a trace, the layout, or a part of them, as JSON. */

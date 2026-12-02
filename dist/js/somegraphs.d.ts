@@ -5238,10 +5238,15 @@ export interface PlotlyFigure {
 	readonly frames: PlotlyObject[];
 }
 /**
- * The Plotly figure of a points graph, after validating it. Each shown point is a marker. A point outside the explicit
- * range of an axis is clamped to the plot's border, as an arrow pointing toward its real place. The hover of a point
- * shows its name and its hover lines. The `customdata` of each marker is the (1-based) index of its point, so a
- * selection can be mapped back to the points.
+ * The Plotly figure of a points graph or a line graph, after validating it. Drawing a lines graph is not implemented.
+ *
+ * In both graphs, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
+ * plot, and the fills between them, which are shapes of the layout. With the same scale, Plotly keeps one unit the
+ * same length on both axes, and the layout's `meta` holds the value at which each axis line is, for the page's script.
+ *
+ * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
+ * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
+ * The `customdata` of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.
  *
  * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
  * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
@@ -5251,20 +5256,23 @@ export interface PlotlyFigure {
  * axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
  * in the side panel, right of the plot.
  *
- * A `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the plot, and the
- * fills between them, which are shapes of the layout. A selection is a Plotly selection, which outlines it and
- * highlights the points inside it. With the same scale, Plotly keeps one unit the same length on both axes, and the
- * layout's `meta` holds the value at which each axis line is, for the page's script.
+ * A selection is a Plotly selection, which outlines it and highlights the points inside it.
  *
  * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
  * are placed so they hide each other and the markers as little as possible. The layout's `meta` holds what the page's
  * script needs to place them again, for the plot area as Plotly draws it.
  *
+ * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
+ * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
+ * shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis,
+ * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
+ * fill are.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export declare function graph_to_figure(graph: PointsGraph): PlotlyFigure;
+export declare function graph_to_figure(graph: PointsGraph | LineGraph | LinesGraph): PlotlyFigure;
 /** The version of the SomeGraphs.js package. */
 export declare const VERSION = "0.1.0";
 

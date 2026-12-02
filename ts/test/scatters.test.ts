@@ -13,6 +13,9 @@ import {
     ContinuousPalette,
     Edge,
     type LabelDirection,
+    LineGraph,
+    LinesGraph,
+    NumberFormat,
     Point,
     PointsGraph,
     VectorHoverTexts,
@@ -29,23 +32,12 @@ import {
     wire_case_value,
 } from "./parity_fixtures.ts";
 
-// The fixtures of the points graphs.
-const GRAPH_FIXTURES = graph_fixture_names().filter((name) => read_graph_input(name).type === "PointsGraph");
-
-describe("the points graphs of SomeGraphs.jl", () => {
-    it("exist", () => {
-        assert.equal(GRAPH_FIXTURES.length, 129);
-    });
-
-    for (const name of GRAPH_FIXTURES) {
-        const graph = wire_case_value(read_graph_input(name));
-        assert.ok(graph instanceof PointsGraph);
-        it(`draw ${name}`, () => {
-            const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
-            assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS, COLOR_PATHS), null);
-        });
-    }
-});
+// The kinds of scatter graphs which are drawn: the prefix of the names of their fixtures, their class, and how many
+// fixtures and invalid fixtures they have.
+const DRAWN_KINDS = [
+    { kind: "points", graph_class: PointsGraph, n_fixtures: 129, n_invalid_fixtures: 30 },
+    { kind: "line", graph_class: LineGraph, n_fixtures: 16, n_invalid_fixtures: 8 },
+] as const;
 
 // The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
 const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
@@ -53,60 +45,89 @@ const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
         "The position of an axis' line is checked when it is drawn, against the range of the other axis.",
 };
 
-// The fixtures of the invalid points graphs.
-const POINTS_FIXTURES = invalid_fixture_names().filter((name) => read_invalid_fixture(name).type === "PointsGraph");
+for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {
+    // The fixtures of the graphs of the kind.
+    const graph_fixtures = graph_fixture_names().filter((name) => read_graph_input(name).type === graph_class.name);
 
-// The listed message differences which some fixture used.
-const used_differences = new Set<string>();
+    describe(`the ${kind} graphs of SomeGraphs.jl`, () => {
+        it("exist", () => {
+            assert.equal(graph_fixtures.length, n_fixtures);
+        });
 
-describe("the invalid points graphs of SomeGraphs.jl", () => {
-    it("exist", () => {
-        assert.ok(POINTS_FIXTURES.length > 0);
+        for (const name of graph_fixtures) {
+            const graph = wire_case_value(read_graph_input(name));
+            assert.ok(graph instanceof graph_class);
+            it(`draw ${name}`, () => {
+                const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
+                assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS, COLOR_PATHS), null);
+            });
+        }
     });
 
-    it("are rejected when drawn only as listed", () => {
-        assert.deepEqual(
-            POINTS_FIXTURES.filter((name) => read_invalid_fixture(name).thrown_by === "graph_to_figure"),
-            Object.keys(DRAWING_FIXTURES).sort(),
-        );
-    });
+    // The fixtures of the invalid graphs of the kind.
+    const invalid_fixtures = invalid_fixture_names().filter(
+        (name) => read_invalid_fixture(name).type === graph_class.name,
+    );
 
-    for (const name of POINTS_FIXTURES) {
-        const fixture = read_invalid_fixture(name);
-        it(`reject ${name}`, () => {
-            const graph = wire_case_value(fixture);
-            assert.ok(graph instanceof PointsGraph);
-            const difference = MESSAGE_DIFFERENCES[name];
-            if (difference !== undefined) {
-                used_differences.add(name);
-            }
-            const message = difference?.message ?? our_message_of(fixture.message);
-            const path = difference?.path ?? message_path(message);
-            assert.throws(
-                () => {
-                    if (fixture.thrown_by === "validate") {
-                        validate_graph(graph);
-                    } else {
-                        graph_to_figure(graph);
-                    }
-                },
-                (error: unknown) => {
-                    assert.ok(error instanceof InvalidGraphError);
-                    assert.equal(error.message, message);
-                    assert.equal(error.path, path);
-                    return true;
-                },
+    // The listed message differences which some fixture of the kind used.
+    const used_differences = new Set<string>();
+
+    describe(`the invalid ${kind} graphs of SomeGraphs.jl`, () => {
+        it("exist", () => {
+            assert.equal(invalid_fixtures.length, n_invalid_fixtures);
+        });
+
+        it("are rejected when drawn only as listed", () => {
+            assert.deepEqual(
+                invalid_fixtures.filter((name) => read_invalid_fixture(name).thrown_by === "graph_to_figure"),
+                Object.keys(DRAWING_FIXTURES)
+                    .filter((name) => name.startsWith(`${kind}.`))
+                    .sort(),
             );
         });
-    }
 
-    it("use every listed message difference and rename", () => {
-        assert.deepEqual(
-            [...used_differences].sort(),
-            Object.keys(MESSAGE_DIFFERENCES)
-                .filter((name) => name.startsWith("points."))
-                .sort(),
-        );
+        for (const name of invalid_fixtures) {
+            const fixture = read_invalid_fixture(name);
+            it(`reject ${name}`, () => {
+                const graph = wire_case_value(fixture);
+                assert.ok(graph instanceof graph_class);
+                const difference = MESSAGE_DIFFERENCES[name];
+                if (difference !== undefined) {
+                    used_differences.add(name);
+                }
+                const message = difference?.message ?? our_message_of(fixture.message);
+                const path = difference?.path ?? message_path(message);
+                assert.throws(
+                    () => {
+                        if (fixture.thrown_by === "validate") {
+                            validate_graph(graph);
+                        } else {
+                            graph_to_figure(graph);
+                        }
+                    },
+                    (error: unknown) => {
+                        assert.ok(error instanceof InvalidGraphError);
+                        assert.equal(error.message, message);
+                        assert.equal(error.path, path);
+                        return true;
+                    },
+                );
+            });
+        }
+
+        it("use every listed message difference", () => {
+            assert.deepEqual(
+                [...used_differences].sort(),
+                Object.keys(MESSAGE_DIFFERENCES)
+                    .filter((name) => name.startsWith(`${kind}.`))
+                    .sort(),
+            );
+        });
+    });
+}
+
+describe("the paths of SomeGraphs.jl's messages", () => {
+    it("use every listed rename", () => {
         assert.equal(USED_RENAMES.size, JULIA_RENAMES.length);
     });
 });
@@ -123,6 +144,11 @@ function points_graph(): PointsGraph {
 function assert_invalid(change: (graph: PointsGraph) => void, path: string, message: string): void {
     const graph = points_graph();
     change(graph);
+    assert_rejected(graph, path, message);
+}
+
+// Check that validating a graph throws an error at a path, of a message.
+function assert_rejected(graph: PointsGraph | LineGraph, path: string, message: string): void {
     assert.throws(
         () => {
             validate_graph(graph);
@@ -639,5 +665,173 @@ describe("graph_to_figure of a points graph", () => {
         ];
         assert.deepEqual(placed(plot_width), offsets);
         assert.notDeepEqual(placed(2 * plot_width), offsets);
+    });
+});
+
+// A valid line graph: 11 points, on a parabola.
+function line_graph(): LineGraph {
+    const xs = Array.from({ length: 11 }, (_value, index) => index * 10);
+    return new LineGraph({
+        data: { x: { vector: xs }, y: { vector: xs.map((x) => (x / 10) ** 2) } },
+    });
+}
+
+// Check that changing a valid line graph makes it invalid, with an error at a path, of a message.
+function assert_invalid_line(change: (graph: LineGraph) => void, path: string, message: string): void {
+    const graph = line_graph();
+    change(graph);
+    assert_rejected(graph, path, message);
+}
+
+describe("validate_graph of a line graph", () => {
+    it("accepts a valid graph", () => {
+        validate_graph(line_graph());
+    });
+
+    it("requires an entry per point", () => {
+        assert_invalid_line(
+            (graph) => {
+                graph.data.y.vector = [1, 2];
+            },
+            "graph.data.y.vector",
+            "invalid length of graph.data.y.vector: 2\nis different from length of graph.data.x.vector: 11",
+        );
+        assert_invalid_line(
+            (graph) => {
+                graph.data.points.hover_lines = [new VectorHoverTexts({ texts: ["a"] })];
+            },
+            "graph.data.points.hover_lines[0]",
+            "invalid length of graph.data.points.hover_lines[0]: 1\n" +
+                "is different from length of graph.data.x.vector: 11",
+        );
+        assert_invalid_line(
+            (graph) => {
+                graph.data.points.mask = [true];
+            },
+            "graph.data.points.mask",
+            "invalid length of graph.data.points.mask: 1\nis different from length of graph.data.x.vector: 11",
+        );
+    });
+
+    it("requires numeric hover values for a hover format", () => {
+        assert_invalid_line(
+            (graph) => {
+                graph.data.points.hover_lines = [
+                    new VectorHoverValues({
+                        values: Array.from({ length: 11 }, () => "a"),
+                        hover_format: new NumberFormat({ digits: 1 }),
+                    }),
+                ];
+            },
+            "graph.data.points.hover_lines[0].hover_format",
+            "can't specify graph.data.points.hover_lines[0].hover_format\n" +
+                "for the strings in graph.data.points.hover_lines[0].values",
+        );
+    });
+
+    it("requires a positive size of the points", () => {
+        assert_invalid_line(
+            (graph) => {
+                graph.configuration.show_points = true;
+                graph.configuration.points_size = 0;
+            },
+            "graph.configuration.points_size",
+            "too low graph.configuration.points_size: 0.0\nis not above: 0",
+        );
+    });
+
+    it("requires matching scales for the same scale", () => {
+        assert_invalid_line(
+            (graph) => {
+                graph.configuration.same_scale = true;
+                graph.configuration.x_axis.scale.log_base = "Log2Base";
+                graph.configuration.x_axis.scale.log_regularization = 1;
+            },
+            "graph.configuration.x_axis.scale.log_base",
+            "same_scale requires graph.configuration.(x_axis.scale.log_base == y_axis.scale.log_base)",
+        );
+    });
+
+    it("requires the coordinates to have a log along a log scale axis", () => {
+        assert_invalid_line(
+            (graph) => {
+                graph.configuration.y_axis.scale.log_base = "Log10Base";
+            },
+            "graph.data.y.vector[0]",
+            "too low (graph.data.y.vector[0] + graph.configuration.y_axis.scale.log_regularization): 0.0\n" +
+                "is not above: 0",
+        );
+    });
+});
+
+// Check that changing a valid line graph, then removing its line's style, draws the figure of its solid line, except
+// for the `line` of the line's trace (the last one), which has no width, so only its points and its fill are shown.
+function assert_undrawn_line(change: (graph: LineGraph) => void, undrawn_line: Record<string, unknown>): void {
+    const graph = line_graph();
+    change(graph);
+    const solid_figure = graph_to_figure(graph);
+    graph.configuration.line.style = null;
+    const solid_traces = solid_figure.data.slice(0, -1);
+    const solid_line_trace = solid_figure.data[solid_traces.length];
+    assert.deepEqual(graph_to_figure(graph), {
+        ...solid_figure,
+        data: [...solid_traces, { ...solid_line_trace, line: undrawn_line }],
+    });
+}
+
+describe("graph_to_figure of a line graph", () => {
+    it("draws a line without a style with no width", () => {
+        assert_undrawn_line(() => undefined, { width: 0 });
+    });
+
+    it("draws the points of a line without a style", () => {
+        assert_undrawn_line(
+            (graph) => {
+                graph.configuration.show_points = true;
+            },
+            { width: 0 },
+        );
+    });
+
+    it("draws the fill of a line without a style, in the line's color", () => {
+        assert_undrawn_line(
+            (graph) => {
+                graph.configuration.line.is_filled = true;
+                graph.configuration.line.color = "red";
+            },
+            { color: "red", width: 0 },
+        );
+        assert_undrawn_line(
+            (graph) => {
+                graph.configuration.line.is_filled = true;
+                graph.configuration.y_axis.scale.log_base = "Log2Base";
+                graph.configuration.y_axis.scale.log_regularization = 1;
+            },
+            { color: "#1f77b4", width: 0 },
+        );
+    });
+
+    it("draws a dashed line", () => {
+        const graph = line_graph();
+        graph.configuration.line.style = "DashLine";
+        assert.deepEqual(graph_to_figure(graph).data[0]?.line, { dash: "dash" });
+    });
+});
+
+describe("the graphs which aren't drawn", () => {
+    it("are a lines graph", () => {
+        const graph = new LinesGraph();
+        assert.throws(() => graph_to_figure(graph), new Error("not implemented: drawing a LinesGraph"));
+        assert.throws(() => {
+            validate_graph(graph);
+        }, new Error("not implemented: drawing a LinesGraph"));
+    });
+
+    it("are anything but a scatter graph", () => {
+        const not_a_graph = {} as unknown as PointsGraph;
+        assert.throws(() => graph_to_figure(not_a_graph), new Error("not a PointsGraph, LineGraph or LinesGraph"));
+        assert.throws(() => {
+            validate_graph(not_a_graph);
+        }, new Error("not a PointsGraph, LineGraph or LinesGraph"));
     });
 });

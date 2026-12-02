@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import type { ContinuousColors } from "../src/render/common.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import {
+    add_markers,
     add_pixel_patch,
     axis_line_place,
     axis_screen_ticks_angle,
@@ -15,6 +16,8 @@ import {
     type ConfiguredColors,
     decimal_text,
     entities_hovers,
+    far_range,
+    FAR_TRACE_RANGE_SPANS,
     final_scaled_range,
     finalize_layout,
     legend_side_panel_item,
@@ -1332,6 +1335,52 @@ describe("masked_values", () => {
         assert.deepEqual(masked_values(["a", "b", "c"], null, null), ["a", "b", "c"]);
         assert.deepEqual(masked_values(["a", "b", "c"], [true, false, true], null), ["a", "c"]);
         assert.deepEqual(masked_values(["a", "b", "c"], [true, false, true], [2, 1, 0]), ["c", "a"]);
+    });
+
+    it("are none without values", () => {
+        assert.equal(masked_values(null, [true, false, true], null), null);
+    });
+});
+
+describe("far_range", () => {
+    it("extends a range far past both its ends", () => {
+        assert.deepEqual(far_range({ minimum: 1, maximum: 3 }, new ScaleConfiguration()), {
+            minimum: 1 - 2000,
+            maximum: 3 + 2000,
+        });
+        assert.deepEqual(far_range({ minimum: 1, maximum: 3 }, new ScaleConfiguration(), FAR_TRACE_RANGE_SPANS), {
+            minimum: 1 - 20,
+            maximum: 3 + 20,
+        });
+    });
+
+    it("keeps the exponents of a Plotly log axis within a Float32", () => {
+        const scale = new ScaleConfiguration({ log_base: "Log10Base" });
+        assert.deepEqual(far_range({ minimum: -1, maximum: 1 }, scale), { minimum: -37, maximum: 37 });
+        assert.deepEqual(far_range({ minimum: -1, maximum: 1 }, scale, FAR_TRACE_RANGE_SPANS), {
+            minimum: -21,
+            maximum: 21,
+        });
+    });
+});
+
+describe("add_markers", () => {
+    it("grows the sides to hold the markers", () => {
+        const sides_content = new SidesContent({ width: 100, height: 200 }, { width: 400, height: 400 });
+        add_markers(sides_content, { x_fractions: [0, 1], y_fractions: [0.5, 1], radii: [5, 30] });
+        assert.deepEqual(
+            [sides_content.left, sides_content.right, sides_content.bottom, sides_content.top],
+            [5, 30, 0, 30],
+        );
+    });
+
+    it("grows both the bottom and the top to hold markers anywhere along the y axis", () => {
+        const sides_content = new SidesContent({ width: 100, height: 200 }, { width: 400, height: 400 });
+        add_markers(sides_content, { x_fractions: [0.5], y_fractions: null, radii: [5] });
+        assert.deepEqual(
+            [sides_content.left, sides_content.right, sides_content.bottom, sides_content.top],
+            [0, 0, 5, 5],
+        );
     });
 });
 

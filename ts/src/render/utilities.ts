@@ -1549,16 +1549,17 @@ function add_labels(
 /**
  * Grow the sides of the `sides_content` to hold markers which extend past the plot's border. A marker of a radius (in
  * pixels) at a fraction (from 0 to 1) of the plot along each axis reaches past a side by its radius less its distance
- * from that side, in the least plot.
+ * from that side, in the least plot. Without `y_fractions` (e.g., when Plotly stacks the values), the markers may be
+ * anywhere along the y axis.
  *
  * @param sides_content The content of the sides of the plot.
- * @param options The fraction of each marker along each axis, and its radius in pixels.
+ * @param options The fraction of each marker along each axis (if known along the y axis), and its radius in pixels.
  */
 export function add_markers(
     sides_content: SidesContent,
     options: {
         readonly x_fractions: readonly number[];
-        readonly y_fractions: readonly number[];
+        readonly y_fractions: readonly number[] | null;
         readonly radii: readonly number[];
     },
 ): void {
@@ -1567,11 +1568,17 @@ export function add_markers(
     const least_height = sides_content.least_plot_size.height;
     radii.forEach((radius, index) => {
         const x_fraction = x_fractions[index] as number;
-        const y_fraction = y_fractions[index] as number;
         sides_content.left = Math.max(sides_content.left, radius - x_fraction * least_width);
         sides_content.right = Math.max(sides_content.right, radius - (1 - x_fraction) * least_width);
-        sides_content.bottom = Math.max(sides_content.bottom, radius - y_fraction * least_height);
-        sides_content.top = Math.max(sides_content.top, radius - (1 - y_fraction) * least_height);
+        const y_fraction = y_fractions === null ? null : (y_fractions[index] as number);
+        sides_content.bottom = Math.max(
+            sides_content.bottom,
+            y_fraction === null ? radius : radius - y_fraction * least_height,
+        );
+        sides_content.top = Math.max(
+            sides_content.top,
+            y_fraction === null ? radius : radius - (1 - y_fraction) * least_height,
+        );
     });
 }
 
@@ -2561,16 +2568,30 @@ export function plotly_line_dash(line_style: LineStyle): string | null {
 // How many spans of a range the far range extends past each of its ends.
 const FAR_RANGE_SPANS = 1000;
 
+/**
+ * How many spans of a range the far range of a trace extends past each of its ends. Plotly moves the points of a trace
+ * line which are more than 20 plot sizes off the plot, which skews a fill down to them, and the plot shows at least
+ * the range.
+ */
+export const FAR_TRACE_RANGE_SPANS = 10;
+
 // The largest exponent of a far range on a Plotly log axis, whose values are given as 10 to the exponent.
 const FAR_RANGE_LOG10_EXPONENT = 37;
 
-// The `range` extended far past both its ends, so shapes reaching them still reach the plot's edges when Plotly widens
-// the axis or the user zooms out. On a Plotly log axis (of the `scale`) it is clamped to the exponents a `Float32` can
-// hold, even if the `range` itself reaches past them.
-function far_range(range: Range, scale: ScaleConfiguration): Range {
+/**
+ * The `range` extended far past both its ends by a number of spans, so shapes (or traces) reaching them still reach
+ * the plot's edges when Plotly widens the axis or the user zooms out. On a Plotly log axis (of the `scale`) it is
+ * clamped to the exponents a `Float32` can hold, even if the `range` itself reaches past them.
+ *
+ * @param range The range.
+ * @param scale The configuration of the scale of the axis.
+ * @param spans How many spans of the range it extends past each of its ends.
+ * @returns The far range.
+ */
+export function far_range(range: Range, scale: ScaleConfiguration, spans = FAR_RANGE_SPANS): Range {
     const span = range.maximum - range.minimum;
-    const minimum = range.minimum - FAR_RANGE_SPANS * span;
-    const maximum = range.maximum + FAR_RANGE_SPANS * span;
+    const minimum = range.minimum - spans * span;
+    const maximum = range.maximum + spans * span;
     if (scale.log_base !== "Log10Base") {
         return { minimum, maximum };
     }
@@ -3187,18 +3208,31 @@ export function axis_line_place(
 }
 
 /**
- * The values in an order (if any), keeping only those which a mask (if any) shows.
+ * The values (if any) in an order (if any), keeping only those which a mask (if any) shows.
  *
- * @param values The values.
+ * @param values The values, if any.
  * @param mask Whether to keep each value, if any.
  * @param order The (0-based) index of each value in turn, if any.
- * @returns The kept values, in order.
+ * @returns The kept values, in order, if there are values.
  */
 export function masked_values<T>(
     values: ArrayLike<T>,
     mask: readonly boolean[] | null,
     order: ArrayLike<number> | null,
-): T[] {
+): T[];
+export function masked_values<T>(
+    values: ArrayLike<T> | null,
+    mask: readonly boolean[] | null,
+    order: ArrayLike<number> | null,
+): T[] | null;
+export function masked_values<T>(
+    values: ArrayLike<T> | null,
+    mask: readonly boolean[] | null,
+    order: ArrayLike<number> | null,
+): T[] | null {
+    if (values === null) {
+        return null;
+    }
     const indices = order === null ? Array.from(values, (_value, index) => index) : Array.from(order);
     return indices.filter((index) => mask?.[index] ?? true).map((index) => values[index] as T);
 }

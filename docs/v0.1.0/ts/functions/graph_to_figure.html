@@ -13,30 +13,35 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="graph_to_figure"><span class="tsd-kind-call-signature">graph_to_figure</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../classes/PointsGraph.html" class="tsd-signature-type tsd-kind-class">PointsGraph</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/PlotlyFigure.html" class="tsd-signature-type tsd-kind-interface">PlotlyFigure</a><a href="#graph_to_figure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="graph_to_figure"><span class="tsd-kind-call-signature">graph_to_figure</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../classes/PointsGraph.html" class="tsd-signature-type tsd-kind-class">PointsGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LineGraph.html" class="tsd-signature-type tsd-kind-class">LineGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LinesGraph.html" class="tsd-signature-type tsd-kind-class">LinesGraph</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/PlotlyFigure.html" class="tsd-signature-type tsd-kind-interface">PlotlyFigure</a><a href="#graph_to_figure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The Plotly figure of a points graph, after validating it. Each shown point is a marker. A point outside the explicit
-range of an axis is clamped to the plot's border, as an arrow pointing toward its real place. The hover of a point
-shows its name and its hover lines. The <code>customdata</code> of each marker is the (1-based) index of its point, so a
-selection can be mapped back to the points.</p>
+<div class="tsd-comment tsd-typography"><p>The Plotly figure of a points graph or a line graph, after validating it. Drawing a lines graph is not implemented.</p>
+<p>In both graphs, a <code>Log10Base</code> axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
+plot, and the fills between them, which are shapes of the layout. With the same scale, Plotly keeps one unit the
+same length on both axes, and the layout's <code>meta</code> holds the value at which each axis line is, for the page's script.</p>
+<p>In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
+plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
+The <code>customdata</code> of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.</p>
 <p>A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
 points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
 borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.</p>
 <p>Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
 axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
 in the side panel, right of the plot.</p>
-<p>A <code>Log10Base</code> axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the plot, and the
-fills between them, which are shapes of the layout. A selection is a Plotly selection, which outlines it and
-highlights the points inside it. With the same scale, Plotly keeps one unit the same length on both axes, and the
-layout's <code>meta</code> holds the value at which each axis line is, for the page's script.</p>
+<p>A selection is a Plotly selection, which outlines it and highlights the points inside it.</p>
 <p>A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
 are placed so they hide each other and the markers as little as possible. The layout's <code>meta</code> holds what the page's
 script needs to place them again, for the plot area as Plotly draws it.</p>
+<p>In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
+line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
+shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a <code>Log2Base</code> Y axis,
+it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
+fill are.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">graph</span>: <a href="../classes/PointsGraph.html" class="tsd-signature-type tsd-kind-class">PointsGraph</a></span>
+<li><span><span class="tsd-kind-parameter">graph</span>: <a href="../classes/PointsGraph.html" class="tsd-signature-type tsd-kind-class">PointsGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LineGraph.html" class="tsd-signature-type tsd-kind-class">LineGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LinesGraph.html" class="tsd-signature-type tsd-kind-class">LinesGraph</a></span>
 <div class="tsd-comment tsd-typography"><p>The graph.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="../interfaces/PlotlyFigure.html" class="tsd-signature-type tsd-kind-interface">PlotlyFigure</a></h4><p>The figure.</p>
