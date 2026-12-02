@@ -14,11 +14,13 @@
 <div class="tsd-comment tsd-typography"><p>One distribution of a <a href="DistributionGraphData.html" class="tsd-kind-class">DistributionGraphData</a> or a <a href="DistributionsGraphData.html" class="tsd-kind-class">DistributionsGraphData</a>. The <code>values</code> are required
 and numeric; their title is the value axis title (shared by all the distributions of a multiple distributions graph).
 The <code>points</code> hold the hovers and mask of these values; masked values are left out of the distribution. Hovers are
-shown for the values that are drawn as points (along the cumulative curve, or the outliers of a box). The <code>hover</code> (if
-any) is prefixed to the hover of each value. The <code>name</code> is used as the name of the density axis, or (in a multiple
-distributions graph) as the cross-series name or the legend entry. A distribution which is not <code>is_shown</code> is left out
-of a multiple distributions graph. The <code>color</code> overrides the configuration for this distribution; a <code>null</code> means the
-configuration default is used.</p>
+shown for the values that are drawn as points (along the cumulative curve, or the outliers of a box). So a
+<code>BoxDistribution</code> or a <code>HistogramDistribution</code>, which draws no points, may not have a <code>hover</code>, nor names or hover
+lines in its <code>points</code>. The names (if any) have one entry per value. The <code>hover</code> (if any) is prefixed to the hover of
+each value. The <code>name</code> is used as the name of the density axis, or (in a multiple distributions graph) as the
+cross-series name or the legend entry. A distribution which is not <code>is_shown</code> is left out of a multiple distributions
+graph. The <code>color</code> overrides the configuration for this distribution; a <code>null</code> means the configuration default is
+used.</p>
 </div></section>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">

@@ -7772,10 +7772,12 @@ class DistributionData(AbstractPartData):
     required and numeric; their title is the value axis title (shared by all the distributions of a multiple
     distributions graph). The `points` hold the hovers and mask of these values; masked values are left out of the
     distribution. Hovers are shown for the values that are drawn as points (along the cumulative curve, or the outliers
-    of a box). The `hover` (if any) is prefixed to the hover of each value. The `name` is used as the name of the
-    density axis, or (in a multiple distributions graph) as the cross-series name or the legend entry. A distribution
-    which is not `is_shown` is left out of a multiple distributions graph. The `color` overrides the configuration for
-    this distribution; a ``None`` means the configuration default is used.
+    of a box). So a `BoxDistribution` or a `HistogramDistribution`, which draws no points, may not have a `hover`, nor
+    names or hover lines in its `points`. The names (if any) have one entry per value. The `hover` (if any) is prefixed
+    to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple distributions
+    graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out of a
+    multiple distributions graph. The `color` overrides the configuration for this distribution; a ``None`` means the
+    configuration default is used.
     """
 
     __slots__ = ("name", "hover", "is_shown", "color", "_values", "_points")
@@ -7875,7 +7877,8 @@ class DistributionGraphData(AbstractGraphData):
     the `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph.
     This will override whatever is specified in the configuration.
 
-    The `cumulative_bands` should only be specified if the `distribution.style` is `CumulativeDistribution`.
+    The `cumulative_bands` may only be specified if the `distribution.style` is `CumulativeDistribution`; their offsets
+    are fractions, from 0 to 1.
     """
 
     __slots__ = ("figure_title", "_distribution", "_value_bands", "_cumulative_bands")
