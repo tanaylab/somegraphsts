@@ -5,7 +5,15 @@ import { describe, it } from "node:test";
 
 import { graph_to_figure, validate_graph } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { Box, CategoricalPalette, Edge, Point, PointsGraph, VectorHoverTexts } from "../src/schema/types.ts";
+import {
+    Box,
+    CategoricalPalette,
+    ContinuousPalette,
+    Edge,
+    Point,
+    PointsGraph,
+    VectorHoverTexts,
+} from "../src/schema/types.ts";
 import { first_difference, PIXEL_PATHS } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
 import {
@@ -19,23 +27,6 @@ import {
 
 // TODOX: The fixtures of the points graphs which aren't drawn yet, each with the first feature it needs which isn't.
 const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
-    "points.borders.categorical": "borders",
-    "points.borders.categorical.legend": "borders",
-    "points.borders.continuous": "borders",
-    "points.borders.continuous.legend": "borders",
-    "points.borders.named": "borders",
-    "points.borders.named.outline": "borders",
-    "points.borders.size": "borders",
-    "points.borders.sizes": "borders",
-    "points.borders.sizes.legend": "borders",
-    "points.borders.sizes.size": "borders",
-    "points.borders.sizes.sizes": "sizes data",
-    "points.continuous.log10.legend.borders": "borders",
-    "points.continuous.log10.legend.categorical": "borders",
-    "points.continuous.log10.legend.fonts": "borders",
-    "points.continuous.log2.legend.borders": "borders",
-    "points.continuous.log2.legend.categorical": "borders",
-    "points.continuous.log2.legend.fonts": "borders",
     "points.diagonal": "bands",
     "points.diagonal.fill": "bands",
     "points.diagonal.left": "bands",
@@ -43,21 +34,6 @@ const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
     "points.diagonal.right": "bands",
     "points.diagonal.right.fill": "bands",
     "points.diagonal.width": "bands",
-    "points.edges": "edges",
-    "points.edges.below": "edges",
-    "points.edges.categorical": "edges",
-    "points.edges.categorical.legend": "edges",
-    "points.edges.categorical.priorities": "edges",
-    "points.edges.hovers": "edges",
-    "points.edges.mask": "edges",
-    "points.edges.named": "edges",
-    "points.edges.outline.black": "edges",
-    "points.edges.outline.none": "edges",
-    "points.edges.size": "edges",
-    "points.edges.sizes": "edges",
-    "points.edges.sizes.legend": "edges",
-    "points.edges.style": "edges",
-    "points.edges.styles": "edges",
     "points.horizontal": "bands",
     "points.horizontal.fill": "bands",
     "points.horizontal.width": "bands",
@@ -73,30 +49,17 @@ const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
     "points.log2.diagonal": "log scales",
     "points.log2.diagonal.fill": "log scales",
     "points.log2.hovers": "log scales",
-    "points.mask.!hidden": "sizes data",
-    "points.offsets.no-colors": "borders",
-    "points.offsets.one-colors": "borders",
-    "points.offsets.two-colors": "borders",
     "points.same_scale": "same scale",
     "points.same_scale.explicit": "same scale",
     "points.same_scale.log10": "log scales",
     "points.same_scale.maximum": "same scale",
     "points.same_scale.minimum": "same scale",
-    "points.same_scale.page": "sizes data",
-    "points.same_scale.sized": "sizes data",
+    "points.same_scale.page": "same scale",
+    "points.same_scale.sized": "same scale",
     "points.same_scale.titles": "same scale",
     "points.selection.box": "selection",
     "points.selection.log": "log scales",
     "points.selection.polygon": "selection",
-    "points.sizes": "sizes data",
-    "points.sizes.legend": "sizes data",
-    "points.sizes.legend.categorical": "sizes data",
-    "points.sizes.legend.colors": "sizes data",
-    "points.sizes.legend.configuration": "sizes data",
-    "points.sizes.legend.log10": "sizes data",
-    "points.sizes.legend.log2": "sizes data",
-    "points.sizes.legend.minimum": "sizes data",
-    "points.sizes.legend.override": "sizes data",
     "points.ticks_digits": "log scales",
     "points.ticks_digits.log2": "log scales",
     "points.vertical": "bands",
@@ -309,6 +272,20 @@ describe("validate_graph of a points graph", () => {
             });
         });
 
+        it("requires the hidden colors to have a log along a log color scale", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.points.colors.vector = Array.from({ length: 11 }, (_value, index) => index);
+                    graph.data.points.entities.mask = Array.from({ length: 11 }, (_value, index) => index > 0);
+                    graph.configuration.points.colors.scale.log_base = "Log10Base";
+                },
+                "graph.data.points.colors.vector[0]",
+                "too low graph.data.points.colors.vector[0]" +
+                    ".(value + graph.configuration.points.colors.scale.log_regularization): 0.0\n" +
+                    "is not above: 0",
+            );
+        });
+
         it("requires finite border colors", () => {
             assert_invalid(
                 (graph) => {
@@ -432,6 +409,37 @@ describe("validate_graph of a points graph", () => {
                 },
                 "graph.data.borders.sizes.vector",
                 "must specify graph.data.borders.sizes.vector\nfor graph.configuration.borders.sizes.legend.show",
+            );
+        });
+
+        it("requires a continuous palette which the color scale doesn't clamp to a single value", () => {
+            const palette = new ContinuousPalette({ values: [0, 1], colors: ["red", "blue"] });
+            const set_colors = (graph: PointsGraph) => {
+                graph.data.points.colors.vector = graph.data.x.vector;
+                graph.configuration.points.colors.palette = palette;
+            };
+            assert_valid((graph) => {
+                set_colors(graph);
+                graph.configuration.points.colors.scale.minimum = 0.5;
+                graph.configuration.points.colors.scale.maximum = 0.75;
+            });
+            assert_invalid(
+                (graph) => {
+                    set_colors(graph);
+                    graph.configuration.points.colors.scale.minimum = 1;
+                },
+                "graph.configuration.points.colors.scale.minimum",
+                "range low limit graph.configuration.points.colors.scale.minimum: 1.0\n" +
+                    "is not below palette value graph.configuration.points.colors.palette.values[1]: 1.0",
+            );
+            assert_invalid(
+                (graph) => {
+                    set_colors(graph);
+                    graph.configuration.points.colors.scale.maximum = -1;
+                },
+                "graph.configuration.points.colors.scale.maximum",
+                "range high limit graph.configuration.points.colors.scale.maximum: -1.0\n" +
+                    "is not above palette value graph.configuration.points.colors.palette.values[0]: 0.0",
             );
         });
 

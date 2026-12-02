@@ -1114,7 +1114,8 @@ function is_fraction(text: string): boolean {
 }
 
 // Validate the continuous palette of a colors configuration (`where`): its values are in non-decreasing order, over a
-// non-empty range, which along a log scale has a log, and each has a valid color.
+// non-empty range, which along a log scale has a log, and each has a valid color. The scale's `minimum` is below the
+// range's end, and its `maximum` is above the range's start.
 function validate_continuous_palette(where: Where, palette: ContinuousPalette, scale: ScaleConfiguration): void {
     const values_where = [...where, "palette", "values"];
     const colors_where = [...where, "palette", "colors"];
@@ -1136,13 +1137,27 @@ function validate_continuous_palette(where: Where, palette: ContinuousPalette, s
     });
     const last_index = values.length - 1;
     const first_value = values[0] ?? null;
-    validate_is_range(
-        [...values_where, 0],
-        first_value,
-        [...values_where, last_index],
-        values[last_index] ?? null,
-        "float32",
-    );
+    const last_value = values[last_index] ?? null;
+    validate_is_range([...values_where, 0], first_value, [...values_where, last_index], last_value, "float32");
+
+    // A scale which clamps all the palette's values to its `minimum` or `maximum` leaves no range of colors.
+    const minimum_where = [...where, "scale", "minimum"];
+    if (scale.minimum !== null && last_value !== null && scale.minimum >= last_value) {
+        throw new InvalidGraphError(
+            minimum_where,
+            `range low limit ${location(minimum_where)}: ${number_text(scale.minimum, "float32")}\n` +
+                `is not below palette value ${location([...values_where, last_index])}: ` +
+                number_text(last_value, "float32"),
+        );
+    }
+    const maximum_where = [...where, "scale", "maximum"];
+    if (scale.maximum !== null && first_value !== null && scale.maximum <= first_value) {
+        throw new InvalidGraphError(
+            maximum_where,
+            `range high limit ${location(maximum_where)}: ${number_text(scale.maximum, "float32")}\n` +
+                `is not above palette value ${location([...values_where, 0])}: ${number_text(first_value, "float32")}`,
+        );
+    }
     if (scale.log_base !== null && first_value !== null) {
         validate_is_above(
             [...values_where, 0],

@@ -5,6 +5,7 @@ import type {
     AxisConfiguration,
     BandsConfiguration,
     BandsData,
+    Edge,
     LabelsConfiguration,
     MaybePixelSize,
     PointsGraph,
@@ -52,9 +53,11 @@ import {
     plotly_figure,
     plotly_layout,
     plotly_legend,
+    plotly_line_dash,
     type PlotlyLayout,
     range_values,
     scale_axis_values,
+    scale_size_values,
     set_layout_axis,
     set_layout_colorscale,
     set_layout_legend,
@@ -62,6 +65,9 @@ import {
     set_layout_pixel_patches,
     type SidePanelItem,
     SidesContent,
+    sizes_legend_entries,
+    SIZES_LEGEND_ORDER,
+    type SizesLegendEntry,
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
@@ -439,8 +445,12 @@ function validate_selection_coordinate(
  * shows its name and its hover lines. The `customdata` of each marker is the (1-based) index of its point, so a
  * selection can be mapped back to the points.
  *
+ * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
+ * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges.
+ *
  * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
- * axis, which a color bar may show. The legends and color bars are placed in the side panel, right of the plot.
+ * axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
+ * in the side panel, right of the plot.
  *
  * @param graph The graph.
  * @returns The figure.
@@ -474,15 +484,46 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
         colors_title: points.colors.title ?? configuration.points.colors.title,
         colors_values: points.colors.vector,
         next_colors_scale_index,
+        sizes_title: points.sizes.title ?? configuration.points.sizes.title,
+        size_values: numeric_values(points.sizes),
         mask: points.entities.mask,
         order: points.entities.order,
         is_unsized_middle: true,
     });
+
+    const borders = data.borders;
+    const configured_borders = configured_scatters(configuration.borders, {
+        legend_group: "Borders",
+        colors_title: borders.colors.title ?? configuration.borders.colors.title,
+        colors_values: borders.colors.vector,
+        next_colors_scale_index,
+        sizes_title: borders.sizes.title ?? configuration.borders.sizes.title,
+        size_values: numeric_values(borders.sizes),
+        mask: borders.mask,
+        order: points.entities.order,
+        is_unsized_middle: false,
+    });
+
     const points_hovers = entities_hovers(points.entities, configuration.points_title);
+
+    add_pixel_sizes(configured_points, configured_borders);
+
+    const edges = data.edges;
+    const configured_edges = configured_scatters(configuration.edges, {
+        legend_group: "Edges",
+        colors_title: edges.colors.title ?? configuration.edges.colors.title,
+        colors_values: edges.colors.vector,
+        next_colors_scale_index,
+        sizes_title: edges.sizes.title ?? configuration.edges.sizes.title,
+        size_values: numeric_values(edges.sizes),
+        mask: edges.entities.mask,
+        order: edges.entities.order,
+        is_unsized_middle: false,
+    });
 
     // Each categorical colors legend is a Plotly legend of its own.
     let n_legends = 0;
-    for (const configured of [configured_points]) {
+    for (const configured of [configured_points, configured_borders, configured_edges]) {
         if (configured.is_shown_in_legend) {
             n_legends += 1;
             configured.legend = plotly_legend(n_legends);
@@ -490,9 +531,40 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
     }
 
     const traces: PlotlyObject[] = [];
+    const edges_points = edges.points;
+    if (edges_points !== null && !configuration.edges_over_points) {
+        push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+    }
+
+    const are_borders_drawn =
+        borders.colors.vector !== null ||
+        borders.sizes.vector !== null ||
+        borders.mask !== null ||
+        configuration.borders.colors.fixed !== null ||
+        configuration.borders.sizes.fixed !== null;
+    if (are_borders_drawn) {
+        push_points_traces(traces, {
+            scaled_points_xs,
+            scaled_points_ys,
+            configured_points: configured_borders,
+            points_hovers,
+        });
+    }
+
     push_points_traces(traces, { scaled_points_xs, scaled_points_ys, configured_points, points_hovers });
 
-    const markers = points_markers({ scaled_points_xs, scaled_points_ys, configured_points });
+    if (edges_points !== null && configuration.edges_over_points) {
+        push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+    }
+
+    const markers = points_markers({
+        scaled_points_xs,
+        scaled_points_ys,
+        configured_points,
+        configured_borders: are_borders_drawn ? configured_borders : null,
+    });
+    // The traces of the legends of sizes, which each pass of the layout makes anew; the last pass is the final one.
+    const sizes_legends_traces: PlotlyObject[] = [];
     // Each pass of the layout records its own pixel patches; the last pass is the final one.
     const final_pixel_patches: { value: PixelPatches | null } = { value: null };
     const layout = finalize_layout(configuration.figure, (size, plot_size) => {
@@ -509,10 +581,10 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
             markers,
         });
 
-        // The side panel holds the categorical legends, then the color scales.
+        // The side panel holds the categorical legends, then the color scales, then the legends of sizes.
         const side_panel_items: SidePanelItem[] = [];
         let legend_index = 0;
-        for (const configured of [configured_points]) {
+        for (const configured of [configured_points, configured_borders, configured_edges]) {
             if (configured.legend !== null) {
                 legend_index += 1;
                 const colors = configured.colors;
@@ -530,7 +602,7 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
             }
         }
 
-        for (const configured of [configured_points]) {
+        for (const configured of [configured_points, configured_borders, configured_edges]) {
             const colors = configured.colors;
             if (colors.colors_scale_index !== null) {
                 set_layout_colorscale({
@@ -548,34 +620,236 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
             }
         }
 
+        // Each legend of sizes is a Plotly legend of its own, after the categorical ones.
+        sizes_legends_traces.length = 0;
+        const reference_pixel_size = configured_points.pixel_size ?? configuration.points.sizes.smallest;
+        for (const [kind, configured, sizes_configuration] of [
+            ["points", configured_points, configuration.points.sizes],
+            ["borders", configured_borders, configuration.borders.sizes],
+            ["edges", configured_edges, configuration.edges.sizes],
+        ] as const) {
+            const entries = configured.sizes_legend_entries;
+            if (entries !== null) {
+                legend_index += 1;
+                push_sizes_legend(layout, sizes_legends_traces, {
+                    entries,
+                    title: configured.sizes_title,
+                    kind,
+                    reference_pixel_size,
+                    legend_index,
+                });
+                side_panel_items.push(
+                    legend_side_panel_item({
+                        legend: plotly_legend(legend_index),
+                        labels: entries.map((entry) => entry.label),
+                        title: configured.sizes_title,
+                        legend_configuration: sizes_configuration.legend,
+                        default_order: SIZES_LEGEND_ORDER,
+                        sides_content,
+                    }),
+                );
+            }
+        }
+
         place_side_panel(layout, configuration.figure, side_panel_items, { sides_content, pixel_patches });
         set_layout_margins(layout, configuration.figure, sides_content);
         return layout;
     });
 
     set_layout_pixel_patches(layout, final_pixel_patches.value);
-    return plotly_figure(traces, layout);
+    return plotly_figure([...traces, ...sizes_legends_traces], layout);
+}
+
+// The color of the symbols in the legend of sizes. It is neutral, since the sizes don't depend on the colors.
+const SIZES_LEGEND_COLOR = "grey";
+
+// The largest symbol, symbol outline and line which a Plotly legend draws, in pixels (hard-coded in plotly.js).
+const PLOTLY_LEGEND_LARGEST_SYMBOL = 16;
+const PLOTLY_LEGEND_WIDEST_OUTLINE = 5;
+const PLOTLY_LEGEND_WIDEST_LINE = 10;
+
+// Push the traces and set the Plotly legend (the `legend_index` one) of the legend of sizes of points, borders or edges
+// (the `kind`), with its `entries` and `title` (if any). Each entry is a trace which is only shown in the legend. A
+// point larger than the largest Plotly legend symbol is drawn as that symbol with an outline of its color. A border is
+// shown as a ring around a point of the `reference_pixel_size`, the same way the borders are drawn: a white symbol with
+// a grey outline. An edge is shown as a line of its width. Sizes beyond what a Plotly legend draws are shown at its
+// limits.
+function push_sizes_legend(
+    layout: PlotlyLayout,
+    traces: PlotlyObject[],
+    options: {
+        readonly entries: readonly SizesLegendEntry[];
+        readonly title: string | null;
+        readonly kind: "points" | "borders" | "edges";
+        readonly reference_pixel_size: number;
+        readonly legend_index: number;
+    },
+): void {
+    const { entries, title, kind, reference_pixel_size, legend_index } = options;
+    const legend = plotly_legend(legend_index);
+
+    // The entries are in increasing order of size, so they are pushed in reverse, for the largest to be at the top.
+    for (const entry of [...entries].reverse()) {
+        let marker: PlotlyObject | null = null;
+        let line: PlotlyObject | null = null;
+        switch (kind) {
+            case "points":
+                marker = {
+                    size: Math.min(entry.pixel_size, PLOTLY_LEGEND_LARGEST_SYMBOL),
+                    color: SIZES_LEGEND_COLOR,
+                    line: {
+                        width: Math.min(
+                            Math.max(entry.pixel_size - PLOTLY_LEGEND_LARGEST_SYMBOL, 0),
+                            PLOTLY_LEGEND_WIDEST_OUTLINE,
+                        ),
+                        color: SIZES_LEGEND_COLOR,
+                    },
+                };
+                break;
+            case "borders":
+                // The outline is centered on the symbol's edge, so a ring of the border's width around the point is a
+                // symbol half a border larger than the point, with an outline half a border wide.
+                marker = {
+                    size: Math.min(reference_pixel_size + entry.pixel_size / 2, PLOTLY_LEGEND_LARGEST_SYMBOL),
+                    color: "white",
+                    line: {
+                        width: Math.min(entry.pixel_size / 2, PLOTLY_LEGEND_WIDEST_OUTLINE),
+                        color: SIZES_LEGEND_COLOR,
+                    },
+                };
+                break;
+            case "edges":
+                line = { width: Math.min(entry.pixel_size, PLOTLY_LEGEND_WIDEST_LINE), color: SIZES_LEGEND_COLOR };
+                break;
+        }
+        traces.push({
+            type: "scatter",
+            mode: kind === "edges" ? "lines" : "markers",
+            marker,
+            line,
+            // A single missing point draws nothing, but makes Plotly show the trace in the legend.
+            x: [MISSING_VALUE],
+            y: [MISSING_VALUE],
+            name: entry.label,
+            legend,
+            showlegend: true,
+            hoverinfo: "skip",
+        });
+    }
+
+    set_layout_legend(layout, legend_index, title);
+    const plotly_legend_layout = layout[legend] as PlotlyObject;
+    plotly_legend_layout.itemsizing = "trace";
+    plotly_legend_layout.itemclick = false;
+    layout.showlegend = true;
+}
+
+// Add the sizes of the points to the sizes of their borders, which are drawn under them, so they stick out by their
+// own size.
+function add_pixel_sizes(configured_points: ConfiguredScatters, configured_borders: ConfiguredScatters): void {
+    const points_pixel_size = configured_points.pixel_size;
+    const borders_pixel_size = configured_borders.pixel_size;
+    if (points_pixel_size !== null && borders_pixel_size !== null) {
+        configured_borders.pixel_size = borders_pixel_size + points_pixel_size;
+        return;
+    }
+    // Without a pixel size, there is one per point.
+    const per_point_pixel_sizes = configured_points.pixel_sizes ?? configured_borders.pixel_sizes;
+    configured_borders.pixel_sizes = Array.from(
+        per_point_pixel_sizes as number[],
+        (_pixel_size, index) =>
+            configured_pixel_size(configured_borders, index) + configured_pixel_size(configured_points, index),
+    );
+    configured_borders.pixel_size = null;
+}
+
+// Push the traces of the edges between the `edges_points`, in their order (if any). Each edge is a line between its
+// points, of its own width, color and style. Plotly lines have no outline, so an outline is a wider solid line drawn
+// just before its edge. The edges of a category are shown in the legend by their first edge.
+function push_edge_traces(
+    traces: PlotlyObject[],
+    options: {
+        readonly graph: PointsGraph;
+        readonly edges_points: readonly Edge[];
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_points_ys: ScaledData;
+        readonly configured_edges: ConfiguredScatters;
+    },
+): void {
+    const { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges } = options;
+    const edges = graph.data.edges;
+    const colors = configured_edges.colors;
+    // Shown categorical colors are strings, which name the edges' categories.
+    const edges_names = colors.is_shown_in_legend ? (colors.original_color_values as readonly string[]) : null;
+    // The colors of edges are never numeric.
+    const final_colors = colors.final_colors_values as readonly string[] | null;
+    const seen_names = new Set<string>();
+    const edges_indices = configured_edges.order ?? edges_points.map((_edge, index) => index);
+
+    for (const edge_index of Array.from(edges_indices)) {
+        if (!(configured_edges.mask?.[edge_index] ?? true)) {
+            continue;
+        }
+        const edge = edges_points[edge_index] as Edge;
+        const name = edges_names?.[edge_index] ?? null;
+        let is_shown_in_legend = configured_edges.is_shown_in_legend;
+        let legend_group = "Edges";
+        if (name !== null) {
+            legend_group = `Edges ${name}`;
+            if (seen_names.has(name)) {
+                is_shown_in_legend = false;
+            } else {
+                seen_names.add(name);
+            }
+        }
+
+        const edge_xs = plotly_axis_values(scaled_points_xs.scale_configuration, [
+            scaled_points_xs.values[edge.source] as number,
+            scaled_points_xs.values[edge.target] as number,
+        ]);
+        const edge_ys = plotly_axis_values(scaled_points_ys.scale_configuration, [
+            scaled_points_ys.values[edge.source] as number,
+            scaled_points_ys.values[edge.target] as number,
+        ]);
+        const edge_width = configured_pixel_size(configured_edges, edge_index);
+
+        if (configured_edges.outline_width > 0) {
+            traces.push({
+                type: "scatter",
+                x: edge_xs,
+                y: edge_ys,
+                line: { width: edge_width + 2 * configured_edges.outline_width, color: configured_edges.outline_color },
+                mode: "lines",
+                legendgroup: is_shown_in_legend ? legend_group : null,
+                showlegend: false,
+                hoverinfo: "skip",
+            });
+        }
+
+        traces.push({
+            type: "scatter",
+            x: edge_xs,
+            y: edge_ys,
+            line: {
+                width: edge_width,
+                color: final_colors?.[edge_index] ?? colors.colors_configuration.fixed ?? "darkgrey",
+                dash: plotly_line_dash(edges.styles?.[edge_index] ?? graph.configuration.edges_style),
+            },
+            name,
+            mode: "lines",
+            legendgroup: is_shown_in_legend ? legend_group : null,
+            legend: is_shown_in_legend ? configured_edges.legend : null,
+            showlegend: is_shown_in_legend,
+            // A two points line is hovered only at its ends, where its points hide it, so edges have no hovers.
+            hoverinfo: "skip",
+        });
+    }
 }
 
 // TODOX: The first feature of a points graph which isn't drawn yet, if any.
 function unsupported_feature(graph: PointsGraph): string | null {
     const data = graph.data;
     const configuration = graph.configuration;
-    if (data.points.sizes.vector !== null) {
-        return "sizes data";
-    }
-    if (
-        data.borders.colors.vector !== null ||
-        data.borders.sizes.vector !== null ||
-        data.borders.mask !== null ||
-        configuration.borders.colors.fixed !== null ||
-        configuration.borders.sizes.fixed !== null
-    ) {
-        return "borders";
-    }
-    if (data.edges.points !== null) {
-        return "edges";
-    }
     if (configuration.x_axis.scale.log_base !== null || configuration.y_axis.scale.log_base !== null) {
         return "log scales";
     }
@@ -668,24 +942,27 @@ function clamping_direction(clamping: Clamping): number {
     }
 }
 
-// How the points are drawn: their colors, whether their categorical colors are shown in a legend (and in which one),
-// the group of their traces in the legends, their size in pixels, which are shown and in which order, and their
-// outline.
+// How the points, borders or edges are drawn: their colors, whether their categorical colors are shown in a legend (and
+// in which one), the group of their traces in the legends, their size in pixels (or a size per entity), the title and
+// the entries of their legend of sizes (if shown), which are shown and in which order, and their outline.
 interface ConfiguredScatters {
     readonly colors: ConfiguredColors;
     readonly is_shown_in_legend: boolean;
     legend: string | null;
     readonly legend_group: string;
-    readonly pixel_size: number;
+    pixel_size: number | null;
+    pixel_sizes: number[] | null;
+    readonly sizes_title: string | null;
+    readonly sizes_legend_entries: SizesLegendEntry[] | null;
     readonly mask: readonly boolean[] | null;
     readonly order: IntegerArray | null;
     readonly outline_width: number;
     readonly outline_color: string;
 }
 
-// Apply the configuration of the points to their data. Without size data, points are drawn in the middle of their range
-// of sizes (if `is_unsized_middle`), and borders and edges at its smallest. Their legend is set later, if they are
-// shown in one.
+// Apply the configuration of the points, borders or edges to their data. Without size data, points are drawn in the
+// middle of their range of sizes (if `is_unsized_middle`), and borders and edges at its smallest. Their legend is set
+// later, if they are shown in one.
 function configured_scatters(
     scatters_configuration: ScattersConfiguration,
     options: {
@@ -693,16 +970,36 @@ function configured_scatters(
         readonly colors_title: string | null;
         readonly colors_values: NumberArray | readonly string[] | null;
         readonly next_colors_scale_index: { value: number };
+        readonly sizes_title: string | null;
+        readonly size_values: NumberArray | null;
         readonly mask: readonly boolean[] | null;
         readonly order: IntegerArray | null;
         readonly is_unsized_middle: boolean;
     },
 ): ConfiguredScatters {
-    const { legend_group, colors_title, colors_values, next_colors_scale_index, mask, order, is_unsized_middle } =
-        options;
+    const {
+        legend_group,
+        colors_title,
+        colors_values,
+        next_colors_scale_index,
+        sizes_title,
+        size_values,
+        mask,
+        order,
+    } = options;
     const colors_configuration = scatters_configuration.colors;
     const sizes = scatters_configuration.sizes;
     const palette_kind = colors_configuration.palette?.kind;
+
+    let pixel_size = sizes.fixed;
+    let pixel_sizes: number[] | null = null;
+    if (pixel_size === null) {
+        pixel_sizes = scale_size_values(sizes, size_values, mask);
+        if (pixel_sizes === null) {
+            pixel_size = sizes.smallest + (options.is_unsized_middle ? sizes.span / 2 : 0);
+        }
+    }
+
     return {
         colors: configured_colors({ colors_configuration, colors_title, colors_values, next_colors_scale_index, mask }),
         is_shown_in_legend:
@@ -710,12 +1007,22 @@ function configured_scatters(
             (palette_kind === "CategoricalPalette" || palette_kind === "AutomaticColors"),
         legend: null,
         legend_group,
-        pixel_size: sizes.fixed ?? sizes.smallest + (is_unsized_middle ? sizes.span / 2 : 0),
+        pixel_size,
+        pixel_sizes,
+        sizes_title,
+        // The validation requires size data for a shown legend of sizes.
+        sizes_legend_entries: sizes.legend.show ? sizes_legend_entries(sizes, size_values as NumberArray, mask) : null,
         mask,
         order,
         outline_width: scatters_configuration.outline_width,
         outline_color: scatters_configuration.outline_color,
     };
+}
+
+// The size in pixels of the `index`-th of the `configured` points, borders or edges.
+function configured_pixel_size(configured: ConfiguredScatters, index: number): number {
+    // Without a pixel size, there is one per entity.
+    return configured.pixel_size ?? (configured.pixel_sizes?.[index] as number);
 }
 
 // The markers of a scatter graph, which may extend past the plot's border: the scaled `xs` and `ys` of each marker, and
@@ -726,18 +1033,18 @@ interface ScatterMarkers {
     readonly radii: readonly number[];
 }
 
-// The markers of the shown points of a points graph. A clamped point is an arrow whose tip is at the plot's border, so
-// it doesn't extend past it. An outline is centered on the marker's edge, so half of it is outside the marker.
+// The markers of the shown points of a points graph, which are as large as their borders, if `configured_borders` are
+// drawn. A clamped point is an arrow whose tip is at the plot's border, so it doesn't extend past it.
 function points_markers(options: {
     readonly scaled_points_xs: ScaledData;
     readonly scaled_points_ys: ScaledData;
     readonly configured_points: ConfiguredScatters;
+    readonly configured_borders: ConfiguredScatters | null;
 }): ScatterMarkers {
-    const { scaled_points_xs, scaled_points_ys, configured_points } = options;
+    const { scaled_points_xs, scaled_points_ys, configured_points, configured_borders } = options;
     const xs: number[] = [];
     const ys: number[] = [];
     const radii: number[] = [];
-    const radius = (configured_points.pixel_size + configured_points.outline_width) / 2;
     scaled_points_xs.values.forEach((x, index) => {
         if (
             (configured_points.mask?.[index] ?? true) &&
@@ -746,10 +1053,25 @@ function points_markers(options: {
         ) {
             xs.push(x);
             ys.push(scaled_points_ys.values[index] as number);
-            radii.push(radius);
+            radii.push(point_marker_radius(configured_points, configured_borders, index));
         }
     });
     return { xs, ys, radii };
+}
+
+// The radius (in pixels) of the marker of the `index`-th point, which is as large as its border, if the
+// `configured_borders` are drawn. An outline is centered on the marker's edge, so half of it is outside the marker.
+function point_marker_radius(
+    configured_points: ConfiguredScatters,
+    configured_borders: ConfiguredScatters | null,
+    index: number,
+): number {
+    const radius = (configured_pixel_size(configured_points, index) + configured_points.outline_width) / 2;
+    if (configured_borders === null || !(configured_borders.mask?.[index] ?? true)) {
+        return radius;
+    }
+    const border_radius = (configured_pixel_size(configured_borders, index) + configured_borders.outline_width) / 2;
+    return Math.max(radius, border_radius);
 }
 
 // Plotly's default colors, which it gives in turn to each trace that doesn't specify one.
@@ -775,9 +1097,9 @@ function pinned_trace_color(color: string | null, position: number, is_pinned: b
     return color;
 }
 
-// Push the traces of the points. Categorical colors are a trace per category (with points), in the order of their
-// palette, or by the mean position of their points if the points have an order. The categories of automatic colors
-// are the colors data in order of appearance, which Plotly colors. Other colors are a single trace.
+// Push the traces of the points, or of their borders. Categorical colors are a trace per category (with points), in the
+// order of their palette, or by the mean position of their points if the points have an order. The categories of
+// automatic colors are the colors data in order of appearance, which Plotly colors. Other colors are a single trace.
 function push_points_traces(
     traces: PlotlyObject[],
     options: {
@@ -915,7 +1237,10 @@ function push_points_trace(
             customdata: masked_values(point_numbers, part_mask, order),
             text: hovers,
             marker: {
-                size: configured_points.pixel_size,
+                size:
+                    configured_points.pixel_sizes === null
+                        ? configured_points.pixel_size
+                        : masked_values(configured_points.pixel_sizes, part_mask, order),
                 color:
                     (trace_color === null || typeof trace_color === "string"
                         ? trace_color

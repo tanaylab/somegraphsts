@@ -9,8 +9,10 @@ import {
     type ColorsConfiguration,
     type FigureConfiguration,
     type LegendConfiguration,
+    type LineStyle,
     MaybePixelSize,
     ScaleConfiguration,
+    type SizesConfiguration,
     type VectorEntitiesData,
     type VectorValuesData,
 } from "../schema/types.ts";
@@ -115,7 +117,8 @@ export function validate_graph_bands(
 /**
  * Validate that colors data (if any) is valid and consistent with its configuration. Color names must be colors, and
  * the keys of a categorical palette must be in it. A palette and a numeric scale require the kind of data they apply
- * to. Entries which the mask (if any) hides aren't validated.
+ * to. Entries which the mask (if any) hides aren't validated, except that along a log scale every value at least the
+ * scale's `minimum` must have a log.
  *
  * @param data_where Where the colors data is.
  * @param colors_data The colors data.
@@ -166,7 +169,8 @@ export function validate_colors(
         }
         const scale = colors.scale;
         if (scale.log_base !== null) {
-            validate_vector_entries(data_where, numbers, mask, (value, value_where) => {
+            // The hidden values are scaled too, so they also must have a log.
+            validate_vector_entries(data_where, numbers, null, (value, value_where) => {
                 if (scale.minimum === null || value >= scale.minimum) {
                     validate_is_above(
                         value_where,
@@ -1533,6 +1537,9 @@ export const CATEGORICAL_LEGEND_ORDER = 1;
 // The default order in a column of the side panel of a color bar (see `LegendConfiguration`).
 const COLORS_SCALE_ORDER = 2;
 
+/** The default order in a column of the side panel of a legend of sizes (see {@link LegendConfiguration}). */
+export const SIZES_LEGEND_ORDER = 3;
+
 // The default height of a color bar, as a fraction of the plot's height.
 const COLORS_SCALE_DEFAULT_HEIGHT = 0.5;
 
@@ -2071,6 +2078,254 @@ function axis_ticks_format(scale: ScaleConfiguration): string | null {
     return scale.ticks_digits === null ? null : `.${String(scale.ticks_digits)}f`;
 }
 
+/**
+ * Scale sizes values by the configuration of sizes, to pixel sizes. The mask (if any) marks the shown entities. The
+ * hidden ones are left out of the implicit range of the sizes unless the scale `include_hidden` is set.
+ *
+ * @param sizes_configuration The configuration of the sizes.
+ * @param values The sizes values, if any.
+ * @param mask The mask of the entities, if any.
+ * @returns The pixel size of each value, if there are values.
+ */
+export function scale_size_values(
+    sizes_configuration: SizesConfiguration,
+    values: ArrayLike<number> | null,
+    mask: readonly boolean[] | null,
+): number[] | null {
+    if (values === null) {
+        return null;
+    }
+    const sizes_mapping = new SizesMapping(sizes_configuration, values, mask);
+    return scale_axis_values(sizes_configuration.scale, values).map((scaled_value) =>
+        sizes_mapping.pixel_size(scaled_value),
+    );
+}
+
+// How the scaled values of sizes map to pixel sizes, for a specific sizes data: the scaled ends of the range of the
+// values, whether all the values are the same, and whether some were clamped to the explicit `minimum` or `maximum` of
+// the scale.
+class SizesMapping {
+    readonly sizes_configuration: SizesConfiguration;
+    readonly scaled_minimum_value: number;
+    readonly scaled_maximum_value: number;
+    readonly is_single_value: boolean;
+    readonly is_minimum_clamped: boolean;
+    readonly is_maximum_clamped: boolean;
+
+    // The mapping of the sizes `values` by the `sizes_configuration`, whose `mask` (if any) marks the shown entities.
+    constructor(sizes_configuration: SizesConfiguration, values: ArrayLike<number>, mask: readonly boolean[] | null) {
+        const scale = sizes_configuration.scale;
+        const all_values = Array.from(values);
+        // TODOX: SomeGraphs.jl accepts sizes without a log along a log scale, then fails to draw them.
+        if (scale_axis_values(scale, all_values).some((scaled_value) => !Number.isFinite(scaled_value))) {
+            throw new Error("not implemented: sizes without a log along a log scale");
+        }
+        const ranged_values = range_values(scale, all_values, mask);
+
+        let minimum_value: number;
+        if (scale.minimum === null) {
+            minimum_value = ranged_values.reduce((minimum, value) => Math.min(minimum, value));
+            this.is_minimum_clamped = false;
+        } else {
+            minimum_value = scale.minimum;
+            this.is_minimum_clamped = all_values.some((value) => value < minimum_value);
+        }
+
+        let maximum_value: number;
+        if (scale.maximum === null) {
+            maximum_value = ranged_values.reduce((maximum, value) => Math.max(maximum, value));
+            this.is_maximum_clamped = false;
+        } else {
+            maximum_value = scale.maximum;
+            this.is_maximum_clamped = all_values.some((value) => value > maximum_value);
+        }
+
+        this.is_single_value = maximum_value === minimum_value;
+        if (this.is_single_value) {
+            maximum_value += 1;
+        }
+
+        this.sizes_configuration = sizes_configuration;
+        this.scaled_minimum_value = scale_axis_value(scale, minimum_value, false);
+        this.scaled_maximum_value = scale_axis_value(scale, maximum_value, false);
+    }
+
+    // The pixel size of a scaled value of sizes.
+    pixel_size(scaled_value: number): number {
+        const sizes_configuration = this.sizes_configuration;
+        return (
+            sizes_configuration.smallest +
+            (sizes_configuration.span * (scaled_value - this.scaled_minimum_value)) /
+                (this.scaled_maximum_value - this.scaled_minimum_value)
+        );
+    }
+}
+
+/** An entry of the legend of sizes (see {@link sizes_legend_entries}). */
+export interface SizesLegendEntry {
+    /** The size of the entry's symbol, in pixels. */
+    readonly pixel_size: number;
+    /** The label of the entry. */
+    readonly label: string;
+}
+
+// The least difference in pixels between the sizes of consecutive entries of the legend of sizes.
+const SIZES_LEGEND_MINIMAL_PIXELS_GAP = 1;
+
+// The most entries in the legend of sizes (not counting the ends added for clamped values).
+const SIZES_LEGEND_MAXIMAL_ENTRIES = 6;
+
+// The least entries in the legend of sizes, unless even the next finer candidate has sizes too close.
+const SIZES_LEGEND_MINIMAL_ENTRIES = 3;
+
+/**
+ * The entries of the legend of the sizes values, as mapped by the configuration of sizes (see
+ * {@link scale_size_values}). Each is drawn with a symbol of its pixel size, labeled the way the ticks of an axis with
+ * the same scale are: the value for a linear or a `Log10Base` scale, and the log value (the power) for a `Log2Base`
+ * scale.
+ *
+ * The entries are "nice" values, chosen the way ticks are. For a linear scale these are multiples of a step of 1, 2 or
+ * 5 times a power of 10. For a `Log10Base` scale these are the digits, or 1, 2 and 5, or the powers of 10 (or of 100
+ * etc.). If the range is too small for these, it uses linear steps instead. For a `Log2Base` scale, these are linear
+ * steps of the log values. This uses the finest step whose entries are at least 1 pixel apart, with no more than 6
+ * entries. If that gives fewer than 3 entries, it uses the next finer step instead, if its entries are at least 1 pixel
+ * apart (it has at most 8 entries). If fewer than 2 such values fit in the range, the entries are the ends of the
+ * range. If all the values are the same, there is a single entry.
+ *
+ * If a value was clamped to the `minimum` (or `maximum`) of the scale, the end of the legend is at that value, prefixed
+ * by a less-than-or-equal sign (or a greater-than-or-equal sign). It replaces the nearest entry if that is less than 1
+ * pixel away, and is added to the entries otherwise.
+ *
+ * @param sizes_configuration The configuration of the sizes.
+ * @param values The sizes values.
+ * @param mask The mask of the entities, if any.
+ * @returns The entries, in increasing order of size.
+ */
+export function sizes_legend_entries(
+    sizes_configuration: SizesConfiguration,
+    values: ArrayLike<number>,
+    mask: readonly boolean[] | null,
+): SizesLegendEntry[] {
+    const sizes_mapping = new SizesMapping(sizes_configuration, values, mask);
+    const scale = sizes_configuration.scale;
+    const scaled_minimum = sizes_mapping.scaled_minimum_value;
+    const scaled_maximum = sizes_mapping.scaled_maximum_value;
+
+    if (sizes_mapping.is_single_value) {
+        const places = single_value_places(legend_value(scale, scaled_minimum));
+        return [sizes_legend_entry(sizes_mapping, scaled_minimum, places)];
+    }
+
+    // Each candidate has at least 2 entries. A decade holds at least 2 of the 1, 2 and 5 times the powers of 10.
+    const candidates = sizes_legend_candidates(sizes_mapping);
+    let chosen_index: number | null = null;
+    for (const [index, candidate] of candidates.entries()) {
+        if (candidate.length <= SIZES_LEGEND_MAXIMAL_ENTRIES && is_sizes_legend_distinct(sizes_mapping, candidate)) {
+            chosen_index = index;
+            break;
+        }
+    }
+
+    // Too few entries say little about the range, so the next finer candidate is used instead, if its sizes are
+    // distinct. It has at most 8 entries, so it isn't held to the maximal number of entries.
+    if (
+        chosen_index !== null &&
+        chosen_index > 0 &&
+        (candidates[chosen_index] as ScaledTick[]).length < SIZES_LEGEND_MINIMAL_ENTRIES &&
+        is_sizes_legend_distinct(sizes_mapping, candidates[chosen_index - 1] as ScaledTick[])
+    ) {
+        chosen_index -= 1;
+    }
+
+    let chosen: readonly ScaledTick[];
+    if (chosen_index === null) {
+        // Too few nice values fit in the range, so show its ends, rounded to the decimal place of their difference.
+        const difference = legend_value(scale, scaled_maximum) - legend_value(scale, scaled_minimum);
+        const places = Math.max(0, -Math.floor(Math.log10(difference)));
+        chosen = [
+            [scaled_minimum, places],
+            [scaled_maximum, places],
+        ];
+    } else {
+        chosen = candidates[chosen_index] as ScaledTick[];
+    }
+
+    const entries = chosen.map(([scaled_value, places]) => sizes_legend_entry(sizes_mapping, scaled_value, places));
+    if (sizes_mapping.is_minimum_clamped) {
+        clamp_sizes_legend_end(entries, {
+            sizes_mapping,
+            scaled_value: scaled_minimum,
+            places: (chosen[0] as ScaledTick)[1],
+            prefix: "\u2264 ",
+            is_first: true,
+        });
+    }
+    if (sizes_mapping.is_maximum_clamped) {
+        clamp_sizes_legend_end(entries, {
+            sizes_mapping,
+            scaled_value: scaled_maximum,
+            places: (chosen[chosen.length - 1] as ScaledTick)[1],
+            prefix: "\u2265 ",
+            is_first: false,
+        });
+    }
+    return entries;
+}
+
+// Whether the sizes of the entries of a `candidate` of the legend of sizes are distinct: each is at least 1 pixel more
+// than the previous one.
+function is_sizes_legend_distinct(sizes_mapping: SizesMapping, candidate: readonly ScaledTick[]): boolean {
+    const pixel_sizes = candidate.map(([scaled_value]) => sizes_mapping.pixel_size(scaled_value));
+    return pixel_sizes.every(
+        (pixel_size, index) =>
+            index === 0 || pixel_size - (pixel_sizes[index - 1] as number) >= SIZES_LEGEND_MINIMAL_PIXELS_GAP,
+    );
+}
+
+// The candidate entries of the legend of sizes, from the finest to the coarsest. Each is the scaled values of the
+// entries, and the number of decimal places to show for each.
+function sizes_legend_candidates(sizes_mapping: SizesMapping): ScaledTick[][] {
+    const scaled_minimum = sizes_mapping.scaled_minimum_value;
+    const scaled_maximum = sizes_mapping.scaled_maximum_value;
+    if (sizes_mapping.sizes_configuration.scale.log_base === "Log10Base") {
+        // Within less than a decade, linear steps of the real values are nicer (as Plotly does for its log axes).
+        if (scaled_maximum - scaled_minimum >= 1) {
+            return log10_candidates(scaled_minimum, scaled_maximum);
+        }
+        return linear_candidates_of(10 ** scaled_minimum, 10 ** scaled_maximum).map((candidate) =>
+            candidate.map(([value, places]) => [Math.log10(value), places] as const),
+        );
+    }
+    // Linear steps of the scaled values: the values themselves, or the log values of a `Log2Base` scale.
+    return linear_candidates_of(scaled_minimum, scaled_maximum);
+}
+
+// The relative precision of a float32.
+const FLOAT32_EPSILON = 2 ** -23;
+
+// Candidates of multiples of steps of 1, 2 or 5 times a power of 10, in a range, from the finest to the coarsest (until
+// there are less than 2 multiples in the range).
+function linear_candidates_of(minimum_value: number, maximum_value: number): ScaledTick[][] {
+    const candidates: ScaledTick[][] = [];
+    for (let power = Math.floor(Math.log10(maximum_value - minimum_value)) - 3; ; power += 1) {
+        for (const multiplier of [1, 2, 5]) {
+            const step = multiplier * 10 ** power;
+            // The values are float32, so a multiple within their precision counts as in the range.
+            const first_index = Math.ceil((minimum_value - Math.abs(minimum_value) * FLOAT32_EPSILON) / step);
+            const last_index = Math.floor((maximum_value + Math.abs(maximum_value) * FLOAT32_EPSILON) / step);
+            if (last_index - first_index + 1 < 2) {
+                return candidates;
+            }
+            const places = Math.max(0, -power);
+            const candidate: ScaledTick[] = [];
+            for (let index = first_index; index <= last_index; index += 1) {
+                candidate.push([index * step, places]);
+            }
+            candidates.push(candidate);
+        }
+    }
+}
+
 // The SI suffixes for the powers of 1000, as Plotly log axes use them (with `exponentformat = "SI"`).
 const SI_SUFFIXES = ["k", "M", "G", "T", "P", "E"] as const;
 
@@ -2176,6 +2431,69 @@ export function decimal_text(value: number, places: number): string {
     }
     const padded = digits.padStart(places + 1, "0");
     return `${sign}${padded.slice(0, -places)}.${padded.slice(-places)}`;
+}
+
+// The value shown for a scaled value of sizes: the real value for a linear or a `Log10Base` scale, and the log value
+// for a `Log2Base` scale, the same as the ticks of an axis with the same scale.
+function legend_value(scale: ScaleConfiguration, scaled_value: number): number {
+    return scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
+}
+
+// The entry of the legend of sizes of a scaled value, whose label shows a number of decimal `places`.
+function sizes_legend_entry(sizes_mapping: SizesMapping, scaled_value: number, places: number): SizesLegendEntry {
+    const scale = sizes_mapping.sizes_configuration.scale;
+    return {
+        pixel_size: sizes_mapping.pixel_size(scaled_value),
+        label: scale_value_label(scale, legend_value(scale, scaled_value), places),
+    };
+}
+
+// Make an end of the legend of sizes (the 1st entry if `is_first`, the last otherwise) be at a clamped value, with a
+// `prefix`. If the nearest entry is too close to it, it is replaced. Otherwise, the end is added next to it.
+function clamp_sizes_legend_end(
+    entries: SizesLegendEntry[],
+    options: {
+        readonly sizes_mapping: SizesMapping;
+        readonly scaled_value: number;
+        readonly places: number;
+        readonly prefix: string;
+        readonly is_first: boolean;
+    },
+): void {
+    const { sizes_mapping, scaled_value, places, prefix, is_first } = options;
+    const nearest_index = is_first ? 0 : entries.length - 1;
+    const entry = sizes_legend_entry(sizes_mapping, scaled_value, places);
+    const end_entry = { pixel_size: entry.pixel_size, label: prefix + entry.label };
+
+    if (
+        Math.abs((entries[nearest_index] as SizesLegendEntry).pixel_size - end_entry.pixel_size) <
+        SIZES_LEGEND_MINIMAL_PIXELS_GAP
+    ) {
+        entries[nearest_index] = end_entry;
+    } else if (is_first) {
+        entries.unshift(end_entry);
+    } else {
+        entries.push(end_entry);
+    }
+}
+
+/**
+ * The Plotly `dash` of a line of a style, or `null` for a solid line.
+ *
+ * @param line_style The style of the line.
+ * @returns The Plotly `dash`, if any.
+ */
+export function plotly_line_dash(line_style: LineStyle): string | null {
+    switch (line_style) {
+        case "SolidLine":
+            return null;
+        case "DashLine":
+            return "dash";
+        case "DotLine":
+            return "dot";
+        case "DashDotLine":
+            return "dashdot";
+    }
 }
 
 /**
@@ -2482,10 +2800,8 @@ export function configured_colors(options: {
             };
             final_colors_range = final_scaled_range(implicit_scaled_colors_range, scale);
 
+            // The validation rejects a palette which the scale clamps to a single value.
             const span = implicit_scaled_colors_range.maximum - implicit_scaled_colors_range.minimum;
-            if (!(span > 0)) {
-                throw new Error("internal error: an empty range of the scaled values of a continuous palette");
-            }
             const final_palette_values = scaled_palette_values.map(
                 (value) => (value - implicit_scaled_colors_range.minimum) / span,
             );
@@ -2496,12 +2812,8 @@ export function configured_colors(options: {
                 palette.colors[index] as string,
             ]);
         } else {
+            // The validation rejects non-finite data, and values without a log along a log scale.
             const ranged_values = range_values(scale, scaled_values, mask);
-            // The validation rejects non-finite data. It rejects values without a log along a log scale, unless they
-            // are hidden.
-            if (!ranged_values.every(Number.isFinite)) {
-                throw new Error("internal error: a non-finite value in the range of the colors");
-            }
             final_colors_range = final_scaled_range(
                 {
                     minimum: ranged_values.reduce((minimum, value) => Math.min(minimum, value)),

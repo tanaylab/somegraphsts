@@ -26,18 +26,21 @@ import {
     plotly_axis,
     plotly_axis_values,
     plotly_legend,
+    plotly_line_dash,
     plotly_ticks,
     type PlotlyLayout,
     range_values,
     rotated_label_extent,
     scale_axis_value,
     scale_axis_values,
+    scale_size_values,
     scale_value_label,
     set_layout_colorscale,
     set_layout_legend,
     type SidePanelPart,
     SidesContent,
     single_value_places,
+    sizes_legend_entries,
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
@@ -58,6 +61,8 @@ import {
     LegendConfiguration,
     NamedPalette,
     ScaleConfiguration,
+    SizesConfiguration,
+    type SizesConfigurationOptions,
     VectorEntitiesData,
     VectorHoverTexts,
     VectorValuesData,
@@ -223,14 +228,24 @@ describe("validate_colors", () => {
         );
     });
 
-    it("requires the shown values at least the minimum to have a log along a log scale", () => {
-        check_colors([0, 1], { scale: { log_base: "Log10Base" } }, [false, true]);
-        check_colors([0, 1], { scale: { log_base: "Log10Base", minimum: 0.5 } });
+    it("requires the values at least the minimum to have a log along a log scale", () => {
+        check_colors([0, 1], { scale: { log_base: "Log10Base", minimum: 0.5 } }, [false, true]);
         assert_invalid_colors(
             new Float64Array([1, 0]),
             { scale: { log_base: "Log10Base" } },
             "graph.data.colors.vector[1]",
             "too low graph.data.colors.vector[1].(value + graph.configuration.colors.scale.log_regularization): 0.0\n" +
+                "is not above: 0",
+        );
+    });
+
+    it("requires the hidden values to have a log along a log scale", () => {
+        assert_invalid(
+            () => {
+                check_colors([0, 1], { scale: { log_base: "Log10Base" } }, [false, true]);
+            },
+            "graph.data.colors.vector[0]",
+            "too low graph.data.colors.vector[0].(value + graph.configuration.colors.scale.log_regularization): 0.0\n" +
                 "is not above: 0",
         );
     });
@@ -804,20 +819,6 @@ describe("configured_colors", () => {
         assert.deepEqual(colors.final_colors_range, { minimum: 1, maximum: 3 });
     });
 
-    it("fails on a continuous palette which the scale clamps to a single value", () => {
-        assert.throws(
-            () => configured({ palette: CONTINUOUS_PALETTE, scale: { minimum: 2 } }, [1, 2, 3]),
-            new Error("internal error: an empty range of the scaled values of a continuous palette"),
-        );
-    });
-
-    it("fails on a hidden value without a log along a log scale which includes the hidden values", () => {
-        assert.throws(
-            () => configured({ scale: { log_base: "Log10Base" } }, [-1, 1, 2], [false, true, true]),
-            new Error("internal error: a non-finite value in the range of the colors"),
-        );
-    });
-
     it("can't be on a color scale if they are categorical", () => {
         const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
         assert.throws(() => {
@@ -881,6 +882,242 @@ describe("decimal_text", () => {
         assert.equal(decimal_text(3.14159, 2), "3.14");
         assert.equal(decimal_text(0.05, 3), "0.050");
         assert.equal(decimal_text(-12, 0), "-12");
+    });
+});
+
+describe("scale_size_values", () => {
+    // The pixel sizes of some sizes values, by the configuration of sizes of some options.
+    function scaled(options: SizesConfigurationOptions, values: readonly number[]): number[] | null {
+        return scale_size_values(new SizesConfiguration(options), values, null);
+    }
+
+    it("maps the range of the values to the range of the sizes", () => {
+        assert.deepEqual(scaled({}, [1, 2, 3]), [6, 12, 18]);
+        assert.deepEqual(scaled({ smallest: 2 }, [1, 2, 3]), [2, 8, 14]);
+        assert.deepEqual(scaled({ span: 10 }, [1, 2, 3]), [6, 11, 16]);
+        assert.deepEqual(scaled({ smallest: 2, span: 10 }, [1, 2, 3]), [2, 7, 12]);
+        assert.deepEqual(scaled({}, [1]), [6]);
+        assert.equal(scale_size_values(new SizesConfiguration(), null, null), null);
+    });
+
+    it("maps the logs of the values along a log scale, clamped to its range", () => {
+        const scale = { log_base: "Log2Base", log_regularization: 1 } as const;
+        assert.deepEqual(scaled({ scale }, [0, 1, 3]), [6, 12, 18]);
+        assert.deepEqual(scaled({ scale: { ...scale, minimum: 0 } }, [-1, 1, 3]), [6, 12, 18]);
+        assert.deepEqual(scaled({ scale: { ...scale, maximum: 3 } }, [0, 1, 4]), [6, 12, 18]);
+        assert.deepEqual(scaled({ scale, smallest: 2, span: 10 }, [0, 1, 3]), [2, 7, 12]);
+    });
+
+    it("leaves the hidden values out of the range, unless the scale includes them", () => {
+        const configuration = new SizesConfiguration({ scale: { include_hidden: false } });
+        assert.deepEqual(scale_size_values(configuration, [0, 1, 2], [false, true, true]), [-6, 6, 18]);
+        assert.deepEqual(scale_size_values(new SizesConfiguration(), [0, 1, 2], [false, true, true]), [6, 12, 18]);
+    });
+
+    // TODOX
+    it("doesn't map sizes without a log along a log scale yet", () => {
+        assert.throws(
+            () => scaled({ scale: { log_base: "Log10Base" } }, [1, 0]),
+            new Error("not implemented: sizes without a log along a log scale"),
+        );
+    });
+});
+
+describe("sizes_legend_entries", () => {
+    // Check the labels and the pixel sizes of the entries of the legend of some sizes values, by the configuration of
+    // sizes of some options.
+    function assert_entries(
+        options: SizesConfigurationOptions,
+        values: readonly number[],
+        labels: readonly string[],
+        pixel_sizes: readonly number[],
+    ): void {
+        const entries = sizes_legend_entries(new SizesConfiguration(options), values, null);
+        assert.deepEqual(
+            entries.map((entry) => entry.label),
+            labels,
+        );
+        assert.equal(entries.length, pixel_sizes.length);
+        entries.forEach((entry, index) => {
+            const pixel_size = pixel_sizes[index] as number;
+            assert.ok(
+                Math.abs(entry.pixel_size - pixel_size) < 1e-9,
+                `${String(entry.pixel_size)} at ${String(index)}`,
+            );
+        });
+    }
+
+    // The pixel sizes of some values, as mapped from a range of values, maybe along a log scale.
+    function pixel_sizes_of(
+        values: readonly number[],
+        options: { readonly minimum: number; readonly maximum: number; readonly span?: number; readonly log?: boolean },
+    ): number[] {
+        const { minimum, maximum, span = 12, log = false } = options;
+        const scaled = (value: number) => (log ? Math.log10(value) : value);
+        return values.map(
+            (value) => 6 + (span * (scaled(value) - scaled(minimum))) / (scaled(maximum) - scaled(minimum)),
+        );
+    }
+
+    // The values from 0 to 100.
+    const PERCENTS = Array.from({ length: 101 }, (_value, index) => index);
+
+    describe("of a linear scale", () => {
+        it("are multiples of a nice step", () => {
+            assert_entries({}, PERCENTS, ["0", "20", "40", "60", "80", "100"], [6, 8.4, 10.8, 13.2, 15.6, 18]);
+            assert_entries({}, [-5, 5], ["-4", "-2", "0", "2", "4"], [7.2, 9.6, 12, 14.4, 16.8]);
+            assert_entries(
+                {},
+                [0.00001, 0.00005],
+                ["0.00001", "0.00002", "0.00003", "0.00004", "0.00005"],
+                [6, 9, 12, 15, 18],
+            );
+        });
+
+        it("show the decimals of the step", () => {
+            assert_entries(
+                {},
+                [3.2, 4.1],
+                ["3.2", "3.4", "3.6", "3.8", "4.0"],
+                pixel_sizes_of([3.2, 3.4, 3.6, 3.8, 4.0], { minimum: 3.2, maximum: 4.1 }),
+            );
+            // The common prefix of the values costs no decimal places.
+            assert_entries(
+                {},
+                [1000.12, 1000.61],
+                ["1000.2", "1000.3", "1000.4", "1000.5", "1000.6"],
+                pixel_sizes_of([1000.2, 1000.3, 1000.4, 1000.5, 1000.6], { minimum: 1000.12, maximum: 1000.61 }),
+            );
+        });
+
+        it("are at least 1 pixel apart", () => {
+            assert_entries({ span: 3 }, PERCENTS.slice(0, 11), ["0", "5", "10"], [6, 7.5, 9]);
+        });
+
+        it("are the ends of the range if no step has entries 1 pixel apart", () => {
+            assert_entries({ span: 0.5 }, [0, 10], ["0", "10"], [6, 6.5]);
+        });
+
+        it("are a single entry of a single value", () => {
+            assert_entries({}, [3.14159], ["3.14"], [6]);
+        });
+
+        it("end at a clamped value", () => {
+            assert_entries(
+                { scale: { minimum: 20 } },
+                PERCENTS,
+                ["\u2264 20", "40", "60", "80", "100"],
+                [6, 9, 12, 15, 18],
+            );
+            assert_entries(
+                { scale: { minimum: 10 } },
+                PERCENTS,
+                ["\u2264 10", "20", "40", "60", "80", "100"],
+                pixel_sizes_of([10, 20, 40, 60, 80, 100], { minimum: 10, maximum: 100 }),
+            );
+            assert_entries(
+                { scale: { maximum: 90 } },
+                PERCENTS,
+                ["0", "20", "40", "60", "80", "\u2265 90"],
+                pixel_sizes_of([0, 20, 40, 60, 80, 90], { minimum: 0, maximum: 90 }),
+            );
+            // Nothing is below the minimum, so it isn't marked as clamped.
+            assert_entries(
+                { scale: { minimum: 0 } },
+                PERCENTS,
+                ["0", "20", "40", "60", "80", "100"],
+                [6, 8.4, 10.8, 13.2, 15.6, 18],
+            );
+        });
+    });
+
+    describe("of a Log10Base scale", () => {
+        const scale = { log_base: "Log10Base" } as const;
+
+        it("are the powers of 10", () => {
+            assert_entries({ scale }, [1, 100], ["1", "10", "100"], [6, 12, 18]);
+            assert_entries({ scale }, [1, 1e6], ["1", "100", "10k", "1M"], [6, 10, 14, 18]);
+        });
+
+        it("are 1, 2 and 5 times the powers of 10 if only 2 powers fit", () => {
+            const values = [20, 50, 100, 200, 500, 1000, 2000];
+            assert_entries(
+                { scale },
+                [16, 4096],
+                ["20", "50", "100", "200", "500", "1k", "2k"],
+                pixel_sizes_of(values, { minimum: 16, maximum: 4096, log: true }),
+            );
+            // These would be less than 1 pixel apart.
+            assert_entries(
+                { scale, span: 4 },
+                [16, 4096],
+                ["100", "1k"],
+                pixel_sizes_of([100, 1000], { minimum: 16, maximum: 4096, span: 4, log: true }),
+            );
+        });
+
+        it("are the digits within a decade", () => {
+            assert_entries(
+                { scale },
+                [1, 5],
+                ["1", "2", "3", "4", "5"],
+                pixel_sizes_of([1, 2, 3, 4, 5], { minimum: 1, maximum: 5, log: true }),
+            );
+            assert_entries(
+                { scale: { ...scale, maximum: 5 } },
+                [1, 10],
+                ["1", "2", "3", "4", "\u2265 5"],
+                pixel_sizes_of([1, 2, 3, 4, 5], { minimum: 1, maximum: 5, log: true }),
+            );
+        });
+
+        it("are linear steps within less than a decade", () => {
+            assert_entries(
+                { scale },
+                [20, 30],
+                ["20", "22", "24", "26", "28", "30"],
+                pixel_sizes_of([20, 22, 24, 26, 28, 30], { minimum: 20, maximum: 30, log: true }),
+            );
+        });
+
+        it("include the log regularization", () => {
+            assert_entries(
+                { scale: { ...scale, log_regularization: 1 } },
+                PERCENTS,
+                ["1", "10", "100"],
+                pixel_sizes_of([1, 10, 100], { minimum: 1, maximum: 101, log: true }),
+            );
+        });
+    });
+
+    describe("of a Log2Base scale", () => {
+        const scale = { log_base: "Log2Base" } as const;
+
+        it("are linear steps of the powers of 2", () => {
+            assert_entries(
+                { scale },
+                [1, 1000],
+                ["<sub>2</sub>0", "<sub>2</sub>2", "<sub>2</sub>4", "<sub>2</sub>6", "<sub>2</sub>8"],
+                [0, 2, 4, 6, 8].map((power) => 6 + (12 * power) / Math.log2(1000)),
+            );
+            assert_entries(
+                { scale },
+                [3, 5],
+                ["<sub>2</sub>1.6", "<sub>2</sub>1.8", "<sub>2</sub>2.0", "<sub>2</sub>2.2"],
+                [1.6, 1.8, 2.0, 2.2].map((power) => 6 + (12 * (power - Math.log2(3))) / (Math.log2(5) - Math.log2(3))),
+            );
+        });
+    });
+});
+
+describe("plotly_line_dash", () => {
+    it("is the dash of a line style", () => {
+        assert.deepEqual((["SolidLine", "DashLine", "DotLine", "DashDotLine"] as const).map(plotly_line_dash), [
+            null,
+            "dash",
+            "dot",
+            "dashdot",
+        ]);
     });
 });
 

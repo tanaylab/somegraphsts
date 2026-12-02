@@ -11,7 +11,14 @@ export interface PixelPath {
 
 // The pixel paths of the figures. The renderer rounds as natural JavaScript code does, and SomeGraphs.jl rounds its
 // Float32 values, so a pixel value may be off by one.
-export const PIXEL_PATHS: readonly PixelPath[] = [];
+export const PIXEL_PATHS: readonly PixelPath[] = [
+    {
+        path: "layout.margin",
+        reason:
+            "A margin holds texts, and is rounded up to whole pixels. The texts are measured by Chromium's kerning " +
+            "of Lato. SomeGraphs.jl's table has a few more pairs (e.g. `rs`), so its texts may be a bit narrower.",
+    },
+];
 
 // The first path where 2 figures differ, with the actual and the expected values there (`undefined` for a missing
 // one).
