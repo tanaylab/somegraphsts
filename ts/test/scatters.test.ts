@@ -3,6 +3,8 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { SOME_GRAPHS_LABELS_KEY } from "../src/render/common.ts";
+import { label_direction_angle, label_turn_cost, place_point_labels } from "../src/render/label_placement.ts";
 import { graph_to_figure, validate_graph } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
@@ -10,12 +12,13 @@ import {
     CategoricalPalette,
     ContinuousPalette,
     Edge,
+    type LabelDirection,
     Point,
     PointsGraph,
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
-import { first_difference, PIXEL_PATHS } from "./figure_comparison.ts";
+import { COLOR_PATHS, first_difference, PIXEL_PATHS } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
 import {
     graph_fixture_names,
@@ -26,14 +29,12 @@ import {
     wire_case_value,
 } from "./parity_fixtures.ts";
 
-// The fixtures of the points graphs, without those of the labels of the points.
-const GRAPH_FIXTURES = graph_fixture_names().filter(
-    (name) => read_graph_input(name).type === "PointsGraph" && !name.startsWith("points.labels"),
-);
+// The fixtures of the points graphs.
+const GRAPH_FIXTURES = graph_fixture_names().filter((name) => read_graph_input(name).type === "PointsGraph");
 
 describe("the points graphs of SomeGraphs.jl", () => {
     it("exist", () => {
-        assert.equal(GRAPH_FIXTURES.length, 121);
+        assert.equal(GRAPH_FIXTURES.length, 129);
     });
 
     for (const name of GRAPH_FIXTURES) {
@@ -41,7 +42,7 @@ describe("the points graphs of SomeGraphs.jl", () => {
         assert.ok(graph instanceof PointsGraph);
         it(`draw ${name}`, () => {
             const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
-            assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS), null);
+            assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS, COLOR_PATHS), null);
         });
     }
 });
@@ -567,10 +568,76 @@ describe("graph_to_figure of a points graph", () => {
         );
     });
 
-    it("doesn't label the points yet", () => {
-        const graph = points_graph();
-        graph.data.points.entities.names = Array.from({ length: 11 }, (_value, index) => String(index));
-        graph.data.points.label_directions = Array.from({ length: 11 }, () => "UpDirection" as const);
-        assert.throws(() => graph_to_figure(graph), new Error("not implemented: point labels"));
+    it("labels only the shown points", () => {
+        const layout = changed_layout((graph) => {
+            graph.data.points.entities.names = Array.from({ length: 11 }, (_value, index) => String(index));
+            graph.data.points.label_directions = Array.from({ length: 11 }, () => "UpDirection" as const);
+            graph.data.points.entities.mask = Array.from({ length: 11 }, (_value, index) => index !== 3);
+        });
+        const annotations = layout.annotations as Record<string, unknown>[];
+        assert.deepEqual(
+            annotations.map((annotation) => annotation.text),
+            ["0", "1", "2", "4", "5", "6", "7", "8", "9", "10"],
+        );
+    });
+
+    // The page's script places the labels again from the layout's `meta`, for the plot area as Plotly draws it. At the
+    // size the layout was built for, it gives the same offsets. At another size, it moves the labels.
+    it("records what places the labels again", () => {
+        const graph = wire_case_value(read_graph_input("points.labels"));
+        assert.ok(graph instanceof PointsGraph);
+        (graph.data.points.label_directions as (LabelDirection | null)[])[4] = "AnyDirection";
+        const layout = graph_to_figure(graph).layout;
+        const meta = (layout.meta as Record<string, unknown>)[SOME_GRAPHS_LABELS_KEY] as Record<string, unknown>;
+        const directions = meta.direction_per_label as LabelDirection[];
+        assert.deepEqual(directions, [
+            "AwayFromRisingDiagonalDirection",
+            "AwayFromRisingDiagonalDirection",
+            "AnyDirection",
+            "DownRightDirection",
+            "AwayFromRisingDiagonalDirection",
+        ]);
+        assert.equal(meta.has_line, true);
+
+        const margin = layout.margin as Record<string, number>;
+        const plot_width = (layout.width as number) - (margin.l as number) - (margin.r as number);
+        const plot_height = (layout.height as number) - (margin.t as number) - (margin.b as number);
+        const [x_minimum, x_maximum] = (layout.xaxis as Record<string, unknown>).range as [number, number];
+        const [y_minimum, y_maximum] = (layout.yaxis as Record<string, unknown>).range as [number, number];
+        const placed = (width: number): readonly [number[], number[]] => {
+            const x_pixel = (x: number): number => ((x - x_minimum) / (x_maximum - x_minimum)) * width;
+            const y_pixel = (y: number): number => ((y_maximum - y) / (y_maximum - y_minimum)) * plot_height;
+            const x_per_label = (meta.x_per_label as number[]).map(x_pixel);
+            const y_per_label = (meta.y_per_label as number[]).map(y_pixel);
+            return place_point_labels({
+                x_per_label,
+                y_per_label,
+                angle_per_label: directions.map((direction, index) =>
+                    label_direction_angle(direction, {
+                        point_x: x_per_label[index] as number,
+                        point_y: y_per_label[index] as number,
+                        plot_width: width,
+                        plot_height,
+                    }),
+                ),
+                turn_cost_per_label: directions.map(label_turn_cost),
+                width_per_label: meta.width_per_label as number[],
+                height_per_label: meta.height_per_label as number[],
+                standoff_per_label: meta.standoff_per_label as number[],
+                x_per_marker: (meta.x_per_marker as number[]).map(x_pixel),
+                y_per_marker: (meta.y_per_marker as number[]).map(y_pixel),
+                radius_per_marker: meta.radius_per_marker as number[],
+                plot_width: width,
+                plot_height,
+            });
+        };
+
+        const annotations = (layout.annotations as Record<string, unknown>[]).slice(meta.first_annotation as number);
+        const offsets = [
+            annotations.map((annotation) => annotation.ax),
+            annotations.map((annotation) => annotation.ay),
+        ];
+        assert.deepEqual(placed(plot_width), offsets);
+        assert.notDeepEqual(placed(2 * plot_width), offsets);
     });
 });

@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type FigureDifference, first_difference, PIXEL_PATHS, type PixelPath } from "./figure_comparison.ts";
+import {
+    COLOR_PATHS,
+    type ColorPath,
+    type FigureDifference,
+    first_difference,
+    PIXEL_PATHS,
+    type PixelPath,
+} from "./figure_comparison.ts";
 
 // A Plotly binary array of some values, in the typed array of its dtype, with an optional shape.
 function binary_array(dtype: string, values: ArrayBufferView, shape?: unknown): Record<string, unknown> {
@@ -321,6 +328,70 @@ describe("first_difference with pixel paths", () => {
         const paths = PIXEL_PATHS.map(({ path }) => path);
         assert.equal(new Set(paths).size, paths.length);
         for (const { path, reason } of PIXEL_PATHS) {
+            assert.notEqual(reason, "", path);
+        }
+    });
+});
+
+// The colors of every annotation's font, as color paths.
+const FONT_COLORS: ColorPath = { path: "layout.annotations[*].font.color", reason: "a test" };
+
+// The difference of comparing a color with an expected one, as a font color of an annotation, with the color paths.
+function colors_difference(actual: string, expected: string, color_paths: readonly ColorPath[]): unknown {
+    return first_difference(
+        { layout: { annotations: [{ font: { color: actual } }] } },
+        { layout: { annotations: [{ font: { color: expected } }] } },
+        [],
+        color_paths,
+    );
+}
+
+describe("first_difference with color paths", () => {
+    it("allows a difference of 1 in each channel", () => {
+        assert.equal(colors_difference("#7bd151", "#7ad151", [FONT_COLORS]), null);
+        assert.equal(colors_difference("#7BD252", "#7AD151", [FONT_COLORS]), null);
+        assert.equal(colors_difference("#7bd15180", "#7ad1517f", [FONT_COLORS]), null);
+        assert.equal(colors_difference("rgb(123, 209, 81)", "rgb(122, 210, 80)", [FONT_COLORS]), null);
+        assert.equal(colors_difference("rgba(123,209,81,0.5)", "rgba(122,209,81,0.5)", [FONT_COLORS]), null);
+        assert.equal(colors_difference("#808080", "#7f7f7f", [FONT_COLORS]), null);
+    });
+
+    it("finds a difference of 2 in a channel", () => {
+        assert.deepEqual(colors_difference("#7cd151", "#7ad151", [FONT_COLORS]), {
+            path: "layout.annotations[0].font.color",
+            actual: "#7cd151",
+            expected: "#7ad151",
+        });
+        assert.notEqual(colors_difference("rgb(124, 209, 81)", "rgb(122, 209, 81)", [FONT_COLORS]), null);
+    });
+
+    it("applies only under its path", () => {
+        assert.notEqual(colors_difference("#7bd151", "#7ad151", []), null);
+        assert.notEqual(
+            colors_difference("#7bd151", "#7ad151", [{ path: "layout.annotations[*].bgcolor", reason: "a test" }]),
+            null,
+        );
+    });
+
+    it("requires the same format", () => {
+        assert.notEqual(colors_difference("#7bd151", "rgb(122, 209, 81)", [FONT_COLORS]), null);
+        assert.notEqual(colors_difference("#7bd151ff", "#7ad151", [FONT_COLORS]), null);
+        assert.notEqual(colors_difference("#7BD151", "#7ad151", [FONT_COLORS]), null);
+        assert.notEqual(colors_difference("rgb(123,209,81)", "rgb(122, 209, 81)", [FONT_COLORS]), null);
+        assert.notEqual(colors_difference("rgba(123,209,81,0.5)", "rgba(122,209,81,0.4)", [FONT_COLORS]), null);
+        assert.notEqual(colors_difference("rgba(123,209,81)", "rgba(122,209,81)", [FONT_COLORS]), null);
+        assert.notEqual(colors_difference("rgb(123,209,81,1)", "rgb(122,209,81,1)", [FONT_COLORS]), null);
+    });
+
+    it("compares other texts exactly", () => {
+        assert.notEqual(colors_difference("red", "Red", [FONT_COLORS]), null);
+        assert.equal(colors_difference("red", "red", [FONT_COLORS]), null);
+    });
+
+    it("are listed each once, with a reason", () => {
+        const paths = COLOR_PATHS.map(({ path }) => path);
+        assert.equal(new Set(paths).size, paths.length);
+        for (const { path, reason } of COLOR_PATHS) {
             assert.notEqual(reason, "", path);
         }
     });

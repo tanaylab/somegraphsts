@@ -31,6 +31,7 @@ import {
     is_numeric_scale,
     joined_hovers,
     numeric_scale_text,
+    palette_segment,
     PLOTLY_DEFAULT_HEIGHT,
     PLOTLY_DEFAULT_WIDTH,
     type PlotlyFigure,
@@ -3375,6 +3376,62 @@ function categorical_final_colors(
             return palette.get(color) as string;
         }
     });
+}
+
+/**
+ * The color Plotly draws for a value on a color axis with a continuous palette over a range (the value and the range
+ * scaled, as Plotly gets them). Plotly clamps the value to the range (see {@link plotly_colors_range}). It blends the
+ * palette's colors linearly in RGB, and rounds each channel.
+ *
+ * @param palette The continuous palette, with its values from 0 to 1.
+ * @param value The (scaled) value.
+ * @param range The (scaled) range of the color axis.
+ * @returns The lower case hex color.
+ */
+export function plotly_continuous_color(palette: ContinuousColors, value: number, range: Range): string {
+    const [minimum, maximum] = plotly_colors_range(range);
+    const fraction = Math.min(Math.max((value - minimum) / (maximum - minimum), 0), 1);
+    const [low_color, high_color, blend] = palette_segment(palette, fraction);
+    const low_rgb = plotly_color.parse(low_color);
+    const high_rgb = plotly_color.parse(high_color);
+    const channels = (["r", "g", "b"] as const).map((channel) => {
+        const low_channel = Math.round(low_rgb[channel] * 255);
+        const high_channel = Math.round(high_rgb[channel] * 255);
+        const blended_channel = Math.round(low_channel + (high_channel - low_channel) * blend);
+        return blended_channel.toString(16).padStart(2, "0");
+    });
+    return `#${channels.join("")}`;
+}
+
+/**
+ * The minimum and maximum of a color axis' range as Plotly uses them: it widens an empty range by 0.5 on each side.
+ *
+ * @param range The (scaled) range of the color axis.
+ * @returns The minimum and the maximum.
+ */
+export function plotly_colors_range(range: Range): readonly [number, number] {
+    if (range.minimum === range.maximum) {
+        return [range.minimum - 0.5, range.maximum + 0.5];
+    }
+    return [range.minimum, range.maximum];
+}
+
+/**
+ * The name of the color scale Plotly uses for a color axis of a range which has no color scale of its own: its `Reds`
+ * if the (widened, see {@link plotly_colors_range}) range is all at or above 0, its `Blues` if all below, and its
+ * `RdBu` if it spans 0.
+ *
+ * @param range The (scaled) range of the color axis.
+ * @returns The name of the color scale.
+ */
+export function plotly_default_colors_scale_name(range: Range): string {
+    const [minimum, maximum] = plotly_colors_range(range);
+    if (minimum * maximum < 0) {
+        return "RdBu";
+    } else if (minimum >= 0) {
+        return "Reds";
+    }
+    return "Blues";
 }
 
 /**

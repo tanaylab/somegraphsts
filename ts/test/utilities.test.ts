@@ -3,6 +3,7 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import type { ContinuousColors } from "../src/render/common.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import {
     add_pixel_patch,
@@ -25,6 +26,9 @@ import {
     place_side_panel,
     plotly_axis,
     plotly_axis_values,
+    plotly_colors_range,
+    plotly_continuous_color,
+    plotly_default_colors_scale_name,
     plotly_legend,
     plotly_line_dash,
     plotly_ticks,
@@ -835,6 +839,34 @@ describe("configured_colors", () => {
                 sides_content: new SidesContent({ width: 100, height: 100 }, { width: 100, height: 100 }),
             });
         }, new Error("internal error: a color scale of a CategoricalPalette"));
+    });
+});
+
+describe("the colors Plotly draws on a color axis", () => {
+    const grey_scale: ContinuousColors = [
+        [0, "#000000"],
+        [1, "white"],
+    ];
+
+    it("blends the palette's colors, rounding ties up", () => {
+        assert.equal(plotly_continuous_color(grey_scale, 5, { minimum: 0, maximum: 10 }), "#808080");
+        assert.equal(plotly_continuous_color(grey_scale, 10, { minimum: 0, maximum: 10 }), "#ffffff");
+    });
+
+    it("clamps the value to the range", () => {
+        assert.equal(plotly_continuous_color(grey_scale, -5, { minimum: 0, maximum: 10 }), "#000000");
+    });
+
+    it("widens an empty range", () => {
+        assert.deepEqual(plotly_colors_range({ minimum: 3, maximum: 3 }), [2.5, 3.5]);
+        assert.equal(plotly_continuous_color(grey_scale, 3, { minimum: 3, maximum: 3 }), "#808080");
+    });
+
+    it("has a default scale by the sign of the range", () => {
+        assert.equal(plotly_default_colors_scale_name({ minimum: 0, maximum: 2 }), "Reds");
+        assert.equal(plotly_default_colors_scale_name({ minimum: -2, maximum: -1 }), "Blues");
+        assert.equal(plotly_default_colors_scale_name({ minimum: -1, maximum: 2 }), "RdBu");
+        assert.equal(plotly_default_colors_scale_name({ minimum: 0, maximum: 0 }), "RdBu");
     });
 });
 

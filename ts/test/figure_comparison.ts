@@ -1,6 +1,7 @@
 // The comparison of 2 Plotly figures, as parsed JSON, for the parity of the renderer with SomeGraphs.jl. Numbers
 // compare within a relative tolerance, and at a pixel path also within a pixel. So do the numbers inside a text which
-// is a list of numbers or an SVG path. Everything else compares exactly.
+// is a list of numbers or an SVG path. At a color path, the channels of a color may differ by 1. Everything else
+// compares exactly.
 
 // A pattern of the paths of pixel values, where numbers may also differ by a pixel, and why. The path is written as
 // `first_difference` writes it, with `[*]` for any index (e.g. `layout.annotations[*].xshift`). It covers every path
@@ -20,6 +21,31 @@ export const PIXEL_PATHS: readonly PixelPath[] = [
             "of Lato. SomeGraphs.jl's table has a few more pairs (e.g. `rs`), so its texts may be a bit narrower.",
     },
 ];
+
+// A pattern of the paths of colors, where each channel of a color may also differ by 1, and why. The path is written
+// as for a `PixelPath`. A color is `#RRGGBB`, `#RRGGBBAA`, `rgb(R, G, B)` or `rgba(R, G, B, A)`. Its format must be
+// the same, and so must the opacity of `rgba`.
+export interface ColorPath {
+    readonly path: string;
+    readonly reason: string;
+}
+
+// The color paths of the figures.
+export const COLOR_PATHS: readonly ColorPath[] = [
+    {
+        path: "layout.annotations[*].font.color",
+        reason:
+            "A label is in the color of its point. SomeGraphs.jl stores the stops of the named color scales as " +
+            "Float32, so a blend which lands on an exact rounding tie may round the other way. Ours is the color " +
+            "which Plotly's own `makeColorScaleFunc` draws.",
+    },
+];
+
+// The patterns of the pixel paths and of the color paths.
+interface PathPatterns {
+    readonly pixel: readonly RegExp[];
+    readonly color: readonly RegExp[];
+}
 
 // The first path where 2 figures differ, with the actual and the expected values there (`undefined` for a missing
 // one).
@@ -67,23 +93,23 @@ const BINARY_ARRAY_TYPES: Readonly<Record<string, NumbersArrayType>> = {
 // array with the same dtype, the same shape, and the same decoded values. Numbers are the same if they are equal (so
 // `0` and `-0` are), both `NaN`, or within the relative tolerance. At a path which a pixel path covers, they are also
 // the same if they differ by at most a pixel. Texts which are lists of numbers or SVG paths are the same if they have
-// the same tokens, except that their numbers are compared as numbers (so `1.0e37` is the same as `1e+37`). Anything
+// the same tokens, except that their numbers are compared as numbers (so `1.0e37` is the same as `1e+37`). At a path
+// which a color path covers, colors of the same format are the same if each channel differs by at most 1. Anything
 // else is the same if it is identical.
 export function first_difference(
     actual: unknown,
     expected: unknown,
     pixel_paths: readonly PixelPath[] = [],
+    color_paths: readonly ColorPath[] = [],
 ): FigureDifference | null {
-    return difference_at(
-        actual,
-        expected,
-        "",
-        pixel_paths.map(({ path }) => path_pattern(path)),
-    );
+    return difference_at(actual, expected, "", {
+        pixel: pixel_paths.map(({ path }) => path_pattern(path)),
+        color: color_paths.map(({ path }) => path_pattern(path)),
+    });
 }
 
-// The regular expression of a pixel path: the path, with any index for each `[*]`, then either its end or a deeper part
-// of the path.
+// The regular expression of a pixel or color path: the path, with any index for each `[*]`, then either its end or a
+// deeper part of the path.
 function path_pattern(path: string): RegExp {
     const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\[\\*\\]", "\\[\\d+\\]");
     return new RegExp(`^${escaped}(?=$|[.[])`);
@@ -94,25 +120,25 @@ function difference_at(
     actual: unknown,
     expected: unknown,
     path: string,
-    pixel_patterns: readonly RegExp[],
+    patterns: PathPatterns,
 ): FigureDifference | null {
     if (is_binary_array(actual) && is_binary_array(expected)) {
-        return binary_arrays_difference(actual, expected, path, pixel_patterns);
+        return binary_arrays_difference(actual, expected, path, patterns);
     }
     if (is_binary_array(actual) || is_binary_array(expected)) {
         return { path, actual, expected };
     }
     if (Array.isArray(actual) && Array.isArray(expected)) {
-        return arrays_difference(actual, expected, path, pixel_patterns);
+        return arrays_difference(actual, expected, path, patterns);
     }
     if (is_object(actual) && is_object(expected)) {
-        return objects_difference(actual, expected, path, pixel_patterns);
+        return objects_difference(actual, expected, path, patterns);
     }
     if (typeof actual === "number" && typeof expected === "number") {
-        return is_same_number(actual, expected, path, pixel_patterns) ? null : { path, actual, expected };
+        return is_same_number(actual, expected, path, patterns) ? null : { path, actual, expected };
     }
     if (typeof actual === "string" && typeof expected === "string") {
-        return is_same_text(actual, expected, path, pixel_patterns) ? null : { path, actual, expected };
+        return is_same_text(actual, expected, path, patterns) ? null : { path, actual, expected };
     }
     return actual === expected ? null : { path, actual, expected };
 }
@@ -126,11 +152,18 @@ const PATH_COMMAND_TOKEN = /^[MLHVCSQTAZ]$/i;
 // The separators of the tokens of a list of numbers or an SVG path, kept as tokens of their own.
 const TOKENS_SEPARATORS = /([ ,]+)/;
 
-// Whether 2 texts at a path are the same. If both are lists of numbers or SVG paths, their numbers are compared as
-// numbers, and their other tokens exactly.
-function is_same_text(actual: string, expected: string, path: string, pixel_patterns: readonly RegExp[]): boolean {
+// Whether 2 texts at a path are the same. At a color path, colors are compared by their channels. If both are lists
+// of numbers or SVG paths, their numbers are compared as numbers, and their other tokens exactly.
+function is_same_text(actual: string, expected: string, path: string, patterns: PathPatterns): boolean {
     if (actual === expected) {
         return true;
+    }
+    if (patterns.color.some((pattern) => pattern.test(path))) {
+        const actual_color = parsed_color(actual);
+        const expected_color = parsed_color(expected);
+        if (actual_color !== null && expected_color !== null) {
+            return is_same_color(actual_color, expected_color);
+        }
     }
     const actual_tokens = numbers_text_tokens(actual);
     const expected_tokens = numbers_text_tokens(expected);
@@ -140,7 +173,7 @@ function is_same_text(actual: string, expected: string, path: string, pixel_patt
     return actual_tokens.every((actual_token, index) => {
         const expected_token = expected_tokens[index] as string;
         if (NUMBER_TOKEN.test(actual_token) && NUMBER_TOKEN.test(expected_token)) {
-            return is_same_number(Number(actual_token), Number(expected_token), path, pixel_patterns);
+            return is_same_number(Number(actual_token), Number(expected_token), path, patterns);
         }
         return actual_token === expected_token;
     });
@@ -157,18 +190,76 @@ function numbers_text_tokens(text: string): string[] | null {
     return is_numbers_text ? tokens : null;
 }
 
+// The difference within which the channels of colors at a color path are the same.
+const COLOR_CHANNEL_DIFFERENCE = 1;
+
+// A color as a figure writes it: its format (its text without its channels), its channels (each from 0 to 255), and
+// whether its hex digits are upper case (`null` if it has no hex letters).
+interface ParsedColor {
+    readonly format: string;
+    readonly channels: readonly number[];
+    readonly is_upper_case: boolean | null;
+}
+
+// A hex color: `#RRGGBB` or `#RRGGBBAA`.
+const HEX_COLOR = /^#((?:[0-9a-fA-F]{2}){3,4})$/;
+
+// A color of red, green and blue channels, with an opacity for `rgba`: `rgb(R, G, B)` or `rgba(R, G, B, A)`.
+const RGB_COLOR = /^(rgba?)\((\s*\d+\s*),(\s*\d+\s*),(\s*\d+\s*)(,[^)]*)?\)$/;
+
+// A color text, parsed, or `null` if it isn't a color of one of the formats.
+function parsed_color(text: string): ParsedColor | null {
+    const hex = HEX_COLOR.exec(text);
+    if (hex !== null) {
+        const digits = hex[1] as string;
+        const bytes = digits.match(/../g) as string[];
+        return {
+            format: `#${"__".repeat(bytes.length)}`,
+            channels: bytes.map((byte) => parseInt(byte, 16)),
+            is_upper_case: /[A-F]/.test(digits) ? true : /[a-f]/.test(digits) ? false : null,
+        };
+    }
+    const rgb = RGB_COLOR.exec(text);
+    if (rgb === null) {
+        return null;
+    }
+    const [, name, red, green, blue, opacity] = rgb as unknown as [string, string, string, string, string, string?];
+    if ((name === "rgba") !== (opacity !== undefined)) {
+        return null;
+    }
+    const channels = [red, green, blue];
+    return {
+        format: `${name}(${channels.map((channel) => channel.replace(/\d+/, "_")).join(",")}${opacity ?? ""})`,
+        channels: channels.map(Number),
+        is_upper_case: null,
+    };
+}
+
+// Whether 2 colors are the same: the same format, and channels which differ by at most 1.
+function is_same_color(actual: ParsedColor, expected: ParsedColor): boolean {
+    return (
+        actual.format === expected.format &&
+        (actual.is_upper_case === null ||
+            expected.is_upper_case === null ||
+            actual.is_upper_case === expected.is_upper_case) &&
+        actual.channels.every(
+            (channel, index) => Math.abs(channel - (expected.channels[index] as number)) <= COLOR_CHANNEL_DIFFERENCE,
+        )
+    );
+}
+
 // The first difference between 2 arrays at a path, or `null`.
 function arrays_difference(
     actual: readonly unknown[],
     expected: readonly unknown[],
     path: string,
-    pixel_patterns: readonly RegExp[],
+    patterns: PathPatterns,
 ): FigureDifference | null {
     if (actual.length !== expected.length) {
         return { path: `${path}.length`, actual: actual.length, expected: expected.length };
     }
     for (const [index, item] of actual.entries()) {
-        const difference = difference_at(item, expected[index], `${path}[${String(index)}]`, pixel_patterns);
+        const difference = difference_at(item, expected[index], `${path}[${String(index)}]`, patterns);
         if (difference !== null) {
             return difference;
         }
@@ -181,7 +272,7 @@ function objects_difference(
     actual: Readonly<Record<string, unknown>>,
     expected: Readonly<Record<string, unknown>>,
     path: string,
-    pixel_patterns: readonly RegExp[],
+    patterns: PathPatterns,
 ): FigureDifference | null {
     const keys = [...new Set([...Object.keys(actual), ...Object.keys(expected)])].sort();
     for (const key of keys) {
@@ -189,7 +280,7 @@ function objects_difference(
         if (!Object.hasOwn(actual, key) || !Object.hasOwn(expected, key)) {
             return { path: key_path, actual: actual[key], expected: expected[key] };
         }
-        const difference = difference_at(actual[key], expected[key], key_path, pixel_patterns);
+        const difference = difference_at(actual[key], expected[key], key_path, patterns);
         if (difference !== null) {
             return difference;
         }
@@ -203,7 +294,7 @@ function binary_arrays_difference(
     actual: BinaryArray,
     expected: BinaryArray,
     path: string,
-    pixel_patterns: readonly RegExp[],
+    patterns: PathPatterns,
 ): FigureDifference | null {
     if (actual.dtype !== expected.dtype) {
         return { path: `${path}.dtype`, actual: actual.dtype, expected: expected.dtype };
@@ -215,11 +306,11 @@ function binary_arrays_difference(
     if (actual_shape.join(",") !== expected_shape.join(",")) {
         return { path: `${path}.shape`, actual: actual_shape, expected: expected_shape };
     }
-    return arrays_difference(Array.from(actual_values), Array.from(expected_values), path, pixel_patterns);
+    return arrays_difference(Array.from(actual_values), Array.from(expected_values), path, patterns);
 }
 
 // Whether 2 numbers at a path are the same.
-function is_same_number(actual: number, expected: number, path: string, pixel_patterns: readonly RegExp[]): boolean {
+function is_same_number(actual: number, expected: number, path: string, patterns: PathPatterns): boolean {
     if (actual === expected || (Number.isNaN(actual) && Number.isNaN(expected))) {
         return true;
     }
@@ -227,7 +318,7 @@ function is_same_number(actual: number, expected: number, path: string, pixel_pa
     if (difference <= RELATIVE_TOLERANCE * Math.max(Math.abs(actual), Math.abs(expected))) {
         return true;
     }
-    return difference <= PIXEL_DIFFERENCE && pixel_patterns.some((pattern) => pattern.test(path));
+    return difference <= PIXEL_DIFFERENCE && patterns.pixel.some((pattern) => pattern.test(path));
 }
 
 // Whether a value is a Plotly binary array.

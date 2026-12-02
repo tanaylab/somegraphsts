@@ -627,10 +627,16 @@ function interpolate_color(scale: ContinuousColors, value: number): string {
     return blended_color(low_color, high_color, fraction);
 }
 
-// The entries of a continuous color `scale` around a `value` (from 0 to 1): the color of the entry at or below it, the
-// color of the entry at or above it, and the fraction of the way from the first to the second. At an entry, both
-// colors are its color, and the fraction is 0.
-function palette_segment(scale: ContinuousColors, value: number): readonly [string, string, number] {
+/**
+ * The entries of a continuous color scale around a value: the color of the entry at or below it, the color of the
+ * entry at or above it, and the fraction of the way from the first to the second. At an entry, both colors are its
+ * color, and the fraction is 0.
+ *
+ * @param scale The color scale.
+ * @param value The value, from 0 to 1.
+ * @returns The low color, the high color, and the fraction.
+ */
+export function palette_segment(scale: ContinuousColors, value: number): readonly [string, string, number] {
     const high_index = scale.findIndex(([entry_value]) => entry_value >= value);
     const [high_value, high_color] = scale[high_index] as readonly [number, string];
     if (high_value === value) {
@@ -1301,6 +1307,12 @@ export const SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
  * widen a range or shrink a domain to keep the same scale on both axes, so the page's script can keep the line there.
  */
 export const SOME_GRAPHS_AXIS_LINES_KEY = "some_graphs_axis_lines";
+
+/**
+ * The key of a layout's `meta` which holds what the page's script needs to place the labels of the points again, for
+ * the plot area as Plotly draws it.
+ */
+export const SOME_GRAPHS_LABELS_KEY = "some_graphs_labels";
 
 /** A range of values: its `minimum` and its `maximum`. */
 export interface Range {

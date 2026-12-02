@@ -4,6 +4,7 @@
 import type {
     AxisConfiguration,
     Edge,
+    LabelDirection,
     LabelsConfiguration,
     MaybePixelSize,
     PointsGraph,
@@ -17,11 +18,15 @@ import type { IntegerArray, NumberArray } from "../schema_support.ts";
 import {
     atand,
     categorical_colors_dict,
+    type ContinuousColors,
+    ensure_cached_scale,
     float32_text,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
+    type Size,
     SOME_GRAPHS_AXIS_LINES_KEY,
+    SOME_GRAPHS_LABELS_KEY,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_colors_configuration,
@@ -32,6 +37,13 @@ import {
     validate_line_configuration,
     validate_sizes_configuration,
 } from "./common.ts";
+import {
+    label_direction_angle,
+    label_turn_cost,
+    place_point_labels,
+    type PointLabelsPlacementInputs,
+} from "./label_placement.ts";
+import { text_width } from "./text_widths.ts";
 import {
     add_markers,
     axis_line_place,
@@ -53,6 +65,8 @@ import {
     plotly_axis,
     plotly_axis_value,
     plotly_axis_values,
+    plotly_continuous_color,
+    plotly_default_colors_scale_name,
     plotly_figure,
     plotly_layout,
     plotly_legend,
@@ -469,10 +483,13 @@ function validate_selection_coordinate(
  * highlights the points inside it. With the same scale, Plotly keeps one unit the same length on both axes, and the
  * layout's `meta` holds the value at which each axis line is, for the page's script.
  *
+ * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
+ * are placed so they hide each other and the markers as little as possible. The layout's `meta` holds what the page's
+ * script needs to place them again, for the plot area as Plotly draws it.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
- * @throws {Error} If the points have labels, which aren't implemented yet.
  */
 export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
     validate_graph(graph);
@@ -480,9 +497,6 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
-    if (points.label_directions?.some((direction) => direction !== null) ?? false) {
-        throw new Error("not implemented: point labels");
-    }
     // The coordinates were validated to be numeric.
     const scaled_points_xs = scaled_data(
         configuration.x_axis,
@@ -578,10 +592,22 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
             scaled_points_ys,
             configured_points: configured_borders,
             points_hovers,
+            color_per_point: null,
         });
     }
 
-    push_points_traces(traces, { scaled_points_xs, scaled_points_ys, configured_points, points_hovers });
+    // The color of each point is needed only for its label.
+    const color_per_point =
+        (points.label_directions?.some((direction) => direction !== null) ?? false)
+            ? new Array<string | null>(scaled_points_xs.values.length).fill(null)
+            : null;
+    push_points_traces(traces, {
+        scaled_points_xs,
+        scaled_points_ys,
+        configured_points,
+        points_hovers,
+        color_per_point,
+    });
 
     if (edges_points !== null && configured_edges !== null && configuration.edges_over_points) {
         push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
@@ -621,9 +647,12 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
     const sizes_legends_traces: PlotlyObject[] = [];
     // Each pass of the layout records its own pixel patches; the last pass is the final one.
     const final_pixel_patches: { value: PixelPatches | null } = { value: null };
+    // The plot's size in the last pass of the layout, which is the final one.
+    const final_plot_size: { value: Size | null } = { value: null };
     const layout = finalize_layout(configuration.figure, (size, plot_size) => {
         const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
         final_pixel_patches.value = pixel_patches;
+        final_plot_size.value = plot_size;
         const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
         const layout = scatters_layout(graph, {
             size,
@@ -713,6 +742,44 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
         fit_same_scale_domains(layout, configuration);
         return layout;
     });
+
+    // The labels don't affect the margins, so they are placed once, in the final plot area.
+    if (color_per_point !== null) {
+        const [shown_xs_range, shown_ys_range] = shown_ranges(
+            configuration,
+            scaled_points_xs.range,
+            scaled_points_ys.range,
+        );
+        const [label_indices, placement_inputs] = point_labels_inputs(graph, {
+            scaled_points_xs,
+            scaled_points_ys,
+            shown_xs_range,
+            shown_ys_range,
+            configured_points,
+            configured_borders,
+            markers,
+            layout,
+            // The layout is built at least once.
+            plot_size: final_plot_size.value as Size,
+        });
+        const [ax_per_label, ay_per_label] = place_point_labels(placement_inputs);
+        set_layout_point_labels_meta(layout, graph, {
+            scaled_points_xs,
+            scaled_points_ys,
+            label_indices,
+            markers,
+            placement_inputs,
+        });
+        push_point_labels_annotations(layout, graph, {
+            scaled_points_xs,
+            scaled_points_ys,
+            label_indices,
+            standoff_per_label: placement_inputs.standoff_per_label,
+            ax_per_label,
+            ay_per_label,
+            color_per_label: point_label_colors(configured_points, color_per_point, label_indices),
+        });
+    }
 
     set_layout_pixel_patches(layout, final_pixel_patches.value);
     return plotly_figure([...traces, ...sizes_legends_traces], layout);
@@ -1124,7 +1191,9 @@ function pinned_trace_color(color: string | null, position: number, is_pinned: b
 
 // Push the traces of the points, or of their borders. Categorical colors are a trace per category (with points), in the
 // order of their palette, or by the mean position of their points if the points have an order. The categories of
-// automatic colors are the colors data in order of appearance, which Plotly colors. Other colors are a single trace.
+// automatic colors are the colors data in order of appearance, which Plotly colors. Other colors are a single trace. If
+// `color_per_point` is given, it gets the color which Plotly draws for each shown point, unless the point's color is a
+// number on a color scale (see `point_label_colors`).
 function push_points_traces(
     traces: PlotlyObject[],
     options: {
@@ -1132,6 +1201,7 @@ function push_points_traces(
         readonly scaled_points_ys: ScaledData;
         readonly configured_points: ConfiguredScatters;
         readonly points_hovers: readonly string[] | null;
+        readonly color_per_point: (string | null)[] | null;
     },
 ): void {
     const configured_points = options.configured_points;
@@ -1195,6 +1265,7 @@ function push_points_traces(
 // Push the trace of the points of a `mask` (if any), with a `name` (if any), in a `color` (if any): a color, or a color
 // per point. The clamped points are a trace of their own, drawn as arrows pointing toward their real place. A trace
 // shown in a legend is in the legend group of the points, or of their category (if it has a `legend_group_suffix`).
+// The `color_per_point` (if any) gets the color which Plotly draws for each point of the trace, unless it is a number.
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
@@ -1202,6 +1273,7 @@ function push_points_trace(
         readonly scaled_points_ys: ScaledData;
         readonly configured_points: ConfiguredScatters;
         readonly points_hovers: readonly string[] | null;
+        readonly color_per_point: (string | null)[] | null;
         readonly mask: readonly boolean[] | null;
         readonly name: string | null;
         readonly color: string | readonly (string | number)[] | null;
@@ -1232,6 +1304,25 @@ function push_points_trace(
         color === null || typeof color === "string"
             ? pinned_trace_color(color, traces.length + 1, color === null && fixed_color === null && has_clamped)
             : color;
+
+    const color_per_point = options.color_per_point;
+    if (color_per_point !== null) {
+        // Without any color, Plotly gives the (first) trace of these points the next of its default colors.
+        const default_color =
+            fixed_color ?? (PLOTLY_DEFAULT_COLORS[traces.length % PLOTLY_DEFAULT_COLORS.length] as string);
+        color_per_point.forEach((_color, index) => {
+            if (mask?.[index] ?? true) {
+                if (trace_color === null || typeof trace_color === "string") {
+                    color_per_point[index] = trace_color ?? default_color;
+                } else {
+                    const point_color = trace_color[index];
+                    if (typeof point_color === "string") {
+                        color_per_point[index] = point_color;
+                    }
+                }
+            }
+        });
+    }
 
     // The (1-based) index of the point of each marker, as SomeGraphs.jl gives it.
     const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
@@ -1554,4 +1645,243 @@ function set_layout_selection(layout: PlotlyLayout, graph: PointsGraph): void {
         );
         layout.selections = [{ type: "path", xref: "x", yref: "y", path: `M ${vertices.join(" L ")} Z` }];
     }
+}
+
+// The padding (in pixels) inside the box of a label, between its text and its border (Plotly's default).
+const LABEL_BORDER_PAD = 1;
+
+// The width and height (in pixels) of the box Plotly draws for a label of some `text`. The height is exact. The width
+// rounds the text's width up, so it is at most 1 pixel wider than Plotly's.
+function label_box_size(
+    text: string,
+    options: { readonly font_size: number; readonly borderpad: number; readonly borderwidth: number },
+): readonly [number, number] {
+    const { font_size, borderpad, borderwidth } = options;
+    const frame = 2 * (borderpad + borderwidth);
+    return [Math.ceil(text_width(text, font_size)) + frame, font_size + frame];
+}
+
+// The labels of a points graph, and what `place_point_labels` needs to place them. The labeled points are those which
+// are shown and have a label direction. Their pixels are from the top left of the plot area, whose size is the
+// `plot_size` times the domains of the `layout`'s axes. The scaled values map to pixels through the axes'
+// `shown_xs_range` and `shown_ys_range`. The markers are those which may be under a label (see `points_markers`). Each
+// label's line starts at the edge of its point's marker. Returns the indices of the labeled points, and the inputs of
+// `place_point_labels`.
+function point_labels_inputs(
+    graph: PointsGraph,
+    options: {
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_points_ys: ScaledData;
+        readonly shown_xs_range: Range;
+        readonly shown_ys_range: Range;
+        readonly configured_points: ConfiguredScatters;
+        readonly configured_borders: ConfiguredScatters | null;
+        readonly markers: ScatterMarkers;
+        readonly layout: PlotlyLayout;
+        readonly plot_size: Size;
+    },
+): readonly [number[], PointLabelsPlacementInputs] {
+    const { scaled_points_xs, scaled_points_ys, shown_xs_range, shown_ys_range, configured_points, markers, layout } =
+        options;
+    const [x_low, x_high] = ((layout.xaxis as PlotlyObject).domain ?? [0, 1]) as readonly [number, number];
+    const [y_low, y_high] = ((layout.yaxis as PlotlyObject).domain ?? [0, 1]) as readonly [number, number];
+    const plot_width = options.plot_size.width * (x_high - x_low);
+    const plot_height = options.plot_size.height * (y_high - y_low);
+
+    const points = graph.data.points;
+    const label_directions = points.label_directions ?? [];
+    const label_indices: number[] = [];
+    label_directions.forEach((direction, index) => {
+        if (direction !== null && (configured_points.mask?.[index] ?? true)) {
+            label_indices.push(index);
+        }
+    });
+    const names = points.entities.names;
+    if (label_indices.length > 0 && names === null) {
+        throw new Error("internal error: labels of points without names"); // UNTESTED
+    }
+
+    const labels_configuration = graph.configuration.labels;
+    const font_size = labels_configuration.font_size;
+    const border = labels_configuration.border;
+    const borderwidth = border.style === null ? 0 : (border.width ?? 1);
+
+    const x_fractions = range_fractions(
+        label_indices.map((index) => scaled_points_xs.values[index] as number),
+        shown_xs_range,
+    );
+    const y_fractions = range_fractions(
+        label_indices.map((index) => scaled_points_ys.values[index] as number),
+        shown_ys_range,
+    );
+    const x_per_label = x_fractions.map((x_fraction) => x_fraction * plot_width);
+    const y_per_label = y_fractions.map((y_fraction) => (1 - y_fraction) * plot_height);
+    const direction_per_label = label_indices.map((index) => label_directions[index] as LabelDirection);
+    const box_size_per_label = label_indices.map((index) =>
+        label_box_size((names as readonly string[])[index] as string, {
+            font_size,
+            borderpad: LABEL_BORDER_PAD,
+            borderwidth,
+        }),
+    );
+
+    return [
+        label_indices,
+        {
+            x_per_label,
+            y_per_label,
+            angle_per_label: direction_per_label.map((direction, label_index) =>
+                label_direction_angle(direction, {
+                    point_x: x_per_label[label_index] as number,
+                    point_y: y_per_label[label_index] as number,
+                    plot_width,
+                    plot_height,
+                }),
+            ),
+            turn_cost_per_label: direction_per_label.map(label_turn_cost),
+            width_per_label: box_size_per_label.map(([width]) => width),
+            height_per_label: box_size_per_label.map(([, height]) => height),
+            standoff_per_label: label_indices.map((index) =>
+                point_marker_radius(configured_points, options.configured_borders, index),
+            ),
+            x_per_marker: range_fractions(markers.xs, shown_xs_range).map((x_fraction) => x_fraction * plot_width),
+            y_per_marker: range_fractions(markers.ys, shown_ys_range).map(
+                (y_fraction) => (1 - y_fraction) * plot_height,
+            ),
+            radius_per_marker: markers.radii,
+            plot_width,
+            plot_height,
+        },
+    ];
+}
+
+// The color of the label of each of the `label_indices` points, which is the color Plotly draws the point in. The
+// `color_per_point` holds it (see `push_points_traces`), except for points whose color is a number on a color scale,
+// whose color is computed here. A color axis without a color scale of its own uses Plotly's default scale.
+function point_label_colors(
+    configured_points: ConfiguredScatters,
+    color_per_point: readonly (string | null)[],
+    label_indices: readonly number[],
+): string[] {
+    const colors = configured_points.colors;
+    let palette: ContinuousColors | null = null;
+    return label_indices.map((index) => {
+        const color = color_per_point[index] ?? null;
+        if (color !== null) {
+            return color;
+        }
+        const values = colors.final_colors_values;
+        const range = colors.final_colors_range;
+        if (values === null || range === null) {
+            throw new Error("internal error: a label of a point without a color"); // UNTESTED
+        }
+        if (palette === null) {
+            const configured_palette = colors.colors_configuration.palette;
+            palette =
+                colors.scaled_colors_palette ??
+                ensure_cached_scale(
+                    configured_palette?.kind === "NamedPalette"
+                        ? configured_palette.name
+                        : plotly_default_colors_scale_name(range),
+                );
+        }
+        return plotly_continuous_color(palette, values[index] as number, range);
+    });
+}
+
+// Add to the `layout` an annotation for each of the `label_indices` points: the point's name in a box, whose center is
+// `ax_per_label` and `ay_per_label` pixels from the point. The label's line goes from `standoff_per_label` pixels from
+// the point to the box. Without a line, the box is shifted by the same pixels. A `null` color of the text, the border
+// or the line is the point's color (`color_per_label`).
+function push_point_labels_annotations(
+    layout: PlotlyLayout,
+    graph: PointsGraph,
+    options: {
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_points_ys: ScaledData;
+        readonly label_indices: readonly number[];
+        readonly standoff_per_label: ArrayLike<number>;
+        readonly ax_per_label: readonly number[];
+        readonly ay_per_label: readonly number[];
+        readonly color_per_label: readonly string[];
+    },
+): void {
+    const { scaled_points_xs, scaled_points_ys, label_indices, standoff_per_label, ax_per_label, ay_per_label } =
+        options;
+    const labels_configuration = graph.configuration.labels;
+    // Labeled points have names.
+    const names = graph.data.points.entities.names as readonly string[];
+    const border = labels_configuration.border;
+    const line = labels_configuration.line;
+
+    const annotations = (layout.annotations ??= []);
+    label_indices.forEach((point_index, label_index) => {
+        const point_color = options.color_per_label[label_index] as string;
+        const ax = ax_per_label[label_index] as number;
+        const ay = ay_per_label[label_index] as number;
+        const annotation: PlotlyObject = {
+            x: scaled_points_xs.values[point_index],
+            y: scaled_points_ys.values[point_index],
+            xref: "x",
+            yref: "y",
+            text: names[point_index],
+            font: { size: labels_configuration.font_size, color: labels_configuration.color ?? point_color },
+            bgcolor: labels_configuration.background_color,
+            borderpad: LABEL_BORDER_PAD,
+        };
+        if (border.style === null) {
+            // Plotly's default border is 1 pixel wide (and transparent), which would make the box larger.
+            annotation.borderwidth = 0;
+        } else {
+            annotation.borderwidth = border.width ?? 1;
+            annotation.bordercolor = border.color ?? point_color;
+        }
+        if (line.style === null) {
+            annotation.showarrow = false;
+            annotation.xshift = ax;
+            annotation.yshift = -ay;
+        } else {
+            annotation.showarrow = true;
+            annotation.arrowhead = 0;
+            annotation.ax = ax;
+            annotation.ay = ay;
+            annotation.standoff = standoff_per_label[label_index];
+            annotation.arrowwidth = line.width ?? 1;
+            annotation.arrowcolor = line.color ?? point_color;
+        }
+        annotations.push(annotation);
+    });
+}
+
+// Record in the `layout`'s `meta` what the page's script needs to place the labels again, for the plot area as Plotly
+// draws it (see `place_point_labels`). This must be called before `push_point_labels_annotations`, since it records the
+// (0-based) index of the first label's annotation. Each label has its point (scaled values), its direction, its box's
+// size and its standoff (pixels). Each marker has its center (scaled values) and its radius (pixels).
+function set_layout_point_labels_meta(
+    layout: PlotlyLayout,
+    graph: PointsGraph,
+    options: {
+        readonly scaled_points_xs: ScaledData;
+        readonly scaled_points_ys: ScaledData;
+        readonly label_indices: readonly number[];
+        readonly markers: ScatterMarkers;
+        readonly placement_inputs: PointLabelsPlacementInputs;
+    },
+): void {
+    const { scaled_points_xs, scaled_points_ys, label_indices, markers, placement_inputs } = options;
+    // Labeled points have label directions.
+    const label_directions = graph.data.points.label_directions as readonly (LabelDirection | null)[];
+    (layout.meta ??= {})[SOME_GRAPHS_LABELS_KEY] = {
+        first_annotation: layout.annotations?.length ?? 0,
+        has_line: graph.configuration.labels.line.style !== null,
+        x_per_label: label_indices.map((index) => scaled_points_xs.values[index]),
+        y_per_label: label_indices.map((index) => scaled_points_ys.values[index]),
+        direction_per_label: label_indices.map((index) => label_directions[index]),
+        width_per_label: Array.from(placement_inputs.width_per_label),
+        height_per_label: Array.from(placement_inputs.height_per_label),
+        standoff_per_label: Array.from(placement_inputs.standoff_per_label),
+        x_per_marker: markers.xs,
+        y_per_marker: markers.ys,
+        radius_per_marker: markers.radii,
+    };
 }

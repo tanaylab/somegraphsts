@@ -5256,10 +5256,13 @@ export interface PlotlyFigure {
  * highlights the points inside it. With the same scale, Plotly keeps one unit the same length on both axes, and the
  * layout's `meta` holds the value at which each axis line is, for the page's script.
  *
+ * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
+ * are placed so they hide each other and the markers as little as possible. The layout's `meta` holds what the page's
+ * script needs to place them again, for the plot area as Plotly draws it.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
- * @throws {Error} If the points have labels, which aren't implemented yet.
  */
 export declare function graph_to_figure(graph: PointsGraph): PlotlyFigure;
 /** The version of the SomeGraphs.js package. */
