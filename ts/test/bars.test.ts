@@ -1,0 +1,470 @@
+import "./plotly_globals.ts";
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
+import { InvalidGraphError } from "../src/render/validations.ts";
+import {
+    AnnotationData,
+    BarsGraph,
+    CategoricalPalette,
+    NumberFormat,
+    SeriesBarsGraph,
+    VectorHoverTexts,
+    VectorHoverValues,
+} from "../src/schema/types.ts";
+
+// A valid bars graph: 4 bars, from -1 to 2.
+function bars_graph(): BarsGraph {
+    return new BarsGraph({ data: { values: { vector: new Float64Array([-1, 0, 1, 2]) } } });
+}
+
+// Check that changing a valid bars graph makes it invalid, with an error at a path, of a message.
+function assert_invalid(change: (graph: BarsGraph) => void, path: string, message: string): void {
+    const graph = bars_graph();
+    change(graph);
+    assert.throws(
+        () => {
+            validate_graph(graph);
+        },
+        (error: unknown) => {
+            assert.ok(error instanceof InvalidGraphError);
+            assert.equal(error.path, path);
+            assert.equal(error.message, message);
+            return true;
+        },
+    );
+}
+
+// Check that changing a valid bars graph leaves it valid.
+function assert_valid(change: (graph: BarsGraph) => void): void {
+    const graph = bars_graph();
+    change(graph);
+    validate_graph(graph);
+}
+
+// An annotation of the 4 bars, of some values, with a title (if any).
+function annotation(values: number[] | string[], title: string | null = null): AnnotationData {
+    return new AnnotationData({ values: { vector: values, title } });
+}
+
+describe("validate_graph of a bars graph", () => {
+    it("accepts a valid graph", () => {
+        validate_graph(bars_graph());
+    });
+
+    describe("of the data", () => {
+        it("requires numeric finite values", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.values.vector = null;
+                },
+                "graph.data.values.vector",
+                "must specify graph.data.values.vector",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.values.vector = ["a", "b", "c", "d"];
+                },
+                "graph.data.values.vector",
+                "non-numeric graph.data.values.vector",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.values.vector = new Float32Array([0, NaN, 2, 3]);
+                },
+                "graph.data.values.vector[1]",
+                "non-finite graph.data.values.vector[1]: NaN",
+            );
+        });
+
+        it("requires some bars", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.values.vector = new Float32Array();
+                },
+                "graph.data.values.vector",
+                "empty vector graph.data.values.vector",
+            );
+        });
+
+        it("requires an entry per bar", () => {
+            for (const [change, path, length] of [
+                [
+                    (graph: BarsGraph) => {
+                        graph.data.bars.names = ["Foo", "Bar"];
+                    },
+                    "graph.data.bars.names",
+                    2,
+                ],
+                [
+                    (graph: BarsGraph) => {
+                        graph.data.bars.hover_lines = [new VectorHoverTexts({ texts: ["a"] })];
+                    },
+                    "graph.data.bars.hover_lines[0]",
+                    1,
+                ],
+                [
+                    (graph: BarsGraph) => {
+                        graph.data.bars.mask = [true];
+                    },
+                    "graph.data.bars.mask",
+                    1,
+                ],
+                [
+                    (graph: BarsGraph) => {
+                        graph.data.bars.order = [0, 1, 2];
+                    },
+                    "graph.data.bars.order",
+                    3,
+                ],
+                [
+                    (graph: BarsGraph) => {
+                        graph.data.colors.vector = [1, 2];
+                    },
+                    "graph.data.colors.vector",
+                    2,
+                ],
+                [
+                    (graph: BarsGraph) => {
+                        graph.data.annotations = [annotation([1, 2, 3])];
+                    },
+                    "graph.data.annotations[0].values.vector",
+                    3,
+                ],
+            ] as const) {
+                assert_invalid(
+                    change,
+                    path,
+                    `invalid length of ${path}: ${String(length)}\n` +
+                        "is different from length of graph.data.values.vector: 4",
+                );
+            }
+        });
+
+        it("requires some shown bars", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.bars.mask = [false, false, false, false];
+                },
+                "graph.data.bars.mask",
+                "all entries hidden by graph.data.bars.mask",
+            );
+        });
+
+        it("requires hover formats of numbers", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.bars.hover_lines = [
+                        new VectorHoverValues({ values: ["a", "b", "c", "d"], hover_format: new NumberFormat() }),
+                    ];
+                },
+                "graph.data.bars.hover_lines[0].hover_format",
+                "can't specify graph.data.bars.hover_lines[0].hover_format\n" +
+                    "for the strings in graph.data.bars.hover_lines[0].values",
+            );
+        });
+
+        it("requires finite colors", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.colors.vector = new Float32Array([0, 1, Infinity, 3]);
+                },
+                "graph.data.colors.vector[2]",
+                "non-finite graph.data.colors.vector[2]: Inf",
+            );
+        });
+
+        it("requires finite value bands", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.value_bands.middle_offset = NaN;
+                },
+                "graph.data.value_bands.middle_offset",
+                "non-finite graph.data.value_bands.middle_offset: NaN",
+            );
+        });
+
+        it("requires annotations of finite values", () => {
+            assert_valid((graph) => {
+                graph.data.annotations = [annotation([1, 2, 3, 4]), annotation(["red", "green", "blue", "red"])];
+                graph.data.annotations_order = [1, 0];
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.data.annotations = [annotation([1, 2, NaN, 4])];
+                },
+                "graph.data.annotations[0].values.vector[2]",
+                "non-finite graph.data.annotations[0].values.vector[2]: NaN",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.annotations = [new AnnotationData()];
+                },
+                "graph.data.annotations[0].values.vector",
+                "must specify graph.data.annotations[0].values.vector",
+            );
+        });
+
+        it("requires the strings of an annotation without a palette to be colors", () => {
+            assert_valid((graph) => {
+                const yes_no = annotation(["yes", "no", "no", "yes"]);
+                yes_no.colors.palette = new CategoricalPalette({ keys: ["yes", "no"], colors: ["black", "white"] });
+                graph.data.annotations = [yes_no];
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.data.annotations = [annotation(["red", "Oobleck", "blue", "red"])];
+                },
+                "graph.data.annotations[0].values.vector[1]",
+                "invalid graph.data.annotations[0].values.vector[1]: Oobleck",
+            );
+        });
+
+        it("requires annotations of colors which aren't fixed", () => {
+            assert_invalid(
+                (graph) => {
+                    const fixed = annotation([1, 2, 3, 4]);
+                    fixed.colors.fixed = "red";
+                    graph.data.annotations = [fixed];
+                },
+                "graph.data.annotations[0].colors.fixed",
+                "can't specify graph.data.annotations[0].colors.fixed",
+            );
+        });
+
+        it("requires an entry per annotation in their order", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.data.annotations = [annotation([1, 2, 3, 4])];
+                    graph.data.annotations_order = [0, 1];
+                },
+                "graph.data.annotations_order",
+                "invalid length of graph.data.annotations_order: 2\n" +
+                    "is different from length of graph.data.annotations: 1",
+            );
+        });
+    });
+
+    describe("of the configuration", () => {
+        it("requires a non-negative gap between the bars", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.bars.gap = -1;
+                },
+                "graph.configuration.bars.gap",
+                "too low graph.configuration.bars.gap: -1\nis not at least: 0",
+            );
+        });
+
+        it("requires positive annotations with non-negative gaps", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.annotations.size = 0;
+                },
+                "graph.configuration.annotations.size",
+                "too low graph.configuration.annotations.size: 0\nis not above: 0",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.annotations.gap = -1;
+                },
+                "graph.configuration.annotations.gap",
+                "too low graph.configuration.annotations.gap: -1\nis not at least: 0",
+            );
+        });
+
+        it("requires a bar axis of names", () => {
+            assert_valid((graph) => {
+                graph.configuration.bar_axis.title = "Bars";
+                graph.configuration.bar_axis.ticks_angle = 45;
+                graph.configuration.bar_axis.position = "MinimumPosition";
+            });
+            for (const change of [
+                (graph: BarsGraph) => {
+                    graph.configuration.bar_axis.scale.percent = true;
+                },
+                (graph: BarsGraph) => {
+                    graph.configuration.bar_axis.show_grid = false;
+                },
+                (graph: BarsGraph) => {
+                    graph.configuration.bar_axis.grid_color = "red";
+                },
+            ]) {
+                assert_invalid(
+                    change,
+                    "graph.configuration.bar_axis",
+                    "specified numeric or grid fields of graph.configuration.bar_axis\n" +
+                        "(only show_ticks, ticks_angle, title and position apply to the names of the bars)",
+                );
+            }
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.bar_axis.position = "ValuePosition";
+                    graph.configuration.bar_axis.position_value = 1;
+                },
+                "graph.configuration.bar_axis.position",
+                "unsupported graph.configuration.bar_axis.position: ValuePosition",
+            );
+        });
+
+        it("requires a value axis which isn't positioned", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.value_axis.position = "MinimumPosition";
+                },
+                "graph.configuration.value_axis.position",
+                "specified graph.configuration.value_axis.position\nfor an axis which isn't positioned",
+            );
+        });
+
+        it("requires a finite value axis", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.value_axis.scale.minimum = -Infinity;
+                },
+                "graph.configuration.value_axis.scale.minimum",
+                "non-finite graph.configuration.value_axis.scale.minimum: -Inf",
+            );
+        });
+
+        it("requires no legend of categorical colors", () => {
+            assert_valid((graph) => {
+                graph.configuration.colors.legend.show = true;
+                graph.data.colors.vector = new Float32Array([1, 2, 3, 4]);
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.colors.legend.show = true;
+                    graph.configuration.colors.palette = new CategoricalPalette({ keys: ["Foo"], colors: ["red"] });
+                    graph.data.colors.vector = ["Foo", "Foo", "Foo", "Foo"];
+                },
+                "graph.configuration.colors.legend.show",
+                "can't specify graph.configuration.colors.legend.show\n" +
+                    "for a categorical graph.configuration.colors.palette",
+            );
+        });
+
+        it("requires the values to have a log along a log scale value axis", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.value_axis.scale.log_base = "Log10Base";
+                },
+                "graph.data.values.vector[0]",
+                "too low (graph.data.values.vector[0] + graph.configuration.value_axis.scale.log_regularization): " +
+                    "-1.0\nis not above: 0",
+            );
+        });
+
+        it("requires colors data for a fixed color only if there is none", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.colors.fixed = "red";
+                    graph.data.colors.vector = ["red", "red", "red", "red"];
+                },
+                "graph.data.colors.vector",
+                "can't specify graph.data.colors.vector\nfor graph.configuration.colors.fixed: red",
+            );
+        });
+    });
+});
+
+describe("validate_graph of a series bars graph", () => {
+    it("is not implemented", () => {
+        assert.throws(() => {
+            validate_graph(new SeriesBarsGraph());
+        }, new Error("not implemented"));
+        assert.throws(() => graph_to_figure(new SeriesBarsGraph()), new Error("not implemented"));
+    });
+});
+
+// The figure of the valid bars graph, changed.
+function changed_figure(change: (graph: BarsGraph) => void): ReturnType<typeof graph_to_figure> {
+    const graph = bars_graph();
+    change(graph);
+    return graph_to_figure(graph);
+}
+
+describe("graph_to_figure of a bars graph", () => {
+    it("names the bars by their positions in the data", () => {
+        const figure = changed_figure((graph) => {
+            graph.data.bars.mask = [true, false, true, true];
+            graph.data.bars.order = [3, 2, 1, 0];
+        });
+        assert.deepEqual(figure.data[0]?.x, ["4", "3", "1"]);
+        assert.deepEqual(figure.data[0].y, [2, 1, -1]);
+    });
+
+    it("grows the bars of a Log2Base axis from far below it", () => {
+        const figure = changed_figure((graph) => {
+            graph.data.values.vector = new Float64Array([1, 2, 4, 8]);
+            graph.configuration.value_axis.scale.log_base = "Log2Base";
+        });
+        assert.equal(figure.data[0]?.base, -1e6);
+        assert.deepEqual(figure.data[0].y, [1e6, 1e6 + 1, 1e6 + 2, 1e6 + 3]);
+    });
+
+    it("titles only the annotations which have a title", () => {
+        const figure = changed_figure((graph) => {
+            graph.data.annotations = [annotation([1, 2, 3, 4]), annotation([4, 3, 2, 1], "Titled")];
+        });
+        const annotations = figure.layout.annotations as Record<string, unknown>[];
+        assert.deepEqual(
+            annotations.map((plotly_annotation) => plotly_annotation.text),
+            ["Titled"],
+        );
+        assert.equal(annotations[0]?.yref, "y2 domain");
+        const margin = figure.layout.margin as Record<string, number>;
+        const plot_height = 450 - (margin.t as number) - (margin.b as number);
+        assert.deepEqual((figure.layout.yaxis as Record<string, unknown>).domain, [0, 16 / plot_height]);
+    });
+
+    it("slants the titles of the annotations as the ticks of the value axis", () => {
+        for (const [values_orientation, ticks_angle, xanchor, yanchor] of [
+            ["VerticalValues", null, "right", "middle"],
+            ["VerticalValues", 45, "right", "top"],
+            ["VerticalValues", -45, "right", "bottom"],
+            ["HorizontalValues", null, "center", "top"],
+            ["HorizontalValues", 45, "left", "top"],
+            ["HorizontalValues", -45, "right", "top"],
+        ] as const) {
+            const figure = changed_figure((graph) => {
+                graph.data.annotations = [annotation([1, 2, 3, 4], "Annotation")];
+                graph.configuration.values_orientation = values_orientation;
+                graph.configuration.value_axis.ticks_angle = ticks_angle;
+            });
+            const [plotly_annotation] = figure.layout.annotations as Record<string, unknown>[];
+            assert.equal(plotly_annotation?.xanchor, xanchor, `${values_orientation} ${String(ticks_angle)}`);
+            assert.equal(plotly_annotation.yanchor, yanchor, `${values_orientation} ${String(ticks_angle)}`);
+        }
+    });
+
+    it("has no gaps between the bars at a gap of 0", () => {
+        const figure = changed_figure((graph) => {
+            graph.configuration.bars.gap = 0;
+        });
+        assert.equal(figure.layout.bargap, 0);
+        assert.equal(figure.layout.meta, undefined);
+    });
+
+    it("rejects a size too small for the annotations and the gaps between the bars", () => {
+        assert.throws(
+            () =>
+                changed_figure((graph) => {
+                    graph.data.annotations = [annotation([1, 2, 3, 4])];
+                    graph.configuration.figure.size.height = 130;
+                }),
+            (error: unknown) => {
+                assert.ok(error instanceof InvalidGraphError);
+                assert.equal(error.path, "graph.configuration.figure.size.height");
+                assert.equal(
+                    error.message,
+                    "too low graph.configuration.figure.size.height: 130\nmargins: 26\n" +
+                        "1 annotations of 16 + 2: 18\nleave a net data height of: 86\nwhich is less than: 100",
+                );
+                return true;
+            },
+        );
+    });
+});

@@ -5,17 +5,20 @@
 import plotly_color from "plotly.js/src/components/color/index.js";
 
 import {
+    type AnnotationData,
+    type AnnotationSize,
     type AxisConfiguration,
     type BandConfiguration,
     type BandsConfiguration,
     type BandsData,
     type ColorsConfiguration,
     type FigureConfiguration,
-    type LegendConfiguration,
+    LegendConfiguration,
     type LineStyle,
     MaybePixelSize,
     ScaleConfiguration,
     type SizesConfiguration,
+    type ValuesOrientation,
     type VectorEntitiesData,
     type VectorValuesData,
 } from "../schema/types.ts";
@@ -521,17 +524,32 @@ export function set_layout_legend(layout: PlotlyLayout, index: number, title: st
 
 /**
  * The name of the Plotly axis of a kind (e.g. `color`) and an index (if any): `coloraxis` for 1, and `coloraxis2`,
- * `coloraxis3`, etc. for the rest.
+ * `coloraxis3`, etc. for the rest. The short name, by which a trace refers to an axis, is just the kind and the index
+ * (e.g. `x2`), and there is none for the 1st axis, which is the default. A forced name is given even without an index
+ * (as for the 1st axis), and the short forced name of the 1st axis is just the kind (e.g. `x`).
  *
  * @param prefix The kind of the axis.
  * @param index The (1-based) index of the axis, if any.
- * @returns The name, if there is an index.
+ * @param options Whether to give the short name, and whether to force a name (by default, neither).
+ * @returns The name, if any.
  */
-export function plotly_axis(prefix: string, index: number | null): string | null {
-    if (index === null) {
+export function plotly_axis(
+    prefix: string,
+    index: number | null,
+    options: { readonly is_short?: boolean; readonly is_forced?: boolean } = {},
+): string | null {
+    const is_short = options.is_short ?? false;
+    const is_forced = options.is_forced ?? false;
+    if (index === null && !is_forced) {
         return null;
     }
-    return index === 1 ? `${prefix}axis` : `${prefix}axis${String(index)}`;
+    if (index === null || index === 1) {
+        if (!is_short) {
+            return `${prefix}axis`;
+        }
+        return is_forced ? prefix : null;
+    }
+    return is_short ? `${prefix}${String(index)}` : `${prefix}axis${String(index)}`;
 }
 
 /**
@@ -564,14 +582,23 @@ export function axis_screen_ticks_angle(ticks_angle: number | null, is_vertical_
 const PLOTLY_X_TICK_LABELS_GAP = 7;
 const PLOTLY_Y_TICK_LABELS_GAP = 5;
 
-// How far Plotly draws tick labels of `font_size` pixels from an axis, in pixels. Below a horizontal axis this grows
-// with the font size. Left of a vertical axis it doesn't (measured from 8 to 24 pixels).
-function tick_labels_gap(font_size: number, is_vertical_axis: boolean): number {
+/**
+ * How far Plotly draws tick labels of a font size from an axis, in pixels. Below a horizontal axis this grows with the
+ * font size. Left of a vertical axis it doesn't (measured from 8 to 24 pixels).
+ *
+ * @param font_size The font size of the labels, in pixels.
+ * @param is_vertical_axis Whether the axis is vertical.
+ * @returns The gap in pixels.
+ */
+export function tick_labels_gap(font_size: number, is_vertical_axis: boolean): number {
     return is_vertical_axis ? PLOTLY_Y_TICK_LABELS_GAP : (PLOTLY_X_TICK_LABELS_GAP * font_size) / 12;
 }
 
-// The pixels between an axis' tick labels and its title.
-const AXIS_TITLE_STANDOFF = 10;
+/** How far the text of a Plotly annotation is from its anchor, in pixels: its `borderpad` plus its `borderwidth`. */
+export const PLOTLY_ANNOTATION_PADDING = 2;
+
+/** The pixels between an axis' tick labels and its title. */
+export const AXIS_TITLE_STANDOFF = 10;
 
 /** Where the line of an axis is drawn across the plot (see {@link axis_line_place}). */
 export interface AxisLinePlace {
@@ -584,11 +611,13 @@ export interface AxisLinePlace {
 }
 
 /**
- * Add a Plotly `axis` (e.g. `xaxis`) to a `layout`, using the `axis_configuration`. Plotly picks its ticks. No zero
- * line is drawn.
+ * Add a Plotly `axis` (e.g. `xaxis`) to a `layout`, using the `axis_configuration`. Plotly picks its ticks. Unless
+ * `is_tick_axis`, no ticks are shown at all. No zero line is drawn. If `is_reversed`, the axis runs backwards (right to
+ * left, or top to bottom). The `domain` (if any) is the part of the plot's area the axis spans.
  *
- * A `Log10Base` axis is a Plotly log axis, which picks its own ticks for the real (not log) values. The coordinates on
- * such an axis must be given by {@link plotly_axis_values}. The `range` is still the scaled (log) range.
+ * If `is_plotly_log`, a `Log10Base` axis is a Plotly log axis, which picks its own ticks for the real (not log) values.
+ * The coordinates on such an axis must be given by {@link plotly_axis_values}. The `range` is still the scaled (log)
+ * range.
  *
  * If a `line_place` is given, the line of the axis is drawn across the plot at its `fraction` of it (see
  * {@link AxisPosition}), with the ticks and labels on it. It is at least `least_offset` pixels from the plot's edge,
@@ -601,8 +630,10 @@ export interface AxisLinePlace {
  * @param layout The layout.
  * @param axis The name of the Plotly axis. An axis whose name starts with `y` is vertical.
  * @param axis_configuration The configuration of the axis.
- * @param options The content of the sides of the plot, the axis' title (if any), its (scaled) range, and where its
- * line is drawn across the plot (if it is).
+ * @param options The content of the sides of the plot, the axis' title (if any), its (scaled) range, where its line is
+ * drawn across the plot (if it is), its domain (by default, the whole plot), whether it has ticks (by default, it
+ * does), whether it is reversed (by default, it isn't), and whether a `Log10Base` axis is a Plotly log axis (by
+ * default, it is).
  */
 export function set_layout_axis(
     layout: PlotlyLayout,
@@ -613,20 +644,29 @@ export function set_layout_axis(
         readonly title: string | null;
         readonly range: Range;
         readonly line_place: AxisLinePlace | null;
+        readonly domain?: readonly [number, number] | null;
+        readonly is_tick_axis?: boolean;
+        readonly is_reversed?: boolean;
+        readonly is_plotly_log?: boolean;
     },
 ): void {
     const { sides_content, title, range, line_place } = options;
-    const show_ticks = axis_configuration.show_ticks;
+    const domain = options.domain ?? null;
+    const is_reversed = options.is_reversed ?? false;
+    const show_ticks = (options.is_tick_axis ?? true) && axis_configuration.show_ticks;
     const scale = axis_configuration.scale;
-    const is_log_axis = scale.log_base === "Log10Base";
+    const is_log_axis = (options.is_plotly_log ?? true) && scale.log_base === "Log10Base";
     const is_vertical_axis = axis.startsWith("y");
     const screen_ticks_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
     const font_size = axis_configuration.ticks_font_size;
 
     const labels = show_ticks ? axis_ticks_candidates(scale, range, font_size) : { widths: [], positions: [] };
+    const [domain_start, domain_end] = domain ?? [0, 1];
     const labels_depth = add_labels(sides_content, {
         widths: labels.widths,
-        positions: labels.positions,
+        positions: labels.positions.map(
+            (position) => domain_start + (is_reversed ? 1 - position : position) * (domain_end - domain_start),
+        ),
         height: show_ticks ? font_size : 0,
         screen_angle: screen_ticks_angle,
         is_vertical_axis,
@@ -649,17 +689,19 @@ export function set_layout_axis(
                 axis,
                 title,
                 font_size: axis_configuration.title_font_size,
+                domain,
                 is_vertical_axis,
                 shift: labels_depth + AXIS_TITLE_STANDOFF,
             });
         }
     }
 
+    // Plotly runs an axis backwards when its range is given in descending order.
     layout[axis] = {
         title: plotly_axis_title,
         automargin: true,
         type: is_log_axis ? "log" : null,
-        range: [range.minimum, range.maximum],
+        range: is_reversed ? [range.maximum, range.minimum] : [range.minimum, range.maximum],
         showgrid: axis_configuration.show_grid,
         gridcolor: axis_configuration.show_grid ? axis_configuration.grid_color : null,
         showticklabels: show_ticks,
@@ -671,6 +713,7 @@ export function set_layout_axis(
         tickangle: show_ticks && screen_ticks_angle !== 0 ? screen_ticks_angle : null,
         tickfont: show_ticks ? { size: font_size } : null,
         zeroline: false,
+        domain,
         anchor: line_place === null ? null : "free",
         position: line_place === null ? null : line_place.fraction,
         showline: line_place === null ? null : true,
@@ -678,26 +721,28 @@ export function set_layout_axis(
 }
 
 // Add the `title` of an `axis` to the `layout` as a text label of `font_size` pixels at the edge of the plot, `shift`
-// pixels beyond it, centered along the axis. The label is named after the axis (e.g. `xaxis title`), so it can be found
-// again.
+// pixels beyond it, centered along the axis' `domain` (if any, else the whole plot). The label is named after the axis
+// (e.g. `xaxis title`), so it can be found again.
 function push_edge_axis_title(
     layout: PlotlyLayout,
     options: {
         readonly axis: string;
         readonly title: string;
         readonly font_size: number;
+        readonly domain: readonly [number, number] | null;
         readonly is_vertical_axis: boolean;
         readonly shift: number;
     },
 ): void {
-    const { axis, title, font_size, is_vertical_axis, shift } = options;
+    const { axis, title, font_size, domain, is_vertical_axis, shift } = options;
+    const center = domain === null ? 0.5 : (domain[0] + domain[1]) / 2;
     (layout.annotations ??= []).push({
         name: `${axis} title`,
         text: title,
         font: { size: font_size },
         textangle: is_vertical_axis ? -90 : null,
-        x: is_vertical_axis ? 0 : 0.5,
-        y: is_vertical_axis ? 0.5 : 0,
+        x: is_vertical_axis ? 0 : center,
+        y: is_vertical_axis ? center : 0,
         xanchor: is_vertical_axis ? "right" : "center",
         yanchor: is_vertical_axis ? "middle" : "top",
         xshift: is_vertical_axis ? -shift : null,
@@ -1495,13 +1540,21 @@ export function rotated_label_extent(options: {
     }
 }
 
-// Grow the `sides_content` to hold a group of labels beside a vertical (left) or horizontal (bottom) axis: each of the
-// `widths` wide, at its position (a fraction of the plot's area, 0 at its bottom or left end), all `height` tall at the
-// `screen_angle`, `gap` pixels from the axis, followed by a title `title_height` tall (0 for none) `standoff` pixels
-// beyond them. A label near an end of the axis may reach past it, into the side next to it, by its reach along the axis
-// less its distance from that end (see `SidesContent`). An axis line `line_offset` pixels into the plot takes that much
-// off the labels' depth. This is how deep the labels reach beyond the plot's edge, without the title.
-function add_labels(
+/**
+ * Grow the `sides_content` to hold a group of labels beside a vertical (left) or horizontal (bottom) axis: each of the
+ * `widths` wide, at its position (a fraction of the plot's area, 0 at its bottom or left end), all `height` tall at the
+ * `screen_angle`, `gap` pixels from the axis, followed by a title `title_height` tall (0 for none) `standoff` pixels
+ * beyond them. A label near an end of the axis may reach past it, into the side next to it, by its reach along the
+ * axis less its distance from that end (see {@link SidesContent}). An axis line `line_offset` pixels into the plot
+ * takes that much off the labels' depth.
+ *
+ * @param sides_content The content of the sides of the plot.
+ * @param options The width of each label, its position, the labels' height, their screen angle, whether the axis is
+ * vertical, the gap from the axis, the title's height (by default 0), the standoff of the title (by default 0), and the
+ * offset of the axis line (by default 0).
+ * @returns How deep the labels reach beyond the plot's edge, without the title.
+ */
+export function add_labels(
     sides_content: SidesContent,
     options: {
         readonly widths: readonly number[];
@@ -1510,13 +1563,15 @@ function add_labels(
         readonly screen_angle: number;
         readonly is_vertical_axis: boolean;
         readonly gap: number;
-        readonly title_height: number;
-        readonly standoff: number;
-        readonly line_offset: number;
+        readonly title_height?: number;
+        readonly standoff?: number;
+        readonly line_offset?: number;
     },
 ): number {
-    const { widths, positions, height, screen_angle, is_vertical_axis, gap, title_height, standoff, line_offset } =
-        options;
+    const { widths, positions, height, screen_angle, is_vertical_axis, gap } = options;
+    const title_height = options.title_height ?? 0;
+    const standoff = options.standoff ?? 0;
+    const line_offset = options.line_offset ?? 0;
     const least_plot_size = sides_content.least_plot_size;
     const least_length = is_vertical_axis ? least_plot_size.height : least_plot_size.width;
     let depth = 0;
@@ -1614,19 +1669,20 @@ function colors_scale_n_ticks(colors_configuration: ColorsConfiguration, sides_c
  * The side panel item of a Plotly legend of entries with some labels and a title (if any), as its configuration says.
  * Unless its height is configured, or capped at the plot's height, the legend is as tall as its entries.
  *
- * @param options The name of the legend, the labels of its entries, its title (if any), its configuration, its order
- * in its column unless configured otherwise, and the content of the sides of the plot.
+ * @param options The name of the legend, the labels of its entries, its title (if any), its configuration (if any, else
+ * the default one), its order in its column unless configured otherwise, and the content of the sides of the plot.
  * @returns The item.
  */
 export function legend_side_panel_item(options: {
     readonly legend: string;
     readonly labels: readonly string[];
     readonly title: string | null;
-    readonly legend_configuration: LegendConfiguration;
+    readonly legend_configuration: LegendConfiguration | null;
     readonly default_order: number;
     readonly sides_content: SidesContent;
 }): SidePanelItem {
-    const { legend, labels, title, legend_configuration, default_order, sides_content } = options;
+    const { legend, labels, title, default_order, sides_content } = options;
+    const legend_configuration = options.legend_configuration ?? new LegendConfiguration();
     const natural_pixel_height =
         legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
     const natural_height = natural_pixel_height / sides_content.plot_size.height;
@@ -1823,15 +1879,55 @@ function configured_plot_pixel_size(figure: FigureConfiguration): Size {
     };
 }
 
+/** Pixels which a graph spends along one screen axis, each with what it is (for an error message). */
+export type PixelsSpent = readonly (readonly [string, number])[];
+
 /**
- * The least size of the plot's area of a graph: its configured minimal net data size, since the plot holds only its
- * data.
+ * How a graph sizes its data area. The `overheads` are the pixels which it spends beside its data area along each
+ * screen axis, on annotations. They don't depend on the plot's size. The `gaps` are the pixels of the gaps within its
+ * data area along each screen axis, between groups of entries or between sub-graphs. They don't depend on the plot's
+ * size either. The `least_net_size` is the least size of the net data area: the data area less its `gaps`.
+ */
+export interface DataSizing {
+    /** The pixels spent beside the data area, along the width and along the height. */
+    readonly overheads: { readonly width: PixelsSpent; readonly height: PixelsSpent };
+    /** The pixels of the gaps within the data area, along the width and along the height. */
+    readonly gaps: { readonly width: PixelsSpent; readonly height: PixelsSpent };
+    /** The least size of the net data area. */
+    readonly least_net_size: Size;
+}
+
+/**
+ * The default sizing of the data area of a graph: no overheads, no gaps, and the configured minimal net data size.
  *
  * @param figure The configuration of the figure.
+ * @returns The sizing.
+ */
+export function default_data_sizing(figure: FigureConfiguration): DataSizing {
+    return {
+        overheads: { width: [], height: [] },
+        gaps: { width: [], height: [] },
+        least_net_size: { width: figure.minimal_net_data_size.width, height: figure.minimal_net_data_size.height },
+    };
+}
+
+// The total of the pixels spent along an axis.
+function spent_pixels(spent: PixelsSpent): number {
+    return spent.reduce((total, [, pixels]) => total + pixels, 0);
+}
+
+/**
+ * The least size of the plot's area of a graph: its overheads, its gaps and its least net data size.
+ *
+ * @param sizing The sizing of the graph's data area.
  * @returns The size in pixels.
  */
-export function least_plot_pixel_size(figure: FigureConfiguration): Size {
-    return { width: figure.minimal_net_data_size.width, height: figure.minimal_net_data_size.height };
+export function least_plot_pixel_size(sizing: DataSizing): Size {
+    const { overheads, gaps, least_net_size } = sizing;
+    return {
+        width: spent_pixels(overheads.width) + spent_pixels(gaps.width) + least_net_size.width,
+        height: spent_pixels(overheads.height) + spent_pixels(gaps.height) + least_net_size.height,
+    };
 }
 
 // The left, right, top and bottom margins of a layout, in whole pixels.
@@ -1844,37 +1940,48 @@ const MAX_LAYOUT_PASSES = 4;
  * Build the layout of a graph at least twice: first only to find the final margins, then for the plot's size which
  * these margins leave in the figure, which is the layout to use. The `build_layout` takes the size of the figure (as
  * the layout states it, either dimension may be `null`) and the plot's size in pixels. The figure's size is its
- * configured `size`, or the size which holds its configured `data_size`, or else Plotly's default size, grown if needed
- * to fit the least plot's size. A configured size which doesn't fit it is an error.
+ * configured `size`, or the size which holds its configured `data_size` beside the overheads of its data area, or else
+ * Plotly's default size, grown if needed to fit the least plot's size. A configured size which doesn't fit it is an
+ * error.
  *
  * @param figure The configuration of the figure.
+ * @param sizing The sizing of the graph's data area.
  * @param build_layout Build the layout of the graph for a size of the figure and of the plot.
  * @returns The final layout.
  * @throws {InvalidGraphError} If a configured size is too small.
  */
 export function finalize_layout(
     figure: FigureConfiguration,
+    sizing: DataSizing,
     build_layout: (size: MaybePixelSize, plot_size: Size) => PlotlyLayout,
 ): PlotlyLayout {
     // The first pass only finds the margins, so its plot is at least the least plot.
-    const least_plot_size = least_plot_pixel_size(figure);
+    const least_plot_size = least_plot_pixel_size(sizing);
     const configured_plot_size = configured_plot_pixel_size(figure);
+    const data_width = figure.data_size.width;
+    const data_height = figure.data_size.height;
     const first_plot_size = {
-        width: figure.data_size.width ?? Math.max(configured_plot_size.width, least_plot_size.width),
-        height: figure.data_size.height ?? Math.max(configured_plot_size.height, least_plot_size.height),
+        width:
+            data_width === null
+                ? Math.max(configured_plot_size.width, least_plot_size.width)
+                : spent_pixels(sizing.overheads.width) + data_width,
+        height:
+            data_height === null
+                ? Math.max(configured_plot_size.height, least_plot_size.height)
+                : spent_pixels(sizing.overheads.height) + data_height,
     };
     let margins = layout_margins(build_layout(figure.size, first_plot_size));
 
     // The margins depend a little on the figure's size, which depends on the margins, so the passes repeat until the
     // margins settle (they do at once in practice).
-    let layout = build_fitting_layout(figure, margins, build_layout);
+    let layout = build_fitting_layout(figure, sizing, margins, build_layout);
     for (let pass = 3; pass <= MAX_LAYOUT_PASSES; pass += 1) {
         const final_margins = layout_margins(layout);
         if (final_margins.every((margin, index) => margin === margins[index])) {
             break;
         }
         margins = final_margins;
-        layout = build_fitting_layout(figure, margins, build_layout);
+        layout = build_fitting_layout(figure, sizing, margins, build_layout);
     }
     return layout;
 }
@@ -1883,11 +1990,12 @@ export function finalize_layout(
 // holds the dimensions which are given by the configured `data_size`.
 function build_fitting_layout(
     figure: FigureConfiguration,
+    sizing: DataSizing,
     margins: Margins,
     build_layout: (size: MaybePixelSize, plot_size: Size) => PlotlyLayout,
 ): PlotlyLayout {
     const [left, right, top, bottom] = margins;
-    const figure_size = fitting_figure_size(figure, margins);
+    const figure_size = fitting_figure_size(figure, sizing, margins);
     const data_size = figure.data_size;
     const size =
         data_size.width === null && data_size.height === null
@@ -1907,18 +2015,21 @@ function layout_margins(layout: PlotlyLayout): Margins {
     return [layout.margin.l, layout.margin.r, layout.margin.t, layout.margin.b];
 }
 
-// The size of the figure with the margins: the configured one, or the one which holds the configured data size, or
-// Plotly's default one grown if needed to fit the least plot's size. A configured size which doesn't fit it is an
-// error.
-function fitting_figure_size(figure: FigureConfiguration, margins: Margins): Size {
+// The size of the figure with the margins: the configured one, or the one which holds the configured data size beside
+// the margins and the overheads, or Plotly's default one grown if needed to fit the least plot's size. A configured
+// size which doesn't fit it is an error.
+function fitting_figure_size(figure: FigureConfiguration, sizing: DataSizing, margins: Margins): Size {
     const [left, right, top, bottom] = margins;
+    const { overheads, gaps, least_net_size } = sizing;
     return {
         width: fitting_figure_length({
             length: figure.size.width,
             data_length: figure.data_size.width,
             default_length: PLOTLY_DEFAULT_WIDTH,
             margins: left + right,
-            least_net_length: figure.minimal_net_data_size.width,
+            overheads: overheads.width,
+            gaps: gaps.width,
+            least_net_length: least_net_size.width,
             field: "width",
         }),
         height: fitting_figure_length({
@@ -1926,44 +2037,54 @@ function fitting_figure_size(figure: FigureConfiguration, margins: Margins): Siz
             data_length: figure.data_size.height,
             default_length: PLOTLY_DEFAULT_HEIGHT,
             margins: top + bottom,
-            least_net_length: figure.minimal_net_data_size.height,
+            overheads: overheads.height,
+            gaps: gaps.height,
+            least_net_length: least_net_size.height,
             field: "height",
         }),
     };
 }
 
 // The length of a figure along one axis: the configured `length`, or the length which holds the configured
-// `data_length` beside the `margins`, or else the `default_length` grown if needed so that the `margins` leave the
-// `least_net_length`. A configured length which doesn't leave it is an error about the `field` of the sizes.
+// `data_length` beside the `margins` and the `overheads`, or else the `default_length` grown if needed so that the
+// `margins`, the `overheads` and the `gaps` leave the `least_net_length`. A configured length which doesn't leave it is
+// an error about the `field` of the sizes, which lists what takes the space along its axis.
 function fitting_figure_length(options: {
     readonly length: number | null;
     readonly data_length: number | null;
     readonly default_length: number;
     readonly margins: number;
+    readonly overheads: PixelsSpent;
+    readonly gaps: PixelsSpent;
     readonly least_net_length: number;
     readonly field: "width" | "height";
 }): number {
-    const { length, data_length, default_length, margins, least_net_length, field } = options;
+    const { length, data_length, default_length, margins, overheads, gaps, least_net_length, field } = options;
+    const overheads_length = spent_pixels(overheads);
+    const gaps_length = spent_pixels(gaps);
     if (data_length !== null) {
-        if (data_length < least_net_length) {
+        if (data_length < gaps_length + least_net_length) {
             throw too_small_error(["configuration", "figure", "data_size", field], {
                 length: data_length,
                 lines: [],
-                net_length: data_length,
+                spent: gaps,
+                net_length: data_length - gaps_length,
                 least_net_length,
                 field,
             });
         }
-        return margins + data_length;
+        return margins + overheads_length + data_length;
     }
+    const spent_length = margins + overheads_length + gaps_length;
     if (length === null) {
-        return Math.max(default_length, margins + least_net_length);
+        return Math.max(default_length, spent_length + least_net_length);
     }
-    if (length < margins + least_net_length) {
+    if (length < spent_length + least_net_length) {
         throw too_small_error(["configuration", "figure", "size", field], {
             length,
             lines: [`margins: ${String(margins)}`],
-            net_length: length - margins,
+            spent: [...overheads, ...gaps],
+            net_length: length - spent_length,
             least_net_length,
             field,
         });
@@ -1972,23 +2093,25 @@ function fitting_figure_length(options: {
 }
 
 // The error of a configured length (at `where`) which leaves a `net_length` less than the `least_net_length`. Its
-// message lists the `lines` of what takes the space along the axis of the `field`.
+// message lists the `lines`, then what was `spent` along the axis of the `field`.
 function too_small_error(
     where: Where,
     options: {
         readonly length: number;
         readonly lines: readonly string[];
+        readonly spent: PixelsSpent;
         readonly net_length: number;
         readonly least_net_length: number;
         readonly field: "width" | "height";
     },
 ): InvalidGraphError {
-    const { length, lines, net_length, least_net_length, field } = options;
+    const { length, lines, spent, net_length, least_net_length, field } = options;
     return new InvalidGraphError(
         where,
         [
             `too low ${location(where)}: ${String(length)}`,
             ...lines,
+            ...spent.map(([name, pixels]) => `${name}: ${String(pixels)}`),
             `leave a net data ${field} of: ${String(net_length)}`,
             `which is less than: ${String(least_net_length)}`,
         ].join("\n"),
@@ -2007,7 +2130,8 @@ export function add_pixel_scalar(pixel_patches: PixelPatches, name: string, axis
 }
 
 /**
- * Add to the pixel patches a patch which sets the field of the layout at a path to `base + rate * scalar`.
+ * Add to the pixel patches a patch which sets the field of the layout at a path to `base + rate * scalar`, element by
+ * element if these are pairs (e.g. a domain).
  *
  * @param pixel_patches The pixel patches.
  * @param options The path of the field, as Plotly's `update` takes it (e.g. `xaxis2.range` or `shapes[3].x0`), the
@@ -2015,7 +2139,12 @@ export function add_pixel_scalar(pixel_patches: PixelPatches, name: string, axis
  */
 export function add_pixel_patch(
     pixel_patches: PixelPatches,
-    options: { readonly path: string; readonly scalar: string; readonly base: number; readonly rate: number },
+    options: {
+        readonly path: string;
+        readonly scalar: string;
+        readonly base: number | readonly [number, number];
+        readonly rate: number | readonly [number, number];
+    },
 ): void {
     const { path, scalar, base, rate } = options;
     if (!Object.hasOwn(pixel_patches.scalars, scalar)) {
@@ -2613,6 +2742,7 @@ export function far_range(range: Range, scale: ScaleConfiguration, spans = FAR_R
  * @param scaled_values_range The (scaled) range of the values of the X axis.
  * @param bands_data The data of the bands.
  * @param bands_configuration The configuration of the bands.
+ * @param values_ref The short name of the Plotly X axis of the offsets (see {@link plotly_axis}).
  */
 export function push_vertical_bands_shapes(
     shapes: PlotlyObject[],
@@ -2620,8 +2750,16 @@ export function push_vertical_bands_shapes(
     scaled_values_range: Range,
     bands_data: BandsData,
     bands_configuration: BandsConfiguration,
+    values_ref = "x",
 ): void {
-    push_straight_bands_shapes(shapes, "x", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+    push_straight_bands_shapes(shapes, {
+        values_letter: "x",
+        values_ref,
+        axis_configuration,
+        scaled_values_range,
+        bands_data,
+        bands_configuration,
+    });
 }
 
 /**
@@ -2633,6 +2771,7 @@ export function push_vertical_bands_shapes(
  * @param scaled_values_range The (scaled) range of the values of the Y axis.
  * @param bands_data The data of the bands.
  * @param bands_configuration The configuration of the bands.
+ * @param values_ref The short name of the Plotly Y axis of the offsets (see {@link plotly_axis}).
  */
 export function push_horizontal_bands_shapes(
     shapes: PlotlyObject[],
@@ -2640,27 +2779,40 @@ export function push_horizontal_bands_shapes(
     scaled_values_range: Range,
     bands_data: BandsData,
     bands_configuration: BandsConfiguration,
+    values_ref = "y",
 ): void {
-    push_straight_bands_shapes(shapes, "y", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+    push_straight_bands_shapes(shapes, {
+        values_letter: "y",
+        values_ref,
+        axis_configuration,
+        scaled_values_range,
+        bands_data,
+        bands_configuration,
+    });
 }
 
 // Push the shapes of bands whose offsets are values of the `values_letter` axis (`x` for vertical bands, `y` for
-// horizontal ones), which stretch across the whole of the other axis.
+// horizontal ones) named `values_ref`, which stretch across the whole of the other axis.
 function push_straight_bands_shapes(
     shapes: PlotlyObject[],
-    values_letter: "x" | "y",
-    axis_configuration: AxisConfiguration,
-    scaled_values_range: Range,
-    bands_data: BandsData,
-    bands_configuration: BandsConfiguration,
+    options: {
+        readonly values_letter: "x" | "y";
+        readonly values_ref: string;
+        readonly axis_configuration: AxisConfiguration;
+        readonly scaled_values_range: Range;
+        readonly bands_data: BandsData;
+        readonly bands_configuration: BandsConfiguration;
+    },
 ): void {
+    const { values_letter, values_ref, axis_configuration, scaled_values_range, bands_data, bands_configuration } =
+        options;
     const scale = axis_configuration.scale;
     const cross_letter = values_letter === "x" ? "y" : "x";
     // The coordinates of a shape from a `low` to a `high` scaled value, across the whole plot.
     const coordinates = (low: number, high: number): PlotlyObject => ({
         [`${values_letter}0`]: plotly_axis_value(scale, low),
         [`${values_letter}1`]: plotly_axis_value(scale, high),
-        [`${values_letter}ref`]: values_letter,
+        [`${values_letter}ref`]: values_ref,
         [`${cross_letter}0`]: 0,
         [`${cross_letter}1`]: 1,
         [`${cross_letter}ref`]: `${cross_letter} domain`,
@@ -3115,6 +3267,24 @@ export function final_scaled_range(
 }
 
 /**
+ * The annotations which are drawn, in the order they are drawn in: reordered by the `order` (if any), leaving out the
+ * ones which aren't `is_shown`. A hidden annotation gives up its place, so the rest of the row closes up.
+ *
+ * @param annotations The annotations.
+ * @param order The (0-based) indices of the annotations, in the order they are drawn in, if any.
+ * @returns The drawn annotations, in order.
+ */
+export function displayed_annotations(
+    annotations: readonly AnnotationData[],
+    order: ArrayLike<number> | null,
+): AnnotationData[] {
+    const ordered_indices = order === null ? annotations.map((_annotation, index) => index) : Array.from(order);
+    return ordered_indices
+        .map((index) => annotations[index] as AnnotationData)
+        .filter((annotation) => annotation.is_shown);
+}
+
+/**
  * The indices of the parts (e.g. lines) which are shown, in the order of the ordered indices.
  *
  * @param ordered_indices The (0-based) indices of the parts, in order.
@@ -3185,8 +3355,218 @@ export function collect_hidden_range(
     }
 }
 
-// The scaled 0 of a scale, or `null` if it is a log scale, which can't show 0.
-function scaled_zero(scale: ScaleConfiguration): number | null {
+/**
+ * One sub-graph out of a set of `n_graphs` adjacent graphs along some axis, each with an axis of its own. If the
+ * `graphs_gap` is `null`, the sub-graphs are drawn on top of each other, so they share one axis. Otherwise, they are
+ * drawn side by side with this gap (in pixels) between them.
+ *
+ * If `is_mirrored`, the sub-graphs are paired (an odd one and the even one following it), and the `graphs_gap` is only
+ * between the pairs. The two sub-graphs of a pair are adjacent, meeting at the axis they share. The `n_graphs` is then
+ * even.
+ *
+ * The `n_annotations` (of the other axis) are each `annotation_size` along this axis. A negative `index` is the negated
+ * (1-based) index of an annotation, rather than of a sub-graph.
+ */
+export interface SubGraph {
+    /** The (1-based) index of the sub-graph, or the negated (1-based) index of an annotation. */
+    readonly index: number;
+    /** The number of sub-graphs. */
+    readonly n_graphs: number;
+    /** The pixels between the sub-graphs, or `null` if they are drawn on top of each other. */
+    readonly graphs_gap: number | null;
+    /** Whether the sub-graphs are paired. */
+    readonly is_mirrored: boolean;
+    /** The number of annotations. */
+    readonly n_annotations: number;
+    /** The size of each annotation, and the gap after it, in pixels (if there are annotations). */
+    readonly annotation_size: AnnotationSize | null;
+}
+
+/**
+ * The number of gaps between sub-graphs. Mirrored, the gap is only between the pairs, so there is one less gap than
+ * there are pairs. Otherwise there is one between each two sub-graphs.
+ *
+ * @param n_graphs The number of sub-graphs.
+ * @param is_mirrored Whether the sub-graphs are paired.
+ * @returns The number of gaps.
+ */
+export function n_sub_graph_gaps(n_graphs: number, is_mirrored: boolean): number {
+    return is_mirrored ? n_graphs / 2 - 1 : n_graphs - 1;
+}
+
+/**
+ * The pixels which a set of sub-graphs along one axis spends beside its data area, on annotations, each with what it
+ * is (see {@link DataSizing}).
+ *
+ * @param options The number of annotations, and the size of each annotation and the gap after it (if there are
+ * annotations).
+ * @returns The pixels spent.
+ */
+export function sub_graphs_overheads(options: {
+    readonly n_annotations: number;
+    readonly annotation_size: AnnotationSize | null;
+}): PixelsSpent {
+    const { n_annotations, annotation_size } = options;
+    if (n_annotations === 0 || annotation_size === null) {
+        return [];
+    }
+    const { size, gap } = annotation_size;
+    return [[`${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`, n_annotations * (size + gap)]];
+}
+
+/**
+ * The pixels of the gaps between a set of sub-graphs along one axis, within the data area (see {@link DataSizing}).
+ *
+ * @param options The number of sub-graphs, the pixels between them (or `null` if they are drawn on top of each other),
+ * and whether they are paired.
+ * @returns The pixels spent.
+ */
+export function sub_graphs_gaps(options: {
+    readonly n_graphs: number;
+    readonly graphs_gap: number | null;
+    readonly is_mirrored: boolean;
+}): PixelsSpent {
+    const { n_graphs, graphs_gap, is_mirrored } = options;
+    const n_gaps = n_sub_graph_gaps(n_graphs, is_mirrored);
+    if (graphs_gap === null || graphs_gap === 0 || n_gaps === 0) {
+        return [];
+    }
+    return [[`${String(n_gaps)} gaps between graphs of ${String(graphs_gap)}`, n_gaps * graphs_gap]];
+}
+
+/**
+ * The Plotly domain of a sub-graph: the part of the plot's area its axis spans, as fractions of it, or `null` for the
+ * whole of it. The sub-graphs share what the annotations leave of the plot's area. The annotations are at its start.
+ * A mirrored pair of sub-graphs meets in the middle. When they are the only two, the annotations are in that middle
+ * (the spine of the butterfly) instead.
+ *
+ * @param sub_graph The sub-graph.
+ * @param pixel_length The length of the plot's area along the axis, in pixels.
+ * @returns The domain, if any.
+ */
+export function plotly_sub_graph_domain(sub_graph: SubGraph, pixel_length: number): [number, number] | null {
+    const offsets = sub_graph_offsets(sub_graph, 1, 1 / pixel_length);
+    if (offsets === null) {
+        return null;
+    }
+    // Accumulating the offsets of many sub-graphs can drift past the edges of the figure by an epsilon.
+    const [start_offset, end_offset] = offsets;
+    return [Math.max(start_offset, 0), Math.min(end_offset, 1)];
+}
+
+// The start and end offsets of the domain of a `sub_graph` along an axis (see `plotly_sub_graph_domain`), or `null` if
+// it spans the whole axis. The whole axis is `whole` long, and each pixel is `pixel` long. The offsets are linear in
+// both. So for a plot of length `L` they are the offsets of `whole = 1` and `pixel = 1 / L`, and they are affine in
+// `1 / L`: their base is the offsets of `whole = 1` and `pixel = 0`, and their rate is those of `whole = 0` and
+// `pixel = 1`.
+function sub_graph_offsets(sub_graph: SubGraph, whole: number, pixel: number): [number, number] | null {
+    const { n_annotations, annotation_size, is_mirrored } = sub_graph;
+    let index = sub_graph.index;
+    let n_graphs = sub_graph.n_graphs;
+    if (sub_graph.graphs_gap === null) {
+        n_graphs = 1;
+        index = Math.min(index, 1);
+    }
+
+    if (n_graphs === 1 && n_annotations === 0) {
+        return null;
+    }
+
+    const annotation_length = (annotation_size?.size ?? 0) * pixel;
+    const annotation_gap = (annotation_size?.gap ?? 0) * pixel;
+    const graphs_gap = (sub_graph.graphs_gap ?? 0) * pixel;
+    const annotations_length = (annotation_gap + annotation_length) * n_annotations;
+    const is_spine = is_mirrored && n_graphs === 2 && n_annotations > 0;
+
+    if (index > 0) {
+        let start_offset = n_annotations === 0 || is_spine ? 0 : annotations_length;
+        let graphs_total_length = whole - start_offset - n_sub_graph_gaps(n_graphs, is_mirrored) * graphs_gap;
+        if (is_spine) {
+            graphs_total_length -= annotations_length;
+        }
+        const graph_length = graphs_total_length / n_graphs;
+
+        // Mirrored, only the pairs before this sub-graph contribute a gap; otherwise every sub-graph before it does.
+        const n_gaps_before = is_mirrored ? Math.floor((index - 1) / 2) : index - 1;
+        start_offset += (index - 1) * graph_length + n_gaps_before * graphs_gap;
+        if (is_spine && index === 2) {
+            start_offset += annotations_length;
+        }
+        return [start_offset, start_offset + graph_length];
+    }
+
+    // Half a gap on each side of the band of annotations of a spine, so that it sits evenly between the two sides.
+    let start_offset = is_spine ? (whole - annotations_length) / 2 + annotation_gap / 2 : 0;
+    start_offset += (-index - 1) * (annotation_gap + annotation_length);
+    return [start_offset, start_offset + annotation_length];
+}
+
+/**
+ * Add to the pixel patches how the page's script keeps the domain of an axis exact when the plot is drawn at another
+ * size: the domain of its sub-graph (see {@link plotly_sub_graph_domain}). It is affine in the scalar `1 / L` (named
+ * `width` or `height`, by the axis), where `L` is the plot's length along the axis. A sub-graph without a domain has
+ * nothing to patch.
+ *
+ * @param pixel_patches The pixel patches.
+ * @param options The name of the Plotly axis (e.g. `xaxis2`) and its sub-graph.
+ */
+export function add_sub_graph_domain_pixel_patch(
+    pixel_patches: PixelPatches,
+    options: { readonly axis: string; readonly sub_graph: SubGraph },
+): void {
+    const { axis, sub_graph } = options;
+    const base = sub_graph_offsets(sub_graph, 1, 0);
+    const rate = sub_graph_offsets(sub_graph, 0, 1);
+    if (base === null || rate === null) {
+        return;
+    }
+    const axis_letter = axis.startsWith("x") ? "x" : "y";
+    const scalar = axis_letter === "x" ? "width" : "height";
+    add_pixel_scalar(pixel_patches, scalar, axis_letter);
+    add_pixel_patch(pixel_patches, { path: `${axis}.domain`, scalar, base, rate });
+}
+
+/**
+ * The (1-based) indices of the Plotly X and Y axes of a sub-graph, and the zero of each (if any). The sub-graph of the
+ * values is along the values axis, and the sub-graph of the basis (if any) is along the other axis.
+ *
+ * @param options The sub-graph along the basis axis (if any), the sub-graph along the values axis, and which axis is
+ * the values axis.
+ * @returns The index of the X axis (if any), its zero (if any), the index of the Y axis (if any) and its zero (if any).
+ */
+export function plotly_sub_graph_axes(options: {
+    readonly basis_sub_graph: SubGraph | null;
+    readonly values_sub_graph: SubGraph;
+    readonly values_orientation: ValuesOrientation;
+}): readonly [number | null, number | null, number | null, number | null] {
+    const [basis_axis_index, basis_zero] = plotly_sub_graph_axis(options.basis_sub_graph);
+    const [values_axis_index, values_zero] = plotly_sub_graph_axis(options.values_sub_graph);
+    return options.values_orientation === "VerticalValues"
+        ? [basis_axis_index, basis_zero, values_axis_index, values_zero]
+        : [values_axis_index, values_zero, basis_axis_index, basis_zero];
+}
+
+// The (1-based) index of the Plotly axis of a sub-graph (if any), and its zero (if any). The annotations' axes come
+// first, then the sub-graphs' axes. Sub-graphs side by side have a zero of their own.
+function plotly_sub_graph_axis(sub_graph: SubGraph | null): readonly [number | null, number | null] {
+    if (sub_graph === null) {
+        return [null, null];
+    }
+    const { index, n_annotations } = sub_graph;
+    if (index < 0) {
+        return [-index, null];
+    }
+    const is_drawn_apart = sub_graph.graphs_gap !== null && sub_graph.n_graphs > 1;
+    return [n_annotations + (sub_graph.graphs_gap === null ? 1 : index), is_drawn_apart ? 0 : null];
+}
+
+/**
+ * The scaled 0 of a scale, or `null` if it is a log scale, which can't show 0.
+ *
+ * @param scale The configuration of the scale.
+ * @returns The scaled 0, if any.
+ */
+export function scaled_zero(scale: ScaleConfiguration): number | null {
     return scale.log_base === null ? scale_axis_value(scale, 0, false) : null;
 }
 

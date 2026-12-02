@@ -13,12 +13,14 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="graph_to_figure"><span class="tsd-kind-call-signature">graph_to_figure</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../classes/PointsGraph.html" class="tsd-signature-type tsd-kind-class">PointsGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LineGraph.html" class="tsd-signature-type tsd-kind-class">LineGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LinesGraph.html" class="tsd-signature-type tsd-kind-class">LinesGraph</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/PlotlyFigure.html" class="tsd-signature-type tsd-kind-interface">PlotlyFigure</a><a href="#graph_to_figure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="graph_to_figure"><span class="tsd-kind-call-signature">graph_to_figure</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../types/DrawnGraph.html" class="tsd-signature-type tsd-kind-type-alias">DrawnGraph</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/PlotlyFigure.html" class="tsd-signature-type tsd-kind-interface">PlotlyFigure</a><a href="#graph_to_figure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The Plotly figure of a points graph, a line graph or a lines graph, after validating it.</p>
+<div class="tsd-comment tsd-typography"><p>The Plotly figure of a graph, after validating it.</p>
 <p>In all of them, a <code>Log10Base</code> axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
-plot, and the fills between them, which are shapes of the layout. With the same scale, Plotly keeps one unit the
-same length on both axes, and the layout's <code>meta</code> holds the value at which each axis line is, for the page's script.</p>
+plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
+panel, right of the plot.</p>
+<p>In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
+axes, and the layout's <code>meta</code> holds the value at which each axis line is, for the page's script.</p>
 <p>In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
 plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
 The <code>customdata</code> of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.</p>
@@ -26,8 +28,7 @@ The <code>customdata</code> of each marker is the (1-based) index of its point, 
 points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
 borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.</p>
 <p>Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
-axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
-in the side panel, right of the plot.</p>
+axis, which a color bar may show. Sizes data may be shown in a legend of sizes.</p>
 <p>A selection is a Plotly selection, which outlines it and highlights the points inside it.</p>
 <p>A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
 are placed so they hide each other and the markers as little as possible. The layout's <code>meta</code> holds what the page's
@@ -39,17 +40,25 @@ it is filled down to a hidden line far below the plot. A line without a style is
 fill are.</p>
 <p>A lines graph draws each shown line as in a line graph, in the order of the data's <code>order</code> (if any), so later lines
 are drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines
-may be shown in a legend, in the side panel. Stacked lines are drawn on top of each other, in the order. Each line
-is given a point at every X of every line: interpolated between its own points, or 0 before its first point and
-after its last one, where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A
-stacked line which repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part
-of the total (or its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is
-filled down to the line under it.</p>
+may be shown in a legend. Stacked lines are drawn on top of each other, in the order. Each line is given a point at
+every X of every line: interpolated between its own points, or 0 before its first point and after its last one,
+where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A stacked line which
+repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part of the total (or
+its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is filled down to the
+line under it.</p>
+<p>A bars graph draws a bar per shown bar, in the order of the bars' <code>order</code> (if any), along the axis of the names of
+the bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows;
+on a <code>Log2Base</code> axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The
+colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
+value bands are lines across the plot, and the fills between them. The annotations are strips of colors along the
+bars, at the start of the value axis, each with its title. A categorical annotation may have a legend of its own,
+and a numeric one a color bar. The pixels of the gaps between the bars and of the annotations stay the same when the
+page's script draws the figure at another size.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">graph</span>: <a href="../classes/PointsGraph.html" class="tsd-signature-type tsd-kind-class">PointsGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LineGraph.html" class="tsd-signature-type tsd-kind-class">LineGraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/LinesGraph.html" class="tsd-signature-type tsd-kind-class">LinesGraph</a></span>
+<li><span><span class="tsd-kind-parameter">graph</span>: <a href="../types/DrawnGraph.html" class="tsd-signature-type tsd-kind-type-alias">DrawnGraph</a></span>
 <div class="tsd-comment tsd-typography"><p>The graph.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="../interfaces/PlotlyFigure.html" class="tsd-signature-type tsd-kind-interface">PlotlyFigure</a></h4><p>The figure.</p>

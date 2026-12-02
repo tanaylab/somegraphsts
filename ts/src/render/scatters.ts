@@ -65,6 +65,7 @@ import {
     collect_range,
     configured_colors,
     type ConfiguredColors,
+    default_data_sizing,
     entities_hovers,
     far_range,
     FAR_TRACE_RANGE_SPANS,
@@ -134,13 +135,16 @@ import {
     type Where,
 } from "./validations.ts";
 
+/** A scatter graph: a points graph, a line graph or a lines graph. */
+export type ScattersGraph = PointsGraph | LineGraph | LinesGraph;
+
 /**
  * Validate a scatter graph before it is drawn: its data, its configuration, and their combination.
  *
  * @param graph The graph.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function validate_graph(graph: PointsGraph | LineGraph | LinesGraph): void {
+export function validate_scatters_graph(graph: ScattersGraph): void {
     if (graph instanceof PointsGraph) {
         validate_points_graph_data(["data"], graph.data);
         validate_points_graph_configuration(["configuration"], graph.configuration);
@@ -149,22 +153,12 @@ export function validate_graph(graph: PointsGraph | LineGraph | LinesGraph): voi
         validate_line_data(["data"], graph.data);
         validate_line_graph_configuration(["configuration"], graph.configuration);
         validate_line_graph(graph);
-    } else if (graph instanceof LinesGraph) {
+    } else {
         validate_lines_graph_data(["data"], graph.data);
         validate_line_graph_configuration(["configuration"], graph.configuration);
         validate_lines_graph(graph);
-    } else {
-        throw not_scatters_graph_error();
     }
 }
-
-// The error for a graph which isn't a scatter graph.
-function not_scatters_graph_error(): Error {
-    return new Error("not a PointsGraph, LineGraph or LinesGraph");
-}
-
-// A scatter graph.
-type ScattersGraph = PointsGraph | LineGraph | LinesGraph;
 
 // The configuration of a scatter graph.
 type ScattersGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration | LinesGraphConfiguration;
@@ -709,61 +703,21 @@ function validate_selection_coordinate(
 }
 
 /**
- * The Plotly figure of a points graph, a line graph or a lines graph, after validating it.
- *
- * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
- * plot, and the fills between them, which are shapes of the layout. With the same scale, Plotly keeps one unit the
- * same length on both axes, and the layout's `meta` holds the value at which each axis line is, for the page's script.
- *
- * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
- * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
- * The `customdata` of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.
- *
- * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
- * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
- * borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.
- *
- * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
- * axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
- * in the side panel, right of the plot.
- *
- * A selection is a Plotly selection, which outlines it and highlights the points inside it.
- *
- * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
- * are placed so they hide each other and the markers as little as possible. The layout's `meta` holds what the page's
- * script needs to place them again, for the plot area as Plotly draws it.
- *
- * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
- * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
- * shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis,
- * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
- * fill are.
- *
- * A lines graph draws each shown line as in a line graph, in the order of the data's `order` (if any), so later lines
- * are drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines
- * may be shown in a legend, in the side panel. Stacked lines are drawn on top of each other, in the order. Each line
- * is given a point at every X of every line: interpolated between its own points, or 0 before its first point and
- * after its last one, where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A
- * stacked line which repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part
- * of the total (or its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is
- * filled down to the line under it.
+ * The Plotly figure of a scatter graph, after validating it (see `graph_to_figure`).
  *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function graph_to_figure(graph: PointsGraph | LineGraph | LinesGraph): PlotlyFigure {
+export function scatters_graph_to_figure(graph: ScattersGraph): PlotlyFigure {
+    validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
-        validate_graph(graph);
         return points_graph_to_figure(graph);
     } else if (graph instanceof LineGraph) {
-        validate_graph(graph);
         return line_graph_to_figure(graph);
-    } else if (graph instanceof LinesGraph) {
-        validate_graph(graph);
+    } else {
         return lines_graph_to_figure(graph);
     }
-    throw not_scatters_graph_error();
 }
 
 // The Plotly figure of a valid points graph (see `graph_to_figure`).
@@ -923,11 +877,12 @@ function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
     const final_pixel_patches: { value: PixelPatches | null } = { value: null };
     // The plot's size in the last pass of the layout, which is the final one.
     const final_plot_size: { value: Size | null } = { value: null };
-    const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+    const sizing = default_data_sizing(configuration.figure);
+    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
         const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
         final_pixel_patches.value = pixel_patches;
         final_plot_size.value = plot_size;
-        const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+        const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,
             scaled_xs_range: scaled_points_xs.range,
@@ -1792,8 +1747,9 @@ function line_graph_to_figure(graph: LineGraph): PlotlyFigure {
               is_stacked: false,
           })
         : null;
-    const layout = finalize_layout(configuration.figure, (size, plot_size) => {
-        const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+    const sizing = default_data_sizing(configuration.figure);
+    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+        const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,
             scaled_xs_range: scaled_points_xs.range,
@@ -1991,10 +1947,11 @@ function lines_graph_to_figure(graph: LinesGraph): PlotlyFigure {
     const legend_labels = lines.flatMap((line) => (line.is_shown && line.name !== null ? [line.name] : []));
     // Each pass of the layout records its own pixel patches; the last pass is the final one.
     const final_pixel_patches: { value: PixelPatches | null } = { value: null };
-    const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+    const sizing = default_data_sizing(configuration.figure);
+    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
         const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
         final_pixel_patches.value = pixel_patches;
-        const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+        const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,
             scaled_xs_range,

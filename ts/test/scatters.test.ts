@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { SOME_GRAPHS_LABELS_KEY } from "../src/render/common.ts";
+import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
 import { label_direction_angle, label_turn_cost, place_point_labels } from "../src/render/label_placement.ts";
-import { graph_to_figure, unify_lines_points, validate_graph } from "../src/render/scatters.ts";
+import { unify_lines_points } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     Box,
@@ -22,135 +23,8 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
-import {
-    COLOR_PATHS,
-    DELIBERATE_DIFFERENCES,
-    type DeliberateDifference,
-    expected_figure,
-    first_difference,
-    PIXEL_PATHS,
-} from "./figure_comparison.ts";
-import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
-import {
-    graph_fixture_names,
-    invalid_fixture_names,
-    read_graph_figure,
-    read_graph_input,
-    read_invalid_fixture,
-    wire_case_value,
-} from "./parity_fixtures.ts";
-
-// The kinds of scatter graphs which are drawn: the prefix of the names of their fixtures, their class, and how many
-// fixtures and invalid fixtures they have.
-const DRAWN_KINDS = [
-    { kind: "points", graph_class: PointsGraph, n_fixtures: 129, n_invalid_fixtures: 30 },
-    { kind: "line", graph_class: LineGraph, n_fixtures: 16, n_invalid_fixtures: 8 },
-    { kind: "lines", graph_class: LinesGraph, n_fixtures: 24, n_invalid_fixtures: 10 },
-] as const;
-
-// The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
-const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
-    "points.position.value.~range":
-        "The position of an axis' line is checked when it is drawn, against the range of the other axis.",
-};
-
-for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {
-    // The fixtures of the graphs of the kind.
-    const graph_fixtures = graph_fixture_names().filter((name) => read_graph_input(name).type === graph_class.name);
-
-    // The listed figure differences which some fixture of the kind used.
-    const used_figure_differences = new Set<DeliberateDifference>();
-
-    describe(`the ${kind} graphs of SomeGraphs.jl`, () => {
-        it("exist", () => {
-            assert.equal(graph_fixtures.length, n_fixtures);
-        });
-
-        for (const name of graph_fixtures) {
-            const graph = wire_case_value(read_graph_input(name));
-            assert.ok(graph instanceof graph_class);
-            it(`draw ${name}`, () => {
-                const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
-                const expected = expected_figure(name, read_graph_figure(name), used_figure_differences);
-                assert.equal(first_difference(figure, expected, PIXEL_PATHS, COLOR_PATHS), null);
-            });
-        }
-
-        it("use every listed figure difference", () => {
-            assert.deepEqual(
-                used_figure_differences,
-                new Set(DELIBERATE_DIFFERENCES.filter(({ fixture }) => fixture.startsWith(`${kind}.`))),
-            );
-        });
-    });
-
-    // The fixtures of the invalid graphs of the kind.
-    const invalid_fixtures = invalid_fixture_names().filter(
-        (name) => read_invalid_fixture(name).type === graph_class.name,
-    );
-
-    // The listed message differences which some fixture of the kind used.
-    const used_differences = new Set<string>();
-
-    describe(`the invalid ${kind} graphs of SomeGraphs.jl`, () => {
-        it("exist", () => {
-            assert.equal(invalid_fixtures.length, n_invalid_fixtures);
-        });
-
-        it("are rejected when drawn only as listed", () => {
-            assert.deepEqual(
-                invalid_fixtures.filter((name) => read_invalid_fixture(name).thrown_by === "graph_to_figure"),
-                Object.keys(DRAWING_FIXTURES)
-                    .filter((name) => name.startsWith(`${kind}.`))
-                    .sort(),
-            );
-        });
-
-        for (const name of invalid_fixtures) {
-            const fixture = read_invalid_fixture(name);
-            it(`reject ${name}`, () => {
-                const graph = wire_case_value(fixture);
-                assert.ok(graph instanceof graph_class);
-                const difference = MESSAGE_DIFFERENCES[name];
-                if (difference !== undefined) {
-                    used_differences.add(name);
-                }
-                const message = difference?.message ?? our_message_of(fixture.message);
-                const path = difference?.path ?? message_path(message);
-                assert.throws(
-                    () => {
-                        if (fixture.thrown_by === "validate") {
-                            validate_graph(graph);
-                        } else {
-                            graph_to_figure(graph);
-                        }
-                    },
-                    (error: unknown) => {
-                        assert.ok(error instanceof InvalidGraphError);
-                        assert.equal(error.message, message);
-                        assert.equal(error.path, path);
-                        return true;
-                    },
-                );
-            });
-        }
-
-        it("use every listed message difference", () => {
-            assert.deepEqual(
-                [...used_differences].sort(),
-                Object.keys(MESSAGE_DIFFERENCES)
-                    .filter((name) => name.startsWith(`${kind}.`))
-                    .sort(),
-            );
-        });
-    });
-}
-
-describe("the paths of SomeGraphs.jl's messages", () => {
-    it("use every listed rename", () => {
-        assert.equal(USED_RENAMES.size, JULIA_RENAMES.length);
-    });
-});
+import { first_difference } from "./figure_comparison.ts";
+import { read_graph_input, wire_case_value } from "./parity_fixtures.ts";
 
 // A valid points graph: 11 points, on a parabola.
 function points_graph(): PointsGraph {
@@ -1199,13 +1073,3 @@ describe("unify_lines_points", () => {
 function assert_close(actual: readonly (readonly number[])[], expected: readonly (readonly number[])[]): void {
     assert.equal(first_difference(actual, expected), null);
 }
-
-describe("the graphs which aren't drawn", () => {
-    it("are anything but a scatter graph", () => {
-        const not_a_graph = {} as unknown as PointsGraph;
-        assert.throws(() => graph_to_figure(not_a_graph), new Error("not a PointsGraph, LineGraph or LinesGraph"));
-        assert.throws(() => {
-            validate_graph(not_a_graph);
-        }, new Error("not a PointsGraph, LineGraph or LinesGraph"));
-    });
-});

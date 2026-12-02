@@ -80813,6 +80813,19 @@ function validate_axis_configuration(where, axis) {
   validate_is_color([...where, "grid_color"], axis.grid_color);
   validate_is_above([...where, "title_font_size"], axis.title_font_size, 0, "integer");
 }
+function is_categorical_axis(axis) {
+  return is_default_scale(axis.scale) && axis.show_grid && axis.grid_color === "lightgrey";
+}
+function validate_unpositioned_axis(where, axis) {
+  if (axis.position !== "EdgePosition") {
+    const position_where = [...where, "position"];
+    throw new InvalidGraphError(
+      position_where,
+      `specified ${location(position_where)}
+for an axis which isn't positioned`
+    );
+  }
+}
 function validate_line_configuration(where, line) {
   validate_is_above([...where, "width"], line.width, 0, "float32");
   validate_is_color([...where, "color"], line.color);
@@ -81125,6 +81138,29 @@ function validate_entities_order(where, entities, base_where, n_entities, option
     throw new InvalidGraphError(order_where, `no effect for specified ${location(order_where)}`);
   }
 }
+function validate_annotation_data(where, annotation, base_where, n_entries) {
+  validate_colors_configuration([...where, "colors"], annotation.colors);
+  const fixed_where = [...where, "colors", "fixed"];
+  if (annotation.colors.fixed !== null) {
+    throw new InvalidGraphError(fixed_where, `can't specify ${location(fixed_where)}`);
+  }
+  const values_where = [...where, "values", "vector"];
+  const values = annotation.values.vector;
+  if (values === null) {
+    throw new InvalidGraphError(values_where, `must specify ${location(values_where)}`);
+  }
+  validate_vector_length(values_where, values, base_where, n_entries);
+  validate_vector_is_finite(values_where, values);
+  if (annotation.colors.palette === null && is_string_vector(values)) {
+    validate_vector_entries(values_where, values, null, (color, color_where) => {
+      validate_is_color(color_where, color);
+    });
+  }
+}
+function validate_annotation_size(where, annotation_size) {
+  validate_is_above([...where, "size"], annotation_size.size, 0, "integer");
+  validate_is_at_least([...where, "gap"], annotation_size.gap, 0, "integer");
+}
 var PLOTLY_DEFAULT_WIDTH = 700;
 var PLOTLY_DEFAULT_HEIGHT = 450;
 var SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
@@ -81251,513 +81287,6 @@ function joined_hover(first_hover, second_hover) {
   } else {
     return `${first_hover}<br>${added_lines.join("<br>")}`;
   }
-}
-
-// src/render/label_placement.ts
-var LABEL_ANGLES_COUNT = 24;
-var LABEL_LINE_LENGTHS = [10, 20, 35, 55, 80, 110];
-var LABEL_BOX_SHIFTS = [0, 1, -1];
-var LABEL_JOINT_PLACES_COUNT = 30;
-var LABEL_OUTSIDE_PIXEL_COST = 2;
-var LABEL_LINE_CROSSING_COST = 100;
-var LABEL_TURN_COST = 0.5;
-var LABEL_ANY_TURN_COST = 0.1;
-var LABEL_LENGTH_COST = 1;
-var LABEL_MARKERS_GRID_SIZE = 32;
-var LABEL_PLACEMENT_MAX_ROUNDS = 20;
-function label_direction_angle(direction, options) {
-  const { point_x, point_y, plot_width, plot_height } = options;
-  const point_up = plot_height - point_y;
-  let delta_x;
-  let delta_y;
-  switch (direction) {
-    case "AnyDirection":
-    case "UpDirection":
-      return 90;
-    case "UpRightDirection":
-      return 45;
-    case "RightDirection":
-      return 0;
-    case "DownRightDirection":
-      return -45;
-    case "DownDirection":
-      return -90;
-    case "DownLeftDirection":
-      return -135;
-    case "LeftDirection":
-      return 180;
-    case "UpLeftDirection":
-      return 135;
-    case "AwayFromCenterDirection":
-    case "TowardsCenterDirection": {
-      const orientation = direction === "AwayFromCenterDirection" ? 1 : -1;
-      delta_x = orientation * (point_x - plot_width / 2);
-      delta_y = orientation * (point_up - plot_height / 2);
-      break;
-    }
-    case "AwayFromRisingDiagonalDirection":
-    case "TowardsRisingDiagonalDirection": {
-      const orientation = direction === "AwayFromRisingDiagonalDirection" ? 1 : -1;
-      const side = Math.sign(point_up * plot_width - point_x * plot_height);
-      delta_x = -orientation * side * plot_height;
-      delta_y = orientation * side * plot_width;
-      break;
-    }
-    case "AwayFromFallingDiagonalDirection":
-    case "TowardsFallingDiagonalDirection": {
-      const orientation = direction === "AwayFromFallingDiagonalDirection" ? 1 : -1;
-      const side = Math.sign(point_x * plot_height + point_up * plot_width - plot_width * plot_height);
-      delta_x = orientation * side * plot_height;
-      delta_y = orientation * side * plot_width;
-      break;
-    }
-    case "AwayFromTopLeftDirection":
-    case "TowardsTopLeftDirection": {
-      const orientation = direction === "AwayFromTopLeftDirection" ? 1 : -1;
-      delta_x = orientation * point_x;
-      delta_y = orientation * (point_up - plot_height);
-      break;
-    }
-    case "AwayFromTopRightDirection":
-    case "TowardsTopRightDirection": {
-      const orientation = direction === "AwayFromTopRightDirection" ? 1 : -1;
-      delta_x = orientation * (point_x - plot_width);
-      delta_y = orientation * (point_up - plot_height);
-      break;
-    }
-    case "AwayFromBottomLeftDirection":
-    case "TowardsBottomLeftDirection": {
-      const orientation = direction === "AwayFromBottomLeftDirection" ? 1 : -1;
-      delta_x = orientation * point_x;
-      delta_y = orientation * point_up;
-      break;
-    }
-    case "AwayFromBottomRightDirection":
-    case "TowardsBottomRightDirection": {
-      const orientation = direction === "AwayFromBottomRightDirection" ? 1 : -1;
-      delta_x = orientation * (point_x - plot_width);
-      delta_y = orientation * point_up;
-      break;
-    }
-  }
-  if (delta_x === 0 && delta_y === 0) {
-    return 90;
-  }
-  return Math.atan2(delta_y + 0, delta_x + 0) * 180 / Math.PI;
-}
-function label_turn_cost(direction) {
-  return direction === "AnyDirection" ? LABEL_ANY_TURN_COST : LABEL_TURN_COST;
-}
-function place_point_labels(inputs) {
-  const n_labels = inputs.x_per_label.length;
-  for (const per_label of [
-    inputs.y_per_label,
-    inputs.angle_per_label,
-    inputs.turn_cost_per_label,
-    inputs.width_per_label,
-    inputs.height_per_label,
-    inputs.standoff_per_label
-  ]) {
-    if (per_label.length !== n_labels) {
-      throw new Error(`internal error: ${String(per_label.length)} inputs of ${String(n_labels)} labels`);
-    }
-  }
-  const candidates = label_candidates(inputs);
-  add_labels_static_costs(candidates, inputs);
-  const n_candidates = candidates.n_candidates;
-  const place_per_label = new Array(n_labels).fill(-1);
-  const n_joint_places = Math.min(LABEL_JOINT_PLACES_COUNT, n_candidates);
-  const joint_places_per_label = Array.from(
-    { length: n_labels },
-    (_label, label_index) => sorted_indices(candidates.cost.subarray(label_index * n_candidates, (label_index + 1) * n_candidates)).slice(
-      0,
-      n_joint_places
-    )
-  );
-  const n_clear_places_per_label = Array.from(
-    { length: n_labels },
-    (_label, label_index) => candidates.is_clear.subarray(label_index * n_candidates, (label_index + 1) * n_candidates).reduce((count, is_clear) => count + is_clear, 0)
-  );
-  for (const label_index of sorted_indices(n_clear_places_per_label)) {
-    place_per_label[label_index] = cheapest_label_place(candidates, place_per_label, label_index)[0];
-  }
-  for (let round = 0; round < LABEL_PLACEMENT_MAX_ROUNDS; round += 1) {
-    let did_move = false;
-    for (let label_index = 0; label_index < n_labels; label_index += 1) {
-      const current_cost = label_place_cost(
-        candidates,
-        place_per_label,
-        label_index,
-        place_per_label[label_index]
-      );
-      const [place_index, place_cost] = cheapest_label_place(candidates, place_per_label, label_index);
-      if (place_cost < current_cost) {
-        place_per_label[label_index] = place_index;
-        did_move = true;
-      }
-    }
-    for (let first_label_index = 0; first_label_index < n_labels; first_label_index += 1) {
-      for (let second_label_index = first_label_index + 1; second_label_index < n_labels; second_label_index += 1) {
-        if (do_labels_interact(
-          candidates,
-          place_per_label,
-          joint_places_per_label,
-          first_label_index,
-          second_label_index
-        ) && move_labels_together(
-          candidates,
-          place_per_label,
-          joint_places_per_label,
-          first_label_index,
-          second_label_index
-        )) {
-          did_move = true;
-        }
-      }
-    }
-    if (!did_move) {
-      break;
-    }
-  }
-  const positions = place_per_label.map((place_index, label_index) => label_index * n_candidates + place_index);
-  return [
-    positions.map((position) => candidates.ax[position]),
-    positions.map((position) => candidates.ay[position])
-  ];
-}
-function sorted_indices(values) {
-  return Array.from({ length: values.length }, (_value, index) => index).sort(
-    (first, second) => values[first] - values[second]
-  );
-}
-function label_candidates(inputs) {
-  const n_labels = inputs.x_per_label.length;
-  const n_candidates = LABEL_ANGLES_COUNT * LABEL_LINE_LENGTHS.length * LABEL_BOX_SHIFTS.length;
-  const angle_step = 360 / LABEL_ANGLES_COUNT;
-  const shortest_line_length = Math.min(...LABEL_LINE_LENGTHS);
-  const size = n_candidates * n_labels;
-  const candidates = {
-    n_candidates,
-    ax: new Int32Array(size),
-    ay: new Int32Array(size),
-    left: new Float64Array(size),
-    top: new Float64Array(size),
-    right: new Float64Array(size),
-    bottom: new Float64Array(size),
-    line_start_x: new Float64Array(size),
-    line_start_y: new Float64Array(size),
-    line_end_x: new Float64Array(size),
-    line_end_y: new Float64Array(size),
-    cost: new Float64Array(size),
-    is_clear: new Uint8Array(size).fill(1)
-  };
-  for (let label_index = 0; label_index < n_labels; label_index += 1) {
-    const point_x = inputs.x_per_label[label_index];
-    const point_y = inputs.y_per_label[label_index];
-    const angle = inputs.angle_per_label[label_index];
-    const turn_cost = inputs.turn_cost_per_label[label_index];
-    const half_width = inputs.width_per_label[label_index] / 2;
-    const half_height = inputs.height_per_label[label_index] / 2;
-    const standoff = inputs.standoff_per_label[label_index];
-    let position = label_index * n_candidates;
-    for (let turn_index = 0; turn_index < LABEL_ANGLES_COUNT; turn_index += 1) {
-      const turn_steps = turn_index % 2 === 1 ? -(turn_index + 1) / 2 : turn_index / 2;
-      const radians2 = (angle + turn_steps * angle_step) * Math.PI / 180;
-      const direction_x = Math.cos(radians2);
-      const direction_y = -Math.sin(radians2);
-      const across_x = -direction_y;
-      const across_y = direction_x;
-      const across_extent = half_width * Math.abs(across_x) + half_height * Math.abs(across_y);
-      for (const line_length of LABEL_LINE_LENGTHS) {
-        for (const box_shift of LABEL_BOX_SHIFTS) {
-          const center_distance = standoff + line_length + box_edge_distance(direction_x, direction_y, half_width, half_height);
-          const ax = Math.round(center_distance * direction_x + box_shift * across_extent * across_x) + 0;
-          const ay = Math.round(center_distance * direction_y + box_shift * across_extent * across_y) + 0;
-          const center_x = point_x + ax;
-          const center_y = point_y + ay;
-          const offset_length = Math.sqrt(ax * ax + ay * ay);
-          const line_direction_x = ax / offset_length;
-          const line_direction_y = ay / offset_length;
-          const edge_distance = box_edge_distance(
-            line_direction_x,
-            line_direction_y,
-            half_width,
-            half_height
-          );
-          candidates.ax[position] = ax;
-          candidates.ay[position] = ay;
-          candidates.left[position] = center_x - half_width;
-          candidates.top[position] = center_y - half_height;
-          candidates.right[position] = center_x + half_width;
-          candidates.bottom[position] = center_y + half_height;
-          candidates.line_start_x[position] = point_x + standoff * line_direction_x;
-          candidates.line_start_y[position] = point_y + standoff * line_direction_y;
-          candidates.line_end_x[position] = center_x - edge_distance * line_direction_x;
-          candidates.line_end_y[position] = center_y - edge_distance * line_direction_y;
-          const line_angle = Math.atan2(-ay, ax) * 180 / Math.PI;
-          const turn = Math.abs(modulo(line_angle - angle + 180, 360) - 180);
-          candidates.cost[position] = turn * turn_cost + (line_length - shortest_line_length) * LABEL_LENGTH_COST;
-          position += 1;
-        }
-      }
-    }
-  }
-  return candidates;
-}
-function modulo(value, modulus) {
-  const remainder = value % modulus;
-  return remainder < 0 ? remainder + modulus : remainder;
-}
-function box_edge_distance(direction_x, direction_y, half_width, half_height) {
-  if (direction_x === 0) {
-    return half_height;
-  } else if (direction_y === 0) {
-    return half_width;
-  }
-  return Math.min(half_width / Math.abs(direction_x), half_height / Math.abs(direction_y));
-}
-function add_labels_static_costs(candidates, inputs) {
-  const { x_per_label, y_per_label, x_per_marker, y_per_marker, radius_per_marker, plot_width, plot_height } = inputs;
-  const n_markers = x_per_marker.length;
-  if (y_per_marker.length !== n_markers || radius_per_marker.length !== n_markers) {
-    throw new Error(`internal error: inputs of ${String(n_markers)} markers differ in length`);
-  }
-  const markers_per_cell = /* @__PURE__ */ new Map();
-  for (let marker_index = 0; marker_index < n_markers; marker_index += 1) {
-    const cell = grid_cell_key(
-      Math.floor(x_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE),
-      Math.floor(y_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE)
-    );
-    let cell_markers = markers_per_cell.get(cell);
-    if (cell_markers === void 0) {
-      cell_markers = [];
-      markers_per_cell.set(cell, cell_markers);
-    }
-    cell_markers.push(marker_index);
-  }
-  let largest_radius = 0;
-  for (let marker_index = 0; marker_index < n_markers; marker_index += 1) {
-    largest_radius = Math.max(largest_radius, radius_per_marker[marker_index]);
-  }
-  const n_candidates = candidates.n_candidates;
-  for (let label_index = 0; label_index < x_per_label.length; label_index += 1) {
-    const point_x = x_per_label[label_index];
-    const point_y = y_per_label[label_index];
-    for (let position = label_index * n_candidates; position < (label_index + 1) * n_candidates; position += 1) {
-      const left = candidates.left[position];
-      const top = candidates.top[position];
-      const right = candidates.right[position];
-      const bottom = candidates.bottom[position];
-      const line_start_x = candidates.line_start_x[position];
-      const line_start_y = candidates.line_start_y[position];
-      const line_end_x = candidates.line_end_x[position];
-      const line_end_y = candidates.line_end_y[position];
-      const box_area = (right - left) * (bottom - top);
-      let cost = LABEL_OUTSIDE_PIXEL_COST * (box_area - overlap_area(left, top, right, bottom, 0, 0, plot_width, plot_height));
-      const first_cell_x = Math.floor((Math.min(left, line_start_x) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
-      const last_cell_x = Math.floor((Math.max(right, line_start_x) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
-      const first_cell_y = Math.floor((Math.min(top, line_start_y) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
-      const last_cell_y = Math.floor((Math.max(bottom, line_start_y) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
-      for (let cell_x = first_cell_x; cell_x <= last_cell_x; cell_x += 1) {
-        for (let cell_y = first_cell_y; cell_y <= last_cell_y; cell_y += 1) {
-          for (const marker_index of markers_per_cell.get(grid_cell_key(cell_x, cell_y)) ?? []) {
-            const marker_x = x_per_marker[marker_index];
-            const marker_y = y_per_marker[marker_index];
-            if (Math.abs(marker_x - point_x) < 1e-3 && Math.abs(marker_y - point_y) < 1e-3) {
-              continue;
-            }
-            const radius = radius_per_marker[marker_index];
-            cost += overlap_area(
-              left,
-              top,
-              right,
-              bottom,
-              marker_x - radius,
-              marker_y - radius,
-              marker_x + radius,
-              marker_y + radius
-            ) * Math.PI / 4;
-            if (is_segment_over_circle(
-              line_start_x,
-              line_start_y,
-              line_end_x,
-              line_end_y,
-              marker_x,
-              marker_y,
-              radius
-            )) {
-              cost += LABEL_LINE_CROSSING_COST;
-            }
-          }
-        }
-      }
-      candidates.cost[position] = candidates.cost[position] + cost;
-      candidates.is_clear[position] = cost === 0 ? 1 : 0;
-    }
-  }
-}
-function grid_cell_key(cell_x, cell_y) {
-  return `${String(cell_x)},${String(cell_y)}`;
-}
-function is_segment_over_circle(start_x, start_y, end_x, end_y, center_x, center_y, radius) {
-  const delta_x = end_x - start_x;
-  const delta_y = end_y - start_y;
-  const squared_length = delta_x * delta_x + delta_y * delta_y;
-  const fraction = squared_length === 0 ? 0 : Math.min(
-    Math.max(((center_x - start_x) * delta_x + (center_y - start_y) * delta_y) / squared_length, 0),
-    1
-  );
-  const nearest_x = start_x + fraction * delta_x;
-  const nearest_y = start_y + fraction * delta_y;
-  return (nearest_x - center_x) * (nearest_x - center_x) + (nearest_y - center_y) * (nearest_y - center_y) < radius * radius;
-}
-function cheapest_label_place(candidates, place_per_label, label_index) {
-  let best_place_index = -1;
-  let best_cost = Infinity;
-  for (let place_index = 0; place_index < candidates.n_candidates; place_index += 1) {
-    const cost = label_place_cost(candidates, place_per_label, label_index, place_index);
-    if (cost < best_cost) {
-      best_place_index = place_index;
-      best_cost = cost;
-    }
-  }
-  return [best_place_index, best_cost];
-}
-function label_place_cost(candidates, place_per_label, label_index, place_index) {
-  let cost = candidates.cost[label_index * candidates.n_candidates + place_index];
-  place_per_label.forEach((other_place_index, other_label_index) => {
-    if (other_label_index !== label_index && other_place_index >= 0) {
-      cost += labels_pair_cost(candidates, place_index, label_index, other_place_index, other_label_index);
-    }
-  });
-  return cost;
-}
-function do_labels_interact(candidates, place_per_label, joint_places_per_label, first_label_index, second_label_index) {
-  const first_place_index = place_per_label[first_label_index];
-  const second_place_index = place_per_label[second_label_index];
-  return labels_pair_cost(candidates, first_place_index, first_label_index, second_place_index, second_label_index) > 0 || joint_places_per_label[first_label_index].some(
-    (place_index) => labels_pair_cost(candidates, place_index, first_label_index, second_place_index, second_label_index) > 0
-  ) || joint_places_per_label[second_label_index].some(
-    (place_index) => labels_pair_cost(candidates, first_place_index, first_label_index, place_index, second_label_index) > 0
-  );
-}
-function move_labels_together(candidates, place_per_label, joint_places_per_label, first_label_index, second_label_index) {
-  const current_first_place_index = place_per_label[first_label_index];
-  const current_second_place_index = place_per_label[second_label_index];
-  const first_places = [
-    current_first_place_index,
-    ...joint_places_per_label[first_label_index]
-  ];
-  const second_places = [
-    current_second_place_index,
-    ...joint_places_per_label[second_label_index]
-  ];
-  const first_cost_per_place = first_places.map(
-    (place_index) => label_place_cost(candidates, place_per_label, first_label_index, place_index) - labels_pair_cost(
-      candidates,
-      place_index,
-      first_label_index,
-      current_second_place_index,
-      second_label_index
-    )
-  );
-  const second_cost_per_place = second_places.map(
-    (place_index) => label_place_cost(candidates, place_per_label, second_label_index, place_index) - labels_pair_cost(candidates, place_index, second_label_index, current_first_place_index, first_label_index)
-  );
-  let best_first_place_index = current_first_place_index;
-  let best_second_place_index = current_second_place_index;
-  let best_cost = Infinity;
-  first_places.forEach((first_place_index, first_position) => {
-    second_places.forEach((second_place_index, second_position) => {
-      const cost = first_cost_per_place[first_position] + second_cost_per_place[second_position] + labels_pair_cost(
-        candidates,
-        first_place_index,
-        first_label_index,
-        second_place_index,
-        second_label_index
-      );
-      if (cost < best_cost) {
-        best_cost = cost;
-        best_first_place_index = first_place_index;
-        best_second_place_index = second_place_index;
-      }
-    });
-  });
-  place_per_label[first_label_index] = best_first_place_index;
-  place_per_label[second_label_index] = best_second_place_index;
-  return best_first_place_index !== current_first_place_index || best_second_place_index !== current_second_place_index;
-}
-function labels_pair_cost(candidates, first_place_index, first_label_index, second_place_index, second_label_index) {
-  const first_position = first_label_index * candidates.n_candidates + first_place_index;
-  const second_position = second_label_index * candidates.n_candidates + second_place_index;
-  let cost = overlap_area(
-    candidates.left[first_position],
-    candidates.top[first_position],
-    candidates.right[first_position],
-    candidates.bottom[first_position],
-    candidates.left[second_position],
-    candidates.top[second_position],
-    candidates.right[second_position],
-    candidates.bottom[second_position]
-  );
-  if (do_lines_cross(candidates, first_position, second_position)) {
-    cost += LABEL_LINE_CROSSING_COST;
-  }
-  if (does_line_cross_box(candidates, first_position, second_position)) {
-    cost += LABEL_LINE_CROSSING_COST;
-  }
-  if (does_line_cross_box(candidates, second_position, first_position)) {
-    cost += LABEL_LINE_CROSSING_COST;
-  }
-  return cost;
-}
-function overlap_area(first_left, first_top, first_right, first_bottom, second_left, second_top, second_right, second_bottom) {
-  const overlap_width = Math.min(first_right, second_right) - Math.max(first_left, second_left);
-  const overlap_height = Math.min(first_bottom, second_bottom) - Math.max(first_top, second_top);
-  return overlap_width > 0 && overlap_height > 0 ? overlap_width * overlap_height : 0;
-}
-function do_lines_cross(candidates, first_position, second_position) {
-  const first_start_x = candidates.line_start_x[first_position];
-  const first_start_y = candidates.line_start_y[first_position];
-  const first_end_x = candidates.line_end_x[first_position];
-  const first_end_y = candidates.line_end_y[first_position];
-  const second_start_x = candidates.line_start_x[second_position];
-  const second_start_y = candidates.line_start_y[second_position];
-  const second_end_x = candidates.line_end_x[second_position];
-  const second_end_y = candidates.line_end_y[second_position];
-  return turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_start_x, second_start_y) * turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_end_x, second_end_y) < 0 && turn_sign(second_start_x, second_start_y, second_end_x, second_end_y, first_start_x, first_start_y) * turn_sign(second_start_x, second_start_y, second_end_x, second_end_y, first_end_x, first_end_y) < 0;
-}
-function turn_sign(start_x, start_y, end_x, end_y, point_x, point_y) {
-  return Math.sign((end_x - start_x) * (point_y - start_y) - (end_y - start_y) * (point_x - start_x));
-}
-function does_line_cross_box(candidates, line_position, box_position) {
-  const start_x = candidates.line_start_x[line_position];
-  const start_y = candidates.line_start_y[line_position];
-  const delta_x = candidates.line_end_x[line_position] - start_x;
-  const delta_y = candidates.line_end_y[line_position] - start_y;
-  const left = candidates.left[box_position];
-  const top = candidates.top[box_position];
-  const right = candidates.right[box_position];
-  const bottom = candidates.bottom[box_position];
-  let low_fraction = 0;
-  let high_fraction = 1;
-  for (const [delta, distance] of [
-    [-delta_x, start_x - left],
-    [delta_x, right - start_x],
-    [-delta_y, start_y - top],
-    [delta_y, bottom - start_y]
-  ]) {
-    if (delta === 0) {
-      if (distance <= 0) {
-        return false;
-      }
-    } else if (delta < 0) {
-      low_fraction = Math.max(low_fraction, distance / delta);
-    } else {
-      high_fraction = Math.min(high_fraction, distance / delta);
-    }
-  }
-  return low_fraction < high_fraction;
 }
 
 // src/render/lato_metrics.ts
@@ -91318,11 +90847,19 @@ function plotly_legend(index) {
 function set_layout_legend(layout, index, title) {
   layout[plotly_legend(index)] = { title: plotly_title(title), itemdoubleclick: false, tracegroupgap: 0 };
 }
-function plotly_axis(prefix, index) {
-  if (index === null) {
+function plotly_axis(prefix, index, options = {}) {
+  const is_short = options.is_short ?? false;
+  const is_forced = options.is_forced ?? false;
+  if (index === null && !is_forced) {
     return null;
   }
-  return index === 1 ? `${prefix}axis` : `${prefix}axis${String(index)}`;
+  if (index === null || index === 1) {
+    if (!is_short) {
+      return `${prefix}axis`;
+    }
+    return is_forced ? prefix : null;
+  }
+  return is_short ? `${prefix}${String(index)}` : `${prefix}axis${String(index)}`;
 }
 function axis_screen_ticks_angle(ticks_angle, is_vertical_axis) {
   if (ticks_angle === null) {
@@ -91340,19 +90877,25 @@ var PLOTLY_Y_TICK_LABELS_GAP = 5;
 function tick_labels_gap(font_size, is_vertical_axis) {
   return is_vertical_axis ? PLOTLY_Y_TICK_LABELS_GAP : PLOTLY_X_TICK_LABELS_GAP * font_size / 12;
 }
+var PLOTLY_ANNOTATION_PADDING = 2;
 var AXIS_TITLE_STANDOFF = 10;
 function set_layout_axis(layout, axis, axis_configuration, options) {
   const { sides_content, title, range, line_place } = options;
-  const show_ticks = axis_configuration.show_ticks;
+  const domain = options.domain ?? null;
+  const is_reversed = options.is_reversed ?? false;
+  const show_ticks = (options.is_tick_axis ?? true) && axis_configuration.show_ticks;
   const scale = axis_configuration.scale;
-  const is_log_axis = scale.log_base === "Log10Base";
+  const is_log_axis = (options.is_plotly_log ?? true) && scale.log_base === "Log10Base";
   const is_vertical_axis = axis.startsWith("y");
   const screen_ticks_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
   const font_size = axis_configuration.ticks_font_size;
   const labels = show_ticks ? axis_ticks_candidates(scale, range, font_size) : { widths: [], positions: [] };
+  const [domain_start, domain_end] = domain ?? [0, 1];
   const labels_depth = add_labels(sides_content, {
     widths: labels.widths,
-    positions: labels.positions,
+    positions: labels.positions.map(
+      (position) => domain_start + (is_reversed ? 1 - position : position) * (domain_end - domain_start)
+    ),
     height: show_ticks ? font_size : 0,
     screen_angle: screen_ticks_angle,
     is_vertical_axis,
@@ -91374,6 +90917,7 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
         axis,
         title,
         font_size: axis_configuration.title_font_size,
+        domain,
         is_vertical_axis,
         shift: labels_depth + AXIS_TITLE_STANDOFF
       });
@@ -91383,7 +90927,7 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
     title: plotly_axis_title,
     automargin: true,
     type: is_log_axis ? "log" : null,
-    range: [range.minimum, range.maximum],
+    range: is_reversed ? [range.maximum, range.minimum] : [range.minimum, range.maximum],
     showgrid: axis_configuration.show_grid,
     gridcolor: axis_configuration.show_grid ? axis_configuration.grid_color : null,
     showticklabels: show_ticks,
@@ -91395,20 +90939,22 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
     tickangle: show_ticks && screen_ticks_angle !== 0 ? screen_ticks_angle : null,
     tickfont: show_ticks ? { size: font_size } : null,
     zeroline: false,
+    domain,
     anchor: line_place === null ? null : "free",
     position: line_place === null ? null : line_place.fraction,
     showline: line_place === null ? null : true
   };
 }
 function push_edge_axis_title(layout, options) {
-  const { axis, title, font_size, is_vertical_axis, shift } = options;
+  const { axis, title, font_size, domain, is_vertical_axis, shift } = options;
+  const center = domain === null ? 0.5 : (domain[0] + domain[1]) / 2;
   (layout.annotations ??= []).push({
     name: `${axis} title`,
     text: title,
     font: { size: font_size },
     textangle: is_vertical_axis ? -90 : null,
-    x: is_vertical_axis ? 0 : 0.5,
-    y: is_vertical_axis ? 0.5 : 0,
+    x: is_vertical_axis ? 0 : center,
+    y: is_vertical_axis ? center : 0,
     xanchor: is_vertical_axis ? "right" : "center",
     yanchor: is_vertical_axis ? "middle" : "top",
     xshift: is_vertical_axis ? -shift : null,
@@ -91838,7 +91384,10 @@ function rotated_label_extent(options) {
   }
 }
 function add_labels(sides_content, options) {
-  const { widths, positions, height, screen_angle, is_vertical_axis, gap, title_height, standoff, line_offset } = options;
+  const { widths, positions, height, screen_angle, is_vertical_axis, gap } = options;
+  const title_height = options.title_height ?? 0;
+  const standoff = options.standoff ?? 0;
+  const line_offset = options.line_offset ?? 0;
   const least_plot_size = sides_content.least_plot_size;
   const least_length = is_vertical_axis ? least_plot_size.height : least_plot_size.width;
   let depth = 0;
@@ -91896,7 +91445,8 @@ function colors_scale_n_ticks(colors_configuration, sides_content) {
   return Math.min(Math.max(pixel_length / PLOTLY_VERTICAL_PIXELS_PER_TICK, 4), 9) + 1;
 }
 function legend_side_panel_item(options) {
-  const { legend, labels, title, legend_configuration, default_order, sides_content } = options;
+  const { legend, labels, title, default_order, sides_content } = options;
+  const legend_configuration = options.legend_configuration ?? new LegendConfiguration();
   const natural_pixel_height = legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
   const natural_height = natural_pixel_height / sides_content.plot_size.height;
   const is_natural_height = legend_configuration.height === null && natural_height < 1;
@@ -92035,32 +91585,48 @@ function configured_plot_pixel_size(figure) {
     height: (figure.size.height ?? PLOTLY_DEFAULT_HEIGHT) - margins.top - margins.bottom
   };
 }
-function least_plot_pixel_size(figure) {
-  return { width: figure.minimal_net_data_size.width, height: figure.minimal_net_data_size.height };
+function default_data_sizing(figure) {
+  return {
+    overheads: { width: [], height: [] },
+    gaps: { width: [], height: [] },
+    least_net_size: { width: figure.minimal_net_data_size.width, height: figure.minimal_net_data_size.height }
+  };
+}
+function spent_pixels(spent) {
+  return spent.reduce((total, [, pixels]) => total + pixels, 0);
+}
+function least_plot_pixel_size(sizing) {
+  const { overheads, gaps, least_net_size } = sizing;
+  return {
+    width: spent_pixels(overheads.width) + spent_pixels(gaps.width) + least_net_size.width,
+    height: spent_pixels(overheads.height) + spent_pixels(gaps.height) + least_net_size.height
+  };
 }
 var MAX_LAYOUT_PASSES = 4;
-function finalize_layout(figure, build_layout) {
-  const least_plot_size = least_plot_pixel_size(figure);
+function finalize_layout(figure, sizing, build_layout) {
+  const least_plot_size = least_plot_pixel_size(sizing);
   const configured_plot_size = configured_plot_pixel_size(figure);
+  const data_width = figure.data_size.width;
+  const data_height = figure.data_size.height;
   const first_plot_size = {
-    width: figure.data_size.width ?? Math.max(configured_plot_size.width, least_plot_size.width),
-    height: figure.data_size.height ?? Math.max(configured_plot_size.height, least_plot_size.height)
+    width: data_width === null ? Math.max(configured_plot_size.width, least_plot_size.width) : spent_pixels(sizing.overheads.width) + data_width,
+    height: data_height === null ? Math.max(configured_plot_size.height, least_plot_size.height) : spent_pixels(sizing.overheads.height) + data_height
   };
   let margins = layout_margins(build_layout(figure.size, first_plot_size));
-  let layout = build_fitting_layout(figure, margins, build_layout);
+  let layout = build_fitting_layout(figure, sizing, margins, build_layout);
   for (let pass = 3; pass <= MAX_LAYOUT_PASSES; pass += 1) {
     const final_margins = layout_margins(layout);
     if (final_margins.every((margin, index) => margin === margins[index])) {
       break;
     }
     margins = final_margins;
-    layout = build_fitting_layout(figure, margins, build_layout);
+    layout = build_fitting_layout(figure, sizing, margins, build_layout);
   }
   return layout;
 }
-function build_fitting_layout(figure, margins, build_layout) {
+function build_fitting_layout(figure, sizing, margins, build_layout) {
   const [left, right, top, bottom] = margins;
-  const figure_size = fitting_figure_size(figure, margins);
+  const figure_size = fitting_figure_size(figure, sizing, margins);
   const data_size = figure.data_size;
   const size = data_size.width === null && data_size.height === null ? figure.size : new MaybePixelSize({
     width: data_size.width === null ? figure.size.width : figure_size.width,
@@ -92074,15 +91640,18 @@ function build_fitting_layout(figure, margins, build_layout) {
 function layout_margins(layout) {
   return [layout.margin.l, layout.margin.r, layout.margin.t, layout.margin.b];
 }
-function fitting_figure_size(figure, margins) {
+function fitting_figure_size(figure, sizing, margins) {
   const [left, right, top, bottom] = margins;
+  const { overheads, gaps, least_net_size } = sizing;
   return {
     width: fitting_figure_length({
       length: figure.size.width,
       data_length: figure.data_size.width,
       default_length: PLOTLY_DEFAULT_WIDTH,
       margins: left + right,
-      least_net_length: figure.minimal_net_data_size.width,
+      overheads: overheads.width,
+      gaps: gaps.width,
+      least_net_length: least_net_size.width,
       field: "width"
     }),
     height: fitting_figure_length({
@@ -92090,33 +91659,40 @@ function fitting_figure_size(figure, margins) {
       data_length: figure.data_size.height,
       default_length: PLOTLY_DEFAULT_HEIGHT,
       margins: top + bottom,
-      least_net_length: figure.minimal_net_data_size.height,
+      overheads: overheads.height,
+      gaps: gaps.height,
+      least_net_length: least_net_size.height,
       field: "height"
     })
   };
 }
 function fitting_figure_length(options) {
-  const { length, data_length, default_length, margins, least_net_length, field } = options;
+  const { length, data_length, default_length, margins, overheads, gaps, least_net_length, field } = options;
+  const overheads_length = spent_pixels(overheads);
+  const gaps_length = spent_pixels(gaps);
   if (data_length !== null) {
-    if (data_length < least_net_length) {
+    if (data_length < gaps_length + least_net_length) {
       throw too_small_error(["configuration", "figure", "data_size", field], {
         length: data_length,
         lines: [],
-        net_length: data_length,
+        spent: gaps,
+        net_length: data_length - gaps_length,
         least_net_length,
         field
       });
     }
-    return margins + data_length;
+    return margins + overheads_length + data_length;
   }
+  const spent_length = margins + overheads_length + gaps_length;
   if (length === null) {
-    return Math.max(default_length, margins + least_net_length);
+    return Math.max(default_length, spent_length + least_net_length);
   }
-  if (length < margins + least_net_length) {
+  if (length < spent_length + least_net_length) {
     throw too_small_error(["configuration", "figure", "size", field], {
       length,
       lines: [`margins: ${String(margins)}`],
-      net_length: length - margins,
+      spent: [...overheads, ...gaps],
+      net_length: length - spent_length,
       least_net_length,
       field
     });
@@ -92124,12 +91700,13 @@ function fitting_figure_length(options) {
   return length;
 }
 function too_small_error(where, options) {
-  const { length, lines, net_length, least_net_length, field } = options;
+  const { length, lines, spent, net_length, least_net_length, field } = options;
   return new InvalidGraphError(
     where,
     [
       `too low ${location(where)}: ${String(length)}`,
       ...lines,
+      ...spent.map(([name, pixels]) => `${name}: ${String(pixels)}`),
       `leave a net data ${field} of: ${String(net_length)}`,
       `which is less than: ${String(least_net_length)}`
     ].join("\n")
@@ -92473,19 +92050,34 @@ function far_range(range, scale, spans = FAR_RANGE_SPANS) {
   const clamped = (exponent) => Math.min(Math.max(exponent, -FAR_RANGE_LOG10_EXPONENT), FAR_RANGE_LOG10_EXPONENT);
   return { minimum: clamped(minimum), maximum: clamped(maximum) };
 }
-function push_vertical_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration) {
-  push_straight_bands_shapes(shapes, "x", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+function push_vertical_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration, values_ref = "x") {
+  push_straight_bands_shapes(shapes, {
+    values_letter: "x",
+    values_ref,
+    axis_configuration,
+    scaled_values_range,
+    bands_data,
+    bands_configuration
+  });
 }
-function push_horizontal_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration) {
-  push_straight_bands_shapes(shapes, "y", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+function push_horizontal_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration, values_ref = "y") {
+  push_straight_bands_shapes(shapes, {
+    values_letter: "y",
+    values_ref,
+    axis_configuration,
+    scaled_values_range,
+    bands_data,
+    bands_configuration
+  });
 }
-function push_straight_bands_shapes(shapes, values_letter, axis_configuration, scaled_values_range, bands_data, bands_configuration) {
+function push_straight_bands_shapes(shapes, options) {
+  const { values_letter, values_ref, axis_configuration, scaled_values_range, bands_data, bands_configuration } = options;
   const scale = axis_configuration.scale;
   const cross_letter = values_letter === "x" ? "y" : "x";
   const coordinates = (low2, high2) => ({
     [`${values_letter}0`]: plotly_axis_value(scale, low2),
     [`${values_letter}1`]: plotly_axis_value(scale, high2),
-    [`${values_letter}ref`]: values_letter,
+    [`${values_letter}ref`]: values_ref,
     [`${cross_letter}0`]: 0,
     [`${cross_letter}1`]: 1,
     [`${cross_letter}ref`]: `${cross_letter} domain`
@@ -92762,6 +92354,10 @@ function final_scaled_range(implicit_scaled_range, scale) {
     maximum: scale.maximum === null ? maximum : scale_axis_value(scale, scale.maximum, false)
   };
 }
+function displayed_annotations(annotations, order) {
+  const ordered_indices = order === null ? annotations.map((_annotation, index) => index) : Array.from(order);
+  return ordered_indices.map((index) => annotations[index]).filter((annotation) => annotation.is_shown);
+}
 function shown_indices(ordered_indices, parts) {
   return Array.from(ordered_indices).filter((index) => parts[index].is_shown);
 }
@@ -92785,6 +92381,87 @@ function collect_hidden_range(range, scale, scaled_values, mask) {
       scaled_values.filter((_value, index) => mask[index] === false)
     );
   }
+}
+function n_sub_graph_gaps(n_graphs, is_mirrored) {
+  return is_mirrored ? n_graphs / 2 - 1 : n_graphs - 1;
+}
+function sub_graphs_overheads(options) {
+  const { n_annotations, annotation_size } = options;
+  if (n_annotations === 0 || annotation_size === null) {
+    return [];
+  }
+  const { size, gap } = annotation_size;
+  return [[`${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`, n_annotations * (size + gap)]];
+}
+function plotly_sub_graph_domain(sub_graph, pixel_length) {
+  const offsets = sub_graph_offsets(sub_graph, 1, 1 / pixel_length);
+  if (offsets === null) {
+    return null;
+  }
+  const [start_offset, end_offset] = offsets;
+  return [Math.max(start_offset, 0), Math.min(end_offset, 1)];
+}
+function sub_graph_offsets(sub_graph, whole, pixel) {
+  const { n_annotations, annotation_size, is_mirrored } = sub_graph;
+  let index = sub_graph.index;
+  let n_graphs = sub_graph.n_graphs;
+  if (sub_graph.graphs_gap === null) {
+    n_graphs = 1;
+    index = Math.min(index, 1);
+  }
+  if (n_graphs === 1 && n_annotations === 0) {
+    return null;
+  }
+  const annotation_length = (annotation_size?.size ?? 0) * pixel;
+  const annotation_gap = (annotation_size?.gap ?? 0) * pixel;
+  const graphs_gap = (sub_graph.graphs_gap ?? 0) * pixel;
+  const annotations_length = (annotation_gap + annotation_length) * n_annotations;
+  const is_spine = is_mirrored && n_graphs === 2 && n_annotations > 0;
+  if (index > 0) {
+    let start_offset2 = n_annotations === 0 || is_spine ? 0 : annotations_length;
+    let graphs_total_length = whole - start_offset2 - n_sub_graph_gaps(n_graphs, is_mirrored) * graphs_gap;
+    if (is_spine) {
+      graphs_total_length -= annotations_length;
+    }
+    const graph_length = graphs_total_length / n_graphs;
+    const n_gaps_before = is_mirrored ? Math.floor((index - 1) / 2) : index - 1;
+    start_offset2 += (index - 1) * graph_length + n_gaps_before * graphs_gap;
+    if (is_spine && index === 2) {
+      start_offset2 += annotations_length;
+    }
+    return [start_offset2, start_offset2 + graph_length];
+  }
+  let start_offset = is_spine ? (whole - annotations_length) / 2 + annotation_gap / 2 : 0;
+  start_offset += (-index - 1) * (annotation_gap + annotation_length);
+  return [start_offset, start_offset + annotation_length];
+}
+function add_sub_graph_domain_pixel_patch(pixel_patches, options) {
+  const { axis, sub_graph } = options;
+  const base = sub_graph_offsets(sub_graph, 1, 0);
+  const rate = sub_graph_offsets(sub_graph, 0, 1);
+  if (base === null || rate === null) {
+    return;
+  }
+  const axis_letter = axis.startsWith("x") ? "x" : "y";
+  const scalar = axis_letter === "x" ? "width" : "height";
+  add_pixel_scalar(pixel_patches, scalar, axis_letter);
+  add_pixel_patch(pixel_patches, { path: `${axis}.domain`, scalar, base, rate });
+}
+function plotly_sub_graph_axes(options) {
+  const [basis_axis_index, basis_zero] = plotly_sub_graph_axis(options.basis_sub_graph);
+  const [values_axis_index, values_zero] = plotly_sub_graph_axis(options.values_sub_graph);
+  return options.values_orientation === "VerticalValues" ? [basis_axis_index, basis_zero, values_axis_index, values_zero] : [values_axis_index, values_zero, basis_axis_index, basis_zero];
+}
+function plotly_sub_graph_axis(sub_graph) {
+  if (sub_graph === null) {
+    return [null, null];
+  }
+  const { index, n_annotations } = sub_graph;
+  if (index < 0) {
+    return [-index, null];
+  }
+  const is_drawn_apart = sub_graph.graphs_gap !== null && sub_graph.n_graphs > 1;
+  return [n_annotations + (sub_graph.graphs_gap === null ? 1 : index), is_drawn_apart ? 0 : null];
 }
 function scaled_zero(scale) {
   return scale.log_base === null ? scale_axis_value(scale, 0, false) : null;
@@ -93002,8 +92679,1042 @@ function categorical_legend_labels(colors) {
   return [...palette.keys()].filter((name) => name !== "");
 }
 
+// src/render/bars.ts
+function validate_any_bars_graph(graph) {
+  if (!(graph instanceof BarsGraph)) {
+    throw new Error("not implemented");
+  }
+  validate_bars_graph_data(["data"], graph.data);
+  validate_bars_graph_configuration(["configuration"], graph.configuration);
+  validate_bars_graph(graph);
+}
+function any_bars_graph_to_figure(graph) {
+  validate_any_bars_graph(graph);
+  return bars_graph_to_figure(graph);
+}
+function validate_bars_configuration(where, bars) {
+  validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
+}
+function validate_bar_axis(where, bar_axis) {
+  const bar_axis_where = [...where, "bar_axis"];
+  validate_axis_configuration(bar_axis_where, bar_axis);
+  if (!is_categorical_axis(bar_axis)) {
+    throw new InvalidGraphError(
+      bar_axis_where,
+      `specified numeric or grid fields of ${location(bar_axis_where)}
+(only show_ticks, ticks_angle, title and position apply to the names of the bars)`
+    );
+  }
+  if (bar_axis.position === "ValuePosition") {
+    const position_where = [...bar_axis_where, "position"];
+    throw new InvalidGraphError(position_where, `unsupported ${location(position_where)}: ValuePosition`);
+  }
+}
+function validate_bars_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
+  validate_bar_axis(where, configuration.bar_axis);
+  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+  validate_colors_configuration([...where, "colors"], configuration.colors);
+  validate_bars_configuration([...where, "bars"], configuration.bars);
+  validate_annotation_size([...where, "annotations"], configuration.annotations);
+  if (configuration.colors.legend.show && configuration.colors.palette?.kind === "CategoricalPalette") {
+    const show_where = [...where, "colors", "legend", "show"];
+    throw new InvalidGraphError(
+      show_where,
+      `can't specify ${location(show_where)}
+for a categorical ${location([...where, "colors", "palette"])}`
+    );
+  }
+}
+function validate_bars_graph_data(where, data) {
+  const values_where = [...where, "values", "vector"];
+  const values = validate_numeric_values(values_where, data.values.vector, true);
+  validate_vector_is_not_empty(values_where, values);
+  const n_bars = values.length;
+  const bars_where = [...where, "bars"];
+  validate_vector_length([...bars_where, "names"], data.bars.names, values_where, n_bars);
+  validate_hover_lines_length(bars_where, data.bars.hover_lines, values_where, n_bars);
+  validate_hover_formats(bars_where, data.bars.hover_lines);
+  validate_vector_length([...bars_where, "mask"], data.bars.mask, values_where, n_bars);
+  validate_mask_is_not_empty([...bars_where, "mask"], data.bars.mask);
+  validate_entities_order(bars_where, data.bars, values_where, n_bars, { is_ordered: true });
+  const colors_where = [...where, "colors", "vector"];
+  validate_vector_length(colors_where, data.colors.vector, values_where, n_bars);
+  validate_vector_is_finite(colors_where, data.colors.vector);
+  const annotations_where = [...where, "annotations"];
+  validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
+    validate_annotation_data(annotation_where, annotation, values_where, n_bars);
+  });
+  validate_vector_length(
+    [...where, "annotations_order"],
+    data.annotations_order,
+    annotations_where,
+    data.annotations.length
+  );
+}
+function validate_bars_graph(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  validate_values(
+    ["data", "values", "vector"],
+    numeric_values(data.values),
+    ["configuration", "value_axis"],
+    configuration.value_axis
+  );
+  validate_colors(
+    ["data", "colors", "vector"],
+    data.colors.vector,
+    ["configuration", "colors"],
+    configuration.colors,
+    data.bars.mask
+  );
+  validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
+}
+function bars_data_sizing(graph) {
+  const configuration = graph.configuration;
+  const overheads = sub_graphs_overheads({
+    n_annotations: displayed_annotations(graph.data.annotations, graph.data.annotations_order).length,
+    annotation_size: configuration.annotations
+  });
+  const gaps = bars_gaps(graph);
+  const is_vertical = configuration.values_orientation === "VerticalValues";
+  return {
+    ...default_data_sizing(configuration.figure),
+    overheads: is_vertical ? { width: [], height: overheads } : { width: overheads, height: [] },
+    gaps: is_vertical ? { width: gaps, height: [] } : { width: [], height: gaps }
+  };
+}
+function n_bar_positions(graph) {
+  const mask = graph.data.bars.mask;
+  return mask === null ? graph.data.values.vector.length : mask.filter((is_shown) => is_shown).length;
+}
+function bars_gaps(graph) {
+  const gap = graph.configuration.bars.gap;
+  const n_positions = n_bar_positions(graph);
+  if (gap === 0) {
+    return [];
+  }
+  return [[`${String(n_positions)} gaps between bars of ${String(gap)}`, n_positions * gap]];
+}
+function bars_graph_to_figure(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const value_scale = configuration.value_axis.scale;
+  const annotations_data = displayed_annotations(data.annotations, data.annotations_order);
+  const implicit_values_range = { minimum: null, maximum: null };
+  const values = numeric_values(data.values);
+  const n_bars = values.length;
+  const mask = data.bars.mask;
+  const order = data.bars.order;
+  const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
+  const names = masked_values(default_names, mask, order);
+  const entries_hovers = entities_hovers(data.bars, configuration.bar_axis.title);
+  const hovers = masked_values(entries_hovers, mask, order);
+  const next_colors_scale_index = { value: 1 };
+  const colors = configured_colors({
+    colors_configuration: configuration.colors,
+    colors_title: data.colors.title ?? configuration.colors.title,
+    colors_values: data.colors.vector,
+    next_colors_scale_index,
+    mask
+  });
+  const traces = [];
+  push_bar_trace(traces, {
+    sub_graph: bars_sub_graph(1, annotations_data.length, configuration.annotations),
+    basis_sub_graph: null,
+    values: masked_values(values, mask, order),
+    value_scale,
+    values_orientation: configuration.values_orientation,
+    color: masked_values(colors.final_colors_values, mask, order) ?? colors.colors_configuration.fixed,
+    hovers,
+    names,
+    name: null,
+    implicit_values_range,
+    colors_scale_index: colors.colors_scale_index
+  });
+  collect_hidden_range(implicit_values_range, value_scale, scale_axis_values(value_scale, values, false), mask);
+  collect_zero_range(implicit_values_range, configuration.value_axis, configuration.bar_axis);
+  const has_legend_only_traces = { value: false };
+  const annotations_colors = push_annotations_traces(traces, {
+    names: default_names,
+    is_grid_shown: configuration.value_axis.show_grid,
+    values_orientation: configuration.values_orientation,
+    next_colors_scale_index,
+    has_legend_only_traces,
+    next_legend_index: { value: 0 },
+    annotations_data,
+    annotation_size: configuration.annotations,
+    entries_hovers,
+    mask,
+    order: masked_values(
+      Array.from({ length: n_bars }, (_value, index) => index),
+      mask,
+      order
+    )
+  });
+  const sizing = bars_data_sizing(graph);
+  const final_pixel_patches = { value: null };
+  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+    const pixel_patches = { scalars: {}, patches: [] };
+    final_pixel_patches.value = pixel_patches;
+    return bars_layout(graph, {
+      size,
+      plot_size,
+      sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
+      has_tick_names: data.bars.names !== null,
+      has_hovers: hovers !== null,
+      implicit_values_range,
+      colors,
+      annotations_data,
+      annotations_colors,
+      has_legend_only_traces: has_legend_only_traces.value,
+      pixel_patches
+    });
+  });
+  set_layout_pixel_patches(layout, final_pixel_patches.value);
+  return plotly_figure(traces, layout);
+}
+function bars_sub_graph(index, n_annotations, annotation_size) {
+  return { index, n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size };
+}
+function collect_zero_range(scaled_range, value_axis, bar_axis) {
+  if (bar_axis.position === "ZeroPosition" && value_axis.scale.log_base === null) {
+    collect_range(scaled_range, [0]);
+  }
+}
+var FAR_BARS_BASE = -1e6;
+function push_bar_trace(traces, options) {
+  const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers, names } = options;
+  const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
+    basis_sub_graph,
+    values_sub_graph: sub_graph,
+    values_orientation
+  });
+  const scaled_values = scale_axis_values(value_scale, values, false);
+  collect_range(options.implicit_values_range, scaled_values);
+  let plotly_values = plotly_axis_values(value_scale, scaled_values);
+  let base = null;
+  if (value_scale.log_base === "Log2Base") {
+    base = FAR_BARS_BASE;
+    plotly_values = plotly_values.map((plotly_value) => plotly_value - FAR_BARS_BASE);
+  }
+  const is_vertical = values_orientation === "VerticalValues";
+  traces.push({
+    type: "bar",
+    x: is_vertical ? names : plotly_values,
+    y: is_vertical ? plotly_values : names,
+    x0,
+    y0,
+    base,
+    xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
+    yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
+    name: options.name,
+    orientation: is_vertical ? "v" : "h",
+    marker: { color: options.color, coloraxis: plotly_axis("color", options.colors_scale_index) },
+    customdata: hovers,
+    hovertemplate: hovers === null ? null : "%{customdata}<extra></extra>",
+    hoverinfo: hovers === null ? "none" : null,
+    showlegend: false
+  });
+}
+function push_annotations_traces(traces, options) {
+  const { annotations_data } = options;
+  return annotations_data.map(
+    (annotation_data, annotation_index) => push_annotation_traces(traces, {
+      ...options,
+      annotation_index: annotation_index + 1,
+      n_annotations: annotations_data.length,
+      annotation_data
+    })
+  );
+}
+function push_annotation_traces(traces, options) {
+  const { annotation_data, order, entries_hovers, next_legend_index } = options;
+  const annotation_title = annotation_data.values.title ?? annotation_data.colors.title;
+  const annotation_values = annotation_data.values.vector;
+  const colors = configured_colors({
+    colors_configuration: annotation_data.colors,
+    colors_title: annotation_title,
+    colors_values: annotation_values,
+    next_colors_scale_index: options.next_colors_scale_index,
+    mask: options.mask
+  });
+  const final_categorical_palette = colors.final_categorical_palette;
+  if (colors.is_shown_in_legend && final_categorical_palette !== null) {
+    next_legend_index.value += 1;
+    const legend = plotly_legend(next_legend_index.value);
+    for (const [value, color] of final_categorical_palette) {
+      options.has_legend_only_traces.value = true;
+      push_annotation_legend_trace(traces, { color, value, legend });
+    }
+  }
+  const final_colors_values = colors.final_colors_values;
+  push_bar_trace(traces, {
+    sub_graph: bars_sub_graph(-options.annotation_index, options.n_annotations, options.annotation_size),
+    basis_sub_graph: null,
+    values: order.map(() => 1),
+    value_scale: new ScaleConfiguration({ minimum: 0, maximum: 1 }),
+    values_orientation: options.values_orientation,
+    color: order.map((index) => final_colors_values[index]),
+    hovers: entries_hovers === null ? null : order.map((index) => entries_hovers[index]),
+    names: order.map((index) => options.names[index]),
+    name: annotation_title,
+    implicit_values_range: { minimum: null, maximum: null },
+    colors_scale_index: colors.colors_scale_index
+  });
+  return colors;
+}
+function push_annotation_legend_trace(traces, options) {
+  traces.push({
+    type: "bar",
+    x: [0],
+    y: [0],
+    x0: 0,
+    y0: 0,
+    xaxis: "x99",
+    yaxis: "y99",
+    name: options.value,
+    marker: { color: options.color },
+    legend: options.legend,
+    showlegend: true,
+    hoverinfo: "skip"
+  });
+}
+function bars_layout(graph, options) {
+  const { plot_size, sides_content, colors, annotations_data, annotations_colors, pixel_patches } = options;
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const value_axis = configuration.value_axis;
+  const bar_axis = configuration.bar_axis;
+  const figure = configuration.figure;
+  const is_vertical = configuration.values_orientation === "VerticalValues";
+  const value_axis_letter = is_vertical ? "y" : "x";
+  const bar_axis_letter = is_vertical ? "x" : "y";
+  const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
+  const pixel_length = is_vertical ? plot_size.height : plot_size.width;
+  const n_annotations = annotations_data.length;
+  const annotation_size = configuration.annotations;
+  const shapes = [];
+  const values_ref = plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true });
+  if (is_vertical) {
+    push_horizontal_bands_shapes(
+      shapes,
+      value_axis,
+      scaled_values_range,
+      data.value_bands,
+      configuration.value_bands,
+      values_ref
+    );
+  } else {
+    push_vertical_bands_shapes(
+      shapes,
+      value_axis,
+      scaled_values_range,
+      data.value_bands,
+      configuration.value_bands,
+      values_ref
+    );
+  }
+  const legends = annotations_data.flatMap((annotation_data, annotation_index) => {
+    const annotation_colors = annotations_colors[annotation_index];
+    return annotation_colors.is_shown_in_legend && annotation_colors.final_categorical_palette !== null ? [
+      {
+        title: annotation_colors.colors_title,
+        labels: categorical_legend_labels(annotation_colors),
+        legend_configuration: annotation_data.colors.legend
+      }
+    ] : [];
+  });
+  const layout = plotly_layout(figure, {
+    size: options.size,
+    sides_content,
+    title: data.figure_title,
+    has_legend: legends.length > 0,
+    has_hovers: options.has_hovers,
+    shapes
+  });
+  const bars_gap_rate = configuration.bars.gap * n_bar_positions(graph);
+  layout.bargap = bars_gap_rate / (is_vertical ? plot_size.width : plot_size.height);
+  if (bars_gap_rate > 0) {
+    const scalar = is_vertical ? "width" : "height";
+    add_pixel_scalar(pixel_patches, scalar, bar_axis_letter);
+    add_pixel_patch(pixel_patches, { path: "bargap", scalar, base: 0, rate: bars_gap_rate });
+  }
+  const value_axis_name = plotly_axis(value_axis_letter, 1 + n_annotations);
+  const value_sub_graph = bars_sub_graph(1, n_annotations, annotation_size);
+  set_layout_axis(layout, value_axis_name, value_axis, {
+    sides_content,
+    title: data.values.title ?? value_axis.title,
+    range: scaled_values_range,
+    line_place: null,
+    domain: plotly_sub_graph_domain(value_sub_graph, pixel_length)
+  });
+  add_sub_graph_domain_pixel_patch(pixel_patches, { axis: value_axis_name, sub_graph: value_sub_graph });
+  const zero = scaled_zero(value_axis.scale);
+  const is_zero_shown = zero !== null && scaled_values_range.minimum <= zero && zero <= scaled_values_range.maximum;
+  if (bar_axis.position === "ZeroPosition" && is_zero_shown) {
+    layout[value_axis_name].zeroline = true;
+  }
+  const is_edge_line = bar_axis.position === "MinimumPosition" || bar_axis.position === "ZeroPosition" && !is_zero_shown;
+  const show_tick_names = options.has_tick_names && bar_axis.show_ticks;
+  const is_vertical_bar_axis = bar_axis_letter === "y";
+  const bar_axis_screen_ticks_angle = axis_screen_ticks_angle(bar_axis.ticks_angle, is_vertical_bar_axis);
+  const bar_axis_title = plotly_title(bar_axis.title);
+  if (bar_axis_title !== null) {
+    bar_axis_title.standoff = AXIS_TITLE_STANDOFF;
+    bar_axis_title.font = { size: bar_axis.title_font_size };
+  }
+  layout[`${bar_axis_letter}axis`] = {
+    showgrid: false,
+    showticklabels: show_tick_names,
+    tickangle: show_tick_names && bar_axis_screen_ticks_angle !== 0 ? bar_axis_screen_ticks_angle : null,
+    tickfont: show_tick_names ? { size: bar_axis.ticks_font_size } : null,
+    title: bar_axis_title,
+    automargin: true,
+    showline: is_edge_line ? true : null
+  };
+  const bars_names = data.bars.names;
+  const is_names_shown = show_tick_names && bars_names !== null;
+  const font_size = bar_axis.ticks_font_size;
+  const widest = is_names_shown ? bars_names.reduce((width, name) => Math.max(width, text_width(name, font_size)), 0) : 0;
+  const n_names = is_names_shown ? bars_names.length : 0;
+  add_labels(sides_content, {
+    widths: Array.from({ length: n_names }, () => widest),
+    positions: Array.from({ length: n_names }, (_value, index) => (index + 0.5) / n_names),
+    height: is_names_shown ? font_size : 0,
+    screen_angle: bar_axis_screen_ticks_angle,
+    is_vertical_axis: is_vertical_bar_axis,
+    gap: is_names_shown ? tick_labels_gap(font_size, is_vertical_bar_axis) : 0,
+    title_height: bar_axis.title === null ? 0 : bar_axis.title_font_size,
+    standoff: AXIS_TITLE_STANDOFF
+  });
+  layout.annotations = [];
+  annotations_data.forEach((annotation_data, annotation_index) => {
+    const annotation_axis_name = plotly_axis(value_axis_letter, annotation_index + 1);
+    const sub_graph = bars_sub_graph(-(annotation_index + 1), n_annotations, annotation_size);
+    push_plotly_annotation(layout.annotations, {
+      values_sub_graph: sub_graph,
+      values_orientation: configuration.values_orientation,
+      title: annotation_data.values.title ?? annotation_data.colors.title,
+      ticks_angle: value_axis.ticks_angle,
+      font_size: value_axis.ticks_font_size,
+      sides_content,
+      pixel_length
+    });
+    set_layout_axis(layout, annotation_axis_name, value_axis, {
+      sides_content,
+      title: null,
+      range: { minimum: 0, maximum: 1 },
+      line_place: null,
+      domain: plotly_sub_graph_domain(sub_graph, pixel_length),
+      is_tick_axis: false,
+      is_plotly_log: false
+    });
+    add_sub_graph_domain_pixel_patch(pixel_patches, { axis: annotation_axis_name, sub_graph });
+  });
+  const side_panel_items = [];
+  legends.forEach(({ title, labels, legend_configuration }, legend_index) => {
+    set_layout_legend(layout, legend_index + 1, title);
+    side_panel_items.push(
+      legend_side_panel_item({
+        legend: plotly_legend(legend_index + 1),
+        labels,
+        title,
+        legend_configuration,
+        default_order: CATEGORICAL_LEGEND_ORDER,
+        sides_content
+      })
+    );
+  });
+  for (const configured of [colors, ...annotations_colors]) {
+    if (configured.colors_scale_index !== null) {
+      set_layout_colorscale({
+        layout,
+        colors_scale_index: configured.colors_scale_index,
+        colors_configuration: configured.colors_configuration,
+        scaled_colors_palette: configured.scaled_colors_palette,
+        // Numeric colors have a range.
+        range: configured.final_colors_range,
+        title: configured.colors_title,
+        is_scale_shown: configured.is_scale_shown,
+        side_panel_items,
+        sides_content
+      });
+    }
+  }
+  if (options.has_legend_only_traces) {
+    layout.xaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
+    layout.yaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
+  }
+  place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
+  set_layout_margins(layout, figure, sides_content);
+  return layout;
+}
+function push_plotly_annotation(plotly_annotations, options) {
+  const { values_sub_graph, values_orientation, title, ticks_angle, font_size } = options;
+  if (title === null) {
+    return;
+  }
+  const [x_axis_index, , y_axis_index] = plotly_sub_graph_axes({
+    basis_sub_graph: null,
+    values_sub_graph,
+    values_orientation
+  });
+  const is_vertical_axis = values_orientation === "VerticalValues";
+  const default_screen_angle = is_vertical_axis ? 0 : -90;
+  const screen_angle = ticks_angle === null ? default_screen_angle : axis_screen_ticks_angle(ticks_angle, is_vertical_axis);
+  const [domain_start, domain_end] = plotly_sub_graph_domain(values_sub_graph, options.pixel_length) ?? [0, 1];
+  add_labels(options.sides_content, {
+    widths: [text_width(title, font_size)],
+    positions: [(domain_start + domain_end) / 2],
+    height: font_size,
+    screen_angle,
+    is_vertical_axis,
+    gap: PLOTLY_ANNOTATION_PADDING
+  });
+  plotly_annotations.push({
+    text: title,
+    font: { size: font_size },
+    textangle: screen_angle === 0 ? null : screen_angle,
+    x: is_vertical_axis ? 0 : 0.5,
+    y: is_vertical_axis ? 0.5 : 0,
+    xanchor: is_vertical_axis ? "right" : slanted_label_anchor(screen_angle, {
+      negative_anchor: "right",
+      positive_anchor: "left",
+      straight_anchor: "center"
+    }),
+    yanchor: is_vertical_axis ? slanted_label_anchor(screen_angle, {
+      negative_anchor: "top",
+      positive_anchor: "bottom",
+      straight_anchor: "middle"
+    }) : "top",
+    xref: `${plotly_axis("x", x_axis_index, { is_short: true, is_forced: true })} domain`,
+    yref: `${plotly_axis("y", y_axis_index, { is_short: true, is_forced: true })} domain`,
+    showarrow: false
+  });
+}
+function slanted_label_anchor(screen_angle, options) {
+  const { negative_anchor, positive_anchor, straight_anchor } = options;
+  if (-90 < screen_angle && screen_angle < 0) {
+    return negative_anchor;
+  } else if (0 < screen_angle && screen_angle < 90) {
+    return positive_anchor;
+  } else {
+    return straight_anchor;
+  }
+}
+
+// src/render/label_placement.ts
+var LABEL_ANGLES_COUNT = 24;
+var LABEL_LINE_LENGTHS = [10, 20, 35, 55, 80, 110];
+var LABEL_BOX_SHIFTS = [0, 1, -1];
+var LABEL_JOINT_PLACES_COUNT = 30;
+var LABEL_OUTSIDE_PIXEL_COST = 2;
+var LABEL_LINE_CROSSING_COST = 100;
+var LABEL_TURN_COST = 0.5;
+var LABEL_ANY_TURN_COST = 0.1;
+var LABEL_LENGTH_COST = 1;
+var LABEL_MARKERS_GRID_SIZE = 32;
+var LABEL_PLACEMENT_MAX_ROUNDS = 20;
+function label_direction_angle(direction, options) {
+  const { point_x, point_y, plot_width, plot_height } = options;
+  const point_up = plot_height - point_y;
+  let delta_x;
+  let delta_y;
+  switch (direction) {
+    case "AnyDirection":
+    case "UpDirection":
+      return 90;
+    case "UpRightDirection":
+      return 45;
+    case "RightDirection":
+      return 0;
+    case "DownRightDirection":
+      return -45;
+    case "DownDirection":
+      return -90;
+    case "DownLeftDirection":
+      return -135;
+    case "LeftDirection":
+      return 180;
+    case "UpLeftDirection":
+      return 135;
+    case "AwayFromCenterDirection":
+    case "TowardsCenterDirection": {
+      const orientation = direction === "AwayFromCenterDirection" ? 1 : -1;
+      delta_x = orientation * (point_x - plot_width / 2);
+      delta_y = orientation * (point_up - plot_height / 2);
+      break;
+    }
+    case "AwayFromRisingDiagonalDirection":
+    case "TowardsRisingDiagonalDirection": {
+      const orientation = direction === "AwayFromRisingDiagonalDirection" ? 1 : -1;
+      const side = Math.sign(point_up * plot_width - point_x * plot_height);
+      delta_x = -orientation * side * plot_height;
+      delta_y = orientation * side * plot_width;
+      break;
+    }
+    case "AwayFromFallingDiagonalDirection":
+    case "TowardsFallingDiagonalDirection": {
+      const orientation = direction === "AwayFromFallingDiagonalDirection" ? 1 : -1;
+      const side = Math.sign(point_x * plot_height + point_up * plot_width - plot_width * plot_height);
+      delta_x = orientation * side * plot_height;
+      delta_y = orientation * side * plot_width;
+      break;
+    }
+    case "AwayFromTopLeftDirection":
+    case "TowardsTopLeftDirection": {
+      const orientation = direction === "AwayFromTopLeftDirection" ? 1 : -1;
+      delta_x = orientation * point_x;
+      delta_y = orientation * (point_up - plot_height);
+      break;
+    }
+    case "AwayFromTopRightDirection":
+    case "TowardsTopRightDirection": {
+      const orientation = direction === "AwayFromTopRightDirection" ? 1 : -1;
+      delta_x = orientation * (point_x - plot_width);
+      delta_y = orientation * (point_up - plot_height);
+      break;
+    }
+    case "AwayFromBottomLeftDirection":
+    case "TowardsBottomLeftDirection": {
+      const orientation = direction === "AwayFromBottomLeftDirection" ? 1 : -1;
+      delta_x = orientation * point_x;
+      delta_y = orientation * point_up;
+      break;
+    }
+    case "AwayFromBottomRightDirection":
+    case "TowardsBottomRightDirection": {
+      const orientation = direction === "AwayFromBottomRightDirection" ? 1 : -1;
+      delta_x = orientation * (point_x - plot_width);
+      delta_y = orientation * point_up;
+      break;
+    }
+  }
+  if (delta_x === 0 && delta_y === 0) {
+    return 90;
+  }
+  return Math.atan2(delta_y + 0, delta_x + 0) * 180 / Math.PI;
+}
+function label_turn_cost(direction) {
+  return direction === "AnyDirection" ? LABEL_ANY_TURN_COST : LABEL_TURN_COST;
+}
+function place_point_labels(inputs) {
+  const n_labels = inputs.x_per_label.length;
+  for (const per_label of [
+    inputs.y_per_label,
+    inputs.angle_per_label,
+    inputs.turn_cost_per_label,
+    inputs.width_per_label,
+    inputs.height_per_label,
+    inputs.standoff_per_label
+  ]) {
+    if (per_label.length !== n_labels) {
+      throw new Error(`internal error: ${String(per_label.length)} inputs of ${String(n_labels)} labels`);
+    }
+  }
+  const candidates = label_candidates(inputs);
+  add_labels_static_costs(candidates, inputs);
+  const n_candidates = candidates.n_candidates;
+  const place_per_label = new Array(n_labels).fill(-1);
+  const n_joint_places = Math.min(LABEL_JOINT_PLACES_COUNT, n_candidates);
+  const joint_places_per_label = Array.from(
+    { length: n_labels },
+    (_label, label_index) => sorted_indices(candidates.cost.subarray(label_index * n_candidates, (label_index + 1) * n_candidates)).slice(
+      0,
+      n_joint_places
+    )
+  );
+  const n_clear_places_per_label = Array.from(
+    { length: n_labels },
+    (_label, label_index) => candidates.is_clear.subarray(label_index * n_candidates, (label_index + 1) * n_candidates).reduce((count, is_clear) => count + is_clear, 0)
+  );
+  for (const label_index of sorted_indices(n_clear_places_per_label)) {
+    place_per_label[label_index] = cheapest_label_place(candidates, place_per_label, label_index)[0];
+  }
+  for (let round = 0; round < LABEL_PLACEMENT_MAX_ROUNDS; round += 1) {
+    let did_move = false;
+    for (let label_index = 0; label_index < n_labels; label_index += 1) {
+      const current_cost = label_place_cost(
+        candidates,
+        place_per_label,
+        label_index,
+        place_per_label[label_index]
+      );
+      const [place_index, place_cost] = cheapest_label_place(candidates, place_per_label, label_index);
+      if (place_cost < current_cost) {
+        place_per_label[label_index] = place_index;
+        did_move = true;
+      }
+    }
+    for (let first_label_index = 0; first_label_index < n_labels; first_label_index += 1) {
+      for (let second_label_index = first_label_index + 1; second_label_index < n_labels; second_label_index += 1) {
+        if (do_labels_interact(
+          candidates,
+          place_per_label,
+          joint_places_per_label,
+          first_label_index,
+          second_label_index
+        ) && move_labels_together(
+          candidates,
+          place_per_label,
+          joint_places_per_label,
+          first_label_index,
+          second_label_index
+        )) {
+          did_move = true;
+        }
+      }
+    }
+    if (!did_move) {
+      break;
+    }
+  }
+  const positions = place_per_label.map((place_index, label_index) => label_index * n_candidates + place_index);
+  return [
+    positions.map((position) => candidates.ax[position]),
+    positions.map((position) => candidates.ay[position])
+  ];
+}
+function sorted_indices(values) {
+  return Array.from({ length: values.length }, (_value, index) => index).sort(
+    (first, second) => values[first] - values[second]
+  );
+}
+function label_candidates(inputs) {
+  const n_labels = inputs.x_per_label.length;
+  const n_candidates = LABEL_ANGLES_COUNT * LABEL_LINE_LENGTHS.length * LABEL_BOX_SHIFTS.length;
+  const angle_step = 360 / LABEL_ANGLES_COUNT;
+  const shortest_line_length = Math.min(...LABEL_LINE_LENGTHS);
+  const size = n_candidates * n_labels;
+  const candidates = {
+    n_candidates,
+    ax: new Int32Array(size),
+    ay: new Int32Array(size),
+    left: new Float64Array(size),
+    top: new Float64Array(size),
+    right: new Float64Array(size),
+    bottom: new Float64Array(size),
+    line_start_x: new Float64Array(size),
+    line_start_y: new Float64Array(size),
+    line_end_x: new Float64Array(size),
+    line_end_y: new Float64Array(size),
+    cost: new Float64Array(size),
+    is_clear: new Uint8Array(size).fill(1)
+  };
+  for (let label_index = 0; label_index < n_labels; label_index += 1) {
+    const point_x = inputs.x_per_label[label_index];
+    const point_y = inputs.y_per_label[label_index];
+    const angle = inputs.angle_per_label[label_index];
+    const turn_cost = inputs.turn_cost_per_label[label_index];
+    const half_width = inputs.width_per_label[label_index] / 2;
+    const half_height = inputs.height_per_label[label_index] / 2;
+    const standoff = inputs.standoff_per_label[label_index];
+    let position = label_index * n_candidates;
+    for (let turn_index = 0; turn_index < LABEL_ANGLES_COUNT; turn_index += 1) {
+      const turn_steps = turn_index % 2 === 1 ? -(turn_index + 1) / 2 : turn_index / 2;
+      const radians2 = (angle + turn_steps * angle_step) * Math.PI / 180;
+      const direction_x = Math.cos(radians2);
+      const direction_y = -Math.sin(radians2);
+      const across_x = -direction_y;
+      const across_y = direction_x;
+      const across_extent = half_width * Math.abs(across_x) + half_height * Math.abs(across_y);
+      for (const line_length of LABEL_LINE_LENGTHS) {
+        for (const box_shift of LABEL_BOX_SHIFTS) {
+          const center_distance = standoff + line_length + box_edge_distance(direction_x, direction_y, half_width, half_height);
+          const ax = Math.round(center_distance * direction_x + box_shift * across_extent * across_x) + 0;
+          const ay = Math.round(center_distance * direction_y + box_shift * across_extent * across_y) + 0;
+          const center_x = point_x + ax;
+          const center_y = point_y + ay;
+          const offset_length = Math.sqrt(ax * ax + ay * ay);
+          const line_direction_x = ax / offset_length;
+          const line_direction_y = ay / offset_length;
+          const edge_distance = box_edge_distance(
+            line_direction_x,
+            line_direction_y,
+            half_width,
+            half_height
+          );
+          candidates.ax[position] = ax;
+          candidates.ay[position] = ay;
+          candidates.left[position] = center_x - half_width;
+          candidates.top[position] = center_y - half_height;
+          candidates.right[position] = center_x + half_width;
+          candidates.bottom[position] = center_y + half_height;
+          candidates.line_start_x[position] = point_x + standoff * line_direction_x;
+          candidates.line_start_y[position] = point_y + standoff * line_direction_y;
+          candidates.line_end_x[position] = center_x - edge_distance * line_direction_x;
+          candidates.line_end_y[position] = center_y - edge_distance * line_direction_y;
+          const line_angle = Math.atan2(-ay, ax) * 180 / Math.PI;
+          const turn = Math.abs(modulo(line_angle - angle + 180, 360) - 180);
+          candidates.cost[position] = turn * turn_cost + (line_length - shortest_line_length) * LABEL_LENGTH_COST;
+          position += 1;
+        }
+      }
+    }
+  }
+  return candidates;
+}
+function modulo(value, modulus) {
+  const remainder = value % modulus;
+  return remainder < 0 ? remainder + modulus : remainder;
+}
+function box_edge_distance(direction_x, direction_y, half_width, half_height) {
+  if (direction_x === 0) {
+    return half_height;
+  } else if (direction_y === 0) {
+    return half_width;
+  }
+  return Math.min(half_width / Math.abs(direction_x), half_height / Math.abs(direction_y));
+}
+function add_labels_static_costs(candidates, inputs) {
+  const { x_per_label, y_per_label, x_per_marker, y_per_marker, radius_per_marker, plot_width, plot_height } = inputs;
+  const n_markers = x_per_marker.length;
+  if (y_per_marker.length !== n_markers || radius_per_marker.length !== n_markers) {
+    throw new Error(`internal error: inputs of ${String(n_markers)} markers differ in length`);
+  }
+  const markers_per_cell = /* @__PURE__ */ new Map();
+  for (let marker_index = 0; marker_index < n_markers; marker_index += 1) {
+    const cell = grid_cell_key(
+      Math.floor(x_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE),
+      Math.floor(y_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE)
+    );
+    let cell_markers = markers_per_cell.get(cell);
+    if (cell_markers === void 0) {
+      cell_markers = [];
+      markers_per_cell.set(cell, cell_markers);
+    }
+    cell_markers.push(marker_index);
+  }
+  let largest_radius = 0;
+  for (let marker_index = 0; marker_index < n_markers; marker_index += 1) {
+    largest_radius = Math.max(largest_radius, radius_per_marker[marker_index]);
+  }
+  const n_candidates = candidates.n_candidates;
+  for (let label_index = 0; label_index < x_per_label.length; label_index += 1) {
+    const point_x = x_per_label[label_index];
+    const point_y = y_per_label[label_index];
+    for (let position = label_index * n_candidates; position < (label_index + 1) * n_candidates; position += 1) {
+      const left = candidates.left[position];
+      const top = candidates.top[position];
+      const right = candidates.right[position];
+      const bottom = candidates.bottom[position];
+      const line_start_x = candidates.line_start_x[position];
+      const line_start_y = candidates.line_start_y[position];
+      const line_end_x = candidates.line_end_x[position];
+      const line_end_y = candidates.line_end_y[position];
+      const box_area = (right - left) * (bottom - top);
+      let cost = LABEL_OUTSIDE_PIXEL_COST * (box_area - overlap_area(left, top, right, bottom, 0, 0, plot_width, plot_height));
+      const first_cell_x = Math.floor((Math.min(left, line_start_x) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
+      const last_cell_x = Math.floor((Math.max(right, line_start_x) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
+      const first_cell_y = Math.floor((Math.min(top, line_start_y) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
+      const last_cell_y = Math.floor((Math.max(bottom, line_start_y) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
+      for (let cell_x = first_cell_x; cell_x <= last_cell_x; cell_x += 1) {
+        for (let cell_y = first_cell_y; cell_y <= last_cell_y; cell_y += 1) {
+          for (const marker_index of markers_per_cell.get(grid_cell_key(cell_x, cell_y)) ?? []) {
+            const marker_x = x_per_marker[marker_index];
+            const marker_y = y_per_marker[marker_index];
+            if (Math.abs(marker_x - point_x) < 1e-3 && Math.abs(marker_y - point_y) < 1e-3) {
+              continue;
+            }
+            const radius = radius_per_marker[marker_index];
+            cost += overlap_area(
+              left,
+              top,
+              right,
+              bottom,
+              marker_x - radius,
+              marker_y - radius,
+              marker_x + radius,
+              marker_y + radius
+            ) * Math.PI / 4;
+            if (is_segment_over_circle(
+              line_start_x,
+              line_start_y,
+              line_end_x,
+              line_end_y,
+              marker_x,
+              marker_y,
+              radius
+            )) {
+              cost += LABEL_LINE_CROSSING_COST;
+            }
+          }
+        }
+      }
+      candidates.cost[position] = candidates.cost[position] + cost;
+      candidates.is_clear[position] = cost === 0 ? 1 : 0;
+    }
+  }
+}
+function grid_cell_key(cell_x, cell_y) {
+  return `${String(cell_x)},${String(cell_y)}`;
+}
+function is_segment_over_circle(start_x, start_y, end_x, end_y, center_x, center_y, radius) {
+  const delta_x = end_x - start_x;
+  const delta_y = end_y - start_y;
+  const squared_length = delta_x * delta_x + delta_y * delta_y;
+  const fraction = squared_length === 0 ? 0 : Math.min(
+    Math.max(((center_x - start_x) * delta_x + (center_y - start_y) * delta_y) / squared_length, 0),
+    1
+  );
+  const nearest_x = start_x + fraction * delta_x;
+  const nearest_y = start_y + fraction * delta_y;
+  return (nearest_x - center_x) * (nearest_x - center_x) + (nearest_y - center_y) * (nearest_y - center_y) < radius * radius;
+}
+function cheapest_label_place(candidates, place_per_label, label_index) {
+  let best_place_index = -1;
+  let best_cost = Infinity;
+  for (let place_index = 0; place_index < candidates.n_candidates; place_index += 1) {
+    const cost = label_place_cost(candidates, place_per_label, label_index, place_index);
+    if (cost < best_cost) {
+      best_place_index = place_index;
+      best_cost = cost;
+    }
+  }
+  return [best_place_index, best_cost];
+}
+function label_place_cost(candidates, place_per_label, label_index, place_index) {
+  let cost = candidates.cost[label_index * candidates.n_candidates + place_index];
+  place_per_label.forEach((other_place_index, other_label_index) => {
+    if (other_label_index !== label_index && other_place_index >= 0) {
+      cost += labels_pair_cost(candidates, place_index, label_index, other_place_index, other_label_index);
+    }
+  });
+  return cost;
+}
+function do_labels_interact(candidates, place_per_label, joint_places_per_label, first_label_index, second_label_index) {
+  const first_place_index = place_per_label[first_label_index];
+  const second_place_index = place_per_label[second_label_index];
+  return labels_pair_cost(candidates, first_place_index, first_label_index, second_place_index, second_label_index) > 0 || joint_places_per_label[first_label_index].some(
+    (place_index) => labels_pair_cost(candidates, place_index, first_label_index, second_place_index, second_label_index) > 0
+  ) || joint_places_per_label[second_label_index].some(
+    (place_index) => labels_pair_cost(candidates, first_place_index, first_label_index, place_index, second_label_index) > 0
+  );
+}
+function move_labels_together(candidates, place_per_label, joint_places_per_label, first_label_index, second_label_index) {
+  const current_first_place_index = place_per_label[first_label_index];
+  const current_second_place_index = place_per_label[second_label_index];
+  const first_places = [
+    current_first_place_index,
+    ...joint_places_per_label[first_label_index]
+  ];
+  const second_places = [
+    current_second_place_index,
+    ...joint_places_per_label[second_label_index]
+  ];
+  const first_cost_per_place = first_places.map(
+    (place_index) => label_place_cost(candidates, place_per_label, first_label_index, place_index) - labels_pair_cost(
+      candidates,
+      place_index,
+      first_label_index,
+      current_second_place_index,
+      second_label_index
+    )
+  );
+  const second_cost_per_place = second_places.map(
+    (place_index) => label_place_cost(candidates, place_per_label, second_label_index, place_index) - labels_pair_cost(candidates, place_index, second_label_index, current_first_place_index, first_label_index)
+  );
+  let best_first_place_index = current_first_place_index;
+  let best_second_place_index = current_second_place_index;
+  let best_cost = Infinity;
+  first_places.forEach((first_place_index, first_position) => {
+    second_places.forEach((second_place_index, second_position) => {
+      const cost = first_cost_per_place[first_position] + second_cost_per_place[second_position] + labels_pair_cost(
+        candidates,
+        first_place_index,
+        first_label_index,
+        second_place_index,
+        second_label_index
+      );
+      if (cost < best_cost) {
+        best_cost = cost;
+        best_first_place_index = first_place_index;
+        best_second_place_index = second_place_index;
+      }
+    });
+  });
+  place_per_label[first_label_index] = best_first_place_index;
+  place_per_label[second_label_index] = best_second_place_index;
+  return best_first_place_index !== current_first_place_index || best_second_place_index !== current_second_place_index;
+}
+function labels_pair_cost(candidates, first_place_index, first_label_index, second_place_index, second_label_index) {
+  const first_position = first_label_index * candidates.n_candidates + first_place_index;
+  const second_position = second_label_index * candidates.n_candidates + second_place_index;
+  let cost = overlap_area(
+    candidates.left[first_position],
+    candidates.top[first_position],
+    candidates.right[first_position],
+    candidates.bottom[first_position],
+    candidates.left[second_position],
+    candidates.top[second_position],
+    candidates.right[second_position],
+    candidates.bottom[second_position]
+  );
+  if (do_lines_cross(candidates, first_position, second_position)) {
+    cost += LABEL_LINE_CROSSING_COST;
+  }
+  if (does_line_cross_box(candidates, first_position, second_position)) {
+    cost += LABEL_LINE_CROSSING_COST;
+  }
+  if (does_line_cross_box(candidates, second_position, first_position)) {
+    cost += LABEL_LINE_CROSSING_COST;
+  }
+  return cost;
+}
+function overlap_area(first_left, first_top, first_right, first_bottom, second_left, second_top, second_right, second_bottom) {
+  const overlap_width = Math.min(first_right, second_right) - Math.max(first_left, second_left);
+  const overlap_height = Math.min(first_bottom, second_bottom) - Math.max(first_top, second_top);
+  return overlap_width > 0 && overlap_height > 0 ? overlap_width * overlap_height : 0;
+}
+function do_lines_cross(candidates, first_position, second_position) {
+  const first_start_x = candidates.line_start_x[first_position];
+  const first_start_y = candidates.line_start_y[first_position];
+  const first_end_x = candidates.line_end_x[first_position];
+  const first_end_y = candidates.line_end_y[first_position];
+  const second_start_x = candidates.line_start_x[second_position];
+  const second_start_y = candidates.line_start_y[second_position];
+  const second_end_x = candidates.line_end_x[second_position];
+  const second_end_y = candidates.line_end_y[second_position];
+  return turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_start_x, second_start_y) * turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_end_x, second_end_y) < 0 && turn_sign(second_start_x, second_start_y, second_end_x, second_end_y, first_start_x, first_start_y) * turn_sign(second_start_x, second_start_y, second_end_x, second_end_y, first_end_x, first_end_y) < 0;
+}
+function turn_sign(start_x, start_y, end_x, end_y, point_x, point_y) {
+  return Math.sign((end_x - start_x) * (point_y - start_y) - (end_y - start_y) * (point_x - start_x));
+}
+function does_line_cross_box(candidates, line_position, box_position) {
+  const start_x = candidates.line_start_x[line_position];
+  const start_y = candidates.line_start_y[line_position];
+  const delta_x = candidates.line_end_x[line_position] - start_x;
+  const delta_y = candidates.line_end_y[line_position] - start_y;
+  const left = candidates.left[box_position];
+  const top = candidates.top[box_position];
+  const right = candidates.right[box_position];
+  const bottom = candidates.bottom[box_position];
+  let low_fraction = 0;
+  let high_fraction = 1;
+  for (const [delta, distance] of [
+    [-delta_x, start_x - left],
+    [delta_x, right - start_x],
+    [-delta_y, start_y - top],
+    [delta_y, bottom - start_y]
+  ]) {
+    if (delta === 0) {
+      if (distance <= 0) {
+        return false;
+      }
+    } else if (delta < 0) {
+      low_fraction = Math.max(low_fraction, distance / delta);
+    } else {
+      high_fraction = Math.min(high_fraction, distance / delta);
+    }
+  }
+  return low_fraction < high_fraction;
+}
+
 // src/render/scatters.ts
-function validate_graph(graph) {
+function validate_scatters_graph(graph) {
   if (graph instanceof PointsGraph) {
     validate_points_graph_data(["data"], graph.data);
     validate_points_graph_configuration(["configuration"], graph.configuration);
@@ -93012,16 +93723,11 @@ function validate_graph(graph) {
     validate_line_data(["data"], graph.data);
     validate_line_graph_configuration(["configuration"], graph.configuration);
     validate_line_graph(graph);
-  } else if (graph instanceof LinesGraph) {
+  } else {
     validate_lines_graph_data(["data"], graph.data);
     validate_line_graph_configuration(["configuration"], graph.configuration);
     validate_lines_graph(graph);
-  } else {
-    throw not_scatters_graph_error();
   }
-}
-function not_scatters_graph_error() {
-  return new Error("not a PointsGraph, LineGraph or LinesGraph");
 }
 function validate_scatters_configuration(where, scatters) {
   validate_colors_configuration([...where, "colors"], scatters.colors);
@@ -93444,18 +94150,15 @@ function validate_selection_coordinate(where, value, axis_where, scale) {
     validate_has_log(where, value, [...axis_where, "scale"], scale.log_regularization, "float32");
   }
 }
-function graph_to_figure(graph) {
+function scatters_graph_to_figure(graph) {
+  validate_scatters_graph(graph);
   if (graph instanceof PointsGraph) {
-    validate_graph(graph);
     return points_graph_to_figure(graph);
   } else if (graph instanceof LineGraph) {
-    validate_graph(graph);
     return line_graph_to_figure(graph);
-  } else if (graph instanceof LinesGraph) {
-    validate_graph(graph);
+  } else {
     return lines_graph_to_figure(graph);
   }
-  throw not_scatters_graph_error();
 }
 function points_graph_to_figure(graph) {
   const data = graph.data;
@@ -93579,11 +94282,12 @@ function points_graph_to_figure(graph) {
   const sizes_legends_traces = [];
   const final_pixel_patches = { value: null };
   const final_plot_size = { value: null };
-  const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+  const sizing = default_data_sizing(configuration.figure);
+  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
     const pixel_patches = { scalars: {}, patches: [] };
     final_pixel_patches.value = pixel_patches;
     final_plot_size.value = plot_size;
-    const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+    const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
       size,
       scaled_xs_range: scaled_points_xs.range,
@@ -94178,8 +94882,9 @@ function line_graph_to_figure(graph) {
     points_size: configuration.points_size,
     is_stacked: false
   }) : null;
-  const layout = finalize_layout(configuration.figure, (size, plot_size) => {
-    const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+  const sizing = default_data_sizing(configuration.figure);
+  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+    const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
       size,
       scaled_xs_range: scaled_points_xs.range,
@@ -94352,10 +95057,11 @@ function lines_graph_to_figure(graph) {
   } : null;
   const legend_labels = lines.flatMap((line) => line.is_shown && line.name !== null ? [line.name] : []);
   const final_pixel_patches = { value: null };
-  const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+  const sizing = default_data_sizing(configuration.figure);
+  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
     const pixel_patches = { scalars: {}, patches: [] };
     final_pixel_patches.value = pixel_patches;
-    const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+    const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
       size,
       scaled_xs_range,
@@ -94856,6 +95562,19 @@ function set_layout_point_labels_meta(layout, graph, options) {
     y_per_marker: markers.ys,
     radius_per_marker: markers.radii
   };
+}
+
+// src/render/graphs.ts
+function not_drawn_graph_error() {
+  return new Error("not a PointsGraph, LineGraph, LinesGraph, BarsGraph or SeriesBarsGraph");
+}
+function graph_to_figure(graph) {
+  if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
+    return scatters_graph_to_figure(graph);
+  } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
+    return any_bars_graph_to_figure(graph);
+  }
+  throw not_drawn_graph_error();
 }
 
 // src/index.ts

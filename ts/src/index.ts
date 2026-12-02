@@ -15,7 +15,7 @@
 
 export { sum_float32 } from "./numerics.ts";
 export { type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
-export { graph_to_figure } from "./render/scatters.ts";
+export { type DrawnGraph, graph_to_figure } from "./render/graphs.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
 export * from "./schema/types.ts";
 export {

@@ -8,6 +8,7 @@ import { text_width } from "../src/render/text_widths.ts";
 import {
     add_markers,
     add_pixel_patch,
+    add_sub_graph_domain_pixel_patch,
     axis_line_place,
     axis_screen_ticks_angle,
     axis_ticks_prefix,
@@ -16,14 +17,19 @@ import {
     collect_range,
     configured_colors,
     type ConfiguredColors,
+    type DataSizing,
     decimal_text,
+    default_data_sizing,
+    displayed_annotations,
     entities_hovers,
     far_range,
     FAR_TRACE_RANGE_SPANS,
     final_scaled_range,
     finalize_layout,
+    least_plot_pixel_size,
     legend_side_panel_item,
     masked_values,
+    n_sub_graph_gaps,
     NO_COLOR,
     numeric_values,
     pack_side_panel_parts,
@@ -36,6 +42,8 @@ import {
     plotly_default_colors_scale_name,
     plotly_legend,
     plotly_line_dash,
+    plotly_sub_graph_axes,
+    plotly_sub_graph_domain,
     plotly_ticks,
     type PlotlyLayout,
     range_values,
@@ -44,6 +52,7 @@ import {
     scale_axis_values,
     scale_size_values,
     scale_value_label,
+    set_layout_axis,
     set_layout_colorscale,
     set_layout_legend,
     shared_values_title,
@@ -52,6 +61,9 @@ import {
     SidesContent,
     single_value_places,
     sizes_legend_entries,
+    sub_graphs_gaps,
+    sub_graphs_overheads,
+    type SubGraph,
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
@@ -61,6 +73,8 @@ import {
 } from "../src/render/utilities.ts";
 import { InvalidGraphError, type Where } from "../src/render/validations.ts";
 import {
+    AnnotationData,
+    AnnotationSize,
     AutomaticColors,
     AxisConfiguration,
     BandsConfiguration,
@@ -79,10 +93,16 @@ import {
     VectorHoverTexts,
     VectorValuesData,
 } from "../src/schema/types.ts";
+import { first_difference } from "./figure_comparison.ts";
 
 // Where the colors data and configuration of the tests are.
 const DATA_WHERE: Where = ["data", "colors", "vector"];
 const CONFIGURATION_WHERE: Where = ["configuration", "colors"];
+
+// Check that numbers are within a relative 1e-6 of the expected ones.
+function assert_close(actual: readonly (readonly number[])[], expected: readonly (readonly number[])[]): void {
+    assert.equal(first_difference(actual, expected), null);
+}
 
 // Check that a validation throws an `InvalidGraphError` at a path, of a message.
 function assert_invalid(validation: () => void, path: string, message: string): void {
@@ -559,6 +579,20 @@ describe("the legends", () => {
         // 2 rows of 16 + 3 pixels, a title of 1.3 * 14 pixels, the padding of 10 pixels, and a slack of 1 pixel.
         assert.equal(item("Title").part.pixel_height, Math.ceil(2 * 19 + 18.2 + 10) + 1);
     });
+
+    it("have the default configuration unless configured", () => {
+        const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
+        const item = (legend_configuration: LegendConfiguration | null) =>
+            legend_side_panel_item({
+                legend: "legend",
+                labels: ["a", "bb"],
+                title: null,
+                legend_configuration,
+                default_order: 1,
+                sides_content,
+            });
+        assert.deepEqual(item(null), item(new LegendConfiguration()));
+    });
 });
 
 describe("the axes", () => {
@@ -566,6 +600,213 @@ describe("the axes", () => {
         assert.equal(plotly_axis("color", null), null);
         assert.equal(plotly_axis("color", 1), "coloraxis");
         assert.equal(plotly_axis("color", 2), "coloraxis2");
+    });
+
+    it("have short names, which a trace refers to them by", () => {
+        assert.equal(plotly_axis("x", null, { is_short: true }), null);
+        assert.equal(plotly_axis("x", 1, { is_short: true }), null);
+        assert.equal(plotly_axis("x", 2, { is_short: true }), "x2");
+    });
+
+    it("have forced names, even for the default axis", () => {
+        assert.equal(plotly_axis("x", null, { is_forced: true }), "xaxis");
+        assert.equal(plotly_axis("x", null, { is_short: true, is_forced: true }), "x");
+        assert.equal(plotly_axis("x", 1, { is_short: true, is_forced: true }), "x");
+        assert.equal(plotly_axis("x", 3, { is_short: true, is_forced: true }), "x3");
+    });
+
+    // The layout of one axis of a configuration, set with some options.
+    function axis_layout(
+        axis_configuration: AxisConfiguration,
+        options: Partial<Parameters<typeof set_layout_axis>[3]>,
+    ): PlotlyLayout {
+        const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
+        const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
+        set_layout_axis(layout, "xaxis2", axis_configuration, {
+            sides_content,
+            title: null,
+            range: { minimum: 0, maximum: 2 },
+            line_place: null,
+            ...options,
+        });
+        return layout;
+    }
+
+    it("may span a domain of the plot, backwards", () => {
+        const axis = axis_layout(new AxisConfiguration(), { domain: [0.5, 1], is_reversed: true }).xaxis2;
+        assert.deepEqual((axis as Record<string, unknown>).domain, [0.5, 1]);
+        assert.deepEqual((axis as Record<string, unknown>).range, [2, 0]);
+    });
+
+    it("may have no ticks", () => {
+        const axis = axis_layout(new AxisConfiguration(), { is_tick_axis: false }).xaxis2 as Record<string, unknown>;
+        assert.equal(axis.showticklabels, false);
+        assert.equal(axis.tickfont, null);
+    });
+
+    it("may be a linear axis (with no ticks) of a Log10Base scale", () => {
+        const configuration = new AxisConfiguration({ scale: { log_base: "Log10Base" } });
+        assert.equal((axis_layout(configuration, {}).xaxis2 as Record<string, unknown>).type, "log");
+        const options = { is_plotly_log: false, is_tick_axis: false };
+        assert.equal((axis_layout(configuration, options).xaxis2 as Record<string, unknown>).type, null);
+    });
+
+    it("title a line across the plot at the middle of their domain", () => {
+        const layout = axis_layout(new AxisConfiguration(), {
+            title: "Title",
+            domain: [0.5, 1],
+            line_place: { fraction: 0.5, least_offset: 50, value: 1 },
+        });
+        assert.equal(layout.annotations?.[0]?.x, 0.75);
+    });
+});
+
+describe("the sub-graphs", () => {
+    // A sub-graph of an index, out of some, with gaps of 10 pixels (if they are side by side), maybe mirrored, with 2
+    // annotations (of 16 pixels and a gap of 2) or none.
+    function sub_graph(
+        index: number,
+        n_graphs: number,
+        options: {
+            readonly is_side_by_side?: boolean;
+            readonly is_mirrored?: boolean;
+            readonly n_annotations?: number;
+        },
+    ): SubGraph {
+        return {
+            index,
+            n_graphs,
+            graphs_gap: (options.is_side_by_side ?? true) ? 10 : null,
+            is_mirrored: options.is_mirrored ?? false,
+            n_annotations: options.n_annotations ?? 0,
+            annotation_size: new AnnotationSize(),
+        };
+    }
+
+    it("have gaps between them, or between their pairs", () => {
+        assert.equal(n_sub_graph_gaps(3, false), 2);
+        assert.equal(n_sub_graph_gaps(4, true), 1);
+        assert.deepEqual(sub_graphs_gaps({ n_graphs: 4, graphs_gap: 10, is_mirrored: true }), [
+            ["1 gaps between graphs of 10", 10],
+        ]);
+        assert.deepEqual(sub_graphs_gaps({ n_graphs: 3, graphs_gap: 10, is_mirrored: false }), [
+            ["2 gaps between graphs of 10", 20],
+        ]);
+        assert.deepEqual(sub_graphs_gaps({ n_graphs: 3, graphs_gap: null, is_mirrored: false }), []);
+        assert.deepEqual(sub_graphs_gaps({ n_graphs: 3, graphs_gap: 0, is_mirrored: false }), []);
+        assert.deepEqual(sub_graphs_gaps({ n_graphs: 2, graphs_gap: 10, is_mirrored: true }), []);
+    });
+
+    it("spend pixels on their annotations", () => {
+        assert.deepEqual(sub_graphs_overheads({ n_annotations: 2, annotation_size: new AnnotationSize() }), [
+            ["2 annotations of 16 + 2", 36],
+        ]);
+        assert.deepEqual(sub_graphs_overheads({ n_annotations: 0, annotation_size: null }), []);
+    });
+
+    it("span the whole plot when there is one with no annotations", () => {
+        assert.equal(plotly_sub_graph_domain(sub_graph(1, 1, {}), 400), null);
+        assert.equal(plotly_sub_graph_domain(sub_graph(2, 3, { is_side_by_side: false }), 400), null);
+    });
+
+    it("share what the annotations leave of the plot", () => {
+        assert_close(
+            [
+                plotly_sub_graph_domain(sub_graph(-1, 2, { n_annotations: 2 }), 400) as [number, number],
+                plotly_sub_graph_domain(sub_graph(-2, 2, { n_annotations: 2 }), 400) as [number, number],
+                plotly_sub_graph_domain(sub_graph(1, 2, { n_annotations: 2 }), 400) as [number, number],
+                plotly_sub_graph_domain(sub_graph(2, 2, { n_annotations: 2 }), 400) as [number, number],
+            ],
+            [
+                [0, 16 / 400],
+                [18 / 400, 34 / 400],
+                [36 / 400, 36 / 400 + 354 / 800],
+                [36 / 400 + 374 / 800, 1],
+            ],
+        );
+    });
+
+    it("have the annotations between the sides of a single mirrored pair", () => {
+        assert_close(
+            [
+                plotly_sub_graph_domain(sub_graph(1, 2, { is_mirrored: true, n_annotations: 2 }), 400) as [
+                    number,
+                    number,
+                ],
+                plotly_sub_graph_domain(sub_graph(-1, 2, { is_mirrored: true, n_annotations: 2 }), 400) as [
+                    number,
+                    number,
+                ],
+                plotly_sub_graph_domain(sub_graph(2, 2, { is_mirrored: true, n_annotations: 2 }), 400) as [
+                    number,
+                    number,
+                ],
+            ],
+            [
+                [0, 364 / 800],
+                [364 / 800 + 1 / 400, 364 / 800 + 17 / 400],
+                [436 / 800, 1],
+            ],
+        );
+    });
+
+    it("have gaps only between mirrored pairs", () => {
+        assert_close(
+            [1, 2, 3, 4].map(
+                (index) => plotly_sub_graph_domain(sub_graph(index, 4, { is_mirrored: true }), 400) as [number, number],
+            ),
+            [
+                [0, 390 / 1600],
+                [390 / 1600, 780 / 1600],
+                [820 / 1600, 1210 / 1600],
+                [1210 / 1600, 1],
+            ],
+        );
+    });
+
+    it("keep their domains as the plot is resized", () => {
+        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
+        add_sub_graph_domain_pixel_patch(pixel_patches, { axis: "yaxis", sub_graph: sub_graph(1, 1, {}) });
+        assert.deepEqual(pixel_patches, { scalars: {}, patches: [] });
+        add_sub_graph_domain_pixel_patch(pixel_patches, {
+            axis: "yaxis3",
+            sub_graph: sub_graph(1, 1, { n_annotations: 2 }),
+        });
+        assert.deepEqual(pixel_patches, {
+            scalars: { height: { axis: "y" } },
+            patches: [{ path: "yaxis3.domain", scalar: "height", base: [0, 1], rate: [36, 0] }],
+        });
+    });
+
+    it("are drawn in the axes of the annotations, then of the sub-graphs", () => {
+        const values_sub_graph = sub_graph(2, 3, { n_annotations: 2 });
+        const basis_sub_graph = sub_graph(-1, 1, { n_annotations: 2 });
+        assert.deepEqual(
+            plotly_sub_graph_axes({ basis_sub_graph, values_sub_graph, values_orientation: "VerticalValues" }),
+            [1, null, 4, 0],
+        );
+        assert.deepEqual(
+            plotly_sub_graph_axes({
+                basis_sub_graph: null,
+                values_sub_graph: sub_graph(2, 3, { is_side_by_side: false }),
+                values_orientation: "HorizontalValues",
+            }),
+            [1, null, null, null],
+        );
+    });
+
+    it("leave out the hidden annotations", () => {
+        const annotations = ["a", "b", "c"].map(
+            (title) => new AnnotationData({ values: { title }, is_shown: title !== "b" }),
+        );
+        assert.deepEqual(
+            displayed_annotations(annotations, null).map((annotation) => annotation.values.title),
+            ["a", "c"],
+        );
+        assert.deepEqual(
+            displayed_annotations(annotations, [2, 1, 0]).map((annotation) => annotation.values.title),
+            ["c", "a"],
+        );
     });
 });
 
@@ -1335,10 +1576,20 @@ describe("finalize_layout", () => {
         return { margin: { l: left, r: 10, t: 10, b: 10, autoexpand: false } };
     }
 
+    // The sizing of a graph whose annotations take 36 pixels of the height, and whose bars have gaps of 8 pixels along
+    // the width.
+    function annotated_sizing(figure: FigureConfiguration): DataSizing {
+        return {
+            ...default_data_sizing(figure),
+            overheads: { width: [], height: [["2 annotations of 16 + 2", 36]] },
+            gaps: { width: [["4 gaps between bars of 2", 8]], height: [] },
+        };
+    }
+
     it("lays out Plotly's default size, grown to fit the least plot", () => {
         const figure = new FigureConfiguration({ minimal_net_data_size: { width: 800, height: 100 } });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, (size, plot_size) => {
+        finalize_layout(figure, default_data_sizing(figure), (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -1348,10 +1599,25 @@ describe("finalize_layout", () => {
         ]);
     });
 
+    it("grows the least plot by the overheads and the gaps", () => {
+        const figure = new FigureConfiguration({ minimal_net_data_size: { width: 800, height: 500 } });
+        const sizing = annotated_sizing(figure);
+        assert.deepEqual(least_plot_pixel_size(sizing), { width: 808, height: 536 });
+        const passes: (number | null)[][] = [];
+        finalize_layout(figure, sizing, (size, plot_size) => {
+            passes.push([size.width, size.height, plot_size.width, plot_size.height]);
+            return layout_of(20);
+        });
+        assert.deepEqual(passes, [
+            [null, null, 808, 536],
+            [null, null, 808, 536],
+        ]);
+    });
+
     it("sizes a figure to hold its data size", () => {
         const figure = new FigureConfiguration({ data_size: { width: 300 }, size: { height: 200 } });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, (size, plot_size) => {
+        finalize_layout(figure, default_data_sizing(figure), (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -1361,13 +1627,27 @@ describe("finalize_layout", () => {
         ]);
     });
 
+    it("sizes a figure to hold its data size beside the overheads", () => {
+        const figure = new FigureConfiguration({ data_size: { width: 300, height: 200 } });
+        const passes: (number | null)[][] = [];
+        finalize_layout(figure, annotated_sizing(figure), (size, plot_size) => {
+            passes.push([size.width, size.height, plot_size.width, plot_size.height]);
+            return layout_of(20);
+        });
+        assert.deepEqual(passes, [
+            [null, null, 300, 236],
+            [330, 256, 300, 236],
+        ]);
+    });
+
     it("lays out again until the margins settle, a few times at most", () => {
         for (const [lefts, n_passes] of [
             [[20, 30, 30], 3],
             [[20, 30, 40, 50, 60], 4],
         ] as const) {
             let n_layouts = 0;
-            finalize_layout(new FigureConfiguration(), () => {
+            const figure = new FigureConfiguration();
+            finalize_layout(figure, default_data_sizing(figure), () => {
                 n_layouts += 1;
                 return layout_of(lefts[n_layouts - 1] as number);
             });
@@ -1376,18 +1656,53 @@ describe("finalize_layout", () => {
     });
 
     it("rejects a size which leaves too little of the plot", () => {
-        assert_invalid(
-            () => finalize_layout(new FigureConfiguration({ size: { width: 100 } }), () => layout_of(10)),
-            "graph.configuration.figure.size.width",
-            "too low graph.configuration.figure.size.width: 100\nmargins: 20\n" +
-                "leave a net data width of: 80\nwhich is less than: 100",
-        );
-        assert_invalid(
-            () => finalize_layout(new FigureConfiguration({ data_size: { height: 50 } }), () => layout_of(10)),
-            "graph.configuration.figure.data_size.height",
-            "too low graph.configuration.figure.data_size.height: 50\n" +
-                "leave a net data height of: 50\nwhich is less than: 100",
-        );
+        for (const [options, path, message] of [
+            [
+                { size: { width: 100 } },
+                "graph.configuration.figure.size.width",
+                "too low graph.configuration.figure.size.width: 100\nmargins: 20\n" +
+                    "leave a net data width of: 80\nwhich is less than: 100",
+            ],
+            [
+                { data_size: { height: 50 } },
+                "graph.configuration.figure.data_size.height",
+                "too low graph.configuration.figure.data_size.height: 50\n" +
+                    "leave a net data height of: 50\nwhich is less than: 100",
+            ],
+        ] as const) {
+            const figure = new FigureConfiguration(options);
+            assert_invalid(
+                () => finalize_layout(figure, default_data_sizing(figure), () => layout_of(10)),
+                path,
+                message,
+            );
+        }
+    });
+
+    it("lists the overheads and the gaps which leave too little of the plot", () => {
+        for (const [options, path, message] of [
+            [
+                { size: { width: 200, height: 150 } },
+                "graph.configuration.figure.size.height",
+                "too low graph.configuration.figure.size.height: 150\nmargins: 20\n2 annotations of 16 + 2: 36\n" +
+                    "leave a net data height of: 94\nwhich is less than: 100",
+            ],
+            [
+                { size: { width: 120 } },
+                "graph.configuration.figure.size.width",
+                "too low graph.configuration.figure.size.width: 120\nmargins: 20\n4 gaps between bars of 2: 8\n" +
+                    "leave a net data width of: 92\nwhich is less than: 100",
+            ],
+            [
+                { data_size: { width: 105 } },
+                "graph.configuration.figure.data_size.width",
+                "too low graph.configuration.figure.data_size.width: 105\n4 gaps between bars of 2: 8\n" +
+                    "leave a net data width of: 97\nwhich is less than: 100",
+            ],
+        ] as const) {
+            const figure = new FigureConfiguration(options);
+            assert_invalid(() => finalize_layout(figure, annotated_sizing(figure), () => layout_of(10)), path, message);
+        }
     });
 });
 

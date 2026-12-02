@@ -5,6 +5,8 @@
 import plotly_color from "plotly.js/src/components/color/index.js";
 
 import {
+    type AnnotationData,
+    type AnnotationSize,
     type AxisConfiguration,
     type BandConfiguration,
     type BandsConfiguration,
@@ -38,6 +40,7 @@ import {
     validate_is_finite,
     validate_is_range,
     validate_vector_entries,
+    validate_vector_is_finite,
     validate_vector_is_not_empty,
     validate_vector_length,
     type Where,
@@ -843,6 +846,34 @@ export function validate_axis_configuration(where: Where, axis: AxisConfiguratio
 }
 
 /**
+ * Whether the configuration of an axis only uses the fields which apply to an axis of names: `show_ticks`,
+ * `ticks_angle`, `ticks_font_size`, `title`, `title_font_size` and `position`. Its `scale`, `show_grid` and
+ * `grid_color` are left at their defaults.
+ *
+ * @param axis The configuration.
+ * @returns Whether it does.
+ */
+export function is_categorical_axis(axis: AxisConfiguration): boolean {
+    return is_default_scale(axis.scale) && axis.show_grid && axis.grid_color === "lightgrey";
+}
+
+/**
+ * Validate that the configuration of an axis which isn't positioned leaves its `position` at `EdgePosition`.
+ *
+ * @param where Where the configuration is.
+ * @param axis The configuration.
+ */
+export function validate_unpositioned_axis(where: Where, axis: AxisConfiguration): void {
+    if (axis.position !== "EdgePosition") {
+        const position_where = [...where, "position"];
+        throw new InvalidGraphError(
+            position_where,
+            `specified ${location(position_where)}\nfor an axis which isn't positioned`,
+        );
+    }
+}
+
+/**
  * Validate the configuration of a line.
  *
  * @param where Where the configuration is.
@@ -1293,6 +1324,56 @@ export function validate_entities_order(
     } else if (entities.order !== null) {
         throw new InvalidGraphError(order_where, `no effect for specified ${location(order_where)}`);
     }
+}
+
+/**
+ * Validate an annotation of the entries of an axis. Its colors are part of its data, and can't be `fixed`. It has a
+ * finite value per entry. Without a palette, string values are colors.
+ *
+ * @param where Where the annotation is.
+ * @param annotation The annotation.
+ * @param base_where Where the vector which has an entry per entry of the axis is.
+ * @param n_entries The number of entries of the axis.
+ */
+export function validate_annotation_data(
+    where: Where,
+    annotation: AnnotationData,
+    base_where: Where,
+    n_entries: number,
+): void {
+    validate_colors_configuration([...where, "colors"], annotation.colors);
+
+    const fixed_where = [...where, "colors", "fixed"];
+    if (annotation.colors.fixed !== null) {
+        throw new InvalidGraphError(fixed_where, `can't specify ${location(fixed_where)}`);
+    }
+
+    const values_where = [...where, "values", "vector"];
+    const values = annotation.values.vector;
+    if (values === null) {
+        throw new InvalidGraphError(values_where, `must specify ${location(values_where)}`);
+    }
+
+    validate_vector_length(values_where, values, base_where, n_entries);
+    validate_vector_is_finite(values_where, values);
+
+    // Plotly silently draws an invalid color name black.
+    if (annotation.colors.palette === null && is_string_vector(values)) {
+        validate_vector_entries(values_where, values, null, (color, color_where) => {
+            validate_is_color(color_where, color);
+        });
+    }
+}
+
+/**
+ * Validate the sizes of the annotations of an axis: each is some pixels, and the gap after it is at least 0.
+ *
+ * @param where Where the sizes are.
+ * @param annotation_size The sizes.
+ */
+export function validate_annotation_size(where: Where, annotation_size: AnnotationSize): void {
+    validate_is_above([...where, "size"], annotation_size.size, 0, "integer");
+    validate_is_at_least([...where, "gap"], annotation_size.gap, 0, "integer");
 }
 
 /** A Plotly object: a trace, the layout, or a part of them, as JSON. */
