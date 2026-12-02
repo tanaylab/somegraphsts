@@ -71,9 +71,20 @@ const UNFILLED_REASON =
     "SomeGraphs.jl gives an unfilled curve, violin or box no `fillcolor`, so Plotly fills it anyway, with the color " +
     "of its line at half its opacity. Ours gives it a fill of no color.";
 
-// The deliberate difference of a distribution fixture whose curve, violin or box isn't filled.
-function unfilled_difference(fixture: string): DeliberateDifference {
-    return { fixture, path: "data[0].fillcolor", value: "rgba(0,0,0,0)", reason: UNFILLED_REASON };
+// The deliberate difference of a distribution fixture whose curve, violin or box isn't filled. It is at the trace of
+// an index (by default, the first).
+function unfilled_difference(fixture: string, trace_index = 0): DeliberateDifference {
+    return {
+        fixture,
+        path: `data[${String(trace_index)}].fillcolor`,
+        value: "rgba(0,0,0,0)",
+        reason: UNFILLED_REASON,
+    };
+}
+
+// The deliberate differences of a distributions fixture whose 2 curves, violins or boxes aren't filled.
+function unfilled_pair_differences(fixture: string): DeliberateDifference[] {
+    return [unfilled_difference(fixture, 0), unfilled_difference(fixture, 1)];
 }
 
 // Why a margin beside the tick labels of a log axis differs.
@@ -162,6 +173,16 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     edge_label_difference("distribution.violin_box.horizontal.percent.log10", "r", 25),
     edge_label_difference("distribution.violin_box.vertical.log10", "t", 16),
     edge_label_difference("distribution.violin_box.vertical.percent.log10", "t", 16),
+    ...unfilled_pair_differences("distributions.box.horizontal.line"),
+    ...unfilled_pair_differences("distributions.box.vertical.line"),
+    ...unfilled_pair_differences("distributions.curve.horizontal.line"),
+    ...unfilled_pair_differences("distributions.curve.vertical.line"),
+    ...unfilled_pair_differences("distributions.curve_box.horizontal.line"),
+    ...unfilled_pair_differences("distributions.curve_box.vertical.line"),
+    ...unfilled_pair_differences("distributions.violin.horizontal.line"),
+    ...unfilled_pair_differences("distributions.violin.vertical.line"),
+    ...unfilled_pair_differences("distributions.violin_box.horizontal.line"),
+    ...unfilled_pair_differences("distributions.violin_box.vertical.line"),
 ];
 
 // The fields and the indices of a path (written as `first_difference` writes it).

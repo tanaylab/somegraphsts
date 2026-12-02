@@ -8,7 +8,9 @@ import { cumulative_curve } from "../src/render/distributions.ts";
 import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
+    type DistributionData,
     DistributionGraph,
+    DistributionsGraph,
     type DistributionStyle,
     NumberFormat,
     VectorHoverTexts,
@@ -53,6 +55,55 @@ function changed_figure(
     const graph = distribution_graph(style);
     change(graph);
     return JSON.parse(JSON.stringify(graph_to_figure(graph))) as { data: PlotlyObject[]; layout: PlotlyObject };
+}
+
+// A valid distributions graph of a style, with vertical values, in separate sub-graphs or overlaid: `Foo` of 4 values
+// from 1 to 3, and `Bar` of 3 values from 2 to 4.
+function distributions_graph(style: DistributionStyle, is_separate: boolean): DistributionsGraph {
+    return new DistributionsGraph({
+        data: {
+            distributions: [
+                { name: "Foo", values: { vector: new Float64Array([1, 2, 2, 3]) } },
+                { name: "Bar", values: { vector: new Float64Array([2, 3, 4]) } },
+            ],
+        },
+        configuration: {
+            distribution: { style, values_orientation: "VerticalValues" },
+            sub_graphs: { separate: is_separate },
+        },
+    });
+}
+
+// Check that validating a distributions graph fails, with an error at a path, of a message.
+function assert_invalid_distributions(graph: DistributionsGraph, path: string, message: string): void {
+    assert.throws(
+        () => {
+            validate_graph(graph);
+        },
+        (error: unknown) => {
+            assert.ok(error instanceof InvalidGraphError);
+            assert.equal(error.path, path);
+            assert.equal(error.message, message);
+            return true;
+        },
+    );
+}
+
+// The figure of a valid distributions graph of a style, in separate sub-graphs or overlaid, changed, as JSON.
+function changed_distributions_figure(
+    style: DistributionStyle,
+    is_separate: boolean,
+    change: (graph: DistributionsGraph) => void,
+): { readonly data: PlotlyObject[]; readonly layout: PlotlyObject } {
+    const graph = distributions_graph(style, is_separate);
+    change(graph);
+    return JSON.parse(JSON.stringify(graph_to_figure(graph))) as { data: PlotlyObject[]; layout: PlotlyObject };
+}
+
+// The paths of the pixel patches of a figure's layout.
+function pixel_patches_paths(layout: PlotlyObject): unknown[] {
+    const meta = layout.meta as { some_graphs_pixels: { patches: PlotlyObject[] } } | undefined;
+    return meta?.some_graphs_pixels.patches.map((patch) => patch.path) ?? [];
 }
 
 describe("validate_graph of a distribution graph", () => {
@@ -344,6 +395,259 @@ describe("graph_to_figure of a distribution graph", () => {
                 graph.configuration.density_axis.scale.percent = true;
             }),
             50,
+        );
+    });
+});
+
+describe("validate_graph of a distributions graph", () => {
+    it("accepts a valid graph", () => {
+        validate_graph(distributions_graph("CurveDistribution", true));
+    });
+
+    it("requires some values of each distribution", () => {
+        const graph = distributions_graph("CurveDistribution", true);
+        (graph.data.distributions[1] as DistributionData).values.vector = new Float64Array();
+        assert_invalid_distributions(
+            graph,
+            "graph.data.distributions[1].values.vector",
+            "empty vector graph.data.distributions[1].values.vector",
+        );
+    });
+
+    it("requires the order to list each distribution once", () => {
+        const repeating_graph = distributions_graph("CurveDistribution", true);
+        repeating_graph.data.order = [0, 0];
+        assert_invalid_distributions(
+            repeating_graph,
+            "graph.data.order[1]",
+            "invalid graph.data.order[1]: 0\nis a repeat of graph.data.order[0]: 0",
+        );
+        const overflowing_graph = distributions_graph("CurveDistribution", true);
+        overflowing_graph.data.order = [0, 2];
+        assert_invalid_distributions(
+            overflowing_graph,
+            "graph.data.order[1]",
+            "too high graph.data.order[1]: 2\nis not at most: 1",
+        );
+    });
+
+    it("requires the shown distributions to share the title of their values", () => {
+        const graph = distributions_graph("CurveDistribution", true);
+        (graph.data.distributions[0] as DistributionData).values.title = "Foo";
+        (graph.data.distributions[1] as DistributionData).values.title = "Bar";
+        assert_invalid_distributions(
+            graph,
+            "graph.data.distributions[1].values.title",
+            "conflicting graph.data.distributions[1].values.title: Bar\n" +
+                "is different from graph.data.distributions[0].values.title: Foo",
+        );
+    });
+
+    it("ignores the title of the values of a hidden distribution", () => {
+        const figure = changed_distributions_figure("CurveDistribution", true, (graph) => {
+            (graph.data.distributions[0] as DistributionData).values.title = "Foo";
+            const hidden = graph.data.distributions[1] as DistributionData;
+            hidden.values.title = "Bar";
+            hidden.is_shown = false;
+        });
+        assert.equal(figure.data.length, 1);
+        assert.equal(((figure.layout.yaxis as PlotlyObject).title as PlotlyObject).text, "Foo");
+    });
+
+    it("rejects hovers of a style which draws no points", () => {
+        const graph = distributions_graph("BoxDistribution", true);
+        (graph.data.distributions[1] as DistributionData).hover = "Hover";
+        assert_invalid_distributions(
+            graph,
+            "graph.data.distributions[1].hover",
+            "no effect for specified graph.data.distributions[1].hover\n" +
+                "for graph.configuration.distribution.style: BoxDistribution",
+        );
+    });
+});
+
+describe("graph_to_figure of a distributions graph", () => {
+    it("draws each distribution in a separate sub-graph, with a density axis of its own", () => {
+        const figure = changed_distributions_figure("ViolinDistribution", true, (graph) => {
+            graph.data.value_bands.middle_offset = 2;
+            graph.configuration.value_bands.middle.line.style = "SolidLine";
+        });
+        assert.deepEqual(
+            figure.data.map((trace) => [trace.name, trace.xaxis, trace.x0, trace.scalegroup]),
+            [
+                ["Foo", undefined, 0, "Distributions"],
+                ["Bar", "x2", 0, "Distributions"],
+            ],
+        );
+        const first_domain = (figure.layout.xaxis as PlotlyObject).domain as number[];
+        const second_domain = (figure.layout.xaxis2 as PlotlyObject).domain as number[];
+        assert.equal(first_domain[0], 0);
+        assert.ok((first_domain[1] as number) < (second_domain[0] as number));
+        assert.equal(second_domain[1], 1);
+        assert.deepEqual(pixel_patches_paths(figure.layout), ["xaxis.domain", "xaxis2.domain"]);
+        assert.deepEqual(
+            (figure.layout.shapes as PlotlyObject[]).map((shape) => [shape.xref, shape.y0]),
+            [
+                ["x domain", 2],
+                ["x2 domain", 2],
+            ],
+        );
+    });
+
+    it("overlays the distributions on one density axis", () => {
+        const figure = changed_distributions_figure("ViolinDistribution", false, (graph) => {
+            graph.data.density_axis_title = "Density";
+        });
+        assert.deepEqual(
+            figure.data.map((trace) => [trace.xaxis, trace.yaxis, trace.x, trace.opacity]),
+            [
+                ["x", "y", ["X", "X", "X", "X"], undefined],
+                ["x", "y", ["X", "X", "X"], undefined],
+            ],
+        );
+        assert.equal((figure.layout.xaxis as PlotlyObject).domain, undefined);
+        assert.equal(((figure.layout.xaxis as PlotlyObject).title as PlotlyObject).text, "Density");
+        assert.equal(figure.layout.xaxis2, undefined);
+        assert.deepEqual(pixel_patches_paths(figure.layout), ["legend.maxheight"]);
+    });
+
+    it("overlays histograms half-transparently, keeping the given end of their density range", () => {
+        const figure = changed_distributions_figure("HistogramDistribution", false, (graph) => {
+            graph.configuration.density_axis.scale.minimum = 1;
+        });
+        assert.deepEqual(
+            figure.data.map((trace) => [trace.x, trace.opacity]),
+            [
+                [undefined, 0.5],
+                [undefined, 0.5],
+            ],
+        );
+        assert.equal(figure.layout.barmode, "overlay");
+        assert.deepEqual((figure.layout.xaxis as PlotlyObject).range, [1, null]);
+    });
+
+    it("counts a cumulative curve up to its own values, or overlaid, up to the most values", () => {
+        const separate_figure = changed_distributions_figure("CumulativeDistribution", true, () => undefined);
+        assert.deepEqual((separate_figure.layout.xaxis as PlotlyObject).range, [0, 4]);
+        assert.deepEqual((separate_figure.layout.xaxis2 as PlotlyObject).range, [0, 3]);
+        const overlaid_figure = changed_distributions_figure("CumulativeDistribution", false, () => undefined);
+        assert.deepEqual((overlaid_figure.layout.xaxis as PlotlyObject).range, [0, 4]);
+        assert.deepEqual(
+            overlaid_figure.data.map((trace) => trace.xaxis),
+            ["x", "x"],
+        );
+    });
+
+    it("draws the shown distributions in their order", () => {
+        const figure = changed_distributions_figure("CurveDistribution", true, (graph) => {
+            graph.data.order = [1, 0];
+        });
+        assert.deepEqual(
+            figure.data.map((trace) => trace.name),
+            ["Bar", "Foo"],
+        );
+        const hidden_figure = changed_distributions_figure("CurveDistribution", true, (graph) => {
+            (graph.data.distributions[0] as DistributionData).is_shown = false;
+        });
+        assert.deepEqual(
+            hidden_figure.data.map((trace) => [trace.name, trace.xaxis]),
+            [["Bar", undefined]],
+        );
+        assert.equal(hidden_figure.layout.xaxis2, undefined);
+    });
+
+    it("names the separate sub-graphs past the density tick labels, and titles the series axis past the names", () => {
+        const figure = changed_distributions_figure("CumulativeDistribution", true, (graph) => {
+            graph.data.series_axis_title = "Series";
+        });
+        const annotations = figure.layout.annotations as PlotlyObject[];
+        assert.deepEqual(
+            annotations.map((annotation) => [annotation.text, annotation.xref, annotation.yref, annotation.yanchor]),
+            [
+                ["Foo", "x domain", "y domain", "top"],
+                ["Bar", "x2 domain", "y domain", "top"],
+                ["Series", "paper", "y domain", "bottom"],
+            ],
+        );
+        const names_shift = (annotations[0] as PlotlyObject).yshift as number;
+        assert.ok(names_shift < 0);
+        assert.ok(((annotations[2] as PlotlyObject).yshift as number) < names_shift);
+    });
+
+    it("names the separate sub-graphs beside a vertical series axis, standing up", () => {
+        const figure = changed_distributions_figure("ViolinDistribution", true, (graph) => {
+            graph.configuration.distribution.values_orientation = "HorizontalValues";
+            graph.configuration.series_axis.title = "Series";
+        });
+        assert.deepEqual(
+            (figure.layout.annotations as PlotlyObject[]).map((annotation) => [
+                annotation.text,
+                annotation.xref,
+                annotation.yref,
+                annotation.textangle,
+                annotation.xshift === undefined,
+            ]),
+            [
+                ["Foo", "x domain", "y domain", -90, true],
+                ["Bar", "x domain", "y2 domain", -90, true],
+                ["Series", "x domain", "paper", -90, false],
+            ],
+        );
+    });
+
+    it("names only the named separate sub-graphs, unless the series axis shows no names", () => {
+        const unnamed_figure = changed_distributions_figure("ViolinDistribution", true, (graph) => {
+            (graph.data.distributions[0] as DistributionData).name = null;
+        });
+        assert.deepEqual(
+            (unnamed_figure.layout.annotations as PlotlyObject[]).map((annotation) => annotation.text),
+            ["Bar"],
+        );
+        const nameless_figure = changed_distributions_figure("ViolinDistribution", true, (graph) => {
+            graph.configuration.series_axis.show_ticks = false;
+        });
+        assert.equal(nameless_figure.layout.annotations, undefined);
+    });
+
+    it("shows only the named overlaid distributions in the legend", () => {
+        const figure = changed_distributions_figure("ViolinDistribution", false, (graph) => {
+            (graph.data.distributions[1] as DistributionData).name = null;
+        });
+        assert.equal(figure.layout.showlegend, true);
+        assert.deepEqual(
+            figure.data.map((trace) => [trace.name, trace.showlegend]),
+            [
+                ["Foo", undefined],
+                [undefined, false],
+            ],
+        );
+        const nameless_figure = changed_distributions_figure("ViolinDistribution", false, (graph) => {
+            for (const distribution of graph.data.distributions) {
+                distribution.name = null;
+            }
+        });
+        assert.equal(nameless_figure.layout.showlegend, false);
+        assert.equal(nameless_figure.layout.legend2, undefined);
+        assert.deepEqual(
+            nameless_figure.data.map((trace) => trace.showlegend),
+            [undefined, undefined],
+        );
+    });
+
+    it("requires each separate sub-graph to be at least its minimal size along the density axis", () => {
+        const graph = distributions_graph("CurveDistribution", true);
+        graph.configuration.sub_graphs.minimal_size = 300;
+        graph.configuration.figure.size.width = 400;
+        assert.throws(
+            () => graph_to_figure(graph),
+            (error: unknown) => {
+                assert.ok(error instanceof InvalidGraphError);
+                assert.equal(error.path, "graph.configuration.figure.size.width");
+                assert.match(error.message, /^too low graph\.configuration\.figure\.size\.width: 400\n/);
+                assert.match(error.message, /\n1 gaps between graphs of 10: 10\n/);
+                assert.match(error.message, /\nwhich is less than: 600$/);
+                return true;
+            },
         );
     });
 });

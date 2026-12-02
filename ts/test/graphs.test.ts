@@ -41,6 +41,7 @@ const DRAWN_KINDS = [
     { kind: "bars", graph_class: BarsGraph, n_fixtures: 71, n_invalid_fixtures: 6 },
     { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 92, n_invalid_fixtures: 26 },
     { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 274, n_invalid_fixtures: 40 },
+    { kind: "distributions", graph_class: DistributionsGraph, n_fixtures: 299, n_invalid_fixtures: 47 },
 ] as const;
 
 // Why the size of a figure is checked when it is drawn.
@@ -48,6 +49,10 @@ const DRAWN_SIZE_REASON = "The size of a figure is checked when it is drawn, aga
 
 // The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
 const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
+    "distributions.invalid.minimal_size": DRAWN_SIZE_REASON,
+    "distributions.invalid.~values_titles":
+        "SomeGraphs.jl checks the titles of the values of the distributions when it draws them. Ours checks them " +
+        "when it validates the data, as it does for the lines and for the series of bars.",
     "points.position.value.~range":
         "The position of an axis' line is checked when it is drawn, against the range of the other axis.",
     "series_bars.horizontal.gap.minimal_size": DRAWN_SIZE_REASON,
@@ -226,15 +231,6 @@ describe("the orders of the graphs", () => {
 });
 
 describe("the graphs which aren't drawn", () => {
-    it("are a distributions graph", () => {
-        const graph = new DistributionsGraph();
-        const error = new Error("not implemented: drawing a DistributionsGraph");
-        assert.throws(() => graph_to_figure(graph), error);
-        assert.throws(() => {
-            validate_graph(graph);
-        }, error);
-    });
-
     it("are anything but a graph of a kind which is drawn", () => {
         const not_a_graph = {} as unknown as DrawnGraph;
         const error = new Error(

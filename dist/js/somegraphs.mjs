@@ -92630,7 +92630,7 @@ function shared_values_title(where, role, values_datas) {
   let title = null;
   let title_index = 0;
   for (const [index, values_data] of values_datas.entries()) {
-    const entry_title = values_data.title;
+    const entry_title = values_data?.title ?? null;
     if (entry_title !== null) {
       if (title === null) {
         title = entry_title;
@@ -93825,16 +93825,19 @@ function slanted_label_anchor(screen_angle, options) {
 
 // src/render/distributions.ts
 function validate_any_distribution_graph(graph) {
-  if (!(graph instanceof DistributionGraph)) {
-    throw new Error("not implemented: drawing a DistributionsGraph");
+  if (graph instanceof DistributionGraph) {
+    validate_distribution_graph_data(["data"], graph.data);
+    validate_distribution_graph_configuration(["configuration"], graph.configuration);
+    validate_distribution_graph(graph);
+  } else {
+    validate_distributions_graph_data(["data"], graph.data);
+    validate_distributions_graph_configuration(["configuration"], graph.configuration);
+    validate_distributions_graph(graph);
   }
-  validate_distribution_graph_data(["data"], graph.data);
-  validate_distribution_graph_configuration(["configuration"], graph.configuration);
-  validate_distribution_graph(graph);
 }
 function any_distribution_graph_to_figure(graph) {
   validate_any_distribution_graph(graph);
-  return distribution_graph_to_figure(graph);
+  return graph instanceof DistributionGraph ? distribution_graph_to_figure(graph) : distributions_graph_to_figure(graph);
 }
 var BOX_STYLES = /* @__PURE__ */ new Set(["BoxDistribution", "BoxOutliersDistribution"]);
 var BOXED_STYLES = /* @__PURE__ */ new Set([
@@ -93842,9 +93845,11 @@ var BOXED_STYLES = /* @__PURE__ */ new Set([
   "ViolinBoxDistribution",
   "CurveBoxDistribution"
 ]);
+var ANY_BOX_STYLES = /* @__PURE__ */ new Set([...BOX_STYLES, ...BOXED_STYLES]);
 var CURVE_STYLES = /* @__PURE__ */ new Set(["CurveDistribution", "CurveBoxDistribution"]);
 var DENSITY_STYLES = /* @__PURE__ */ new Set(["HistogramDistribution", "CumulativeDistribution"]);
 var TWIN_LOG_AXIS_INDEX = 2;
+var DISTRIBUTIONS_SCALE_GROUP = "Distributions";
 function validate_distribution_configuration(where, distribution) {
   const line_where = [...where, "line"];
   const line = distribution.line;
@@ -93897,6 +93902,19 @@ function validate_distribution_graph_configuration(where, configuration) {
   for (const side of ["low", "middle", "high"]) {
     validate_is_fraction([...cumulative_bands_where, side, "offset"], configuration.cumulative_bands[side].offset);
   }
+  validate_distribution_axes(where, configuration);
+  const style = configuration.distribution.style;
+  const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
+  const cumulative_bands = configuration.cumulative_bands;
+  if (style !== "CumulativeDistribution" && (cumulative_bands.low.offset !== null || cumulative_bands.middle.offset !== null || cumulative_bands.high.offset !== null)) {
+    throw new InvalidGraphError(
+      cumulative_bands_where,
+      `specified ${location(cumulative_bands_where)}
+for non-cumulative ${style_text}`
+    );
+  }
+}
+function validate_distribution_axes(where, configuration) {
   const density_axis = configuration.density_axis;
   if (density_axis.scale.log_base !== null) {
     const log_base_where = [...where, "density_axis", "scale", "log_base"];
@@ -93908,11 +93926,13 @@ function validate_distribution_graph_configuration(where, configuration) {
   validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
   validate_unpositioned_axis([...where, "density_axis"], density_axis);
   const style = configuration.distribution.style;
-  const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
   if (!DENSITY_STYLES.has(style) && !is_default_axis(density_axis)) {
     const density_axis_where = [...where, "density_axis"];
-    throw new InvalidGraphError(density_axis_where, `specified ${location(density_axis_where)}
-for ${style_text}`);
+    throw new InvalidGraphError(
+      density_axis_where,
+      `specified ${location(density_axis_where)}
+for ${location([...where, "distribution", "style"])}: ${style}`
+    );
   }
   if (density_axis.scale.percent && !configuration.distribution.normalize) {
     const percent_where = [...where, "density_axis", "scale", "percent"];
@@ -93922,12 +93942,47 @@ for ${style_text}`);
 without ${location([...where, "distribution", "normalize"])}`
     );
   }
-  const cumulative_bands = configuration.cumulative_bands;
-  if (style !== "CumulativeDistribution" && (cumulative_bands.low.offset !== null || cumulative_bands.middle.offset !== null || cumulative_bands.high.offset !== null)) {
+}
+function validate_distributions_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_distribution_configuration([...where, "distribution"], configuration.distribution);
+  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+  validate_axis_configuration([...where, "density_axis"], configuration.density_axis);
+  const sub_graphs_where = [...where, "sub_graphs"];
+  validate_sub_graphs_configuration(sub_graphs_where, configuration.sub_graphs);
+  const separate_text = `(no ${location([...sub_graphs_where, "separate"])})`;
+  if (!configuration.sub_graphs.separate && ANY_BOX_STYLES.has(configuration.distribution.style)) {
     throw new InvalidGraphError(
-      cumulative_bands_where,
-      `specified ${location(cumulative_bands_where)}
-for non-cumulative ${style_text}`
+      [...sub_graphs_where, "separate"],
+      `overlay ${separate_text} for box distributions`
+    );
+  }
+  validate_distribution_axes(where, configuration);
+  const series_axis_where = [...where, "series_axis"];
+  const series_axis = configuration.series_axis;
+  validate_unpositioned_axis(series_axis_where, series_axis);
+  validate_axis_configuration(series_axis_where, series_axis);
+  if (!is_categorical_axis(series_axis)) {
+    throw new InvalidGraphError(
+      series_axis_where,
+      `specified numeric or grid fields of ${location(series_axis_where)}
+(only show_ticks, ticks_angle and title apply to the cross-series names)`
+    );
+  }
+  if (!configuration.sub_graphs.separate && !is_default_axis(series_axis)) {
+    throw new InvalidGraphError(
+      series_axis_where,
+      `specified ${location(series_axis_where)}
+for overlay ${separate_text}`
+    );
+  }
+  if (configuration.density_axis.title !== null && series_axis.title !== null) {
+    const density_title_where = [...where, "density_axis", "title"];
+    throw new InvalidGraphError(
+      density_title_where,
+      `can't specify both ${location(density_title_where)}
+and ${location([...series_axis_where, "title"])}`
     );
   }
 }
@@ -93959,6 +94014,17 @@ function validate_distribution_graph_data(where, data) {
     throw new InvalidGraphError(distribution_where, `not is_shown ${location(distribution_where)}`);
   }
 }
+function validate_distributions_graph_data(where, data) {
+  const distributions_where = [...where, "distributions"];
+  validate_vector_is_not_empty(distributions_where, data.distributions);
+  validate_vector_length([...where, "order"], data.order, distributions_where, data.distributions.length);
+  validate_order_is_permutation([...where, "order"], data.order);
+  validate_vector_entries(distributions_where, data.distributions, null, (distribution, distribution_where) => {
+    validate_distribution_data(distribution_where, distribution);
+  });
+  validate_some_are_shown(distributions_where, data.distributions);
+  distributions_value_axis_title(data);
+}
 function validate_distribution_graph(graph) {
   const data = graph.data;
   const configuration = graph.configuration;
@@ -93984,6 +94050,51 @@ for non-cumulative ${location(["configuration", "distribution", "style"])}: ${st
     validate_is_fraction(["data", "cumulative_bands", offset_field], cumulative_bands[offset_field]);
   }
   validate_pointless_hovers(["data", "distribution"], data.distribution, style);
+}
+function validate_distributions_graph(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const style = configuration.distribution.style;
+  data.distributions.forEach((distribution, distribution_index) => {
+    const distribution_where = ["data", "distributions", distribution_index];
+    validate_values(
+      [...distribution_where, "values", "vector"],
+      numeric_values(distribution.values),
+      ["configuration", "value_axis"],
+      configuration.value_axis
+    );
+    validate_pointless_hovers(distribution_where, distribution, style);
+  });
+  validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
+  const density_axis_title = data.density_axis_title;
+  const series_axis_title = data.series_axis_title;
+  const density_title_where = ["data", "density_axis_title"];
+  const series_title_where = ["data", "series_axis_title"];
+  if (density_axis_title !== null && series_axis_title !== null) {
+    throw new InvalidGraphError(
+      density_title_where,
+      `can't specify both ${location(density_title_where)}: ${density_axis_title}
+and ${location(series_title_where)}: ${series_axis_title}`
+    );
+  }
+  if (series_axis_title !== null && !configuration.sub_graphs.separate) {
+    throw new InvalidGraphError(
+      series_title_where,
+      `can't specify ${location(series_title_where)}: ${series_axis_title}
+for overlay (no ${location(["configuration", "sub_graphs", "separate"])})`
+    );
+  }
+}
+function distributions_value_axis_title(data) {
+  return shared_values_title(
+    ["data", "distributions"],
+    "values",
+    data.distributions.map((distribution) => distribution.is_shown ? distribution.values : null)
+  );
+}
+function displayed_distributions(data) {
+  const distributions = data.distributions;
+  return shown_indices(data.order ?? distributions.map((_distribution, index) => index), distributions);
 }
 function validate_pointless_hovers(where, distribution, style) {
   if (style !== "BoxDistribution" && style !== "HistogramDistribution") {
@@ -94044,25 +94155,120 @@ function distribution_graph_to_figure(graph) {
       is_filled: line.is_filled,
       configuration,
       sub_graph: null,
-      implicit_values_range
+      implicit_values_range,
+      scale_group: null,
+      is_one_of_many: false,
+      has_legend: false
     })
   ];
   collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
+  return distribution_figure(graph, traces, {
+    implicit_values_range,
+    values_title: distribution.values.title,
+    legend_labels: [],
+    has_hovers: hovers !== null
+  });
+}
+function distributions_graph_to_figure(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const is_separate = configuration.sub_graphs.separate;
+  const implicit_values_range = { minimum: null, maximum: null };
+  const distributions_indices = displayed_distributions(data);
+  const n_distributions = distributions_indices.length;
+  const line = configuration.distribution.line;
+  const legend_labels = is_separate ? [] : distributions_indices.flatMap((distribution_index) => {
+    const name = data.distributions[distribution_index].name;
+    return name === null ? [] : [name];
+  });
+  let has_hovers = false;
+  const traces = distributions_indices.map((distribution_index, position) => {
+    const distribution = data.distributions[distribution_index];
+    const values = displayed_values(distribution);
+    const hovers = displayed_hovers(distribution, values.length, configuration.distribution.points_title);
+    has_hovers ||= hovers !== null;
+    const trace = distribution_trace({
+      values,
+      hovers,
+      name: distribution.name,
+      color: distribution.color ?? line.color,
+      width: line.width,
+      is_filled: line.is_filled,
+      configuration,
+      sub_graph: distribution_sub_graph(configuration, position + 1, n_distributions),
+      implicit_values_range,
+      scale_group: DISTRIBUTIONS_SCALE_GROUP,
+      is_one_of_many: !is_separate,
+      has_legend: legend_labels.length > 0
+    });
+    collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
+    return trace;
+  });
+  return distribution_figure(graph, traces, {
+    implicit_values_range,
+    values_title: distributions_value_axis_title(data),
+    legend_labels,
+    has_hovers
+  });
+}
+function distribution_sub_graph(configuration, index, n_distributions) {
+  return {
+    index,
+    n_graphs: n_distributions,
+    graphs_gap: sub_graphs_gap(configuration.sub_graphs),
+    is_mirrored: false,
+    n_annotations: 0,
+    annotation_size: null
+  };
+}
+function n_density_axes(graph) {
+  if (graph instanceof DistributionGraph || !graph.configuration.sub_graphs.separate) {
+    return 1;
+  }
+  return displayed_distributions(graph.data).length;
+}
+function distributions_data_sizing(graph) {
+  const configuration = graph.configuration;
+  const sub_graphs = configuration.sub_graphs;
+  const n_distributions = displayed_distributions(graph.data).length;
+  const gaps = sub_graphs_gaps({
+    n_graphs: n_distributions,
+    graphs_gap: sub_graphs_gap(sub_graphs),
+    is_mirrored: false
+  });
+  const least_density_length = sub_graphs.separate ? n_distributions * sub_graphs.minimal_size : 0;
+  const { width, height } = configuration.figure.minimal_net_data_size;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  return {
+    overheads: { width: [], height: [] },
+    gaps: is_vertical ? { width: gaps, height: [] } : { width: [], height: gaps },
+    least_net_size: is_vertical ? { width: Math.max(width, least_density_length), height } : { width, height: Math.max(height, least_density_length) }
+  };
+}
+function distribution_figure(graph, traces, options) {
+  const configuration = graph.configuration;
   if (configuration.value_axis.scale.log_base === "Log10Base") {
     const [value_axis_letter] = axes_letters(configuration.distribution);
-    push_twin_log_axis_traces(traces, { letter: value_axis_letter, twin_index: TWIN_LOG_AXIS_INDEX });
+    push_twin_log_axis_traces(traces, {
+      letter: value_axis_letter,
+      twin_index: TWIN_LOG_AXIS_INDEX,
+      n_cross_axes: n_density_axes(graph)
+    });
   }
-  const sizing = default_data_sizing(configuration.figure);
-  const layout = finalize_layout(
-    configuration.figure,
-    sizing,
-    (size, plot_size) => distribution_layout(graph, {
+  const sizing = graph instanceof DistributionGraph ? default_data_sizing(configuration.figure) : distributions_data_sizing(graph);
+  const final_pixel_patches = { value: null };
+  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+    const pixel_patches = { scalars: {}, patches: [] };
+    final_pixel_patches.value = pixel_patches;
+    return distribution_layout(graph, {
+      ...options,
       size,
+      plot_size,
       sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-      implicit_values_range,
-      has_hovers: hovers !== null
-    })
-  );
+      pixel_patches
+    });
+  });
+  set_layout_pixel_patches(layout, final_pixel_patches.value);
   return plotly_figure(traces, layout);
 }
 function histogram_density_histnorm(configuration) {
@@ -94113,7 +94319,7 @@ function cumulative_curve(scaled_values, hovers, options) {
   };
 }
 function distribution_trace(options) {
-  const { values, hovers, name, color, width, is_filled, configuration } = options;
+  const { values, hovers, name, color, width, is_filled, configuration, is_one_of_many } = options;
   const distribution = configuration.distribution;
   const style = distribution.style;
   const is_vertical = distribution.values_orientation === "VerticalValues";
@@ -94124,11 +94330,12 @@ function distribution_trace(options) {
     values_orientation: distribution.values_orientation
   });
   const axes = {
-    xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
-    yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
+    xaxis: plotly_axis("x", x_axis_index, { is_short: true, is_forced: is_one_of_many }),
+    yaxis: plotly_axis("y", y_axis_index, { is_short: true, is_forced: is_one_of_many }),
     x0,
     y0
   };
+  const showlegend = options.has_legend && name === null ? false : null;
   if (style === "CumulativeDistribution") {
     const curve = cumulative_curve(scaled_values, hovers, {
       is_descending: distribution.cumulative_descending,
@@ -94142,6 +94349,7 @@ function distribution_trace(options) {
       ...axes,
       mode: "lines",
       name,
+      showlegend,
       text: curve.hovers,
       hovertemplate: curve.hovers === null ? null : "%{text}<extra></extra>",
       hoverinfo: curve.hovers === null ? "none" : null,
@@ -94155,10 +94363,11 @@ function distribution_trace(options) {
   if (!is_histogram) {
     fillcolor = !is_filled ? NO_COLOR : color === null ? null : fill_color(color);
   }
+  const overlaid_places = is_one_of_many && !is_histogram ? scaled_values.map(() => is_vertical ? "X" : "Y") : null;
   return {
     type: BOX_STYLES.has(style) ? "box" : is_histogram ? "histogram" : "violin",
-    x: is_vertical ? null : scaled_values,
-    y: is_vertical ? scaled_values : null,
+    x: is_vertical ? overlaid_places : scaled_values,
+    y: is_vertical ? scaled_values : overlaid_places,
     ...axes,
     histnorm: histogram_density_histnorm(configuration),
     orientation: is_histogram ? null : is_vertical ? "v" : "h",
@@ -94166,6 +94375,7 @@ function distribution_trace(options) {
     box: { visible: BOXED_STYLES.has(style) },
     boxpoints: style === "BoxOutliersDistribution" ? "outliers" : style === "BoxDistribution" ? false : null,
     name,
+    showlegend,
     text: points_hovers,
     // The hover is the text alone, on the points alone, without Plotly's statistics of the whole distribution.
     hovertemplate: points_hovers === null ? null : "%{text}<extra></extra>",
@@ -94175,45 +94385,48 @@ function distribution_trace(options) {
     line: { color: is_histogram ? null : color, width: is_histogram ? null : width },
     fillcolor,
     marker: { color: is_histogram ? color : null },
+    // Overlaid histograms are half-transparent, like the fills of the other styles.
+    opacity: is_histogram && is_one_of_many ? 0.5 : null,
+    scalegroup: options.scale_group,
     spanmode: "hard"
   };
 }
 function distribution_layout(graph, options) {
-  const { size, sides_content, has_hovers } = options;
+  const { size, plot_size, sides_content, legend_labels, pixel_patches } = options;
   const configuration = graph.configuration;
-  const distribution = graph.data.distribution;
   const value_axis = configuration.value_axis;
-  const density_axis = configuration.density_axis;
   const style = configuration.distribution.style;
   const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
   const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
-  const density_axis_name = `${density_axis_letter}axis`;
   const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
+  const pixel_length = is_vertical ? plot_size.width : plot_size.height;
   const shapes = [];
   const push_value_bands_shapes = is_vertical ? push_horizontal_bands_shapes : push_vertical_bands_shapes;
-  push_value_bands_shapes(
-    shapes,
-    value_axis,
-    scaled_values_range,
-    graph.data.value_bands,
-    configuration.value_bands,
-    {
-      is_plotly_log: false
-    }
-  );
+  for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
+    const density_ref = plotly_axis(density_axis_letter, density_axis_index, { is_short: true, is_forced: true });
+    push_value_bands_shapes(
+      shapes,
+      value_axis,
+      scaled_values_range,
+      graph.data.value_bands,
+      configuration.value_bands,
+      { cross_ref: `${density_ref} domain`, is_plotly_log: false }
+    );
+  }
+  const has_legend = legend_labels.length > 0;
   const layout = plotly_layout(configuration.figure, {
     size,
     sides_content,
     title: graph.data.figure_title,
-    has_legend: false,
-    has_hovers,
+    has_legend,
+    has_hovers: options.has_hovers,
     shapes
   });
   if (style === "HistogramDistribution") {
     layout.bargap = 0;
     layout.barmode = "overlay";
   }
-  const value_axis_title = distribution.values.title ?? value_axis.title;
+  const value_axis_title = options.values_title ?? value_axis.title;
   if (value_axis.scale.log_base === "Log10Base") {
     set_layout_twin_log_axis(layout, {
       letter: value_axis_letter,
@@ -94231,33 +94444,73 @@ function distribution_layout(graph, options) {
       line_place: null
     });
   }
+  if (graph instanceof DistributionGraph) {
+    set_layout_distribution_density_axis(layout, graph, { sides_content, shapes });
+  } else {
+    set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length, pixel_patches });
+    if (graph.configuration.sub_graphs.separate) {
+      push_series_annotations(layout, graph, { sides_content, pixel_length });
+    }
+  }
+  if (has_legend) {
+    set_layout_legend(layout, 1, null);
+    const item = legend_side_panel_item({
+      legend: plotly_legend(1),
+      labels: legend_labels,
+      title: null,
+      legend_configuration: null,
+      default_order: CATEGORICAL_LEGEND_ORDER,
+      sides_content
+    });
+    place_side_panel(layout, configuration.figure, [item], { sides_content, pixel_patches });
+  }
+  set_layout_margins(layout, configuration.figure, sides_content);
+  return layout;
+}
+function configured_density_range(density_axis) {
   const density_scale = density_axis.scale;
-  const density_range = {
+  return {
     minimum: density_scale.minimum === null ? null : scale_axis_value(density_scale, density_scale.minimum),
     maximum: density_scale.maximum === null ? null : scale_axis_value(density_scale, density_scale.maximum)
   };
+}
+function cumulative_density_range(configuration, n_values) {
+  const density_range = configured_density_range(configuration.density_axis);
+  let cumulative_maximum = n_values;
+  if (configuration.density_axis.scale.percent) {
+    cumulative_maximum = 100;
+  } else if (configuration.distribution.normalize) {
+    cumulative_maximum = 1;
+  }
+  return { minimum: density_range.minimum ?? 0, maximum: density_range.maximum ?? cumulative_maximum };
+}
+function histogram_density_axis_labels_range(configuration, density_range, n_values) {
+  const labels_range = histogram_density_labels_range(configuration, n_values);
+  return {
+    minimum: density_range.minimum ?? labels_range.minimum,
+    maximum: density_range.maximum ?? labels_range.maximum
+  };
+}
+function set_layout_distribution_density_axis(layout, graph, options) {
+  const { sides_content, shapes } = options;
+  const configuration = graph.configuration;
+  const distribution = graph.data.distribution;
+  const density_axis = configuration.density_axis;
+  const style = configuration.distribution.style;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  const [, density_axis_letter] = axes_letters(configuration.distribution);
+  const density_axis_name = `${density_axis_letter}axis`;
   const density_axis_title = distribution.name ?? density_axis.title;
   const n_values = displayed_values(distribution).length;
   if (style === "CumulativeDistribution") {
-    let cumulative_maximum = n_values;
-    let bands_scale = n_values;
-    if (density_scale.percent) {
-      cumulative_maximum = 100;
-      bands_scale = 1;
-    } else if (configuration.distribution.normalize) {
-      cumulative_maximum = 1;
-      bands_scale = 1;
-    }
-    const cumulative_range = {
-      minimum: density_range.minimum ?? 0,
-      maximum: density_range.maximum ?? cumulative_maximum
-    };
+    const cumulative_range = cumulative_density_range(configuration, n_values);
     set_layout_axis(layout, density_axis_name, density_axis, {
       sides_content,
       title: density_axis_title,
       range: cumulative_range,
       line_place: null
     });
+    const is_count = !density_axis.scale.percent && !configuration.distribution.normalize;
     const push_cumulative_bands_shapes = is_vertical ? push_vertical_bands_shapes : push_horizontal_bands_shapes;
     push_cumulative_bands_shapes(
       shapes,
@@ -94265,29 +94518,162 @@ function distribution_layout(graph, options) {
       cumulative_range,
       graph.data.cumulative_bands,
       configuration.cumulative_bands,
-      { bands_scale }
+      { bands_scale: is_count ? n_values : 1 }
     );
   } else if (style === "HistogramDistribution") {
-    const labels_range = histogram_density_labels_range(configuration, n_values);
+    const density_range = configured_density_range(density_axis);
     set_layout_axis(layout, density_axis_name, density_axis, {
       sides_content,
       title: density_axis_title,
       range: density_range,
-      labels_range: {
-        minimum: density_range.minimum ?? labels_range.minimum,
-        maximum: density_range.maximum ?? labels_range.maximum
-      },
+      labels_range: histogram_density_axis_labels_range(configuration, density_range, n_values),
       line_place: null
     });
   } else {
     set_layout_tickless_density_axis(layout, density_axis_name, {
       title: distribution.name,
       title_font_size: density_axis.title_font_size,
-      sides_content
+      sides_content,
+      domain: null
     });
   }
-  set_layout_margins(layout, configuration.figure, sides_content);
-  return layout;
+}
+function set_layout_distributions_density_axes(layout, graph, options) {
+  const { sides_content, pixel_length, pixel_patches } = options;
+  const configuration = graph.configuration;
+  const density_axis = configuration.density_axis;
+  const style = configuration.distribution.style;
+  const [, density_axis_letter] = axes_letters(configuration.distribution);
+  const is_separate = configuration.sub_graphs.separate;
+  const title = is_separate ? null : graph.data.density_axis_title;
+  const density_range = configured_density_range(density_axis);
+  const distributions = graph.data.distributions;
+  const n_values_per_distribution = displayed_distributions(graph.data).map(
+    (distribution_index) => displayed_values(distributions[distribution_index]).length
+  );
+  const n_distributions = n_values_per_distribution.length;
+  const most_n_values = Math.max(...n_values_per_distribution);
+  for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
+    const axis = plotly_axis(density_axis_letter, density_axis_index);
+    const sub_graph = distribution_sub_graph(configuration, density_axis_index, n_distributions);
+    const domain = plotly_sub_graph_domain(sub_graph, pixel_length);
+    add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
+    if (style === "CumulativeDistribution") {
+      const n_values = is_separate ? n_values_per_distribution[density_axis_index - 1] : most_n_values;
+      set_layout_axis(layout, axis, density_axis, {
+        sides_content,
+        title,
+        range: cumulative_density_range(configuration, n_values),
+        line_place: null,
+        domain
+      });
+    } else if (style === "HistogramDistribution") {
+      set_layout_axis(layout, axis, density_axis, {
+        sides_content,
+        title,
+        range: density_range,
+        labels_range: histogram_density_axis_labels_range(configuration, density_range, most_n_values),
+        line_place: null,
+        domain
+      });
+    } else {
+      set_layout_tickless_density_axis(layout, axis, {
+        title,
+        title_font_size: density_axis.title_font_size,
+        sides_content,
+        domain
+      });
+    }
+  }
+}
+function push_series_annotations(layout, graph, options) {
+  const { sides_content, pixel_length } = options;
+  const configuration = graph.configuration;
+  const series_axis = configuration.series_axis;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
+  const is_vertical_series_axis = !is_vertical;
+  const names = displayed_distributions(graph.data).map(
+    (distribution_index) => graph.data.distributions[distribution_index].name
+  );
+  const font_size = series_axis.ticks_font_size;
+  const screen_angle = axis_screen_ticks_angle(series_axis.ticks_angle ?? 0, is_vertical_series_axis);
+  const has_density_labels = configuration.density_axis.show_ticks && DENSITY_STYLES.has(configuration.distribution.style);
+  const density_labels_depth = has_density_labels ? is_vertical ? sides_content.bottom : sides_content.left : 0;
+  const names_shift = has_density_labels ? -density_labels_depth : null;
+  const value_ref = `${value_axis_letter} domain`;
+  const plotly_annotations = layout.annotations ??= [];
+  const names_widths = [];
+  const names_positions = [];
+  if (series_axis.show_ticks) {
+    names.forEach((name, position) => {
+      if (name === null) {
+        return;
+      }
+      const index = position + 1;
+      const density_axis = plotly_axis(density_axis_letter, index, { is_short: true, is_forced: true });
+      const density_ref = `${density_axis} domain`;
+      plotly_annotations.push({
+        text: name,
+        font: { size: font_size },
+        textangle: screen_angle === 0 ? null : screen_angle,
+        x: is_vertical ? 0.5 : 0,
+        xref: is_vertical ? density_ref : value_ref,
+        xanchor: is_vertical ? "center" : "right",
+        xshift: is_vertical ? null : names_shift,
+        y: is_vertical ? 0 : 0.5,
+        yref: is_vertical ? value_ref : density_ref,
+        yanchor: is_vertical ? "top" : "middle",
+        yshift: is_vertical ? names_shift : null,
+        showarrow: false,
+        automargin: true
+      });
+      const sub_graph = distribution_sub_graph(configuration, index, names.length);
+      const [domain_start, domain_end] = plotly_sub_graph_domain(sub_graph, pixel_length) ?? [0, 1];
+      names_widths.push(text_width(name, font_size));
+      names_positions.push((domain_start + domain_end) / 2);
+    });
+  }
+  const data = graph.data;
+  const series_title = data.series_axis_title ?? data.density_axis_title ?? series_axis.title ?? configuration.density_axis.title;
+  const is_named = names_widths.length > 0;
+  const names_height = is_named ? font_size : 0;
+  const names_gap = is_named ? PLOTLY_ANNOTATION_PADDING : 0;
+  const names_depth = names_gap + rotated_label_extent({
+    width: Math.max(0, ...names_widths),
+    height: names_height,
+    screen_angle,
+    is_vertical_axis: is_vertical_series_axis
+  }).depth;
+  add_labels(sides_content, {
+    widths: names_widths,
+    positions: names_positions,
+    height: names_height,
+    screen_angle,
+    is_vertical_axis: is_vertical_series_axis,
+    gap: density_labels_depth + names_gap,
+    title_height: series_title === null ? 0 : series_axis.title_font_size,
+    standoff: AXIS_TITLE_STANDOFF
+  });
+  if (series_title !== null) {
+    const title_font_size = series_axis.title_font_size;
+    const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + title_font_size;
+    plotly_annotations.push({
+      text: series_title,
+      font: { size: title_font_size },
+      textangle: is_vertical ? null : -90,
+      x: is_vertical ? 0.5 : 0,
+      xref: is_vertical ? "paper" : value_ref,
+      xanchor: is_vertical ? "center" : "left",
+      xshift: is_vertical ? null : -names_clearance,
+      y: is_vertical ? 0 : 0.5,
+      yref: is_vertical ? value_ref : "paper",
+      yanchor: is_vertical ? "bottom" : "middle",
+      yshift: is_vertical ? -names_clearance : null,
+      showarrow: false,
+      automargin: true
+    });
+  }
 }
 function set_layout_tickless_density_axis(layout, axis, options) {
   const { title, title_font_size, sides_content } = options;
@@ -94296,7 +94682,7 @@ function set_layout_tickless_density_axis(layout, axis, options) {
     plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
     plotly_axis_title.font = { size: title_font_size };
   }
-  layout[axis] = { showticklabels: false, title: plotly_axis_title, automargin: true };
+  layout[axis] = { showticklabels: false, title: plotly_axis_title, automargin: true, domain: options.domain };
   add_labels(sides_content, {
     widths: [],
     positions: [],

@@ -3797,23 +3797,23 @@ export function axis_line_place(
 
 /**
  * The title shared by the values data of a role (e.g. `x`) of the entries of a field (e.g. the `x` of each of the
- * `lines`): the one title among them, if any.
+ * `lines`): the one title among them, if any. An entry without values data (e.g. a hidden one) takes no part.
  *
  * @param where Where the entries are.
  * @param role The role of the values data in each entry.
- * @param values_datas The values data of the role of each entry.
+ * @param values_datas The values data of the role of each entry, or `null` for an entry which takes no part.
  * @returns The shared title, if any.
  * @throws {InvalidGraphError} If two entries have different titles.
  */
 export function shared_values_title(
     where: Where,
     role: string,
-    values_datas: readonly VectorValuesData[],
+    values_datas: readonly (VectorValuesData | null)[],
 ): string | null {
     let title: string | null = null;
     let title_index = 0;
     for (const [index, values_data] of values_datas.entries()) {
-        const entry_title = values_data.title;
+        const entry_title = values_data?.title ?? null;
         if (entry_title !== null) {
             if (title === null) {
                 title = entry_title;

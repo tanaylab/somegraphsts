@@ -74,6 +74,14 @@ histogram or of a cumulative curve, and has no ticks otherwise. Plotly picks wha
 histogram isn't given. On a <code>Log10Base</code> value axis, Plotly is given the log values, on a hidden linear axis, so it
 computes the distribution of the logs. A twin Plotly log axis over it shows the ticks of the real values. The
 cumulative bands are lines across the plot at fractions of the counts, and the fills between them.</p>
+<p>A distributions graph draws each shown distribution as a distribution graph draws its distribution, in the order of
+the data's <code>order</code> (if any), on a shared value axis. The densities of all the distributions have the same scale. By
+default, each distribution is a separate sub-graph along the density axis, with a density axis of its own. The value
+bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
+have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
+order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only
+the named distributions are in it. The box styles can't be overlaid. The pixels of the gaps between the sub-graphs
+stay the same when the page's script draws the figure at another size.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>

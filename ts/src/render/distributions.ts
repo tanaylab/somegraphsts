@@ -9,16 +9,21 @@ import {
     type DistributionGraphConfiguration,
     type DistributionGraphData,
     type DistributionsGraph,
+    type DistributionsGraphConfiguration,
+    type DistributionsGraphData,
     type DistributionStyle,
     type MaybePixelSize,
 } from "../schema/types.ts";
 import {
+    is_categorical_axis,
     is_default_axis,
     joined_hovers,
     type MaybeRange,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
+    type Size,
+    sub_graphs_gap,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_entities_order,
@@ -26,37 +31,56 @@ import {
     validate_hover_formats,
     validate_hover_lines_length,
     validate_line_configuration,
+    validate_some_are_shown,
+    validate_sub_graphs_configuration,
     validate_unpositioned_axis,
 } from "./common.ts";
+import { text_width } from "./text_widths.ts";
 import {
     add_labels,
+    add_sub_graph_domain_pixel_patch,
+    axis_screen_ticks_angle,
     AXIS_TITLE_STANDOFF,
+    CATEGORICAL_LEGEND_ORDER,
     collect_hidden_range,
     collect_range,
+    type DataSizing,
     default_data_sizing,
     entities_hovers,
     fill_color,
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
+    legend_side_panel_item,
     masked_values,
     NO_COLOR,
     numeric_values,
+    type PixelPatches,
+    place_side_panel,
+    PLOTLY_ANNOTATION_PADDING,
     plotly_axis,
     plotly_figure,
     plotly_layout,
+    plotly_legend,
     plotly_sub_graph_axes,
+    plotly_sub_graph_domain,
     plotly_title,
     type PlotlyLayout,
     push_horizontal_bands_shapes,
     push_twin_log_axis_traces,
     push_vertical_bands_shapes,
+    rotated_label_extent,
     scale_axis_value,
     scale_axis_values,
     set_layout_axis,
+    set_layout_legend,
     set_layout_margins,
+    set_layout_pixel_patches,
     set_layout_twin_log_axis,
+    shared_values_title,
+    shown_indices,
     SidesContent,
+    sub_graphs_gaps,
     type SubGraph,
     validate_graph_bands,
     validate_numeric_values,
@@ -70,6 +94,8 @@ import {
     validate_is_at_most,
     validate_is_color,
     validate_mask_is_not_empty,
+    validate_order_is_permutation,
+    validate_vector_entries,
     validate_vector_is_not_empty,
     validate_vector_length,
     type Where,
@@ -78,25 +104,29 @@ import {
 /** A distribution graph: a distribution graph or a distributions graph. */
 export type AnyDistributionGraph = DistributionGraph | DistributionsGraph;
 
+// The configuration of a distribution graph or of a distributions graph.
+type AnyDistributionGraphConfiguration = DistributionGraphConfiguration | DistributionsGraphConfiguration;
+
 /**
- * Validate a distribution graph before it is drawn: its data, its configuration, and their combination. Drawing a
- * distributions graph is not implemented.
+ * Validate a distribution graph before it is drawn: its data, its configuration, and their combination.
  *
  * @param graph The graph.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function validate_any_distribution_graph(graph: AnyDistributionGraph): void {
-    if (!(graph instanceof DistributionGraph)) {
-        throw new Error("not implemented: drawing a DistributionsGraph");
+    if (graph instanceof DistributionGraph) {
+        validate_distribution_graph_data(["data"], graph.data);
+        validate_distribution_graph_configuration(["configuration"], graph.configuration);
+        validate_distribution_graph(graph);
+    } else {
+        validate_distributions_graph_data(["data"], graph.data);
+        validate_distributions_graph_configuration(["configuration"], graph.configuration);
+        validate_distributions_graph(graph);
     }
-    validate_distribution_graph_data(["data"], graph.data);
-    validate_distribution_graph_configuration(["configuration"], graph.configuration);
-    validate_distribution_graph(graph);
 }
 
 /**
- * The Plotly figure of a distribution graph, after validating it (see `graph_to_figure`). Drawing a distributions
- * graph is not implemented.
+ * The Plotly figure of a distribution graph, after validating it (see `graph_to_figure`).
  *
  * @param graph The graph.
  * @returns The figure.
@@ -104,7 +134,9 @@ export function validate_any_distribution_graph(graph: AnyDistributionGraph): vo
  */
 export function any_distribution_graph_to_figure(graph: AnyDistributionGraph): PlotlyFigure {
     validate_any_distribution_graph(graph);
-    return distribution_graph_to_figure(graph as DistributionGraph);
+    return graph instanceof DistributionGraph
+        ? distribution_graph_to_figure(graph)
+        : distributions_graph_to_figure(graph);
 }
 
 // The styles which are drawn as a Plotly box.
@@ -117,6 +149,10 @@ const BOXED_STYLES: ReadonlySet<DistributionStyle> = new Set([
     "CurveBoxDistribution",
 ]);
 
+// The styles which draw a box of any kind (with or without outliers, on its own or inside a curve or a violin). These
+// can't be overlaid.
+const ANY_BOX_STYLES: ReadonlySet<DistributionStyle> = new Set([...BOX_STYLES, ...BOXED_STYLES]);
+
 // The styles which draw only the positive half of a violin.
 const CURVE_STYLES: ReadonlySet<DistributionStyle> = new Set(["CurveDistribution", "CurveBoxDistribution"]);
 
@@ -125,6 +161,9 @@ const DENSITY_STYLES: ReadonlySet<DistributionStyle> = new Set(["HistogramDistri
 
 // The (1-based) index of the twin Plotly log axis of a `Log10Base` value axis (see `set_layout_twin_log_axis`).
 const TWIN_LOG_AXIS_INDEX = 2;
+
+// The Plotly scale group of the traces of a distributions graph, so Plotly scales their densities alike.
+const DISTRIBUTIONS_SCALE_GROUP = "Distributions";
 
 // Validate the configuration of the distribution. Plotly draws only solid lines. A histogram has neither a line nor an
 // unfilled bar. Only a histogram or a cumulative curve may be normalized, and only a cumulative curve may descend.
@@ -170,9 +209,8 @@ function validate_distribution_configuration(where: Where, distribution: Distrib
     }
 }
 
-// Validate the configuration of a distribution graph. No axis is positioned. The density axis can't be a log axis. It
-// is left at its default, except for a histogram or a cumulative curve, and its percent requires normalizing. Only a
-// cumulative curve has cumulative bands, whose offsets are fractions.
+// Validate the configuration of a distribution graph. Only a cumulative curve has cumulative bands, whose offsets are
+// fractions. The axes are as `validate_distribution_axes` requires.
 function validate_distribution_graph_configuration(where: Where, configuration: DistributionGraphConfiguration): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
     validate_distribution_configuration([...where, "distribution"], configuration.distribution);
@@ -185,6 +223,28 @@ function validate_distribution_graph_configuration(where: Where, configuration: 
         validate_is_fraction([...cumulative_bands_where, side, "offset"], configuration.cumulative_bands[side].offset);
     }
 
+    validate_distribution_axes(where, configuration);
+
+    const style = configuration.distribution.style;
+    const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
+    const cumulative_bands = configuration.cumulative_bands;
+    if (
+        style !== "CumulativeDistribution" &&
+        (cumulative_bands.low.offset !== null ||
+            cumulative_bands.middle.offset !== null ||
+            cumulative_bands.high.offset !== null)
+    ) {
+        throw new InvalidGraphError(
+            cumulative_bands_where,
+            `specified ${location(cumulative_bands_where)}\nfor non-cumulative ${style_text}`,
+        );
+    }
+}
+
+// Validate the value axis and the density axis of the configuration of a distribution graph or a distributions graph.
+// Neither is positioned. The density axis can't be a log axis. It is left at its default, except for a histogram or a
+// cumulative curve, and its percent requires normalizing.
+function validate_distribution_axes(where: Where, configuration: AnyDistributionGraphConfiguration): void {
     const density_axis = configuration.density_axis;
     if (density_axis.scale.log_base !== null) {
         const log_base_where = [...where, "density_axis", "scale", "log_base"];
@@ -198,10 +258,13 @@ function validate_distribution_graph_configuration(where: Where, configuration: 
     validate_unpositioned_axis([...where, "density_axis"], density_axis);
 
     const style = configuration.distribution.style;
-    const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
     if (!DENSITY_STYLES.has(style) && !is_default_axis(density_axis)) {
         const density_axis_where = [...where, "density_axis"];
-        throw new InvalidGraphError(density_axis_where, `specified ${location(density_axis_where)}\nfor ${style_text}`);
+        throw new InvalidGraphError(
+            density_axis_where,
+            `specified ${location(density_axis_where)}\n` +
+                `for ${location([...where, "distribution", "style"])}: ${style}`,
+        );
     }
 
     if (density_axis.scale.percent && !configuration.distribution.normalize) {
@@ -211,17 +274,59 @@ function validate_distribution_graph_configuration(where: Where, configuration: 
             `specified ${location(percent_where)}\n` + `without ${location([...where, "distribution", "normalize"])}`,
         );
     }
+}
 
-    const cumulative_bands = configuration.cumulative_bands;
-    if (
-        style !== "CumulativeDistribution" &&
-        (cumulative_bands.low.offset !== null ||
-            cumulative_bands.middle.offset !== null ||
-            cumulative_bands.high.offset !== null)
-    ) {
+// Validate the configuration of a distributions graph. The box styles can't be overlaid. The axes are as
+// `validate_distribution_axes` requires, and the series axis isn't positioned either. The series axis shows the names
+// of separate sub-graphs, so only its fields which apply to names may be specified, and an overlay leaves it at its
+// default. The density axis' title is a fallback title of the series axis, so both can't be specified.
+function validate_distributions_graph_configuration(
+    where: Where,
+    configuration: DistributionsGraphConfiguration,
+): void {
+    validate_figure_configuration([...where, "figure"], configuration.figure);
+    validate_distribution_configuration([...where, "distribution"], configuration.distribution);
+    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+    validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+    validate_axis_configuration([...where, "density_axis"], configuration.density_axis);
+
+    const sub_graphs_where = [...where, "sub_graphs"];
+    validate_sub_graphs_configuration(sub_graphs_where, configuration.sub_graphs);
+    const separate_text = `(no ${location([...sub_graphs_where, "separate"])})`;
+    if (!configuration.sub_graphs.separate && ANY_BOX_STYLES.has(configuration.distribution.style)) {
         throw new InvalidGraphError(
-            cumulative_bands_where,
-            `specified ${location(cumulative_bands_where)}\nfor non-cumulative ${style_text}`,
+            [...sub_graphs_where, "separate"],
+            `overlay ${separate_text} for box distributions`,
+        );
+    }
+
+    validate_distribution_axes(where, configuration);
+    const series_axis_where = [...where, "series_axis"];
+    const series_axis = configuration.series_axis;
+    validate_unpositioned_axis(series_axis_where, series_axis);
+    validate_axis_configuration(series_axis_where, series_axis);
+
+    if (!is_categorical_axis(series_axis)) {
+        throw new InvalidGraphError(
+            series_axis_where,
+            `specified numeric or grid fields of ${location(series_axis_where)}\n` +
+                "(only show_ticks, ticks_angle and title apply to the cross-series names)",
+        );
+    }
+
+    if (!configuration.sub_graphs.separate && !is_default_axis(series_axis)) {
+        throw new InvalidGraphError(
+            series_axis_where,
+            `specified ${location(series_axis_where)}\nfor overlay ${separate_text}`,
+        );
+    }
+
+    if (configuration.density_axis.title !== null && series_axis.title !== null) {
+        const density_title_where = [...where, "density_axis", "title"];
+        throw new InvalidGraphError(
+            density_title_where,
+            `can't specify both ${location(density_title_where)}\n` +
+                `and ${location([...series_axis_where, "title"])}`,
         );
     }
 }
@@ -263,6 +368,21 @@ function validate_distribution_graph_data(where: Where, data: DistributionGraphD
     }
 }
 
+// Validate the data of a distributions graph. There are some distributions, each valid, and some of them are shown.
+// The order (if any) lists each distribution once. The shown distributions share the title of their values (see
+// `distributions_value_axis_title`).
+function validate_distributions_graph_data(where: Where, data: DistributionsGraphData): void {
+    const distributions_where = [...where, "distributions"];
+    validate_vector_is_not_empty(distributions_where, data.distributions);
+    validate_vector_length([...where, "order"], data.order, distributions_where, data.distributions.length);
+    validate_order_is_permutation([...where, "order"], data.order);
+    validate_vector_entries(distributions_where, data.distributions, null, (distribution, distribution_where) => {
+        validate_distribution_data(distribution_where, distribution);
+    });
+    validate_some_are_shown(distributions_where, data.distributions);
+    distributions_value_axis_title(data);
+}
+
 // Validate the combination of the data and the configuration of a distribution graph. Along a log scale value axis,
 // the values plus the axis' log regularization must be above zero. Only a cumulative curve has cumulative bands, whose
 // offsets are fractions. A style without points has no hovers.
@@ -298,6 +418,62 @@ function validate_distribution_graph(graph: DistributionGraph): void {
     }
 
     validate_pointless_hovers(["data", "distribution"], data.distribution, style);
+}
+
+// Validate the combination of the data and the configuration of a distributions graph. Along a log scale value axis,
+// the values plus the axis' log regularization must be above zero. A style without points has no hovers. The data has
+// at most one of a title of the density axis and of the series axis, and an overlay has no series axis to title.
+function validate_distributions_graph(graph: DistributionsGraph): void {
+    const data = graph.data;
+    const configuration = graph.configuration;
+    const style = configuration.distribution.style;
+    data.distributions.forEach((distribution, distribution_index) => {
+        const distribution_where = ["data", "distributions", distribution_index];
+        validate_values(
+            [...distribution_where, "values", "vector"],
+            numeric_values(distribution.values),
+            ["configuration", "value_axis"],
+            configuration.value_axis,
+        );
+        validate_pointless_hovers(distribution_where, distribution, style);
+    });
+    validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
+
+    const density_axis_title = data.density_axis_title;
+    const series_axis_title = data.series_axis_title;
+    const density_title_where = ["data", "density_axis_title"];
+    const series_title_where = ["data", "series_axis_title"];
+    if (density_axis_title !== null && series_axis_title !== null) {
+        throw new InvalidGraphError(
+            density_title_where,
+            `can't specify both ${location(density_title_where)}: ${density_axis_title}\n` +
+                `and ${location(series_title_where)}: ${series_axis_title}`,
+        );
+    }
+    if (series_axis_title !== null && !configuration.sub_graphs.separate) {
+        throw new InvalidGraphError(
+            series_title_where,
+            `can't specify ${location(series_title_where)}: ${series_axis_title}\n` +
+                `for overlay (no ${location(["configuration", "sub_graphs", "separate"])})`,
+        );
+    }
+}
+
+// The title of the value axis of a distributions graph: the title of the values shared by its shown distributions, if
+// any. The hidden distributions aren't drawn, so their titles don't count.
+function distributions_value_axis_title(data: DistributionsGraphData): string | null {
+    return shared_values_title(
+        ["data", "distributions"],
+        "values",
+        data.distributions.map((distribution) => (distribution.is_shown ? distribution.values : null)),
+    );
+}
+
+// The (0-based) indices of the distributions of a distributions graph which are drawn, in the order they are drawn in:
+// reordered by the `order` (if any), leaving out the ones which aren't `is_shown`.
+function displayed_distributions(data: DistributionsGraphData): number[] {
+    const distributions = data.distributions;
+    return shown_indices(data.order ?? distributions.map((_distribution, index) => index), distributions);
 }
 
 // Validate that a distribution whose `style` draws no points (which are what show hovers) has no hovers: neither its
@@ -384,30 +560,161 @@ function distribution_graph_to_figure(graph: DistributionGraph): PlotlyFigure {
             configuration,
             sub_graph: null,
             implicit_values_range,
+            scale_group: null,
+            is_one_of_many: false,
+            has_legend: false,
         }),
     ];
     collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
 
+    return distribution_figure(graph, traces, {
+        implicit_values_range,
+        values_title: distribution.values.title,
+        legend_labels: [],
+        has_hovers: hovers !== null,
+    });
+}
+
+// The Plotly figure of a valid distributions graph (see `graph_to_figure`).
+function distributions_graph_to_figure(graph: DistributionsGraph): PlotlyFigure {
+    const data = graph.data;
+    const configuration = graph.configuration;
+    const is_separate = configuration.sub_graphs.separate;
+    const implicit_values_range: MaybeRange = { minimum: null, maximum: null };
+    const distributions_indices = displayed_distributions(data);
+    const n_distributions = distributions_indices.length;
+    const line = configuration.distribution.line;
+
+    // Only the named distributions of an overlay are shown in its legend. Separate sub-graphs are named on their own.
+    const legend_labels = is_separate
+        ? []
+        : distributions_indices.flatMap((distribution_index) => {
+              const name = (data.distributions[distribution_index] as DistributionData).name;
+              return name === null ? [] : [name];
+          });
+
+    let has_hovers = false;
+    const traces = distributions_indices.map((distribution_index, position) => {
+        const distribution = data.distributions[distribution_index] as DistributionData;
+        const values = displayed_values(distribution);
+        const hovers = displayed_hovers(distribution, values.length, configuration.distribution.points_title);
+        has_hovers ||= hovers !== null;
+        const trace = distribution_trace({
+            values,
+            hovers,
+            name: distribution.name,
+            color: distribution.color ?? line.color,
+            width: line.width,
+            is_filled: line.is_filled,
+            configuration,
+            sub_graph: distribution_sub_graph(configuration, position + 1, n_distributions),
+            implicit_values_range,
+            scale_group: DISTRIBUTIONS_SCALE_GROUP,
+            is_one_of_many: !is_separate,
+            has_legend: legend_labels.length > 0,
+        });
+        collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
+        return trace;
+    });
+
+    return distribution_figure(graph, traces, {
+        implicit_values_range,
+        values_title: distributions_value_axis_title(data),
+        legend_labels,
+        has_hovers,
+    });
+}
+
+// The sub-graph (of a 1-based `index`) of a distribution among the `n_distributions` drawn distributions of a
+// distributions graph, along the density axis. Separate sub-graphs are side by side. Otherwise, they are drawn on top
+// of each other.
+function distribution_sub_graph(
+    configuration: DistributionsGraphConfiguration,
+    index: number,
+    n_distributions: number,
+): SubGraph {
+    return {
+        index,
+        n_graphs: n_distributions,
+        graphs_gap: sub_graphs_gap(configuration.sub_graphs),
+        is_mirrored: false,
+        n_annotations: 0,
+        annotation_size: null,
+    };
+}
+
+// The number of density axes of a distribution graph: one per drawn distribution of separate sub-graphs, or else one.
+function n_density_axes(graph: AnyDistributionGraph): number {
+    if (graph instanceof DistributionGraph || !graph.configuration.sub_graphs.separate) {
+        return 1;
+    }
+    return displayed_distributions(graph.data).length;
+}
+
+// The sizing of the data area of a distributions graph. The sub-graphs are placed along the density axis, with the gaps
+// between them inside the data area. Each separate sub-graph is at least the `minimal_size` along the density axis.
+function distributions_data_sizing(graph: DistributionsGraph): DataSizing {
+    const configuration = graph.configuration;
+    const sub_graphs = configuration.sub_graphs;
+    const n_distributions = displayed_distributions(graph.data).length;
+    const gaps = sub_graphs_gaps({
+        n_graphs: n_distributions,
+        graphs_gap: sub_graphs_gap(sub_graphs),
+        is_mirrored: false,
+    });
+    const least_density_length = sub_graphs.separate ? n_distributions * sub_graphs.minimal_size : 0;
+    const { width, height } = configuration.figure.minimal_net_data_size;
+    const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+    return {
+        overheads: { width: [], height: [] },
+        gaps: is_vertical ? { width: gaps, height: [] } : { width: [], height: gaps },
+        least_net_size: is_vertical
+            ? { width: Math.max(width, least_density_length), height }
+            : { width, height: Math.max(height, least_density_length) },
+    };
+}
+
+// The Plotly figure of the `traces` of a distribution graph, with its layout (see `distribution_layout`) for the final
+// size of the figure. A `Log10Base` value axis adds the traces of its twin log axis.
+function distribution_figure(
+    graph: AnyDistributionGraph,
+    traces: PlotlyObject[],
+    options: Omit<DistributionLayoutOptions, "size" | "plot_size" | "sides_content" | "pixel_patches">,
+): PlotlyFigure {
+    const configuration = graph.configuration;
     if (configuration.value_axis.scale.log_base === "Log10Base") {
         const [value_axis_letter] = axes_letters(configuration.distribution);
-        push_twin_log_axis_traces(traces, { letter: value_axis_letter, twin_index: TWIN_LOG_AXIS_INDEX });
+        push_twin_log_axis_traces(traces, {
+            letter: value_axis_letter,
+            twin_index: TWIN_LOG_AXIS_INDEX,
+            n_cross_axes: n_density_axes(graph),
+        });
     }
 
-    const sizing = default_data_sizing(configuration.figure);
-    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) =>
-        distribution_layout(graph, {
+    const sizing =
+        graph instanceof DistributionGraph
+            ? default_data_sizing(configuration.figure)
+            : distributions_data_sizing(graph);
+    // Each pass of the layout records its own pixel patches; the last pass is the final one.
+    const final_pixel_patches: { value: PixelPatches | null } = { value: null };
+    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
+        final_pixel_patches.value = pixel_patches;
+        return distribution_layout(graph, {
+            ...options,
             size,
+            plot_size,
             sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-            implicit_values_range,
-            has_hovers: hovers !== null,
-        }),
-    );
+            pixel_patches,
+        });
+    });
+    set_layout_pixel_patches(layout, final_pixel_patches.value);
     return plotly_figure(traces, layout);
 }
 
 // The Plotly `histnorm` of the density axis of a histogram: counts (`null`), fractions or percents. Other styles have
 // none.
-function histogram_density_histnorm(configuration: DistributionGraphConfiguration): string | null {
+function histogram_density_histnorm(configuration: AnyDistributionGraphConfiguration): string | null {
     if (configuration.distribution.style !== "HistogramDistribution") {
         return null;
     } else if (configuration.density_axis.scale.percent) {
@@ -421,7 +728,7 @@ function histogram_density_histnorm(configuration: DistributionGraphConfiguratio
 
 // The widest range Plotly may pick for the density axis of a histogram, for its labels: up to the `n_values` (the
 // values in a distribution), or up to 1 or 100 when the counts are fractions or percents.
-function histogram_density_labels_range(configuration: DistributionGraphConfiguration, n_values: number): Range {
+function histogram_density_labels_range(configuration: AnyDistributionGraphConfiguration, n_values: number): Range {
     switch (histogram_density_histnorm(configuration)) {
         case "percent":
             return { minimum: 0, maximum: 100 };
@@ -501,20 +808,26 @@ export function cumulative_curve(
 // The Plotly trace of a distribution of `values`, whose scaled values are collected into the `implicit_values_range`,
 // as the configuration's style draws it. The `hovers` (if any) are those of the values. They are shown on the values
 // drawn as points: along a cumulative curve, or the outliers of a box. A histogram has no hovers. The trace's `name`
-// names it, it has the `color` (if any) and the line `width` (if any), and it is filled if `is_filled`. It is drawn in
-// the axes of the `sub_graph` (if any) along the density axis.
+// names it (if any), it has the `color` (if any) and the line `width` (if any), and it is filled if `is_filled`. It is
+// drawn in the axes of the `sub_graph` (if any) along the density axis. The traces of a `scale_group` (if any) have
+// densities of the same scale. If `is_one_of_many`, the trace is overlaid with others. All of them are then at the same
+// place across the density axis, and overlaid histograms are half-transparent. In a graph which `has_legend`, a trace
+// without a name is left out of the legend.
 function distribution_trace(options: {
     readonly values: readonly number[];
     readonly hovers: readonly string[] | null;
-    readonly name: string;
+    readonly name: string | null;
     readonly color: string | null;
     readonly width: number | null;
     readonly is_filled: boolean;
-    readonly configuration: DistributionGraphConfiguration;
+    readonly configuration: AnyDistributionGraphConfiguration;
     readonly sub_graph: SubGraph | null;
     readonly implicit_values_range: MaybeRange;
+    readonly scale_group: string | null;
+    readonly is_one_of_many: boolean;
+    readonly has_legend: boolean;
 }): PlotlyObject {
-    const { values, hovers, name, color, width, is_filled, configuration } = options;
+    const { values, hovers, name, color, width, is_filled, configuration, is_one_of_many } = options;
     const distribution = configuration.distribution;
     const style = distribution.style;
     const is_vertical = distribution.values_orientation === "VerticalValues";
@@ -527,11 +840,12 @@ function distribution_trace(options: {
         values_orientation: distribution.values_orientation,
     });
     const axes = {
-        xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
-        yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
+        xaxis: plotly_axis("x", x_axis_index, { is_short: true, is_forced: is_one_of_many }),
+        yaxis: plotly_axis("y", y_axis_index, { is_short: true, is_forced: is_one_of_many }),
         x0,
         y0,
     };
+    const showlegend = options.has_legend && name === null ? false : null;
 
     if (style === "CumulativeDistribution") {
         const curve = cumulative_curve(scaled_values, hovers, {
@@ -546,6 +860,7 @@ function distribution_trace(options: {
             ...axes,
             mode: "lines",
             name,
+            showlegend,
             text: curve.hovers,
             hovertemplate: curve.hovers === null ? null : "%{text}<extra></extra>",
             hoverinfo: curve.hovers === null ? "none" : null,
@@ -562,10 +877,13 @@ function distribution_trace(options: {
         // Plotly fills a box or a violin by default, so an unfilled one is filled with no color.
         fillcolor = !is_filled ? NO_COLOR : color === null ? null : fill_color(color);
     }
+    // Overlaid, all the distributions are at one place across the density axis, so Plotly draws them over each other.
+    // A histogram has no such place, since Plotly overlays it by the layout's `barmode`.
+    const overlaid_places = is_one_of_many && !is_histogram ? scaled_values.map(() => (is_vertical ? "X" : "Y")) : null;
     return {
         type: BOX_STYLES.has(style) ? "box" : is_histogram ? "histogram" : "violin",
-        x: is_vertical ? null : scaled_values,
-        y: is_vertical ? scaled_values : null,
+        x: is_vertical ? overlaid_places : scaled_values,
+        y: is_vertical ? scaled_values : overlaid_places,
         ...axes,
         histnorm: histogram_density_histnorm(configuration),
         orientation: is_histogram ? null : is_vertical ? "v" : "h",
@@ -573,6 +891,7 @@ function distribution_trace(options: {
         box: { visible: BOXED_STYLES.has(style) },
         boxpoints: style === "BoxOutliersDistribution" ? "outliers" : style === "BoxDistribution" ? false : null,
         name,
+        showlegend,
         text: points_hovers,
         // The hover is the text alone, on the points alone, without Plotly's statistics of the whole distribution.
         hovertemplate: points_hovers === null ? null : "%{text}<extra></extra>",
@@ -582,57 +901,70 @@ function distribution_trace(options: {
         line: { color: is_histogram ? null : color, width: is_histogram ? null : width },
         fillcolor,
         marker: { color: is_histogram ? color : null },
+        // Overlaid histograms are half-transparent, like the fills of the other styles.
+        opacity: is_histogram && is_one_of_many ? 0.5 : null,
+        scalegroup: options.scale_group,
         spanmode: "hard",
     };
 }
 
-// The layout of a distribution graph for a size of the figure (either dimension may be `null`), given the content of
-// the sides of its plot, the implicit (scaled) range of its values, and whether it has hovers.
-function distribution_layout(
-    graph: DistributionGraph,
-    options: {
-        readonly size: MaybePixelSize;
-        readonly sides_content: SidesContent;
-        readonly implicit_values_range: Readonly<MaybeRange>;
-        readonly has_hovers: boolean;
-    },
-): PlotlyLayout {
-    const { size, sides_content, has_hovers } = options;
+// What the layout of a distribution graph is built from (see `distribution_layout`). The `values_title` is the title of
+// the values given in the data, if any. The `legend_labels` are those of the legend of an overlay (empty if there is
+// none).
+interface DistributionLayoutOptions {
+    readonly size: MaybePixelSize;
+    readonly plot_size: Size;
+    readonly sides_content: SidesContent;
+    readonly implicit_values_range: Readonly<MaybeRange>;
+    readonly values_title: string | null;
+    readonly legend_labels: readonly string[];
+    readonly has_hovers: boolean;
+    readonly pixel_patches: PixelPatches;
+}
+
+// The layout of a distribution graph of a figure `size`, for a plot of `plot_size` pixels: the figure, the value bands,
+// the value axis, the density axes, the names of the separate sub-graphs of a distributions graph, and the legend of an
+// overlay. The content of the sides is added to the `sides_content`.
+function distribution_layout(graph: AnyDistributionGraph, options: DistributionLayoutOptions): PlotlyLayout {
+    const { size, plot_size, sides_content, legend_labels, pixel_patches } = options;
     const configuration = graph.configuration;
-    const distribution = graph.data.distribution;
     const value_axis = configuration.value_axis;
-    const density_axis = configuration.density_axis;
     const style = configuration.distribution.style;
     const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
     const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
-    const density_axis_name = `${density_axis_letter}axis`;
     const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
+    // The sub-graphs are placed along the density axis.
+    const pixel_length = is_vertical ? plot_size.width : plot_size.height;
 
-    // The value bands are on the value axis Plotly is given the values of, which is linear even for a `Log10Base`
-    // axis, whose ticks are those of its twin log axis.
+    // Only the density axis is split per sub-graph. The value axis is shared, so the value bands are pushed once per
+    // sub-graph. Each stretches across its own density axis, and not across the gaps between the sub-graphs. The bands
+    // are on the value axis Plotly is given the values of. This is linear even for a `Log10Base` axis, whose ticks are
+    // those of its twin log axis.
     const shapes: PlotlyObject[] = [];
     const push_value_bands_shapes = is_vertical ? push_horizontal_bands_shapes : push_vertical_bands_shapes;
-    push_value_bands_shapes(
-        shapes,
-        value_axis,
-        scaled_values_range,
-        graph.data.value_bands,
-        configuration.value_bands,
-        {
-            is_plotly_log: false,
-        },
-    );
+    for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
+        const density_ref = plotly_axis(density_axis_letter, density_axis_index, { is_short: true, is_forced: true });
+        push_value_bands_shapes(
+            shapes,
+            value_axis,
+            scaled_values_range,
+            graph.data.value_bands,
+            configuration.value_bands,
+            { cross_ref: `${density_ref as string} domain`, is_plotly_log: false },
+        );
+    }
 
+    const has_legend = legend_labels.length > 0;
     const layout = plotly_layout(configuration.figure, {
         size,
         sides_content,
         title: graph.data.figure_title,
-        has_legend: false,
-        has_hovers,
+        has_legend,
+        has_hovers: options.has_hovers,
         shapes,
     });
 
-    // A histogram's bins touch.
+    // A histogram's bins touch, and overlaid histograms are drawn over each other rather than side by side.
     if (style === "HistogramDistribution") {
         layout.bargap = 0;
         layout.barmode = "overlay";
@@ -640,7 +972,7 @@ function distribution_layout(
 
     // Plotly computes the distribution (bins, densities, quartiles) from the values it is given. So it must be given
     // the scaled (log) values, even when showing the ticks of the real values.
-    const value_axis_title = distribution.values.title ?? value_axis.title;
+    const value_axis_title = options.values_title ?? value_axis.title;
     if (value_axis.scale.log_base === "Log10Base") {
         set_layout_twin_log_axis(layout, {
             letter: value_axis_letter,
@@ -659,36 +991,98 @@ function distribution_layout(
         });
     }
 
+    if (graph instanceof DistributionGraph) {
+        set_layout_distribution_density_axis(layout, graph, { sides_content, shapes });
+    } else {
+        set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length, pixel_patches });
+        if (graph.configuration.sub_graphs.separate) {
+            push_series_annotations(layout, graph, { sides_content, pixel_length });
+        }
+    }
+
+    if (has_legend) {
+        set_layout_legend(layout, 1, null);
+        const item = legend_side_panel_item({
+            legend: plotly_legend(1),
+            labels: legend_labels,
+            title: null,
+            legend_configuration: null,
+            default_order: CATEGORICAL_LEGEND_ORDER,
+            sides_content,
+        });
+        place_side_panel(layout, configuration.figure, [item], { sides_content, pixel_patches });
+    }
+
+    set_layout_margins(layout, configuration.figure, sides_content);
+    return layout;
+}
+
+// The (scaled) range of the density axis given by its configuration. Either end may be `null`, for Plotly to pick.
+function configured_density_range(density_axis: AxisConfiguration): MaybeRange {
     const density_scale = density_axis.scale;
-    const density_range = {
+    return {
         minimum: density_scale.minimum === null ? null : scale_axis_value(density_scale, density_scale.minimum),
         maximum: density_scale.maximum === null ? null : scale_axis_value(density_scale, density_scale.maximum),
     };
+}
+
+// The (scaled) range of the density axis of a cumulative curve of `n_values`: whatever the configuration gives, and
+// otherwise from 0 up to the number of values, or up to 1 or 100 when the counts are fractions or percents.
+function cumulative_density_range(configuration: AnyDistributionGraphConfiguration, n_values: number): Range {
+    const density_range = configured_density_range(configuration.density_axis);
+    let cumulative_maximum = n_values;
+    if (configuration.density_axis.scale.percent) {
+        cumulative_maximum = 100;
+    } else if (configuration.distribution.normalize) {
+        cumulative_maximum = 1;
+    }
+    return { minimum: density_range.minimum ?? 0, maximum: density_range.maximum ?? cumulative_maximum };
+}
+
+// The (scaled) range of the tick labels of the density axis of a histogram whose distributions have at most `n_values`.
+// Plotly picks whatever end of the range isn't given, from the bins it computes, so it is the widest it may pick.
+function histogram_density_axis_labels_range(
+    configuration: AnyDistributionGraphConfiguration,
+    density_range: MaybeRange,
+    n_values: number,
+): Range {
+    const labels_range = histogram_density_labels_range(configuration, n_values);
+    return {
+        minimum: density_range.minimum ?? labels_range.minimum,
+        maximum: density_range.maximum ?? labels_range.maximum,
+    };
+}
+
+// Set the Plotly density axis of a distribution graph, titled by the name of the distribution (if any), or else by the
+// configured title. A cumulative curve has the cumulative bands, which are added to the `shapes`. A histogram or a
+// cumulative curve has density ticks, and the other styles have none.
+function set_layout_distribution_density_axis(
+    layout: PlotlyLayout,
+    graph: DistributionGraph,
+    options: { readonly sides_content: SidesContent; readonly shapes: PlotlyObject[] },
+): void {
+    const { sides_content, shapes } = options;
+    const configuration = graph.configuration;
+    const distribution = graph.data.distribution;
+    const density_axis = configuration.density_axis;
+    const style = configuration.distribution.style;
+    const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+    const [, density_axis_letter] = axes_letters(configuration.distribution);
+    const density_axis_name = `${density_axis_letter}axis`;
     const density_axis_title = distribution.name ?? density_axis.title;
     const n_values = displayed_values(distribution).length;
 
     if (style === "CumulativeDistribution") {
-        // The offsets of the cumulative bands are fractions, so they are scaled by the number of values for counts. A
-        // percent scale scales them itself.
-        let cumulative_maximum = n_values;
-        let bands_scale = n_values;
-        if (density_scale.percent) {
-            cumulative_maximum = 100;
-            bands_scale = 1;
-        } else if (configuration.distribution.normalize) {
-            cumulative_maximum = 1;
-            bands_scale = 1;
-        }
-        const cumulative_range = {
-            minimum: density_range.minimum ?? 0,
-            maximum: density_range.maximum ?? cumulative_maximum,
-        };
+        const cumulative_range = cumulative_density_range(configuration, n_values);
         set_layout_axis(layout, density_axis_name, density_axis, {
             sides_content,
             title: density_axis_title,
             range: cumulative_range,
             line_place: null,
         });
+        // The offsets of the cumulative bands are fractions, so they are scaled by the number of values for counts. A
+        // percent scale scales them itself.
+        const is_count = !density_axis.scale.percent && !configuration.distribution.normalize;
         const push_cumulative_bands_shapes = is_vertical ? push_vertical_bands_shapes : push_horizontal_bands_shapes;
         push_cumulative_bands_shapes(
             shapes,
@@ -696,19 +1090,15 @@ function distribution_layout(
             cumulative_range,
             graph.data.cumulative_bands,
             configuration.cumulative_bands,
-            { bands_scale },
+            { bands_scale: is_count ? n_values : 1 },
         );
     } else if (style === "HistogramDistribution") {
-        // Plotly picks whatever end of the range isn't given, from the bins it computes.
-        const labels_range = histogram_density_labels_range(configuration, n_values);
+        const density_range = configured_density_range(density_axis);
         set_layout_axis(layout, density_axis_name, density_axis, {
             sides_content,
             title: density_axis_title,
             range: density_range,
-            labels_range: {
-                minimum: density_range.minimum ?? labels_range.minimum,
-                maximum: density_range.maximum ?? labels_range.maximum,
-            },
+            labels_range: histogram_density_axis_labels_range(configuration, density_range, n_values),
             line_place: null,
         });
     } else {
@@ -716,19 +1106,204 @@ function distribution_layout(
             title: distribution.name,
             title_font_size: density_axis.title_font_size,
             sides_content,
+            domain: null,
+        });
+    }
+}
+
+// Set the Plotly density axes of a distributions graph. Separate sub-graphs have one each, with its domain (which is
+// added to the `pixel_patches`) and no title, since the names of the distributions title them (see
+// `push_series_annotations`). An overlay has one, titled by the data's `density_axis_title` (if any). A histogram or a
+// cumulative curve has density ticks, and the other styles have none. The density range of a cumulative curve covers
+// the values of its distribution, or overlaid, those of the distribution with the most values. So does the widest range
+// of a histogram's labels.
+function set_layout_distributions_density_axes(
+    layout: PlotlyLayout,
+    graph: DistributionsGraph,
+    options: {
+        readonly sides_content: SidesContent;
+        readonly pixel_length: number;
+        readonly pixel_patches: PixelPatches;
+    },
+): void {
+    const { sides_content, pixel_length, pixel_patches } = options;
+    const configuration = graph.configuration;
+    const density_axis = configuration.density_axis;
+    const style = configuration.distribution.style;
+    const [, density_axis_letter] = axes_letters(configuration.distribution);
+    const is_separate = configuration.sub_graphs.separate;
+    const title = is_separate ? null : graph.data.density_axis_title;
+    const density_range = configured_density_range(density_axis);
+
+    const distributions = graph.data.distributions;
+    const n_values_per_distribution = displayed_distributions(graph.data).map(
+        (distribution_index) => displayed_values(distributions[distribution_index] as DistributionData).length,
+    );
+    const n_distributions = n_values_per_distribution.length;
+    const most_n_values = Math.max(...n_values_per_distribution);
+
+    for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
+        const axis = plotly_axis(density_axis_letter, density_axis_index) as string;
+        const sub_graph = distribution_sub_graph(configuration, density_axis_index, n_distributions);
+        const domain = plotly_sub_graph_domain(sub_graph, pixel_length);
+        add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
+        if (style === "CumulativeDistribution") {
+            const n_values = is_separate
+                ? (n_values_per_distribution[density_axis_index - 1] as number)
+                : most_n_values;
+            set_layout_axis(layout, axis, density_axis, {
+                sides_content,
+                title,
+                range: cumulative_density_range(configuration, n_values),
+                line_place: null,
+                domain,
+            });
+        } else if (style === "HistogramDistribution") {
+            set_layout_axis(layout, axis, density_axis, {
+                sides_content,
+                title,
+                range: density_range,
+                labels_range: histogram_density_axis_labels_range(configuration, density_range, most_n_values),
+                line_place: null,
+                domain,
+            });
+        } else {
+            set_layout_tickless_density_axis(layout, axis, {
+                title,
+                title_font_size: density_axis.title_font_size,
+                sides_content,
+                domain,
+            });
+        }
+    }
+}
+
+// Push the names of the separate sub-graphs of a distributions graph as Plotly annotations, and the title of the
+// series axis. Each name is placed along the series axis at the middle of its sub-graph, rotated by the `ticks_angle`
+// of the `series_axis` (by default parallel to the axis, as an axis title would be). The names go past the density tick
+// labels (of a histogram or a cumulative curve), which are the farthest content on their side so far. The title is
+// placed once, past the names, centered along the whole series axis. It is the data's `series_axis_title`, or else its
+// `density_axis_title`, or else the configured title of the series axis, or else that of the density axis. The names
+// and the title are added to the `sides_content`.
+function push_series_annotations(
+    layout: PlotlyLayout,
+    graph: DistributionsGraph,
+    options: { readonly sides_content: SidesContent; readonly pixel_length: number },
+): void {
+    const { sides_content, pixel_length } = options;
+    const configuration = graph.configuration;
+    const series_axis = configuration.series_axis;
+    const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+    const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
+    // The series axis is along the density axis.
+    const is_vertical_series_axis = !is_vertical;
+    const names = displayed_distributions(graph.data).map(
+        (distribution_index) => (graph.data.distributions[distribution_index] as DistributionData).name,
+    );
+
+    const font_size = series_axis.ticks_font_size;
+    const screen_angle = axis_screen_ticks_angle(series_axis.ticks_angle ?? 0, is_vertical_series_axis);
+
+    const has_density_labels =
+        configuration.density_axis.show_ticks && DENSITY_STYLES.has(configuration.distribution.style);
+    const density_labels_depth = has_density_labels ? (is_vertical ? sides_content.bottom : sides_content.left) : 0;
+    const names_shift = has_density_labels ? -density_labels_depth : null;
+    const value_ref = `${value_axis_letter} domain`;
+
+    const plotly_annotations = (layout.annotations ??= []);
+    const names_widths: number[] = [];
+    const names_positions: number[] = [];
+    if (series_axis.show_ticks) {
+        names.forEach((name, position) => {
+            if (name === null) {
+                return;
+            }
+            const index = position + 1;
+            const density_axis = plotly_axis(density_axis_letter, index, { is_short: true, is_forced: true }) as string;
+            const density_ref = `${density_axis} domain`;
+            plotly_annotations.push({
+                text: name,
+                font: { size: font_size },
+                textangle: screen_angle === 0 ? null : screen_angle,
+                x: is_vertical ? 0.5 : 0,
+                xref: is_vertical ? density_ref : value_ref,
+                xanchor: is_vertical ? "center" : "right",
+                xshift: is_vertical ? null : names_shift,
+                y: is_vertical ? 0 : 0.5,
+                yref: is_vertical ? value_ref : density_ref,
+                yanchor: is_vertical ? "top" : "middle",
+                yshift: is_vertical ? names_shift : null,
+                showarrow: false,
+                automargin: true,
+            });
+
+            // Each name is at the middle of its distribution's sub-graph.
+            const sub_graph = distribution_sub_graph(configuration, index, names.length);
+            const [domain_start, domain_end] = plotly_sub_graph_domain(sub_graph, pixel_length) ?? [0, 1];
+            names_widths.push(text_width(name, font_size));
+            names_positions.push((domain_start + domain_end) / 2);
         });
     }
 
-    set_layout_margins(layout, configuration.figure, sides_content);
-    return layout;
+    const data = graph.data;
+    const series_title =
+        data.series_axis_title ?? data.density_axis_title ?? series_axis.title ?? configuration.density_axis.title;
+    const is_named = names_widths.length > 0;
+    const names_height = is_named ? font_size : 0;
+    const names_gap = is_named ? PLOTLY_ANNOTATION_PADDING : 0;
+    const names_depth =
+        names_gap +
+        rotated_label_extent({
+            width: Math.max(0, ...names_widths),
+            height: names_height,
+            screen_angle,
+            is_vertical_axis: is_vertical_series_axis,
+        }).depth;
+    add_labels(sides_content, {
+        widths: names_widths,
+        positions: names_positions,
+        height: names_height,
+        screen_angle,
+        is_vertical_axis: is_vertical_series_axis,
+        gap: density_labels_depth + names_gap,
+        title_height: series_title === null ? 0 : series_axis.title_font_size,
+        standoff: AXIS_TITLE_STANDOFF,
+    });
+
+    if (series_title !== null) {
+        // The title is a text label, placed past the names.
+        const title_font_size = series_axis.title_font_size;
+        const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + title_font_size;
+        plotly_annotations.push({
+            text: series_title,
+            font: { size: title_font_size },
+            textangle: is_vertical ? null : -90,
+            x: is_vertical ? 0.5 : 0,
+            xref: is_vertical ? "paper" : value_ref,
+            xanchor: is_vertical ? "center" : "left",
+            xshift: is_vertical ? null : -names_clearance,
+            y: is_vertical ? 0 : 0.5,
+            yref: is_vertical ? value_ref : "paper",
+            yanchor: is_vertical ? "bottom" : "middle",
+            yshift: is_vertical ? -names_clearance : null,
+            showarrow: false,
+            automargin: true,
+        });
+    }
 }
 
 // Set the Plotly density `axis` of a style which shows no density ticks (anything but a histogram or a cumulative
-// curve), with its `title` (if any) of `title_font_size` pixels, and add the title to the `sides_content`.
+// curve), with its `title` (if any) of `title_font_size` pixels, and its `domain` (if any, else the whole plot), and
+// add the title to the `sides_content`.
 function set_layout_tickless_density_axis(
     layout: PlotlyLayout,
     axis: string,
-    options: { readonly title: string | null; readonly title_font_size: number; readonly sides_content: SidesContent },
+    options: {
+        readonly title: string | null;
+        readonly title_font_size: number;
+        readonly sides_content: SidesContent;
+        readonly domain: readonly [number, number] | null;
+    },
 ): void {
     const { title, title_font_size, sides_content } = options;
     const plotly_axis_title = plotly_title(title);
@@ -736,7 +1311,7 @@ function set_layout_tickless_density_axis(
         plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
         plotly_axis_title.font = { size: title_font_size };
     }
-    layout[axis] = { showticklabels: false, title: plotly_axis_title, automargin: true };
+    layout[axis] = { showticklabels: false, title: plotly_axis_title, automargin: true, domain: options.domain };
     add_labels(sides_content, {
         widths: [],
         positions: [],

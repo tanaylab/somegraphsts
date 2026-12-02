@@ -5241,7 +5241,7 @@ export interface PlotlyFigure {
 	/** The frames of an animation (none). */
 	readonly frames: PlotlyObject[];
 }
-/** A graph of a kind which is drawn. Drawing a distributions graph is not implemented. */
+/** A graph of a kind which is drawn. */
 export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph;
 /**
  * The Plotly figure of a graph, after validating it.
@@ -5315,6 +5315,15 @@ export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | Seri
  * histogram isn't given. On a `Log10Base` value axis, Plotly is given the log values, on a hidden linear axis, so it
  * computes the distribution of the logs. A twin Plotly log axis over it shows the ticks of the real values. The
  * cumulative bands are lines across the plot at fractions of the counts, and the fills between them.
+ *
+ * A distributions graph draws each shown distribution as a distribution graph draws its distribution, in the order of
+ * the data's `order` (if any), on a shared value axis. The densities of all the distributions have the same scale. By
+ * default, each distribution is a separate sub-graph along the density axis, with a density axis of its own. The value
+ * bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
+ * have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
+ * order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only
+ * the named distributions are in it. The box styles can't be overlaid. The pixels of the gaps between the sub-graphs
+ * stay the same when the page's script draws the figure at another size.
  *
  * @param graph The graph.
  * @returns The figure.
