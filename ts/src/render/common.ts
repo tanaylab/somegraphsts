@@ -1205,6 +1205,18 @@ export function validate_hover_lines_length(
 }
 
 /**
+ * Validate that at least one of the parts of a graph (series, distributions, lines) is shown.
+ *
+ * @param where Where the parts are.
+ * @param parts The parts.
+ */
+export function validate_some_are_shown(where: Where, parts: readonly { readonly is_shown: boolean }[]): void {
+    if (!parts.some((part) => part.is_shown)) {
+        throw new InvalidGraphError(where, `no is_shown ${location(where)}`);
+    }
+}
+
+/**
  * Validate the hover formats of the hover lines of some entities. Only numbers have a format. A fixed number of digits
  * is at least 0, and a number of significant digits is at least 1. A number or a percent format has exactly one of
  * these.
@@ -1328,6 +1340,14 @@ export interface Range {
     readonly minimum: number;
     /** The highest value. */
     readonly maximum: number;
+}
+
+/** A range of values which is collected from them: its `minimum` and its `maximum`, `null` until it covers a value. */
+export interface MaybeRange {
+    /** The lowest value, if any. */
+    minimum: number | null;
+    /** The highest value, if any. */
+    maximum: number | null;
 }
 
 /** A size in pixels, which may be fractional. */

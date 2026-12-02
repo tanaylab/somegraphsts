@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 
 import { SOME_GRAPHS_LABELS_KEY } from "../src/render/common.ts";
 import { label_direction_angle, label_turn_cost, place_point_labels } from "../src/render/label_placement.ts";
-import { graph_to_figure, validate_graph } from "../src/render/scatters.ts";
+import { graph_to_figure, unify_lines_points, validate_graph } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     Box,
@@ -13,6 +13,7 @@ import {
     ContinuousPalette,
     Edge,
     type LabelDirection,
+    type LineData,
     LineGraph,
     LinesGraph,
     NumberFormat,
@@ -21,7 +22,14 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
-import { COLOR_PATHS, first_difference, PIXEL_PATHS } from "./figure_comparison.ts";
+import {
+    COLOR_PATHS,
+    DELIBERATE_DIFFERENCES,
+    type DeliberateDifference,
+    expected_figure,
+    first_difference,
+    PIXEL_PATHS,
+} from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
 import {
     graph_fixture_names,
@@ -37,6 +45,7 @@ import {
 const DRAWN_KINDS = [
     { kind: "points", graph_class: PointsGraph, n_fixtures: 129, n_invalid_fixtures: 30 },
     { kind: "line", graph_class: LineGraph, n_fixtures: 16, n_invalid_fixtures: 8 },
+    { kind: "lines", graph_class: LinesGraph, n_fixtures: 24, n_invalid_fixtures: 10 },
 ] as const;
 
 // The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
@@ -49,6 +58,9 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
     // The fixtures of the graphs of the kind.
     const graph_fixtures = graph_fixture_names().filter((name) => read_graph_input(name).type === graph_class.name);
 
+    // The listed figure differences which some fixture of the kind used.
+    const used_figure_differences = new Set<DeliberateDifference>();
+
     describe(`the ${kind} graphs of SomeGraphs.jl`, () => {
         it("exist", () => {
             assert.equal(graph_fixtures.length, n_fixtures);
@@ -59,9 +71,17 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             assert.ok(graph instanceof graph_class);
             it(`draw ${name}`, () => {
                 const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
-                assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS, COLOR_PATHS), null);
+                const expected = expected_figure(name, read_graph_figure(name), used_figure_differences);
+                assert.equal(first_difference(figure, expected, PIXEL_PATHS, COLOR_PATHS), null);
             });
         }
+
+        it("use every listed figure difference", () => {
+            assert.deepEqual(
+                used_figure_differences,
+                new Set(DELIBERATE_DIFFERENCES.filter(({ fixture }) => fixture.startsWith(`${kind}.`))),
+            );
+        });
     });
 
     // The fixtures of the invalid graphs of the kind.
@@ -148,7 +168,7 @@ function assert_invalid(change: (graph: PointsGraph) => void, path: string, mess
 }
 
 // Check that validating a graph throws an error at a path, of a message.
-function assert_rejected(graph: PointsGraph | LineGraph, path: string, message: string): void {
+function assert_rejected(graph: PointsGraph | LineGraph | LinesGraph, path: string, message: string): void {
     assert.throws(
         () => {
             validate_graph(graph);
@@ -818,15 +838,369 @@ describe("graph_to_figure of a line graph", () => {
     });
 });
 
-describe("the graphs which aren't drawn", () => {
-    it("are a lines graph", () => {
-        const graph = new LinesGraph();
-        assert.throws(() => graph_to_figure(graph), new Error("not implemented: drawing a LinesGraph"));
-        assert.throws(() => {
-            validate_graph(graph);
-        }, new Error("not implemented: drawing a LinesGraph"));
+// A valid lines graph: 11 points on a parabola, and a falling line of 2 points, which ends before the parabola does.
+function lines_graph(): LinesGraph {
+    const xs = Array.from({ length: 11 }, (_value, index) => index * 10);
+    return new LinesGraph({
+        data: {
+            lines: [
+                { x: { vector: xs }, y: { vector: xs.map((x) => (x / 10) ** 2) } },
+                { x: { vector: [0, 90] }, y: { vector: [50, 0] } },
+            ],
+        },
+    });
+}
+
+// Check that changing a valid lines graph makes it invalid, with an error at a path, of a message.
+function assert_invalid_lines(change: (graph: LinesGraph) => void, path: string, message: string): void {
+    const graph = lines_graph();
+    change(graph);
+    assert_rejected(graph, path, message);
+}
+
+describe("validate_graph of a lines graph", () => {
+    it("accepts a valid graph", () => {
+        validate_graph(lines_graph());
     });
 
+    it("accepts a hidden line whose points are all hidden", () => {
+        const graph = lines_graph();
+        const line = graph.data.lines[1] as LineData;
+        line.points.mask = [false, false];
+        line.is_shown = false;
+        validate_graph(graph);
+    });
+
+    it("requires some lines", () => {
+        assert_invalid_lines(
+            (graph) => {
+                graph.data.lines = [];
+            },
+            "graph.data.lines",
+            "empty vector graph.data.lines",
+        );
+    });
+
+    it("requires an entry per line in the order", () => {
+        assert_invalid_lines(
+            (graph) => {
+                graph.data.order = [0];
+            },
+            "graph.data.order",
+            "invalid length of graph.data.order: 1\nis different from length of graph.data.lines: 2",
+        );
+    });
+
+    it("requires numeric hover values for a hover format", () => {
+        assert_invalid_lines(
+            (graph) => {
+                (graph.data.lines[1] as LineData).points.hover_lines = [
+                    new VectorHoverValues({ values: ["a", "b"], hover_format: new NumberFormat({ digits: 1 }) }),
+                ];
+            },
+            "graph.data.lines[1].points.hover_lines[0].hover_format",
+            "can't specify graph.data.lines[1].points.hover_lines[0].hover_format\n" +
+                "for the strings in graph.data.lines[1].points.hover_lines[0].values",
+        );
+    });
+
+    it("requires a shown legend for its configuration", () => {
+        assert_invalid_lines(
+            (graph) => {
+                graph.configuration.legend.width = 100;
+            },
+            "graph.configuration.legend.width",
+            "can't specify graph.configuration.legend.width w/o graph.configuration.legend.show",
+        );
+    });
+
+    it("requires the coordinates to have a log along a log scale axis", () => {
+        assert_invalid_lines(
+            (graph) => {
+                graph.configuration.x_axis.scale.log_base = "Log10Base";
+            },
+            "graph.data.lines[0].x.vector[0]",
+            "too low (graph.data.lines[0].x.vector[0] + graph.configuration.x_axis.scale.log_regularization): 0.0\n" +
+                "is not above: 0",
+        );
+    });
+});
+
+describe("graph_to_figure of a lines graph", () => {
+    it("titles the axes by the titles which the lines share", () => {
+        const graph = lines_graph();
+        (graph.data.lines[0] as LineData).x.title = "X";
+        (graph.data.lines[1] as LineData).x.title = "X";
+        (graph.data.lines[1] as LineData).y.title = "Y";
+        const annotations = graph_to_figure(graph).layout.annotations as Record<string, unknown>[];
+        const titles = annotations.map((annotation) => [annotation.name, annotation.text]);
+        assert.deepEqual(titles, [
+            ["xaxis title", "X"],
+            ["yaxis title", "Y"],
+        ]);
+    });
+
+    it("prefixes the hover of a stacked line to each of its unified points", () => {
+        const graph = lines_graph();
+        graph.configuration.stacking = "StackValues";
+        (graph.data.lines[1] as LineData).hover = "Bar";
+        const trace = graph_to_figure(graph).data[1];
+        assert.deepEqual(trace?.x, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 90, 100]);
+        assert.deepEqual(trace.text, new Array(12).fill("Bar"));
+    });
+
+    it("steps the stacked lines above a line which repeats an X", () => {
+        const graph = lines_graph();
+        graph.configuration.stacking = "StackValues";
+        const line = graph.data.lines[1] as LineData;
+        line.x.vector = [0, 50, 50, 90];
+        line.y.vector = [50, 25, 0, 0];
+        const figure = graph_to_figure(graph);
+        assert_close(
+            figure.data.map((trace) => trace.x as number[]),
+            [
+                [0, 10, 20, 30, 40, 50, 50, 60, 70, 80, 90, 100],
+                [0, 10, 20, 30, 40, 50, 50, 60, 70, 80, 90, 90, 100],
+            ],
+        );
+        assert_close(
+            figure.data.map((trace) => trace.y as number[]),
+            [
+                [0, 1, 4, 9, 16, 25, 25, 36, 49, 64, 81, 100],
+                [50, 45, 40, 35, 30, 25, 0, 0, 0, 0, 0, 0, 0],
+            ],
+        );
+        assert.deepEqual((figure.layout.yaxis as Record<string, unknown>).range, [0, 100]);
+    });
+
+    it("draws a line whose X decreases unless it is stacked", () => {
+        const graph = lines_graph();
+        const line = graph.data.lines[1] as LineData;
+        line.x.vector = [90, 0];
+        assert.deepEqual(graph_to_figure(graph).data[1]?.x, [90, 0]);
+        graph.configuration.stacking = "StackValues";
+        assert_rejected(
+            graph,
+            "graph.data.lines[1].x.vector[1]",
+            "too low graph.data.lines[1].x.vector[1]: 0.0\n" +
+                "is not at least graph.data.lines[1].x.vector[0]: 90.0\n" +
+                "when using graph.configuration.stacking: StackValues",
+        );
+    });
+});
+
+describe("unify_lines_points", () => {
+    it("interpolates each line at the Xs of the others", () => {
+        const [xs, ys, stacked_range] = unify_lines_points(
+            [
+                [0, 1, 2],
+                [0.25, 0.5, 1.5, 2.5],
+            ],
+            [
+                [-0.2, 1.2, 1.8],
+                [0.1, 1, 0.5, 2],
+            ],
+        );
+        assert.deepEqual(xs, [
+            [0, 0.25, 0.5, 1, 1.5, 2, 2, 2.5],
+            [0, 0.25, 0.25, 0.5, 1, 1.5, 2, 2.5],
+        ]);
+        assert_close(ys, [
+            [-0.2, 0.15, 0.5, 1.2, 1.5, 1.8, 0, 0],
+            [0, 0, 0.1, 1, 0.75, 0.5, 1.25, 2],
+        ]);
+        assert_close([[stacked_range.minimum, stacked_range.maximum]], [[-0.2, 3.05]]);
+    });
+
+    it("steps a line down to 0 after its last point", () => {
+        assert.deepEqual(
+            unify_lines_points(
+                [
+                    [0, 1, 2],
+                    [0, 1],
+                ],
+                [
+                    [1, 1, 1],
+                    [2, 2],
+                ],
+            ),
+            [
+                [
+                    [0, 1, 2],
+                    [0, 1, 1, 2],
+                ],
+                [
+                    [1, 1, 1],
+                    [2, 2, 0, 0],
+                ],
+                { minimum: 0, maximum: 3 },
+            ],
+        );
+    });
+
+    it("steps a line up from 0 at its first point", () => {
+        assert.deepEqual(
+            unify_lines_points(
+                [
+                    [0, 1, 2],
+                    [1, 2],
+                ],
+                [
+                    [1, 1, 1],
+                    [2, 2],
+                ],
+            ),
+            [
+                [
+                    [0, 1, 2],
+                    [0, 1, 1, 2],
+                ],
+                [
+                    [1, 1, 1],
+                    [0, 0, 2, 2],
+                ],
+                { minimum: 0, maximum: 3 },
+            ],
+        );
+    });
+
+    it("steps a line both up from 0 and down to 0", () => {
+        assert.deepEqual(
+            unify_lines_points(
+                [
+                    [0, 1, 2, 3],
+                    [1, 2],
+                ],
+                [
+                    [-1, -1, -1, -1],
+                    [2, 2],
+                ],
+            ),
+            [
+                [
+                    [0, 1, 2, 3],
+                    [0, 1, 1, 2, 2, 3],
+                ],
+                [
+                    [-1, -1, -1, -1],
+                    [0, 0, 2, 2, 0, 0],
+                ],
+                { minimum: -1, maximum: 1 },
+            ],
+        );
+    });
+
+    it("steps the lines above a step in the lower line", () => {
+        assert.deepEqual(
+            unify_lines_points(
+                [
+                    [0, 1, 1, 2],
+                    [0, 2],
+                ],
+                [
+                    [1, 1, 3, 3],
+                    [1, 1],
+                ],
+            ),
+            [
+                [
+                    [0, 1, 1, 2],
+                    [0, 1, 1, 2],
+                ],
+                [
+                    [1, 1, 3, 3],
+                    [1, 1, 1, 1],
+                ],
+                { minimum: 0, maximum: 4 },
+            ],
+        );
+    });
+
+    it("keeps the lines below a step in an upper line", () => {
+        assert.deepEqual(
+            unify_lines_points(
+                [
+                    [0, 2],
+                    [0, 1, 1, 2],
+                ],
+                [
+                    [1, 1],
+                    [1, 1, 3, 3],
+                ],
+            ),
+            [
+                [
+                    [0, 1, 1, 2],
+                    [0, 1, 1, 2],
+                ],
+                [
+                    [1, 1, 1, 1],
+                    [1, 1, 3, 3],
+                ],
+                { minimum: 0, maximum: 4 },
+            ],
+        );
+    });
+
+    it("steps 2 lines at the same X", () => {
+        assert.deepEqual(
+            unify_lines_points(
+                [
+                    [0, 1, 1, 2],
+                    [0, 1, 1, 1, 2],
+                ],
+                [
+                    [1, 1, 2, 2],
+                    [1, 1, 2, 3, 3],
+                ],
+            ),
+            [
+                [
+                    [0, 1, 1, 1, 2],
+                    [0, 1, 1, 1, 2],
+                ],
+                [
+                    [1, 1, 2, 2, 2],
+                    [1, 1, 2, 3, 3],
+                ],
+                { minimum: 0, maximum: 5 },
+            ],
+        );
+    });
+
+    it("keeps the last value of a line at a step at its last X", () => {
+        assert.deepEqual(
+            unify_lines_points(
+                [
+                    [0, 1],
+                    [0, 1, 1],
+                ],
+                [
+                    [1, 2],
+                    [1, 2, 3],
+                ],
+            ),
+            [
+                [
+                    [0, 1, 1],
+                    [0, 1, 1],
+                ],
+                [
+                    [1, 2, 2],
+                    [1, 2, 3],
+                ],
+                { minimum: 0, maximum: 5 },
+            ],
+        );
+    });
+});
+
+// Check that numbers are within a relative 1e-6 of the expected ones.
+function assert_close(actual: readonly (readonly number[])[], expected: readonly (readonly number[])[]): void {
+    assert.equal(first_difference(actual, expected), null);
+}
+
+describe("the graphs which aren't drawn", () => {
     it("are anything but a scatter graph", () => {
         const not_a_graph = {} as unknown as PointsGraph;
         assert.throws(() => graph_to_figure(not_a_graph), new Error("not a PointsGraph, LineGraph or LinesGraph"));

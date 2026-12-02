@@ -1,15 +1,18 @@
-// The scatter graphs: the points graph (a scatter of points, maybe with edges between them) and the line graph. This
-// validates them, then draws them as Plotly figures.
+// The scatter graphs: the points graph (a scatter of points, maybe with edges between them), the line graph and the
+// lines graph (maybe stacked). This validates them, then draws them as Plotly figures.
 
 import {
     type AxisConfiguration,
     type Edge,
     type LabelDirection,
     type LabelsConfiguration,
+    type LineData,
     LineGraph,
     type LineGraphConfiguration,
     type LineGraphData,
     LinesGraph,
+    type LinesGraphConfiguration,
+    type LinesGraphData,
     type LineStyle,
     type MaybePixelSize,
     PointsGraph,
@@ -26,6 +29,8 @@ import {
     type ContinuousColors,
     ensure_cached_scale,
     float32_text,
+    joined_hovers,
+    type MaybeRange,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
@@ -39,8 +44,10 @@ import {
     validate_figure_configuration,
     validate_hover_formats,
     validate_hover_lines_length,
+    validate_legend_configuration,
     validate_line_configuration,
     validate_sizes_configuration,
+    validate_some_are_shown,
 } from "./common.ts";
 import {
     label_direction_angle,
@@ -54,6 +61,8 @@ import {
     axis_line_place,
     categorical_legend_labels,
     CATEGORICAL_LEGEND_ORDER,
+    collect_hidden_range,
+    collect_range,
     configured_colors,
     type ConfiguredColors,
     entities_hovers,
@@ -91,6 +100,8 @@ import {
     set_layout_legend,
     set_layout_margins,
     set_layout_pixel_patches,
+    shared_values_title,
+    shown_indices,
     type SidePanelItem,
     SidesContent,
     sizes_legend_entries,
@@ -119,6 +130,7 @@ import {
     validate_vector_is_finite,
     validate_vector_is_not_empty,
     validate_vector_length,
+    vector_number_type,
     type Where,
 } from "./validations.ts";
 
@@ -134,27 +146,28 @@ export function validate_graph(graph: PointsGraph | LineGraph | LinesGraph): voi
         validate_points_graph_configuration(["configuration"], graph.configuration);
         validate_points_graph(graph);
     } else if (graph instanceof LineGraph) {
-        validate_line_graph_data(["data"], graph.data);
+        validate_line_data(["data"], graph.data);
         validate_line_graph_configuration(["configuration"], graph.configuration);
         validate_line_graph(graph);
+    } else if (graph instanceof LinesGraph) {
+        validate_lines_graph_data(["data"], graph.data);
+        validate_line_graph_configuration(["configuration"], graph.configuration);
+        validate_lines_graph(graph);
     } else {
-        throw undrawn_graph_error(graph);
+        throw not_scatters_graph_error();
     }
 }
 
-// The error for a `graph` which isn't drawn: a lines graph, or not a scatter graph at all.
-function undrawn_graph_error(graph: unknown): Error {
-    if (graph instanceof LinesGraph) {
-        return new Error("not implemented: drawing a LinesGraph");
-    }
+// The error for a graph which isn't a scatter graph.
+function not_scatters_graph_error(): Error {
     return new Error("not a PointsGraph, LineGraph or LinesGraph");
 }
 
-// A scatter graph which is drawn.
-type ScattersGraph = PointsGraph | LineGraph;
+// A scatter graph.
+type ScattersGraph = PointsGraph | LineGraph | LinesGraph;
 
-// The configuration of a scatter graph which is drawn.
-type ScattersGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration;
+// The configuration of a scatter graph.
+type ScattersGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration | LinesGraphConfiguration;
 
 // Validate the configuration of the points, the borders or the edges.
 function validate_scatters_configuration(where: Where, scatters: ScattersConfiguration): void {
@@ -213,13 +226,20 @@ function validate_points_graph_configuration(where: Where, configuration: Points
     validate_configured_matching_scales(where, configuration);
 }
 
-// Validate the configuration of a line graph. The size and color of the points require showing them. Diagonal bands
-// and the same scale require matching scales of the axes.
-function validate_line_graph_configuration(where: Where, configuration: LineGraphConfiguration): void {
+// Validate the configuration of a line graph or a lines graph. The size and color of the points require showing them.
+// Diagonal bands and the same scale require matching scales of the axes. Stacking the lines can't be combined with a
+// log Y axis.
+function validate_line_graph_configuration(
+    where: Where,
+    configuration: LineGraphConfiguration | LinesGraphConfiguration,
+): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
     validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
     validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
     validate_line_configuration([...where, "line"], configuration.line);
+    if (configuration.kind === "LinesGraphConfiguration") {
+        validate_legend_configuration([...where, "legend"], configuration.legend);
+    }
     validate_is_above([...where, "points_size"], configuration.points_size, 0, "float32");
     validate_is_color([...where, "points_color"], configuration.points_color);
     validate_bands_configuration([...where, "vertical_bands"], configuration.vertical_bands, configuration.x_axis);
@@ -239,6 +259,18 @@ function validate_line_graph_configuration(where: Where, configuration: LineGrap
     }
 
     validate_configured_matching_scales(where, configuration);
+
+    if (
+        configuration.kind === "LinesGraphConfiguration" &&
+        configuration.y_axis.scale.log_base !== null &&
+        configuration.stacking !== null
+    ) {
+        const stacking_where = [...where, "stacking"];
+        throw new InvalidGraphError(
+            stacking_where,
+            `can't specify both ${location(stacking_where)} and ${location([...where, "y_axis", "scale", "log_base"])}`,
+        );
+    }
 }
 
 // Validate that the axes of the configuration (`where`) of a scatter graph have matching scales, if its diagonal bands
@@ -358,9 +390,11 @@ function validate_points_graph_data(where: Where, data: PointsGraphData): void {
     validate_selection([...where, "selection"], data.selection);
 }
 
-// Validate the data of a line graph. The coordinates are required, numeric and finite. The hovers and the mask of the
-// points have an entry per point. The points have no order, since they are connected in the order of their data.
-function validate_line_graph_data(where: Where, data: LineGraphData): void {
+// Validate the data of a line graph, or of one line of a lines graph. The coordinates are required, numeric and finite.
+// The hovers and the mask of the points have an entry per point. The points have no order, since they are connected in
+// the order of their data. Only a hidden line (of a lines graph) may hide all its points. The colors of a line of a
+// lines graph are Plotly colors.
+function validate_line_data(where: Where, data: LineGraphData | LineData): void {
     const x_where = [...where, "x", "vector"];
     const y_where = [...where, "y", "vector"];
     const xs = validate_numeric_values(x_where, data.x.vector, true);
@@ -374,8 +408,39 @@ function validate_line_graph_data(where: Where, data: LineGraphData): void {
     validate_hover_lines_length(points_where, data.points.hover_lines, x_where, n_points);
     validate_hover_formats(points_where, data.points.hover_lines);
     validate_vector_length([...points_where, "mask"], data.points.mask, x_where, n_points);
-    validate_mask_is_not_empty([...points_where, "mask"], data.points.mask);
+    if (data.kind === "LineGraphData" || data.is_shown) {
+        validate_mask_is_not_empty([...points_where, "mask"], data.points.mask);
+    }
     validate_entities_order(points_where, data.points, x_where, n_points, { is_ordered: false });
+
+    if (data.kind === "LineData") {
+        validate_is_color([...where, "color"], data.color);
+        validate_is_color([...where, "points_color"], data.points_color);
+    }
+}
+
+// Validate the data of a lines graph. There are some lines, some of which are shown. The order (if any) has an entry
+// per line. The lines which give a title of their X (or Y) values give the same one.
+function validate_lines_graph_data(where: Where, data: LinesGraphData): void {
+    const lines_where = [...where, "lines"];
+    validate_vector_is_not_empty(lines_where, data.lines);
+    validate_vector_length([...where, "order"], data.order, lines_where, data.lines.length);
+
+    validate_vector_entries(lines_where, data.lines, null, (line, line_where) => {
+        validate_line_data(line_where, line);
+    });
+    validate_some_are_shown(lines_where, data.lines);
+
+    shared_values_title(
+        lines_where,
+        "x",
+        data.lines.map((line) => line.x),
+    );
+    shared_values_title(
+        lines_where,
+        "y",
+        data.lines.map((line) => line.y),
+    );
 }
 
 // Validate a selection: a box or a polygon (not both), with finite coordinates, a box's limits in order, and a polygon
@@ -488,8 +553,84 @@ function validate_line_graph(graph: LineGraph): void {
     validate_scatters_graph_bands(graph);
 }
 
-// Along a log scale axis, the coordinates of a scatter graph plus the axis' log regularization must be above zero.
-function validate_scatters_graph_coordinates(graph: ScattersGraph): void {
+// Validate the combination of the data and the configuration of a lines graph. Along a log scale axis, the coordinates
+// plus the axis' log regularization must be above zero. The Xs of each stacked line can't decrease (a repeated X is a
+// step). Stacking fractions requires non-negative (scaled) Y values. Stacking inserts points into the lines, so their
+// points can't have hovers of their own. A shown legend requires the name of each shown line.
+function validate_lines_graph(graph: LinesGraph): void {
+    const configuration = graph.configuration;
+    const lines = graph.data.lines;
+    lines.forEach((line, line_index) => {
+        const line_where = ["data", "lines", line_index];
+        const xs_where = [...line_where, "x", "vector"];
+        // The coordinates were validated to be numeric.
+        const xs = numeric_values(line.x) as NumberArray;
+        validate_values(xs_where, xs, ["configuration", "x_axis"], configuration.x_axis);
+
+        if (configuration.stacking !== null) {
+            for (let x_index = 1; x_index < xs.length; x_index += 1) {
+                const x_value = xs[x_index] as number;
+                const previous_x_value = xs[x_index - 1] as number;
+                if (x_value < previous_x_value) {
+                    const x_where = [...xs_where, x_index];
+                    const type = vector_number_type(xs);
+                    throw new InvalidGraphError(
+                        x_where,
+                        `too low ${location(x_where)}: ${number_text(x_value, type)}\n` +
+                            `is not at least ${location([...xs_where, x_index - 1])}: ` +
+                            `${number_text(previous_x_value, type)}\n` +
+                            `when using ${location(["configuration", "stacking"])}: ${configuration.stacking}`,
+                    );
+                }
+            }
+        }
+
+        const ys_where = [...line_where, "y", "vector"];
+        const ys = numeric_values(line.y) as NumberArray;
+        validate_values(ys_where, ys, ["configuration", "y_axis"], configuration.y_axis);
+
+        if (configuration.stacking === "StackFractions") {
+            validate_vector_entries(ys_where, ys, null, (y_value, y_where) => {
+                const scaled_value = scale_axis_value(configuration.y_axis.scale, y_value);
+                if (scaled_value < 0) {
+                    throw new InvalidGraphError(
+                        y_where,
+                        `too low scaled ${location(y_where)}: ${number_text(scaled_value, "float64")}\n` +
+                            "is not at least: 0\n" +
+                            `when using ${location(["configuration", "stacking"])}: StackFractions`,
+                    );
+                }
+            });
+        }
+
+        if (configuration.stacking !== null && entities_hovers(line.points, null) !== null) {
+            const points_where = [...line_where, "points"];
+            throw new InvalidGraphError(
+                [...points_where, "names"],
+                `can't specify both ${location(points_where)}.(names,hover_lines)\n` +
+                    `and ${location(["configuration", "stacking"])}`,
+            );
+        }
+    });
+
+    validate_scatters_graph_bands(graph);
+
+    if (configuration.legend.show) {
+        lines.forEach((line, line_index) => {
+            if (line.is_shown && line.name === null) {
+                const name_where = ["data", "lines", line_index, "name"];
+                throw new InvalidGraphError(
+                    name_where,
+                    `must specify ${location(name_where)} for ${location(["configuration", "legend", "show"])}`,
+                );
+            }
+        });
+    }
+}
+
+// Along a log scale axis, the coordinates of a points graph or a line graph plus the axis' log regularization must be
+// above zero.
+function validate_scatters_graph_coordinates(graph: PointsGraph | LineGraph): void {
     const data = graph.data;
     const configuration = graph.configuration;
     validate_values(["data", "x", "vector"], numeric_values(data.x), ["configuration", "x_axis"], configuration.x_axis);
@@ -568,9 +709,9 @@ function validate_selection_coordinate(
 }
 
 /**
- * The Plotly figure of a points graph or a line graph, after validating it. Drawing a lines graph is not implemented.
+ * The Plotly figure of a points graph, a line graph or a lines graph, after validating it.
  *
- * In both graphs, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
+ * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
  * plot, and the fills between them, which are shapes of the layout. With the same scale, Plotly keeps one unit the
  * same length on both axes, and the layout's `meta` holds the value at which each axis line is, for the page's script.
  *
@@ -598,6 +739,15 @@ function validate_selection_coordinate(
  * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
  * fill are.
  *
+ * A lines graph draws each shown line as in a line graph, in the order of the data's `order` (if any), so later lines
+ * are drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines
+ * may be shown in a legend, in the side panel. Stacked lines are drawn on top of each other, in the order. Each line
+ * is given a point at every X of every line: interpolated between its own points, or 0 before its first point and
+ * after its last one, where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A
+ * stacked line which repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part
+ * of the total (or its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is
+ * filled down to the line under it.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
@@ -609,8 +759,11 @@ export function graph_to_figure(graph: PointsGraph | LineGraph | LinesGraph): Pl
     } else if (graph instanceof LineGraph) {
         validate_graph(graph);
         return line_graph_to_figure(graph);
+    } else if (graph instanceof LinesGraph) {
+        validate_graph(graph);
+        return lines_graph_to_figure(graph);
     }
-    throw undrawn_graph_error(graph);
+    throw not_scatters_graph_error();
 }
 
 // The Plotly figure of a valid points graph (see `graph_to_figure`).
@@ -1300,15 +1453,21 @@ function point_marker_radius(
 // Plotly's default size of a marker (in pixels), when its size isn't set.
 const PLOTLY_MARKER_SIZE = 6;
 
-// The markers of the shown points of a line, of the `points_size` (or Plotly's default).
+// The markers of the shown points of a line, of the `points_size` (or Plotly's default). When Plotly stacks the lines
+// (`is_stacked`), the y of each marker isn't known.
 function line_markers(options: {
     readonly shown_points_xs: readonly number[];
     readonly shown_points_ys: readonly number[];
     readonly points_size: number | null;
+    readonly is_stacked: boolean;
 }): ScatterMarkers {
-    const { shown_points_xs, shown_points_ys, points_size } = options;
+    const { shown_points_xs, shown_points_ys, points_size, is_stacked } = options;
     const radius = (points_size ?? PLOTLY_MARKER_SIZE) / 2;
-    return { xs: shown_points_xs, ys: shown_points_ys, radii: shown_points_xs.map(() => radius) };
+    return {
+        xs: shown_points_xs,
+        ys: is_stacked ? null : shown_points_ys,
+        radii: shown_points_xs.map(() => radius),
+    };
 }
 
 // Plotly's default colors, which it gives in turn to each trace that doesn't specify one. A fill baseline (see
@@ -1630,6 +1789,7 @@ function line_graph_to_figure(graph: LineGraph): PlotlyFigure {
               shown_points_xs: shown_points_xs.values,
               shown_points_ys: shown_points_ys.values,
               points_size: configuration.points_size,
+              is_stacked: false,
           })
         : null;
     const layout = finalize_layout(configuration.figure, (size, plot_size) => {
@@ -1650,6 +1810,326 @@ function line_graph_to_figure(graph: LineGraph): PlotlyFigure {
     });
 
     return plotly_figure(traces, layout);
+}
+
+// The Plotly stack group of the stacked lines.
+const STACK_GROUP = "stacked";
+
+// The Plotly figure of a valid lines graph (see `graph_to_figure`).
+function lines_graph_to_figure(graph: LinesGraph): PlotlyFigure {
+    const data = graph.data;
+    const configuration = graph.configuration;
+    const x_scale = configuration.x_axis.scale;
+    const y_scale = configuration.y_axis.scale;
+    const stacking = configuration.stacking;
+    const lines = data.lines;
+    const lines_indices = shown_indices(data.order ?? lines.map((_line, index) => index), lines);
+
+    // The hidden points are collected into the ranges here, and the shown ones after the stacking (if any) unified
+    // them. Stacked, the Y range is that of the totals, which the hidden points aren't part of.
+    const implicit_scaled_xs_range: MaybeRange = { minimum: null, maximum: null };
+    const implicit_scaled_ys_range: MaybeRange = { minimum: null, maximum: null };
+
+    const shown_lines_points_xs: number[][] = [];
+    const shown_lines_points_ys: number[][] = [];
+    const lines_points_hovers: (string[] | null)[] = [];
+    for (const line_index of lines_indices) {
+        const line = lines[line_index] as LineData;
+        const mask = line.points.mask;
+        // The coordinates were validated to be numeric.
+        const scaled_points_xs = scale_axis_values(x_scale, numeric_values(line.x) as NumberArray);
+        const scaled_points_ys = scale_axis_values(y_scale, numeric_values(line.y) as NumberArray);
+        collect_hidden_range(implicit_scaled_xs_range, x_scale, scaled_points_xs, mask);
+        if (stacking === null) {
+            collect_hidden_range(implicit_scaled_ys_range, y_scale, scaled_points_ys, mask);
+        }
+        shown_lines_points_xs.push(masked_values(scaled_points_xs, mask, null));
+        shown_lines_points_ys.push(masked_values(scaled_points_ys, mask, null));
+        lines_points_hovers.push(masked_values(entities_hovers(line.points, configuration.points_title), mask, null));
+    }
+
+    let scaled_lines_points_xs: readonly (readonly number[])[] = shown_lines_points_xs;
+    let scaled_lines_points_ys: readonly (readonly number[])[] = shown_lines_points_ys;
+    let stacked_scaled_ys_range: Range | null = null;
+    if (stacking !== null) {
+        [scaled_lines_points_xs, scaled_lines_points_ys, stacked_scaled_ys_range] = unify_lines_points(
+            shown_lines_points_xs,
+            shown_lines_points_ys,
+        );
+    }
+
+    for (const scaled_points_xs of scaled_lines_points_xs) {
+        collect_range(implicit_scaled_xs_range, scaled_points_xs);
+    }
+    const scaled_xs_range = final_scaled_range(implicit_scaled_xs_range, x_scale);
+
+    let scaled_ys_range: Range;
+    let stack_group: string | null = null;
+    let group_norm: string | null = null;
+    switch (stacking) {
+        case null:
+            for (const scaled_points_ys of scaled_lines_points_ys) {
+                collect_range(implicit_scaled_ys_range, scaled_points_ys);
+            }
+            scaled_ys_range = final_scaled_range(implicit_scaled_ys_range, y_scale);
+            break;
+        case "StackValues":
+            stack_group = STACK_GROUP;
+            // The stacked lines were unified.
+            scaled_ys_range = final_scaled_range(stacked_scaled_ys_range as Range, y_scale);
+            break;
+        case "StackFractions":
+            stack_group = STACK_GROUP;
+            group_norm = y_scale.percent ? "percent" : "fraction";
+            scaled_ys_range = { minimum: 0, maximum: y_scale.percent ? 100 : 1 };
+            break;
+    }
+
+    const traces: PlotlyObject[] = [];
+    const lines_markers: ScatterMarkers[] = [];
+    let has_hovers = false;
+    lines_indices.forEach((line_index, line_position) => {
+        const line = lines[line_index] as LineData;
+        const line_points_xs: ScaledData = {
+            scale_configuration: x_scale,
+            values: scaled_lines_points_xs[line_position] as readonly number[],
+            range: scaled_xs_range,
+        };
+        const line_points_ys: ScaledData = {
+            scale_configuration: y_scale,
+            values: scaled_lines_points_ys[line_position] as readonly number[],
+            range: scaled_ys_range,
+        };
+        const points_size = line.points_size ?? configuration.points_size;
+
+        if (configuration.show_points) {
+            lines_markers.push(
+                line_markers({
+                    shown_points_xs: line_points_xs.values,
+                    shown_points_ys: line_points_ys.values,
+                    points_size,
+                    is_stacked: stacking !== null,
+                }),
+            );
+        }
+
+        let fill: string;
+        if (!configuration.line.is_filled) {
+            fill = "none";
+        } else if (stacking === null) {
+            fill = fill_to_bottom_mode(traces, {
+                y_axis: configuration.y_axis,
+                scaled_points_xs: line_points_xs,
+                scaled_ys_range,
+            });
+        } else {
+            fill = line_position === 0 ? "tozeroy" : "tonexty";
+        }
+
+        const line_hover = line.hover;
+        const hovers = joined_hovers(
+            line_hover === null ? null : line_points_xs.values.map(() => line_hover),
+            lines_points_hovers[line_position] as string[] | null,
+        );
+        has_hovers ||= hovers !== null;
+
+        push_line_trace(traces, {
+            scaled_points_xs: line_points_xs,
+            scaled_points_ys: line_points_ys,
+            hovers,
+            name: line.name,
+            line_color: pinned_trace_color(
+                line.color ?? configuration.line.color,
+                line_position + 1,
+                configuration.line.is_filled && stacking === null && is_fill_baseline_needed(configuration.y_axis),
+            ),
+            line_width: line.width ?? configuration.line.width,
+            line_style: line.style ?? configuration.line.style,
+            mode: configuration.show_points ? "lines+markers" : "lines",
+            points_size,
+            points_color: line.points_color ?? configuration.points_color,
+            is_shown_in_legend: configuration.legend.show,
+            fill,
+            stack_group,
+            group_norm,
+        });
+    });
+
+    const shapes: PlotlyObject[] = [];
+    push_vertical_bands_shapes(
+        shapes,
+        configuration.x_axis,
+        scaled_xs_range,
+        data.vertical_bands,
+        configuration.vertical_bands,
+    );
+    push_horizontal_bands_shapes(
+        shapes,
+        configuration.y_axis,
+        scaled_ys_range,
+        data.horizontal_bands,
+        configuration.horizontal_bands,
+    );
+    push_diagonal_bands_shapes(
+        shapes,
+        configuration.x_axis,
+        scaled_xs_range,
+        scaled_ys_range,
+        data.diagonal_bands,
+        configuration.diagonal_bands,
+    );
+
+    const markers: ScatterMarkers | null = configuration.show_points
+        ? {
+              xs: lines_markers.flatMap((line_marks) => line_marks.xs),
+              // The markers of lines which aren't stacked have their ys.
+              ys: stacking === null ? lines_markers.flatMap((line_marks) => line_marks.ys as readonly number[]) : null,
+              radii: lines_markers.flatMap((line_marks) => line_marks.radii),
+          }
+        : null;
+    // The legend shows the names of the shown lines, in the order of the data.
+    const legend_labels = lines.flatMap((line) => (line.is_shown && line.name !== null ? [line.name] : []));
+    // Each pass of the layout records its own pixel patches; the last pass is the final one.
+    const final_pixel_patches: { value: PixelPatches | null } = { value: null };
+    const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
+        final_pixel_patches.value = pixel_patches;
+        const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+        const layout = scatters_layout(graph, {
+            size,
+            scaled_xs_range,
+            scaled_ys_range,
+            shapes,
+            has_legend: configuration.legend.show,
+            has_hovers,
+            sides_content,
+            markers,
+        });
+
+        if (configuration.legend.show) {
+            set_layout_legend(layout, 1, null);
+            const item = legend_side_panel_item({
+                legend: plotly_legend(1),
+                labels: legend_labels,
+                title: null,
+                legend_configuration: configuration.legend,
+                default_order: CATEGORICAL_LEGEND_ORDER,
+                sides_content,
+            });
+            place_side_panel(layout, configuration.figure, [item], { sides_content, pixel_patches });
+        }
+        set_layout_margins(layout, configuration.figure, sides_content);
+        fit_same_scale_domains(layout, configuration);
+        return layout;
+    });
+
+    set_layout_pixel_patches(layout, final_pixel_patches.value);
+    return plotly_figure(traces, layout);
+}
+
+/**
+ * Unify the points of lines which are stacked, so each line has a point at every X of every line, as Plotly's stacking
+ * needs. Between its own points, a line's Y is interpolated. Before its first point and after its last one, a line is
+ * 0, and it steps between 0 and its value at the same X: it has `(x, 0)` then `(x, y)` at its first point, and `(x, y)`
+ * then `(x, 0)` at its last one. The Xs of each line are in non-decreasing order. A line which repeats an X steps there
+ * from one Y to the next. Every other line has its value at that X once per step, so the lines above it step by the
+ * same amount.
+ *
+ * @param lines_points_xs The (scaled) Xs of the points of each line.
+ * @param lines_points_ys The (scaled) Ys of the points of each line.
+ * @returns The Xs and the Ys of the unified points of each line, and the range of the stacked values, which includes 0.
+ */
+export function unify_lines_points(
+    lines_points_xs: readonly (readonly number[])[],
+    lines_points_ys: readonly (readonly number[])[],
+): [number[][], number[][], Range] {
+    // The stack is built up from 0, so 0 is always in its range.
+    let stacked_minimum = 0;
+    let stacked_maximum = 0;
+
+    const unified_xs: number[][] = lines_points_xs.map(() => []);
+    const unified_ys: number[][] = lines_points_xs.map(() => []);
+    const is_zero_before = lines_points_xs.map(() => false);
+    const is_zero_after = lines_points_xs.map(() => false);
+    const next_point_indices = lines_points_xs.map(() => 0);
+
+    // Each pass of the loop is one position of the stack, at the lowest X of the next points of the lines. A line which
+    // repeats an X has a position for each of its points there.
+    for (;;) {
+        let unified_x: number | null = null;
+        for (const [line_index, points_xs] of lines_points_xs.entries()) {
+            const point_x = points_xs[next_point_indices[line_index] as number];
+            if (point_x !== undefined) {
+                unified_x = unified_x === null ? point_x : Math.min(unified_x, point_x);
+            }
+        }
+
+        if (unified_x === null) {
+            return [unified_xs, unified_ys, { minimum: stacked_minimum, maximum: stacked_maximum }];
+        }
+
+        // The total of the lines at this position.
+        let stacked_y = 0;
+
+        for (const [line_index, points_xs] of lines_points_xs.entries()) {
+            const points_ys = lines_points_ys[line_index] as readonly number[];
+            const xs = unified_xs[line_index] as number[];
+            const ys = unified_ys[line_index] as number[];
+            const point_index = next_point_indices[line_index] as number;
+            const next_x = points_xs[point_index];
+
+            if (next_x === undefined) {
+                const last_x = points_xs[points_xs.length - 1] as number;
+                if (unified_x === last_x) {
+                    // Another line steps at the last X of this line, which keeps its last value there.
+                    const last_y = points_ys[points_ys.length - 1] as number;
+                    xs.push(unified_x);
+                    ys.push(last_y);
+                    stacked_y += last_y;
+                } else {
+                    // The line ended before this X.
+                    if (is_zero_after[line_index] !== true) {
+                        xs.push(last_x);
+                        ys.push(0);
+                        is_zero_after[line_index] = true;
+                    }
+                    xs.push(unified_x);
+                    ys.push(0);
+                }
+                continue;
+            }
+
+            const next_y = points_ys[point_index] as number;
+            if (unified_x === next_x) {
+                if (is_zero_before[line_index] === true) {
+                    xs.push(unified_x);
+                    ys.push(0);
+                    is_zero_before[line_index] = false;
+                }
+                xs.push(next_x);
+                ys.push(next_y);
+                stacked_y += next_y;
+                next_point_indices[line_index] = point_index + 1;
+            } else if (point_index === 0) {
+                // The line starts after this X.
+                xs.push(unified_x);
+                ys.push(0);
+                is_zero_before[line_index] = true;
+            } else {
+                // At an X which another line repeats, this is the line's value at that X each time.
+                const previous_x = points_xs[point_index - 1] as number;
+                const previous_y = points_ys[point_index - 1] as number;
+                const middle_y =
+                    previous_y + ((next_y - previous_y) * (unified_x - previous_x)) / (next_x - previous_x);
+                xs.push(unified_x);
+                ys.push(middle_y);
+                stacked_y += middle_y;
+            }
+        }
+
+        stacked_minimum = Math.min(stacked_minimum, stacked_y);
+        stacked_maximum = Math.max(stacked_maximum, stacked_y);
+    }
 }
 
 // Whether filling a line down to the bottom of the Y axis needs a baseline trace (see `fill_to_bottom_mode`).
@@ -1688,7 +2168,8 @@ function fill_to_bottom_mode(
 
 // Push the trace of a line through the (shown) points, with their `hovers` (if any). The points are drawn as markers if
 // the `mode` says so. The `fill` (if any) is the Plotly fill mode. A line without a style isn't drawn, but its points
-// and its fill are.
+// and its fill are. The line's `name` (if any) is shown in the legend if `is_shown_in_legend`. Lines of the same
+// `stack_group` (if any) are stacked, normalized by the `group_norm` (if any).
 function push_line_trace(
     traces: PlotlyObject[],
     options: {
@@ -1698,10 +2179,14 @@ function push_line_trace(
         readonly line_color: string | null;
         readonly line_width: number | null;
         readonly line_style: LineStyle | null;
+        readonly name?: string | null;
+        readonly is_shown_in_legend?: boolean;
         readonly mode: string;
         readonly points_size: number | null;
         readonly points_color: string | null;
         readonly fill: string | null;
+        readonly stack_group?: string | null;
+        readonly group_norm?: string | null;
     },
 ): void {
     const { scaled_points_xs, scaled_points_ys, hovers, line_style } = options;
@@ -1713,7 +2198,8 @@ function push_line_trace(
         hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
         hoverinfo: hovers === null ? "none" : null,
         marker: { size: options.points_size, color: options.points_color },
-        showlegend: false,
+        name: options.name ?? null,
+        showlegend: options.is_shown_in_legend ?? false,
         mode: options.mode,
         // Plotly colors a fill by its line, and only a line mode has a line, so a line which isn't drawn has no width.
         line: {
@@ -1722,13 +2208,30 @@ function push_line_trace(
             dash: line_style === null ? null : plotly_line_dash(line_style),
         },
         fill: options.fill,
+        stackgroup: options.stack_group ?? null,
+        groupnorm: options.group_norm ?? null,
         // Markers at the plot's border extend past it, into the margins which hold them.
         cliponaxis: false,
     });
 }
 
-// The titles of the X and Y axes given in the data of a scatter graph.
+// The titles of the X and Y axes given in the data of a scatter graph. The lines of a lines graph share them.
 function data_axes_titles(graph: ScattersGraph): readonly [string | null, string | null] {
+    if (graph instanceof LinesGraph) {
+        const lines = graph.data.lines;
+        return [
+            shared_values_title(
+                ["data", "lines"],
+                "x",
+                lines.map((line) => line.x),
+            ),
+            shared_values_title(
+                ["data", "lines"],
+                "y",
+                lines.map((line) => line.y),
+            ),
+        ];
+    }
     return [graph.data.x.title, graph.data.y.title];
 }
 

@@ -81067,6 +81067,11 @@ function validate_hover_lines_length(where, hover_lines, base_where, n_entities)
     validate_vector_length([...where, "hover_lines", index], entries, base_where, n_entities);
   });
 }
+function validate_some_are_shown(where, parts) {
+  if (!parts.some((part) => part.is_shown)) {
+    throw new InvalidGraphError(where, `no is_shown ${location(where)}`);
+  }
+}
 function validate_hover_formats(where, hover_lines) {
   hover_lines.forEach((line, index) => {
     if (line.kind === "VectorHoverValues" && line.hover_format !== null) {
@@ -92748,13 +92753,38 @@ function plotly_axis_values(scale, scaled_values) {
   return scale.log_base === "Log10Base" ? scaled_values.map((scaled_value) => plotly_axis_value(scale, scaled_value)) : scaled_values;
 }
 function final_scaled_range(implicit_scaled_range, scale) {
+  const { minimum, maximum } = implicit_scaled_range;
+  if (minimum === null || maximum === null) {
+    throw new Error("internal error: an implicit range which covers no value");
+  }
   return {
-    minimum: scale.minimum === null ? implicit_scaled_range.minimum : scale_axis_value(scale, scale.minimum, false),
-    maximum: scale.maximum === null ? implicit_scaled_range.maximum : scale_axis_value(scale, scale.maximum, false)
+    minimum: scale.minimum === null ? minimum : scale_axis_value(scale, scale.minimum, false),
+    maximum: scale.maximum === null ? maximum : scale_axis_value(scale, scale.maximum, false)
   };
+}
+function shown_indices(ordered_indices, parts) {
+  return Array.from(ordered_indices).filter((index) => parts[index].is_shown);
+}
+function collect_range(range, values) {
+  for (const value of values) {
+    if (range.minimum === null || value < range.minimum) {
+      range.minimum = value;
+    }
+    if (range.maximum === null || value > range.maximum) {
+      range.maximum = value;
+    }
+  }
 }
 function range_values(scale, values, mask) {
   return mask === null || scale.include_hidden ? values : values.filter((_value, index) => mask[index]);
+}
+function collect_hidden_range(range, scale, scaled_values, mask) {
+  if (mask !== null && scale.include_hidden) {
+    collect_range(
+      range,
+      scaled_values.filter((_value, index) => mask[index] === false)
+    );
+  }
 }
 function scaled_zero(scale) {
   return scale.log_base === null ? scale_axis_value(scale, 0, false) : null;
@@ -92804,6 +92834,27 @@ is outside the range of the other axis`
     );
   }
   return { fraction, least_offset: fraction * other_least_pixel_length, value };
+}
+function shared_values_title(where, role, values_datas) {
+  let title = null;
+  let title_index = 0;
+  for (const [index, values_data] of values_datas.entries()) {
+    const entry_title = values_data.title;
+    if (entry_title !== null) {
+      if (title === null) {
+        title = entry_title;
+        title_index = index;
+      } else if (entry_title !== title) {
+        const title_where = [...where, index, role, "title"];
+        throw new InvalidGraphError(
+          title_where,
+          `conflicting ${location(title_where)}: ${entry_title}
+is different from ${location([...where, title_index, role, "title"])}: ${title}`
+        );
+      }
+    }
+  }
+  return title;
 }
 function masked_values(values, mask, order) {
   if (values === null) {
@@ -92958,17 +93009,18 @@ function validate_graph(graph) {
     validate_points_graph_configuration(["configuration"], graph.configuration);
     validate_points_graph(graph);
   } else if (graph instanceof LineGraph) {
-    validate_line_graph_data(["data"], graph.data);
+    validate_line_data(["data"], graph.data);
     validate_line_graph_configuration(["configuration"], graph.configuration);
     validate_line_graph(graph);
+  } else if (graph instanceof LinesGraph) {
+    validate_lines_graph_data(["data"], graph.data);
+    validate_line_graph_configuration(["configuration"], graph.configuration);
+    validate_lines_graph(graph);
   } else {
-    throw undrawn_graph_error(graph);
+    throw not_scatters_graph_error();
   }
 }
-function undrawn_graph_error(graph) {
-  if (graph instanceof LinesGraph) {
-    return new Error("not implemented: drawing a LinesGraph");
-  }
+function not_scatters_graph_error() {
   return new Error("not a PointsGraph, LineGraph or LinesGraph");
 }
 function validate_scatters_configuration(where, scatters) {
@@ -93024,6 +93076,9 @@ function validate_line_graph_configuration(where, configuration) {
   validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
   validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
   validate_line_configuration([...where, "line"], configuration.line);
+  if (configuration.kind === "LinesGraphConfiguration") {
+    validate_legend_configuration([...where, "legend"], configuration.legend);
+  }
   validate_is_above([...where, "points_size"], configuration.points_size, 0, "float32");
   validate_is_color([...where, "points_color"], configuration.points_color);
   validate_bands_configuration([...where, "vertical_bands"], configuration.vertical_bands, configuration.x_axis);
@@ -93041,6 +93096,13 @@ function validate_line_graph_configuration(where, configuration) {
     }
   }
   validate_configured_matching_scales(where, configuration);
+  if (configuration.kind === "LinesGraphConfiguration" && configuration.y_axis.scale.log_base !== null && configuration.stacking !== null) {
+    const stacking_where = [...where, "stacking"];
+    throw new InvalidGraphError(
+      stacking_where,
+      `can't specify both ${location(stacking_where)} and ${location([...where, "y_axis", "scale", "log_base"])}`
+    );
+  }
 }
 function validate_configured_matching_scales(where, configuration) {
   const diagonal_bands = configuration.diagonal_bands;
@@ -93129,7 +93191,7 @@ w/o ${location([...points_entities_where, "names"])}`
   });
   validate_selection([...where, "selection"], data.selection);
 }
-function validate_line_graph_data(where, data) {
+function validate_line_data(where, data) {
   const x_where = [...where, "x", "vector"];
   const y_where = [...where, "y", "vector"];
   const xs = validate_numeric_values(x_where, data.x.vector, true);
@@ -93141,8 +93203,33 @@ function validate_line_graph_data(where, data) {
   validate_hover_lines_length(points_where, data.points.hover_lines, x_where, n_points);
   validate_hover_formats(points_where, data.points.hover_lines);
   validate_vector_length([...points_where, "mask"], data.points.mask, x_where, n_points);
-  validate_mask_is_not_empty([...points_where, "mask"], data.points.mask);
+  if (data.kind === "LineGraphData" || data.is_shown) {
+    validate_mask_is_not_empty([...points_where, "mask"], data.points.mask);
+  }
   validate_entities_order(points_where, data.points, x_where, n_points, { is_ordered: false });
+  if (data.kind === "LineData") {
+    validate_is_color([...where, "color"], data.color);
+    validate_is_color([...where, "points_color"], data.points_color);
+  }
+}
+function validate_lines_graph_data(where, data) {
+  const lines_where = [...where, "lines"];
+  validate_vector_is_not_empty(lines_where, data.lines);
+  validate_vector_length([...where, "order"], data.order, lines_where, data.lines.length);
+  validate_vector_entries(lines_where, data.lines, null, (line, line_where) => {
+    validate_line_data(line_where, line);
+  });
+  validate_some_are_shown(lines_where, data.lines);
+  shared_values_title(
+    lines_where,
+    "x",
+    data.lines.map((line) => line.x)
+  );
+  shared_values_title(
+    lines_where,
+    "y",
+    data.lines.map((line) => line.y)
+  );
 }
 function validate_selection(where, selection) {
   const box_where = [...where, "box"];
@@ -93241,6 +93328,68 @@ function validate_line_graph(graph) {
   validate_scatters_graph_coordinates(graph);
   validate_scatters_graph_bands(graph);
 }
+function validate_lines_graph(graph) {
+  const configuration = graph.configuration;
+  const lines = graph.data.lines;
+  lines.forEach((line, line_index) => {
+    const line_where = ["data", "lines", line_index];
+    const xs_where = [...line_where, "x", "vector"];
+    const xs = numeric_values(line.x);
+    validate_values(xs_where, xs, ["configuration", "x_axis"], configuration.x_axis);
+    if (configuration.stacking !== null) {
+      for (let x_index = 1; x_index < xs.length; x_index += 1) {
+        const x_value = xs[x_index];
+        const previous_x_value = xs[x_index - 1];
+        if (x_value < previous_x_value) {
+          const x_where = [...xs_where, x_index];
+          const type = vector_number_type(xs);
+          throw new InvalidGraphError(
+            x_where,
+            `too low ${location(x_where)}: ${number_text2(x_value, type)}
+is not at least ${location([...xs_where, x_index - 1])}: ${number_text2(previous_x_value, type)}
+when using ${location(["configuration", "stacking"])}: ${configuration.stacking}`
+          );
+        }
+      }
+    }
+    const ys_where = [...line_where, "y", "vector"];
+    const ys = numeric_values(line.y);
+    validate_values(ys_where, ys, ["configuration", "y_axis"], configuration.y_axis);
+    if (configuration.stacking === "StackFractions") {
+      validate_vector_entries(ys_where, ys, null, (y_value, y_where) => {
+        const scaled_value = scale_axis_value(configuration.y_axis.scale, y_value);
+        if (scaled_value < 0) {
+          throw new InvalidGraphError(
+            y_where,
+            `too low scaled ${location(y_where)}: ${number_text2(scaled_value, "float64")}
+is not at least: 0
+when using ${location(["configuration", "stacking"])}: StackFractions`
+          );
+        }
+      });
+    }
+    if (configuration.stacking !== null && entities_hovers(line.points, null) !== null) {
+      const points_where = [...line_where, "points"];
+      throw new InvalidGraphError(
+        [...points_where, "names"],
+        `can't specify both ${location(points_where)}.(names,hover_lines)
+and ${location(["configuration", "stacking"])}`
+      );
+    }
+  });
+  validate_scatters_graph_bands(graph);
+  if (configuration.legend.show) {
+    lines.forEach((line, line_index) => {
+      if (line.is_shown && line.name === null) {
+        const name_where = ["data", "lines", line_index, "name"];
+        throw new InvalidGraphError(
+          name_where,
+          `must specify ${location(name_where)} for ${location(["configuration", "legend", "show"])}`
+        );
+      }
+    });
+  }
+}
 function validate_scatters_graph_coordinates(graph) {
   const data = graph.data;
   const configuration = graph.configuration;
@@ -93302,8 +93451,11 @@ function graph_to_figure(graph) {
   } else if (graph instanceof LineGraph) {
     validate_graph(graph);
     return line_graph_to_figure(graph);
+  } else if (graph instanceof LinesGraph) {
+    validate_graph(graph);
+    return lines_graph_to_figure(graph);
   }
-  throw undrawn_graph_error(graph);
+  throw not_scatters_graph_error();
 }
 function points_graph_to_figure(graph) {
   const data = graph.data;
@@ -93793,9 +93945,13 @@ function point_marker_radius(configured_points, configured_borders, index) {
 }
 var PLOTLY_MARKER_SIZE = 6;
 function line_markers(options) {
-  const { shown_points_xs, shown_points_ys, points_size } = options;
+  const { shown_points_xs, shown_points_ys, points_size, is_stacked } = options;
   const radius = (points_size ?? PLOTLY_MARKER_SIZE) / 2;
-  return { xs: shown_points_xs, ys: shown_points_ys, radii: shown_points_xs.map(() => radius) };
+  return {
+    xs: shown_points_xs,
+    ys: is_stacked ? null : shown_points_ys,
+    radii: shown_points_xs.map(() => radius)
+  };
 }
 var PLOTLY_DEFAULT_COLORS = [
   "#1f77b4",
@@ -94019,7 +94175,8 @@ function line_graph_to_figure(graph) {
   const markers = configuration.show_points ? line_markers({
     shown_points_xs: shown_points_xs.values,
     shown_points_ys: shown_points_ys.values,
-    points_size: configuration.points_size
+    points_size: configuration.points_size,
+    is_stacked: false
   }) : null;
   const layout = finalize_layout(configuration.figure, (size, plot_size) => {
     const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
@@ -94038,6 +94195,267 @@ function line_graph_to_figure(graph) {
     return layout2;
   });
   return plotly_figure(traces, layout);
+}
+var STACK_GROUP = "stacked";
+function lines_graph_to_figure(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const x_scale = configuration.x_axis.scale;
+  const y_scale = configuration.y_axis.scale;
+  const stacking = configuration.stacking;
+  const lines = data.lines;
+  const lines_indices = shown_indices(data.order ?? lines.map((_line, index) => index), lines);
+  const implicit_scaled_xs_range = { minimum: null, maximum: null };
+  const implicit_scaled_ys_range = { minimum: null, maximum: null };
+  const shown_lines_points_xs = [];
+  const shown_lines_points_ys = [];
+  const lines_points_hovers = [];
+  for (const line_index of lines_indices) {
+    const line = lines[line_index];
+    const mask = line.points.mask;
+    const scaled_points_xs = scale_axis_values(x_scale, numeric_values(line.x));
+    const scaled_points_ys = scale_axis_values(y_scale, numeric_values(line.y));
+    collect_hidden_range(implicit_scaled_xs_range, x_scale, scaled_points_xs, mask);
+    if (stacking === null) {
+      collect_hidden_range(implicit_scaled_ys_range, y_scale, scaled_points_ys, mask);
+    }
+    shown_lines_points_xs.push(masked_values(scaled_points_xs, mask, null));
+    shown_lines_points_ys.push(masked_values(scaled_points_ys, mask, null));
+    lines_points_hovers.push(masked_values(entities_hovers(line.points, configuration.points_title), mask, null));
+  }
+  let scaled_lines_points_xs = shown_lines_points_xs;
+  let scaled_lines_points_ys = shown_lines_points_ys;
+  let stacked_scaled_ys_range = null;
+  if (stacking !== null) {
+    [scaled_lines_points_xs, scaled_lines_points_ys, stacked_scaled_ys_range] = unify_lines_points(
+      shown_lines_points_xs,
+      shown_lines_points_ys
+    );
+  }
+  for (const scaled_points_xs of scaled_lines_points_xs) {
+    collect_range(implicit_scaled_xs_range, scaled_points_xs);
+  }
+  const scaled_xs_range = final_scaled_range(implicit_scaled_xs_range, x_scale);
+  let scaled_ys_range;
+  let stack_group = null;
+  let group_norm = null;
+  switch (stacking) {
+    case null:
+      for (const scaled_points_ys of scaled_lines_points_ys) {
+        collect_range(implicit_scaled_ys_range, scaled_points_ys);
+      }
+      scaled_ys_range = final_scaled_range(implicit_scaled_ys_range, y_scale);
+      break;
+    case "StackValues":
+      stack_group = STACK_GROUP;
+      scaled_ys_range = final_scaled_range(stacked_scaled_ys_range, y_scale);
+      break;
+    case "StackFractions":
+      stack_group = STACK_GROUP;
+      group_norm = y_scale.percent ? "percent" : "fraction";
+      scaled_ys_range = { minimum: 0, maximum: y_scale.percent ? 100 : 1 };
+      break;
+  }
+  const traces = [];
+  const lines_markers = [];
+  let has_hovers = false;
+  lines_indices.forEach((line_index, line_position) => {
+    const line = lines[line_index];
+    const line_points_xs = {
+      scale_configuration: x_scale,
+      values: scaled_lines_points_xs[line_position],
+      range: scaled_xs_range
+    };
+    const line_points_ys = {
+      scale_configuration: y_scale,
+      values: scaled_lines_points_ys[line_position],
+      range: scaled_ys_range
+    };
+    const points_size = line.points_size ?? configuration.points_size;
+    if (configuration.show_points) {
+      lines_markers.push(
+        line_markers({
+          shown_points_xs: line_points_xs.values,
+          shown_points_ys: line_points_ys.values,
+          points_size,
+          is_stacked: stacking !== null
+        })
+      );
+    }
+    let fill;
+    if (!configuration.line.is_filled) {
+      fill = "none";
+    } else if (stacking === null) {
+      fill = fill_to_bottom_mode(traces, {
+        y_axis: configuration.y_axis,
+        scaled_points_xs: line_points_xs,
+        scaled_ys_range
+      });
+    } else {
+      fill = line_position === 0 ? "tozeroy" : "tonexty";
+    }
+    const line_hover = line.hover;
+    const hovers = joined_hovers(
+      line_hover === null ? null : line_points_xs.values.map(() => line_hover),
+      lines_points_hovers[line_position]
+    );
+    has_hovers ||= hovers !== null;
+    push_line_trace(traces, {
+      scaled_points_xs: line_points_xs,
+      scaled_points_ys: line_points_ys,
+      hovers,
+      name: line.name,
+      line_color: pinned_trace_color(
+        line.color ?? configuration.line.color,
+        line_position + 1,
+        configuration.line.is_filled && stacking === null && is_fill_baseline_needed(configuration.y_axis)
+      ),
+      line_width: line.width ?? configuration.line.width,
+      line_style: line.style ?? configuration.line.style,
+      mode: configuration.show_points ? "lines+markers" : "lines",
+      points_size,
+      points_color: line.points_color ?? configuration.points_color,
+      is_shown_in_legend: configuration.legend.show,
+      fill,
+      stack_group,
+      group_norm
+    });
+  });
+  const shapes = [];
+  push_vertical_bands_shapes(
+    shapes,
+    configuration.x_axis,
+    scaled_xs_range,
+    data.vertical_bands,
+    configuration.vertical_bands
+  );
+  push_horizontal_bands_shapes(
+    shapes,
+    configuration.y_axis,
+    scaled_ys_range,
+    data.horizontal_bands,
+    configuration.horizontal_bands
+  );
+  push_diagonal_bands_shapes(
+    shapes,
+    configuration.x_axis,
+    scaled_xs_range,
+    scaled_ys_range,
+    data.diagonal_bands,
+    configuration.diagonal_bands
+  );
+  const markers = configuration.show_points ? {
+    xs: lines_markers.flatMap((line_marks) => line_marks.xs),
+    // The markers of lines which aren't stacked have their ys.
+    ys: stacking === null ? lines_markers.flatMap((line_marks) => line_marks.ys) : null,
+    radii: lines_markers.flatMap((line_marks) => line_marks.radii)
+  } : null;
+  const legend_labels = lines.flatMap((line) => line.is_shown && line.name !== null ? [line.name] : []);
+  const final_pixel_patches = { value: null };
+  const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+    const pixel_patches = { scalars: {}, patches: [] };
+    final_pixel_patches.value = pixel_patches;
+    const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+    const layout2 = scatters_layout(graph, {
+      size,
+      scaled_xs_range,
+      scaled_ys_range,
+      shapes,
+      has_legend: configuration.legend.show,
+      has_hovers,
+      sides_content,
+      markers
+    });
+    if (configuration.legend.show) {
+      set_layout_legend(layout2, 1, null);
+      const item = legend_side_panel_item({
+        legend: plotly_legend(1),
+        labels: legend_labels,
+        title: null,
+        legend_configuration: configuration.legend,
+        default_order: CATEGORICAL_LEGEND_ORDER,
+        sides_content
+      });
+      place_side_panel(layout2, configuration.figure, [item], { sides_content, pixel_patches });
+    }
+    set_layout_margins(layout2, configuration.figure, sides_content);
+    fit_same_scale_domains(layout2, configuration);
+    return layout2;
+  });
+  set_layout_pixel_patches(layout, final_pixel_patches.value);
+  return plotly_figure(traces, layout);
+}
+function unify_lines_points(lines_points_xs, lines_points_ys) {
+  let stacked_minimum = 0;
+  let stacked_maximum = 0;
+  const unified_xs = lines_points_xs.map(() => []);
+  const unified_ys = lines_points_xs.map(() => []);
+  const is_zero_before = lines_points_xs.map(() => false);
+  const is_zero_after = lines_points_xs.map(() => false);
+  const next_point_indices = lines_points_xs.map(() => 0);
+  for (; ; ) {
+    let unified_x = null;
+    for (const [line_index, points_xs] of lines_points_xs.entries()) {
+      const point_x = points_xs[next_point_indices[line_index]];
+      if (point_x !== void 0) {
+        unified_x = unified_x === null ? point_x : Math.min(unified_x, point_x);
+      }
+    }
+    if (unified_x === null) {
+      return [unified_xs, unified_ys, { minimum: stacked_minimum, maximum: stacked_maximum }];
+    }
+    let stacked_y = 0;
+    for (const [line_index, points_xs] of lines_points_xs.entries()) {
+      const points_ys = lines_points_ys[line_index];
+      const xs = unified_xs[line_index];
+      const ys = unified_ys[line_index];
+      const point_index = next_point_indices[line_index];
+      const next_x = points_xs[point_index];
+      if (next_x === void 0) {
+        const last_x = points_xs[points_xs.length - 1];
+        if (unified_x === last_x) {
+          const last_y = points_ys[points_ys.length - 1];
+          xs.push(unified_x);
+          ys.push(last_y);
+          stacked_y += last_y;
+        } else {
+          if (is_zero_after[line_index] !== true) {
+            xs.push(last_x);
+            ys.push(0);
+            is_zero_after[line_index] = true;
+          }
+          xs.push(unified_x);
+          ys.push(0);
+        }
+        continue;
+      }
+      const next_y = points_ys[point_index];
+      if (unified_x === next_x) {
+        if (is_zero_before[line_index] === true) {
+          xs.push(unified_x);
+          ys.push(0);
+          is_zero_before[line_index] = false;
+        }
+        xs.push(next_x);
+        ys.push(next_y);
+        stacked_y += next_y;
+        next_point_indices[line_index] = point_index + 1;
+      } else if (point_index === 0) {
+        xs.push(unified_x);
+        ys.push(0);
+        is_zero_before[line_index] = true;
+      } else {
+        const previous_x = points_xs[point_index - 1];
+        const previous_y = points_ys[point_index - 1];
+        const middle_y = previous_y + (next_y - previous_y) * (unified_x - previous_x) / (next_x - previous_x);
+        xs.push(unified_x);
+        ys.push(middle_y);
+        stacked_y += middle_y;
+      }
+    }
+    stacked_minimum = Math.min(stacked_minimum, stacked_y);
+    stacked_maximum = Math.max(stacked_maximum, stacked_y);
+  }
 }
 function is_fill_baseline_needed(y_axis) {
   return y_axis.scale.log_base === "Log2Base";
@@ -94069,7 +94487,8 @@ function push_line_trace(traces, options) {
     hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
     hoverinfo: hovers === null ? "none" : null,
     marker: { size: options.points_size, color: options.points_color },
-    showlegend: false,
+    name: options.name ?? null,
+    showlegend: options.is_shown_in_legend ?? false,
     mode: options.mode,
     // Plotly colors a fill by its line, and only a line mode has a line, so a line which isn't drawn has no width.
     line: {
@@ -94078,11 +94497,28 @@ function push_line_trace(traces, options) {
       dash: line_style === null ? null : plotly_line_dash(line_style)
     },
     fill: options.fill,
+    stackgroup: options.stack_group ?? null,
+    groupnorm: options.group_norm ?? null,
     // Markers at the plot's border extend past it, into the margins which hold them.
     cliponaxis: false
   });
 }
 function data_axes_titles(graph) {
+  if (graph instanceof LinesGraph) {
+    const lines = graph.data.lines;
+    return [
+      shared_values_title(
+        ["data", "lines"],
+        "x",
+        lines.map((line) => line.x)
+      ),
+      shared_values_title(
+        ["data", "lines"],
+        "y",
+        lines.map((line) => line.y)
+      )
+    ];
+  }
   return [graph.data.x.title, graph.data.y.title];
 }
 function scatters_layout(graph, options) {

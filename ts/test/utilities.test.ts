@@ -3,7 +3,7 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { ContinuousColors } from "../src/render/common.ts";
+import type { ContinuousColors, MaybeRange } from "../src/render/common.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import {
     add_markers,
@@ -12,6 +12,8 @@ import {
     axis_screen_ticks_angle,
     axis_ticks_prefix,
     categorical_legend_labels,
+    collect_hidden_range,
+    collect_range,
     configured_colors,
     type ConfiguredColors,
     decimal_text,
@@ -44,6 +46,8 @@ import {
     scale_value_label,
     set_layout_colorscale,
     set_layout_legend,
+    shared_values_title,
+    shown_indices,
     type SidePanelPart,
     SidesContent,
     single_value_places,
@@ -1218,6 +1222,63 @@ describe("the ranges of axes", () => {
         assert.deepEqual(zero_forced_range(range, new ScaleConfiguration()), { minimum: 0, maximum: 2 });
         assert.deepEqual(zero_forced_range(range, new ScaleConfiguration({ minimum: 1 })), range);
         assert.deepEqual(zero_forced_range(range, new ScaleConfiguration({ log_base: "Log2Base" })), range);
+    });
+
+    it("are collected from values", () => {
+        const range: MaybeRange = { minimum: null, maximum: null };
+        collect_range(range, []);
+        assert.deepEqual(range, { minimum: null, maximum: null });
+        collect_range(range, [2, 1, 3]);
+        assert.deepEqual(range, { minimum: 1, maximum: 3 });
+        collect_range(range, [0, 2]);
+        assert.deepEqual(range, { minimum: 0, maximum: 3 });
+        assert.deepEqual(final_scaled_range(range, new ScaleConfiguration({ maximum: 2 })), { minimum: 0, maximum: 2 });
+    });
+
+    it("are collected from the hidden values unless the scale says otherwise", () => {
+        const range: MaybeRange = { minimum: null, maximum: null };
+        collect_hidden_range(range, new ScaleConfiguration(), [1, 2, 3], null);
+        assert.deepEqual(range, { minimum: null, maximum: null });
+        collect_hidden_range(range, new ScaleConfiguration({ include_hidden: false }), [1, 2, 3], [true, false, true]);
+        assert.deepEqual(range, { minimum: null, maximum: null });
+        collect_hidden_range(range, new ScaleConfiguration(), [1, 2, 3], [true, false, true]);
+        assert.deepEqual(range, { minimum: 2, maximum: 2 });
+    });
+});
+
+describe("shown_indices", () => {
+    it("keeps the indices of the shown parts in order", () => {
+        const parts = [{ is_shown: true }, { is_shown: false }, { is_shown: true }];
+        assert.deepEqual(shown_indices([0, 1, 2], parts), [0, 2]);
+        assert.deepEqual(shown_indices(new Int32Array([2, 1, 0]), parts), [2, 0]);
+    });
+});
+
+describe("shared_values_title", () => {
+    const LINES_WHERE: Where = ["data", "lines"];
+
+    it("is the one title of the values", () => {
+        const values_datas = [new VectorValuesData(), new VectorValuesData({ title: "X" }), new VectorValuesData()];
+        assert.equal(shared_values_title(LINES_WHERE, "x", values_datas), "X");
+        values_datas.push(new VectorValuesData({ title: "X" }));
+        assert.equal(shared_values_title(LINES_WHERE, "x", values_datas), "X");
+    });
+
+    it("is none without titles", () => {
+        assert.equal(shared_values_title(LINES_WHERE, "x", [new VectorValuesData()]), null);
+    });
+
+    it("rejects different titles", () => {
+        assert_invalid(
+            () =>
+                shared_values_title(LINES_WHERE, "y", [
+                    new VectorValuesData(),
+                    new VectorValuesData({ title: "Foo" }),
+                    new VectorValuesData({ title: "Bar" }),
+                ]),
+            "graph.data.lines[2].y.title",
+            "conflicting graph.data.lines[2].y.title: Bar\nis different from graph.data.lines[1].y.title: Foo",
+        );
     });
 });
 

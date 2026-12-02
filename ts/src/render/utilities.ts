@@ -30,6 +30,7 @@ import {
     hover_lines_texts,
     is_numeric_scale,
     joined_hovers,
+    type MaybeRange,
     numeric_scale_text,
     palette_segment,
     PLOTLY_DEFAULT_HEIGHT,
@@ -3095,15 +3096,53 @@ export function plotly_axis_values(scale: ScaleConfiguration, scaled_values: rea
  * The final range of scaled values: the explicit `minimum` and `maximum` of the scale (if any), scaled, or else the
  * implicit range computed from the values. The plot spans exactly this range.
  *
- * @param implicit_scaled_range The (scaled) range of the values.
+ * @param implicit_scaled_range The (scaled) range of the values, which covers at least one value.
  * @param scale The configuration of the scale.
  * @returns The final range.
  */
-export function final_scaled_range(implicit_scaled_range: Range, scale: ScaleConfiguration): Range {
+export function final_scaled_range(
+    implicit_scaled_range: Range | Readonly<MaybeRange>,
+    scale: ScaleConfiguration,
+): Range {
+    const { minimum, maximum } = implicit_scaled_range;
+    if (minimum === null || maximum === null) {
+        throw new Error("internal error: an implicit range which covers no value"); // UNTESTED
+    }
     return {
-        minimum: scale.minimum === null ? implicit_scaled_range.minimum : scale_axis_value(scale, scale.minimum, false),
-        maximum: scale.maximum === null ? implicit_scaled_range.maximum : scale_axis_value(scale, scale.maximum, false),
+        minimum: scale.minimum === null ? minimum : scale_axis_value(scale, scale.minimum, false),
+        maximum: scale.maximum === null ? maximum : scale_axis_value(scale, scale.maximum, false),
     };
+}
+
+/**
+ * The indices of the parts (e.g. lines) which are shown, in the order of the ordered indices.
+ *
+ * @param ordered_indices The (0-based) indices of the parts, in order.
+ * @param parts The parts.
+ * @returns The indices of the shown parts, in order.
+ */
+export function shown_indices(
+    ordered_indices: ArrayLike<number>,
+    parts: readonly { readonly is_shown: boolean }[],
+): number[] {
+    return Array.from(ordered_indices).filter((index) => (parts[index] as { readonly is_shown: boolean }).is_shown);
+}
+
+/**
+ * Expand a range to cover some values.
+ *
+ * @param range The range.
+ * @param values The values.
+ */
+export function collect_range(range: MaybeRange, values: readonly number[]): void {
+    for (const value of values) {
+        if (range.minimum === null || value < range.minimum) {
+            range.minimum = value;
+        }
+        if (range.maximum === null || value > range.maximum) {
+            range.maximum = value;
+        }
+    }
 }
 
 /**
@@ -3121,6 +3160,29 @@ export function range_values(
     mask: readonly boolean[] | null,
 ): readonly number[] {
     return mask === null || scale.include_hidden ? values : values.filter((_value, index) => mask[index]);
+}
+
+/**
+ * Expand an implicit range to cover the hidden (scaled) values (those which the mask, if any, hides), if the scale
+ * does `include_hidden`. The shown values are collected by whatever draws them.
+ *
+ * @param range The range.
+ * @param scale The configuration of the scale.
+ * @param scaled_values The (scaled) values.
+ * @param mask The mask of the values, if any.
+ */
+export function collect_hidden_range(
+    range: MaybeRange,
+    scale: ScaleConfiguration,
+    scaled_values: readonly number[],
+    mask: readonly boolean[] | null,
+): void {
+    if (mask !== null && scale.include_hidden) {
+        collect_range(
+            range,
+            scaled_values.filter((_value, index) => mask[index] === false),
+        );
+    }
 }
 
 // The scaled 0 of a scale, or `null` if it is a log scale, which can't show 0.
@@ -3205,6 +3267,42 @@ export function axis_line_place(
         );
     }
     return { fraction, least_offset: fraction * other_least_pixel_length, value };
+}
+
+/**
+ * The title shared by the values data of a role (e.g. `x`) of the entries of a field (e.g. the `x` of each of the
+ * `lines`): the one title among them, if any.
+ *
+ * @param where Where the entries are.
+ * @param role The role of the values data in each entry.
+ * @param values_datas The values data of the role of each entry.
+ * @returns The shared title, if any.
+ * @throws {InvalidGraphError} If two entries have different titles.
+ */
+export function shared_values_title(
+    where: Where,
+    role: string,
+    values_datas: readonly VectorValuesData[],
+): string | null {
+    let title: string | null = null;
+    let title_index = 0;
+    for (const [index, values_data] of values_datas.entries()) {
+        const entry_title = values_data.title;
+        if (entry_title !== null) {
+            if (title === null) {
+                title = entry_title;
+                title_index = index;
+            } else if (entry_title !== title) {
+                const title_where = [...where, index, role, "title"];
+                throw new InvalidGraphError(
+                    title_where,
+                    `conflicting ${location(title_where)}: ${entry_title}\n` +
+                        `is different from ${location([...where, title_index, role, "title"])}: ${title}`,
+                );
+            }
+        }
+    }
+    return title;
 }
 
 /**

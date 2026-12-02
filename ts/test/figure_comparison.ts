@@ -1,7 +1,7 @@
 // The comparison of 2 Plotly figures, as parsed JSON, for the parity of the renderer with SomeGraphs.jl. Numbers
 // compare within a relative tolerance, and at a pixel path also within a pixel. So do the numbers inside a text which
 // is a list of numbers or an SVG path. At a color path, the channels of a color may differ by 1. Everything else
-// compares exactly.
+// compares exactly. A few values of a few fixtures differ deliberately, and are listed with our values.
 
 // A pattern of the paths of pixel values, where numbers may also differ by a pixel, and why. The path is written as
 // `first_difference` writes it, with `[*]` for any index (e.g. `layout.annotations[*].xshift`). It covers every path
@@ -40,6 +40,90 @@ export const COLOR_PATHS: readonly ColorPath[] = [
             "which Plotly's own `makeColorScaleFunc` draws.",
     },
 ];
+
+// A deliberate difference of our figure of a fixture from SomeGraphs.jl's: the fixture, the path (written as
+// `first_difference` writes it), our value there, and why it differs.
+export interface DeliberateDifference {
+    readonly fixture: string;
+    readonly path: string;
+    readonly value: unknown;
+    readonly reason: string;
+}
+
+// Why the unified points of stacked lines differ.
+const UNIFIED_LINES_REASON =
+    "SomeGraphs.jl's `unify_lines_points` pushes the X of a line's last point twice, but its 0 only once, where the " +
+    "line ends before the others (and likewise where a line starts after them). So its Xs and Ys are misaligned, and " +
+    "its run of zeros stops one X early. Ours pushes each step as an (X, Y) pair: the second line ends at 90 with " +
+    "(90, 0), then (100, 0).";
+
+// The Xs of the 2nd line of the stacked lines fixtures, which ends at 90, before the 1st line ends at 100.
+const UNIFIED_SECOND_LINE_XS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 90, 100];
+
+// The deliberate differences of our figures from SomeGraphs.jl's.
+export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
+    { fixture: "lines.values", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
+    { fixture: "lines.values.fill", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
+    { fixture: "lines.fractions", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
+    {
+        fixture: "lines.fractions.fill",
+        path: "data[1].x",
+        value: UNIFIED_SECOND_LINE_XS,
+        reason: UNIFIED_LINES_REASON,
+    },
+    {
+        fixture: "lines.fractions.percent",
+        path: "data[1].x",
+        value: UNIFIED_SECOND_LINE_XS,
+        reason: UNIFIED_LINES_REASON,
+    },
+    {
+        fixture: "lines.points.stacked",
+        path: "data[1].x",
+        value: UNIFIED_SECOND_LINE_XS,
+        reason: UNIFIED_LINES_REASON,
+    },
+];
+
+// The fields and the indices of a path (written as `first_difference` writes it).
+const PATH_PARTS = /([^.[\]]+)|\[(\d+)\]/g;
+
+// A JSON object or array, whose values are reached by field or by index.
+type JsonContainer = Record<string | number, unknown>;
+
+// Whether a value is a JSON object or array.
+function is_container(value: unknown): value is JsonContainer {
+    return typeof value === "object" && value !== null;
+}
+
+// The figure we expect for a fixture: SomeGraphs.jl's figure, with our value at the path of each deliberate difference
+// of the fixture, which is added to the `used_differences`. Our value there must differ from SomeGraphs.jl's.
+export function expected_figure(
+    fixture: string,
+    julia_figure: unknown,
+    used_differences: Set<DeliberateDifference>,
+): unknown {
+    const figure = structuredClone(julia_figure);
+    for (const difference of DELIBERATE_DIFFERENCES) {
+        if (difference.fixture === fixture) {
+            const keys = Array.from(difference.path.matchAll(PATH_PARTS), ([, field, index]) => field ?? Number(index));
+            const last_key = keys.pop();
+            let container: unknown = figure;
+            for (const key of keys) {
+                container = is_container(container) ? container[key] : undefined;
+            }
+            if (last_key === undefined || !is_container(container) || !Object.hasOwn(container, last_key)) {
+                throw new Error(`${fixture}: no ${difference.path} for a deliberate difference`);
+            }
+            if (first_difference(difference.value, container[last_key]) === null) {
+                throw new Error(`${fixture}: a deliberate difference which is SomeGraphs.jl's ${difference.path}`);
+            }
+            container[last_key] = difference.value;
+            used_differences.add(difference);
+        }
+    }
+    return figure;
+}
 
 // The patterns of the pixel paths and of the color paths.
 interface PathPatterns {

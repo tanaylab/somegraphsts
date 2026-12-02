@@ -28,6 +28,7 @@ import {
     validate_named_palette,
     validate_scale_configuration,
     validate_sizes_configuration,
+    validate_some_are_shown,
 } from "../src/render/common.ts";
 import { InvalidGraphError, is_color, type Where } from "../src/render/validations.ts";
 import {
@@ -757,6 +758,22 @@ describe("validate_hover_lines_length", () => {
             },
             ".hover_lines[1]",
             `invalid length of ${PART}.hover_lines[1]: 1\nis different from length of graph.data.x: 2`,
+        );
+    });
+});
+
+describe("validate_some_are_shown", () => {
+    it("accepts parts of which some are shown", () => {
+        validate_some_are_shown(WHERE, [{ is_shown: false }, { is_shown: true }]);
+    });
+
+    it("requires some shown parts", () => {
+        assert_invalid(
+            () => {
+                validate_some_are_shown(WHERE, [{ is_shown: false }, { is_shown: false }]);
+            },
+            "",
+            `no is_shown ${PART}`,
         );
     });
 });

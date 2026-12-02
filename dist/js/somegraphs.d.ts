@@ -5238,9 +5238,9 @@ export interface PlotlyFigure {
 	readonly frames: PlotlyObject[];
 }
 /**
- * The Plotly figure of a points graph or a line graph, after validating it. Drawing a lines graph is not implemented.
+ * The Plotly figure of a points graph, a line graph or a lines graph, after validating it.
  *
- * In both graphs, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
+ * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
  * plot, and the fills between them, which are shapes of the layout. With the same scale, Plotly keeps one unit the
  * same length on both axes, and the layout's `meta` holds the value at which each axis line is, for the page's script.
  *
@@ -5267,6 +5267,15 @@ export interface PlotlyFigure {
  * shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis,
  * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
  * fill are.
+ *
+ * A lines graph draws each shown line as in a line graph, in the order of the data's `order` (if any), so later lines
+ * are drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines
+ * may be shown in a legend, in the side panel. Stacked lines are drawn on top of each other, in the order. Each line
+ * is given a point at every X of every line: interpolated between its own points, or 0 before its first point and
+ * after its last one, where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A
+ * stacked line which repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part
+ * of the total (or its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is
+ * filled down to the line under it.
  *
  * @param graph The graph.
  * @returns The figure.
