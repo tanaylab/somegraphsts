@@ -144,6 +144,78 @@ describe("the paths of SomeGraphs.jl's messages", () => {
     });
 });
 
+// An order of `n_entries` which repeats its first index at its end.
+function repeated_order(n_entries: number): Int32Array {
+    const order = Int32Array.from({ length: n_entries }, (_value, index) => index);
+    order[n_entries - 1] = 0;
+    return order;
+}
+
+// Read the graph of a fixture, of a kind.
+function fixture_graph<Graph>(name: string, graph_class: new (...args: never[]) => Graph): Graph {
+    const graph = wire_case_value(read_graph_input(name));
+    assert.ok(graph instanceof graph_class);
+    return graph;
+}
+
+describe("the orders of the graphs", () => {
+    // Check that validating a graph rejects a repeated index of an order, at the order's last entry.
+    function assert_repeated_order_rejected(graph: DrawnGraph, order_path: string, n_entries: number): void {
+        assert.throws(
+            () => {
+                validate_graph(graph);
+            },
+            (error: unknown) => {
+                assert.ok(error instanceof InvalidGraphError);
+                assert.equal(error.path, `${order_path}[${String(n_entries - 1)}]`);
+                assert.equal(
+                    error.message,
+                    `invalid ${order_path}[${String(n_entries - 1)}]: 0\nis a repeat of ${order_path}[0]: 0`,
+                );
+                return true;
+            },
+        );
+    }
+
+    it("of the points repeat no index", () => {
+        const graph = fixture_graph("points", PointsGraph);
+        const n_points = graph.data.x.vector?.length ?? 0;
+        graph.data.points.entities.order = repeated_order(n_points);
+        assert_repeated_order_rejected(graph, "graph.data.points.entities.order", n_points);
+    });
+
+    it("of the lines repeat no index", () => {
+        const graph = fixture_graph("lines.fill.priorities", LinesGraph);
+        graph.data.order = repeated_order(graph.data.lines.length);
+        assert_repeated_order_rejected(graph, "graph.data.order", graph.data.lines.length);
+    });
+
+    it("of the bars repeat no index", () => {
+        const graph = fixture_graph("bars.order", BarsGraph);
+        const n_bars = graph.data.values.vector?.length ?? 0;
+        graph.data.bars.order = repeated_order(n_bars);
+        assert_repeated_order_rejected(graph, "graph.data.bars.order", n_bars);
+    });
+
+    it("of the annotations repeat no index", () => {
+        const graph = fixture_graph("bars.vertical.both", BarsGraph);
+        graph.data.annotations_order = repeated_order(graph.data.annotations.length);
+        assert_repeated_order_rejected(graph, "graph.data.annotations_order", graph.data.annotations.length);
+    });
+
+    it("of the series repeat no index", () => {
+        const graph = fixture_graph("series_bars.order", SeriesBarsGraph);
+        graph.data.order = repeated_order(graph.data.series.length);
+        assert_repeated_order_rejected(graph, "graph.data.order", graph.data.series.length);
+    });
+
+    it("of the annotations of series repeat no index", () => {
+        const graph = fixture_graph("series_bars.vertical.both", SeriesBarsGraph);
+        graph.data.annotations_order = repeated_order(graph.data.annotations.length);
+        assert_repeated_order_rejected(graph, "graph.data.annotations_order", graph.data.annotations.length);
+    });
+});
+
 describe("the graphs which aren't drawn", () => {
     it("are anything but a graph of a kind which is drawn", () => {
         const not_a_graph = {} as unknown as DrawnGraph;

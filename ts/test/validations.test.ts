@@ -16,6 +16,7 @@ import {
     validate_is_finite,
     validate_is_range,
     validate_mask_is_not_empty,
+    validate_order_is_permutation,
     validate_vector_entries,
     validate_vector_is_finite,
     validate_vector_is_not_empty,
@@ -259,5 +260,43 @@ describe("the vectors", () => {
     it("hold strings in an array, and numbers in a typed array", () => {
         assert.ok(is_string_vector(["a"]));
         assert.ok(!is_string_vector(new Float32Array(1)));
+    });
+});
+
+describe("the orders", () => {
+    it("list each index once", () => {
+        validate_order_is_permutation(WHERE, null);
+        validate_order_is_permutation(WHERE, new Int32Array([]));
+        validate_order_is_permutation(WHERE, new Int32Array([2, 0, 1]));
+    });
+
+    it("reject an index past the entries", () => {
+        assert_invalid(
+            () => {
+                validate_order_is_permutation(WHERE, new Int32Array([0, 3, 1]));
+            },
+            "graph.data.lines[1].x[1]",
+            "too high graph.data.lines[1].x[1]: 3\nis not at most: 2",
+        );
+    });
+
+    it("reject a negative index", () => {
+        assert_invalid(
+            () => {
+                validate_order_is_permutation(WHERE, new Int32Array([0, -1]));
+            },
+            "graph.data.lines[1].x[1]",
+            "too low graph.data.lines[1].x[1]: -1\nis not at least: 0",
+        );
+    });
+
+    it("reject a repeated index", () => {
+        assert_invalid(
+            () => {
+                validate_order_is_permutation(WHERE, new Int32Array([1, 0, 1]));
+            },
+            "graph.data.lines[1].x[2]",
+            "invalid graph.data.lines[1].x[2]: 1\nis a repeat of graph.data.lines[1].x[0]: 1",
+        );
     });
 });

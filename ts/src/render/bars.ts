@@ -106,6 +106,7 @@ import {
     validate_is_at_least,
     validate_is_color,
     validate_mask_is_not_empty,
+    validate_order_is_permutation,
     validate_vector_entries,
     validate_vector_is_finite,
     validate_vector_is_not_empty,
@@ -222,6 +223,7 @@ function validate_bars_graph_data(where: Where, data: BarsGraphData): void {
         annotations_where,
         data.annotations.length,
     );
+    validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
 }
 
 // Validate the combination of the data and the configuration of a bars graph. Along a log scale value axis, the values
@@ -504,6 +506,7 @@ function validate_series_bars_graph_data(where: Where, data: SeriesBarsGraphData
     });
 
     validate_vector_length([...where, "order"], data.order, series_where, data.series.length);
+    validate_order_is_permutation([...where, "order"], data.order);
     validate_some_are_shown(series_where, data.series);
 
     const bars_where = [...where, "bars"];
@@ -538,6 +541,7 @@ function validate_series_bars_graph_data(where: Where, data: SeriesBarsGraphData
         annotations_where,
         data.annotations.length,
     );
+    validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
 
     shared_values_title(
         series_where,

@@ -40,6 +40,7 @@ import {
     validate_is_color,
     validate_is_finite,
     validate_is_range,
+    validate_order_is_permutation,
     validate_vector_entries,
     validate_vector_is_finite,
     validate_vector_is_not_empty,
@@ -1303,8 +1304,8 @@ function validate_hover_format(where: Where, hover_format: HoverFormat): void {
 }
 
 /**
- * Validate the `order` of entities. Where the graph lays the entities out by it, it has an entry per entity. Where the
- * graph would ignore it, it is rejected.
+ * Validate the `order` of entities. Where the graph lays the entities out by it, it lists each entity exactly once.
+ * Where the graph would ignore it, it is rejected.
  *
  * @param where Where the entities are.
  * @param entities The entities.
@@ -1322,6 +1323,7 @@ export function validate_entities_order(
     const order_where = [...where, "order"];
     if (options.is_ordered) {
         validate_vector_length(order_where, entities.order, base_where, n_entities);
+        validate_order_is_permutation(order_where, entities.order);
     } else if (entities.order !== null) {
         throw new InvalidGraphError(order_where, `no effect for specified ${location(order_where)}`);
     }

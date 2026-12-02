@@ -127,6 +127,7 @@ import {
     validate_is_color,
     validate_is_finite,
     validate_mask_is_not_empty,
+    validate_order_is_permutation,
     validate_vector_entries,
     validate_vector_is_finite,
     validate_vector_is_not_empty,
@@ -419,6 +420,7 @@ function validate_lines_graph_data(where: Where, data: LinesGraphData): void {
     const lines_where = [...where, "lines"];
     validate_vector_is_not_empty(lines_where, data.lines);
     validate_vector_length([...where, "order"], data.order, lines_where, data.lines.length);
+    validate_order_is_permutation([...where, "order"], data.order);
 
     validate_vector_entries(lines_where, data.lines, null, (line, line_where) => {
         validate_line_data(line_where, line);

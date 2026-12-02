@@ -80148,6 +80148,27 @@ is different from length of ${location(base_where)}: ${String(expected_length)}`
     );
   }
 }
+function validate_order_is_permutation(where, order) {
+  if (order === null) {
+    return;
+  }
+  const position_per_index = /* @__PURE__ */ new Map();
+  for (let position = 0; position < order.length; position += 1) {
+    const index = order[position];
+    const entry_where = [...where, position];
+    validate_is_at_least(entry_where, index, 0, "integer");
+    validate_is_at_most(entry_where, index, order.length - 1, "integer");
+    const earlier_position = position_per_index.get(index);
+    if (earlier_position !== void 0) {
+      throw new InvalidGraphError(
+        entry_where,
+        `invalid ${location(entry_where)}: ${String(index)}
+is a repeat of ${location([...where, earlier_position])}: ${String(index)}`
+      );
+    }
+    position_per_index.set(index, position);
+  }
+}
 function validate_vector_is_not_empty(where, vector) {
   if (vector.length === 0) {
     throw new InvalidGraphError(where, `empty vector ${location(where)}`);
@@ -81134,6 +81155,7 @@ function validate_entities_order(where, entities, base_where, n_entities, option
   const order_where = [...where, "order"];
   if (options.is_ordered) {
     validate_vector_length(order_where, entities.order, base_where, n_entities);
+    validate_order_is_permutation(order_where, entities.order);
   } else if (entities.order !== null) {
     throw new InvalidGraphError(order_where, `no effect for specified ${location(order_where)}`);
   }
@@ -92784,6 +92806,7 @@ function validate_bars_graph_data(where, data) {
     annotations_where,
     data.annotations.length
   );
+  validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
 }
 function validate_bars_graph(graph) {
   const data = graph.data;
@@ -93003,6 +93026,7 @@ function validate_series_bars_graph_data(where, data) {
     );
   });
   validate_vector_length([...where, "order"], data.order, series_where, data.series.length);
+  validate_order_is_permutation([...where, "order"], data.order);
   validate_some_are_shown(series_where, data.series);
   const bars_where = [...where, "bars"];
   const mask_where = [...bars_where, "mask"];
@@ -93035,6 +93059,7 @@ function validate_series_bars_graph_data(where, data) {
     annotations_where,
     data.annotations.length
   );
+  validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
   shared_values_title(
     series_where,
     "values",
@@ -94450,6 +94475,7 @@ function validate_lines_graph_data(where, data) {
   const lines_where = [...where, "lines"];
   validate_vector_is_not_empty(lines_where, data.lines);
   validate_vector_length([...where, "order"], data.order, lines_where, data.lines.length);
+  validate_order_is_permutation([...where, "order"], data.order);
   validate_vector_entries(lines_where, data.lines, null, (line, line_where) => {
     validate_line_data(line_where, line);
   });

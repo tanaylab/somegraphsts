@@ -290,6 +290,35 @@ export function validate_vector_length(
 }
 
 /**
+ * Validate that an order (if it is specified) lists each index of the ordered entries exactly once. Its length must
+ * already be the number of entries.
+ *
+ * @param where Where the order is.
+ * @param order The indices of the entries, in order.
+ */
+export function validate_order_is_permutation(where: Where, order: ArrayLike<number> | null): void {
+    if (order === null) {
+        return;
+    }
+    const position_per_index = new Map<number, number>();
+    for (let position = 0; position < order.length; position += 1) {
+        const index = order[position] as number;
+        const entry_where = [...where, position];
+        validate_is_at_least(entry_where, index, 0, "integer");
+        validate_is_at_most(entry_where, index, order.length - 1, "integer");
+        const earlier_position = position_per_index.get(index);
+        if (earlier_position !== undefined) {
+            throw new InvalidGraphError(
+                entry_where,
+                `invalid ${location(entry_where)}: ${String(index)}\n` +
+                    `is a repeat of ${location([...where, earlier_position])}: ${String(index)}`,
+            );
+        }
+        position_per_index.set(index, position);
+    }
+}
+
+/**
  * Validate that a vector has at least one entry.
  *
  * @param where Where the vector is.
