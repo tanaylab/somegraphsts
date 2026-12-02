@@ -1,6 +1,6 @@
-// The parts shared by several kinds of graphs: the validation of the combination of their data and configuration, and
-// the layout of their figures: the axes and their ticks, the margins which hold what is beside the plot, the hovers,
-// and the Plotly figure itself.
+// The parts shared by several kinds of graphs: the validation of the combination of their data and configuration, the
+// colors of their entities, and the layout of their figures: the axes and their ticks, the legends and color bars of
+// the side panel, the margins which hold what is beside the plot, the hovers, and the Plotly figure itself.
 
 import {
     type AxisConfiguration,
@@ -8,6 +8,7 @@ import {
     type BandsData,
     type ColorsConfiguration,
     type FigureConfiguration,
+    type LegendConfiguration,
     MaybePixelSize,
     ScaleConfiguration,
     type VectorEntitiesData,
@@ -15,9 +16,14 @@ import {
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
 import {
+    categorical_colors_dict,
+    categorical_palette,
+    type ContinuousColors,
     cosd,
+    ensure_cached_scale,
     hover_lines_texts,
     is_numeric_scale,
+    joined_hovers,
     numeric_scale_text,
     PLOTLY_DEFAULT_HEIGHT,
     PLOTLY_DEFAULT_WIDTH,
@@ -26,6 +32,7 @@ import {
     type Range,
     sind,
     type Size,
+    SOME_GRAPHS_PIXELS_KEY,
 } from "./common.ts";
 import { text_width } from "./text_widths.ts";
 import {
@@ -313,6 +320,8 @@ export interface PlotlyLayout {
     margin: PlotlyMargins;
     /** The text labels placed on the figure. */
     annotations?: PlotlyObject[];
+    /** What the page's script needs, if anything. */
+    meta?: PlotlyObject;
     [key: string]: unknown;
 }
 
@@ -432,6 +441,55 @@ export function plotly_layout(
             autoexpand: false,
         },
     };
+}
+
+/**
+ * The Plotly form of a title (of the figure, an axis, a color bar, ...), if any. Plotly ignores a title given as a
+ * plain string, so it is given as the `text` of the title.
+ *
+ * @param title The title, if any.
+ * @returns The Plotly title, if any.
+ */
+export function plotly_title(title: string | null): PlotlyObject | null {
+    return title === null ? null : { text: title };
+}
+
+/**
+ * The name of the Plotly legend of an index: `legend` for 1, and `legend2`, `legend3`, etc. for the rest. A trace is
+ * shown in a legend by giving this name as its `legend`.
+ *
+ * @param index The (1-based) index of the legend.
+ * @returns The name.
+ */
+export function plotly_legend(index: number): string {
+    return index === 1 ? "legend" : `legend${String(index)}`;
+}
+
+/**
+ * Set the Plotly legend of an index (see {@link plotly_legend}) in a layout, with its title (if any). Its place is set
+ * by {@link place_side_panel}.
+ *
+ * @param layout The layout.
+ * @param index The (1-based) index of the legend.
+ * @param title The title of the legend, if any.
+ */
+export function set_layout_legend(layout: PlotlyLayout, index: number, title: string | null): void {
+    layout[plotly_legend(index)] = { title: plotly_title(title), itemdoubleclick: false, tracegroupgap: 0 };
+}
+
+/**
+ * The name of the Plotly axis of a kind (e.g. `color`) and an index (if any): `coloraxis` for 1, and `coloraxis2`,
+ * `coloraxis3`, etc. for the rest.
+ *
+ * @param prefix The kind of the axis.
+ * @param index The (1-based) index of the axis, if any.
+ * @returns The name, if there is an index.
+ */
+export function plotly_axis(prefix: string, index: number | null): string | null {
+    if (index === null) {
+        return null;
+    }
+    return index === 1 ? `${prefix}axis` : `${prefix}axis${String(index)}`;
 }
 
 /**
@@ -601,6 +659,619 @@ function push_edge_axis_title(
     });
 }
 
+/**
+ * What the page's script needs to keep the pixel sizes of a figure exact, when it is drawn at another size than its
+ * layout was built for. Each patch sets a field of the figure to `base + rate * scalar`. Each scalar is computed from
+ * the plot's size as drawn (see {@link add_pixel_scalar}). They are written into the layout's `meta` (see
+ * {@link set_layout_pixel_patches}).
+ */
+export interface PixelPatches {
+    /** How each scalar is computed, by its name. */
+    readonly scalars: Record<string, PlotlyObject>;
+    /** The patches, in order. */
+    readonly patches: PlotlyObject[];
+}
+
+/**
+ * A part of the side panel (a legend or a color bar), before it is placed (see {@link pack_side_panel_parts}).
+ */
+export interface SidePanelPart {
+    /** The width in pixels. */
+    readonly width: number;
+    /** The height, as a fraction of the plot's height. */
+    readonly height: number;
+    /**
+     * The pixels of a legend whose `height` is that of its entries, which Plotly draws at this many pixels whatever the
+     * plot's height.
+     */
+    readonly pixel_height: number | null;
+    /** The (1-based) column the part is pinned to, if any. */
+    readonly column: number | null;
+    /** The order in its column, from the top. Ties keep the order of the parts. */
+    readonly order: number;
+}
+
+/**
+ * Something to place in the side panel: the Plotly legend of a name, or the color bar of the Plotly color axis of a
+ * name, with its title (if any), and its part for packing it.
+ */
+export interface SidePanelItem {
+    /** The part for packing the item. */
+    readonly part: SidePanelPart;
+    /** The name of the Plotly legend, if the item is one. */
+    readonly legend: string | null;
+    /** The name of the Plotly color axis whose color bar the item is, if it is one. */
+    readonly color_axis: string | null;
+    /** The title, if any. */
+    readonly title: string | null;
+    /** The font size of a legend's entries, in pixels (a color bar's fonts are set with it). */
+    readonly font_size: number;
+    /** The font size of a legend's title, in pixels. */
+    readonly title_font_size: number;
+}
+
+/**
+ * Set a Plotly color axis (whose name is given by its index, see {@link plotly_axis}) in a layout, as the colors
+ * configuration specifies. A shown scale is a color bar, which is pushed to the `side_panel_items` to be placed by
+ * {@link place_side_panel}.
+ *
+ * A Plotly color bar shows the ticks of its (scaled) values. For a `Log10Base` scale these are the log values, so a
+ * shown `Log10Base` scale gets its own ticks instead, which show the real values. They are chosen the way Plotly
+ * chooses the ticks of a log axis.
+ *
+ * A color bar's length is a fraction of the plot's area, so its ticks depend on the plot's height. This height is the
+ * `plot_size` of the `sides_content`.
+ *
+ * @param options The layout, the (1-based) index of the color axis, the colors configuration, the continuous palette
+ * scaled to the range of the values (for a continuous palette), the (scaled) range of the values, the title (if any),
+ * whether the scale is shown, the items of the side panel, and the content of the sides of the plot.
+ */
+export function set_layout_colorscale(options: {
+    readonly layout: PlotlyLayout;
+    readonly colors_scale_index: number;
+    readonly colors_configuration: ColorsConfiguration;
+    readonly scaled_colors_palette: ContinuousColors | null;
+    readonly range: Range;
+    readonly title: string | null;
+    readonly is_scale_shown: boolean;
+    readonly side_panel_items: SidePanelItem[];
+    readonly sides_content: SidesContent;
+}): void {
+    const {
+        layout,
+        colors_scale_index,
+        colors_configuration,
+        scaled_colors_palette,
+        range,
+        title,
+        is_scale_shown,
+        side_panel_items,
+        sides_content,
+    } = options;
+
+    let colorscale: ContinuousColors | null;
+    const palette = colors_configuration.palette;
+    switch (palette?.kind) {
+        case undefined:
+            colorscale = null;
+            break;
+        case "NamedPalette":
+            colorscale = ensure_cached_scale(palette.name);
+            break;
+        case "ContinuousPalette":
+            colorscale = scaled_colors_palette;
+            break;
+        case "CategoricalPalette":
+        case "AutomaticColors":
+            throw new Error(`internal error: a color scale of a ${palette.kind}`);
+    }
+
+    const color_axis = plotly_axis("color", colors_scale_index) as string;
+    let colorbar: PlotlyObject | null = null;
+    if (is_scale_shown) {
+        const legend_configuration = colors_configuration.legend;
+        const scale = colors_configuration.scale;
+        const plotly_colorbar_title = plotly_title(title);
+        if (plotly_colorbar_title !== null) {
+            plotly_colorbar_title.font = { size: legend_configuration.title_font_size };
+        }
+        colorbar = { title: plotly_colorbar_title, tickfont: { size: legend_configuration.font_size } };
+        if (scale.log_base === "Log10Base") {
+            const ticks = log10_plotly_ticks(
+                range,
+                colors_scale_n_ticks(colors_configuration, sides_content),
+                scale.ticks_digits,
+                legend_configuration.font_size,
+            );
+            const ticks_suffix = axis_ticks_suffix(scale);
+            colorbar.tickmode = "array";
+            colorbar.tickvals = ticks.values;
+            // The digits between the powers of 10 stay bare, so a small "2" doesn't read as "2%".
+            colorbar.ticktext = ticks.labels.map((label) =>
+                ticks_suffix === null || is_minor_log_tick_label(label) ? label : label + ticks_suffix,
+            );
+        } else {
+            colorbar.tickprefix = axis_ticks_prefix(scale);
+            colorbar.ticksuffix = axis_ticks_suffix(scale);
+            colorbar.tickformat = axis_ticks_format(scale);
+        }
+        side_panel_items.push(
+            colors_scale_side_panel_item({
+                color_axis,
+                colors_configuration,
+                ticks_range: range,
+                title,
+                sides_content,
+            }),
+        );
+    }
+
+    layout[color_axis] = {
+        showscale: is_scale_shown,
+        colorscale,
+        cmin: range.minimum,
+        cmax: range.maximum,
+        colorbar,
+    };
+}
+
+// Plotly aims at a tick per this many pixels along a vertical axis.
+const PLOTLY_VERTICAL_PIXELS_PER_TICK = 40;
+
+// The powers of 10 which Plotly labels without an SI prefix on a log axis (from 0.001 to 1000), as exponents.
+const PLAIN_LOG_TICKS_EXPONENTS: readonly number[] = [-3, -2, -1, 0, 1, 2, 3];
+
+// The ticks of a `Log10Base` scale whose (log) values are in the `scaled_range`, when Plotly aims at `n_ticks` ticks:
+// the log values of the ticks, and their labels, which show the real values (with SI suffixes). They are chosen the way
+// plotly.js 4.1.1 chooses the ticks of a log axis (`calcTicks` and `autoTicks`), from the same candidates as the legend
+// of sizes. With `ticks_digits`, the powers of 10 which Plotly labels without an SI prefix show these digits. The
+// labels are `font_size` pixels.
+function log10_plotly_ticks(
+    scaled_range: Range,
+    n_ticks: number,
+    ticks_digits: number | null,
+    font_size: number,
+): PlotlyTicks {
+    const scaled_minimum = scaled_range.minimum;
+    const scaled_maximum = scaled_range.maximum;
+    const decades = scaled_maximum - scaled_minimum;
+    const rough_step = decades / n_ticks;
+    let are_digits = false;
+
+    let chosen: readonly ScaledTick[];
+    if (decades === 0) {
+        chosen = [[scaled_minimum, single_value_places(10 ** scaled_minimum)]];
+    } else if (rough_step > 0.7) {
+        // Every k-th power of 10. The candidates are the digits, then 1, 2 and 5, then every power, every 2nd, etc.
+        const candidates = log10_candidates(scaled_minimum, scaled_maximum);
+        chosen = candidates[Math.min(1 + Math.ceil(rough_step), candidates.length - 1)] as ScaledTick[];
+    } else if (decades < 1) {
+        // Linear steps of the real values.
+        const linear_minimum = 10 ** scaled_minimum;
+        const linear_maximum = 10 ** scaled_maximum;
+        const { values, places } = linear_ticks(
+            linear_minimum,
+            linear_maximum,
+            (linear_maximum - linear_minimum) / (1.5 * n_ticks),
+        );
+        chosen = values.map((value) => [Math.log10(value), places] as const);
+    } else {
+        // Every digit, or only 1, 2 and 5, in each decade.
+        chosen = log10_candidates(scaled_minimum, scaled_maximum)[rough_step > 0.3 ? 1 : 0] as ScaledTick[];
+        are_digits = true;
+    }
+
+    const labels = chosen.map(([scaled_value, places]) => {
+        // As Plotly does, digits other than the powers of 10 are labeled by just the digit, in a smaller font.
+        const exponent = Math.round(scaled_value);
+        if (are_digits && fractional_part(scaled_value + 0.01) >= 0.1) {
+            return minor_log_tick_label(Math.round(10 ** fractional_part(scaled_value)), font_size);
+        } else if (
+            ticks_digits !== null &&
+            Math.abs(scaled_value - exponent) < 1e-6 &&
+            PLAIN_LOG_TICKS_EXPONENTS.includes(exponent) &&
+            exponent >= -ticks_digits
+        ) {
+            return decimal_text(10 ** exponent, ticks_digits);
+        } else {
+            return scale_value_label(SI_SCALE, 10 ** scaled_value, places);
+        }
+    });
+    return { values: chosen.map(([scaled_value]) => scaled_value), labels };
+}
+
+// The fractional part of a value, from 0 up to 1 (also for a negative value).
+function fractional_part(value: number): number {
+    return value - Math.floor(value);
+}
+
+// The font size of the labels of the digits between the powers of 10 on a log axis whose other labels are `font_size`
+// pixels (75% of it, as Plotly draws them).
+function minor_log_tick_font_size(font_size: number): number {
+    return Math.round((3 * font_size) / 4);
+}
+
+// The text after the label of a digit between the powers of 10 on a log axis. The text before it gives its font size.
+const MINOR_LOG_TICK_SUFFIX = "</span>";
+
+// The label of a `digit` between the powers of 10 on a log axis whose other labels are `font_size` pixels.
+function minor_log_tick_label(digit: number, font_size: number): string {
+    const style = `font-size:${String(minor_log_tick_font_size(font_size))}px`;
+    return `<span style="${style}">${String(digit)}${MINOR_LOG_TICK_SUFFIX}`;
+}
+
+// Whether a tick `label` is of a digit between the powers of 10 on a log axis (see `minor_log_tick_label`).
+function is_minor_log_tick_label(label: string): boolean {
+    return label.endsWith(MINOR_LOG_TICK_SUFFIX);
+}
+
+// The width in pixels of a tick `label` of `font_size` pixels, at its own font size (a digit between the powers of 10
+// on a log axis is smaller).
+function tick_label_pixel_width(label: string, font_size: number): number {
+    if (is_minor_log_tick_label(label)) {
+        const digit = label.slice(-MINOR_LOG_TICK_SUFFIX.length - 1, -MINOR_LOG_TICK_SUFFIX.length);
+        return text_width(digit, minor_log_tick_font_size(font_size));
+    }
+    return text_width(label, font_size);
+}
+
+/** Where a part of the side panel is placed (see {@link pack_side_panel_parts}). */
+export interface SidePanelPlace {
+    /** The (1-based) column. */
+    readonly column: number;
+    /** The offset in pixels from the plot's right edge to the part's left edge. */
+    readonly x_offset: number;
+    /** The top of the part, as a fraction of the plot's height (from its bottom). */
+    readonly y_top: number;
+    /** The number of parts above it in its column, each of which adds a vertical gap above it. */
+    readonly n_parts_above: number;
+    /** The sum of the `pixel_height`s of the parts above it in its column which have one. */
+    readonly pixels_above: number;
+}
+
+// The most parts of the side panel for which every split of them into columns is searched.
+const SIDE_PANEL_EXACT_PARTS = 12;
+
+// How much floating point noise is ignored when comparing layouts and heights.
+const SIDE_PANEL_EPSILON = 1e-9;
+
+/**
+ * Pack the parts of the side panel into columns. Each non-empty column takes the `horizontal_gap` (pixels) and the
+ * width of its widest part. An empty column (left by the pins) takes no space. The parts of a column, with the
+ * `vertical_gap` (a fraction of the plot's height) between them, fit in its height (unless pinned there). They are
+ * placed from the top, by their `order`. The columns without pinned parts are placed from the left by the smallest
+ * `order` of their parts.
+ *
+ * The split into columns has the least total wasted area (the narrowest panel), then the least sum of squared waste
+ * per column (the most even), then the fewest columns. It is found by searching every split, unless there are too many
+ * parts. Then it is found by placing the tallest parts first, each in the first column with room.
+ *
+ * @param parts The parts.
+ * @param horizontal_gap The gap between the columns, in pixels.
+ * @param vertical_gap The gap between the parts of a column, as a fraction of the plot's height.
+ * @returns The place of each part (in the same order), and the width of the whole panel in pixels.
+ */
+export function pack_side_panel_parts(
+    parts: readonly SidePanelPart[],
+    horizontal_gap: number,
+    vertical_gap: number,
+): { readonly places: SidePanelPlace[]; readonly width: number } {
+    if (parts.length === 0) {
+        return { places: [], width: 0 };
+    }
+    const column_per_part =
+        parts.length <= SIDE_PANEL_EXACT_PARTS
+            ? best_side_panel_columns(parts, vertical_gap)
+            : first_fit_side_panel_columns(parts, vertical_gap);
+    return side_panel_places(parts, ordered_side_panel_columns(column_per_part, parts), horizontal_gap, vertical_gap);
+}
+
+// The column of each part, with the columns which hold no pinned part ordered from left to right by the smallest
+// `order` of their parts (ties by their first part). They take the places of these columns between the pinned ones.
+function ordered_side_panel_columns(column_per_part: readonly number[], parts: readonly SidePanelPart[]): number[] {
+    const pinned_columns = new Set(parts.map((part) => part.column).filter((column) => column !== null));
+    const free_columns = [...new Set(column_per_part)]
+        .filter((column) => !pinned_columns.has(column))
+        .sort((left, right) => left - right);
+    const key_of_column = (column: number): readonly [number, number] => [
+        Math.min(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.order)),
+        column_per_part.indexOf(column),
+    ];
+    const ordered_free_columns = [...free_columns].sort((left, right) => {
+        const [left_order, left_first] = key_of_column(left);
+        const [right_order, right_first] = key_of_column(right);
+        return left_order - right_order || left_first - right_first;
+    });
+    const new_column_per_old_column = new Map(
+        ordered_free_columns.map((column, index) => [column, free_columns[index] as number]),
+    );
+    return column_per_part.map((column) => new_column_per_old_column.get(column) ?? column);
+}
+
+// The columns of the pinned parts (and zero for the others), and how many columns they take.
+function pinned_side_panel_columns(parts: readonly SidePanelPart[]): {
+    readonly column_per_part: number[];
+    readonly n_columns: number;
+} {
+    const column_per_part = parts.map((part) => part.column ?? 0);
+    return { column_per_part, n_columns: Math.max(...column_per_part) };
+}
+
+// The height of a column holding parts of these `heights` with the `vertical_gap` between them.
+function side_panel_column_height(heights: readonly number[], vertical_gap: number): number {
+    return heights.length === 0
+        ? 0
+        : heights.reduce((sum, height) => sum + height, 0) + vertical_gap * (heights.length - 1);
+}
+
+// The ranking of a split into columns: the total wasted area, the sum of the squared waste per column, and the number
+// of (non-empty) columns, to be minimized in this order.
+type SidePanelRanking = readonly [number, number, number];
+
+// The ranking of a split of the `parts` into columns.
+function side_panel_ranking(parts: readonly SidePanelPart[], column_per_part: readonly number[]): SidePanelRanking {
+    let total_waste = 0;
+    let total_squared_waste = 0;
+    let n_columns = 0;
+    for (const column of new Set(column_per_part)) {
+        const column_parts = parts.filter((_part, index) => column_per_part[index] === column);
+        const column_width = Math.max(...column_parts.map((part) => part.width));
+        const waste = column_width - column_parts.reduce((sum, part) => sum + part.width * part.height, 0);
+        total_waste += waste;
+        total_squared_waste += waste ** 2;
+        n_columns += 1;
+    }
+    return [total_waste, total_squared_waste, n_columns];
+}
+
+// Whether the `ranking` is better than the `best_ranking` (if any), ignoring floating point noise.
+function is_better_side_panel_ranking(ranking: SidePanelRanking, best_ranking: SidePanelRanking | null): boolean {
+    if (best_ranking === null) {
+        return true;
+    }
+    for (const [index, value] of ranking.entries()) {
+        const best_value = best_ranking[index] as number;
+        if (value < best_value - SIDE_PANEL_EPSILON) {
+            return true;
+        } else if (value > best_value + SIDE_PANEL_EPSILON) {
+            return false;
+        }
+    }
+    return false;
+}
+
+// The state of the search for the best split of the parts of the side panel into columns: the column of each part so
+// far (zero for an unplaced one), and the best split found so far with its ranking.
+interface SidePanelSearch {
+    readonly parts: readonly SidePanelPart[];
+    readonly vertical_gap: number;
+    readonly unpinned_indices: readonly number[];
+    readonly total_area: number;
+    readonly column_per_part: number[];
+    best_column_per_part: number[] | null;
+    best_ranking: SidePanelRanking | null;
+}
+
+// The column of each part in the best split, searching every split.
+function best_side_panel_columns(parts: readonly SidePanelPart[], vertical_gap: number): number[] {
+    const { column_per_part, n_columns } = pinned_side_panel_columns(parts);
+    const search: SidePanelSearch = {
+        parts,
+        vertical_gap,
+        unpinned_indices: unpinned_side_panel_indices(column_per_part),
+        total_area: parts.reduce((sum, part) => sum + part.width * part.height, 0),
+        column_per_part,
+        best_column_per_part: null,
+        best_ranking: null,
+    };
+    search_side_panel_columns(search, 0, n_columns);
+    // Each part is at most as tall as the plot, so it fits in a column of its own.
+    if (search.best_column_per_part === null) {
+        throw new Error("internal error: no split of the side panel into columns");
+    }
+    return search.best_column_per_part;
+}
+
+// The indices of the parts which aren't pinned to a column.
+function unpinned_side_panel_indices(column_per_part: readonly number[]): number[] {
+    return column_per_part.flatMap((column, index) => (column === 0 ? [index] : []));
+}
+
+// Place the unpinned parts from the `next_unpinned` one on, given the `n_columns` used so far. Each goes in turn into
+// any column with room for it, or into a new column after the last.
+function search_side_panel_columns(search: SidePanelSearch, next_unpinned: number, n_columns: number): void {
+    const { parts, column_per_part } = search;
+
+    // Adding parts never narrows a column, so the waste of the columns so far is a lower bound of the final waste.
+    const best_ranking = search.best_ranking;
+    if (best_ranking !== null) {
+        let partial_width = 0;
+        for (const column of new Set(column_per_part)) {
+            if (column !== 0) {
+                partial_width += Math.max(
+                    ...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.width),
+                );
+            }
+        }
+        if (partial_width - search.total_area > best_ranking[0] + SIDE_PANEL_EPSILON) {
+            return;
+        }
+    }
+
+    const part_index = search.unpinned_indices[next_unpinned];
+    if (part_index === undefined) {
+        const ranking = side_panel_ranking(parts, column_per_part);
+        if (is_better_side_panel_ranking(ranking, search.best_ranking)) {
+            search.best_ranking = ranking;
+            search.best_column_per_part = [...column_per_part];
+        }
+        return;
+    }
+
+    const part_height = (parts[part_index] as SidePanelPart).height;
+    for (let column = 1; column <= n_columns + 1; column += 1) {
+        if (
+            column_height_with(parts, column_per_part, column, part_height, search.vertical_gap) <=
+            1 + SIDE_PANEL_EPSILON
+        ) {
+            column_per_part[part_index] = column;
+            search_side_panel_columns(search, next_unpinned + 1, Math.max(n_columns, column));
+            column_per_part[part_index] = 0;
+        }
+    }
+}
+
+// The height of a `column` of the `parts` (by their `column_per_part`) with another part of the `part_height` added
+// below them.
+function column_height_with(
+    parts: readonly SidePanelPart[],
+    column_per_part: readonly number[],
+    column: number,
+    part_height: number,
+    vertical_gap: number,
+): number {
+    const heights = parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.height);
+    heights.push(part_height);
+    return side_panel_column_height(heights, vertical_gap);
+}
+
+// The column of each part, placing the tallest unpinned parts first, each in the first column with room for it.
+function first_fit_side_panel_columns(parts: readonly SidePanelPart[], vertical_gap: number): number[] {
+    const pinned = pinned_side_panel_columns(parts);
+    const column_per_part = pinned.column_per_part;
+    let n_columns = pinned.n_columns;
+    const unpinned_indices = unpinned_side_panel_indices(column_per_part).sort(
+        (left, right) => (parts[right] as SidePanelPart).height - (parts[left] as SidePanelPart).height,
+    );
+    for (const part_index of unpinned_indices) {
+        const part_height = (parts[part_index] as SidePanelPart).height;
+        for (let column = 1; column <= n_columns + 1; column += 1) {
+            if (
+                column_height_with(parts, column_per_part, column, part_height, vertical_gap) <=
+                1 + SIDE_PANEL_EPSILON
+            ) {
+                column_per_part[part_index] = column;
+                n_columns = Math.max(n_columns, column);
+                break;
+            }
+        }
+    }
+    return column_per_part;
+}
+
+// The place of each part given its column, and the width of the whole panel.
+function side_panel_places(
+    parts: readonly SidePanelPart[],
+    column_per_part: readonly number[],
+    horizontal_gap: number,
+    vertical_gap: number,
+): { readonly places: SidePanelPlace[]; readonly width: number } {
+    const x_offset_per_column = new Map<number, number>();
+    let panel_width = 0;
+    for (const column of [...new Set(column_per_part)].sort((left, right) => left - right)) {
+        x_offset_per_column.set(column, panel_width + horizontal_gap);
+        panel_width +=
+            horizontal_gap +
+            Math.max(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.width));
+    }
+
+    // The parts of each column are stacked from the top by their `order`. The sort is stable, so ties keep their order.
+    const y_top_per_column = new Map<number, number>();
+    const n_parts_per_column = new Map<number, number>();
+    const pixels_per_column = new Map<number, number>();
+    const places: SidePanelPlace[] = new Array<SidePanelPlace>(parts.length);
+    const ordered_indices = parts
+        .map((_part, index) => index)
+        .sort((left, right) => (parts[left] as SidePanelPart).order - (parts[right] as SidePanelPart).order);
+    for (const part_index of ordered_indices) {
+        const part = parts[part_index] as SidePanelPart;
+        const column = column_per_part[part_index] as number;
+        const y_top = y_top_per_column.get(column) ?? 1;
+        const n_parts_above = n_parts_per_column.get(column) ?? 0;
+        const pixels_above = pixels_per_column.get(column) ?? 0;
+        places[part_index] = {
+            column,
+            x_offset: x_offset_per_column.get(column) as number,
+            y_top,
+            n_parts_above,
+            pixels_above,
+        };
+        y_top_per_column.set(column, y_top - part.height - vertical_gap);
+        n_parts_per_column.set(column, n_parts_above + 1);
+        pixels_per_column.set(column, pixels_above + (part.pixel_height ?? 0));
+    }
+
+    return { places, width: panel_width };
+}
+
+// The sizes of a Plotly legend, in pixels, as measured in Kaleido's renders (with fonts of 8 to 24 pixels): the width
+// before a label (the symbol) and after it (the padding, rounded up), the width beyond a wider title, the least height
+// of a row's text, the height of a row beyond its text, and the height of the padding. A row's text (and the title's)
+// is 1.3 times as tall as its font size.
+const PLOTLY_LEGEND_LABEL_EXTRA_WIDTH = 46;
+const PLOTLY_LEGEND_TITLE_EXTRA_WIDTH = 6;
+const PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT = 16;
+const PLOTLY_LEGEND_ROW_EXTRA_HEIGHT = 3;
+const PLOTLY_LEGEND_EXTRA_HEIGHT = 10;
+const PLOTLY_LINE_HEIGHT = 1.3;
+
+// The sizes of a Plotly color bar, in pixels: its thickness, the width beyond its widest tick label, and the width
+// beyond a wider title of 14 pixels (which grows with the title's font size).
+const PLOTLY_COLORS_SCALE_THICKNESS = 30;
+const PLOTLY_COLORS_SCALE_TICKS_EXTRA_WIDTH = 2;
+const PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH = 2;
+
+// The width in pixels of a Plotly legend of entries with these `labels` and the `title` (if any), with the font sizes
+// of the `legend_configuration`.
+function legend_pixel_width(
+    labels: readonly string[],
+    title: string | null,
+    legend_configuration: LegendConfiguration,
+): number {
+    let width =
+        Math.max(0, ...labels.map((label) => text_width(label, legend_configuration.font_size))) +
+        PLOTLY_LEGEND_LABEL_EXTRA_WIDTH;
+    if (title !== null) {
+        width = Math.max(
+            width,
+            text_width(title, legend_configuration.title_font_size) + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH,
+        );
+    }
+    // Plotly rounds the legend's box up to whole pixels.
+    return Math.ceil(width);
+}
+
+// The natural height in pixels of a Plotly legend of `n_entries` (with a title row if it `has_title`), with the font
+// sizes of the `legend_configuration`.
+function legend_pixel_height(n_entries: number, has_title: boolean, legend_configuration: LegendConfiguration): number {
+    const row_height =
+        Math.max(PLOTLY_LINE_HEIGHT * legend_configuration.font_size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) +
+        PLOTLY_LEGEND_ROW_EXTRA_HEIGHT;
+    const title_height = has_title ? PLOTLY_LINE_HEIGHT * legend_configuration.title_font_size : 0;
+    return Math.ceil(row_height * n_entries + title_height + PLOTLY_LEGEND_EXTRA_HEIGHT);
+}
+
+// The width in pixels of a Plotly color bar with these `tick_labels` and the `title` (if any), with the font sizes of
+// the `legend_configuration`.
+function colors_scale_pixel_width(
+    tick_labels: readonly string[],
+    title: string | null,
+    legend_configuration: LegendConfiguration,
+): number {
+    let width =
+        PLOTLY_COLORS_SCALE_THICKNESS +
+        Math.max(0, ...tick_labels.map((label) => tick_label_pixel_width(label, legend_configuration.font_size))) +
+        PLOTLY_COLORS_SCALE_TICKS_EXTRA_WIDTH;
+    if (title !== null) {
+        const title_font_size = legend_configuration.title_font_size;
+        width = Math.max(
+            width,
+            text_width(title, title_font_size) + (PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font_size) / 14,
+        );
+    }
+    return width;
+}
+
 /** The ticks of an axis: their (scaled) values, and their labels. */
 export interface PlotlyTicks {
     /** The value of each tick. */
@@ -621,37 +1292,43 @@ function plain_ticks_affix(affix: string | null): string {
 }
 
 /**
- * The ticks Plotly draws for a linear `scale` whose (scaled) values are in the `scaled_range`, when it aims at a
- * number of ticks: their scaled values, and their labels as far as their widths are concerned. Plotly picks a step of
- * 2, 5 or 10 times a power of 10, and each label is the wider of its plain and its SI form, since the form Plotly picks
- * isn't known. With `ticks_digits`, each label is the value with these digits instead. Negative values have Plotly's
- * minus sign.
+ * The ticks Plotly draws for a `scale` whose (scaled) values are in the `scaled_range`, when it aims at a number of
+ * ticks: their scaled values, and their labels as far as their widths are concerned. This holds for a color bar and
+ * for an axis. For a `Log10Base` scale they follow Plotly's rules for a log axis (see `log10_plotly_ticks`). For the
+ * rest, Plotly picks the ticks of a linear axis (a step of 2, 5 or 10 times a power of 10), and each label is the wider
+ * of its plain and its SI form, since the form Plotly picks isn't known. With `ticks_digits`, each label is the value
+ * with these digits instead. Negative values have Plotly's minus sign.
  *
  * @param scale The configuration of the scale.
  * @param scaled_range The (scaled) range of the values.
  * @param n_ticks The number of ticks Plotly aims at.
+ * @param font_size The font size of the labels, in pixels.
  * @returns The ticks.
  */
-export function plotly_ticks(scale: ScaleConfiguration, scaled_range: Range, n_ticks: number): PlotlyTicks {
-    const prefix = plain_ticks_affix(axis_ticks_prefix(scale));
+export function plotly_ticks(
+    scale: ScaleConfiguration,
+    scaled_range: Range,
+    n_ticks: number,
+    font_size: number,
+): PlotlyTicks {
     const suffix = plain_ticks_affix(axis_ticks_suffix(scale));
+    if (scale.log_base === "Log10Base") {
+        const log10_ticks = log10_plotly_ticks(scaled_range, n_ticks, scale.ticks_digits, font_size);
+        return {
+            values: log10_ticks.values,
+            labels: log10_ticks.labels.map((label) => (is_minor_log_tick_label(label) ? label : label + suffix)),
+        };
+    }
+
+    const prefix = plain_ticks_affix(axis_ticks_prefix(scale));
     const span = scaled_range.maximum - scaled_range.minimum;
-    const values: number[] = [];
+    let values: number[];
     let places: number;
     if (span === 0) {
-        values.push(scaled_range.minimum);
+        values = [scaled_range.minimum];
         places = single_value_places(scaled_range.minimum);
     } else {
-        const rough_step = span / n_ticks;
-        const power = Math.floor(Math.log10(rough_step));
-        const multiplier = rough_step / 10 ** power;
-        const step = (multiplier < 2 ? 2 : multiplier < 5 ? 5 : 10) * 10 ** power;
-        places = Math.max(0, -Math.floor(Math.log10(step)));
-        const first_index = Math.ceil(scaled_range.minimum / step - 1e-9);
-        const last_index = Math.floor(scaled_range.maximum / step + 1e-9);
-        for (let index = first_index; index <= last_index; index += 1) {
-            values.push(index * step);
-        }
+        ({ values, places } = linear_ticks(scaled_range.minimum, scaled_range.maximum, span / n_ticks));
     }
 
     const ticks_digits = scale.ticks_digits;
@@ -669,7 +1346,44 @@ export function plotly_ticks(scale: ScaleConfiguration, scaled_range: Range, n_t
     return { values, labels };
 }
 
-// Every tick label Plotly could draw on a linear axis of the `scale` whose (scaled) values are in the `scaled_range`,
+// The ticks Plotly picks between a `minimum` and a `maximum` for a `rough_step`: the multiples of a step of 2, 5 or 10
+// times a power of 10 (rounding the rough step up, as Plotly's `roundUp`), and the decimal places the step needs.
+function linear_ticks(
+    minimum: number,
+    maximum: number,
+    rough_step: number,
+): { readonly values: number[]; readonly places: number } {
+    const power = Math.floor(Math.log10(rough_step));
+    const multiplier = rough_step / 10 ** power;
+    const step = (multiplier < 2 ? 2 : multiplier < 5 ? 5 : 10) * 10 ** power;
+    const first_index = Math.ceil(minimum / step - 1e-9);
+    const last_index = Math.floor(maximum / step + 1e-9);
+    const values: number[] = [];
+    for (let index = first_index; index <= last_index; index += 1) {
+        values.push(index * step);
+    }
+    return { values, places: Math.max(0, -Math.floor(Math.log10(step))) };
+}
+
+/**
+ * The labels of the ticks Plotly draws (see {@link plotly_ticks}).
+ *
+ * @param scale The configuration of the scale.
+ * @param scaled_range The (scaled) range of the values.
+ * @param n_ticks The number of ticks Plotly aims at.
+ * @param font_size The font size of the labels, in pixels.
+ * @returns The labels.
+ */
+export function plotly_tick_labels(
+    scale: ScaleConfiguration,
+    scaled_range: Range,
+    n_ticks: number,
+    font_size: number,
+): string[] {
+    return plotly_ticks(scale, scaled_range, n_ticks, font_size).labels;
+}
+
+// Every tick label Plotly could draw on an axis of the `scale` whose (scaled) values are in the `scaled_range`,
 // whatever the axis' length: the width of each in pixels (in `font_size` pixels), and its position as a fraction of the
 // range (0 at its minimum). Plotly aims at between 5 and 10 ticks (one per 40 pixels of a vertical axis, or 80 of a
 // horizontal one, clamped to 4..9, plus 1). Every step it can pick for a count in that range, it also picks for a whole
@@ -683,8 +1397,8 @@ function axis_ticks_candidates(
     const widths: number[] = [];
     const positions: number[] = [];
     for (let n_ticks = 5; n_ticks <= 10; n_ticks += 1) {
-        const { values, labels } = plotly_ticks(scale, scaled_range, n_ticks);
-        widths.push(...labels.map((label) => text_width(label, font_size)));
+        const { values, labels } = plotly_ticks(scale, scaled_range, n_ticks, font_size);
+        widths.push(...labels.map((label) => tick_label_pixel_width(label, font_size)));
         positions.push(...values.map((value) => (span === 0 ? 0.5 : (value - scaled_range.minimum) / span)));
     }
     return { widths, positions };
@@ -810,6 +1524,212 @@ export function add_markers(
         sides_content.right = Math.max(sides_content.right, radius - (1 - x_fraction) * least_width);
         sides_content.bottom = Math.max(sides_content.bottom, radius - y_fraction * least_height);
         sides_content.top = Math.max(sides_content.top, radius - (1 - y_fraction) * least_height);
+    });
+}
+
+/** The default order in a column of the side panel of a categorical legend (see {@link LegendConfiguration}). */
+export const CATEGORICAL_LEGEND_ORDER = 1;
+
+// The default order in a column of the side panel of a color bar (see `LegendConfiguration`).
+const COLORS_SCALE_ORDER = 2;
+
+// The default height of a color bar, as a fraction of the plot's height.
+const COLORS_SCALE_DEFAULT_HEIGHT = 0.5;
+
+// How far down our title label of a legend is from the legend's top, in pixels, to be exactly where Plotly draws its
+// own title (measured in Kaleido's renders).
+const LEGEND_TITLE_Y_SHIFT = -5;
+
+// The pixels a legend's height (as a fraction of the plot's height) gets beyond its entries. Plotly adds a scroll bar
+// when the entries are taller than this height, and converting the fraction back to pixels may round below them.
+const LEGEND_HEIGHT_SLACK = 1;
+
+// The number of ticks Plotly aims at on the color bar of the `colors_configuration` (from its length in pixels).
+function colors_scale_n_ticks(colors_configuration: ColorsConfiguration, sides_content: SidesContent): number {
+    const pixel_length =
+        (colors_configuration.legend.height ?? COLORS_SCALE_DEFAULT_HEIGHT) * sides_content.plot_size.height;
+    return Math.min(Math.max(pixel_length / PLOTLY_VERTICAL_PIXELS_PER_TICK, 4), 9) + 1;
+}
+
+/**
+ * The side panel item of a Plotly legend of entries with some labels and a title (if any), as its configuration says.
+ * Unless its height is configured, or capped at the plot's height, the legend is as tall as its entries.
+ *
+ * @param options The name of the legend, the labels of its entries, its title (if any), its configuration, its order
+ * in its column unless configured otherwise, and the content of the sides of the plot.
+ * @returns The item.
+ */
+export function legend_side_panel_item(options: {
+    readonly legend: string;
+    readonly labels: readonly string[];
+    readonly title: string | null;
+    readonly legend_configuration: LegendConfiguration;
+    readonly default_order: number;
+    readonly sides_content: SidesContent;
+}): SidePanelItem {
+    const { legend, labels, title, legend_configuration, default_order, sides_content } = options;
+    const natural_pixel_height =
+        legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
+    const natural_height = natural_pixel_height / sides_content.plot_size.height;
+    const is_natural_height = legend_configuration.height === null && natural_height < 1;
+    return {
+        part: {
+            width: legend_configuration.width ?? legend_pixel_width(labels, title, legend_configuration),
+            height: legend_configuration.height ?? Math.min(natural_height, 1),
+            pixel_height: is_natural_height ? natural_pixel_height : null,
+            column: legend_configuration.column,
+            order: legend_configuration.order ?? default_order,
+        },
+        legend,
+        color_axis: null,
+        title,
+        font_size: legend_configuration.font_size,
+        title_font_size: legend_configuration.title_font_size,
+    };
+}
+
+// The side panel item of the color bar of the Plotly `color_axis` of a `colors_configuration`, whose (scaled) values
+// are in the `ticks_range`, with the `title` (if any).
+function colors_scale_side_panel_item(options: {
+    readonly color_axis: string;
+    readonly colors_configuration: ColorsConfiguration;
+    readonly ticks_range: Range;
+    readonly title: string | null;
+    readonly sides_content: SidesContent;
+}): SidePanelItem {
+    const { color_axis, colors_configuration, ticks_range, title, sides_content } = options;
+    const legend_configuration = colors_configuration.legend;
+    const tick_labels = plotly_tick_labels(
+        colors_configuration.scale,
+        ticks_range,
+        colors_scale_n_ticks(colors_configuration, sides_content),
+        legend_configuration.font_size,
+    );
+    return {
+        part: {
+            width: legend_configuration.width ?? colors_scale_pixel_width(tick_labels, title, legend_configuration),
+            height: legend_configuration.height ?? COLORS_SCALE_DEFAULT_HEIGHT,
+            pixel_height: null,
+            column: legend_configuration.column,
+            order: legend_configuration.order ?? COLORS_SCALE_ORDER,
+        },
+        legend: null,
+        color_axis,
+        title,
+        font_size: legend_configuration.font_size,
+        title_font_size: legend_configuration.title_font_size,
+    };
+}
+
+/**
+ * Place the legends and color bars of the items in the side panel to the right of the plot, as described in
+ * {@link FigureConfiguration}, and add its width to the right of the `sides_content`. This must be called after
+ * everything else was added to the layout, and before {@link set_layout_margins}.
+ *
+ * Plotly can't place a legend at a pixel offset, so a legend is anchored at the plot's right edge, with its entries
+ * indented to its column, and a transparent background. Plotly doesn't indent the legend's title, so this is drawn as a
+ * text label above the legend's (transparent) title. A color bar is placed at its column by its padding.
+ *
+ * The gaps between the parts of a column are pixels. The `pixel_patches` (if any) record how to keep them exact when
+ * the plot is drawn at another height.
+ *
+ * @param layout The layout.
+ * @param figure The configuration of the figure.
+ * @param items The items of the side panel.
+ * @param options The content of the sides of the plot, and the pixel patches (if any).
+ */
+export function place_side_panel(
+    layout: PlotlyLayout,
+    figure: FigureConfiguration,
+    items: readonly SidePanelItem[],
+    options: { readonly sides_content: SidesContent; readonly pixel_patches: PixelPatches | null },
+): void {
+    const { sides_content, pixel_patches } = options;
+    if (items.length === 0) {
+        return;
+    }
+
+    const { places, width } = pack_side_panel_parts(
+        items.map((item) => item.part),
+        figure.legends_gap,
+        figure.legends_gap / sides_content.plot_size.height,
+    );
+    // The side panel is beyond the names on the far side of the plot, if any.
+    const panel_offset = sides_content.right_names;
+    sides_content.right = Math.max(sides_content.right, panel_offset + width);
+
+    const annotations = (layout.annotations ??= []);
+
+    // The top of a part below others in its column is below their gaps, and below the legends among them which are as
+    // tall as their entries, which are all pixels. So its `y` (a fraction of the plot's height) is affine in the scalar
+    // `1 / L`, where `L` is the plot's height.
+    const add_y_top_pixel_patch = (path: string, place: SidePanelPlace): void => {
+        if (pixel_patches !== null && place.n_parts_above > 0) {
+            const pixels_above = place.pixels_above + place.n_parts_above * figure.legends_gap;
+            add_pixel_scalar(pixel_patches, "height", "y");
+            add_pixel_patch(pixel_patches, {
+                path,
+                scalar: "height",
+                base: place.y_top + pixels_above / sides_content.plot_size.height,
+                rate: -pixels_above,
+            });
+        }
+    };
+
+    items.forEach((item, index) => {
+        const place = places[index] as SidePanelPlace;
+        if (item.legend !== null) {
+            const legend = layout[item.legend] as PlotlyObject;
+            legend.x = 1;
+            legend.xanchor = "left";
+            legend.y = place.y_top;
+            add_y_top_pixel_patch(`${item.legend}.y`, place);
+            legend.yanchor = "top";
+            legend.indentation = panel_offset + place.x_offset;
+            legend.bgcolor = NO_COLOR;
+            legend.font = { size: item.font_size };
+            legend.maxheight = item.part.height;
+            const pixel_height = item.part.pixel_height;
+            if (pixel_patches !== null && pixel_height !== null) {
+                add_pixel_scalar(pixel_patches, "height", "y");
+                add_pixel_patch(pixel_patches, {
+                    path: `${item.legend}.maxheight`,
+                    scalar: "height",
+                    base: 0,
+                    rate: pixel_height,
+                });
+            }
+            if (item.title !== null) {
+                legend.title = { text: item.title, font: { color: NO_COLOR, size: item.title_font_size } };
+                annotations.push({
+                    text: item.title,
+                    showarrow: false,
+                    x: 1,
+                    xref: "paper",
+                    xanchor: "left",
+                    xshift: panel_offset + place.x_offset,
+                    y: place.y_top,
+                    yref: "paper",
+                    yanchor: "top",
+                    yshift: LEGEND_TITLE_Y_SHIFT,
+                    font: { size: item.title_font_size },
+                });
+                add_y_top_pixel_patch(`annotations[${String(annotations.length - 1)}].y`, place);
+            }
+        } else {
+            const color_axis = layout[item.color_axis as string] as PlotlyObject;
+            const colorbar = color_axis.colorbar as PlotlyObject;
+            colorbar.x = 1;
+            colorbar.xanchor = "left";
+            colorbar.xpad = panel_offset + place.x_offset;
+            colorbar.y = place.y_top;
+            add_y_top_pixel_patch(`${item.color_axis as string}.colorbar.y`, place);
+            colorbar.yanchor = "top";
+            colorbar.ypad = 0;
+            colorbar.len = item.part.height;
+            colorbar.lenmode = "fraction";
+            colorbar.thickness = PLOTLY_COLORS_SCALE_THICKNESS;
+        }
     });
 }
 
@@ -1016,6 +1936,51 @@ function too_small_error(
     );
 }
 
+/**
+ * Add to the pixel patches a scalar of a name, computed from the plot's length `L` in pixels along an axis: `1 / L`.
+ *
+ * @param pixel_patches The pixel patches.
+ * @param name The name of the scalar.
+ * @param axis The axis along which the plot's length is: `x` or `y`.
+ */
+export function add_pixel_scalar(pixel_patches: PixelPatches, name: string, axis: "x" | "y"): void {
+    pixel_patches.scalars[name] = { axis };
+}
+
+/**
+ * Add to the pixel patches a patch which sets the field of the layout at a path to `base + rate * scalar`.
+ *
+ * @param pixel_patches The pixel patches.
+ * @param options The path of the field, as Plotly's `update` takes it (e.g. `xaxis2.range` or `shapes[3].x0`), the
+ * name of the scalar (which was added by {@link add_pixel_scalar}), the base, and the rate.
+ */
+export function add_pixel_patch(
+    pixel_patches: PixelPatches,
+    options: { readonly path: string; readonly scalar: string; readonly base: number; readonly rate: number },
+): void {
+    const { path, scalar, base, rate } = options;
+    if (!Object.hasOwn(pixel_patches.scalars, scalar)) {
+        throw new Error(`internal error: a pixel patch of an unknown scalar: ${scalar}`);
+    }
+    pixel_patches.patches.push({ path, scalar, base, rate });
+}
+
+/**
+ * Write the pixel patches (unless they are `null`, or hold no patches) into the `meta` of a layout (see
+ * {@link PixelPatches}).
+ *
+ * @param layout The layout.
+ * @param pixel_patches The pixel patches, if any.
+ */
+export function set_layout_pixel_patches(layout: PlotlyLayout, pixel_patches: PixelPatches | null): void {
+    if (pixel_patches !== null && pixel_patches.patches.length > 0) {
+        (layout.meta ??= {})[SOME_GRAPHS_PIXELS_KEY] = {
+            scalars: pixel_patches.scalars,
+            patches: pixel_patches.patches,
+        };
+    }
+}
+
 // Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it.
 const PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, showLink: false, staticPlot: false };
 
@@ -1037,8 +2002,15 @@ export function plotly_figure(traces: readonly PlotlyObject[], layout: PlotlyLay
     };
 }
 
+/**
+ * A missing value in an array of a Plotly object. Unlike `null`, it isn't purged by {@link plotly_figure}, which makes
+ * it `null`. So an array of only missing values stays in the figure (e.g. the coordinates of a trace which is only an
+ * entry of a legend).
+ */
+export const MISSING_VALUE: unique symbol = Symbol("missing");
+
 // An object without its `null` values (and its empty ones: an empty object, or an array of only `null`s), and so the
-// objects nested in it, and in its arrays.
+// objects nested in it, and in its arrays. A missing value in an array becomes `null`.
 function purged_nulls(object: Readonly<PlotlyObject>): PlotlyObject {
     const entries = Object.entries(object).map(([key, value]) => {
         if (Array.isArray(value)) {
@@ -1047,12 +2019,17 @@ function purged_nulls(object: Readonly<PlotlyObject>): PlotlyObject {
         return [key, is_plotly_object(value) ? purged_nulls(value) : value] as const;
     });
     return Object.fromEntries(
-        entries.filter(
-            ([, value]) =>
-                value !== null &&
-                !(is_plotly_object(value) && Object.keys(value).length === 0) &&
-                !(Array.isArray(value) && value.every((item: unknown) => item === null)),
-        ),
+        entries
+            .filter(
+                ([, value]) =>
+                    value !== null &&
+                    !(is_plotly_object(value) && Object.keys(value).length === 0) &&
+                    !(Array.isArray(value) && value.every((item: unknown) => item === null)),
+            )
+            .map(([key, value]) => [
+                key,
+                Array.isArray(value) ? value.map((item: unknown) => (item === MISSING_VALUE ? null : item)) : value,
+            ]),
     );
 }
 
@@ -1120,6 +2097,47 @@ export function scale_value_label(scale: ScaleConfiguration, value: number, plac
             return `${axis_ticks_prefix(scale) ?? ""}${decimal_text(value, places)}`;
         case null:
             return decimal_text(value, places);
+    }
+}
+
+// A "nice" scaled value of a scale (a tick), and the number of decimal places to show its value with.
+type ScaledTick = readonly [number, number];
+
+// Candidates of "nice" values of a `Log10Base` scale (the digits, then 1, 2 and 5, then the powers of 10, then of 100,
+// etc.) in a range of log values, from the finest to the coarsest (until there are less than 2 values in the range).
+function log10_candidates(scaled_minimum: number, scaled_maximum: number): ScaledTick[][] {
+    const candidates: ScaledTick[][] = [];
+    const first_power = Math.floor(scaled_minimum);
+    const last_power = Math.ceil(scaled_maximum);
+    const is_in_range = (value: number) => scaled_minimum - 1e-9 <= value && value <= scaled_maximum + 1e-9;
+
+    for (const multipliers of [
+        [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        [1, 2, 5],
+    ]) {
+        const candidate: ScaledTick[] = [];
+        for (let power = first_power; power <= last_power; power += 1) {
+            for (const multiplier of multipliers) {
+                const value = Math.log10(multiplier) + power;
+                if (is_in_range(value)) {
+                    candidate.push([value, Math.max(0, -power)]);
+                }
+            }
+        }
+        candidates.push(candidate);
+    }
+
+    for (let powers_step = 1; ; powers_step += 1) {
+        const candidate: ScaledTick[] = [];
+        for (let power = first_power; power <= last_power; power += 1) {
+            if (power % powers_step === 0 && is_in_range(power)) {
+                candidate.push([power, Math.max(0, -power)]);
+            }
+        }
+        if (candidate.length < 2) {
+            return candidates;
+        }
+        candidates.push(candidate);
     }
 }
 
@@ -1367,37 +2385,181 @@ export function entities_hovers(entities: VectorEntitiesData, names_title: strin
     return joined_hovers(titled_names, hover_lines_texts(entities.hover_lines));
 }
 
-/**
- * The hover of each entity whose hover is made of several parts (e.g. its name and its hover lines), joined by `<br>`
- * in the order given. A part which is `null` is skipped. A line which an earlier part already has is not repeated.
- * This is `null` if all the parts are.
- *
- * @param parts The hover of each entity by each part, if any.
- * @returns The joined hover of each entity, if any.
- */
-export function joined_hovers(...parts: (readonly string[] | null)[]): string[] | null {
-    let joined: string[] | null = null;
-    for (const part of parts) {
-        if (part !== null) {
-            const joined_so_far: readonly string[] | null = joined;
-            joined =
-                joined_so_far === null
-                    ? [...part]
-                    : part.map((hover, index) => joined_hover(joined_so_far[index] as string, hover));
-        }
-    }
-    return joined;
+/** Colors data after applying its configuration (see {@link configured_colors}). */
+export interface ConfiguredColors {
+    /** The title of the colors, if any. */
+    readonly colors_title: string | null;
+    /** The configuration of the colors. */
+    readonly colors_configuration: ColorsConfiguration;
+    /** The (1-based) index of the Plotly color axis of numeric colors (see {@link plotly_axis}). */
+    readonly colors_scale_index: number | null;
+    /** The colors data, if any. */
+    readonly original_color_values: NumberArray | readonly string[] | null;
+    /** The color of each entity, if there is colors data: a color, or a scaled value on the color axis. */
+    readonly final_colors_values: readonly string[] | readonly number[] | null;
+    /** The (scaled) range of the color axis of numeric colors. */
+    readonly final_colors_range: Range | null;
+    /** The palette of categorical colors: as configured, or (for `AutomaticColors`) as picked automatically. */
+    readonly final_categorical_palette: ReadonlyMap<string, string> | null;
+    /** The continuous palette of numeric colors, with its values scaled to the color axis (from 0 to 1), if any. */
+    readonly scaled_colors_palette: ContinuousColors | null;
+    /** Whether the categorical colors are shown in a legend. */
+    readonly is_shown_in_legend: boolean;
+    /** Whether the color axis is shown as a color bar. */
+    readonly is_scale_shown: boolean;
 }
 
-// The `first_hover` followed by the (non-empty) lines of the `second_hover` which it doesn't already have.
-function joined_hover(first_hover: string, second_hover: string): string {
-    const first_lines = first_hover.split("<br>");
-    const added_lines = second_hover.split("<br>").filter((line) => line !== "" && !first_lines.includes(line));
-    if (added_lines.length === 0) {
-        return first_hover;
-    } else if (first_hover === "") {
-        return added_lines.join("<br>");
-    } else {
-        return `${first_hover}<br>${added_lines.join("<br>")}`;
+/** The color of an entity with no categorical color. Plotly rejects an empty color, so this is a transparent one. */
+export const NO_COLOR = "rgba(0,0,0,0)";
+
+/**
+ * Apply the colors configuration to the colors data. The mask (if any) marks the shown entities. The hidden ones get no
+ * categorical color, and are left out of the implicit range of the color scale unless the scale `include_hidden` is
+ * set. An empty categorical value gets the color of the empty value in the palette. If the palette has none, it gets
+ * no color. Numeric colors take the next index of a Plotly color axis.
+ *
+ * @param options The configuration of the colors, their title (if any), the colors data (if any), the (1-based) index
+ * of the next Plotly color axis (which this advances if it takes it), and the mask of the entities (if any).
+ * @returns The configured colors.
+ */
+export function configured_colors(options: {
+    readonly colors_configuration: ColorsConfiguration;
+    readonly colors_title: string | null;
+    readonly colors_values: NumberArray | readonly string[] | null;
+    readonly next_colors_scale_index: { value: number };
+    readonly mask: readonly boolean[] | null;
+}): ConfiguredColors {
+    const { colors_configuration, colors_title, colors_values, next_colors_scale_index, mask } = options;
+    const scale = colors_configuration.scale;
+    const palette = colors_configuration.palette;
+    let colors_scale_index: number | null = null;
+    let final_colors_values: readonly string[] | readonly number[] | null = null;
+    let final_colors_range: Range | null = null;
+    let final_categorical_palette: ReadonlyMap<string, string> | null = null;
+    let scaled_colors_palette: ContinuousColors | null = null;
+    let is_shown_in_legend = false;
+    let is_scale_shown = false;
+
+    if (colors_values !== null && is_string_vector(colors_values)) {
+        is_shown_in_legend = colors_configuration.legend.show;
+
+        // Automatic colors are resolved here to an explicit categorical palette, so a graph which draws the final
+        // colors directly (unlike scatters, which draw a trace per category and let Plotly pick) gets valid colors.
+        switch (palette?.kind) {
+            case undefined:
+                final_colors_values = colors_values;
+                break;
+            case "AutomaticColors":
+                final_categorical_palette = categorical_palette(non_empty_strings(colors_values));
+                break;
+            case "CategoricalPalette":
+                final_categorical_palette = categorical_colors_dict(palette);
+                break;
+            case "ContinuousPalette":
+            case "NamedPalette":
+                throw new Error(`internal error: categorical colors of a ${palette.kind}`);
+        }
+        if (final_categorical_palette !== null) {
+            final_colors_values = categorical_final_colors(
+                final_categorical_palette,
+                colors_values,
+                final_categorical_palette.get("") ?? NO_COLOR,
+                mask,
+            );
+        }
+    } else if (colors_values !== null) {
+        is_scale_shown = colors_configuration.legend.show;
+        colors_scale_index = next_colors_scale_index.value;
+        next_colors_scale_index.value += 1;
+
+        const scaled_values = scale_axis_values(scale, colors_values);
+        final_colors_values = scaled_values;
+        if (palette?.kind === "ContinuousPalette") {
+            const scaled_palette_values = scale_axis_values(scale, palette.values);
+            const implicit_scaled_colors_range = {
+                minimum: scaled_palette_values[0] as number,
+                maximum: scaled_palette_values[scaled_palette_values.length - 1] as number,
+            };
+            final_colors_range = final_scaled_range(implicit_scaled_colors_range, scale);
+
+            const span = implicit_scaled_colors_range.maximum - implicit_scaled_colors_range.minimum;
+            if (!(span > 0)) {
+                throw new Error("internal error: an empty range of the scaled values of a continuous palette");
+            }
+            const final_palette_values = scaled_palette_values.map(
+                (value) => (value - implicit_scaled_colors_range.minimum) / span,
+            );
+            final_palette_values[0] = 0;
+            final_palette_values[final_palette_values.length - 1] = 1;
+            scaled_colors_palette = final_palette_values.map((value, index) => [
+                value,
+                palette.colors[index] as string,
+            ]);
+        } else {
+            const ranged_values = range_values(scale, scaled_values, mask);
+            // The validation rejects non-finite data. It rejects values without a log along a log scale, unless they
+            // are hidden.
+            if (!ranged_values.every(Number.isFinite)) {
+                throw new Error("internal error: a non-finite value in the range of the colors");
+            }
+            final_colors_range = final_scaled_range(
+                {
+                    minimum: ranged_values.reduce((minimum, value) => Math.min(minimum, value)),
+                    maximum: ranged_values.reduce((maximum, value) => Math.max(maximum, value)),
+                },
+                scale,
+            );
+        }
     }
+
+    return {
+        colors_title,
+        colors_configuration,
+        colors_scale_index,
+        original_color_values: colors_values,
+        final_colors_values,
+        final_colors_range,
+        final_categorical_palette,
+        scaled_colors_palette,
+        is_shown_in_legend,
+        is_scale_shown,
+    };
+}
+
+// The `strings` which are not empty.
+function non_empty_strings(strings: readonly string[]): string[] {
+    return strings.filter((string) => string !== "");
+}
+
+// The final color of each of the `colors_values`: no color if the `mask` hides it, the `empty_value_color` if it is
+// empty, and its color in the `palette` otherwise.
+function categorical_final_colors(
+    palette: ReadonlyMap<string, string>,
+    colors_values: readonly string[],
+    empty_value_color: string,
+    mask: readonly boolean[] | null,
+): string[] {
+    return colors_values.map((color, index) => {
+        if (!(mask?.[index] ?? true)) {
+            return NO_COLOR;
+        } else if (color === "") {
+            return empty_value_color;
+        } else {
+            return palette.get(color) as string;
+        }
+    });
+}
+
+/**
+ * The labels of the entries of the categorical legend of some colors: their categories, except the empty one.
+ *
+ * @param colors The configured colors.
+ * @returns The labels.
+ */
+export function categorical_legend_labels(colors: ConfiguredColors): string[] {
+    const palette = colors.final_categorical_palette;
+    if (palette === null) {
+        throw new Error("internal error: a categorical legend without a categorical palette");
+    }
+    return [...palette.keys()].filter((name) => name !== "");
 }

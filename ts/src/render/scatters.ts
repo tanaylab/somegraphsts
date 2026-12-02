@@ -5,7 +5,6 @@ import type {
     AxisConfiguration,
     BandsConfiguration,
     BandsData,
-    ColorsConfiguration,
     LabelsConfiguration,
     MaybePixelSize,
     PointsGraph,
@@ -18,6 +17,7 @@ import type {
 import type { IntegerArray, NumberArray } from "../schema_support.ts";
 import {
     atand,
+    categorical_colors_dict,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
@@ -33,20 +33,34 @@ import {
 import {
     add_markers,
     axis_line_place,
+    categorical_legend_labels,
+    CATEGORICAL_LEGEND_ORDER,
+    configured_colors,
+    type ConfiguredColors,
     entities_hovers,
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
+    legend_side_panel_item,
     masked_values,
+    MISSING_VALUE,
     numeric_values,
+    type PixelPatches,
+    place_side_panel,
+    plotly_axis,
     plotly_axis_values,
     plotly_figure,
     plotly_layout,
+    plotly_legend,
     type PlotlyLayout,
     range_values,
     scale_axis_values,
     set_layout_axis,
+    set_layout_colorscale,
+    set_layout_legend,
     set_layout_margins,
+    set_layout_pixel_patches,
+    type SidePanelItem,
     SidesContent,
     validate_colors,
     validate_graph_bands,
@@ -425,6 +439,9 @@ function validate_selection_coordinate(
  * shows its name and its hover lines. The `customdata` of each marker is the (1-based) index of its point, so a
  * selection can be mapped back to the points.
  *
+ * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
+ * axis, which a color bar may show. The legends and color bars are placed in the side panel, right of the plot.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
@@ -450,31 +467,93 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
         numeric_values(data.y) as NumberArray,
         points.entities.mask,
     );
+
+    const next_colors_scale_index = { value: 1 };
     const configured_points = configured_scatters(configuration.points, {
+        legend_group: "Points",
+        colors_title: points.colors.title ?? configuration.points.colors.title,
+        colors_values: points.colors.vector,
+        next_colors_scale_index,
         mask: points.entities.mask,
         order: points.entities.order,
         is_unsized_middle: true,
     });
     const points_hovers = entities_hovers(points.entities, configuration.points_title);
 
+    // Each categorical colors legend is a Plotly legend of its own.
+    let n_legends = 0;
+    for (const configured of [configured_points]) {
+        if (configured.is_shown_in_legend) {
+            n_legends += 1;
+            configured.legend = plotly_legend(n_legends);
+        }
+    }
+
     const traces: PlotlyObject[] = [];
     push_points_traces(traces, { scaled_points_xs, scaled_points_ys, configured_points, points_hovers });
 
     const markers = points_markers({ scaled_points_xs, scaled_points_ys, configured_points });
+    // Each pass of the layout records its own pixel patches; the last pass is the final one.
+    const final_pixel_patches: { value: PixelPatches | null } = { value: null };
     const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
+        final_pixel_patches.value = pixel_patches;
         const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
         const layout = scatters_layout(graph, {
             size,
             scaled_xs_range: scaled_points_xs.range,
             scaled_ys_range: scaled_points_ys.range,
+            has_legend: n_legends > 0,
             has_hovers: points_hovers !== null,
             sides_content,
             markers,
         });
+
+        // The side panel holds the categorical legends, then the color scales.
+        const side_panel_items: SidePanelItem[] = [];
+        let legend_index = 0;
+        for (const configured of [configured_points]) {
+            if (configured.legend !== null) {
+                legend_index += 1;
+                const colors = configured.colors;
+                set_layout_legend(layout, legend_index, colors.colors_title);
+                side_panel_items.push(
+                    legend_side_panel_item({
+                        legend: configured.legend,
+                        labels: categorical_legend_labels(colors),
+                        title: colors.colors_title,
+                        legend_configuration: colors.colors_configuration.legend,
+                        default_order: CATEGORICAL_LEGEND_ORDER,
+                        sides_content,
+                    }),
+                );
+            }
+        }
+
+        for (const configured of [configured_points]) {
+            const colors = configured.colors;
+            if (colors.colors_scale_index !== null) {
+                set_layout_colorscale({
+                    layout,
+                    colors_scale_index: colors.colors_scale_index,
+                    colors_configuration: colors.colors_configuration,
+                    scaled_colors_palette: colors.scaled_colors_palette,
+                    // Numeric colors have a range.
+                    range: colors.final_colors_range as Range,
+                    title: colors.colors_title,
+                    is_scale_shown: colors.is_scale_shown,
+                    side_panel_items,
+                    sides_content,
+                });
+            }
+        }
+
+        place_side_panel(layout, configuration.figure, side_panel_items, { sides_content, pixel_patches });
         set_layout_margins(layout, configuration.figure, sides_content);
         return layout;
     });
 
+    set_layout_pixel_patches(layout, final_pixel_patches.value);
     return plotly_figure(traces, layout);
 }
 
@@ -482,9 +561,6 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
 function unsupported_feature(graph: PointsGraph): string | null {
     const data = graph.data;
     const configuration = graph.configuration;
-    if (data.points.colors.vector !== null) {
-        return "colors data";
-    }
     if (data.points.sizes.vector !== null) {
         return "sizes data";
     }
@@ -592,9 +668,14 @@ function clamping_direction(clamping: Clamping): number {
     }
 }
 
-// How the points are drawn: their colors, their size in pixels, which are shown and in which order, and their outline.
+// How the points are drawn: their colors, whether their categorical colors are shown in a legend (and in which one),
+// the group of their traces in the legends, their size in pixels, which are shown and in which order, and their
+// outline.
 interface ConfiguredScatters {
-    readonly colors_configuration: ColorsConfiguration;
+    readonly colors: ConfiguredColors;
+    readonly is_shown_in_legend: boolean;
+    legend: string | null;
+    readonly legend_group: string;
     readonly pixel_size: number;
     readonly mask: readonly boolean[] | null;
     readonly order: IntegerArray | null;
@@ -603,21 +684,35 @@ interface ConfiguredScatters {
 }
 
 // Apply the configuration of the points to their data. Without size data, points are drawn in the middle of their range
-// of sizes (if `is_unsized_middle`), and borders and edges at its smallest.
+// of sizes (if `is_unsized_middle`), and borders and edges at its smallest. Their legend is set later, if they are
+// shown in one.
 function configured_scatters(
     scatters_configuration: ScattersConfiguration,
     options: {
+        readonly legend_group: string;
+        readonly colors_title: string | null;
+        readonly colors_values: NumberArray | readonly string[] | null;
+        readonly next_colors_scale_index: { value: number };
         readonly mask: readonly boolean[] | null;
         readonly order: IntegerArray | null;
         readonly is_unsized_middle: boolean;
     },
 ): ConfiguredScatters {
+    const { legend_group, colors_title, colors_values, next_colors_scale_index, mask, order, is_unsized_middle } =
+        options;
+    const colors_configuration = scatters_configuration.colors;
     const sizes = scatters_configuration.sizes;
+    const palette_kind = colors_configuration.palette?.kind;
     return {
-        colors_configuration: scatters_configuration.colors,
-        pixel_size: sizes.fixed ?? sizes.smallest + (options.is_unsized_middle ? sizes.span / 2 : 0),
-        mask: options.mask,
-        order: options.order,
+        colors: configured_colors({ colors_configuration, colors_title, colors_values, next_colors_scale_index, mask }),
+        is_shown_in_legend:
+            colors_configuration.legend.show &&
+            (palette_kind === "CategoricalPalette" || palette_kind === "AutomaticColors"),
+        legend: null,
+        legend_group,
+        pixel_size: sizes.fixed ?? sizes.smallest + (is_unsized_middle ? sizes.span / 2 : 0),
+        mask,
+        order,
         outline_width: scatters_configuration.outline_width,
         outline_color: scatters_configuration.outline_color,
     };
@@ -680,7 +775,9 @@ function pinned_trace_color(color: string | null, position: number, is_pinned: b
     return color;
 }
 
-// Push the traces of the points, in their fixed color (if any).
+// Push the traces of the points. Categorical colors are a trace per category (with points), in the order of their
+// palette, or by the mean position of their points if the points have an order. The categories of automatic colors
+// are the colors data in order of appearance, which Plotly colors. Other colors are a single trace.
 function push_points_traces(
     traces: PlotlyObject[],
     options: {
@@ -690,15 +787,67 @@ function push_points_traces(
         readonly points_hovers: readonly string[] | null;
     },
 ): void {
-    push_points_trace(traces, {
-        ...options,
-        mask: options.configured_points.mask,
-        color: options.configured_points.colors_configuration.fixed,
+    const configured_points = options.configured_points;
+    const colors = configured_points.colors;
+    const palette = colors.colors_configuration.palette;
+    if (
+        colors.final_colors_values === null ||
+        (palette?.kind !== "CategoricalPalette" && palette?.kind !== "AutomaticColors")
+    ) {
+        push_points_trace(traces, {
+            ...options,
+            mask: configured_points.mask,
+            name: null,
+            color: colors.final_colors_values ?? colors.colors_configuration.fixed,
+            legend_group_suffix: null,
+        });
+        return;
+    }
+
+    // Categorical colors data holds strings.
+    const color_values = colors.original_color_values as readonly string[];
+    const name_color_pairs: readonly (readonly [string, string | null])[] =
+        palette.kind === "AutomaticColors"
+            ? [...new Set(color_values)].map((name) => [name, null] as const)
+            : [...categorical_colors_dict(palette)];
+
+    // The (1-based) position of each point in the order, if any.
+    const order = configured_points.order;
+    let position_per_point: number[] | null = null;
+    if (order !== null) {
+        const positions = new Array<number>(order.length);
+        Array.from(order).forEach((point_index, position) => {
+            positions[point_index] = position + 1;
+        });
+        position_per_point = positions;
+    }
+
+    const categories = name_color_pairs.map(([name, color]) => {
+        const mask = color_values.map((value, index) => value === name && (configured_points.mask?.[index] ?? true));
+        let priority = 0;
+        if (position_per_point !== null) {
+            const positions = masked_values(position_per_point, mask, null);
+            priority =
+                positions.length > 0
+                    ? positions.reduce((sum, position) => sum + position, 0) / positions.length
+                    : Infinity;
+        }
+        return { name, color, mask, priority };
     });
+    if (position_per_point !== null) {
+        categories.sort((left, right) => left.priority - right.priority);
+    }
+
+    for (const { name, color, mask } of categories) {
+        if (mask.includes(true)) {
+            push_points_trace(traces, { ...options, mask, name, color, legend_group_suffix: name });
+        }
+    }
 }
 
-// Push the trace of the points of a `mask` (if any), in a `color` (if any). The clamped points are a trace of their
-// own, drawn as arrows pointing toward their real place.
+// Push the trace of the points of a `mask` (if any), with a `name` (if any), in a `color` (if any): a color, or a color
+// per point. The clamped points are a trace of their own, drawn as arrows pointing toward their real place. A trace
+// shown in a legend is in the legend group of the points, or of their category (if it has a `legend_group_suffix`).
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
@@ -707,11 +856,21 @@ function push_points_trace(
         readonly configured_points: ConfiguredScatters;
         readonly points_hovers: readonly string[] | null;
         readonly mask: readonly boolean[] | null;
-        readonly color: string | null;
+        readonly name: string | null;
+        readonly color: string | readonly (string | number)[] | null;
+        readonly legend_group_suffix: string | null;
     },
 ): void {
-    const { scaled_points_xs, scaled_points_ys, configured_points, points_hovers, mask, color } = options;
+    const { scaled_points_xs, scaled_points_ys, configured_points, points_hovers, mask, name, color } = options;
     const order = configured_points.order;
+    const colors = configured_points.colors;
+    const fixed_color = colors.colors_configuration.fixed;
+    const legend_group =
+        options.legend_group_suffix === null
+            ? configured_points.legend_group
+            : `${configured_points.legend_group} ${options.legend_group_suffix}`;
+    const is_shown_in_legend = colors.is_shown_in_legend;
+
     const x_clamping_per_point = scaled_points_xs.clamping_per_value;
     const y_clamping_per_point = scaled_points_ys.clamping_per_value;
     const is_clamped_per_point = x_clamping_per_point.map(
@@ -722,16 +881,16 @@ function push_points_trace(
 
     // Without a color, Plotly gives each trace the next of its default colors. The clamped points are a trace of their
     // own, so both traces get the color which the first would have had.
-    const trace_color = pinned_trace_color(
-        color,
-        traces.length + 1,
-        color === null && configured_points.colors_configuration.fixed === null && has_clamped,
-    );
+    const trace_color =
+        color === null || typeof color === "string"
+            ? pinned_trace_color(color, traces.length + 1, color === null && fixed_color === null && has_clamped)
+            : color;
 
     // The (1-based) index of the point of each marker, as SomeGraphs.jl gives it.
     const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
 
-    // A trace of the points of the `part_mask`, which are drawn as arrows if they are clamped.
+    // A trace of the points of the `part_mask`, which are drawn as arrows if they are clamped. These are left out of
+    // the legend, which shows the symbol of a trace's first point.
     const part_trace = (part_mask: readonly boolean[] | null, is_clamped: boolean): PlotlyObject => {
         const hovers = points_hovers === null ? null : masked_values(points_hovers, part_mask, order);
         const angles = is_clamped
@@ -757,13 +916,20 @@ function push_points_trace(
             text: hovers,
             marker: {
                 size: configured_points.pixel_size,
-                color: trace_color ?? configured_points.colors_configuration.fixed,
+                color:
+                    (trace_color === null || typeof trace_color === "string"
+                        ? trace_color
+                        : masked_values(trace_color, part_mask, order)) ?? fixed_color,
                 symbol: is_clamped ? "arrow-up" : null,
                 angle: angles,
                 line: { width: configured_points.outline_width, color: configured_points.outline_color },
-                showscale: false,
+                coloraxis: plotly_axis("color", colors.colors_scale_index),
+                showscale: is_clamped ? false : colors.is_scale_shown,
             },
-            showlegend: false,
+            legendgroup: is_shown_in_legend ? legend_group : null,
+            legend: is_shown_in_legend && !is_clamped ? configured_points.legend : null,
+            showlegend: is_shown_in_legend && !is_clamped,
+            name,
             hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
             hoverinfo: hovers === null ? "none" : null,
             mode: "markers",
@@ -774,11 +940,32 @@ function push_points_trace(
 
     if (!has_clamped) {
         traces.push(part_trace(mask, false));
-    } else {
-        const unclamped_mask = is_clamped_per_point.map((is_clamped, index) => !is_clamped && (mask?.[index] ?? true));
-        traces.push(part_trace(unclamped_mask, false));
-        traces.push(part_trace(is_clamped_per_point, true));
+        return;
     }
+
+    const unclamped_mask = is_clamped_per_point.map((is_clamped, index) => !is_clamped && (mask?.[index] ?? true));
+    if (unclamped_mask.includes(true) || !is_shown_in_legend) {
+        traces.push(part_trace(unclamped_mask, false));
+    } else {
+        // All the points are clamped, so the legend entry is a trace of its own, with no points.
+        traces.push({
+            type: "scatter",
+            x: [MISSING_VALUE],
+            y: [MISSING_VALUE],
+            marker: {
+                size: configured_points.pixel_size,
+                color: trace_color ?? fixed_color,
+                line: { width: configured_points.outline_width, color: configured_points.outline_color },
+            },
+            legendgroup: legend_group,
+            legend: configured_points.legend,
+            showlegend: true,
+            name,
+            hoverinfo: "skip",
+            mode: "markers",
+        });
+    }
+    traces.push(part_trace(is_clamped_per_point, true));
 }
 
 // The layout of a scatter graph of a figure `size`: the figure, the axes, and the markers which extend past the plot's
@@ -789,18 +976,19 @@ function scatters_layout(
         readonly size: MaybePixelSize;
         readonly scaled_xs_range: Range;
         readonly scaled_ys_range: Range;
+        readonly has_legend: boolean;
         readonly has_hovers: boolean;
         readonly sides_content: SidesContent;
         readonly markers: ScatterMarkers;
     },
 ): PlotlyLayout {
-    const { size, scaled_xs_range, scaled_ys_range, has_hovers, sides_content, markers } = options;
+    const { size, scaled_xs_range, scaled_ys_range, has_legend, has_hovers, sides_content, markers } = options;
     const configuration = graph.configuration;
     const layout = plotly_layout(configuration.figure, {
         size,
         sides_content,
         title: graph.data.figure_title,
-        has_legend: false,
+        has_legend,
         has_hovers,
     });
 

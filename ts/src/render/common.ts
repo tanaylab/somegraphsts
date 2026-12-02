@@ -1,5 +1,8 @@
-// The parts shared by all the kinds of graphs: the named color scales, the validation of the configurations and data
-// which every kind of graph may have, the Plotly figure, angles in degrees, and the texts of hover lines.
+// The parts shared by all the kinds of graphs: the named color scales and the palettes, the validation of the
+// configurations and data which every kind of graph may have, the Plotly figure, angles in degrees, and the texts of
+// hover lines.
+
+import plotly_color from "plotly.js/src/components/color/index.js";
 
 import type {
     AxisConfiguration,
@@ -403,6 +406,285 @@ export const NAMED_COLOR_SCALES: ReadonlyMap<string, ContinuousColors> = new Map
         ]),
     ],
 ]);
+
+// The color scales of the named palettes which were used so far, by their full names (with their suffixes).
+const CACHED_COLOR_SCALES = new Map<string, ContinuousColors>();
+
+/**
+ * The color scale of a valid named palette: the scale of {@link NAMED_COLOR_SCALES} its name starts with, changed by
+ * each of its suffixes in turn (see {@link NamedPalette}). The scale of each name is computed once.
+ *
+ * @param name The name of the palette.
+ * @returns The color scale.
+ */
+export function ensure_cached_scale(name: string): ContinuousColors {
+    let scale = CACHED_COLOR_SCALES.get(name);
+    if (scale === undefined) {
+        const [scale_name = "", ...suffixes] = name.split("_");
+        scale = NAMED_COLOR_SCALES.get(scale_name);
+        if (scale === undefined) {
+            throw new Error(`internal error: an invalid named palette: ${name}`);
+        }
+        for (const suffix of suffixes) {
+            scale = suffixed_colors_scale(scale, name, suffix.split(":"));
+        }
+        CACHED_COLOR_SCALES.set(name, scale);
+    }
+    return scale;
+}
+
+// The color `scale` changed by a suffix of the `name` of a valid named palette, as the `parts` of the suffix (split by
+// `:`).
+function suffixed_colors_scale(scale: ContinuousColors, name: string, parts: readonly string[]): ContinuousColors {
+    const [kind, first = "", second = ""] = parts;
+    switch (kind) {
+        case "r":
+            return reverse_colors_scale(scale);
+        case "z":
+            return zero_colors_scale(scale, Number(first), Number(second));
+        case "c":
+            return center_colors_scale(scale, Number(first), Number(second));
+        case "o":
+            return overflow_colors_scale(scale, Number(first), second);
+        case "u":
+            return underflow_colors_scale(scale, Number(first), second);
+        default:
+            throw new Error(`internal error: an invalid named palette: ${name}`);
+    }
+}
+
+// The color scale in reverse: each value is one minus its value.
+function reverse_colors_scale(scale: ContinuousColors): ContinuousColors {
+    return scale.map(([value, color]): readonly [number, string] => [1 - value, color]).reverse();
+}
+
+// A tiny difference between values of a color scale, which makes 2 entries of it a sharp step between their colors.
+const COLORS_SCALE_STEP = 1e-6;
+
+// The color scale with the bottom `value_fraction` of the values white, and the rest of them colored by the top of the
+// scale from its `color_fraction`.
+function zero_colors_scale(scale: ContinuousColors, value_fraction: number, color_fraction: number): ContinuousColors {
+    const result: [number, string][] = [
+        [0, "white"],
+        [value_fraction - COLORS_SCALE_STEP, "white"],
+    ];
+
+    // The first entry of a scale is at 0, which is at most the color fraction.
+    let [previous_value, previous_color] = scale[0] as readonly [number, string];
+    let is_first = true;
+    for (const [value, color] of scale) {
+        if (value <= color_fraction) {
+            previous_value = value;
+            previous_color = color;
+            continue;
+        }
+
+        if (is_first) {
+            is_first = false;
+            const alpha = (color_fraction - previous_value) / (value - previous_value);
+            // If the color fraction is exactly at the previous entry, its color starts the colored values.
+            result.push([
+                value_fraction,
+                alpha > COLORS_SCALE_STEP ? blended_color(previous_color, color, alpha) : previous_color,
+            ]);
+        }
+
+        result.push([((value - color_fraction) * (1 - value_fraction)) / (1 - color_fraction) + value_fraction, color]);
+    }
+
+    return with_ends(result);
+}
+
+// The color scale with the middle `value_fraction` of the values white, and the rest of them colored by the scale
+// without its middle `color_fraction`.
+function center_colors_scale(
+    scale: ContinuousColors,
+    value_fraction: number,
+    color_fraction: number,
+): ContinuousColors {
+    const result: [number, string][] = [];
+    const low_value_fraction = 0.5 - value_fraction / 2;
+    const high_value_fraction = 0.5 + value_fraction / 2;
+    const low_color_fraction = 0.5 - color_fraction / 2;
+    const high_color_fraction = 0.5 + color_fraction / 2;
+
+    // The first entry of a scale is at 0, which is below the middle color fraction.
+    let [previous_value, previous_color] = scale[0] as readonly [number, string];
+    let is_first_in_middle = true;
+    let is_first_in_high = true;
+    for (const [value, color] of scale) {
+        if (value <= low_color_fraction) {
+            previous_value = value;
+            previous_color = color;
+            result.push([(value * low_value_fraction) / low_color_fraction, color]);
+            continue;
+        }
+
+        if (is_first_in_middle) {
+            is_first_in_middle = false;
+            const alpha = (low_color_fraction - previous_value) / (value - previous_value);
+            // If the color fraction is exactly at the previous entry, it was already placed at the value fraction.
+            if (alpha > COLORS_SCALE_STEP) {
+                result.push([low_value_fraction, blended_color(previous_color, color, alpha)]);
+            }
+            result.push([low_value_fraction + COLORS_SCALE_STEP, "white"]);
+            result.push([high_value_fraction - COLORS_SCALE_STEP, "white"]);
+        }
+
+        if (value < high_color_fraction) {
+            previous_value = value;
+            previous_color = color;
+            continue;
+        }
+
+        if (is_first_in_high) {
+            is_first_in_high = false;
+            const alpha = (high_color_fraction - previous_value) / (value - previous_value);
+            if (alpha > COLORS_SCALE_STEP) {
+                result.push([high_value_fraction, blended_color(previous_color, color, alpha)]);
+            }
+        }
+
+        result.push([
+            ((value - high_color_fraction) * (1 - high_value_fraction)) / (1 - high_color_fraction) +
+                high_value_fraction,
+            color,
+        ]);
+    }
+
+    return with_ends(result);
+}
+
+// The color scale for the bottom of the values, from 0 up to one minus the `value_fraction`, and the `overflow_color`
+// for the rest of them.
+function overflow_colors_scale(
+    scale: ContinuousColors,
+    value_fraction: number,
+    overflow_color: string,
+): ContinuousColors {
+    return with_ends([
+        ...scale.map(([value, color]): [number, string] => [value * (1 - value_fraction), color]),
+        [1 - value_fraction + COLORS_SCALE_STEP, overflow_color],
+        [1, overflow_color],
+    ]);
+}
+
+// The `underflow_color` for the bottom `value_fraction` of the values, and the color scale for the rest of them.
+function underflow_colors_scale(
+    scale: ContinuousColors,
+    value_fraction: number,
+    underflow_color: string,
+): ContinuousColors {
+    return with_ends([
+        [0, underflow_color],
+        [value_fraction - COLORS_SCALE_STEP, underflow_color],
+        ...scale.map(([value, color]): [number, string] => [value * (1 - value_fraction) + value_fraction, color]),
+    ]);
+}
+
+// The color scale, with its first value exactly 0 and its last value exactly 1.
+function with_ends(scale: [number, string][]): ContinuousColors {
+    const first = scale[0] as [number, string];
+    const last = scale[scale.length - 1] as [number, string];
+    first[0] = 0;
+    last[0] = 1;
+    return scale;
+}
+
+/**
+ * The colors of a categorical palette by their keys, in the palette's order.
+ *
+ * @param palette The palette.
+ * @returns The color of each key.
+ */
+export function categorical_colors_dict(palette: CategoricalPalette): ReadonlyMap<string, string> {
+    return new Map(palette.keys.map((key, index) => [key, palette.colors[index] as string]));
+}
+
+/**
+ * A categorical palette of some values: each of the (unique) values, in sorted order, gets its color from the `HSV`
+ * color scale. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of the scale, so the
+ * colors of a cyclical scale don't repeat.
+ *
+ * @param values The values.
+ * @returns The color of each value.
+ */
+export function categorical_palette(values: readonly string[]): ReadonlyMap<string, string> {
+    const sorted_values = [...new Set(values)].sort();
+    const fraction = 1 / sorted_values.length;
+    const scale = ensure_cached_scale("HSV");
+    return new Map(sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)]));
+}
+
+// The color at a `value` (from 0 to 1) of a continuous color `scale`, blended in the XYZ color space.
+function interpolate_color(scale: ContinuousColors, value: number): string {
+    const [low_color, high_color, fraction] = palette_segment(scale, value);
+    return blended_color(low_color, high_color, fraction);
+}
+
+// The entries of a continuous color `scale` around a `value` (from 0 to 1): the color of the entry at or below it, the
+// color of the entry at or above it, and the fraction of the way from the first to the second. At an entry, both
+// colors are its color, and the fraction is 0.
+function palette_segment(scale: ContinuousColors, value: number): readonly [string, string, number] {
+    const high_index = scale.findIndex(([entry_value]) => entry_value >= value);
+    const [high_value, high_color] = scale[high_index] as readonly [number, string];
+    if (high_value === value) {
+        return [high_color, high_color, 0];
+    }
+    const [low_value, low_color] = scale[high_index - 1] as readonly [number, string];
+    return [low_color, high_color, (value - low_value) / (high_value - low_value)];
+}
+
+// A color in the CIE XYZ color space (with the D65 white point of sRGB).
+type Xyz = readonly [number, number, number];
+
+// The matrix from linear sRGB to XYZ, and back, as Colors.jl gives them.
+const RGB_TO_XYZ = [
+    [0.4124564390896921, 0.357576077643909, 0.18043748326639894],
+    [0.21267285140562248, 0.715152155287818, 0.07217499330655958],
+    [0.019333895582329317, 0.119192025881303, 0.9503040785363677],
+] as const;
+const XYZ_TO_RGB = [
+    [3.2404541621141054, -1.5371385127977166, -0.4985314095560162],
+    [-0.9692660305051868, 1.8760108454466942, 0.04155601753034984],
+    [0.05564343095911469, -0.20402591351675387, 1.0572251882231791],
+] as const;
+
+// The color which is a `fraction` of the way from the `low_color` to the `high_color`, blended in the XYZ color space,
+// as an upper case hex color.
+function blended_color(low_color: string, high_color: string, fraction: number): string {
+    const high_xyz = xyz_color(high_color);
+    return xyz_hex(
+        xyz_color(low_color).map((low, index) => low * (1 - fraction) + (high_xyz[index] as number) * fraction),
+    );
+}
+
+// A color which Plotly accepts, in the XYZ color space.
+function xyz_color(color: string): Xyz {
+    const { r, g, b } = plotly_color.parse(color);
+    const linear = [r, g, b].map((channel) =>
+        channel > 0.04045 ? ((channel + 0.055) / 1.055) ** 2.4 : channel / 12.92,
+    );
+    return matrix_product(RGB_TO_XYZ, linear);
+}
+
+// The upper case hex sRGB color of an XYZ color, with each channel clamped to its gamut.
+function xyz_hex(xyz: readonly number[]): string {
+    const channels = matrix_product(XYZ_TO_RGB, xyz).map((linear) => {
+        const channel = linear > 0.0031308 ? 1.055 * linear ** (1 / 2.4) - 0.055 : 12.92 * linear;
+        const byte = Math.round(Math.min(Math.max(channel, 0), 1) * 255);
+        return byte.toString(16).toUpperCase().padStart(2, "0");
+    });
+    return `#${channels.join("")}`;
+}
+
+// The product of a 3 by 3 matrix and a vector of 3 values.
+function matrix_product(matrix: readonly (readonly number[])[], vector: readonly number[]): Xyz {
+    const [first, second, third] = matrix.map((row) =>
+        row.reduce((sum, entry, index) => sum + entry * (vector[index] as number), 0),
+    );
+    return [first as number, second as number, third as number];
+}
 
 /**
  * Validate the margins of a figure.
@@ -948,6 +1230,12 @@ export const PLOTLY_DEFAULT_WIDTH = 700;
 /** Plotly's default height of a figure, in pixels. */
 export const PLOTLY_DEFAULT_HEIGHT = 450;
 
+/**
+ * The key of a layout's `meta` which holds what the page's script needs to keep the figure's pixel sizes exact, when
+ * the plot is drawn at another size than its layout was built for.
+ */
+export const SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
+
 /** A range of values: its `minimum` and its `maximum`. */
 export interface Range {
     /** The lowest value. */
@@ -1032,17 +1320,13 @@ function radians(degrees: number): number {
 /**
  * The hover text of each entry: its hover lines joined by `<br>`, in their order, or `null` if there are none. A line
  * which the hover of an entry already has is not added again (e.g. when the same property both annotates and groups
- * the entities).
+ * the entities), and neither is an empty line (see {@link joined_hovers}).
  *
  * @param hover_lines The hover lines.
  * @returns The text of each entry.
  */
 export function hover_lines_texts(hover_lines: readonly VectorHoverLine[]): string[] | null {
-    let joined_texts: string[] | null = null;
-    for (const line of hover_lines) {
-        joined_texts = joined_hover_texts(joined_texts, hover_line_texts(line));
-    }
-    return joined_texts;
+    return joined_hovers(...hover_lines.map(hover_line_texts));
 }
 
 // The text of each entry of a hover line: its text, or its value prefixed by the line's title (if any). Only values
@@ -1059,14 +1343,37 @@ function hover_line_texts(line: VectorHoverLine): readonly string[] {
     return title === null ? values : values.map((value) => `${title}: ${value}`);
 }
 
-// The hover text of each entry with the `texts` of one more line added below the `joined_texts` of the lines before it,
-// unless the entry already has that line.
-function joined_hover_texts(joined_texts: readonly string[] | null, texts: readonly string[]): string[] {
-    if (joined_texts === null) {
-        return [...texts];
+/**
+ * The hover of each entity whose hover is made of several parts (e.g. its name and its hover lines), joined by `<br>`
+ * in the order given. A part which is `null` is skipped. A line which an earlier part already has is not repeated,
+ * and an empty line isn't added. This is `null` if all the parts are.
+ *
+ * @param parts The hover of each entity by each part, if any.
+ * @returns The joined hover of each entity, if any.
+ */
+export function joined_hovers(...parts: (readonly string[] | null)[]): string[] | null {
+    let joined: string[] | null = null;
+    for (const part of parts) {
+        if (part !== null) {
+            const joined_so_far: readonly string[] | null = joined;
+            joined =
+                joined_so_far === null
+                    ? [...part]
+                    : part.map((hover, index) => joined_hover(joined_so_far[index] as string, hover));
+        }
     }
-    return texts.map((text, index) => {
-        const joined_text = joined_texts[index] as string;
-        return joined_text.split("<br>").includes(text) ? joined_text : `${joined_text}<br>${text}`;
-    });
+    return joined;
+}
+
+// The `first_hover` followed by the (non-empty) lines of the `second_hover` which it doesn't already have.
+function joined_hover(first_hover: string, second_hover: string): string {
+    const first_lines = first_hover.split("<br>");
+    const added_lines = second_hover.split("<br>").filter((line) => line !== "" && !first_lines.includes(line));
+    if (added_lines.length === 0) {
+        return first_hover;
+    } else if (first_hover === "") {
+        return added_lines.join("<br>");
+    } else {
+        return `${first_hover}<br>${added_lines.join("<br>")}`;
+    }
 }

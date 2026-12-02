@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 
 import { graph_to_figure, validate_graph } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { Box, Edge, Point, PointsGraph, VectorHoverTexts } from "../src/schema/types.ts";
+import { Box, CategoricalPalette, Edge, Point, PointsGraph, VectorHoverTexts } from "../src/schema/types.ts";
 import { first_difference, PIXEL_PATHS } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
 import {
@@ -19,8 +19,6 @@ import {
 
 // TODOX: The fixtures of the points graphs which aren't drawn yet, each with the first feature it needs which isn't.
 const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
-    "points.automatic": "colors data",
-    "points.automatic.legend": "colors data",
     "points.borders.categorical": "borders",
     "points.borders.categorical.legend": "borders",
     "points.borders.continuous": "borders",
@@ -32,32 +30,12 @@ const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
     "points.borders.sizes.legend": "borders",
     "points.borders.sizes.size": "borders",
     "points.borders.sizes.sizes": "sizes data",
-    "points.categorical": "colors data",
-    "points.categorical.legend": "colors data",
-    "points.categorical.mask": "colors data",
-    "points.categorical.named": "colors data",
-    "points.categorical.ordered": "colors data",
-    "points.clamped": "colors data",
-    "points.clamped.automatic": "colors data",
-    "points.continuous": "colors data",
-    "points.continuous.legend": "colors data",
-    "points.continuous.log10": "colors data",
-    "points.continuous.log10.legend": "colors data",
-    "points.continuous.log10.legend.borders": "colors data",
-    "points.continuous.log10.legend.categorical": "colors data",
-    "points.continuous.log10.legend.fonts": "colors data",
-    "points.continuous.log10.legend.width": "colors data",
-    "points.continuous.log2": "colors data",
-    "points.continuous.log2.legend": "colors data",
-    "points.continuous.log2.legend.borders": "colors data",
-    "points.continuous.log2.legend.categorical": "colors data",
-    "points.continuous.log2.legend.fonts": "colors data",
-    "points.continuous.log2.legend.width": "colors data",
-    "points.continuous.named": "colors data",
-    "points.continuous.scale": "colors data",
-    "points.continuous.scale.legend": "colors data",
-    "points.density": "colors data",
-    "points.density.priorities": "colors data",
+    "points.continuous.log10.legend.borders": "borders",
+    "points.continuous.log10.legend.categorical": "borders",
+    "points.continuous.log10.legend.fonts": "borders",
+    "points.continuous.log2.legend.borders": "borders",
+    "points.continuous.log2.legend.categorical": "borders",
+    "points.continuous.log2.legend.fonts": "borders",
     "points.diagonal": "bands",
     "points.diagonal.fill": "bands",
     "points.diagonal.left": "bands",
@@ -95,35 +73,31 @@ const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
     "points.log2.diagonal": "log scales",
     "points.log2.diagonal.fill": "log scales",
     "points.log2.hovers": "log scales",
-    "points.mask.!hidden": "colors data",
-    "points.named": "colors data",
-    "points.offsets.no-colors": "colors data",
-    "points.offsets.one-colors": "colors data",
-    "points.offsets.two-colors": "colors data",
-    "points.order": "colors data",
-    "points.order.mask": "colors data",
-    "points.points.categorical.priorities": "colors data",
+    "points.mask.!hidden": "sizes data",
+    "points.offsets.no-colors": "borders",
+    "points.offsets.one-colors": "borders",
+    "points.offsets.two-colors": "borders",
     "points.same_scale": "same scale",
     "points.same_scale.explicit": "same scale",
     "points.same_scale.log10": "log scales",
     "points.same_scale.maximum": "same scale",
     "points.same_scale.minimum": "same scale",
-    "points.same_scale.page": "colors data",
-    "points.same_scale.sized": "colors data",
+    "points.same_scale.page": "sizes data",
+    "points.same_scale.sized": "sizes data",
     "points.same_scale.titles": "same scale",
     "points.selection.box": "selection",
     "points.selection.log": "log scales",
     "points.selection.polygon": "selection",
     "points.sizes": "sizes data",
     "points.sizes.legend": "sizes data",
-    "points.sizes.legend.categorical": "colors data",
-    "points.sizes.legend.colors": "colors data",
+    "points.sizes.legend.categorical": "sizes data",
+    "points.sizes.legend.colors": "sizes data",
     "points.sizes.legend.configuration": "sizes data",
     "points.sizes.legend.log10": "sizes data",
     "points.sizes.legend.log2": "sizes data",
     "points.sizes.legend.minimum": "sizes data",
     "points.sizes.legend.override": "sizes data",
-    "points.ticks_digits": "colors data",
+    "points.ticks_digits": "log scales",
     "points.ticks_digits.log2": "log scales",
     "points.vertical": "bands",
     "points.vertical.fill": "bands",
@@ -535,6 +509,27 @@ describe("graph_to_figure of a points graph", () => {
         });
         assert.equal((layout.xaxis as Record<string, unknown>).tickangle, 45);
         assert.equal((layout.yaxis as Record<string, unknown>).tickangle, -60);
+    });
+
+    it("orders the categories of colors by the mean position of their points", () => {
+        const graph = points_graph();
+        graph.data.points.colors.vector = Array.from({ length: 11 }, (_value, index) =>
+            index % 2 === 0 && index < 10 ? "a" : "b",
+        );
+        graph.configuration.points.colors.palette = new CategoricalPalette({
+            keys: ["c", "a", "b"],
+            colors: ["red", "green", "blue"],
+        });
+        assert.deepEqual(
+            graph_to_figure(graph).data.map((trace) => trace.name),
+            ["a", "b"],
+        );
+        // The mean position of "a" is 7, of "b" is 31 / 6, and "c" has no points.
+        graph.data.points.entities.order = Array.from({ length: 11 }, (_value, index) => 10 - index);
+        assert.deepEqual(
+            graph_to_figure(graph).data.map((trace) => trace.name),
+            ["b", "a"],
+        );
     });
 
     it("doesn't label the points yet", () => {

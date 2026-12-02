@@ -3,18 +3,29 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { text_width } from "../src/render/text_widths.ts";
 import {
+    add_pixel_patch,
     axis_line_place,
     axis_screen_ticks_angle,
     axis_ticks_prefix,
+    categorical_legend_labels,
+    configured_colors,
+    type ConfiguredColors,
     decimal_text,
     entities_hovers,
     final_scaled_range,
     finalize_layout,
-    joined_hovers,
+    legend_side_panel_item,
     masked_values,
+    NO_COLOR,
     numeric_values,
+    pack_side_panel_parts,
+    type PixelPatches,
+    place_side_panel,
+    plotly_axis,
     plotly_axis_values,
+    plotly_legend,
     plotly_ticks,
     type PlotlyLayout,
     range_values,
@@ -22,6 +33,10 @@ import {
     scale_axis_value,
     scale_axis_values,
     scale_value_label,
+    set_layout_colorscale,
+    set_layout_legend,
+    type SidePanelPart,
+    SidesContent,
     single_value_places,
     validate_colors,
     validate_graph_bands,
@@ -40,6 +55,7 @@ import {
     type ColorsConfigurationOptions,
     ContinuousPalette,
     FigureConfiguration,
+    LegendConfiguration,
     NamedPalette,
     ScaleConfiguration,
     VectorEntitiesData,
@@ -361,11 +377,11 @@ describe("plotly_ticks", () => {
     const linear_scale = new ScaleConfiguration();
 
     it("steps by 2, 5 or 10 times a power of 10", () => {
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: -0.15, maximum: 0.25 }, 5), {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: -0.15, maximum: 0.25 }, 5, 12), {
             values: [-0.1, 0, 0.1, 0.2],
             labels: ["\u22120.1", "0.0", "0.1", "0.2"],
         });
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0, maximum: 20_000 }, 5).labels, [
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0, maximum: 20_000 }, 5, 12).labels, [
             "0",
             "5000",
             "10000",
@@ -375,7 +391,7 @@ describe("plotly_ticks", () => {
     });
 
     it("shows a single value with up to 3 significant digits", () => {
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.125, maximum: 0.125 }, 5), {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.125, maximum: 0.125 }, 5, 12), {
             values: [0.125],
             labels: ["0.125"],
         });
@@ -383,9 +399,440 @@ describe("plotly_ticks", () => {
 
     it("shows the ticks digits, the prefix and the suffix", () => {
         const scale = new ScaleConfiguration({ ticks_digits: 2, percent: true });
-        assert.deepEqual(plotly_ticks(scale, { minimum: -1, maximum: 1 }, 4).labels, ["\u22121.00%", "0.00%", "1.00%"]);
+        assert.deepEqual(plotly_ticks(scale, { minimum: -1, maximum: 1 }, 4, 12).labels, [
+            "\u22121.00%",
+            "0.00%",
+            "1.00%",
+        ]);
         const log2_scale = new ScaleConfiguration({ log_base: "Log2Base" });
-        assert.deepEqual(plotly_ticks(log2_scale, { minimum: 0, maximum: 4 }, 4).labels, ["20", "22", "24"]);
+        assert.deepEqual(plotly_ticks(log2_scale, { minimum: 0, maximum: 4 }, 4, 12).labels, ["20", "22", "24"]);
+    });
+
+    describe("of a Log10Base scale", () => {
+        const log10_scale = new ScaleConfiguration({ log_base: "Log10Base" });
+
+        // The label of a digit between the powers of 10, in a font of 9 pixels.
+        function digit(text: string): string {
+            return `<span style="font-size:9px">${text}</span>`;
+        }
+
+        // The log values of the digits 2 to 9 of a decade.
+        const DIGITS_LOGS = [2, 3, 4, 5, 6, 7, 8, 9].map(Math.log10);
+
+        // Check the ticks of a range of a Log10Base scale, with the values within rounding errors.
+        function assert_log10_ticks(
+            scale: ScaleConfiguration,
+            options: { readonly range: [number, number]; readonly n_ticks: number; readonly font_size?: number },
+            expected: { readonly values: readonly number[]; readonly labels: readonly string[] },
+        ): void {
+            const [minimum, maximum] = options.range;
+            const ticks = plotly_ticks(scale, { minimum, maximum }, options.n_ticks, options.font_size ?? 12);
+            assert.deepEqual(ticks.labels, expected.labels);
+            assert.equal(ticks.values.length, expected.values.length);
+            ticks.values.forEach((value, index) => {
+                assert.ok(Math.abs(value - (expected.values[index] as number)) < 1e-12, String(value));
+            });
+        }
+
+        it("shows a single value", () => {
+            assert_log10_ticks(log10_scale, { range: [0, 0], n_ticks: 5 }, { values: [0], labels: ["1"] });
+        });
+
+        it("shows every k-th power of 10 over many decades", () => {
+            assert_log10_ticks(
+                log10_scale,
+                { range: [-2, 6], n_ticks: 5 },
+                { values: [-2, 0, 2, 4, 6], labels: ["0.01", "1", "100", "10k", "1M"] },
+            );
+        });
+
+        it("steps linearly within a decade", () => {
+            assert_log10_ticks(
+                log10_scale,
+                { range: [0, 0.5], n_ticks: 5 },
+                { values: [1, 1.5, 2, 2.5, 3].map(Math.log10), labels: ["1.0", "1.5", "2.0", "2.5", "3.0"] },
+            );
+        });
+
+        it("shows 1, 2 and 5, or every digit, in each of a few decades", () => {
+            assert_log10_ticks(
+                log10_scale,
+                { range: [0, 2], n_ticks: 5 },
+                {
+                    values: [0, Math.log10(2), Math.log10(5), 1, 1 + Math.log10(2), 1 + Math.log10(5), 2],
+                    labels: ["1", digit("2"), digit("5"), "10", digit("2"), digit("5"), "100"],
+                },
+            );
+            assert_log10_ticks(
+                log10_scale,
+                { range: [0, 1.2], n_ticks: 5 },
+                {
+                    values: [0, ...DIGITS_LOGS, 1],
+                    labels: ["1", ...DIGITS_LOGS.map((_value, index) => digit(String(index + 2))), "10"],
+                },
+            );
+        });
+
+        it("shows the ticks digits of the plain powers of 10", () => {
+            const digits = DIGITS_LOGS.map((_value, index) => digit(String(index + 2)));
+            assert_log10_ticks(
+                new ScaleConfiguration({ log_base: "Log10Base", ticks_digits: 2 }),
+                { range: [-1, 2], n_ticks: 10 },
+                {
+                    values: [-1, 0, 1, 2].flatMap((power) =>
+                        power === 2 ? [2] : [power, ...DIGITS_LOGS.map((value) => power + value)],
+                    ),
+                    labels: ["0.10", ...digits, "1.00", ...digits, "10.00", ...digits, "100.00"],
+                },
+            );
+        });
+
+        it("adds the suffix, except to the digits, which are smaller", () => {
+            assert_log10_ticks(
+                new ScaleConfiguration({ log_base: "Log10Base", percent: true }),
+                { range: [0, 1.2], n_ticks: 5, font_size: 16 },
+                {
+                    values: [0, ...DIGITS_LOGS, 1],
+                    labels: [
+                        "1%",
+                        ...DIGITS_LOGS.map(
+                            (_value, index) => `<span style="font-size:12px">${String(index + 2)}</span>`,
+                        ),
+                        "10%",
+                    ],
+                },
+            );
+        });
+    });
+});
+
+describe("the legends", () => {
+    it("are named by their index", () => {
+        assert.equal(plotly_legend(1), "legend");
+        assert.equal(plotly_legend(3), "legend3");
+        const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
+        set_layout_legend(layout, 2, "Title");
+        assert.deepEqual(layout.legend2, { title: { text: "Title" }, itemdoubleclick: false, tracegroupgap: 0 });
+    });
+
+    it("are as wide as their labels or their title", () => {
+        const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
+        const legend_configuration = new LegendConfiguration({ show: true });
+        const item = (title: string | null) =>
+            legend_side_panel_item({
+                legend: "legend",
+                labels: ["a", "bb"],
+                title,
+                legend_configuration,
+                default_order: 1,
+                sides_content,
+            });
+        assert.equal(item(null).part.width, Math.ceil(text_width("bb") + 46));
+        assert.equal(item("A much longer title").part.width, Math.ceil(text_width("A much longer title", 14) + 6));
+        // 2 rows of 16 + 3 pixels, a title of 1.3 * 14 pixels, the padding of 10 pixels, and a slack of 1 pixel.
+        assert.equal(item("Title").part.pixel_height, Math.ceil(2 * 19 + 18.2 + 10) + 1);
+    });
+});
+
+describe("the axes", () => {
+    it("are named by their index, if any", () => {
+        assert.equal(plotly_axis("color", null), null);
+        assert.equal(plotly_axis("color", 1), "coloraxis");
+        assert.equal(plotly_axis("color", 2), "coloraxis2");
+    });
+});
+
+describe("pack_side_panel_parts", () => {
+    // A part of a width, a height and an order, maybe pinned to a column.
+    function part(width: number, height: number, order: number, column: number | null = null): SidePanelPart {
+        return { width, height, pixel_height: null, column, order };
+    }
+
+    // Check the column, offset and top of the place of each part, and the width of the panel (the tops within the
+    // rounding errors of SomeGraphs.jl's `Float32`s).
+    function assert_packed(
+        parts: readonly SidePanelPart[],
+        expected_places: readonly (readonly [number, number, number, number])[],
+        expected_width: number,
+    ): void {
+        const { places, width } = pack_side_panel_parts(parts, 10, 0.05);
+        assert.equal(width, expected_width);
+        assert.equal(places.length, expected_places.length);
+        places.forEach((place, index) => {
+            const [column, x_offset, y_top, n_parts_above] = expected_places[index] as readonly number[];
+            assert.equal(place.column, column, `column of ${String(index)}`);
+            assert.equal(place.x_offset, x_offset, `x_offset of ${String(index)}`);
+            assert.ok(Math.abs(place.y_top - (y_top as number)) < 1e-6, `y_top of ${String(index)}`);
+            assert.equal(place.n_parts_above, n_parts_above, `n_parts_above of ${String(index)}`);
+        });
+    }
+
+    it("places nothing in an empty panel", () => {
+        assert.deepEqual(pack_side_panel_parts([], 10, 0.05), { places: [], width: 0 });
+    });
+
+    it("finds the narrowest split into columns", () => {
+        assert_packed(
+            [part(100, 0.6, 1), part(50, 0.3, 2), part(80, 0.5, 3)],
+            [
+                [1, 10, 1, 0],
+                [1, 10, 0.35, 1],
+                [2, 120, 1, 0],
+            ],
+            200,
+        );
+    });
+
+    it("keeps searching after a worse split", () => {
+        // The first split found puts the third part with the first, the second is narrower, and the third is wider.
+        assert_packed(
+            [part(10, 0.5, 1), part(100, 0.5, 2), part(100, 0.4, 3)],
+            [
+                [1, 10, 1, 0],
+                [2, 30, 1, 0],
+                [2, 30, 0.45, 1],
+            ],
+            130,
+        );
+        // Both splits are as narrow, and the first found is the more even.
+        assert_packed(
+            [part(20, 0.6, 1), part(10, 0.6, 2), part(5, 0.3, 3)],
+            [
+                [1, 10, 1, 0],
+                [2, 40, 1, 0],
+                [1, 10, 0.35, 1],
+            ],
+            50,
+        );
+    });
+
+    it("keeps the pinned parts in their columns, and orders the other columns by their parts", () => {
+        assert_packed(
+            [part(100, 0.6, 1, 2), part(50, 0.3, 2), part(80, 0.5, 3), part(60, 0.9, 0)],
+            [
+                [2, 80, 1, 0],
+                [3, 190, 1, 0],
+                [3, 190, 0.65, 1],
+                [1, 10, 1, 0],
+            ],
+            270,
+        );
+        assert_packed(
+            [part(100, 0.9, 3), part(50, 0.9, 1), part(80, 0.2, 2)],
+            [
+                [3, 160, 1, 0],
+                [1, 10, 1, 0],
+                [2, 70, 1, 0],
+            ],
+            260,
+        );
+    });
+
+    it("places the tallest of many parts first, each in the first column with room", () => {
+        const parts = Array.from({ length: 13 }, (_value, index) =>
+            part(10 * (index + 1), 0.12 * (((index + 1) % 4) + 1), index + 1),
+        );
+        assert_packed(
+            parts,
+            [
+                [1, 10, 1, 0],
+                [2, 110, 1, 0],
+                [2, 110, 0.59, 1],
+                [1, 10, 0.71, 1],
+                [1, 10, 0.54, 2],
+                [3, 150, 1, 0],
+                [3, 150, 0.59, 1],
+                [4, 230, 1, 0],
+                [1, 10, 0.25, 3],
+                [5, 370, 1, 0],
+                [5, 370, 0.59, 1],
+                [4, 230, 0.83, 1],
+                [4, 230, 0.66, 2],
+            ],
+            480,
+        );
+    });
+
+    it("fails on a part taller than the plot", () => {
+        assert.throws(
+            () => pack_side_panel_parts([part(10, 2, 1)], 10, 0.05),
+            new Error("internal error: no split of the side panel into columns"),
+        );
+    });
+});
+
+describe("place_side_panel", () => {
+    it("stacks the parts of a column, keeping their gaps exact in pixels", () => {
+        const figure = new FigureConfiguration({ legends_gap: 16 });
+        const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 512 });
+        const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
+        set_layout_legend(layout, 1, "Title");
+        layout.coloraxis = { colorbar: {} };
+        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
+        place_side_panel(
+            layout,
+            figure,
+            [
+                {
+                    part: { width: 40, height: 0.5, pixel_height: null, column: null, order: 1 },
+                    legend: null,
+                    color_axis: "coloraxis",
+                    title: null,
+                    font_size: 12,
+                    title_font_size: 14,
+                },
+                {
+                    part: { width: 50, height: 0.25, pixel_height: 128, column: null, order: 2 },
+                    legend: "legend",
+                    color_axis: null,
+                    title: "Title",
+                    font_size: 10,
+                    title_font_size: 20,
+                },
+            ],
+            { sides_content, pixel_patches },
+        );
+        assert.equal(sides_content.right, 16 + 50);
+        assert.deepEqual(layout.coloraxis, {
+            colorbar: {
+                x: 1,
+                xanchor: "left",
+                xpad: 16,
+                y: 1,
+                yanchor: "top",
+                ypad: 0,
+                len: 0.5,
+                lenmode: "fraction",
+                thickness: 30,
+            },
+        });
+        assert.deepEqual(layout.legend, {
+            title: { text: "Title", font: { color: NO_COLOR, size: 20 } },
+            itemdoubleclick: false,
+            tracegroupgap: 0,
+            x: 1,
+            xanchor: "left",
+            y: 0.46875,
+            yanchor: "top",
+            indentation: 16,
+            bgcolor: NO_COLOR,
+            font: { size: 10 },
+            maxheight: 0.25,
+        });
+        assert.deepEqual(layout.annotations, [
+            {
+                text: "Title",
+                showarrow: false,
+                x: 1,
+                xref: "paper",
+                xanchor: "left",
+                xshift: 16,
+                y: 0.46875,
+                yref: "paper",
+                yanchor: "top",
+                yshift: -5,
+                font: { size: 20 },
+            },
+        ]);
+        // The legend is a gap below the color bar: 16 pixels, or 1 / 32 of this plot's height.
+        assert.deepEqual(pixel_patches, {
+            scalars: { height: { axis: "y" } },
+            patches: [
+                { path: "legend.y", scalar: "height", base: 0.5, rate: -16 },
+                { path: "legend.maxheight", scalar: "height", base: 0, rate: 128 },
+                { path: "annotations[0].y", scalar: "height", base: 0.5, rate: -16 },
+            ],
+        });
+    });
+
+    it("rejects a patch of an unknown scalar", () => {
+        assert.throws(() => {
+            add_pixel_patch({ scalars: {}, patches: [] }, { path: "x", scalar: "width", base: 0, rate: 1 });
+        }, new Error("internal error: a pixel patch of an unknown scalar: width"));
+    });
+});
+
+describe("configured_colors", () => {
+    // The colors configured by some options, of some colors data, and a mask.
+    function configured(
+        options: ColorsConfigurationOptions,
+        colors_values: readonly string[] | readonly number[],
+        mask: readonly boolean[] | null = null,
+    ): ConfiguredColors {
+        return configured_colors({
+            colors_configuration: new ColorsConfiguration(options),
+            colors_title: null,
+            colors_values: new VectorValuesData({ vector: colors_values }).vector,
+            next_colors_scale_index: { value: 1 },
+            mask,
+        });
+    }
+
+    it("colors the hidden entities and the empty values of categorical colors", () => {
+        const palette = new CategoricalPalette({ keys: ["a", ""], colors: ["red", "grey"] });
+        const colors = configured({ palette }, ["a", "", "a"], [true, true, false]);
+        assert.deepEqual(colors.final_colors_values, ["red", "grey", NO_COLOR]);
+        assert.deepEqual(categorical_legend_labels(colors), ["a"]);
+        assert.deepEqual(configured({ palette: CATEGORICAL_PALETTE }, ["", "a"]).final_colors_values, [
+            NO_COLOR,
+            "red",
+        ]);
+    });
+
+    it("fail on categorical colors of a numeric palette", () => {
+        assert.throws(
+            () => configured({ palette: CONTINUOUS_PALETTE }, ["a"]),
+            new Error("internal error: categorical colors of a ContinuousPalette"),
+        );
+        assert.throws(
+            () => categorical_legend_labels(configured({}, [1])),
+            new Error("internal error: a categorical legend without a categorical palette"),
+        );
+    });
+
+    it("takes the next color axis for numeric colors", () => {
+        const next_colors_scale_index = { value: 2 };
+        const colors = configured_colors({
+            colors_configuration: new ColorsConfiguration(),
+            colors_title: null,
+            colors_values: new Float32Array([1, 3]),
+            next_colors_scale_index,
+            mask: null,
+        });
+        assert.equal(colors.colors_scale_index, 2);
+        assert.equal(next_colors_scale_index.value, 3);
+        assert.deepEqual(colors.final_colors_range, { minimum: 1, maximum: 3 });
+    });
+
+    it("fails on a continuous palette which the scale clamps to a single value", () => {
+        assert.throws(
+            () => configured({ palette: CONTINUOUS_PALETTE, scale: { minimum: 2 } }, [1, 2, 3]),
+            new Error("internal error: an empty range of the scaled values of a continuous palette"),
+        );
+    });
+
+    it("fails on a hidden value without a log along a log scale which includes the hidden values", () => {
+        assert.throws(
+            () => configured({ scale: { log_base: "Log10Base" } }, [-1, 1, 2], [false, true, true]),
+            new Error("internal error: a non-finite value in the range of the colors"),
+        );
+    });
+
+    it("can't be on a color scale if they are categorical", () => {
+        const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
+        assert.throws(() => {
+            set_layout_colorscale({
+                layout,
+                colors_scale_index: 1,
+                colors_configuration: new ColorsConfiguration({ palette: CATEGORICAL_PALETTE }),
+                scaled_colors_palette: null,
+                range: { minimum: 0, maximum: 1 },
+                title: null,
+                is_scale_shown: false,
+                side_panel_items: [],
+                sides_content: new SidesContent({ width: 100, height: 100 }, { width: 100, height: 100 }),
+            });
+        }, new Error("internal error: a color scale of a CategoricalPalette"));
     });
 });
 
@@ -610,10 +1057,5 @@ describe("the hovers of entities", () => {
             hover_lines: [new VectorHoverTexts({ texts: ["x", "y<br>z"] })],
         });
         assert.deepEqual(entities_hovers(entities, null), ["a<br>x", "b<br>y<br>z"]);
-    });
-
-    it("join parts without repeating their lines", () => {
-        assert.equal(joined_hovers(null, null), null);
-        assert.deepEqual(joined_hovers(["a<br>b", "", "c"], null, ["b", "d<br><br>e", "c"]), ["a<br>b", "d<br>e", "c"]);
     });
 });

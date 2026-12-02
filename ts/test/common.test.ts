@@ -5,10 +5,14 @@ import { describe, it } from "node:test";
 
 import {
     atand,
+    categorical_palette,
     continuous_colors_scale,
+    type ContinuousColors,
     cosd,
+    ensure_cached_scale,
     hover_lines_texts,
     is_default_scale,
+    joined_hovers,
     NAMED_COLOR_SCALES,
     sind,
     validate_axis_configuration,
@@ -77,6 +81,118 @@ describe("the named color scales", () => {
                 assert.ok(is_color(color), `${name}: ${color}`);
             });
         }
+    });
+});
+
+// Check the values (within the rounding errors of SomeGraphs.jl's `Float32`s) and colors of a color scale.
+function assert_same_scale(actual: ContinuousColors, expected: ContinuousColors): void {
+    assert.deepEqual(
+        actual.map(([, color]) => color),
+        expected.map(([, color]) => color),
+    );
+    actual.forEach(([value], index) => {
+        const expected_value = expected[index]?.[0] as number;
+        assert.ok(Math.abs(value - expected_value) < 1e-7, `${String(value)} != ${String(expected_value)}`);
+    });
+}
+
+describe("ensure_cached_scale", () => {
+    it("is the named color scale, computed once", () => {
+        assert.equal(ensure_cached_scale("Reds"), NAMED_COLOR_SCALES.get("Reds"));
+        assert.equal(ensure_cached_scale("Reds_r"), ensure_cached_scale("Reds_r"));
+    });
+
+    it("reverses a scale", () => {
+        assert_same_scale(ensure_cached_scale("Reds_r"), [
+            [0, "rgb(178,10,28)"],
+            [0.6, "rgb(245,160,105)"],
+            [0.8, "rgb(245,195,157)"],
+            [1, "rgb(220,220,220)"],
+        ]);
+    });
+
+    it("whitens the bottom of the values", () => {
+        assert_same_scale(ensure_cached_scale("Reds_z:0.2:0.4"), [
+            [0, "white"],
+            [0.2 - 1e-6, "white"],
+            [0.2, "rgb(245,160,105)"],
+            [1, "rgb(178,10,28)"],
+        ]);
+        assert_same_scale(ensure_cached_scale("Reds_z:0.2:0.3"), [
+            [0, "white"],
+            [0.2 - 1e-6, "white"],
+            [0.2, "#F5B386"],
+            [0.2 + (0.1 * 0.8) / 0.7, "rgb(245,160,105)"],
+            [1, "rgb(178,10,28)"],
+        ]);
+    });
+
+    it("whitens the middle of the values", () => {
+        assert_same_scale(ensure_cached_scale("RdBu_r_c:0.2:0.4"), [
+            [0, "rgb(178,10,28)"],
+            [0.4, "#E6915A"],
+            [0.4 + 1e-6, "white"],
+            [0.6 - 1e-6, "white"],
+            [0.6, "#6380EE"],
+            [1, "rgb(5,10,172)"],
+        ]);
+        assert_same_scale(ensure_cached_scale("RdBu_r_c:0.2:0.5"), [
+            [0, "rgb(178,10,28)"],
+            [0.4, "#DE8553"],
+            [0.4 + 1e-6, "white"],
+            [0.6 - 1e-6, "white"],
+            [0.6, "#5A76E5"],
+            [1, "rgb(5,10,172)"],
+        ]);
+    });
+
+    it("colors the top or the bottom of the values", () => {
+        assert_same_scale(ensure_cached_scale("Reds_o:0.2:magenta"), [
+            [0, "rgb(220,220,220)"],
+            [0.16, "rgb(245,195,157)"],
+            [0.32, "rgb(245,160,105)"],
+            [0.8, "rgb(178,10,28)"],
+            [0.8 + 1e-6, "magenta"],
+            [1, "magenta"],
+        ]);
+        assert_same_scale(ensure_cached_scale("Reds_u:0.2:magenta"), [
+            [0, "magenta"],
+            [0.2 - 1e-6, "magenta"],
+            [0.2, "rgb(220,220,220)"],
+            [0.36, "rgb(245,195,157)"],
+            [0.52, "rgb(245,160,105)"],
+            [1, "rgb(178,10,28)"],
+        ]);
+    });
+
+    it("fails on an invalid name", () => {
+        for (const name of ["Oobleck", "Reds_x"]) {
+            assert.throws(
+                () => ensure_cached_scale(name),
+                new Error(`internal error: an invalid named palette: ${name}`),
+            );
+        }
+    });
+});
+
+describe("categorical_palette", () => {
+    it("colors the sorted values from the HSV color scale", () => {
+        assert.deepEqual(
+            [...categorical_palette(["c", "b", "a", "a", "d"])],
+            [
+                ["a", "#9AFF00"],
+                ["b", "#00DFD6"],
+                ["c", "#8404FF"],
+                ["d", "#FF0000"],
+            ],
+        );
+        assert.deepEqual(
+            [...categorical_palette(["b", "a"])],
+            [
+                ["a", "#00DFD6"],
+                ["b", "#FF0000"],
+            ],
+        );
     });
 });
 
@@ -702,6 +818,16 @@ describe("hover_lines_texts", () => {
         );
     });
 
+    it("joins the lines of each entry without its empty lines", () => {
+        assert.deepEqual(
+            hover_lines_texts([
+                new VectorHoverTexts({ texts: ["", "a<br>b"] }),
+                new VectorHoverTexts({ texts: ["c<br><br>d", "b<br>"] }),
+            ]),
+            ["c<br>d", "a<br>b"],
+        );
+    });
+
     it("doesn't yet show numbers, or values with a format", () => {
         for (const line of [
             new VectorHoverValues({ values: [1, 2] }),
@@ -712,5 +838,12 @@ describe("hover_lines_texts", () => {
                 new Error("not implemented: hover values which are numbers, or have a hover_format"),
             );
         }
+    });
+});
+
+describe("joined_hovers", () => {
+    it("joins parts without repeating their lines", () => {
+        assert.equal(joined_hovers(null, null), null);
+        assert.deepEqual(joined_hovers(["a<br>b", "", "c"], null, ["b", "d<br><br>e", "c"]), ["a<br>b", "d<br>e", "c"]);
     });
 });
