@@ -5,6 +5,14 @@
 
 import plotly_color from "plotly.js/src/components/color/index.js";
 
+import {
+    check_tree,
+    type Matrix,
+    matrix_entry,
+    type MatrixValues,
+    type NumberArray,
+    type TreeArrays,
+} from "../schema_support.ts";
 import { dotted_path } from "../validation.ts";
 
 /** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
@@ -389,4 +397,142 @@ export function validate_vector_is_finite(where: Where, vector: ArrayLike<number
  */
 export function is_string_vector(vector: ArrayLike<number> | readonly string[]): vector is readonly string[] {
     return Array.isArray(vector);
+}
+
+/**
+ * Validate a tree (if it is specified) in SciPy's linkage layout. Its order lists each of its leaves exactly once. Its
+ * merges are consistent, as {@link check_tree} checks: each joins two earlier nodes which no other merge joins, and its
+ * size is the number of leaves under it. The length of its order must already be the number of its leaves.
+ *
+ * @param where Where the tree is.
+ * @param tree The tree.
+ */
+export function validate_tree(where: Where, tree: TreeArrays | null): void {
+    if (tree === null) {
+        return;
+    }
+    validate_order_is_permutation([...where, "order"], tree.order);
+    try {
+        check_tree(tree, location(where));
+    } catch (error) {
+        if (error instanceof RangeError) {
+            throw new InvalidGraphError(where, `invalid ${error.message}`);
+        }
+        throw error; // UNTESTED
+    }
+}
+
+/** The numbers of rows and of columns of a matrix. */
+export interface MatrixSize {
+    /** The number of rows. */
+    readonly rows: number;
+    /** The number of columns. */
+    readonly columns: number;
+}
+
+// The size of a matrix in a message, as Julia writes it.
+function matrix_size_text(size: MatrixSize): string {
+    return `(${String(size.rows)}, ${String(size.columns)})`;
+}
+
+/**
+ * Validate that a matrix has at least one entry.
+ *
+ * @param where Where the matrix is.
+ * @param matrix The matrix.
+ */
+export function validate_matrix_is_not_empty(where: Where, matrix: MatrixSize): void {
+    if (matrix.rows === 0 || matrix.columns === 0) {
+        throw new InvalidGraphError(where, `empty matrix ${location(where)} size: ${matrix_size_text(matrix)}`);
+    }
+}
+
+/**
+ * Validate that a matrix (if it is specified) has the size of another matrix.
+ *
+ * @param where Where the matrix is.
+ * @param matrix The matrix.
+ * @param base_where Where the other matrix is.
+ * @param expected_size The size of the other matrix.
+ */
+export function validate_matrix_size(
+    where: Where,
+    matrix: MatrixSize | null,
+    base_where: Where,
+    expected_size: MatrixSize,
+): void {
+    if (matrix !== null && (matrix.rows !== expected_size.rows || matrix.columns !== expected_size.columns)) {
+        throw new InvalidGraphError(
+            where,
+            `invalid size of ${location(where)}: ${matrix_size_text(matrix)}\n` +
+                `is different from size of ${location(base_where)}: ${matrix_size_text(expected_size)}`,
+        );
+    }
+}
+
+/**
+ * Validate that a matrix (if it is specified) has the length of a vector along one of its dimensions. Its other
+ * dimension may be of any length.
+ *
+ * @param where Where the matrix is.
+ * @param matrix The matrix.
+ * @param dimension The dimension.
+ * @param base_where Where the vector is.
+ * @param expected_length The length of the vector.
+ */
+export function validate_matrix_dimension(
+    where: Where,
+    matrix: MatrixSize | null,
+    dimension: keyof MatrixSize,
+    base_where: Where,
+    expected_length: number,
+): void {
+    if (matrix !== null && matrix[dimension] !== expected_length) {
+        throw new InvalidGraphError(
+            where,
+            `invalid ${dimension} count of ${location(where)}: ${String(matrix[dimension])}\n` +
+                `is different from length of ${location(base_where)}: ${String(expected_length)}`,
+        );
+    }
+}
+
+/**
+ * Validate the entries of a matrix (if it is specified), row by row.
+ *
+ * @param where Where the matrix is.
+ * @param matrix The matrix.
+ * @param validation Validate an entry, given where it is, its row and its column.
+ */
+export function validate_matrix_entries<Values extends MatrixValues>(
+    where: Where,
+    matrix: Matrix<Values> | null,
+    validation: (entry: Values[number], entry_where: Where, row: number, column: number) => void,
+): void {
+    if (matrix !== null) {
+        for (let row = 0; row < matrix.rows; row += 1) {
+            for (let column = 0; column < matrix.columns; column += 1) {
+                validation(matrix_entry(matrix, row, column), [...where, row, column], row, column);
+            }
+        }
+    }
+}
+
+/**
+ * Validate that no entry of a matrix of numbers (if it is specified) is `NaN` or infinite. The first such entry is
+ * found row by row, as {@link validate_matrix_entries} scans.
+ *
+ * @param where Where the matrix is.
+ * @param matrix The matrix.
+ */
+export function validate_matrix_is_finite(where: Where, matrix: Matrix<NumberArray> | null): void {
+    if (matrix !== null) {
+        for (let row = 0; row < matrix.rows; row += 1) {
+            for (let column = 0; column < matrix.columns; column += 1) {
+                const value = matrix_entry(matrix, row, column);
+                if (!Number.isFinite(value)) {
+                    validate_is_finite([...where, row, column], value, vector_number_type(matrix.values));
+                }
+            }
+        }
+    }
 }

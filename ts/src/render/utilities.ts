@@ -22,7 +22,7 @@ import {
     type VectorEntitiesData,
     type VectorValuesData,
 } from "../schema/types.ts";
-import type { NumberArray } from "../schema_support.ts";
+import { Matrix, type NumberArray } from "../schema_support.ts";
 import {
     categorical_colors_dict,
     categorical_palette,
@@ -56,6 +56,7 @@ import {
     validate_is_color,
     validate_is_finite,
     validate_is_range,
+    validate_matrix_entries,
     validate_vector_entries,
     validate_vector_is_finite,
     vector_number_type,
@@ -236,27 +237,45 @@ export function validate_sizes(
     }
 }
 
+/**
+ * Validate that a matrix of colors data is consistent with its colors configuration: along a log scale, each value
+ * has a log, unless the scale clamps it to its `minimum`.
+ *
+ * @param data_where Where the colors data is.
+ * @param colors_data The colors data.
+ * @param configuration_where Where the colors configuration is.
+ * @param colors The colors configuration.
+ */
+export function validate_matrix_colors(
+    data_where: Where,
+    colors_data: Matrix<NumberArray>,
+    configuration_where: Where,
+    colors: ColorsConfiguration,
+): void {
+    validate_log_values(data_where, colors_data, configuration_where, colors.scale);
+}
+
 // Validate that along a log `scale` (of the configuration at `configuration_where`), each of the `values` (at
 // `data_where`) has a log, unless the scale clamps it to its `minimum`. The values of hidden entities are scaled too,
-// so they also must have a log.
+// so they also must have a log. A matrix is validated row by row.
 function validate_log_values(
     data_where: Where,
-    values: NumberArray,
+    values: NumberArray | Matrix<NumberArray>,
     configuration_where: Where,
     scale: ScaleConfiguration,
 ): void {
     if (scale.log_base !== null) {
-        validate_vector_entries(data_where, values, null, (value, value_where) => {
+        const type = vector_number_type(values instanceof Matrix ? values.values : values);
+        const validate_log_value = (value: number, value_where: Where): void => {
             if (scale.minimum === null || value >= scale.minimum) {
-                validate_has_log(
-                    value_where,
-                    value,
-                    [...configuration_where, "scale"],
-                    scale.log_regularization,
-                    vector_number_type(values),
-                );
+                validate_has_log(value_where, value, [...configuration_where, "scale"], scale.log_regularization, type);
             }
-        });
+        };
+        if (values instanceof Matrix) {
+            validate_matrix_entries(data_where, values, validate_log_value);
+        } else {
+            validate_vector_entries(data_where, values, null, validate_log_value);
+        }
     }
 }
 
@@ -1991,9 +2010,10 @@ export type PixelsSpent = readonly (readonly [string, number])[];
 
 /**
  * How a graph sizes its data area. The `overheads` are the pixels which it spends beside its data area along each
- * screen axis, on annotations. They don't depend on the plot's size. The `gaps` are the pixels of the gaps within its
- * data area along each screen axis, between groups of entries or between sub-graphs. They don't depend on the plot's
- * size either. The `least_net_size` is the least size of the net data area: the data area less its `gaps`.
+ * screen axis, on annotations and dendrograms. They don't depend on the plot's size. The `gaps` are the pixels of the
+ * gaps within its data area along each screen axis, between groups of entries or between sub-graphs. They don't depend
+ * on the plot's size either. The `least_net_size` is the least size of the net data area: the data area less its
+ * `gaps`.
  */
 export interface DataSizing {
     /** The pixels spent beside the data area, along the width and along the height. */
@@ -2044,24 +2064,53 @@ type Margins = readonly [number, number, number, number];
 const MAX_LAYOUT_PASSES = 4;
 
 /**
+ * Validate that the configured data size of a graph (if any) holds the gaps and the least net size of its data area.
+ * Unlike a configured size of the figure, this doesn't depend on the margins.
+ *
+ * @param figure The configuration of the figure.
+ * @param sizing The sizing of the graph's data area.
+ * @throws {InvalidGraphError} If a configured data size is too small.
+ */
+export function validate_data_size(figure: FigureConfiguration, sizing: DataSizing): void {
+    for (const field of ["width", "height"] as const) {
+        const data_length = figure.data_size[field];
+        const gaps = sizing.gaps[field];
+        const gaps_length = spent_pixels(gaps);
+        const least_net_length = sizing.least_net_size[field];
+        if (data_length !== null && data_length < gaps_length + least_net_length) {
+            throw too_small_error(["configuration", "figure", "data_size", field], {
+                length: data_length,
+                lines: [],
+                spent: gaps,
+                net_length: data_length - gaps_length,
+                least_net_length,
+                field,
+            });
+        }
+    }
+}
+
+/**
  * Build the layout of a graph at least twice: first only to find the final margins, then for the plot's size which
  * these margins leave in the figure, which is the layout to use. The `build_layout` takes the size of the figure (as
  * the layout states it, either dimension may be `null`) and the plot's size in pixels. The figure's size is its
  * configured `size`, or the size which holds its configured `data_size` beside the overheads of its data area, or else
- * Plotly's default size, grown if needed to fit the least plot's size. A configured size which doesn't fit it is an
- * error.
+ * Plotly's default size, grown if needed to fit the least plot's size. A configured size or data size which doesn't
+ * fit it is an error.
  *
  * @param figure The configuration of the figure.
  * @param sizing The sizing of the graph's data area.
  * @param build_layout Build the layout of the graph for a size of the figure and of the plot.
  * @returns The final layout.
- * @throws {InvalidGraphError} If a configured size is too small.
+ * @throws {InvalidGraphError} If a configured size or data size is too small.
  */
 export function finalize_layout(
     figure: FigureConfiguration,
     sizing: DataSizing,
     build_layout: (size: MaybePixelSize, plot_size: Size) => PlotlyLayout,
 ): PlotlyLayout {
+    validate_data_size(figure, sizing);
+
     // The first pass only finds the margins, so its plot is at least the least plot.
     const least_plot_size = least_plot_pixel_size(sizing);
     const configured_plot_size = configured_plot_pixel_size(figure);
@@ -2154,8 +2203,9 @@ function fitting_figure_size(figure: FigureConfiguration, sizing: DataSizing, ma
 
 // The length of a figure along one axis: the configured `length`, or the length which holds the configured
 // `data_length` beside the `margins` and the `overheads`, or else the `default_length` grown if needed so that the
-// `margins`, the `overheads` and the `gaps` leave the `least_net_length`. A configured length which doesn't leave it is
-// an error about the `field` of the sizes, which lists what takes the space along its axis.
+// `margins`, the `overheads` and the `gaps` leave the `least_net_length`. A configured `length` which doesn't leave it
+// is an error about the `field` of the sizes, which lists what takes the space along its axis. A configured
+// `data_length` was already validated (see `validate_data_size`).
 function fitting_figure_length(options: {
     readonly length: number | null;
     readonly data_length: number | null;
@@ -2170,16 +2220,6 @@ function fitting_figure_length(options: {
     const overheads_length = spent_pixels(overheads);
     const gaps_length = spent_pixels(gaps);
     if (data_length !== null) {
-        if (data_length < gaps_length + least_net_length) {
-            throw too_small_error(["configuration", "figure", "data_size", field], {
-                length: data_length,
-                lines: [],
-                spent: gaps,
-                net_length: data_length - gaps_length,
-                least_net_length,
-                field,
-            });
-        }
         return margins + overheads_length + data_length;
     }
     const spent_length = margins + overheads_length + gaps_length;
@@ -3541,23 +3581,31 @@ export function n_sub_graph_gaps(n_graphs: number, is_mirrored: boolean): number
 }
 
 /**
- * The pixels which a set of sub-graphs along one axis spends beside its data area, on annotations, each with what it
- * is (see {@link DataSizing}).
+ * The pixels which a set of sub-graphs along one axis spends beside its data area, on annotations and a dendrogram,
+ * each with what it is (see {@link DataSizing}).
  *
- * @param options The number of annotations, and the size of each annotation and the gap after it (if there are
- * annotations).
+ * @param options The number of annotations, the size of each annotation and the gap after it (if there are
+ * annotations), and the size of the dendrogram (0, the default, for none).
  * @returns The pixels spent.
  */
 export function sub_graphs_overheads(options: {
     readonly n_annotations: number;
     readonly annotation_size: AnnotationSize | null;
+    readonly dendogram_size?: number;
 }): PixelsSpent {
-    const { n_annotations, annotation_size } = options;
-    if (n_annotations === 0 || annotation_size === null) {
-        return [];
+    const { n_annotations, annotation_size, dendogram_size = 0 } = options;
+    const overheads: (readonly [string, number])[] = [];
+    if (n_annotations > 0 && annotation_size !== null) {
+        const { size, gap } = annotation_size;
+        overheads.push([
+            `${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`,
+            n_annotations * (size + gap),
+        ]);
     }
-    const { size, gap } = annotation_size;
-    return [[`${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`, n_annotations * (size + gap)]];
+    if (dendogram_size > 0) {
+        overheads.push(["dendogram", dendogram_size]);
+    }
+    return overheads;
 }
 
 /**

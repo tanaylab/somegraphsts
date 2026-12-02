@@ -27,8 +27,8 @@ import {
     type Range,
     type Size,
     sub_graphs_gap,
-    validate_annotation_data,
     validate_annotation_size,
+    validate_annotations,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_colors_configuration,
@@ -213,17 +213,7 @@ function validate_bars_graph_data(where: Where, data: BarsGraphData): void {
     validate_vector_length(colors_where, data.colors.vector, values_where, n_bars);
     validate_vector_is_finite(colors_where, data.colors.vector);
 
-    const annotations_where = [...where, "annotations"];
-    validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
-        validate_annotation_data(annotation_where, annotation, values_where, n_bars);
-    });
-    validate_vector_length(
-        [...where, "annotations_order"],
-        data.annotations_order,
-        annotations_where,
-        data.annotations.length,
-    );
-    validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
+    validate_annotations(where, data, values_where, n_bars);
 }
 
 // Validate the combination of the data and the configuration of a bars graph. Along a log scale value axis, the values
@@ -531,17 +521,7 @@ function validate_series_bars_graph_data(where: Where, data: SeriesBarsGraphData
     });
     validate_entities_order(bars_where, data.bars, first_values_where, n_bars, { is_ordered: true });
 
-    const annotations_where = [...where, "annotations"];
-    validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
-        validate_annotation_data(annotation_where, annotation, first_values_where, n_bars);
-    });
-    validate_vector_length(
-        [...where, "annotations_order"],
-        data.annotations_order,
-        annotations_where,
-        data.annotations.length,
-    );
-    validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
+    validate_annotations(where, data, first_values_where, n_bars);
 
     shared_values_title(
         series_where,

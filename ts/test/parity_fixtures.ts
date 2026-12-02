@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { from_wire, SCHEMA_VERSION, type SchemaTypes } from "../src/schema/types.ts";
+import { from_wire, HeatmapGraphPlacement, SCHEMA_VERSION, type SchemaTypes } from "../src/schema/types.ts";
 
 /** The directory of the fixtures of the graphs. */
 export const GRAPH_FIXTURES = join(import.meta.dirname, "..", "..", "scripts", "test", "parity");
@@ -58,6 +58,21 @@ export function graph_fixture_names(): string[] {
  */
 export function read_graph_input(name: string): WireCase {
     return JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.input.json`), "utf8")) as WireCase;
+}
+
+/**
+ * Read the placement of the fixture of a heatmap graph, as SomeGraphs.jl computed it.
+ *
+ * @param name The name of the fixture.
+ * @returns The placement of the rows and the columns.
+ */
+export function read_graph_placement(name: string): HeatmapGraphPlacement {
+    const wire_case = JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.placement.json`), "utf8")) as WireCase;
+    const placement = wire_case_value(wire_case);
+    if (!(placement instanceof HeatmapGraphPlacement)) {
+        throw new Error(`the placement of the fixture ${name} isn't a HeatmapGraphPlacement`);
+    }
+    return placement;
 }
 
 /**

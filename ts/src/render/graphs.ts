@@ -4,6 +4,8 @@ import {
     BarsGraph,
     DistributionGraph,
     DistributionsGraph,
+    HeatmapGraph,
+    type HeatmapGraphPlacement,
     LineGraph,
     LinesGraph,
     PointsGraph,
@@ -12,11 +14,28 @@ import {
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
 import type { PlotlyFigure } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
+import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
 
 /** A graph of a kind which is drawn. */
 export type DrawnGraph =
-    PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph;
+    | PointsGraph
+    | LineGraph
+    | LinesGraph
+    | BarsGraph
+    | SeriesBarsGraph
+    | DistributionGraph
+    | DistributionsGraph
+    | HeatmapGraph;
+
+/** The options of {@link graph_to_figure}. */
+export interface GraphToFigureOptions {
+    /**
+     * The placement of the rows and the columns of a heatmap graph: the order of each side's entries, and the tree they
+     * were placed by (if any). A heatmap graph requires it, and any other graph rejects it.
+     */
+    placement?: HeatmapGraphPlacement;
+}
 
 /**
  * Validate a graph before it is drawn: its data, its configuration, and their combination.
@@ -31,6 +50,8 @@ export function validate_graph(graph: DrawnGraph): void {
         validate_any_bars_graph(graph);
     } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
         validate_any_distribution_graph(graph);
+    } else if (graph instanceof HeatmapGraph) {
+        validate_heatmap_graph(graph);
     } else {
         throw not_drawn_graph_error();
     }
@@ -39,7 +60,8 @@ export function validate_graph(graph: DrawnGraph): void {
 // The error for a value which isn't a graph of a kind which is drawn.
 function not_drawn_graph_error(): Error {
     return new Error(
-        "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph or DistributionsGraph",
+        "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph " +
+            "or HeatmapGraph",
     );
 }
 
@@ -126,10 +148,21 @@ function not_drawn_graph_error(): Error {
  * stay the same when the page's script draws the figure at another size.
  *
  * @param graph The graph.
+ * @param options The options: the placement of a heatmap graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function graph_to_figure(graph: DrawnGraph): PlotlyFigure {
+export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): PlotlyFigure {
+    const placement = options.placement;
+    if (graph instanceof HeatmapGraph) {
+        if (placement === undefined) {
+            throw new Error("can't draw a HeatmapGraph without its placement");
+        }
+        return heatmap_graph_to_figure(graph, placement);
+    }
+    if (placement !== undefined) {
+        throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
+    }
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
         return scatters_graph_to_figure(graph);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {

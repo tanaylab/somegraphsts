@@ -780,6 +780,23 @@ export function matrix_paths(path: string, rows: number, columns: number, layout
     };
 }
 
+/**
+ * The entry of a matrix at a row and a column, whatever its layout.
+ *
+ * @param matrix The matrix.
+ * @param row The (0-based) index of the row.
+ * @param column The (0-based) index of the column.
+ * @returns The entry.
+ */
+export function matrix_entry<Values extends MatrixValues>(
+    matrix: Matrix<Values>,
+    row: number,
+    column: number,
+): Values[number] {
+    const index = matrix.layout === "row_major" ? row * matrix.columns + column : column * matrix.rows + row;
+    return matrix.values[index] as Values[number];
+}
+
 // The matrix of a field, of a kind of elements: a `Matrix` (kept as it is if the field holds its values, or with its
 // values converted), or an array of rows (a new `"row_major"` matrix).
 function matrix_of(value: unknown, path: string, kind: ElementKind): Matrix {

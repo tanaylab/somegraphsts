@@ -18,6 +18,7 @@ import {
     type LegendConfiguration,
     type LineConfiguration,
     type MarginsConfiguration,
+    type MatrixHoverLine,
     NumberFormat,
     type ScaleConfiguration,
     type SizesConfiguration,
@@ -32,6 +33,7 @@ import {
     is_color,
     is_string_vector,
     location,
+    type MatrixSize,
     number_text,
     validate_has_log,
     validate_is_above,
@@ -40,6 +42,7 @@ import {
     validate_is_color,
     validate_is_finite,
     validate_is_range,
+    validate_matrix_size,
     validate_order_is_permutation,
     validate_vector_entries,
     validate_vector_is_finite,
@@ -837,14 +840,23 @@ export function validate_axis_configuration(where: Where, axis: AxisConfiguratio
         );
     }
 
-    const ticks_angle_where = [...where, "ticks_angle"];
-    validate_is_finite(ticks_angle_where, axis.ticks_angle, "float32");
-    validate_is_at_least(ticks_angle_where, axis.ticks_angle, -90, "float32");
-    validate_is_at_most(ticks_angle_where, axis.ticks_angle, 90, "float32");
+    validate_ticks_angle([...where, "ticks_angle"], axis.ticks_angle);
 
     validate_is_above([...where, "ticks_font_size"], axis.ticks_font_size, 0, "integer");
     validate_is_color([...where, "grid_color"], axis.grid_color);
     validate_is_above([...where, "title_font_size"], axis.title_font_size, 0, "integer");
+}
+
+/**
+ * Validate the angle of the tick labels of an axis (if it is specified): a finite angle from -90 to 90 degrees.
+ *
+ * @param where Where the angle is.
+ * @param ticks_angle The angle.
+ */
+export function validate_ticks_angle(where: Where, ticks_angle: number | null): void {
+    validate_is_finite(where, ticks_angle, "float32");
+    validate_is_at_least(where, ticks_angle, -90, "float32");
+    validate_is_at_most(where, ticks_angle, 90, "float32");
 }
 
 /**
@@ -1264,6 +1276,26 @@ export function validate_hover_lines_length(
 }
 
 /**
+ * Validate that each of the hover lines of the cells of a matrix has an entry per cell.
+ *
+ * @param where Where the cells are.
+ * @param hover_lines The hover lines of the cells.
+ * @param base_where Where the matrix which has an entry per cell is.
+ * @param expected_size The size of that matrix.
+ */
+export function validate_hover_lines_size(
+    where: Where,
+    hover_lines: readonly MatrixHoverLine[],
+    base_where: Where,
+    expected_size: MatrixSize,
+): void {
+    hover_lines.forEach((line, index) => {
+        const entries = line.kind === "MatrixHoverTexts" ? line.texts : line.values;
+        validate_matrix_size([...where, "hover_lines", index], entries, base_where, expected_size);
+    });
+}
+
+/**
  * Validate that at least one of the parts of a graph (series, distributions, lines) is shown.
  *
  * @param where Where the parts are.
@@ -1276,19 +1308,23 @@ export function validate_some_are_shown(where: Where, parts: readonly { readonly
 }
 
 /**
- * Validate the hover formats of the hover lines of some entities. Only numbers have a format. A fixed number of digits
- * is at least 0, and a number of significant digits is at least 1. A number or a percent format has exactly one of
- * these.
+ * Validate the hover formats of the hover lines of some entities, or of the cells of a matrix. Only numbers have a
+ * format. A fixed number of digits is at least 0, and a number of significant digits is at least 1. A number or a
+ * percent format has exactly one of these.
  *
- * @param where Where the entities are.
- * @param hover_lines The hover lines of the entities.
+ * @param where Where the entities or the cells are.
+ * @param hover_lines The hover lines of the entities or the cells.
  */
-export function validate_hover_formats(where: Where, hover_lines: readonly VectorHoverLine[]): void {
+export function validate_hover_formats(
+    where: Where,
+    hover_lines: readonly (VectorHoverLine | MatrixHoverLine)[],
+): void {
     hover_lines.forEach((line, index) => {
-        if (line.kind === "VectorHoverValues" && line.hover_format !== null) {
+        if ((line.kind === "VectorHoverValues" || line.kind === "MatrixHoverValues") && line.hover_format !== null) {
             const line_where = [...where, "hover_lines", index];
             const format_where = [...line_where, "hover_format"];
-            if (is_string_vector(line.values)) {
+            const values = line.kind === "VectorHoverValues" ? line.values : line.values.values;
+            if (is_string_vector(values)) {
                 const values_where = [...line_where, "values"];
                 throw new InvalidGraphError(
                     format_where,
@@ -1356,15 +1392,33 @@ export function validate_entities_order(
 }
 
 /**
- * Validate an annotation of the entries of an axis. Its colors are part of its data, and can't be `fixed`. It has a
- * finite value per entry. Without a palette, string values are colors.
+ * Validate the annotations of the entries of an axis, and their order (if any), which lists each annotation exactly
+ * once.
  *
- * @param where Where the annotation is.
- * @param annotation The annotation.
+ * @param where Where the data which holds the `annotations` and their `annotations_order` is.
+ * @param data The annotations and their order.
  * @param base_where Where the vector which has an entry per entry of the axis is.
  * @param n_entries The number of entries of the axis.
  */
-export function validate_annotation_data(
+export function validate_annotations(
+    where: Where,
+    data: { readonly annotations: readonly AnnotationData[]; readonly annotations_order: ArrayLike<number> | null },
+    base_where: Where,
+    n_entries: number,
+): void {
+    const annotations_where = [...where, "annotations"];
+    validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
+        validate_annotation_data(annotation_where, annotation, base_where, n_entries);
+    });
+    const order_where = [...where, "annotations_order"];
+    validate_vector_length(order_where, data.annotations_order, annotations_where, data.annotations.length);
+    validate_order_is_permutation(order_where, data.annotations_order);
+}
+
+// Validate an annotation (at `where`) of the `n_entries` of an axis. The vector at `base_where` has that many entries.
+// The annotation's colors are part of its data, and can't be `fixed`. It has a finite value per entry. Without a
+// palette, string values are colors.
+function validate_annotation_data(
     where: Where,
     annotation: AnnotationData,
     base_where: Where,

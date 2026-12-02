@@ -7,6 +7,7 @@ import {
     check_integer,
     check_tree,
     Matrix,
+    matrix_entry,
     type MatrixOptions,
     type MatrixValues,
     range_error,
@@ -90,6 +91,23 @@ describe("the support of the classes", () => {
         assert.throws(() => check_integer("1", "x"), /^TypeError: x: expected an integer, got string: "1"$/);
         assert.throws(() => check_index(2 ** 31 - 1, "x"), /^RangeError: x: expected an index which fits in an int32/);
         assert.throws(() => check_index(0.5, "x"), /^RangeError: x: expected a \(0-based\) index, got number: 0.5$/);
+    });
+
+    it("reads an entry of a matrix by its row and column, whatever its layout", () => {
+        for (const matrix of [
+            Matrix.from_rows([
+                ["a", "b", "c"],
+                ["d", "e", "f"],
+            ]),
+            Matrix.from_columns([
+                ["a", "d"],
+                ["b", "e"],
+                ["c", "f"],
+            ]),
+        ]) {
+            assert.equal(matrix_entry(matrix, 0, 2), "c");
+            assert.equal(matrix_entry(matrix, 1, 0), "d");
+        }
     });
 
     it("builds a matrix from nested arrays", () => {

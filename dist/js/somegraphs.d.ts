@@ -5242,7 +5242,15 @@ export interface PlotlyFigure {
 	readonly frames: PlotlyObject[];
 }
 /** A graph of a kind which is drawn. */
-export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph;
+export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
+/** The options of {@link graph_to_figure}. */
+export interface GraphToFigureOptions {
+	/**
+	 * The placement of the rows and the columns of a heatmap graph: the order of each side's entries, and the tree they
+	 * were placed by (if any). A heatmap graph requires it, and any other graph rejects it.
+	 */
+	placement?: HeatmapGraphPlacement;
+}
 /**
  * The Plotly figure of a graph, after validating it.
  *
@@ -5326,10 +5334,11 @@ export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | Seri
  * stay the same when the page's script draws the figure at another size.
  *
  * @param graph The graph.
+ * @param options The options: the placement of a heatmap graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export declare function graph_to_figure(graph: DrawnGraph): PlotlyFigure;
+export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): PlotlyFigure;
 /** The version of the SomeGraphs.js package. */
 export declare const VERSION = "0.1.0";
 

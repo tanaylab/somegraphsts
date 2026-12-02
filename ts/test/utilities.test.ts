@@ -70,6 +70,7 @@ import {
     type SubGraph,
     validate_colors,
     validate_graph_bands,
+    validate_matrix_colors,
     validate_numeric_values,
     validate_sizes,
     validate_values,
@@ -97,6 +98,7 @@ import {
     VectorHoverTexts,
     VectorValuesData,
 } from "../src/schema/types.ts";
+import { Matrix } from "../src/schema_support.ts";
 import { first_difference } from "./figure_comparison.ts";
 
 // Where the colors data and configuration of the tests are.
@@ -883,6 +885,17 @@ describe("the sub-graphs", () => {
         assert.deepEqual(sub_graphs_overheads({ n_annotations: 0, annotation_size: null }), []);
     });
 
+    it("spend pixels on their dendrogram", () => {
+        assert.deepEqual(
+            sub_graphs_overheads({ n_annotations: 1, annotation_size: new AnnotationSize(), dendogram_size: 40 }),
+            [
+                ["1 annotations of 16 + 2", 18],
+                ["dendogram", 40],
+            ],
+        );
+        assert.deepEqual(sub_graphs_overheads({ n_annotations: 0, annotation_size: null, dendogram_size: 0 }), []);
+    });
+
     it("span the whole plot when there is one with no annotations", () => {
         assert.equal(plotly_sub_graph_domain(sub_graph(1, 1, {}), 400), null);
         assert.equal(plotly_sub_graph_domain(sub_graph(2, 3, { is_side_by_side: false }), 400), null);
@@ -1405,6 +1418,38 @@ describe("validate_sizes", () => {
             "graph.data.points.sizes.vector[1]",
             "too low (graph.data.points.sizes.vector[1] + " +
                 "graph.configuration.points.sizes.scale.log_regularization): 0.0\nis not above: 0",
+        );
+    });
+});
+
+describe("validate_matrix_colors", () => {
+    // Validate a matrix of colors data, given by its rows, by a configuration of colors of some options.
+    function validate_entries_colors(options: ColorsConfigurationOptions, rows: readonly number[][]): void {
+        validate_matrix_colors(
+            ["data", "entries", "matrix"],
+            Matrix.from_rows(rows),
+            ["configuration", "entries", "colors"],
+            new ColorsConfiguration(options),
+        );
+    }
+
+    it("accepts the values which have a log along a log scale, or which its minimum clamps", () => {
+        validate_entries_colors({}, [[0, -1]]);
+        validate_entries_colors({ scale: { log_base: "Log2Base", log_regularization: 1 } }, [[0, 1]]);
+        validate_entries_colors({ scale: { log_base: "Log10Base", minimum: 1 } }, [[0, 1]]);
+    });
+
+    it("requires the values to have a log along a log scale, at their path, row by row", () => {
+        assert_invalid(
+            () => {
+                validate_entries_colors({ scale: { log_base: "Log10Base" } }, [
+                    [1, 1, -1],
+                    [0, 1, 1],
+                ]);
+            },
+            "graph.data.entries.matrix[0, 2]",
+            "too low (graph.data.entries.matrix[0, 2] + " +
+                "graph.configuration.entries.colors.scale.log_regularization): -1.0\nis not above: 0",
         );
     });
 });

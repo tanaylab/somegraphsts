@@ -24,6 +24,7 @@ import {
     validate_figure_configuration,
     validate_hover_formats,
     validate_hover_lines_length,
+    validate_hover_lines_size,
     validate_legend_configuration,
     validate_line_configuration,
     validate_named_palette,
@@ -44,6 +45,8 @@ import {
     LegendConfiguration,
     LineConfiguration,
     LogFormat,
+    MatrixHoverTexts,
+    MatrixHoverValues,
     NamedPalette,
     NumberFormat,
     PercentFormat,
@@ -785,6 +788,21 @@ describe("validate_hover_lines_length", () => {
     });
 });
 
+describe("validate_hover_lines_size", () => {
+    it("requires an entry per cell in each line", () => {
+        const lines = [new MatrixHoverTexts({ texts: [["a", "b"]] }), new MatrixHoverValues({ values: [[1], [2]] })];
+        validate_hover_lines_size(WHERE, lines.slice(0, 1), ["data", "entries", "matrix"], { rows: 1, columns: 2 });
+        assert_invalid(
+            () => {
+                validate_hover_lines_size(WHERE, lines, ["data", "entries", "matrix"], { rows: 1, columns: 2 });
+            },
+            ".hover_lines[1]",
+            `invalid size of ${PART}.hover_lines[1]: (2, 1)\n` +
+                "is different from size of graph.data.entries.matrix: (1, 2)",
+        );
+    });
+});
+
 describe("validate_some_are_shown", () => {
     it("accepts parts of which some are shown", () => {
         validate_some_are_shown(WHERE, [{ is_shown: false }, { is_shown: true }]);
@@ -963,6 +981,23 @@ describe("validate_hover_formats", () => {
             () => {
                 validate_hover_formats(WHERE, [
                     new VectorHoverValues({ values: ["a"], hover_format: new NumberFormat({ digits: 1 }) }),
+                ]);
+            },
+            ".hover_lines[0].hover_format",
+            `can't specify ${PART}.hover_lines[0].hover_format\nfor the strings in ${PART}.hover_lines[0].values`,
+        );
+    });
+
+    it("of the cells of a matrix accept the formats of numbers, and require numbers", () => {
+        validate_hover_formats(WHERE, [
+            new MatrixHoverTexts({ texts: [["a"]] }),
+            new MatrixHoverValues({ values: [["a"]] }),
+            new MatrixHoverValues({ values: [[1]], hover_format: new NumberFormat({ digits: 0 }) }),
+        ]);
+        assert_invalid(
+            () => {
+                validate_hover_formats(WHERE, [
+                    new MatrixHoverValues({ values: [["a"]], hover_format: new NumberFormat({ digits: 1 }) }),
                 ]);
             },
             ".hover_lines[0].hover_format",

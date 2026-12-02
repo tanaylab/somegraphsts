@@ -13166,6 +13166,10 @@ function matrix_paths(path, rows, columns, layout) {
     return `${path}[${String(row)}, ${String(column)}]`;
   };
 }
+function matrix_entry(matrix, row, column) {
+  const index = matrix.layout === "row_major" ? row * matrix.columns + column : column * matrix.rows + row;
+  return matrix.values[index];
+}
 function matrix_of(value, path, kind) {
   if (value instanceof Matrix) {
     const matrix = value;
@@ -80199,6 +80203,67 @@ function validate_vector_is_finite(where, vector) {
 function is_string_vector(vector) {
   return Array.isArray(vector);
 }
+function validate_tree(where, tree) {
+  if (tree === null) {
+    return;
+  }
+  validate_order_is_permutation([...where, "order"], tree.order);
+  try {
+    check_tree(tree, location(where));
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new InvalidGraphError(where, `invalid ${error.message}`);
+    }
+    throw error;
+  }
+}
+function matrix_size_text(size) {
+  return `(${String(size.rows)}, ${String(size.columns)})`;
+}
+function validate_matrix_is_not_empty(where, matrix) {
+  if (matrix.rows === 0 || matrix.columns === 0) {
+    throw new InvalidGraphError(where, `empty matrix ${location(where)} size: ${matrix_size_text(matrix)}`);
+  }
+}
+function validate_matrix_size(where, matrix, base_where, expected_size) {
+  if (matrix !== null && (matrix.rows !== expected_size.rows || matrix.columns !== expected_size.columns)) {
+    throw new InvalidGraphError(
+      where,
+      `invalid size of ${location(where)}: ${matrix_size_text(matrix)}
+is different from size of ${location(base_where)}: ${matrix_size_text(expected_size)}`
+    );
+  }
+}
+function validate_matrix_dimension(where, matrix, dimension, base_where, expected_length) {
+  if (matrix !== null && matrix[dimension] !== expected_length) {
+    throw new InvalidGraphError(
+      where,
+      `invalid ${dimension} count of ${location(where)}: ${String(matrix[dimension])}
+is different from length of ${location(base_where)}: ${String(expected_length)}`
+    );
+  }
+}
+function validate_matrix_entries(where, matrix, validation) {
+  if (matrix !== null) {
+    for (let row = 0; row < matrix.rows; row += 1) {
+      for (let column = 0; column < matrix.columns; column += 1) {
+        validation(matrix_entry(matrix, row, column), [...where, row, column], row, column);
+      }
+    }
+  }
+}
+function validate_matrix_is_finite(where, matrix) {
+  if (matrix !== null) {
+    for (let row = 0; row < matrix.rows; row += 1) {
+      for (let column = 0; column < matrix.columns; column += 1) {
+        const value = matrix_entry(matrix, row, column);
+        if (!Number.isFinite(value)) {
+          validate_is_finite([...where, row, column], value, vector_number_type(matrix.values));
+        }
+      }
+    }
+  }
+}
 
 // src/render/common.ts
 function continuous_colors_scale(colors) {
@@ -80826,13 +80891,15 @@ function validate_axis_configuration(where, axis) {
       `can't specify ${location(position_value_where)} w/o a ValuePosition`
     );
   }
-  const ticks_angle_where = [...where, "ticks_angle"];
-  validate_is_finite(ticks_angle_where, axis.ticks_angle, "float32");
-  validate_is_at_least(ticks_angle_where, axis.ticks_angle, -90, "float32");
-  validate_is_at_most(ticks_angle_where, axis.ticks_angle, 90, "float32");
+  validate_ticks_angle([...where, "ticks_angle"], axis.ticks_angle);
   validate_is_above([...where, "ticks_font_size"], axis.ticks_font_size, 0, "integer");
   validate_is_color([...where, "grid_color"], axis.grid_color);
   validate_is_above([...where, "title_font_size"], axis.title_font_size, 0, "integer");
+}
+function validate_ticks_angle(where, ticks_angle) {
+  validate_is_finite(where, ticks_angle, "float32");
+  validate_is_at_least(where, ticks_angle, -90, "float32");
+  validate_is_at_most(where, ticks_angle, 90, "float32");
 }
 function is_categorical_axis(axis) {
   return is_default_scale(axis.scale) && axis.show_grid && axis.grid_color === "lightgrey";
@@ -81104,6 +81171,12 @@ function validate_hover_lines_length(where, hover_lines, base_where, n_entities)
     validate_vector_length([...where, "hover_lines", index], entries, base_where, n_entities);
   });
 }
+function validate_hover_lines_size(where, hover_lines, base_where, expected_size) {
+  hover_lines.forEach((line, index) => {
+    const entries = line.kind === "MatrixHoverTexts" ? line.texts : line.values;
+    validate_matrix_size([...where, "hover_lines", index], entries, base_where, expected_size);
+  });
+}
 function validate_some_are_shown(where, parts) {
   if (!parts.some((part) => part.is_shown)) {
     throw new InvalidGraphError(where, `no is_shown ${location(where)}`);
@@ -81111,10 +81184,11 @@ function validate_some_are_shown(where, parts) {
 }
 function validate_hover_formats(where, hover_lines) {
   hover_lines.forEach((line, index) => {
-    if (line.kind === "VectorHoverValues" && line.hover_format !== null) {
+    if ((line.kind === "VectorHoverValues" || line.kind === "MatrixHoverValues") && line.hover_format !== null) {
       const line_where = [...where, "hover_lines", index];
       const format_where = [...line_where, "hover_format"];
-      if (is_string_vector(line.values)) {
+      const values = line.kind === "VectorHoverValues" ? line.values : line.values.values;
+      if (is_string_vector(values)) {
         const values_where = [...line_where, "values"];
         throw new InvalidGraphError(
           format_where,
@@ -81162,6 +81236,15 @@ function validate_entities_order(where, entities, base_where, n_entities, option
   } else if (entities.order !== null) {
     throw new InvalidGraphError(order_where, `no effect for specified ${location(order_where)}`);
   }
+}
+function validate_annotations(where, data, base_where, n_entries) {
+  const annotations_where = [...where, "annotations"];
+  validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
+    validate_annotation_data(annotation_where, annotation, base_where, n_entries);
+  });
+  const order_where = [...where, "annotations_order"];
+  validate_vector_length(order_where, data.annotations_order, annotations_where, data.annotations.length);
+  validate_order_is_permutation(order_where, data.annotations_order);
 }
 function validate_annotation_data(where, annotation, base_where, n_entries) {
   validate_colors_configuration([...where, "colors"], annotation.colors);
@@ -90756,19 +90839,22 @@ function validate_sizes(data_where, sizes_data, configuration_where, sizes) {
     validate_log_values(data_where, sizes_data, configuration_where, sizes.scale);
   }
 }
+function validate_matrix_colors(data_where, colors_data, configuration_where, colors) {
+  validate_log_values(data_where, colors_data, configuration_where, colors.scale);
+}
 function validate_log_values(data_where, values, configuration_where, scale) {
   if (scale.log_base !== null) {
-    validate_vector_entries(data_where, values, null, (value, value_where) => {
+    const type = vector_number_type(values instanceof Matrix ? values.values : values);
+    const validate_log_value = (value, value_where) => {
       if (scale.minimum === null || value >= scale.minimum) {
-        validate_has_log(
-          value_where,
-          value,
-          [...configuration_where, "scale"],
-          scale.log_regularization,
-          vector_number_type(values)
-        );
+        validate_has_log(value_where, value, [...configuration_where, "scale"], scale.log_regularization, type);
       }
-    });
+    };
+    if (values instanceof Matrix) {
+      validate_matrix_entries(data_where, values, validate_log_value);
+    } else {
+      validate_vector_entries(data_where, values, null, validate_log_value);
+    }
   }
 }
 function validate_kind_of_data(data_where, other_data, palette_kind, configuration_where) {
@@ -91700,7 +91786,26 @@ function least_plot_pixel_size(sizing) {
   };
 }
 var MAX_LAYOUT_PASSES = 4;
+function validate_data_size(figure, sizing) {
+  for (const field of ["width", "height"]) {
+    const data_length = figure.data_size[field];
+    const gaps = sizing.gaps[field];
+    const gaps_length = spent_pixels(gaps);
+    const least_net_length = sizing.least_net_size[field];
+    if (data_length !== null && data_length < gaps_length + least_net_length) {
+      throw too_small_error(["configuration", "figure", "data_size", field], {
+        length: data_length,
+        lines: [],
+        spent: gaps,
+        net_length: data_length - gaps_length,
+        least_net_length,
+        field
+      });
+    }
+  }
+}
 function finalize_layout(figure, sizing, build_layout) {
+  validate_data_size(figure, sizing);
   const least_plot_size = least_plot_pixel_size(sizing);
   const configured_plot_size = configured_plot_pixel_size(figure);
   const data_width = figure.data_size.width;
@@ -91768,16 +91873,6 @@ function fitting_figure_length(options) {
   const overheads_length = spent_pixels(overheads);
   const gaps_length = spent_pixels(gaps);
   if (data_length !== null) {
-    if (data_length < gaps_length + least_net_length) {
-      throw too_small_error(["configuration", "figure", "data_size", field], {
-        length: data_length,
-        lines: [],
-        spent: gaps,
-        net_length: data_length - gaps_length,
-        least_net_length,
-        field
-      });
-    }
     return margins + overheads_length + data_length;
   }
   const spent_length = margins + overheads_length + gaps_length;
@@ -92492,12 +92587,19 @@ function n_sub_graph_gaps(n_graphs, is_mirrored) {
   return is_mirrored ? n_graphs / 2 - 1 : n_graphs - 1;
 }
 function sub_graphs_overheads(options) {
-  const { n_annotations, annotation_size } = options;
-  if (n_annotations === 0 || annotation_size === null) {
-    return [];
+  const { n_annotations, annotation_size, dendogram_size = 0 } = options;
+  const overheads = [];
+  if (n_annotations > 0 && annotation_size !== null) {
+    const { size, gap } = annotation_size;
+    overheads.push([
+      `${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`,
+      n_annotations * (size + gap)
+    ]);
   }
-  const { size, gap } = annotation_size;
-  return [[`${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`, n_annotations * (size + gap)]];
+  if (dendogram_size > 0) {
+    overheads.push(["dendogram", dendogram_size]);
+  }
+  return overheads;
 }
 function sub_graphs_gaps(options) {
   const { n_graphs, graphs_gap, is_mirrored } = options;
@@ -92860,17 +92962,7 @@ function validate_bars_graph_data(where, data) {
   const colors_where = [...where, "colors", "vector"];
   validate_vector_length(colors_where, data.colors.vector, values_where, n_bars);
   validate_vector_is_finite(colors_where, data.colors.vector);
-  const annotations_where = [...where, "annotations"];
-  validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
-    validate_annotation_data(annotation_where, annotation, values_where, n_bars);
-  });
-  validate_vector_length(
-    [...where, "annotations_order"],
-    data.annotations_order,
-    annotations_where,
-    data.annotations.length
-  );
-  validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
+  validate_annotations(where, data, values_where, n_bars);
 }
 function validate_bars_graph(graph) {
   const data = graph.data;
@@ -93113,17 +93205,7 @@ function validate_series_bars_graph_data(where, data) {
     }
   });
   validate_entities_order(bars_where, data.bars, first_values_where, n_bars, { is_ordered: true });
-  const annotations_where = [...where, "annotations"];
-  validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
-    validate_annotation_data(annotation_where, annotation, first_values_where, n_bars);
-  });
-  validate_vector_length(
-    [...where, "annotations_order"],
-    data.annotations_order,
-    annotations_where,
-    data.annotations.length
-  );
-  validate_order_is_permutation([...where, "annotations_order"], data.annotations_order);
+  validate_annotations(where, data, first_values_where, n_bars);
   shared_values_title(
     series_where,
     "values",
@@ -94693,6 +94775,445 @@ function set_layout_tickless_density_axis(layout, axis, options) {
     title_height: title === null ? 0 : title_font_size,
     standoff: AXIS_TITLE_STANDOFF
   });
+}
+
+// src/render/heatmaps.ts
+var HEATMAP_SIDES = ["rows", "columns"];
+function other_side(side) {
+  return side === "rows" ? "columns" : "rows";
+}
+function validate_heatmap_graph(graph) {
+  validate_heatmap_graph_data(["data"], graph.data);
+  validate_heatmap_graph_configuration(["configuration"], graph.configuration);
+  validate_heatmap_combination(graph);
+}
+function heatmap_graph_to_figure(graph, placement) {
+  validate_heatmap_graph(graph);
+  check_placement(graph, placement);
+  validate_data_size(graph.configuration.figure, heatmap_data_sizing(graph, placement));
+  throw new Error("not implemented: drawing a HeatmapGraph");
+}
+function check_placement(graph, placement) {
+  const matrix = entries_matrix(graph);
+  for (const side of HEATMAP_SIDES) {
+    const sorted_order = Array.from(placement[side].order).sort((left, right) => left - right);
+    if (sorted_order.length !== matrix[side] || sorted_order.some((index, position) => index !== position)) {
+      throw new Error(
+        `the order of the ${side} of the placement isn't a permutation of the ${String(matrix[side])} ${side}`
+      );
+    }
+  }
+}
+function entries_matrix(graph) {
+  const matrix = graph.data.entries.matrix;
+  if (matrix === null) {
+    throw new Error("internal error: a valid heatmap graph has no entries matrix");
+  }
+  return matrix;
+}
+function validate_heatmap_graph_data(where, data) {
+  const matrix_where = [...where, "entries", "matrix"];
+  const matrix = data.entries.matrix;
+  if (matrix === null) {
+    throw new InvalidGraphError(matrix_where, `must specify ${location(matrix_where)}`);
+  }
+  validate_matrix_is_not_empty(matrix_where, matrix);
+  validate_matrix_is_finite(matrix_where, matrix);
+  const cells_where = [...where, "cells"];
+  validate_hover_lines_size(cells_where, data.cells.hover_lines, matrix_where, matrix);
+  validate_hover_formats(cells_where, data.cells.hover_lines);
+  for (const side of HEATMAP_SIDES) {
+    validate_heatmap_side_data(where, side, data[side], matrix[side]);
+  }
+}
+function validate_heatmap_side_data(where, side, side_data, n_entries) {
+  const side_where = [...where, side];
+  const base_where = [...where, "entries", "matrix", side];
+  const entities = side_data.entities;
+  const entities_where = [...side_where, "entities"];
+  const mask_where = [...entities_where, "mask"];
+  validate_vector_length([...entities_where, "names"], entities.names, base_where, n_entries);
+  validate_hover_lines_length(entities_where, entities.hover_lines, base_where, n_entries);
+  validate_hover_formats(entities_where, entities.hover_lines);
+  validate_vector_length(mask_where, entities.mask, base_where, n_entries);
+  validate_mask_is_not_empty(mask_where, entities.mask);
+  validate_entities_order(entities_where, entities, base_where, n_entries, { is_ordered: true });
+  const arrangement = side_data.arrangement;
+  const arrangement_where = [...side_where, "arrangement"];
+  const hclust_where = [...arrangement_where, "hclust"];
+  validate_vector_length([...hclust_where, "order"], arrangement.hclust?.order ?? null, base_where, n_entries);
+  validate_tree(hclust_where, arrangement.hclust);
+  for (const field of ["groups", "subgroups"]) {
+    const values_where = [...arrangement_where, field];
+    const vector_where = [...values_where, "vector"];
+    validate_vector_length(vector_where, arrangement[field].vector, base_where, n_entries);
+    validate_vector_is_finite(vector_where, arrangement[field].vector);
+    validate_untitled_values(values_where, arrangement[field]);
+  }
+  const order_by_where = [...arrangement_where, "order_by"];
+  const order_by_vector_where = [...order_by_where, "vector"];
+  validate_vector_length(order_by_vector_where, arrangement.order_by.vector, base_where, n_entries);
+  validate_numeric_values(order_by_vector_where, arrangement.order_by.vector, false);
+  validate_untitled_values(order_by_where, arrangement.order_by);
+  if (arrangement.order_by.vector !== null && entities.order !== null) {
+    throw new InvalidGraphError(
+      order_by_vector_where,
+      `can't specify heatmap ${location(order_by_vector_where)} with ${side}.entities.order`
+    );
+  }
+  if (arrangement.subgroups.vector !== null && arrangement.groups.vector === null) {
+    const subgroups_where = [...arrangement_where, "subgroups", "vector"];
+    throw new InvalidGraphError(
+      subgroups_where,
+      `can't specify heatmap ${location(subgroups_where)} without ${side}.arrangement.groups.vector`
+    );
+  }
+  const arrange_by_where = [...arrangement_where, "arrange_by"];
+  validate_matrix_dimension(arrange_by_where, arrangement.arrange_by, side, base_where, n_entries);
+  validate_matrix_is_finite(arrange_by_where, arrangement.arrange_by);
+  validate_annotations(side_where, side_data, base_where, n_entries);
+}
+function validate_untitled_values(where, values_data) {
+  if (values_data.title !== null) {
+    const title_where = [...where, "title"];
+    throw new InvalidGraphError(title_where, `can't specify heatmap ${location(title_where)}`);
+  }
+}
+function validate_heatmap_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_entries_configuration([...where, "entries"], configuration.entries);
+  for (const side of HEATMAP_SIDES) {
+    validate_heatmap_side_configuration([...where, side], configuration[side]);
+  }
+}
+function validate_entries_configuration(where, entries) {
+  const colors_where = [...where, "colors"];
+  validate_colors_configuration(colors_where, entries.colors);
+  if (entries.colors.fixed !== null) {
+    const fixed_where = [...colors_where, "fixed"];
+    throw new InvalidGraphError(fixed_where, `can't specify heatmap ${location(fixed_where)}`);
+  }
+  if (entries.colors.palette?.kind === "CategoricalPalette") {
+    const palette_where = [...colors_where, "palette"];
+    throw new InvalidGraphError(palette_where, `can't specify heatmap categorical ${location(palette_where)}`);
+  }
+}
+function validate_heatmap_side_configuration(where, side_configuration) {
+  validate_annotation_size([...where, "annotations"], side_configuration.annotations);
+  const line_where = [...where, "dendogram_line"];
+  const dendogram_line = side_configuration.dendogram_line;
+  validate_line_configuration(line_where, dendogram_line);
+  validate_ticks_angle([...where, "ticks_angle"], side_configuration.ticks_angle);
+  if (side_configuration.alternate_names && !side_configuration.show_ticks) {
+    const alternate_where = [...where, "alternate_names"];
+    throw new InvalidGraphError(
+      alternate_where,
+      `can't specify ${location(alternate_where)} w/o ${location([...where, "show_ticks"])}`
+    );
+  }
+  validate_is_above([...where, "title_font_size"], side_configuration.title_font_size, 0, "integer");
+  validate_is_above([...where, "ticks_font_size"], side_configuration.ticks_font_size, 0, "integer");
+  validate_is_at_least([...where, "groups_gap"], side_configuration.groups_gap, 0, "integer");
+  validate_is_at_least([...where, "subgroups_gap"], side_configuration.subgroups_gap, 0, "integer");
+  validate_is_at_least([...where, "dendogram_size"], side_configuration.dendogram_size, 0, "integer");
+  validate_is_above([...where, "max_entries_per_pixel"], side_configuration.max_entries_per_pixel, 0, "integer");
+  if (dendogram_line.is_filled) {
+    const filled_where = [...line_where, "is_filled"];
+    throw new InvalidGraphError(filled_where, `can't specify heatmap ${location(filled_where)}`);
+  }
+  if (side_configuration.dendogram_size === 0 && (dendogram_line.width !== null || dendogram_line.style !== "SolidLine" || dendogram_line.color !== null)) {
+    throw new InvalidGraphError(
+      line_where,
+      `can't specify heatmap ${location(line_where)}.*
+without ${location([...where, "dendogram_size"])}`
+    );
+  }
+}
+function validate_heatmap_combination(graph) {
+  const matrix = entries_matrix(graph);
+  validate_matrix_colors(
+    ["data", "entries", "matrix"],
+    matrix,
+    ["configuration", "entries", "colors"],
+    graph.configuration.entries.colors
+  );
+  const rows_same = same_source(graph.configuration.rows);
+  const columns_same = same_source(graph.configuration.columns);
+  if (rows_same !== null && columns_same !== null) {
+    throw new InvalidGraphError(
+      ["configuration", "rows", rows_same.field],
+      `can't specify both heatmap ${source_text("rows", rows_same.field, rows_same.value)}
+and heatmap ${source_text("columns", columns_same.field, columns_same.value)}`
+    );
+  }
+  if (matrix.rows !== matrix.columns) {
+    for (const side of HEATMAP_SIDES) {
+      const same = same_source(graph.configuration[side]);
+      if (same !== null) {
+        throw new InvalidGraphError(
+          ["configuration", side, same.field],
+          `can't specify heatmap ${source_text(side, same.field, same.value)}
+for a non-square matrix: ${String(matrix.rows)} rows x ${String(matrix.columns)} columns`
+        );
+      }
+    }
+  }
+  const sources_per_side = {
+    rows: side_sources(graph.data.rows, graph.configuration.rows),
+    columns: side_sources(graph.data.columns, graph.configuration.columns)
+  };
+  for (const side of HEATMAP_SIDES) {
+    validate_side_sources({
+      side,
+      side_data: graph.data[side],
+      side_configuration: graph.configuration[side],
+      sources: sources_per_side[side],
+      other_sources: sources_per_side[other_side(side)]
+    });
+  }
+}
+var TREE_REORDERS = /* @__PURE__ */ new Set(["OptimalTreeReorder", "RCompatibleTreeReorder"]);
+var SLANTED_ORDERS = /* @__PURE__ */ new Set(["SlantedOrder", "SlantedPreSquaredOrder"]);
+function is_tree_reorder(order_source) {
+  return TREE_REORDERS.has(order_source);
+}
+function is_tree_order(order_source) {
+  return order_source === "GivenTreeOrder" || is_tree_reorder(order_source);
+}
+function is_slanted_order(order_source) {
+  return SLANTED_ORDERS.has(order_source);
+}
+function is_tree_built(sources) {
+  return sources.tree_source === "ClusteredTree" || sources.tree_source === "OrderTree";
+}
+function is_order_given(side_data) {
+  return side_data.entities.order !== null || side_data.arrangement.order_by.vector !== null;
+}
+function side_sources(side_data, side_configuration) {
+  const is_hclust_given = side_data.arrangement.hclust !== null;
+  const configured_tree_source = side_configuration.tree_source;
+  const is_dendogram_shown = side_configuration.dendogram_size > 0;
+  let order_source = side_configuration.order_source;
+  if (order_source === null) {
+    if (is_order_given(side_data)) {
+      order_source = "GivenOrder";
+    } else if (configured_tree_source === "SameTree") {
+      order_source = "SameOrder";
+    } else if (configured_tree_source === "GivenTree" || is_hclust_given) {
+      order_source = "GivenTreeOrder";
+    } else if (configured_tree_source === "ClusteredTree" || configured_tree_source !== "OrderTree" && is_dendogram_shown) {
+      order_source = "OptimalTreeReorder";
+    } else {
+      order_source = "EntryOrder";
+    }
+  }
+  let tree_source = configured_tree_source;
+  if (tree_source === null && (is_dendogram_shown || is_hclust_given || is_tree_order(order_source))) {
+    if (is_hclust_given) {
+      tree_source = "GivenTree";
+    } else if (order_source === "SameOrder") {
+      tree_source = "SameTree";
+    } else if (is_tree_order(order_source)) {
+      tree_source = "ClusteredTree";
+    } else {
+      tree_source = "OrderTree";
+    }
+  }
+  return { tree_source, order_source };
+}
+function same_source(side_configuration) {
+  if (side_configuration.order_source === "SameOrder") {
+    return { field: "order_source", value: "SameOrder" };
+  }
+  if (side_configuration.tree_source === "SameTree") {
+    return { field: "tree_source", value: "SameTree" };
+  }
+  return null;
+}
+function source_text(side, field, value) {
+  if (value === null) {
+    throw new Error(`internal error: no ${field} for the ${side}`);
+  }
+  return `${location(["configuration", side, field])}: ${value}`;
+}
+function tree_source_reason({ side, sources }) {
+  return `for ${source_text(side, "tree_source", sources.tree_source)}`;
+}
+function order_source_reason({ side, sources }) {
+  return `for ${source_text(side, "order_source", sources.order_source)}`;
+}
+var SIDE_SOURCES_RULES = [
+  ...["linkage", "metric"].map((field) => ({
+    kind: "forbidden",
+    field: ["configuration", field],
+    is_specified: ({ side_configuration }) => side_configuration[field] !== null,
+    applies: ({ sources }) => !is_tree_built(sources),
+    reason: ({ side }) => `without ${location(["configuration", side, "tree_source"])}: ClusteredTree or OrderTree`
+  })),
+  {
+    kind: "required",
+    field: ["data", "arrangement", "hclust"],
+    is_specified: ({ side_data }) => side_data.arrangement.hclust !== null,
+    applies: ({ sources }) => sources.tree_source === "GivenTree",
+    reason: tree_source_reason
+  },
+  {
+    kind: "forbidden",
+    field: ["data", "arrangement", "hclust"],
+    is_specified: ({ side_data }) => side_data.arrangement.hclust !== null,
+    applies: ({ sources }) => sources.tree_source !== "GivenTree",
+    reason: tree_source_reason
+  },
+  {
+    kind: "required",
+    field: ["data", "entities", "order"],
+    is_specified: ({ side_data }) => is_order_given(side_data),
+    applies: ({ sources }) => sources.order_source === "GivenOrder",
+    reason: (inputs) => {
+      const order_by_where = ["data", inputs.side, "arrangement", "order_by", "vector"];
+      return `or ${location(order_by_where)}
+${order_source_reason(inputs)}`;
+    }
+  },
+  {
+    kind: "forbidden",
+    field: ["data", "entities", "order"],
+    is_specified: ({ side_data }) => side_data.entities.order !== null,
+    applies: ({ sources }) => sources.order_source !== "GivenOrder",
+    reason: order_source_reason
+  },
+  {
+    kind: "forbidden",
+    field: ["data", "arrangement", "order_by", "vector"],
+    is_specified: ({ side_data }) => side_data.arrangement.order_by.vector !== null,
+    applies: ({ sources }) => sources.order_source !== "GivenOrder",
+    reason: order_source_reason
+  },
+  {
+    kind: "forbidden",
+    field: ["configuration", "order_source"],
+    value: ({ sources }) => sources.order_source,
+    is_specified: ({ sources }) => sources.order_source === "GivenTreeOrder",
+    applies: ({ sources }) => sources.tree_source !== "GivenTree" && sources.tree_source !== "SameTree",
+    reason: tree_source_reason
+  },
+  {
+    kind: "forbidden",
+    field: ["configuration", "order_source"],
+    value: ({ sources }) => sources.order_source,
+    is_specified: ({ sources }) => is_tree_reorder(sources.order_source),
+    applies: ({ sources }) => sources.tree_source !== "ClusteredTree",
+    reason: tree_source_reason
+  },
+  {
+    kind: "forbidden",
+    field: ["configuration", "tree_source"],
+    value: () => "SameTree",
+    is_specified: ({ sources }) => sources.tree_source === "SameTree",
+    applies: ({ other_sources }) => other_sources.tree_source === null,
+    reason: ({ side }) => `without a tree for the ${other_side(side)}`
+  },
+  {
+    kind: "pointless",
+    field: ["data", "arrangement", "arrange_by"],
+    is_specified: ({ side_data }) => side_data.arrangement.arrange_by !== null,
+    applies: ({ sources }) => !is_tree_built(sources) && !is_slanted_order(sources.order_source)
+  },
+  // Unlike the groups, the subgroups have their own gap, so they are of use if either the side is clustered (they
+  // constrain the clustering) or they are gapped.
+  ...["groups", "subgroups"].map((field) => ({
+    kind: "pointless",
+    field: ["data", "arrangement", field, "vector"],
+    is_specified: ({ side_data }) => side_data.arrangement[field].vector !== null,
+    applies: ({ side_configuration, sources }) => sources.tree_source !== "ClusteredTree" && side_configuration[`${field}_gap`] === 0
+  })),
+  {
+    kind: "forbidden",
+    field: ["configuration", "subgroups_gap"],
+    is_specified: ({ side_configuration }) => side_configuration.subgroups_gap > 0,
+    applies: ({ side_data }) => side_data.arrangement.subgroups.vector === null,
+    reason: ({ side }) => `without ${location(["data", side, "arrangement", "subgroups", "vector"])}`
+  }
+];
+function validate_side_sources(inputs) {
+  for (const rule of SIDE_SOURCES_RULES) {
+    if (rule.is_specified(inputs) === (rule.kind !== "required") && rule.applies(inputs)) {
+      const [part, ...field] = rule.field;
+      const where = [part, inputs.side, ...field];
+      if (rule.kind === "pointless") {
+        throw new InvalidGraphError(where, `no effect for specified ${location(where)}`);
+      }
+      const field_text = rule.value === void 0 ? location(where) : `${location(where)}: ${rule.value(inputs)}`;
+      const verb = rule.kind === "required" ? "must" : "can't";
+      throw new InvalidGraphError(where, `${verb} specify heatmap ${field_text}
+${rule.reason(inputs)}`);
+    }
+  }
+}
+function displayed_order(order, mask, is_reversed) {
+  const shown_order = Array.from(order).filter((index) => mask === null || mask[index] === true);
+  return is_reversed ? shown_order.reverse() : shown_order;
+}
+function entries_gap_pixels(order, groups, subgroups, side_configuration) {
+  const { groups_gap, subgroups_gap } = side_configuration;
+  const gapped_groups = groups_gap > 0 ? groups : null;
+  const gapped_subgroups = subgroups_gap > 0 ? subgroups : null;
+  if (gapped_groups === null && gapped_subgroups === null) {
+    return null;
+  }
+  const gap_pixels_per_entry = order.map((entry_index, entry_position) => {
+    const previous_index = order[entry_position - 1];
+    if (previous_index === void 0) {
+      return 0;
+    }
+    if (gapped_groups !== null && gapped_groups[entry_index] !== gapped_groups[previous_index]) {
+      return groups_gap;
+    }
+    if (gapped_subgroups !== null && gapped_subgroups[entry_index] !== gapped_subgroups[previous_index]) {
+      return subgroups_gap;
+    }
+    return 0;
+  });
+  return gap_pixels_per_entry.some((gap_pixels) => gap_pixels > 0) ? gap_pixels_per_entry : null;
+}
+function side_sizing(graph, placement, side) {
+  const side_data = graph.data[side];
+  const side_configuration = graph.configuration[side];
+  const mask = side_data.entities.mask;
+  const gap_pixels_per_entry = entries_gap_pixels(
+    displayed_order(placement[side].order, mask, false),
+    side_data.arrangement.groups.vector,
+    side_data.arrangement.subgroups.vector,
+    side_configuration
+  );
+  const n_shown_entries = mask === null ? entries_matrix(graph)[side] : mask.filter((is_shown) => is_shown).length;
+  return {
+    overheads: sub_graphs_overheads({
+      n_annotations: displayed_annotations(side_data.annotations, side_data.annotations_order).length,
+      annotation_size: side_configuration.annotations,
+      dendogram_size: side_configuration.dendogram_size
+    }),
+    gaps: gap_pixels_per_entry === null ? [] : [
+      [
+        `gaps between the ${side} groups`,
+        gap_pixels_per_entry.reduce((total, gap_pixels) => total + gap_pixels, 0)
+      ]
+    ],
+    least_entries_length: Math.ceil(n_shown_entries / side_configuration.max_entries_per_pixel)
+  };
+}
+function heatmap_data_sizing(graph, placement) {
+  const rows = side_sizing(graph, placement, "rows");
+  const columns = side_sizing(graph, placement, "columns");
+  const minimal_net_size = graph.configuration.figure.minimal_net_data_size;
+  return {
+    overheads: { width: rows.overheads, height: columns.overheads },
+    gaps: { width: columns.gaps, height: rows.gaps },
+    least_net_size: {
+      width: Math.max(minimal_net_size.width, columns.least_entries_length),
+      height: Math.max(minimal_net_size.height, rows.least_entries_length)
+    }
+  };
 }
 
 // src/render/label_placement.ts
@@ -97057,10 +97578,20 @@ function set_layout_point_labels_meta(layout, graph, options) {
 // src/render/graphs.ts
 function not_drawn_graph_error() {
   return new Error(
-    "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph or DistributionsGraph"
+    "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph or HeatmapGraph"
   );
 }
-function graph_to_figure(graph) {
+function graph_to_figure(graph, options = {}) {
+  const placement = options.placement;
+  if (graph instanceof HeatmapGraph) {
+    if (placement === void 0) {
+      throw new Error("can't draw a HeatmapGraph without its placement");
+    }
+    return heatmap_graph_to_figure(graph, placement);
+  }
+  if (placement !== void 0) {
+    throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
+  }
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
     return scatters_graph_to_figure(graph);
   } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {

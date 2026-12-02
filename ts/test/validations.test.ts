@@ -16,7 +16,13 @@ import {
     validate_is_finite,
     validate_is_range,
     validate_mask_is_not_empty,
+    validate_matrix_dimension,
+    validate_matrix_entries,
+    validate_matrix_is_finite,
+    validate_matrix_is_not_empty,
+    validate_matrix_size,
     validate_order_is_permutation,
+    validate_tree,
     validate_vector_entries,
     validate_vector_is_finite,
     validate_vector_is_not_empty,
@@ -24,6 +30,7 @@ import {
     vector_number_type,
     type Where,
 } from "../src/render/validations.ts";
+import { Matrix, type MatrixLayout, type TreeArrays } from "../src/schema_support.ts";
 
 // Where the values of the tests are.
 const WHERE: Where = ["data", "lines", 1, "x"];
@@ -298,5 +305,166 @@ describe("the orders", () => {
             "graph.data.lines[1].x[2]",
             "invalid graph.data.lines[1].x[2]: 1\nis a repeat of graph.data.lines[1].x[0]: 1",
         );
+    });
+});
+
+// A tree of 3 leaves: the first two leaves are merged, then the third leaf joins them.
+function tree_of_three(changes: Partial<TreeArrays> = {}): TreeArrays {
+    return {
+        lefts: new Int32Array([0, 3]),
+        rights: new Int32Array([1, 2]),
+        heights: new Float32Array([1, 2]),
+        sizes: new Int32Array([2, 3]),
+        order: new Int32Array([0, 1, 2]),
+        ...changes,
+    };
+}
+
+describe("the trees", () => {
+    it("are valid", () => {
+        validate_tree(WHERE, null);
+        validate_tree(WHERE, tree_of_three());
+        validate_tree(WHERE, tree_of_three({ order: new Int32Array([2, 0, 1]) }));
+    });
+
+    it("list each leaf once", () => {
+        assert_invalid(
+            () => {
+                validate_tree(WHERE, tree_of_three({ order: new Int32Array([0, 1, 0]) }));
+            },
+            "graph.data.lines[1].x.order[2]",
+            "invalid graph.data.lines[1].x.order[2]: 0\nis a repeat of graph.data.lines[1].x.order[0]: 0",
+        );
+    });
+
+    it("merge each node once", () => {
+        assert_invalid(
+            () => {
+                validate_tree(WHERE, tree_of_three({ lefts: new Int32Array([0, 0]) }));
+            },
+            "graph.data.lines[1].x",
+            "invalid graph.data.lines[1].x: expected merge 1 to join two earlier nodes which no other merge joins",
+        );
+    });
+
+    it("count the leaves of each merge", () => {
+        assert_invalid(
+            () => {
+                validate_tree(WHERE, tree_of_three({ sizes: new Int32Array([2, 2]) }));
+            },
+            "graph.data.lines[1].x",
+            "invalid graph.data.lines[1].x.sizes: expected the size of merge 1 to be the number of leaves under it",
+        );
+    });
+});
+
+// Where the matrices of the tests are.
+const MATRIX_WHERE: Where = ["data", "entries", "matrix"];
+
+// The matrix `[[0, 1, 2], [3, 4, 5]]` in a layout, with some entries replaced, each given as `[row, column, value]`.
+function matrix_of_six(
+    layout: MatrixLayout,
+    replaced: readonly (readonly [number, number, number])[] = [],
+): Matrix<Float32Array> {
+    const rows = [new Float32Array([0, 1, 2]), new Float32Array([3, 4, 5])];
+    for (const [row, column, value] of replaced) {
+        (rows[row] as Float32Array)[column] = value;
+    }
+    if (layout === "row_major") {
+        return Matrix.from_rows(rows);
+    }
+    return Matrix.from_columns([0, 1, 2].map((column) => rows.map((row) => row[column] as number)));
+}
+
+describe("the matrices", () => {
+    it("aren't empty", () => {
+        validate_matrix_is_not_empty(MATRIX_WHERE, { rows: 2, columns: 3 });
+        assert_invalid(
+            () => {
+                validate_matrix_is_not_empty(MATRIX_WHERE, { rows: 0, columns: 3 });
+            },
+            "graph.data.entries.matrix",
+            "empty matrix graph.data.entries.matrix size: (0, 3)",
+        );
+        assert_invalid(
+            () => {
+                validate_matrix_is_not_empty(MATRIX_WHERE, { rows: 3, columns: 0 });
+            },
+            "graph.data.entries.matrix",
+            "empty matrix graph.data.entries.matrix size: (3, 0)",
+        );
+    });
+
+    it("have the expected size", () => {
+        validate_matrix_size(WHERE, null, MATRIX_WHERE, { rows: 2, columns: 3 });
+        validate_matrix_size(WHERE, { rows: 2, columns: 3 }, MATRIX_WHERE, { rows: 2, columns: 3 });
+        for (const size of [
+            { rows: 3, columns: 3 },
+            { rows: 2, columns: 2 },
+        ]) {
+            assert_invalid(
+                () => {
+                    validate_matrix_size(WHERE, size, MATRIX_WHERE, { rows: 2, columns: 3 });
+                },
+                "graph.data.lines[1].x",
+                `invalid size of graph.data.lines[1].x: (${String(size.rows)}, ${String(size.columns)})\n` +
+                    "is different from size of graph.data.entries.matrix: (2, 3)",
+            );
+        }
+    });
+
+    it("have the expected length along a dimension", () => {
+        validate_matrix_dimension(WHERE, null, "rows", MATRIX_WHERE, 2);
+        validate_matrix_dimension(WHERE, { rows: 2, columns: 7 }, "rows", MATRIX_WHERE, 2);
+        validate_matrix_dimension(WHERE, { rows: 7, columns: 3 }, "columns", MATRIX_WHERE, 3);
+        assert_invalid(
+            () => {
+                validate_matrix_dimension(WHERE, { rows: 2, columns: 7 }, "columns", MATRIX_WHERE, 3);
+            },
+            "graph.data.lines[1].x",
+            "invalid columns count of graph.data.lines[1].x: 7\n" +
+                "is different from length of graph.data.entries.matrix: 3",
+        );
+    });
+
+    it("validate their entries row by row, whatever their layout", () => {
+        for (const layout of ["row_major", "column_major"] as const) {
+            const validated: [number, string, number, number][] = [];
+            validate_matrix_entries(MATRIX_WHERE, null, () => {
+                assert.fail("validated an entry of no matrix");
+            });
+            validate_matrix_entries(MATRIX_WHERE, matrix_of_six(layout), (value, value_where, row, column) => {
+                validated.push([value, location(value_where), row, column]);
+            });
+            assert.deepEqual(validated, [
+                [0, "graph.data.entries.matrix[0, 0]", 0, 0],
+                [1, "graph.data.entries.matrix[0, 1]", 0, 1],
+                [2, "graph.data.entries.matrix[0, 2]", 0, 2],
+                [3, "graph.data.entries.matrix[1, 0]", 1, 0],
+                [4, "graph.data.entries.matrix[1, 1]", 1, 1],
+                [5, "graph.data.entries.matrix[1, 2]", 1, 2],
+            ]);
+        }
+    });
+
+    it("of numbers are finite, the first non-finite one row by row, whatever their layout", () => {
+        validate_matrix_is_finite(MATRIX_WHERE, null);
+        for (const layout of ["row_major", "column_major"] as const) {
+            validate_matrix_is_finite(MATRIX_WHERE, matrix_of_six(layout));
+            // Column by column, the first non-finite entry would be [1, 0].
+            assert_invalid(
+                () => {
+                    validate_matrix_is_finite(
+                        MATRIX_WHERE,
+                        matrix_of_six(layout, [
+                            [0, 2, NaN],
+                            [1, 0, Infinity],
+                        ]),
+                    );
+                },
+                "graph.data.entries.matrix[0, 2]",
+                "non-finite graph.data.entries.matrix[0, 2]: NaN",
+            );
+        }
     });
 });
