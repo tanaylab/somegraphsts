@@ -44,6 +44,7 @@ import {
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
+    validate_sizes,
     validate_values,
     zero_forced_range,
 } from "../src/render/utilities.ts";
@@ -234,7 +235,7 @@ describe("validate_colors", () => {
             new Float64Array([1, 0]),
             { scale: { log_base: "Log10Base" } },
             "graph.data.colors.vector[1]",
-            "too low graph.data.colors.vector[1].(value + graph.configuration.colors.scale.log_regularization): 0.0\n" +
+            "too low (graph.data.colors.vector[1] + graph.configuration.colors.scale.log_regularization): 0.0\n" +
                 "is not above: 0",
         );
     });
@@ -245,7 +246,7 @@ describe("validate_colors", () => {
                 check_colors([0, 1], { scale: { log_base: "Log10Base" } }, [false, true]);
             },
             "graph.data.colors.vector[0]",
-            "too low graph.data.colors.vector[0].(value + graph.configuration.colors.scale.log_regularization): 0.0\n" +
+            "too low (graph.data.colors.vector[0] + graph.configuration.colors.scale.log_regularization): 0.0\n" +
                 "is not above: 0",
         );
     });
@@ -316,7 +317,7 @@ describe("validate_values", () => {
                 validate_values(["data", "x"], new Float64Array([0, -1.5]), ["configuration", "x_axis"], axis);
             },
             "graph.data.x[1]",
-            "too low graph.data.x.([1] + graph.configuration.x_axis.scale.log_regularization): -0.5\n" +
+            "too low (graph.data.x[1] + graph.configuration.x_axis.scale.log_regularization): -0.5\n" +
                 "is not above: 0",
         );
     });
@@ -913,12 +914,34 @@ describe("scale_size_values", () => {
         assert.deepEqual(scale_size_values(configuration, [0, 1, 2], [false, true, true]), [-6, 6, 18]);
         assert.deepEqual(scale_size_values(new SizesConfiguration(), [0, 1, 2], [false, true, true]), [6, 12, 18]);
     });
+});
 
-    // TODOX
-    it("doesn't map sizes without a log along a log scale yet", () => {
-        assert.throws(
-            () => scaled({ scale: { log_base: "Log10Base" } }, [1, 0]),
-            new Error("not implemented: sizes without a log along a log scale"),
+describe("validate_sizes", () => {
+    // Validate the sizes data of the points by a configuration of sizes of some options.
+    function validate_points_sizes(options: SizesConfigurationOptions, values: Float32Array | null): void {
+        validate_sizes(
+            ["data", "points", "sizes", "vector"],
+            values,
+            ["configuration", "points", "sizes"],
+            new SizesConfiguration(options),
+        );
+    }
+
+    it("accepts the values which have a log along a log scale, or which its minimum clamps", () => {
+        validate_points_sizes({ scale: { log_base: "Log10Base" } }, null);
+        validate_points_sizes({}, new Float32Array([0, -1]));
+        validate_points_sizes({ scale: { log_base: "Log2Base", log_regularization: 1 } }, new Float32Array([0, 1]));
+        validate_points_sizes({ scale: { log_base: "Log10Base", minimum: 1 } }, new Float32Array([0, 1]));
+    });
+
+    it("requires the values (also the hidden ones) to have a log along a log scale", () => {
+        assert_invalid(
+            () => {
+                validate_points_sizes({ scale: { log_base: "Log10Base" } }, new Float32Array([1, 0]));
+            },
+            "graph.data.points.sizes.vector[1]",
+            "too low (graph.data.points.sizes.vector[1] + " +
+                "graph.configuration.points.sizes.scale.log_regularization): 0.0\nis not above: 0",
         );
     });
 });

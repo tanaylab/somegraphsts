@@ -3,8 +3,6 @@
 
 import type {
     AxisConfiguration,
-    BandsConfiguration,
-    BandsData,
     Edge,
     LabelsConfiguration,
     MaybePixelSize,
@@ -19,14 +17,17 @@ import type { IntegerArray, NumberArray } from "../schema_support.ts";
 import {
     atand,
     categorical_colors_dict,
+    float32_text,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
+    SOME_GRAPHS_AXIS_LINES_KEY,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_colors_configuration,
     validate_entities_order,
     validate_figure_configuration,
+    validate_hover_formats,
     validate_hover_lines_length,
     validate_line_configuration,
     validate_sizes_configuration,
@@ -41,6 +42,7 @@ import {
     entities_hovers,
     final_scaled_range,
     finalize_layout,
+    is_plotly_object,
     least_plot_pixel_size,
     legend_side_panel_item,
     masked_values,
@@ -49,13 +51,18 @@ import {
     type PixelPatches,
     place_side_panel,
     plotly_axis,
+    plotly_axis_value,
     plotly_axis_values,
     plotly_figure,
     plotly_layout,
     plotly_legend,
     plotly_line_dash,
     type PlotlyLayout,
+    push_diagonal_bands_shapes,
+    push_horizontal_bands_shapes,
+    push_vertical_bands_shapes,
     range_values,
+    scale_axis_value,
     scale_axis_values,
     scale_size_values,
     set_layout_axis,
@@ -71,6 +78,7 @@ import {
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
+    validate_sizes,
     validate_values,
     zero_forced_range,
 } from "./utilities.ts";
@@ -79,6 +87,7 @@ import {
     is_string_vector,
     location,
     number_text,
+    validate_has_log,
     validate_is_above,
     validate_is_at_least,
     validate_is_at_most,
@@ -212,6 +221,7 @@ function validate_points_graph_data(where: Where, data: PointsGraphData): void {
     validate_vector_length([...points_where, "colors", "vector"], points.colors.vector, x_where, n_points);
     validate_vector_length([...points_where, "sizes", "vector"], points.sizes.vector, x_where, n_points);
     validate_hover_lines_length(points_entities_where, points.entities.hover_lines, x_where, n_points);
+    validate_hover_formats(points_entities_where, points.entities.hover_lines);
     validate_vector_length([...points_entities_where, "mask"], points.entities.mask, x_where, n_points);
     validate_mask_is_not_empty([...points_entities_where, "mask"], points.entities.mask);
     validate_entities_order(points_entities_where, points.entities, x_where, n_points);
@@ -246,6 +256,7 @@ function validate_points_graph_data(where: Where, data: PointsGraphData): void {
     validate_vector_length([...edges_where, "sizes", "vector"], edges.sizes.vector, edge_points_where, n_edges);
     validate_vector_length([...edges_where, "styles"], edges.styles, edge_points_where, n_edges);
     validate_hover_lines_length(edges_entities_where, edges.entities.hover_lines, edge_points_where, n_edges);
+    validate_hover_formats(edges_entities_where, edges.entities.hover_lines);
     validate_vector_length([...edges_entities_where, "mask"], edges.entities.mask, edge_points_where, n_edges);
     validate_entities_order(edges_entities_where, edges.entities, edge_points_where, n_edges);
 
@@ -355,6 +366,12 @@ function validate_points_graph(graph: PointsGraph): void {
     );
 
     for (const part of ["points", "borders", "edges"] as const) {
+        validate_sizes(
+            ["data", part, "sizes", "vector"],
+            numeric_values(data[part].sizes),
+            ["configuration", part, "sizes"],
+            configuration[part].sizes,
+        );
         if (configuration[part].sizes.legend.show && data[part].sizes.vector === null) {
             const sizes_where = ["data", part, "sizes", "vector"];
             throw new InvalidGraphError(
@@ -429,13 +446,7 @@ function validate_selection_coordinate(
     scale: ScaleConfiguration,
 ): void {
     if (scale.log_base !== null) {
-        validate_is_above(
-            where,
-            value + scale.log_regularization,
-            0,
-            "float32",
-            `(${location(where)} + ${location(axis_where)}.scale.log_regularization)`,
-        );
+        validate_has_log(where, value, [...axis_where, "scale"], scale.log_regularization, "float32");
     }
 }
 
@@ -446,26 +457,32 @@ function validate_selection_coordinate(
  * selection can be mapped back to the points.
  *
  * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
- * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges.
+ * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
+ * borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.
  *
  * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
  * axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
  * in the side panel, right of the plot.
  *
+ * A `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the plot, and the
+ * fills between them, which are shapes of the layout. A selection is a Plotly selection, which outlines it and
+ * highlights the points inside it. With the same scale, Plotly keeps one unit the same length on both axes, and the
+ * layout's `meta` holds the value at which each axis line is, for the page's script.
+ *
  * @param graph The graph.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
+ * @throws {Error} If the points have labels, which aren't implemented yet.
  */
 export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
     validate_graph(graph);
-    const feature = unsupported_feature(graph); // TODOX
-    if (feature !== null) {
-        throw new Error(`not implemented: ${feature}`);
-    }
 
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
+    if (points.label_directions?.some((direction) => direction !== null) ?? false) {
+        throw new Error("not implemented: point labels");
+    }
     // The coordinates were validated to be numeric.
     const scaled_points_xs = scaled_data(
         configuration.x_axis,
@@ -492,38 +509,58 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
     });
 
     const borders = data.borders;
-    const configured_borders = configured_scatters(configuration.borders, {
-        legend_group: "Borders",
-        colors_title: borders.colors.title ?? configuration.borders.colors.title,
-        colors_values: borders.colors.vector,
-        next_colors_scale_index,
-        sizes_title: borders.sizes.title ?? configuration.borders.sizes.title,
-        size_values: numeric_values(borders.sizes),
-        mask: borders.mask,
-        order: points.entities.order,
-        is_unsized_middle: false,
-    });
+    const are_borders_drawn =
+        (borders.colors.vector !== null ||
+            borders.sizes.vector !== null ||
+            borders.mask !== null ||
+            configuration.borders.colors.fixed !== null ||
+            configuration.borders.sizes.fixed !== null) &&
+        is_any_entry_shown(borders.mask);
+    const configured_borders = are_borders_drawn
+        ? configured_scatters(configuration.borders, {
+              legend_group: "Borders",
+              colors_title: borders.colors.title ?? configuration.borders.colors.title,
+              colors_values: borders.colors.vector,
+              next_colors_scale_index,
+              sizes_title: borders.sizes.title ?? configuration.borders.sizes.title,
+              size_values: numeric_values(borders.sizes),
+              mask: borders.mask,
+              order: points.entities.order,
+              is_unsized_middle: false,
+          })
+        : null;
 
     const points_hovers = entities_hovers(points.entities, configuration.points_title);
 
-    add_pixel_sizes(configured_points, configured_borders);
+    if (configured_borders !== null) {
+        add_pixel_sizes(configured_points, configured_borders);
+    }
 
     const edges = data.edges;
-    const configured_edges = configured_scatters(configuration.edges, {
-        legend_group: "Edges",
-        colors_title: edges.colors.title ?? configuration.edges.colors.title,
-        colors_values: edges.colors.vector,
-        next_colors_scale_index,
-        sizes_title: edges.sizes.title ?? configuration.edges.sizes.title,
-        size_values: numeric_values(edges.sizes),
-        mask: edges.entities.mask,
-        order: edges.entities.order,
-        is_unsized_middle: false,
-    });
+    const edges_points = edges.points;
+    const configured_edges =
+        edges_points !== null && is_any_entry_shown(edges.entities.mask)
+            ? configured_scatters(configuration.edges, {
+                  legend_group: "Edges",
+                  colors_title: edges.colors.title ?? configuration.edges.colors.title,
+                  colors_values: edges.colors.vector,
+                  next_colors_scale_index,
+                  sizes_title: edges.sizes.title ?? configuration.edges.sizes.title,
+                  size_values: numeric_values(edges.sizes),
+                  mask: edges.entities.mask,
+                  order: edges.entities.order,
+                  is_unsized_middle: false,
+              })
+            : null;
+
+    // The points, the borders and the edges which are drawn.
+    const all_configured = [configured_points, configured_borders, configured_edges].filter(
+        (configured) => configured !== null,
+    );
 
     // Each categorical colors legend is a Plotly legend of its own.
     let n_legends = 0;
-    for (const configured of [configured_points, configured_borders, configured_edges]) {
+    for (const configured of all_configured) {
         if (configured.is_shown_in_legend) {
             n_legends += 1;
             configured.legend = plotly_legend(n_legends);
@@ -531,18 +568,11 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
     }
 
     const traces: PlotlyObject[] = [];
-    const edges_points = edges.points;
-    if (edges_points !== null && !configuration.edges_over_points) {
+    if (edges_points !== null && configured_edges !== null && !configuration.edges_over_points) {
         push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
     }
 
-    const are_borders_drawn =
-        borders.colors.vector !== null ||
-        borders.sizes.vector !== null ||
-        borders.mask !== null ||
-        configuration.borders.colors.fixed !== null ||
-        configuration.borders.sizes.fixed !== null;
-    if (are_borders_drawn) {
+    if (configured_borders !== null) {
         push_points_traces(traces, {
             scaled_points_xs,
             scaled_points_ys,
@@ -553,15 +583,39 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
 
     push_points_traces(traces, { scaled_points_xs, scaled_points_ys, configured_points, points_hovers });
 
-    if (edges_points !== null && configuration.edges_over_points) {
+    if (edges_points !== null && configured_edges !== null && configuration.edges_over_points) {
         push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
     }
+
+    const shapes: PlotlyObject[] = [];
+    push_vertical_bands_shapes(
+        shapes,
+        configuration.x_axis,
+        scaled_points_xs.range,
+        data.vertical_bands,
+        configuration.vertical_bands,
+    );
+    push_horizontal_bands_shapes(
+        shapes,
+        configuration.y_axis,
+        scaled_points_ys.range,
+        data.horizontal_bands,
+        configuration.horizontal_bands,
+    );
+    push_diagonal_bands_shapes(
+        shapes,
+        configuration.x_axis,
+        scaled_points_xs.range,
+        scaled_points_ys.range,
+        data.diagonal_bands,
+        configuration.diagonal_bands,
+    );
 
     const markers = points_markers({
         scaled_points_xs,
         scaled_points_ys,
         configured_points,
-        configured_borders: are_borders_drawn ? configured_borders : null,
+        configured_borders,
     });
     // The traces of the legends of sizes, which each pass of the layout makes anew; the last pass is the final one.
     const sizes_legends_traces: PlotlyObject[] = [];
@@ -575,16 +629,19 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
             size,
             scaled_xs_range: scaled_points_xs.range,
             scaled_ys_range: scaled_points_ys.range,
+            shapes,
             has_legend: n_legends > 0,
             has_hovers: points_hovers !== null,
             sides_content,
             markers,
         });
 
+        set_layout_selection(layout, graph);
+
         // The side panel holds the categorical legends, then the color scales, then the legends of sizes.
         const side_panel_items: SidePanelItem[] = [];
         let legend_index = 0;
-        for (const configured of [configured_points, configured_borders, configured_edges]) {
+        for (const configured of all_configured) {
             if (configured.legend !== null) {
                 legend_index += 1;
                 const colors = configured.colors;
@@ -602,7 +659,7 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
             }
         }
 
-        for (const configured of [configured_points, configured_borders, configured_edges]) {
+        for (const configured of all_configured) {
             const colors = configured.colors;
             if (colors.colors_scale_index !== null) {
                 set_layout_colorscale({
@@ -628,8 +685,8 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
             ["borders", configured_borders, configuration.borders.sizes],
             ["edges", configured_edges, configuration.edges.sizes],
         ] as const) {
-            const entries = configured.sizes_legend_entries;
-            if (entries !== null) {
+            const entries = configured?.sizes_legend_entries ?? null;
+            if (configured !== null && entries !== null) {
                 legend_index += 1;
                 push_sizes_legend(layout, sizes_legends_traces, {
                     entries,
@@ -653,6 +710,7 @@ export function graph_to_figure(graph: PointsGraph): PlotlyFigure {
 
         place_side_panel(layout, configuration.figure, side_panel_items, { sides_content, pixel_patches });
         set_layout_margins(layout, configuration.figure, sides_content);
+        fit_same_scale_domains(layout, configuration);
         return layout;
     });
 
@@ -846,44 +904,6 @@ function push_edge_traces(
     }
 }
 
-// TODOX: The first feature of a points graph which isn't drawn yet, if any.
-function unsupported_feature(graph: PointsGraph): string | null {
-    const data = graph.data;
-    const configuration = graph.configuration;
-    if (configuration.x_axis.scale.log_base !== null || configuration.y_axis.scale.log_base !== null) {
-        return "log scales";
-    }
-    if (configuration.same_scale) {
-        return "same scale";
-    }
-    if (
-        has_bands(configuration.vertical_bands, data.vertical_bands) ||
-        has_bands(configuration.horizontal_bands, data.horizontal_bands) ||
-        has_bands(configuration.diagonal_bands, data.diagonal_bands)
-    ) {
-        return "bands";
-    }
-    if (data.selection.box !== null || data.selection.polygon !== null) {
-        return "selection";
-    }
-    if (data.points.label_directions?.some((direction) => direction !== null) ?? false) {
-        return "point labels";
-    }
-    return null;
-}
-
-// TODOX: Whether any band has an offset.
-function has_bands(bands_configuration: BandsConfiguration, bands_data: BandsData): boolean {
-    return (
-        bands_configuration.low.offset !== null ||
-        bands_configuration.middle.offset !== null ||
-        bands_configuration.high.offset !== null ||
-        bands_data.low_offset !== null ||
-        bands_data.middle_offset !== null ||
-        bands_data.high_offset !== null
-    );
-}
-
 // Whether (and how) a value was clamped into the axis' explicit range.
 type Clamping = "NotClamped" | "ClampedToMinimum" | "ClampedToMaximum";
 
@@ -1017,6 +1037,11 @@ function configured_scatters(
         outline_width: scatters_configuration.outline_width,
         outline_color: scatters_configuration.outline_color,
     };
+}
+
+// Whether the `mask` of some entries (if any) shows any of them.
+function is_any_entry_shown(mask: readonly boolean[] | null): boolean {
+    return mask === null || mask.includes(true);
 }
 
 // The size in pixels of the `index`-th of the `configured` points, borders or edges.
@@ -1293,21 +1318,23 @@ function push_points_trace(
     traces.push(part_trace(is_clamped_per_point, true));
 }
 
-// The layout of a scatter graph of a figure `size`: the figure, the axes, and the markers which extend past the plot's
-// border, whose content is added to the `sides_content`.
+// The layout of a scatter graph of a figure `size`: the figure, its shapes, the axes, and the markers which extend past
+// the plot's border, whose content is added to the `sides_content`. With the same scale, Plotly may widen a range or
+// shrink a domain, so the page's script needs the value at which each axis line is.
 function scatters_layout(
     graph: PointsGraph,
     options: {
         readonly size: MaybePixelSize;
         readonly scaled_xs_range: Range;
         readonly scaled_ys_range: Range;
+        readonly shapes: readonly PlotlyObject[];
         readonly has_legend: boolean;
         readonly has_hovers: boolean;
         readonly sides_content: SidesContent;
         readonly markers: ScatterMarkers;
     },
 ): PlotlyLayout {
-    const { size, scaled_xs_range, scaled_ys_range, has_legend, has_hovers, sides_content, markers } = options;
+    const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, markers } = options;
     const configuration = graph.configuration;
     const layout = plotly_layout(configuration.figure, {
         size,
@@ -1315,6 +1342,7 @@ function scatters_layout(
         title: graph.data.figure_title,
         has_legend,
         has_hovers,
+        shapes,
     });
 
     const x_axis = configuration.x_axis;
@@ -1353,6 +1381,16 @@ function scatters_layout(
         line_place: y_line_place,
     });
 
+    if (configuration.same_scale) {
+        set_layout_same_scale(layout, configuration, shown_xs_range, shown_ys_range);
+        if (x_line_place !== null || y_line_place !== null) {
+            (layout.meta ??= {})[SOME_GRAPHS_AXIS_LINES_KEY] = {
+                xaxis: x_line_place?.value ?? null,
+                yaxis: y_line_place?.value ?? null,
+            };
+        }
+    }
+
     return layout;
 }
 
@@ -1375,4 +1413,145 @@ function shown_ranges(
         y_axis.position === "ZeroPosition" ? zero_forced_range(scaled_xs_range, x_axis.scale) : scaled_xs_range,
         x_axis.position === "ZeroPosition" ? zero_forced_range(scaled_ys_range, y_axis.scale) : scaled_ys_range,
     ];
+}
+
+// Make one unit the same length on both axes (see `same_scale`), by Plotly's scale constraints on the `layout` axes.
+// An axis with an explicit range keeps it, and Plotly shrinks the plot area along it toward its high side. Otherwise
+// Plotly autoranges it to exactly its (scaled) computed range, and widens it as needed, keeping a given bound.
+function set_layout_same_scale(
+    layout: PlotlyLayout,
+    configuration: PointsGraphConfiguration,
+    scaled_xs_range: Range,
+    scaled_ys_range: Range,
+): void {
+    for (const [axis, axis_configuration, scaled_range, low_toward, high_toward] of [
+        ["xaxis", configuration.x_axis, scaled_xs_range, "left", "right"],
+        ["yaxis", configuration.y_axis, scaled_ys_range, "bottom", "top"],
+    ] as const) {
+        const plotly_axis_layout = layout[axis] as PlotlyObject;
+        const scale = axis_configuration.scale;
+        const has_minimum = scale.minimum !== null;
+        const has_maximum = scale.maximum !== null;
+        if (has_minimum && has_maximum) {
+            plotly_axis_layout.constrain = "domain";
+            plotly_axis_layout.constraintoward = high_toward;
+        } else {
+            const low = plotly_axis_value(scale, scaled_range.minimum);
+            const high = plotly_axis_value(scale, scaled_range.maximum);
+            plotly_axis_layout.range = null;
+            plotly_axis_layout.autorange = true;
+            plotly_axis_layout.autorangeoptions = { include: [low, high], clipmin: low, clipmax: high };
+            plotly_axis_layout.constrain = "range";
+            if (has_minimum) {
+                plotly_axis_layout.constraintoward = low_toward;
+            } else if (has_maximum) {
+                plotly_axis_layout.constraintoward = high_toward;
+            }
+        }
+    }
+    const y_axis_layout = layout.yaxis as PlotlyObject;
+    y_axis_layout.scaleanchor = "x";
+    y_axis_layout.scaleratio = 1;
+}
+
+// With the same scale, explicit ranges on both axes, and a known figure size, lay out the plot area in the size Plotly
+// would shrink it to, at the left (and the top), and move the side panel to right after it, so the excess width ends up
+// past the side panel. Without a known size, Plotly shrinks the plot area itself when it draws the figure. This must be
+// called after the margins are set. In a scatter graph, only the side panel is anchored at the plot's right edge.
+function fit_same_scale_domains(layout: PlotlyLayout, configuration: PointsGraphConfiguration): void {
+    const figure_width = configuration.figure.size.width;
+    const figure_height = configuration.figure.size.height;
+    const x_scale = configuration.x_axis.scale;
+    const y_scale = configuration.y_axis.scale;
+    if (
+        !configuration.same_scale ||
+        figure_width === null ||
+        figure_height === null ||
+        x_scale.minimum === null ||
+        x_scale.maximum === null ||
+        y_scale.minimum === null ||
+        y_scale.maximum === null
+    ) {
+        return;
+    }
+
+    const margin = layout.margin;
+    const plot_width = figure_width - margin.l - margin.r;
+    const plot_height = figure_height - margin.t - margin.b;
+    const x_axis_layout = layout.xaxis as PlotlyObject;
+    const y_axis_layout = layout.yaxis as PlotlyObject;
+    const [x_low, x_high] = x_axis_layout.range as readonly [number, number];
+    const [y_low, y_high] = y_axis_layout.range as readonly [number, number];
+    const x_span = Math.abs(x_high - x_low);
+    const y_span = Math.abs(y_high - y_low);
+    const pixels_per_unit = Math.min(plot_width / x_span, plot_height / y_span);
+    // Plotly rejects a domain outside [0, 1], which a rounding error may give.
+    const x_fraction = Math.min((x_span * pixels_per_unit) / plot_width, 1);
+    const y_fraction = Math.min((y_span * pixels_per_unit) / plot_height, 1);
+    x_axis_layout.domain = [0, x_fraction];
+    y_axis_layout.domain = [1 - y_fraction, 1];
+
+    // An axis line drawn across the plot, and the titles kept at its edges, are placed in fractions of the whole plot.
+    if (typeof x_axis_layout.position === "number") {
+        x_axis_layout.position = 1 - y_fraction + x_axis_layout.position * y_fraction;
+    }
+    if (typeof y_axis_layout.position === "number") {
+        y_axis_layout.position = y_axis_layout.position * x_fraction;
+    }
+    const annotations = layout.annotations ?? [];
+    for (const annotation of annotations) {
+        if (annotation.name === "xaxis title") {
+            annotation.x = x_fraction / 2;
+            annotation.y = 1 - y_fraction;
+        } else if (annotation.name === "yaxis title") {
+            annotation.y = 1 - y_fraction / 2;
+        }
+    }
+
+    if (x_fraction < 1) {
+        for (const [key, value] of Object.entries(layout)) {
+            if (key.startsWith("legend") && is_plotly_object(value) && value.x === 1) {
+                value.x = x_fraction;
+            } else if (key.startsWith("coloraxis") && is_plotly_object(value)) {
+                const colorbar = value.colorbar;
+                if (is_plotly_object(colorbar) && colorbar.x === 1) {
+                    colorbar.x = x_fraction;
+                }
+            }
+        }
+        for (const annotation of annotations) {
+            if (annotation.xref === "paper" && annotation.x === 1) {
+                annotation.x = x_fraction;
+            }
+        }
+    }
+}
+
+// Draw the selection of a points graph (if any) as a Plotly selection, which outlines it and highlights the points
+// inside it. Its coordinates are converted the same way as those of the bands.
+function set_layout_selection(layout: PlotlyLayout, graph: PointsGraph): void {
+    const x_scale = graph.configuration.x_axis.scale;
+    const y_scale = graph.configuration.y_axis.scale;
+    const plotly_x = (x: number): number => plotly_axis_value(x_scale, scale_axis_value(x_scale, x));
+    const plotly_y = (y: number): number => plotly_axis_value(y_scale, scale_axis_value(y_scale, y));
+
+    const { box, polygon } = graph.data.selection;
+    if (box !== null) {
+        layout.selections = [
+            {
+                type: "rect",
+                xref: "x",
+                yref: "y",
+                x0: plotly_x(box.x0),
+                x1: plotly_x(box.x1),
+                y0: plotly_y(box.y0),
+                y1: plotly_y(box.y1),
+            },
+        ];
+    } else if (polygon !== null) {
+        const vertices = polygon.map(
+            (vertex) => `${float32_text(plotly_x(vertex.x))},${float32_text(plotly_y(vertex.y))}`,
+        );
+        layout.selections = [{ type: "path", xref: "x", yref: "y", path: `M ${vertices.join(" L ")} Z` }];
+    }
 }

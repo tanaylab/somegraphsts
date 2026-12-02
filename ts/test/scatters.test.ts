@@ -13,6 +13,7 @@ import {
     Point,
     PointsGraph,
     VectorHoverTexts,
+    VectorHoverValues,
 } from "../src/schema/types.ts";
 import { first_difference, PIXEL_PATHS } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
@@ -25,48 +26,6 @@ import {
     wire_case_value,
 } from "./parity_fixtures.ts";
 
-// TODOX: The fixtures of the points graphs which aren't drawn yet, each with the first feature it needs which isn't.
-const UNSUPPORTED_FIXTURES: Readonly<Record<string, string>> = {
-    "points.diagonal": "bands",
-    "points.diagonal.fill": "bands",
-    "points.diagonal.left": "bands",
-    "points.diagonal.left.fill": "bands",
-    "points.diagonal.right": "bands",
-    "points.diagonal.right.fill": "bands",
-    "points.diagonal.width": "bands",
-    "points.horizontal": "bands",
-    "points.horizontal.fill": "bands",
-    "points.horizontal.width": "bands",
-    "points.log10": "log scales",
-    "points.log10.bands": "log scales",
-    "points.log10.bands.fill": "log scales",
-    "points.log10.diagonal": "log scales",
-    "points.log10.diagonal.fill": "log scales",
-    "points.log10.hovers": "log scales",
-    "points.log2": "log scales",
-    "points.log2.bands": "log scales",
-    "points.log2.bands.fill": "log scales",
-    "points.log2.diagonal": "log scales",
-    "points.log2.diagonal.fill": "log scales",
-    "points.log2.hovers": "log scales",
-    "points.same_scale": "same scale",
-    "points.same_scale.explicit": "same scale",
-    "points.same_scale.log10": "log scales",
-    "points.same_scale.maximum": "same scale",
-    "points.same_scale.minimum": "same scale",
-    "points.same_scale.page": "same scale",
-    "points.same_scale.sized": "same scale",
-    "points.same_scale.titles": "same scale",
-    "points.selection.box": "selection",
-    "points.selection.log": "log scales",
-    "points.selection.polygon": "selection",
-    "points.ticks_digits": "log scales",
-    "points.ticks_digits.log2": "log scales",
-    "points.vertical": "bands",
-    "points.vertical.fill": "bands",
-    "points.vertical.width": "bands",
-};
-
 // The fixtures of the points graphs, without those of the labels of the points.
 const GRAPH_FIXTURES = graph_fixture_names().filter(
     (name) => read_graph_input(name).type === "PointsGraph" && !name.startsWith("points.labels"),
@@ -77,26 +36,13 @@ describe("the points graphs of SomeGraphs.jl", () => {
         assert.equal(GRAPH_FIXTURES.length, 121);
     });
 
-    it("are listed as unsupported only if they exist", () => {
-        for (const name of Object.keys(UNSUPPORTED_FIXTURES)) {
-            assert.ok(GRAPH_FIXTURES.includes(name), name);
-        }
-    });
-
     for (const name of GRAPH_FIXTURES) {
         const graph = wire_case_value(read_graph_input(name));
         assert.ok(graph instanceof PointsGraph);
-        const feature = UNSUPPORTED_FIXTURES[name];
-        if (feature === undefined) {
-            it(`draw ${name}`, () => {
-                const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
-                assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS), null);
-            });
-        } else {
-            it(`don't draw ${name} yet`, () => {
-                assert.throws(() => graph_to_figure(graph), new Error(`not implemented: ${feature}`));
-            });
-        }
+        it(`draw ${name}`, () => {
+            const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph)));
+            assert.equal(first_difference(figure, read_graph_figure(name), PIXEL_PATHS), null);
+        });
     }
 });
 
@@ -126,9 +72,6 @@ describe("the invalid points graphs of SomeGraphs.jl", () => {
 
     for (const name of POINTS_FIXTURES) {
         const fixture = read_invalid_fixture(name);
-        if (fixture.thrown_by !== "validate") {
-            continue;
-        }
         it(`reject ${name}`, () => {
             const graph = wire_case_value(fixture);
             assert.ok(graph instanceof PointsGraph);
@@ -140,7 +83,11 @@ describe("the invalid points graphs of SomeGraphs.jl", () => {
             const path = difference?.path ?? message_path(message);
             assert.throws(
                 () => {
-                    validate_graph(graph);
+                    if (fixture.thrown_by === "validate") {
+                        validate_graph(graph);
+                    } else {
+                        graph_to_figure(graph);
+                    }
                 },
                 (error: unknown) => {
                     assert.ok(error instanceof InvalidGraphError);
@@ -280,9 +227,8 @@ describe("validate_graph of a points graph", () => {
                     graph.configuration.points.colors.scale.log_base = "Log10Base";
                 },
                 "graph.data.points.colors.vector[0]",
-                "too low graph.data.points.colors.vector[0]" +
-                    ".(value + graph.configuration.points.colors.scale.log_regularization): 0.0\n" +
-                    "is not above: 0",
+                "too low (graph.data.points.colors.vector[0] + " +
+                    "graph.configuration.points.colors.scale.log_regularization): 0.0\nis not above: 0",
             );
         });
 
@@ -469,7 +415,7 @@ describe("validate_graph of a points graph", () => {
                     graph.configuration.x_axis.scale.log_base = "Log10Base";
                 },
                 "graph.data.x.vector[0]",
-                "too low graph.data.x.vector.([0] + graph.configuration.x_axis.scale.log_regularization): 0.0\n" +
+                "too low (graph.data.x.vector[0] + graph.configuration.x_axis.scale.log_regularization): 0.0\n" +
                     "is not above: 0",
             );
         });
@@ -537,6 +483,87 @@ describe("graph_to_figure of a points graph", () => {
         assert.deepEqual(
             graph_to_figure(graph).data.map((trace) => trace.name),
             ["b", "a"],
+        );
+    });
+
+    it("shows numeric hover values", () => {
+        const graph = points_graph();
+        graph.data.points.entities.hover_lines = [
+            new VectorHoverValues({ values: graph.data.y.vector as Float32Array, title: "Y" }),
+        ];
+        assert.deepEqual(graph_to_figure(graph).data[0]?.text, [
+            "Y: 0.00",
+            "Y: 1.00",
+            "Y: 4.00",
+            "Y: 9.00",
+            "Y: 16.0",
+            "Y: 25.0",
+            "Y: 36.0",
+            "Y: 49.0",
+            "Y: 64.0",
+            "Y: 81.0",
+            "Y: 100",
+        ]);
+    });
+
+    it("draws nothing of borders or edges which are all hidden, whether their scales include hidden ones", () => {
+        const plain_figure = graph_to_figure(points_graph());
+        for (const is_hidden_included of [true, false]) {
+            const borders_graph = points_graph();
+            borders_graph.data.borders.colors.vector = borders_graph.data.x.vector;
+            borders_graph.data.borders.sizes.vector = borders_graph.data.x.vector;
+            borders_graph.data.borders.mask = Array.from({ length: 11 }, () => false);
+            borders_graph.configuration.borders.colors.legend.show = true;
+            borders_graph.configuration.borders.sizes.legend.show = true;
+            borders_graph.configuration.borders.colors.scale.include_hidden = is_hidden_included;
+            borders_graph.configuration.borders.sizes.scale.include_hidden = is_hidden_included;
+            assert.deepEqual(graph_to_figure(borders_graph), plain_figure, `borders ${String(is_hidden_included)}`);
+
+            const edges_graph = points_graph();
+            edges_graph.data.edges.points = [new Edge({ source: 0, target: 1 }), new Edge({ source: 1, target: 2 })];
+            edges_graph.data.edges.colors.vector = ["a", "b"];
+            edges_graph.data.edges.sizes.vector = [1, 2];
+            edges_graph.data.edges.entities.mask = [false, false];
+            edges_graph.configuration.edges.colors.palette = new CategoricalPalette({
+                keys: ["a", "b"],
+                colors: ["red", "blue"],
+            });
+            edges_graph.configuration.edges.colors.legend.show = true;
+            edges_graph.configuration.edges.sizes.legend.show = true;
+            edges_graph.configuration.edges.colors.scale.include_hidden = is_hidden_included;
+            edges_graph.configuration.edges.sizes.scale.include_hidden = is_hidden_included;
+            assert.deepEqual(graph_to_figure(edges_graph), plain_figure, `edges ${String(is_hidden_included)}`);
+        }
+    });
+
+    it("draws no diagonal band which misses the plot", () => {
+        const layout = changed_layout((graph) => {
+            graph.configuration.diagonal_bands.middle.offset = 1e9;
+            graph.configuration.diagonal_bands.low.offset = -1e9;
+        });
+        assert.equal(layout.shapes, undefined);
+    });
+
+    it("requires sizes which have a log along a log scale", () => {
+        assert_invalid(
+            (graph) => {
+                graph.data.borders.sizes.vector = graph.data.x.vector;
+                graph.configuration.borders.sizes.scale.log_base = "Log2Base";
+            },
+            "graph.data.borders.sizes.vector[0]",
+            "too low (graph.data.borders.sizes.vector[0] + " +
+                "graph.configuration.borders.sizes.scale.log_regularization): 0.0\nis not above: 0",
+        );
+        assert_invalid(
+            (graph) => {
+                graph.data.edges.points = [new Edge({ source: 0, target: 1 })];
+                graph.data.edges.sizes.vector = [-1];
+                graph.configuration.edges.sizes.scale.log_base = "Log10Base";
+                graph.configuration.edges.sizes.scale.log_regularization = 1;
+            },
+            "graph.data.edges.sizes.vector[0]",
+            "too low (graph.data.edges.sizes.vector[0] + " +
+                "graph.configuration.edges.sizes.scale.log_regularization): 0.0\nis not above: 0",
         );
     });
 

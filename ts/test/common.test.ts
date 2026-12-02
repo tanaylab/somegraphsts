@@ -10,6 +10,7 @@ import {
     type ContinuousColors,
     cosd,
     ensure_cached_scale,
+    float32_text,
     hover_lines_texts,
     is_default_scale,
     joined_hovers,
@@ -20,6 +21,7 @@ import {
     validate_colors_configuration,
     validate_entities_order,
     validate_figure_configuration,
+    validate_hover_formats,
     validate_hover_lines_length,
     validate_legend_configuration,
     validate_line_configuration,
@@ -39,9 +41,12 @@ import {
     FigureConfiguration,
     LegendConfiguration,
     LineConfiguration,
+    LogFormat,
     NamedPalette,
     NumberFormat,
+    PercentFormat,
     ScaleConfiguration,
+    ScientificFormat,
     SizesConfiguration,
     VectorEntitiesData,
     VectorHoverTexts,
@@ -306,7 +311,7 @@ describe("validate_scale_configuration", () => {
                 validate_scale_configuration(WHERE, new ScaleConfiguration({ log_base: "Log2Base", maximum: 0 }));
             },
             ".maximum",
-            `too low ${PART}.(maximum + log_regularization): 0.0\nis not above: 0`,
+            `too low (${PART}.maximum + ${PART}.log_regularization): 0.0\nis not above: 0`,
         );
     });
 
@@ -659,7 +664,7 @@ describe("validate_colors_configuration", () => {
                 });
             },
             ".palette.values[0]",
-            `too low ${PART}.(palette.values[0] + scale.log_regularization): 0.0\nis not above: 0`,
+            `too low (${PART}.palette.values[0] + ${PART}.scale.log_regularization): 0.0\nis not above: 0`,
         );
     });
 
@@ -769,6 +774,23 @@ describe("validate_entities_order", () => {
     });
 });
 
+describe("float32_text", () => {
+    it("writes the shortest text which reads back as the same Float32", () => {
+        assert.equal(float32_text(6664.869694234546), "6664.8696");
+        assert.equal(float32_text(Math.fround(6664.87)), "6664.87");
+        assert.equal(float32_text(-100000), "-100000");
+        assert.equal(float32_text(1e37), "1e+37");
+        assert.equal(float32_text(3.162277720336775e-37), "3.1622777e-37");
+        assert.equal(float32_text(0.1), "0.1");
+        assert.equal(float32_text(Math.fround(301 / 3)), "100.333336");
+    });
+
+    it("writes a number beyond the Float32 range in full", () => {
+        assert.equal(float32_text(1e39), "1e+39");
+        assert.equal(float32_text(-1.5e300), "-1.5e+300");
+    });
+});
+
 describe("the trigonometry in degrees", () => {
     it("is exact at the multiples of 90", () => {
         for (const [degrees, sine, cosine] of [
@@ -828,16 +850,126 @@ describe("hover_lines_texts", () => {
         );
     });
 
-    it("doesn't yet show numbers, or values with a format", () => {
-        for (const line of [
-            new VectorHoverValues({ values: [1, 2] }),
-            new VectorHoverValues({ values: ["a", "b"], hover_format: new NumberFormat() }),
-        ]) {
-            assert.throws(
-                () => hover_lines_texts([line]),
-                new Error("not implemented: hover values which are numbers, or have a hover_format"),
+    it("shows floating point numbers with 3 significant digits, and integers in full", () => {
+        assert.deepEqual(hover_lines_texts([new VectorHoverValues({ values: [2.5, 0.125], title: "T" })]), [
+            "T: 2.50",
+            "T: 0.125",
+        ]);
+        assert.deepEqual(hover_lines_texts([new VectorHoverValues({ values: new Int32Array([12345, -7]) })]), [
+            "12345",
+            "-7",
+        ]);
+    });
+
+    it("shows numbers by their format", () => {
+        for (const [hover_format, texts] of [
+            [new NumberFormat({ digits: 1 }), ["0.3", "12\u202F345.0"]],
+            [new PercentFormat({ sigdigits: 2, separated: false }), ["25%", "1200000%"]],
+            [new ScientificFormat({ digits: 2 }), ["2.50e-01", "1.23e+04"]],
+            [new LogFormat({ format: new NumberFormat({ sigdigits: 2 }), log_base: null }), ["0.25", "12\u202F000"]],
+        ] as const) {
+            assert.deepEqual(
+                hover_lines_texts([new VectorHoverValues({ values: new Float64Array([0.25, 12345]), hover_format })]),
+                texts,
             );
         }
+    });
+
+    it("shows the exponent of a positive number by a log format", () => {
+        const hover_format = new LogFormat({ format: new NumberFormat({ digits: 2 }), log_base: "Log2Base" });
+        assert.deepEqual(hover_lines_texts([new VectorHoverValues({ values: [4, 0, -1], hover_format })]), [
+            "4.00 (<sub>2</sub>2.00)",
+            "0.00",
+            "-1.00",
+        ]);
+        hover_format.log_base = "Log10Base";
+        hover_format.percent = true;
+        assert.deepEqual(hover_lines_texts([new VectorHoverValues({ values: [0.5], hover_format })]), [
+            "0.50 (<sub>10</sub>1.70)",
+        ]);
+    });
+});
+
+describe("validate_hover_formats", () => {
+    it("accepts the formats of numbers", () => {
+        validate_hover_formats(WHERE, [
+            new VectorHoverTexts({ texts: ["a"] }),
+            new VectorHoverValues({ values: ["a"] }),
+            new VectorHoverValues({ values: [1], hover_format: new NumberFormat({ digits: 0 }) }),
+            new VectorHoverValues({ values: [1], hover_format: new PercentFormat({ sigdigits: 1 }) }),
+            new VectorHoverValues({ values: [1], hover_format: new ScientificFormat({ digits: 0 }) }),
+        ]);
+    });
+
+    it("requires numbers", () => {
+        assert_invalid(
+            () => {
+                validate_hover_formats(WHERE, [
+                    new VectorHoverValues({ values: ["a"], hover_format: new NumberFormat({ digits: 1 }) }),
+                ]);
+            },
+            ".hover_lines[0].hover_format",
+            `can't specify ${PART}.hover_lines[0].hover_format\nfor the strings in ${PART}.hover_lines[0].values`,
+        );
+    });
+
+    it("requires either digits or significant digits", () => {
+        assert_invalid(
+            () => {
+                validate_hover_formats(WHERE, [
+                    new VectorHoverValues({ values: [1], hover_format: new NumberFormat({ digits: 1, sigdigits: 1 }) }),
+                ]);
+            },
+            ".hover_lines[0].hover_format.digits",
+            `can't specify both ${PART}.hover_lines[0].hover_format.digits\n` +
+                `and ${PART}.hover_lines[0].hover_format.sigdigits`,
+        );
+        assert_invalid(
+            () => {
+                validate_hover_formats(WHERE, [
+                    new VectorHoverValues({ values: [1], hover_format: new PercentFormat() }),
+                ]);
+            },
+            ".hover_lines[0].hover_format.digits",
+            `must specify ${PART}.hover_lines[0].hover_format.digits\n` +
+                `or ${PART}.hover_lines[0].hover_format.sigdigits`,
+        );
+    });
+
+    it("requires valid numbers of digits", () => {
+        assert_invalid(
+            () => {
+                validate_hover_formats(WHERE, [
+                    new VectorHoverValues({ values: [1], hover_format: new NumberFormat({ digits: -1 }) }),
+                ]);
+            },
+            ".hover_lines[0].hover_format.digits",
+            `too low ${PART}.hover_lines[0].hover_format.digits: -1\nis not at least: 0`,
+        );
+        assert_invalid(
+            () => {
+                validate_hover_formats(WHERE, [
+                    new VectorHoverValues({ values: [1], hover_format: new NumberFormat({ sigdigits: 0 }) }),
+                ]);
+            },
+            ".hover_lines[0].hover_format.sigdigits",
+            `too low ${PART}.hover_lines[0].hover_format.sigdigits: 0\nis not at least: 1`,
+        );
+        assert_invalid(
+            () => {
+                validate_hover_formats(WHERE, [
+                    new VectorHoverValues({
+                        values: [1],
+                        hover_format: new LogFormat({
+                            format: new ScientificFormat({ digits: -1 }),
+                            log_base: "Log10Base",
+                        }),
+                    }),
+                ]);
+            },
+            ".hover_lines[0].hover_format.format.digits",
+            `too low ${PART}.hover_lines[0].hover_format.format.digits: -1\nis not at least: 0`,
+        );
     });
 });
 

@@ -2,8 +2,11 @@
 // colors of their entities, and the layout of their figures: the axes and their ticks, the legends and color bars of
 // the side panel, the margins which hold what is beside the plot, the hovers, and the Plotly figure itself.
 
+import plotly_color from "plotly.js/src/components/color/index.js";
+
 import {
     type AxisConfiguration,
+    type BandConfiguration,
     type BandsConfiguration,
     type BandsData,
     type ColorsConfiguration,
@@ -23,6 +26,7 @@ import {
     type ContinuousColors,
     cosd,
     ensure_cached_scale,
+    float32_text,
     hover_lines_texts,
     is_numeric_scale,
     joined_hovers,
@@ -42,6 +46,7 @@ import {
     is_string_vector,
     location,
     number_text,
+    validate_has_log,
     validate_is_above,
     validate_is_color,
     validate_is_finite,
@@ -167,21 +172,7 @@ export function validate_colors(
                 `must specify numeric ${data_text}\nwhen using any of ${numeric_scale_text(configuration_where)}`,
             );
         }
-        const scale = colors.scale;
-        if (scale.log_base !== null) {
-            // The hidden values are scaled too, so they also must have a log.
-            validate_vector_entries(data_where, numbers, null, (value, value_where) => {
-                if (scale.minimum === null || value >= scale.minimum) {
-                    validate_is_above(
-                        value_where,
-                        value + scale.log_regularization,
-                        0,
-                        vector_number_type(numbers),
-                        `${location(value_where)}.(value + ${configuration_text}.scale.log_regularization)`,
-                    );
-                }
-            });
-        }
+        validate_log_values(data_where, numbers, configuration_where, colors.scale);
     }
 
     const palette = colors.palette;
@@ -221,6 +212,49 @@ export function validate_colors(
     }
 }
 
+/**
+ * Validate that sizes data (if any) is consistent with its configuration: along a log scale, each value has a log.
+ *
+ * @param data_where Where the sizes data is.
+ * @param sizes_data The sizes data.
+ * @param configuration_where Where the sizes configuration is.
+ * @param sizes The sizes configuration.
+ */
+export function validate_sizes(
+    data_where: Where,
+    sizes_data: NumberArray | null,
+    configuration_where: Where,
+    sizes: SizesConfiguration,
+): void {
+    if (sizes_data !== null) {
+        validate_log_values(data_where, sizes_data, configuration_where, sizes.scale);
+    }
+}
+
+// Validate that along a log `scale` (of the configuration at `configuration_where`), each of the `values` (at
+// `data_where`) has a log, unless the scale clamps it to its `minimum`. The values of hidden entities are scaled too,
+// so they also must have a log.
+function validate_log_values(
+    data_where: Where,
+    values: NumberArray,
+    configuration_where: Where,
+    scale: ScaleConfiguration,
+): void {
+    if (scale.log_base !== null) {
+        validate_vector_entries(data_where, values, null, (value, value_where) => {
+            if (scale.minimum === null || value >= scale.minimum) {
+                validate_has_log(
+                    value_where,
+                    value,
+                    [...configuration_where, "scale"],
+                    scale.log_regularization,
+                    vector_number_type(values),
+                );
+            }
+        });
+    }
+}
+
 // Fail since colors data is missing, or holds the other kind of values (`other_data`) than the kind of palette in the
 // colors configuration (`configuration_where`) requires.
 function validate_kind_of_data(
@@ -256,13 +290,13 @@ export function validate_values(
 ): void {
     const scale = axis.scale;
     if (values !== null && scale.log_base !== null) {
-        validate_vector_entries(data_where, values, null, (value, value_where, index) => {
-            validate_is_above(
+        validate_vector_entries(data_where, values, null, (value, value_where) => {
+            validate_has_log(
                 value_where,
-                value + scale.log_regularization,
-                0,
+                value,
+                [...axis_where, "scale"],
+                scale.log_regularization,
                 vector_number_type(values),
-                `${location(data_where)}.([${String(index)}] + ${location(axis_where)}.scale.log_regularization)`,
             );
         });
     }
@@ -398,7 +432,7 @@ const FIGURE_TITLE_GAP = 10;
  *
  * @param figure The configuration of the figure.
  * @param options The size of the figure in pixels (either dimension may be `null`), the content of the sides of the
- * plot, the figure's title (if any), and whether the figure has a legend and hovers.
+ * plot, the figure's title (if any), whether the figure has a legend and hovers, and its shapes.
  * @returns The layout.
  */
 export function plotly_layout(
@@ -409,9 +443,10 @@ export function plotly_layout(
         readonly title: string | null;
         readonly has_legend: boolean;
         readonly has_hovers: boolean;
+        readonly shapes: readonly PlotlyObject[];
     },
 ): PlotlyLayout {
-    const { size, sides_content, title, has_legend, has_hovers } = options;
+    const { size, sides_content, title, has_legend, has_hovers, shapes } = options;
     let plotly_figure_title: PlotlyObject | null = null;
     if (title !== null) {
         plotly_figure_title = {
@@ -431,6 +466,7 @@ export function plotly_layout(
         showlegend: has_legend,
         legend: { tracegroupgap: 0 },
         hoverlabel: { align: has_hovers ? "left" : null },
+        shapes,
         // Lato is bundled with Kaleido, so static images always have it.
         font: { family: "Lato, sans-serif" },
         width: size.width,
@@ -546,8 +582,11 @@ export interface AxisLinePlace {
 }
 
 /**
- * Add a Plotly `axis` (e.g. `xaxis`) to a `layout`, using the `axis_configuration`. Plotly picks its ticks (of a linear
- * axis). No zero line is drawn.
+ * Add a Plotly `axis` (e.g. `xaxis`) to a `layout`, using the `axis_configuration`. Plotly picks its ticks. No zero
+ * line is drawn.
+ *
+ * A `Log10Base` axis is a Plotly log axis, which picks its own ticks for the real (not log) values. The coordinates on
+ * such an axis must be given by {@link plotly_axis_values}. The `range` is still the scaled (log) range.
  *
  * If a `line_place` is given, the line of the axis is drawn across the plot at its `fraction` of it (see
  * {@link AxisPosition}), with the ticks and labels on it. It is at least `least_offset` pixels from the plot's edge,
@@ -577,6 +616,7 @@ export function set_layout_axis(
     const { sides_content, title, range, line_place } = options;
     const show_ticks = axis_configuration.show_ticks;
     const scale = axis_configuration.scale;
+    const is_log_axis = scale.log_base === "Log10Base";
     const is_vertical_axis = axis.startsWith("y");
     const screen_ticks_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
     const font_size = axis_configuration.ticks_font_size;
@@ -616,13 +656,16 @@ export function set_layout_axis(
     layout[axis] = {
         title: plotly_axis_title,
         automargin: true,
+        type: is_log_axis ? "log" : null,
         range: [range.minimum, range.maximum],
         showgrid: axis_configuration.show_grid,
         gridcolor: axis_configuration.show_grid ? axis_configuration.grid_color : null,
         showticklabels: show_ticks,
-        tickprefix: show_ticks ? axis_ticks_prefix(scale) : null,
+        tickprefix: show_ticks && !is_log_axis ? axis_ticks_prefix(scale) : null,
         ticksuffix: show_ticks ? axis_ticks_suffix(scale) : null,
-        tickformat: show_ticks ? axis_ticks_format(scale) : null,
+        exponentformat: show_ticks && is_log_axis ? "SI" : null,
+        tickformat: show_ticks && !is_log_axis ? axis_ticks_format(scale) : null,
+        labelalias: show_ticks && is_log_axis ? log_axis_ticks_aliases(scale) : null,
         tickangle: show_ticks && screen_ticks_angle !== 0 ? screen_ticks_angle : null,
         tickfont: show_ticks ? { size: font_size } : null,
         zeroline: false,
@@ -2040,8 +2083,13 @@ function purged_nulls(object: Readonly<PlotlyObject>): PlotlyObject {
     );
 }
 
-// Whether a value is a Plotly object (rather than an array, or a plain value).
-function is_plotly_object(value: unknown): value is PlotlyObject {
+/**
+ * Whether a value is a Plotly object (rather than an array, or a plain value).
+ *
+ * @param value The value.
+ * @returns Whether it is a Plotly object.
+ */
+export function is_plotly_object(value: unknown): value is PlotlyObject {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -2076,6 +2124,23 @@ export function axis_ticks_suffix(scale: ScaleConfiguration): string | null {
 // The Plotly `tickformat` of a linear scale, showing its `ticks_digits` (if any).
 function axis_ticks_format(scale: ScaleConfiguration): string | null {
     return scale.ticks_digits === null ? null : `.${String(scale.ticks_digits)}f`;
+}
+
+// The Plotly `labelalias` of a log axis of the `scale`, showing its `ticks_digits` (if any). Each key is the label
+// Plotly gives a power of 10 without an SI prefix, with the ticks suffix. It maps to the same power with the digits.
+// Powers which the digits can't show (e.g. 0.001 with 2 digits) keep their labels.
+function log_axis_ticks_aliases(scale: ScaleConfiguration): Record<string, string> | null {
+    const ticks_digits = scale.ticks_digits;
+    if (ticks_digits === null) {
+        return null;
+    }
+    const suffix = axis_ticks_suffix(scale) ?? "";
+    return Object.fromEntries(
+        PLAIN_LOG_TICKS_EXPONENTS.filter((exponent) => exponent >= -ticks_digits).map((exponent) => [
+            decimal_text(10 ** exponent, Math.max(0, -exponent)) + suffix,
+            decimal_text(10 ** exponent, ticks_digits) + suffix,
+        ]),
+    );
 }
 
 /**
@@ -2116,10 +2181,6 @@ class SizesMapping {
     constructor(sizes_configuration: SizesConfiguration, values: ArrayLike<number>, mask: readonly boolean[] | null) {
         const scale = sizes_configuration.scale;
         const all_values = Array.from(values);
-        // TODOX: SomeGraphs.jl accepts sizes without a log along a log scale, then fails to draw them.
-        if (scale_axis_values(scale, all_values).some((scaled_value) => !Number.isFinite(scaled_value))) {
-            throw new Error("not implemented: sizes without a log along a log scale");
-        }
         const ranged_values = range_values(scale, all_values, mask);
 
         let minimum_value: number;
@@ -2496,6 +2557,446 @@ export function plotly_line_dash(line_style: LineStyle): string | null {
     }
 }
 
+// How many spans of a range the far range extends past each of its ends.
+const FAR_RANGE_SPANS = 1000;
+
+// The largest exponent of a far range on a Plotly log axis, whose values are given as 10 to the exponent.
+const FAR_RANGE_LOG10_EXPONENT = 37;
+
+// The `range` extended far past both its ends, so shapes reaching them still reach the plot's edges when Plotly widens
+// the axis or the user zooms out. On a Plotly log axis (of the `scale`) it is clamped to the exponents a `Float32` can
+// hold, even if the `range` itself reaches past them.
+function far_range(range: Range, scale: ScaleConfiguration): Range {
+    const span = range.maximum - range.minimum;
+    const minimum = range.minimum - FAR_RANGE_SPANS * span;
+    const maximum = range.maximum + FAR_RANGE_SPANS * span;
+    if (scale.log_base !== "Log10Base") {
+        return { minimum, maximum };
+    }
+    const clamped = (exponent: number): number =>
+        Math.min(Math.max(exponent, -FAR_RANGE_LOG10_EXPONENT), FAR_RANGE_LOG10_EXPONENT);
+    return { minimum: clamped(minimum), maximum: clamped(maximum) };
+}
+
+/**
+ * Push the shapes of vertical bands, whose offsets are values of the X axis. A band whose offset is given (by the data
+ * or the configuration) is a line across the whole plot, if it has a style. The low band may fill the plot left of
+ * its line, the high band right of its line, and the middle band between the low and the high lines. The fills reach
+ * far past the `scaled_values_range`, so they reach the plot's edges even if the axis is widened. The shapes are in
+ * the layout rather than in the traces, so the fills can be below the traces.
+ *
+ * @param shapes The shapes of the layout.
+ * @param axis_configuration The configuration of the X axis.
+ * @param scaled_values_range The (scaled) range of the values of the X axis.
+ * @param bands_data The data of the bands.
+ * @param bands_configuration The configuration of the bands.
+ */
+export function push_vertical_bands_shapes(
+    shapes: PlotlyObject[],
+    axis_configuration: AxisConfiguration,
+    scaled_values_range: Range,
+    bands_data: BandsData,
+    bands_configuration: BandsConfiguration,
+): void {
+    push_straight_bands_shapes(shapes, "x", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+}
+
+/**
+ * Push the shapes of horizontal bands, whose offsets are values of the Y axis (see
+ * {@link push_vertical_bands_shapes}). The low band may fill the plot below its line, and the high band above it.
+ *
+ * @param shapes The shapes of the layout.
+ * @param axis_configuration The configuration of the Y axis.
+ * @param scaled_values_range The (scaled) range of the values of the Y axis.
+ * @param bands_data The data of the bands.
+ * @param bands_configuration The configuration of the bands.
+ */
+export function push_horizontal_bands_shapes(
+    shapes: PlotlyObject[],
+    axis_configuration: AxisConfiguration,
+    scaled_values_range: Range,
+    bands_data: BandsData,
+    bands_configuration: BandsConfiguration,
+): void {
+    push_straight_bands_shapes(shapes, "y", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+}
+
+// Push the shapes of bands whose offsets are values of the `values_letter` axis (`x` for vertical bands, `y` for
+// horizontal ones), which stretch across the whole of the other axis.
+function push_straight_bands_shapes(
+    shapes: PlotlyObject[],
+    values_letter: "x" | "y",
+    axis_configuration: AxisConfiguration,
+    scaled_values_range: Range,
+    bands_data: BandsData,
+    bands_configuration: BandsConfiguration,
+): void {
+    const scale = axis_configuration.scale;
+    const cross_letter = values_letter === "x" ? "y" : "x";
+    // The coordinates of a shape from a `low` to a `high` scaled value, across the whole plot.
+    const coordinates = (low: number, high: number): PlotlyObject => ({
+        [`${values_letter}0`]: plotly_axis_value(scale, low),
+        [`${values_letter}1`]: plotly_axis_value(scale, high),
+        [`${values_letter}ref`]: values_letter,
+        [`${cross_letter}0`]: 0,
+        [`${cross_letter}1`]: 1,
+        [`${cross_letter}ref`]: `${cross_letter} domain`,
+    });
+    const scaled_offset = (offset: number | null): number | null =>
+        offset === null ? null : scale_axis_value(scale, offset);
+
+    const far_scaled_values_range = far_range(scaled_values_range, scale);
+    const { low, middle, high } = bands_configuration;
+    const scaled_low_offset = scaled_offset(bands_data.low_offset ?? low.offset);
+    const scaled_middle_offset = scaled_offset(bands_data.middle_offset ?? middle.offset);
+    const scaled_high_offset = scaled_offset(bands_data.high_offset ?? high.offset);
+
+    for (const [band_configuration, scaled_band_offset] of [
+        [low, scaled_low_offset],
+        [middle, scaled_middle_offset],
+        [high, scaled_high_offset],
+    ] as const) {
+        if (scaled_band_offset !== null) {
+            push_band_line_shape(shapes, band_configuration, coordinates(scaled_band_offset, scaled_band_offset));
+        }
+    }
+
+    if (scaled_low_offset !== null && low.line.is_filled) {
+        shapes.push(band_fill_shape("rect", low, coordinates(far_scaled_values_range.minimum, scaled_low_offset)));
+    }
+    if (scaled_low_offset !== null && scaled_high_offset !== null && middle.line.is_filled) {
+        shapes.push(band_fill_shape("rect", middle, coordinates(scaled_low_offset, scaled_high_offset)));
+    }
+    if (scaled_high_offset !== null && high.line.is_filled) {
+        shapes.push(band_fill_shape("rect", high, coordinates(scaled_high_offset, far_scaled_values_range.maximum)));
+    }
+}
+
+// Push the shape of the line of a band at its `coordinates`, if its line has a style.
+function push_band_line_shape(
+    shapes: PlotlyObject[],
+    band_configuration: BandConfiguration,
+    coordinates: PlotlyObject,
+): void {
+    const line = band_configuration.line;
+    if (line.style !== null) {
+        shapes.push({
+            type: "line",
+            line: { color: line.color, width: line.width, dash: plotly_line_dash(line.style) },
+            ...coordinates,
+        });
+    }
+}
+
+// The shape of the fill of a band of a `type` (`rect` or `path`) at its `coordinates`, below the traces.
+function band_fill_shape(
+    type: "rect" | "path",
+    band_configuration: BandConfiguration,
+    coordinates: PlotlyObject,
+): PlotlyObject {
+    return {
+        type,
+        layer: "below",
+        fillcolor: band_fill_color(band_configuration.line.color),
+        line: { width: 0 },
+        ...coordinates,
+    };
+}
+
+// A side or a corner of the plot, where the line of a diagonal band enters or leaves it.
+type Side = "Left" | "BottomLeft" | "Bottom" | "Right" | "TopRight" | "Top";
+
+// A point in the scaled values of the axes.
+interface ScaledPoint {
+    readonly x: number;
+    readonly y: number;
+}
+
+// Where the line of a diagonal band enters or leaves the plot: the point, and the side it is on.
+interface BandPoint {
+    readonly point: ScaledPoint;
+    readonly side: Side;
+}
+
+// Where the line of a diagonal band enters the plot, and where it leaves it.
+type BandPoints = readonly [BandPoint, BandPoint];
+
+/**
+ * Push the shapes of diagonal bands, whose offsets are along the diagonal of the plot (where X = Y). A band whose
+ * offset is given (by the data or the configuration) is a line where Y = X + offset (in the scaled values), if it has
+ * a style. The low band may fill the plot below and right of its line, the high band above and left of its line, and
+ * the middle band between the low and the high lines. The lines and fills reach far past the `x_scaled_values_range`
+ * and the `y_scaled_values_range`, so they reach the plot's edges even if the axes are widened. Both axes have the
+ * same scale.
+ *
+ * @param shapes The shapes of the layout.
+ * @param axis_configuration The configuration of the axes.
+ * @param x_scaled_values_range The (scaled) range of the values of the X axis.
+ * @param y_scaled_values_range The (scaled) range of the values of the Y axis.
+ * @param bands_data The data of the bands.
+ * @param bands_configuration The configuration of the bands.
+ */
+export function push_diagonal_bands_shapes(
+    shapes: PlotlyObject[],
+    axis_configuration: AxisConfiguration,
+    x_scaled_values_range: Range,
+    y_scaled_values_range: Range,
+    bands_data: BandsData,
+    bands_configuration: BandsConfiguration,
+): void {
+    const scale = axis_configuration.scale;
+    const far_x_scaled_values_range = far_range(x_scaled_values_range, scale);
+    const far_y_scaled_values_range = far_range(y_scaled_values_range, scale);
+    const { low, middle, high } = bands_configuration;
+    const band_points = (data_offset: number | null, band_configuration: BandConfiguration): BandPoints | null =>
+        push_diagonal_bands_line(shapes, {
+            scale,
+            x_scaled_values_range: far_x_scaled_values_range,
+            y_scaled_values_range: far_y_scaled_values_range,
+            offset: data_offset ?? band_configuration.offset,
+            band_configuration,
+        });
+
+    const low_band_points = band_points(bands_data.low_offset, low);
+    band_points(bands_data.middle_offset, middle);
+    const high_band_points = band_points(bands_data.high_offset, high);
+    const path_parts = (): PathParts => new PathParts(scale, far_x_scaled_values_range, far_y_scaled_values_range);
+
+    if (low_band_points !== null && low.line.is_filled) {
+        shapes.push(band_fill_shape("path", low, diagonal_bands_low_fill(path_parts(), low_band_points)));
+    }
+    if (low_band_points !== null && high_band_points !== null && middle.line.is_filled) {
+        shapes.push(
+            band_fill_shape(
+                "path",
+                middle,
+                diagonal_bands_middle_fill(path_parts(), low_band_points, high_band_points),
+            ),
+        );
+    }
+    if (high_band_points !== null && high.line.is_filled) {
+        shapes.push(band_fill_shape("path", high, diagonal_bands_high_fill(path_parts(), high_band_points)));
+    }
+}
+
+// Push the shape of the line of a diagonal band at an `offset` (if any), within the scaled values ranges. Return where
+// the line enters and leaves them, if it does.
+function push_diagonal_bands_line(
+    shapes: PlotlyObject[],
+    options: {
+        readonly scale: ScaleConfiguration;
+        readonly x_scaled_values_range: Range;
+        readonly y_scaled_values_range: Range;
+        readonly offset: number | null;
+        readonly band_configuration: BandConfiguration;
+    },
+): BandPoints | null {
+    const { scale, x_scaled_values_range, y_scaled_values_range, offset, band_configuration } = options;
+    if (offset === null) {
+        return null;
+    }
+    const scaled_offset = scale_axis_offset(scale, offset);
+    const start_point = start_diagonal_band_point(x_scaled_values_range, y_scaled_values_range, scaled_offset);
+    const end_point = end_diagonal_band_point(x_scaled_values_range, y_scaled_values_range, scaled_offset);
+    if (start_point === null || end_point === null) {
+        return null;
+    }
+    push_band_line_shape(shapes, band_configuration, {
+        x0: plotly_axis_value(scale, start_point.point.x),
+        x1: plotly_axis_value(scale, end_point.point.x),
+        xref: "x",
+        y0: plotly_axis_value(scale, start_point.point.y),
+        y1: plotly_axis_value(scale, end_point.point.y),
+        yref: "y",
+    });
+    return [start_point, end_point];
+}
+
+// Where the line of a diagonal band at a `scaled_offset` enters the scaled values ranges: at the bottom, the left, or
+// their corner.
+function start_diagonal_band_point(
+    x_scaled_values_range: Range,
+    y_scaled_values_range: Range,
+    scaled_offset: number,
+): BandPoint | null {
+    const bottom = { x: y_scaled_values_range.minimum - scaled_offset, y: y_scaled_values_range.minimum };
+    const left = { x: x_scaled_values_range.minimum, y: x_scaled_values_range.minimum + scaled_offset };
+    const is_bottom_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, bottom);
+    const is_left_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, left);
+    if (is_bottom_in_bounds) {
+        return { point: bottom, side: is_left_in_bounds ? "BottomLeft" : "Bottom" };
+    } else if (is_left_in_bounds) {
+        return { point: left, side: "Left" };
+    } else {
+        return null;
+    }
+}
+
+// Where the line of a diagonal band at a `scaled_offset` leaves the scaled values ranges: at the top, the right, or
+// their corner.
+function end_diagonal_band_point(
+    x_scaled_values_range: Range,
+    y_scaled_values_range: Range,
+    scaled_offset: number,
+): BandPoint | null {
+    const top = { x: y_scaled_values_range.maximum - scaled_offset, y: y_scaled_values_range.maximum };
+    const right = { x: x_scaled_values_range.maximum, y: x_scaled_values_range.maximum + scaled_offset };
+    const is_top_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, top);
+    const is_right_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, right);
+    if (is_top_in_bounds) {
+        return { point: top, side: is_right_in_bounds ? "TopRight" : "Top" };
+    } else if (is_right_in_bounds) {
+        return { point: right, side: "Right" };
+    } else {
+        return null;
+    }
+}
+
+// The offset of a diagonal band, scaled by the `scale`: by 100 for a `percent` scale, then to its log for a log scale.
+// Unlike a value, it isn't clamped, and has no log regularization.
+function scale_axis_offset(scale: ScaleConfiguration, offset: number): number {
+    const factor = scale.percent ? 100 : 1;
+    switch (scale.log_base) {
+        case "Log10Base":
+            return Math.log10(offset * factor);
+        case "Log2Base":
+            return Math.log2(offset * factor);
+        case null:
+            return offset;
+    }
+}
+
+// Whether a `point` is within the scaled values ranges.
+function is_in_bounds(x_scaled_values_range: Range, y_scaled_values_range: Range, point: ScaledPoint): boolean {
+    return (
+        x_scaled_values_range.minimum <= point.x &&
+        point.x <= x_scaled_values_range.maximum &&
+        y_scaled_values_range.minimum <= point.y &&
+        point.y <= y_scaled_values_range.maximum
+    );
+}
+
+// The path of the fill of the low diagonal band, below and right of its line at the `band_points`.
+function diagonal_bands_low_fill(path_parts: PathParts, band_points: BandPoints): PlotlyObject {
+    path_parts.to_bottom_right();
+    if (band_points[0].side === "Left") {
+        path_parts.to_bottom_left();
+    }
+    path_parts.to_start_point(band_points);
+    path_parts.to_end_point(band_points);
+    if (band_points[1].side === "Top") {
+        path_parts.to_top_right();
+    }
+    return path_parts.coordinates();
+}
+
+// The path of the fill of the high diagonal band, above and left of its line at the `band_points`.
+function diagonal_bands_high_fill(path_parts: PathParts, band_points: BandPoints): PlotlyObject {
+    path_parts.to_top_left();
+    if (band_points[0].side === "Bottom") {
+        path_parts.to_bottom_left();
+    }
+    path_parts.to_start_point(band_points);
+    path_parts.to_end_point(band_points);
+    if (band_points[1].side === "Right") {
+        path_parts.to_top_right();
+    }
+    return path_parts.coordinates();
+}
+
+// The path of the fill of the middle diagonal band, between the lines of the low and the high bands at their
+// `low_band_points` and `high_band_points`.
+function diagonal_bands_middle_fill(
+    path_parts: PathParts,
+    low_band_points: BandPoints,
+    high_band_points: BandPoints,
+): PlotlyObject {
+    path_parts.to_start_point(high_band_points);
+    path_parts.to_end_point(high_band_points);
+    if (high_band_points[1].side === "Top" && low_band_points[1].side === "Right") {
+        path_parts.to_top_right();
+    }
+    path_parts.to_end_point(low_band_points);
+    path_parts.to_start_point(low_band_points);
+    if (high_band_points[0].side === "Left" && low_band_points[0].side === "Bottom") {
+        path_parts.to_bottom_left();
+    }
+    return path_parts.coordinates();
+}
+
+// The parts of a Plotly SVG path through scaled points, written as Plotly coordinates of the `scale`. Its corners are
+// those of the scaled values ranges.
+class PathParts {
+    readonly scale: ScaleConfiguration;
+    readonly x_scaled_values_range: Range;
+    readonly y_scaled_values_range: Range;
+    readonly parts: string[] = [];
+
+    // The empty path of the `scale`, whose corners are those of the scaled values ranges.
+    constructor(scale: ScaleConfiguration, x_scaled_values_range: Range, y_scaled_values_range: Range) {
+        this.scale = scale;
+        this.x_scaled_values_range = x_scaled_values_range;
+        this.y_scaled_values_range = y_scaled_values_range;
+    }
+
+    // Continue the path to a scaled point (or start it there).
+    to_point(x: number, y: number): void {
+        this.parts.push(
+            this.parts.length === 0 ? "M" : "L",
+            float32_text(plotly_axis_value(this.scale, x)),
+            float32_text(plotly_axis_value(this.scale, y)),
+        );
+    }
+
+    // Continue the path to where a band's line enters the plot.
+    to_start_point(band_points: BandPoints): void {
+        this.to_point(band_points[0].point.x, band_points[0].point.y);
+    }
+
+    // Continue the path to where a band's line leaves the plot.
+    to_end_point(band_points: BandPoints): void {
+        this.to_point(band_points[1].point.x, band_points[1].point.y);
+    }
+
+    // Continue the path to the bottom left corner.
+    to_bottom_left(): void {
+        this.to_point(this.x_scaled_values_range.minimum, this.y_scaled_values_range.minimum);
+    }
+
+    // Continue the path to the bottom right corner.
+    to_bottom_right(): void {
+        this.to_point(this.x_scaled_values_range.maximum, this.y_scaled_values_range.minimum);
+    }
+
+    // Continue the path to the top left corner.
+    to_top_left(): void {
+        this.to_point(this.x_scaled_values_range.minimum, this.y_scaled_values_range.maximum);
+    }
+
+    // Continue the path to the top right corner.
+    to_top_right(): void {
+        this.to_point(this.x_scaled_values_range.maximum, this.y_scaled_values_range.maximum);
+    }
+
+    // The coordinates of a shape of the closed path.
+    coordinates(): PlotlyObject {
+        return { path: [...this.parts, "Z"].join(" "), xref: "x", yref: "y" };
+    }
+}
+
+// The fill of a band whose line has the `line_color` (black, as Plotly draws a shape's line, by default): the same
+// color, twice as transparent, as an upper case hex color with its opacity.
+function band_fill_color(line_color: string | null): string {
+    const { r, g, b, alpha } = plotly_color.parse(line_color ?? "black");
+    const bytes = [r, g, b, alpha * 0.5].map((channel) =>
+        Math.round(channel * 255)
+            .toString(16)
+            .toUpperCase()
+            .padStart(2, "0"),
+    );
+    return `#${bytes.join("")}`;
+}
+
 /**
  * Scale a value by the configuration of a scale: by 100 for a `percent` scale, then to its log for a log scale. By
  * default, the value is first clamped to the explicit range of the scale (if any).
@@ -2543,15 +3044,29 @@ export function scale_axis_values(scale: ScaleConfiguration, values: ArrayLike<n
 }
 
 /**
- * Convert scaled values (see {@link scale_axis_values}) to the coordinates Plotly expects. A `Log10Base` axis is a
- * Plotly log axis, which expects the real (not log) values. Otherwise, the coordinates are the scaled values.
+ * Convert a scaled value (see {@link scale_axis_value}) to the coordinate Plotly expects. A `Log10Base` axis is a
+ * Plotly log axis, which expects the real (not log) value. Otherwise, the coordinate is the scaled value.
+ *
+ * @param scale The configuration of the scale.
+ * @param scaled_value The scaled value.
+ * @returns The coordinate.
+ */
+export function plotly_axis_value(scale: ScaleConfiguration, scaled_value: number): number {
+    return scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
+}
+
+/**
+ * Convert scaled values (see {@link scale_axis_values}) to the coordinates Plotly expects (see
+ * {@link plotly_axis_value}).
  *
  * @param scale The configuration of the scale.
  * @param scaled_values The scaled values.
  * @returns The coordinates.
  */
 export function plotly_axis_values(scale: ScaleConfiguration, scaled_values: readonly number[]): readonly number[] {
-    return scale.log_base === "Log10Base" ? scaled_values.map((value) => 10 ** value) : scaled_values;
+    return scale.log_base === "Log10Base"
+        ? scaled_values.map((scaled_value) => plotly_axis_value(scale, scaled_value))
+        : scaled_values;
 }
 
 /**

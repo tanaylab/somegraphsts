@@ -163,6 +163,32 @@ export function validate_is_above(
 }
 
 /**
+ * Validate that a value (if it is specified) has a log along a log scale: the value plus the scale's log regularization
+ * is above zero. The message names both, as `(value_path + scale_path.log_regularization)`.
+ *
+ * @param where Where the value is.
+ * @param value The value.
+ * @param scale_where Where the scale is.
+ * @param log_regularization The log regularization of the scale.
+ * @param type The type of the value.
+ */
+export function validate_has_log(
+    where: Where,
+    value: number | null,
+    scale_where: Where,
+    log_regularization: number,
+    type: NumberType,
+): void {
+    validate_is_above(
+        where,
+        value === null ? null : value + log_regularization,
+        0,
+        type,
+        `(${location(where)} + ${location(scale_where)}.log_regularization)`,
+    );
+}
+
+/**
  * Validate that a value (if it is specified) is at most a maximum.
  *
  * @param where Where the value is.

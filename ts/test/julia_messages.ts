@@ -61,20 +61,29 @@ export const JULIA_RENAMES: readonly JuliaRename[] = [
 /** The renames which some message used, so a test can check that each is needed. */
 export const USED_RENAMES = new Set<JuliaRename>();
 
-// A path of a graph in a message, with an index which follows it in an expression (e.g. `graph.data.x.vector.([6]`).
-const JULIA_PATH = /graph(?:\.\w+|\[[\d, ]+\])*(?:\.\(\[\d+\])?/g;
+// A path of a graph in a message.
+const JULIA_PATH = /graph(?:\.\w+|\[[\d, ]+\])*/g;
+
+// An expression of SomeGraphs.jl which starts with an entry of a vector, written after the vector's path (e.g.
+// `graph.data.x.vector.([6] + `).
+const JULIA_ENTRY_EXPRESSION = /(graph(?:\.\w+|\[[\d, ]+\])*)\.\((\[[\d, ]+\]) \+ /g;
 
 // The (1-based) indices in a path.
 const JULIA_INDICES = /\[([\d, ]+)\]/g;
 
 /**
  * Our message for a message of SomeGraphs.jl: the same text, without the exception's type, with each path in our form.
+ * An expression which starts with an entry of a vector starts with the entry's own path, as ours do (e.g.
+ * `graph.data.x.vector.([6] + ...)` is `(graph.data.x.vector[5] + ...)`).
  *
  * @param julia_message The message, as Julia's `showerror` shows the exception.
  * @returns Our message.
  */
 export function our_message_of(julia_message: string): string {
-    return julia_message.replace(/^ArgumentError: /, "").replaceAll(JULIA_PATH, our_path_of);
+    return julia_message
+        .replace(/^ArgumentError: /, "")
+        .replaceAll(JULIA_ENTRY_EXPRESSION, "($1$2 + ")
+        .replaceAll(JULIA_PATH, our_path_of);
 }
 
 // Our form of a path of SomeGraphs.jl: with 0-based indices, and renamed fields.
@@ -97,9 +106,8 @@ function our_path_of(julia_path: string): string {
 }
 
 // The first path of a graph in a message. A parenthesized expression after the path is of its first operand, e.g.
-// `minimum` in `graph.configuration.x_axis.scale.(minimum + log_regularization)`, or `[5]` in
-// `graph.data.x.vector.([5] + ...)`. An operand `value` is the value at the path itself.
-const FIRST_PATH = /graph((?:\.\w+|\[[^\]]+\])*)(?:\.\((\[[^\]]+\]|[\w.]+(?:\[[^\]]+\])*))?/;
+// `x_axis.scale.log_base` in `graph.configuration.(x_axis.scale.log_base == y_axis.scale.log_base)`.
+const FIRST_PATH = /graph((?:\.\w+|\[[^\]]+\])*)(?:\.\(([\w.]+(?:\[[^\]]+\])*))?/;
 
 /**
  * The path of the problem of a message of ours: its first path.
@@ -112,9 +120,6 @@ export function message_path(message: string): string {
     if (match === null) {
         throw new Error(`no path in the message: ${message}`);
     }
-    const [, fields = "", operand = "value"] = match;
-    if (operand === "value") {
-        return `graph${fields}`;
-    }
-    return `graph${fields}${operand.startsWith("[") ? operand : `.${operand}`}`;
+    const [, fields = "", operand] = match;
+    return operand === undefined ? `graph${fields}` : `graph${fields}.${operand}`;
 }

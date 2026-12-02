@@ -1,5 +1,6 @@
 // The comparison of 2 Plotly figures, as parsed JSON, for the parity of the renderer with SomeGraphs.jl. Numbers
-// compare within a relative tolerance, and at a pixel path also within a pixel. Everything else compares exactly.
+// compare within a relative tolerance, and at a pixel path also within a pixel. So do the numbers inside a text which
+// is a list of numbers or an SVG path. Everything else compares exactly.
 
 // A pattern of the paths of pixel values, where numbers may also differ by a pixel, and why. The path is written as
 // `first_difference` writes it, with `[*]` for any index (e.g. `layout.annotations[*].xshift`). It covers every path
@@ -65,7 +66,9 @@ const BINARY_ARRAY_TYPES: Readonly<Record<string, NumbersArrayType>> = {
 // if they have the same length, and the same values in the same order. A binary array is the same as another binary
 // array with the same dtype, the same shape, and the same decoded values. Numbers are the same if they are equal (so
 // `0` and `-0` are), both `NaN`, or within the relative tolerance. At a path which a pixel path covers, they are also
-// the same if they differ by at most a pixel. Anything else is the same if it is identical.
+// the same if they differ by at most a pixel. Texts which are lists of numbers or SVG paths are the same if they have
+// the same tokens, except that their numbers are compared as numbers (so `1.0e37` is the same as `1e+37`). Anything
+// else is the same if it is identical.
 export function first_difference(
     actual: unknown,
     expected: unknown,
@@ -108,7 +111,50 @@ function difference_at(
     if (typeof actual === "number" && typeof expected === "number") {
         return is_same_number(actual, expected, path, pixel_patterns) ? null : { path, actual, expected };
     }
+    if (typeof actual === "string" && typeof expected === "string") {
+        return is_same_text(actual, expected, path, pixel_patterns) ? null : { path, actual, expected };
+    }
     return actual === expected ? null : { path, actual, expected };
+}
+
+// A number in a text which is a list of numbers or an SVG path, as JavaScript or Julia writes it.
+const NUMBER_TOKEN = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+
+// A command in an SVG path.
+const PATH_COMMAND_TOKEN = /^[MLHVCSQTAZ]$/i;
+
+// The separators of the tokens of a list of numbers or an SVG path, kept as tokens of their own.
+const TOKENS_SEPARATORS = /([ ,]+)/;
+
+// Whether 2 texts at a path are the same. If both are lists of numbers or SVG paths, their numbers are compared as
+// numbers, and their other tokens exactly.
+function is_same_text(actual: string, expected: string, path: string, pixel_patterns: readonly RegExp[]): boolean {
+    if (actual === expected) {
+        return true;
+    }
+    const actual_tokens = numbers_text_tokens(actual);
+    const expected_tokens = numbers_text_tokens(expected);
+    if (actual_tokens === null || expected_tokens === null || actual_tokens.length !== expected_tokens.length) {
+        return false;
+    }
+    return actual_tokens.every((actual_token, index) => {
+        const expected_token = expected_tokens[index] as string;
+        if (NUMBER_TOKEN.test(actual_token) && NUMBER_TOKEN.test(expected_token)) {
+            return is_same_number(Number(actual_token), Number(expected_token), path, pixel_patterns);
+        }
+        return actual_token === expected_token;
+    });
+}
+
+// The tokens of a text which is a list of numbers or an SVG path, with the separators between them, or `null` for any
+// other text. A single number isn't a list, so its text is compared exactly.
+function numbers_text_tokens(text: string): string[] | null {
+    const tokens = text.split(TOKENS_SEPARATORS);
+    const is_numbers_text =
+        tokens.length > 1 &&
+        tokens.some((token) => NUMBER_TOKEN.test(token)) &&
+        tokens.every((token, index) => index % 2 === 1 || NUMBER_TOKEN.test(token) || PATH_COMMAND_TOKEN.test(token));
+    return is_numbers_text ? tokens : null;
 }
 
 // The first difference between 2 arrays at a path, or `null`.

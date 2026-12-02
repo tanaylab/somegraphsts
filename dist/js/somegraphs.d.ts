@@ -5208,6 +5208,60 @@ export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], name?: st
  * names the path of a value of the wrong kind or out of its range.
  */
 export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Name, json: string, buffers: readonly ArrayBufferView[], name?: string): SchemaTypes[Name];
+/** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
+export type Where = readonly (string | number)[];
+/**
+ * The error of a graph which can't be drawn. Its message says what is wrong, naming the `path` of the problem.
+ */
+export declare class InvalidGraphError extends Error {
+	/** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
+	readonly path: string;
+	/**
+	 * Construct the error of a problem.
+	 *
+	 * @param where Where the problem is.
+	 * @param message What is wrong.
+	 */
+	constructor(where: Where, message: string);
+}
+/** A Plotly object: a trace, the layout, or a part of them, as JSON. */
+export type PlotlyObject = Record<string, unknown>;
+/** A Plotly figure, as JSON: its traces, its layout, its configuration and its (empty) frames. */
+export interface PlotlyFigure {
+	/** The traces. */
+	readonly data: PlotlyObject[];
+	/** The layout. */
+	readonly layout: PlotlyObject;
+	/** The configuration of the figure's behavior in a page. */
+	readonly config: PlotlyObject;
+	/** The frames of an animation (none). */
+	readonly frames: PlotlyObject[];
+}
+/**
+ * The Plotly figure of a points graph, after validating it. Each shown point is a marker. A point outside the explicit
+ * range of an axis is clamped to the plot's border, as an arrow pointing toward its real place. The hover of a point
+ * shows its name and its hover lines. The `customdata` of each marker is the (1-based) index of its point, so a
+ * selection can be mapped back to the points.
+ *
+ * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
+ * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
+ * borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.
+ *
+ * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
+ * axis, which a color bar may show. Sizes data may be shown in a legend of sizes. The legends and color bars are placed
+ * in the side panel, right of the plot.
+ *
+ * A `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the plot, and the
+ * fills between them, which are shapes of the layout. A selection is a Plotly selection, which outlines it and
+ * highlights the points inside it. With the same scale, Plotly keeps one unit the same length on both axes, and the
+ * layout's `meta` holds the value at which each axis line is, for the page's script.
+ *
+ * @param graph The graph.
+ * @returns The figure.
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ * @throws {Error} If the points have labels, which aren't implemented yet.
+ */
+export declare function graph_to_figure(graph: PointsGraph): PlotlyFigure;
 /** The version of the SomeGraphs.js package. */
 export declare const VERSION = "0.1.0";
 

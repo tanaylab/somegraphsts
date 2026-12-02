@@ -215,6 +215,44 @@ describe("first_difference with the relative tolerance", () => {
     });
 });
 
+describe("first_difference of texts of numbers", () => {
+    it("compares the numbers of SVG paths and lists of numbers as numbers", () => {
+        assert.equal(
+            first_difference({ path: "M 100100 -1e+37 L 0.1,2 Z" }, { path: "M 100100.0 -1.0e37 L 0.1000001,2.0 Z" }),
+            null,
+        );
+        assert.equal(first_difference(["1 2.5"], ["1.0 2.5000001"]), null);
+    });
+
+    it("finds a different number in an SVG path", () => {
+        assert.deepEqual(first_difference({ path: "M 1 2 Z" }, { path: "M 1 2.1 Z" }), {
+            path: "path",
+            actual: "M 1 2 Z",
+            expected: "M 1 2.1 Z",
+        });
+    });
+
+    it("compares the other tokens exactly", () => {
+        for (const [actual, expected] of [
+            ["M 1 2 Z", "L 1 2 Z"],
+            ["M 1 2 Z", "M 1,2 Z"],
+            ["M 1 2 Z", "M 1 2"],
+        ]) {
+            assert.deepEqual(first_difference(actual, expected), { path: "", actual, expected });
+        }
+    });
+
+    it("compares other texts exactly", () => {
+        for (const [actual, expected] of [
+            ["1", "1.0"],
+            ["x 1", "x 1.0"],
+            ["M Z", "M  Z"],
+        ]) {
+            assert.deepEqual(first_difference(actual, expected), { path: "", actual, expected });
+        }
+    });
+});
+
 describe("first_difference with pixel paths", () => {
     it("allows a difference of a pixel at any index", () => {
         assert.equal(

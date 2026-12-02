@@ -219,11 +219,17 @@ $(PYTHON_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 $(R_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) r $(dir $@)
 
+# The bundles include plotly.js's color module, whose CommonJS dependencies give only a `main` field. Its d3 reads the
+# browser's `self` when it loads. In a browser `self` is `globalThis`, so the bundles use `globalThis`, which Node also
+# has.
+ESBUILD = $(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --main-fields=module,main \
+    --define:self=globalThis
+
 $(BUNDLE): $(TS_LIBRARY) $(GENERATED_TS)
-	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --outfile=../$@
+	$(ESBUILD) --minify --outfile=../$@
 
 $(MODULE): $(TS_LIBRARY) $(GENERATED_TS)
-	$(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --outfile=../$@
+	$(ESBUILD) --outfile=../$@
 
 # The declarations keep the doc comments, so editors show them. The generator also type-checks what it wrote.
 $(DECLARATIONS): $(TS_LIBRARY) $(GENERATED_TS) ts/tsconfig.json

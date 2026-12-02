@@ -9,7 +9,14 @@
  * @packageDocumentation
  */
 
+// The types of plotly.js's modules which the renderer imports. The declarations bundler only reads the entry's imports.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- they are ambient declarations.
+/// <reference path="./render/plotly.d.ts" />
+
 export { sum_float32 } from "./numerics.ts";
+export { type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
+export { graph_to_figure } from "./render/scatters.ts";
+export { InvalidGraphError, type Where } from "./render/validations.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,

@@ -2,7 +2,15 @@
 // with the bundler and the nodenext resolutions, then runs it. The usage page (usage.md) shows its regions.
 
 // #region import
-import { from_wire, NamedPalette, PointsGraph, PointsGraphData, to_wire } from "somegraphs";
+import {
+    from_wire,
+    graph_to_figure,
+    InvalidGraphError,
+    NamedPalette,
+    PointsGraph,
+    PointsGraphData,
+    to_wire,
+} from "somegraphs";
 // #endregion import
 
 // Fail unless a condition holds.
@@ -63,6 +71,26 @@ expect(data.x.vector === counts, "the typed array kept as is");
 expect(data.y.vector instanceof Float32Array, "a plain array copied into a Float32Array");
 expect(dtype_of(json, "x") === "uint16", "x written as uint16");
 expect(dtype_of(json, "y") === "float32", "y written as float32");
+
+// #region figure
+// The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames.
+const figure = graph_to_figure(graph);
+// An invalid graph throws an InvalidGraphError, whose path names the problem.
+graph.data.y.vector = [4, 5];
+let path = "";
+try {
+    graph_to_figure(graph);
+} catch (error) {
+    if (!(error instanceof InvalidGraphError)) {
+        throw error;
+    }
+    path = error.path;
+}
+// #endregion figure
+
+expect(figure.data.length === 1, "a trace of the points");
+expect(figure.layout.width === 400, "the figure's width");
+expect(path === "graph.data.y.vector", "the path of the problem");
 
 // What TypeScript rejects. These are only type-checked.
 export function rejected_uses(): void {

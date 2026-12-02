@@ -4,28 +4,33 @@
 
 import plotly_color from "plotly.js/src/components/color/index.js";
 
-import type {
-    AxisConfiguration,
-    BandConfiguration,
-    BandsConfiguration,
-    CategoricalPalette,
-    ColorsConfiguration,
-    ContinuousPalette,
-    FigureConfiguration,
-    LegendConfiguration,
-    LineConfiguration,
-    MarginsConfiguration,
-    ScaleConfiguration,
-    SizesConfiguration,
-    VectorEntitiesData,
-    VectorHoverLine,
+import {
+    type AxisConfiguration,
+    type BandConfiguration,
+    type BandsConfiguration,
+    type CategoricalPalette,
+    type ColorsConfiguration,
+    type ContinuousPalette,
+    type FigureConfiguration,
+    type HoverFormat,
+    type LegendConfiguration,
+    type LineConfiguration,
+    type MarginsConfiguration,
+    NumberFormat,
+    type ScaleConfiguration,
+    type SizesConfiguration,
+    type VectorEntitiesData,
+    type VectorHoverLine,
 } from "../schema/types.ts";
+import type { NumberArray } from "../schema_support.ts";
+import * as number_texts from "./number_texts.ts";
 import {
     InvalidGraphError,
     is_color,
     is_string_vector,
     location,
     number_text,
+    validate_has_log,
     validate_is_above,
     validate_is_at_least,
     validate_is_at_most,
@@ -772,15 +777,7 @@ export function validate_scale_configuration(where: Where, scale: ScaleConfigura
             ["minimum", scale.minimum],
             ["maximum", scale.maximum],
         ] as const) {
-            if (value !== null) {
-                validate_is_above(
-                    [...where, field],
-                    value + scale.log_regularization,
-                    0,
-                    "float32",
-                    `${location(where)}.(${field} + log_regularization)`,
-                );
-            }
+            validate_has_log([...where, field], value, where, scale.log_regularization, "float32");
         }
     }
 
@@ -1158,14 +1155,8 @@ function validate_continuous_palette(where: Where, palette: ContinuousPalette, s
                 `is not above palette value ${location([...values_where, 0])}: ${number_text(first_value, "float32")}`,
         );
     }
-    if (scale.log_base !== null && first_value !== null) {
-        validate_is_above(
-            [...values_where, 0],
-            first_value + scale.log_regularization,
-            0,
-            "float32",
-            `${location(where)}.(palette.values[0] + scale.log_regularization)`,
-        );
+    if (scale.log_base !== null) {
+        validate_has_log([...values_where, 0], first_value, [...where, "scale"], scale.log_regularization, "float32");
     }
 }
 
@@ -1205,6 +1196,60 @@ export function validate_hover_lines_length(
         const entries = line.kind === "VectorHoverTexts" ? line.texts : line.values;
         validate_vector_length([...where, "hover_lines", index], entries, base_where, n_entities);
     });
+}
+
+/**
+ * Validate the hover formats of the hover lines of some entities. Only numbers have a format. A fixed number of digits
+ * is at least 0, and a number of significant digits is at least 1. A number or a percent format has exactly one of
+ * these.
+ *
+ * @param where Where the entities are.
+ * @param hover_lines The hover lines of the entities.
+ */
+export function validate_hover_formats(where: Where, hover_lines: readonly VectorHoverLine[]): void {
+    hover_lines.forEach((line, index) => {
+        if (line.kind === "VectorHoverValues" && line.hover_format !== null) {
+            const line_where = [...where, "hover_lines", index];
+            const format_where = [...line_where, "hover_format"];
+            if (is_string_vector(line.values)) {
+                const values_where = [...line_where, "values"];
+                throw new InvalidGraphError(
+                    format_where,
+                    `can't specify ${location(format_where)}\nfor the strings in ${location(values_where)}`,
+                );
+            }
+            validate_hover_format(format_where, line.hover_format);
+        }
+    });
+}
+
+// Validate the numbers of digits of a hover format.
+function validate_hover_format(where: Where, hover_format: HoverFormat): void {
+    switch (hover_format.kind) {
+        case "LogFormat":
+            validate_hover_format([...where, "format"], hover_format.format);
+            break;
+        case "ScientificFormat":
+            validate_is_at_least([...where, "digits"], hover_format.digits, 0, "integer");
+            break;
+        case "NumberFormat":
+        case "PercentFormat": {
+            const digits_where = [...where, "digits"];
+            const sigdigits_where = [...where, "sigdigits"];
+            if (hover_format.digits !== null && hover_format.sigdigits !== null) {
+                throw both_specified(digits_where, sigdigits_where);
+            }
+            if (hover_format.digits === null && hover_format.sigdigits === null) {
+                throw new InvalidGraphError(
+                    digits_where,
+                    `must specify ${location(digits_where)}\nor ${location(sigdigits_where)}`,
+                );
+            }
+            validate_is_at_least(digits_where, hover_format.digits, 0, "integer");
+            validate_is_at_least(sigdigits_where, hover_format.sigdigits, 1, "integer");
+            break;
+        }
+    }
 }
 
 /**
@@ -1250,6 +1295,12 @@ export const PLOTLY_DEFAULT_HEIGHT = 450;
  * the plot is drawn at another size than its layout was built for.
  */
 export const SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
+
+/**
+ * The key of a layout's `meta` which holds the value at which each axis line is drawn across the plot, when Plotly may
+ * widen a range or shrink a domain to keep the same scale on both axes, so the page's script can keep the line there.
+ */
+export const SOME_GRAPHS_AXIS_LINES_KEY = "some_graphs_axis_lines";
 
 /** A range of values: its `minimum` and its `maximum`. */
 export interface Range {
@@ -1332,6 +1383,31 @@ function radians(degrees: number): number {
     return degrees * (Math.PI / 180);
 }
 
+// The most significant digits a `Float32` value needs to read back as itself.
+const FLOAT32_MAXIMAL_DIGITS = 9;
+
+/**
+ * The shortest text of a number which reads back as the same `Float32` value, as Julia writes its `Float32` values, but
+ * in JavaScript's notation (e.g. `6664.87`, `100100` or `1e+37`). A number beyond the range of a `Float32` is written
+ * in full. This is the text of a number inside a text which Plotly parses, such as an SVG path.
+ *
+ * @param value The number.
+ * @returns Its text.
+ */
+export function float32_text(value: number): string {
+    const float32_value = Math.fround(value);
+    if (!Number.isFinite(float32_value)) {
+        return String(value);
+    }
+    for (let digits = 1; digits < FLOAT32_MAXIMAL_DIGITS; digits += 1) {
+        const short_value = Number(float32_value.toPrecision(digits));
+        if (Math.fround(short_value) === float32_value) {
+            return String(short_value);
+        }
+    }
+    return String(Number(float32_value.toPrecision(FLOAT32_MAXIMAL_DIGITS)));
+}
+
 /**
  * The hover text of each entry: its hover lines joined by `<br>`, in their order, or `null` if there are none. A line
  * which the hover of an entry already has is not added again (e.g. when the same property both annotates and groups
@@ -1344,18 +1420,62 @@ export function hover_lines_texts(hover_lines: readonly VectorHoverLine[]): stri
     return joined_hovers(...hover_lines.map(hover_line_texts));
 }
 
-// The text of each entry of a hover line: its text, or its value prefixed by the line's title (if any). Only values
-// which are strings without a format are shown as text.
+// The text of each entry of a hover line: its text, or its value as text, prefixed by the line's title (if any).
 function hover_line_texts(line: VectorHoverLine): readonly string[] {
     if (line.kind === "VectorHoverTexts") {
         return line.texts;
     }
-    const values = line.values;
-    if (!is_string_vector(values) || line.hover_format !== null) {
-        throw new Error("not implemented: hover values which are numbers, or have a hover_format");
-    }
+    const texts = hover_strings(line.values, line.hover_format);
     const title = line.title;
-    return title === null ? values : values.map((value) => `${title}: ${value}`);
+    return title === null ? texts : texts.map((text) => `${title}: ${text}`);
+}
+
+/**
+ * The format of a value of a hover when no `hover_format` is given, for a floating point value: 3 significant digits.
+ * An integer value is shown in full.
+ */
+export const DEFAULT_HOVER_FORMAT = new NumberFormat({ sigdigits: 3 });
+
+// The values as the strings a hover shows, by the `hover_format` if there is one. Strings (which have no format) are
+// shown as they are. Without a format, a floating point value is shown by the `DEFAULT_HOVER_FORMAT`, and an integer
+// value in full.
+function hover_strings(values: NumberArray | readonly string[], hover_format: HoverFormat | null): readonly string[] {
+    if (is_string_vector(values)) {
+        return values;
+    } else if (hover_format !== null) {
+        return Array.from(values, (value) => hover_text(value, hover_format));
+    } else if (values instanceof Float32Array || values instanceof Float64Array) {
+        return Array.from(values, (value) => hover_text(value, DEFAULT_HOVER_FORMAT));
+    } else {
+        return Array.from(values, String);
+    }
+}
+
+// The text of a `value` by a `hover_format`. A `LogFormat` adds the exponent of a positive value in its base, with 2
+// digits after the decimal point, marked as the ticks of a `Log2Base` axis are (e.g. `4.00 (<sub>2</sub>2.00)` for 4).
+function hover_text(value: number, hover_format: HoverFormat): string {
+    switch (hover_format.kind) {
+        case "NumberFormat":
+            return number_texts.number_text(value, hover_format);
+        case "PercentFormat":
+            return number_texts.percent_text(value, hover_format);
+        case "ScientificFormat":
+            return number_texts.scientific_text(value, hover_format);
+        case "LogFormat": {
+            const text = hover_text(value, hover_format.format);
+            const log_base = hover_format.log_base;
+            if (log_base === null || value <= 0) {
+                return text;
+            }
+            const base = log_base === "Log2Base" ? 2 : 10;
+            const scale = hover_format.percent ? 100 : 1;
+            const exponent = number_texts.number_text(Math.log(scale * value) / Math.log(base), {
+                digits: 2,
+                separated: false,
+            });
+            return `${text} (<sub>${String(base)}</sub>${exponent})`;
+        }
+    }
 }
 
 /**

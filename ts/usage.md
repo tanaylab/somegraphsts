@@ -35,3 +35,10 @@ the integer ones or a `Float64Array` of integers for integers and indices. The m
 numbers, and to an `Int32Array` for integers and indices. Booleans are `boolean[]`, and strings are `string[]`.
 
 {@includeCode test/consumer/consumer.ts#dtypes}
+
+## Drawing a graph
+
+{@link graph_to_figure} validates a graph, then lays it out as a Plotly figure. A graph which can't be drawn throws an
+{@link InvalidGraphError}. Its message says what is wrong, and its `path` names the field of the problem.
+
+{@includeCode test/consumer/consumer.ts#figure}

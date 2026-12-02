@@ -1,3 +1,12771 @@
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
+};
+var __commonJS = (cb, mod) => function __require() {
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// node_modules/culori/bundled/culori.cjs
+var require_culori = __commonJS({
+  "node_modules/culori/bundled/culori.cjs"(exports, module) {
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod2) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod2);
+    var src_exports = {};
+    __export2(src_exports, {
+      a98: () => a98,
+      average: () => average,
+      averageAngle: () => averageAngle,
+      averageNumber: () => averageNumber,
+      blend: () => blend_default,
+      blerp: () => blerp,
+      clampChroma: () => clampChroma,
+      clampGamut: () => clampGamut,
+      clampRgb: () => clampRgb,
+      colorsNamed: () => named_default,
+      convertA98ToXyz65: () => convertA98ToXyz65_default,
+      convertCubehelixToRgb: () => convertCubehelixToRgb_default,
+      convertDlchToLab65: () => convertDlchToLab65_default,
+      convertHsiToRgb: () => convertHsiToRgb,
+      convertHslToRgb: () => convertHslToRgb,
+      convertHsvToRgb: () => convertHsvToRgb,
+      convertHwbToRgb: () => convertHwbToRgb,
+      convertItpToXyz65: () => convertItpToXyz65_default,
+      convertJabToJch: () => convertJabToJch_default,
+      convertJabToRgb: () => convertJabToRgb_default,
+      convertJabToXyz65: () => convertJabToXyz65_default,
+      convertJchToJab: () => convertJchToJab_default,
+      convertLab65ToDlch: () => convertLab65ToDlch_default,
+      convertLab65ToRgb: () => convertLab65ToRgb_default,
+      convertLab65ToXyz65: () => convertLab65ToXyz65_default,
+      convertLabToLch: () => convertLabToLch_default,
+      convertLabToRgb: () => convertLabToRgb_default,
+      convertLabToXyz50: () => convertLabToXyz50_default,
+      convertLchToLab: () => convertLchToLab_default,
+      convertLchuvToLuv: () => convertLchuvToLuv_default,
+      convertLrgbToOklab: () => convertLrgbToOklab_default,
+      convertLrgbToRgb: () => convertLrgbToRgb_default,
+      convertLuvToLchuv: () => convertLuvToLchuv_default,
+      convertLuvToXyz50: () => convertLuvToXyz50_default,
+      convertOkhslToOklab: () => convertOkhslToOklab,
+      convertOkhsvToOklab: () => convertOkhsvToOklab,
+      convertOklabToLrgb: () => convertOklabToLrgb_default,
+      convertOklabToOkhsl: () => convertOklabToOkhsl,
+      convertOklabToOkhsv: () => convertOklabToOkhsv,
+      convertOklabToRgb: () => convertOklabToRgb_default,
+      convertP3ToXyz65: () => convertP3ToXyz65_default,
+      convertProphotoToXyz50: () => convertProphotoToXyz50_default,
+      convertRec2020ToXyz65: () => convertRec2020ToXyz65_default,
+      convertRgbToCubehelix: () => convertRgbToCubehelix_default,
+      convertRgbToHsi: () => convertRgbToHsi,
+      convertRgbToHsl: () => convertRgbToHsl,
+      convertRgbToHsv: () => convertRgbToHsv,
+      convertRgbToHwb: () => convertRgbToHwb,
+      convertRgbToJab: () => convertRgbToJab_default,
+      convertRgbToLab: () => convertRgbToLab_default,
+      convertRgbToLab65: () => convertRgbToLab65_default,
+      convertRgbToLrgb: () => convertRgbToLrgb_default,
+      convertRgbToOklab: () => convertRgbToOklab_default,
+      convertRgbToXyb: () => convertRgbToXyb_default,
+      convertRgbToXyz50: () => convertRgbToXyz50_default,
+      convertRgbToXyz65: () => convertRgbToXyz65_default,
+      convertRgbToYiq: () => convertRgbToYiq_default,
+      convertXybToRgb: () => convertXybToRgb_default,
+      convertXyz50ToLab: () => convertXyz50ToLab_default,
+      convertXyz50ToLuv: () => convertXyz50ToLuv_default,
+      convertXyz50ToProphoto: () => convertXyz50ToProphoto_default,
+      convertXyz50ToRgb: () => convertXyz50ToRgb_default,
+      convertXyz50ToXyz65: () => convertXyz50ToXyz65_default,
+      convertXyz65ToA98: () => convertXyz65ToA98_default,
+      convertXyz65ToItp: () => convertXyz65ToItp_default,
+      convertXyz65ToJab: () => convertXyz65ToJab_default,
+      convertXyz65ToLab65: () => convertXyz65ToLab65_default,
+      convertXyz65ToP3: () => convertXyz65ToP3_default,
+      convertXyz65ToRec2020: () => convertXyz65ToRec2020_default,
+      convertXyz65ToRgb: () => convertXyz65ToRgb_default,
+      convertXyz65ToXyz50: () => convertXyz65ToXyz50_default,
+      convertYiqToRgb: () => convertYiqToRgb_default,
+      converter: () => converter_default,
+      cubehelix: () => cubehelix,
+      differenceCie76: () => differenceCie76,
+      differenceCie94: () => differenceCie94,
+      differenceCiede2000: () => differenceCiede2000,
+      differenceCmc: () => differenceCmc,
+      differenceEuclidean: () => differenceEuclidean,
+      differenceHueChroma: () => differenceHueChroma,
+      differenceHueNaive: () => differenceHueNaive,
+      differenceHueSaturation: () => differenceHueSaturation,
+      differenceHyab: () => differenceHyab,
+      differenceItp: () => differenceItp,
+      differenceKotsarenkoRamos: () => differenceKotsarenkoRamos,
+      displayable: () => displayable,
+      dlab: () => dlab,
+      dlch: () => dlch,
+      easingGamma: () => gamma_default,
+      easingInOutSine: () => inOutSine_default,
+      easingMidpoint: () => midpoint_default,
+      easingSmootherstep: () => smootherstep_default,
+      easingSmoothstep: () => easingSmoothstep,
+      easingSmoothstepInverse: () => easingSmoothstepInverse,
+      filterBrightness: () => filterBrightness,
+      filterContrast: () => filterContrast,
+      filterDeficiencyDeuter: () => filterDeficiencyDeuter,
+      filterDeficiencyProt: () => filterDeficiencyProt,
+      filterDeficiencyTrit: () => filterDeficiencyTrit,
+      filterGrayscale: () => filterGrayscale,
+      filterHueRotate: () => filterHueRotate,
+      filterInvert: () => filterInvert,
+      filterSaturate: () => filterSaturate,
+      filterSepia: () => filterSepia,
+      fixupAlpha: () => fixupAlpha,
+      fixupHueDecreasing: () => fixupHueDecreasing,
+      fixupHueIncreasing: () => fixupHueIncreasing,
+      fixupHueLonger: () => fixupHueLonger,
+      fixupHueShorter: () => fixupHueShorter,
+      formatCss: () => formatCss,
+      formatHex: () => formatHex,
+      formatHex8: () => formatHex8,
+      formatHsl: () => formatHsl,
+      formatRgb: () => formatRgb,
+      getMode: () => getMode,
+      hsi: () => hsi,
+      hsl: () => hsl2,
+      hsv: () => hsv,
+      hwb: () => hwb,
+      inGamut: () => inGamut,
+      interpolate: () => interpolate,
+      interpolateWith: () => interpolateWith,
+      interpolateWithPremultipliedAlpha: () => interpolateWithPremultipliedAlpha,
+      interpolatorLinear: () => interpolatorLinear,
+      interpolatorPiecewise: () => interpolatorPiecewise,
+      interpolatorSplineBasis: () => interpolatorSplineBasis,
+      interpolatorSplineBasisClosed: () => interpolatorSplineBasisClosed,
+      interpolatorSplineMonotone: () => interpolatorSplineMonotone,
+      interpolatorSplineMonotone2: () => interpolatorSplineMonotone2,
+      interpolatorSplineMonotoneClosed: () => interpolatorSplineMonotoneClosed,
+      interpolatorSplineNatural: () => interpolatorSplineNatural,
+      interpolatorSplineNaturalClosed: () => interpolatorSplineNaturalClosed,
+      itp: () => itp,
+      jab: () => jab,
+      jch: () => jch,
+      lab: () => lab,
+      lab65: () => lab65,
+      lch: () => lch,
+      lch65: () => lch65,
+      lchuv: () => lchuv,
+      lerp: () => lerp,
+      lrgb: () => lrgb,
+      luv: () => luv,
+      mapAlphaDivide: () => mapAlphaDivide,
+      mapAlphaMultiply: () => mapAlphaMultiply,
+      mapTransferGamma: () => mapTransferGamma,
+      mapTransferLinear: () => mapTransferLinear,
+      mapper: () => mapper,
+      modeA98: () => definition_default2,
+      modeCubehelix: () => definition_default3,
+      modeDlab: () => definition_default4,
+      modeDlch: () => definition_default5,
+      modeHsi: () => definition_default6,
+      modeHsl: () => definition_default7,
+      modeHsv: () => definition_default8,
+      modeHwb: () => definition_default9,
+      modeItp: () => definition_default10,
+      modeJab: () => definition_default11,
+      modeJch: () => definition_default12,
+      modeLab: () => definition_default13,
+      modeLab65: () => definition_default14,
+      modeLch: () => definition_default15,
+      modeLch65: () => definition_default16,
+      modeLchuv: () => definition_default17,
+      modeLrgb: () => definition_default18,
+      modeLuv: () => definition_default19,
+      modeOkhsl: () => modeOkhsl_default,
+      modeOkhsv: () => modeOkhsv_default,
+      modeOklab: () => definition_default20,
+      modeOklch: () => definition_default21,
+      modeP3: () => definition_default22,
+      modeProphoto: () => definition_default23,
+      modeRec2020: () => definition_default24,
+      modeRgb: () => definition_default,
+      modeXyb: () => definition_default25,
+      modeXyz50: () => definition_default26,
+      modeXyz65: () => definition_default27,
+      modeYiq: () => definition_default28,
+      nearest: () => nearest_default,
+      okhsl: () => okhsl,
+      okhsv: () => okhsv,
+      oklab: () => oklab,
+      oklch: () => oklch,
+      p3: () => p3,
+      parse: () => parse_default,
+      parseHex: () => parseHex_default,
+      parseHsl: () => parseHsl_default,
+      parseHslLegacy: () => parseHslLegacy_default,
+      parseHwb: () => parseHwb_default,
+      parseLab: () => parseLab_default,
+      parseLch: () => parseLch_default,
+      parseNamed: () => parseNamed_default,
+      parseOklab: () => parseOklab_default,
+      parseOklch: () => parseOklch_default,
+      parseRgb: () => parseRgb_default,
+      parseRgbLegacy: () => parseRgbLegacy_default,
+      parseTransparent: () => parseTransparent_default,
+      prophoto: () => prophoto,
+      random: () => random_default,
+      rec2020: () => rec2020,
+      removeParser: () => removeParser,
+      rgb: () => rgb4,
+      round: () => round_default,
+      samples: () => samples_default,
+      serializeHex: () => serializeHex,
+      serializeHex8: () => serializeHex8,
+      serializeHsl: () => serializeHsl,
+      serializeRgb: () => serializeRgb,
+      toGamut: () => toGamut,
+      trilerp: () => trilerp,
+      unlerp: () => unlerp,
+      useMode: () => useMode,
+      useParser: () => useParser,
+      wcagContrast: () => contrast,
+      wcagLuminance: () => luminance,
+      xyb: () => xyb,
+      xyz50: () => xyz50,
+      xyz65: () => xyz65,
+      yiq: () => yiq
+    });
+    module.exports = __toCommonJS2(src_exports);
+    var parseNumber = (color, len) => {
+      if (typeof color !== "number") return;
+      if (len === 3) {
+        return {
+          mode: "rgb",
+          r: (color >> 8 & 15 | color >> 4 & 240) / 255,
+          g: (color >> 4 & 15 | color & 240) / 255,
+          b: (color & 15 | color << 4 & 240) / 255
+        };
+      }
+      if (len === 4) {
+        return {
+          mode: "rgb",
+          r: (color >> 12 & 15 | color >> 8 & 240) / 255,
+          g: (color >> 8 & 15 | color >> 4 & 240) / 255,
+          b: (color >> 4 & 15 | color & 240) / 255,
+          alpha: (color & 15 | color << 4 & 240) / 255
+        };
+      }
+      if (len === 6) {
+        return {
+          mode: "rgb",
+          r: (color >> 16 & 255) / 255,
+          g: (color >> 8 & 255) / 255,
+          b: (color & 255) / 255
+        };
+      }
+      if (len === 8) {
+        return {
+          mode: "rgb",
+          r: (color >> 24 & 255) / 255,
+          g: (color >> 16 & 255) / 255,
+          b: (color >> 8 & 255) / 255,
+          alpha: (color & 255) / 255
+        };
+      }
+    };
+    var parseNumber_default = parseNumber;
+    var named = {
+      aliceblue: 15792383,
+      antiquewhite: 16444375,
+      aqua: 65535,
+      aquamarine: 8388564,
+      azure: 15794175,
+      beige: 16119260,
+      bisque: 16770244,
+      black: 0,
+      blanchedalmond: 16772045,
+      blue: 255,
+      blueviolet: 9055202,
+      brown: 10824234,
+      burlywood: 14596231,
+      cadetblue: 6266528,
+      chartreuse: 8388352,
+      chocolate: 13789470,
+      coral: 16744272,
+      cornflowerblue: 6591981,
+      cornsilk: 16775388,
+      crimson: 14423100,
+      cyan: 65535,
+      darkblue: 139,
+      darkcyan: 35723,
+      darkgoldenrod: 12092939,
+      darkgray: 11119017,
+      darkgreen: 25600,
+      darkgrey: 11119017,
+      darkkhaki: 12433259,
+      darkmagenta: 9109643,
+      darkolivegreen: 5597999,
+      darkorange: 16747520,
+      darkorchid: 10040012,
+      darkred: 9109504,
+      darksalmon: 15308410,
+      darkseagreen: 9419919,
+      darkslateblue: 4734347,
+      darkslategray: 3100495,
+      darkslategrey: 3100495,
+      darkturquoise: 52945,
+      darkviolet: 9699539,
+      deeppink: 16716947,
+      deepskyblue: 49151,
+      dimgray: 6908265,
+      dimgrey: 6908265,
+      dodgerblue: 2003199,
+      firebrick: 11674146,
+      floralwhite: 16775920,
+      forestgreen: 2263842,
+      fuchsia: 16711935,
+      gainsboro: 14474460,
+      ghostwhite: 16316671,
+      gold: 16766720,
+      goldenrod: 14329120,
+      gray: 8421504,
+      green: 32768,
+      greenyellow: 11403055,
+      grey: 8421504,
+      honeydew: 15794160,
+      hotpink: 16738740,
+      indianred: 13458524,
+      indigo: 4915330,
+      ivory: 16777200,
+      khaki: 15787660,
+      lavender: 15132410,
+      lavenderblush: 16773365,
+      lawngreen: 8190976,
+      lemonchiffon: 16775885,
+      lightblue: 11393254,
+      lightcoral: 15761536,
+      lightcyan: 14745599,
+      lightgoldenrodyellow: 16448210,
+      lightgray: 13882323,
+      lightgreen: 9498256,
+      lightgrey: 13882323,
+      lightpink: 16758465,
+      lightsalmon: 16752762,
+      lightseagreen: 2142890,
+      lightskyblue: 8900346,
+      lightslategray: 7833753,
+      lightslategrey: 7833753,
+      lightsteelblue: 11584734,
+      lightyellow: 16777184,
+      lime: 65280,
+      limegreen: 3329330,
+      linen: 16445670,
+      magenta: 16711935,
+      maroon: 8388608,
+      mediumaquamarine: 6737322,
+      mediumblue: 205,
+      mediumorchid: 12211667,
+      mediumpurple: 9662683,
+      mediumseagreen: 3978097,
+      mediumslateblue: 8087790,
+      mediumspringgreen: 64154,
+      mediumturquoise: 4772300,
+      mediumvioletred: 13047173,
+      midnightblue: 1644912,
+      mintcream: 16121850,
+      mistyrose: 16770273,
+      moccasin: 16770229,
+      navajowhite: 16768685,
+      navy: 128,
+      oldlace: 16643558,
+      olive: 8421376,
+      olivedrab: 7048739,
+      orange: 16753920,
+      orangered: 16729344,
+      orchid: 14315734,
+      palegoldenrod: 15657130,
+      palegreen: 10025880,
+      paleturquoise: 11529966,
+      palevioletred: 14381203,
+      papayawhip: 16773077,
+      peachpuff: 16767673,
+      peru: 13468991,
+      pink: 16761035,
+      plum: 14524637,
+      powderblue: 11591910,
+      purple: 8388736,
+      // Added in CSS Colors Level 4:
+      // https://drafts.csswg.org/css-color/#changes-from-3
+      rebeccapurple: 6697881,
+      red: 16711680,
+      rosybrown: 12357519,
+      royalblue: 4286945,
+      saddlebrown: 9127187,
+      salmon: 16416882,
+      sandybrown: 16032864,
+      seagreen: 3050327,
+      seashell: 16774638,
+      sienna: 10506797,
+      silver: 12632256,
+      skyblue: 8900331,
+      slateblue: 6970061,
+      slategray: 7372944,
+      slategrey: 7372944,
+      snow: 16775930,
+      springgreen: 65407,
+      steelblue: 4620980,
+      tan: 13808780,
+      teal: 32896,
+      thistle: 14204888,
+      tomato: 16737095,
+      turquoise: 4251856,
+      violet: 15631086,
+      wheat: 16113331,
+      white: 16777215,
+      whitesmoke: 16119285,
+      yellow: 16776960,
+      yellowgreen: 10145074
+    };
+    var named_default = named;
+    var parseNamed = (color) => {
+      return parseNumber_default(named_default[color.toLowerCase()], 6);
+    };
+    var parseNamed_default = parseNamed;
+    var hex = /^#?([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})$/i;
+    var parseHex = (color) => {
+      let match;
+      return (match = color.match(hex)) ? parseNumber_default(parseInt(match[1], 16), match[1].length) : void 0;
+    };
+    var parseHex_default = parseHex;
+    var num = "([+-]?\\d*\\.?\\d+(?:[eE][+-]?\\d+)?)";
+    var num_none = `(?:${num}|none)`;
+    var per = `${num}%`;
+    var per_none = `(?:${num}%|none)`;
+    var num_per = `(?:${num}%|${num})`;
+    var num_per_none = `(?:${num}%|${num}|none)`;
+    var hue = `(?:${num}(deg|grad|rad|turn)|${num})`;
+    var hue_none = `(?:${num}(deg|grad|rad|turn)|${num}|none)`;
+    var c = `\\s*,\\s*`;
+    var rx_num_per_none = new RegExp("^" + num_per_none + "$");
+    var rgb_num_old = new RegExp(
+      `^rgba?\\(\\s*${num}${c}${num}${c}${num}\\s*(?:,\\s*${num_per}\\s*)?\\)$`
+    );
+    var rgb_per_old = new RegExp(
+      `^rgba?\\(\\s*${per}${c}${per}${c}${per}\\s*(?:,\\s*${num_per}\\s*)?\\)$`
+    );
+    var parseRgbLegacy = (color) => {
+      let res = { mode: "rgb" };
+      let match;
+      if (match = color.match(rgb_num_old)) {
+        if (match[1] !== void 0) {
+          res.r = match[1] / 255;
+        }
+        if (match[2] !== void 0) {
+          res.g = match[2] / 255;
+        }
+        if (match[3] !== void 0) {
+          res.b = match[3] / 255;
+        }
+      } else if (match = color.match(rgb_per_old)) {
+        if (match[1] !== void 0) {
+          res.r = match[1] / 100;
+        }
+        if (match[2] !== void 0) {
+          res.g = match[2] / 100;
+        }
+        if (match[3] !== void 0) {
+          res.b = match[3] / 100;
+        }
+      } else {
+        return void 0;
+      }
+      if (match[4] !== void 0) {
+        res.alpha = Math.max(0, Math.min(1, match[4] / 100));
+      } else if (match[5] !== void 0) {
+        res.alpha = Math.max(0, Math.min(1, +match[5]));
+      }
+      return res;
+    };
+    var parseRgbLegacy_default = parseRgbLegacy;
+    var prepare = (color, mode) => color === void 0 ? void 0 : typeof color !== "object" ? parse_default(color) : color.mode !== void 0 ? color : mode ? { ...color, mode } : void 0;
+    var prepare_default = prepare;
+    var converter = (target_mode = "rgb") => (color) => (color = prepare_default(color, target_mode)) !== void 0 ? (
+      // if the color's mode corresponds to our target mode
+      color.mode === target_mode ? (
+        // then just return the color
+        color
+      ) : (
+        // otherwise check to see if we have a dedicated
+        // converter for the target mode
+        converters[color.mode][target_mode] ? (
+          // and return its result...
+          converters[color.mode][target_mode](color)
+        ) : (
+          // ...otherwise pass through RGB as an intermediary step.
+          // if the target mode is RGB...
+          target_mode === "rgb" ? (
+            // just return the RGB
+            converters[color.mode].rgb(color)
+          ) : (
+            // otherwise convert color.mode -> RGB -> target_mode
+            converters.rgb[target_mode](converters[color.mode].rgb(color))
+          )
+        )
+      )
+    ) : void 0;
+    var converter_default = converter;
+    var converters = {};
+    var modes = {};
+    var parsers = [];
+    var colorProfiles = {};
+    var identity = (v) => v;
+    var useMode = (definition29) => {
+      converters[definition29.mode] = {
+        ...converters[definition29.mode],
+        ...definition29.toMode
+      };
+      Object.keys(definition29.fromMode || {}).forEach((k4) => {
+        if (!converters[k4]) {
+          converters[k4] = {};
+        }
+        converters[k4][definition29.mode] = definition29.fromMode[k4];
+      });
+      if (!definition29.ranges) {
+        definition29.ranges = {};
+      }
+      if (!definition29.difference) {
+        definition29.difference = {};
+      }
+      definition29.channels.forEach((channel) => {
+        if (definition29.ranges[channel] === void 0) {
+          definition29.ranges[channel] = [0, 1];
+        }
+        if (!definition29.interpolate[channel]) {
+          throw new Error(`Missing interpolator for: ${channel}`);
+        }
+        if (typeof definition29.interpolate[channel] === "function") {
+          definition29.interpolate[channel] = {
+            use: definition29.interpolate[channel]
+          };
+        }
+        if (!definition29.interpolate[channel].fixup) {
+          definition29.interpolate[channel].fixup = identity;
+        }
+      });
+      modes[definition29.mode] = definition29;
+      (definition29.parse || []).forEach((parser) => {
+        useParser(parser, definition29.mode);
+      });
+      return converter_default(definition29.mode);
+    };
+    var getMode = (mode) => modes[mode];
+    var useParser = (parser, mode) => {
+      if (typeof parser === "string") {
+        if (!mode) {
+          throw new Error(`'mode' required when 'parser' is a string`);
+        }
+        colorProfiles[parser] = mode;
+      } else if (typeof parser === "function") {
+        if (parsers.indexOf(parser) < 0) {
+          parsers.push(parser);
+        }
+      }
+    };
+    var removeParser = (parser) => {
+      if (typeof parser === "string") {
+        delete colorProfiles[parser];
+      } else if (typeof parser === "function") {
+        const idx = parsers.indexOf(parser);
+        if (idx > 0) {
+          parsers.splice(idx, 1);
+        }
+      }
+    };
+    var IdentStartCodePoint = /[^\x00-\x7F]|[a-zA-Z_]/;
+    var IdentCodePoint = /[^\x00-\x7F]|[-\w]/;
+    var Tok = {
+      Function: "function",
+      Ident: "ident",
+      Number: "number",
+      Percentage: "percentage",
+      ParenClose: ")",
+      None: "none",
+      Hue: "hue",
+      Alpha: "alpha"
+    };
+    var _i = 0;
+    function is_num(chars2) {
+      let ch = chars2[_i];
+      let ch1 = chars2[_i + 1];
+      if (ch === "-" || ch === "+") {
+        return /\d/.test(ch1) || ch1 === "." && /\d/.test(chars2[_i + 2]);
+      }
+      if (ch === ".") {
+        return /\d/.test(ch1);
+      }
+      return /\d/.test(ch);
+    }
+    function is_ident(chars2) {
+      if (_i >= chars2.length) {
+        return false;
+      }
+      let ch = chars2[_i];
+      if (IdentStartCodePoint.test(ch)) {
+        return true;
+      }
+      if (ch === "-") {
+        if (chars2.length - _i < 2) {
+          return false;
+        }
+        let ch1 = chars2[_i + 1];
+        if (ch1 === "-" || IdentStartCodePoint.test(ch1)) {
+          return true;
+        }
+        return false;
+      }
+      return false;
+    }
+    var huenits = {
+      deg: 1,
+      rad: 180 / Math.PI,
+      grad: 9 / 10,
+      turn: 360
+    };
+    function num2(chars2) {
+      let value = "";
+      if (chars2[_i] === "-" || chars2[_i] === "+") {
+        value += chars2[_i++];
+      }
+      value += digits(chars2);
+      if (chars2[_i] === "." && /\d/.test(chars2[_i + 1])) {
+        value += chars2[_i++] + digits(chars2);
+      }
+      if (chars2[_i] === "e" || chars2[_i] === "E") {
+        if ((chars2[_i + 1] === "-" || chars2[_i + 1] === "+") && /\d/.test(chars2[_i + 2])) {
+          value += chars2[_i++] + chars2[_i++] + digits(chars2);
+        } else if (/\d/.test(chars2[_i + 1])) {
+          value += chars2[_i++] + digits(chars2);
+        }
+      }
+      if (is_ident(chars2)) {
+        let id = ident(chars2);
+        if (id === "deg" || id === "rad" || id === "turn" || id === "grad") {
+          return { type: Tok.Hue, value: value * huenits[id] };
+        }
+        return void 0;
+      }
+      if (chars2[_i] === "%") {
+        _i++;
+        return { type: Tok.Percentage, value: +value };
+      }
+      return { type: Tok.Number, value: +value };
+    }
+    function digits(chars2) {
+      let v = "";
+      while (/\d/.test(chars2[_i])) {
+        v += chars2[_i++];
+      }
+      return v;
+    }
+    function ident(chars2) {
+      let v = "";
+      while (_i < chars2.length && IdentCodePoint.test(chars2[_i])) {
+        v += chars2[_i++];
+      }
+      return v;
+    }
+    function identlike(chars2) {
+      let v = ident(chars2);
+      if (chars2[_i] === "(") {
+        _i++;
+        return { type: Tok.Function, value: v };
+      }
+      if (v === "none") {
+        return { type: Tok.None, value: void 0 };
+      }
+      return { type: Tok.Ident, value: v };
+    }
+    function tokenize(str = "") {
+      let chars2 = str.trim();
+      let tokens = [];
+      let ch;
+      _i = 0;
+      while (_i < chars2.length) {
+        ch = chars2[_i++];
+        if (ch === "\n" || ch === "	" || ch === " ") {
+          while (_i < chars2.length && (chars2[_i] === "\n" || chars2[_i] === "	" || chars2[_i] === " ")) {
+            _i++;
+          }
+          continue;
+        }
+        if (ch === ",") {
+          return void 0;
+        }
+        if (ch === ")") {
+          tokens.push({ type: Tok.ParenClose });
+          continue;
+        }
+        if (ch === "+") {
+          _i--;
+          if (is_num(chars2)) {
+            tokens.push(num2(chars2));
+            continue;
+          }
+          return void 0;
+        }
+        if (ch === "-") {
+          _i--;
+          if (is_num(chars2)) {
+            tokens.push(num2(chars2));
+            continue;
+          }
+          if (is_ident(chars2)) {
+            tokens.push({ type: Tok.Ident, value: ident(chars2) });
+            continue;
+          }
+          return void 0;
+        }
+        if (ch === ".") {
+          _i--;
+          if (is_num(chars2)) {
+            tokens.push(num2(chars2));
+            continue;
+          }
+          return void 0;
+        }
+        if (ch === "/") {
+          while (_i < chars2.length && (chars2[_i] === "\n" || chars2[_i] === "	" || chars2[_i] === " ")) {
+            _i++;
+          }
+          let alpha;
+          if (is_num(chars2)) {
+            alpha = num2(chars2);
+            if (alpha.type !== Tok.Hue) {
+              tokens.push({ type: Tok.Alpha, value: alpha });
+              continue;
+            }
+          }
+          if (is_ident(chars2)) {
+            if (ident(chars2) === "none") {
+              tokens.push({
+                type: Tok.Alpha,
+                value: { type: Tok.None, value: void 0 }
+              });
+              continue;
+            }
+          }
+          return void 0;
+        }
+        if (/\d/.test(ch)) {
+          _i--;
+          tokens.push(num2(chars2));
+          continue;
+        }
+        if (IdentStartCodePoint.test(ch)) {
+          _i--;
+          tokens.push(identlike(chars2));
+          continue;
+        }
+        return void 0;
+      }
+      return tokens;
+    }
+    function parseColorSyntax(tokens) {
+      tokens._i = 0;
+      let token = tokens[tokens._i++];
+      if (!token || token.type !== Tok.Function || token.value !== "color") {
+        return void 0;
+      }
+      token = tokens[tokens._i++];
+      if (token.type !== Tok.Ident) {
+        return void 0;
+      }
+      const mode = colorProfiles[token.value];
+      if (!mode) {
+        return void 0;
+      }
+      const res = { mode };
+      const coords = consumeCoords(tokens, false);
+      if (!coords) {
+        return void 0;
+      }
+      const channels = getMode(mode).channels;
+      for (let ii = 0, c2, ch; ii < channels.length; ii++) {
+        c2 = coords[ii];
+        ch = channels[ii];
+        if (c2.type !== Tok.None) {
+          res[ch] = c2.type === Tok.Number ? c2.value : c2.value / 100;
+          if (ch === "alpha") {
+            res[ch] = Math.max(0, Math.min(1, res[ch]));
+          }
+        }
+      }
+      return res;
+    }
+    function consumeCoords(tokens, includeHue) {
+      const coords = [];
+      let token;
+      while (tokens._i < tokens.length) {
+        token = tokens[tokens._i++];
+        if (token.type === Tok.None || token.type === Tok.Number || token.type === Tok.Alpha || token.type === Tok.Percentage || includeHue && token.type === Tok.Hue) {
+          coords.push(token);
+          continue;
+        }
+        if (token.type === Tok.ParenClose) {
+          if (tokens._i < tokens.length) {
+            return void 0;
+          }
+          continue;
+        }
+        return void 0;
+      }
+      if (coords.length < 3 || coords.length > 4) {
+        return void 0;
+      }
+      if (coords.length === 4) {
+        if (coords[3].type !== Tok.Alpha) {
+          return void 0;
+        }
+        coords[3] = coords[3].value;
+      }
+      if (coords.length === 3) {
+        coords.push({ type: Tok.None, value: void 0 });
+      }
+      return coords.every((c2) => c2.type !== Tok.Alpha) ? coords : void 0;
+    }
+    function parseModernSyntax(tokens, includeHue) {
+      tokens._i = 0;
+      let token = tokens[tokens._i++];
+      if (!token || token.type !== Tok.Function) {
+        return void 0;
+      }
+      let coords = consumeCoords(tokens, includeHue);
+      if (!coords) {
+        return void 0;
+      }
+      coords.unshift(token.value);
+      return coords;
+    }
+    var parse = (color) => {
+      if (typeof color !== "string") {
+        return void 0;
+      }
+      const tokens = tokenize(color);
+      const parsed = tokens ? parseModernSyntax(tokens, true) : void 0;
+      let result = void 0;
+      let i2 = 0;
+      let len = parsers.length;
+      while (i2 < len) {
+        if ((result = parsers[i2++](color, parsed)) !== void 0) {
+          return result;
+        }
+      }
+      return tokens ? parseColorSyntax(tokens) : void 0;
+    };
+    var parse_default = parse;
+    function parseRgb(color, parsed) {
+      if (!parsed || parsed[0] !== "rgb" && parsed[0] !== "rgba") {
+        return void 0;
+      }
+      const res = { mode: "rgb" };
+      const [, r2, g, b, alpha] = parsed;
+      if (r2.type === Tok.Hue || g.type === Tok.Hue || b.type === Tok.Hue) {
+        return void 0;
+      }
+      if (r2.type !== Tok.None) {
+        res.r = r2.type === Tok.Number ? r2.value / 255 : r2.value / 100;
+      }
+      if (g.type !== Tok.None) {
+        res.g = g.type === Tok.Number ? g.value / 255 : g.value / 100;
+      }
+      if (b.type !== Tok.None) {
+        res.b = b.type === Tok.Number ? b.value / 255 : b.value / 100;
+      }
+      if (alpha.type !== Tok.None) {
+        res.alpha = Math.min(
+          1,
+          Math.max(
+            0,
+            alpha.type === Tok.Number ? alpha.value : alpha.value / 100
+          )
+        );
+      }
+      return res;
+    }
+    var parseRgb_default = parseRgb;
+    var parseTransparent = (c2) => c2 === "transparent" ? { mode: "rgb", r: 0, g: 0, b: 0, alpha: 0 } : void 0;
+    var parseTransparent_default = parseTransparent;
+    var lerp = (a, b, t) => a + t * (b - a);
+    var unlerp = (a, b, v) => (v - a) / (b - a);
+    var blerp = (a00, a01, a10, a11, tx, ty) => {
+      return lerp(lerp(a00, a01, tx), lerp(a10, a11, tx), ty);
+    };
+    var trilerp = (a000, a010, a100, a110, a001, a011, a101, a111, tx, ty, tz) => {
+      return lerp(
+        blerp(a000, a010, a100, a110, tx, ty),
+        blerp(a001, a011, a101, a111, tx, ty),
+        tz
+      );
+    };
+    var get_classes = (arr) => {
+      let classes = [];
+      for (let i2 = 0; i2 < arr.length - 1; i2++) {
+        let a = arr[i2];
+        let b = arr[i2 + 1];
+        if (a === void 0 && b === void 0) {
+          classes.push(void 0);
+        } else if (a !== void 0 && b !== void 0) {
+          classes.push([a, b]);
+        } else {
+          classes.push(a !== void 0 ? [a, a] : [b, b]);
+        }
+      }
+      return classes;
+    };
+    var interpolatorPiecewise = (interpolator2) => (arr) => {
+      let classes = get_classes(arr);
+      return (t) => {
+        let cls = t * classes.length;
+        let idx = t >= 1 ? classes.length - 1 : Math.max(Math.floor(cls), 0);
+        let pair = classes[idx];
+        return pair === void 0 ? void 0 : interpolator2(pair[0], pair[1], cls - idx);
+      };
+    };
+    var interpolatorLinear = interpolatorPiecewise(lerp);
+    var fixupAlpha = (arr) => {
+      let some_defined = false;
+      let res = arr.map((v) => {
+        if (v !== void 0) {
+          some_defined = true;
+          return v;
+        }
+        return 1;
+      });
+      return some_defined ? res : arr;
+    };
+    var definition = {
+      mode: "rgb",
+      channels: ["r", "g", "b", "alpha"],
+      parse: [
+        parseRgb_default,
+        parseHex_default,
+        parseRgbLegacy_default,
+        parseNamed_default,
+        parseTransparent_default,
+        "srgb"
+      ],
+      serialize: "srgb",
+      interpolate: {
+        r: interpolatorLinear,
+        g: interpolatorLinear,
+        b: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      gamut: true,
+      white: { r: 1, g: 1, b: 1 },
+      black: { r: 0, g: 0, b: 0 }
+    };
+    var definition_default = definition;
+    var linearize = (v = 0) => Math.pow(Math.abs(v), 563 / 256) * Math.sign(v);
+    var convertA98ToXyz65 = (a982) => {
+      let r2 = linearize(a982.r);
+      let g = linearize(a982.g);
+      let b = linearize(a982.b);
+      let res = {
+        mode: "xyz65",
+        x: 0.5766690429101305 * r2 + 0.1855582379065463 * g + 0.1882286462349947 * b,
+        y: 0.297344975250536 * r2 + 0.6273635662554661 * g + 0.0752914584939979 * b,
+        z: 0.0270313613864123 * r2 + 0.0706888525358272 * g + 0.9913375368376386 * b
+      };
+      if (a982.alpha !== void 0) {
+        res.alpha = a982.alpha;
+      }
+      return res;
+    };
+    var convertA98ToXyz65_default = convertA98ToXyz65;
+    var gamma = (v) => Math.pow(Math.abs(v), 256 / 563) * Math.sign(v);
+    var convertXyz65ToA98 = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = {
+        mode: "a98",
+        r: gamma(
+          x * 2.0415879038107465 - y * 0.5650069742788597 - 0.3447313507783297 * z
+        ),
+        g: gamma(
+          x * -0.9692436362808798 + y * 1.8759675015077206 + 0.0415550574071756 * z
+        ),
+        b: gamma(
+          x * 0.0134442806320312 - y * 0.1183623922310184 + 1.0151749943912058 * z
+        )
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToA98_default = convertXyz65ToA98;
+    var fn = (c2 = 0) => {
+      const abs3 = Math.abs(c2);
+      if (abs3 <= 0.04045) {
+        return c2 / 12.92;
+      }
+      return (Math.sign(c2) || 1) * Math.pow((abs3 + 0.055) / 1.055, 2.4);
+    };
+    var convertRgbToLrgb = ({ r: r2, g, b, alpha }) => {
+      let res = {
+        mode: "lrgb",
+        r: fn(r2),
+        g: fn(g),
+        b: fn(b)
+      };
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertRgbToLrgb_default = convertRgbToLrgb;
+    var convertRgbToXyz65 = (rgb5) => {
+      let { r: r2, g, b, alpha } = convertRgbToLrgb_default(rgb5);
+      let res = {
+        mode: "xyz65",
+        x: 0.4123907992659593 * r2 + 0.357584339383878 * g + 0.1804807884018343 * b,
+        y: 0.2126390058715102 * r2 + 0.715168678767756 * g + 0.0721923153607337 * b,
+        z: 0.0193308187155918 * r2 + 0.119194779794626 * g + 0.9505321522496607 * b
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertRgbToXyz65_default = convertRgbToXyz65;
+    var fn2 = (c2 = 0) => {
+      const abs3 = Math.abs(c2);
+      if (abs3 > 31308e-7) {
+        return (Math.sign(c2) || 1) * (1.055 * Math.pow(abs3, 1 / 2.4) - 0.055);
+      }
+      return c2 * 12.92;
+    };
+    var convertLrgbToRgb = ({ r: r2, g, b, alpha }, mode = "rgb") => {
+      let res = {
+        mode,
+        r: fn2(r2),
+        g: fn2(g),
+        b: fn2(b)
+      };
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertLrgbToRgb_default = convertLrgbToRgb;
+    var convertXyz65ToRgb = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = convertLrgbToRgb_default({
+        r: x * 3.2409699419045226 - y * 1.537383177570094 - 0.4986107602930034 * z,
+        g: x * -0.9692436362808796 + y * 1.8759675015077204 + 0.0415550574071756 * z,
+        b: x * 0.0556300796969936 - y * 0.2039769588889765 + 1.0569715142428784 * z
+      });
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToRgb_default = convertXyz65ToRgb;
+    var definition2 = {
+      ...definition_default,
+      mode: "a98",
+      parse: ["a98-rgb"],
+      serialize: "a98-rgb",
+      fromMode: {
+        rgb: (color) => convertXyz65ToA98_default(convertRgbToXyz65_default(color)),
+        xyz65: convertXyz65ToA98_default
+      },
+      toMode: {
+        rgb: (color) => convertXyz65ToRgb_default(convertA98ToXyz65_default(color)),
+        xyz65: convertA98ToXyz65_default
+      }
+    };
+    var definition_default2 = definition2;
+    var normalizeHue = (hue3) => (hue3 = hue3 % 360) < 0 ? hue3 + 360 : hue3;
+    var normalizeHue_default = normalizeHue;
+    var hue2 = (hues, fn5) => {
+      return hues.map((hue3, idx, arr) => {
+        if (hue3 === void 0) {
+          return hue3;
+        }
+        let normalized = normalizeHue_default(hue3);
+        if (idx === 0 || hues[idx - 1] === void 0) {
+          return normalized;
+        }
+        return fn5(normalized - normalizeHue_default(arr[idx - 1]));
+      }).reduce((acc, curr) => {
+        if (!acc.length || curr === void 0 || acc[acc.length - 1] === void 0) {
+          acc.push(curr);
+          return acc;
+        }
+        acc.push(curr + acc[acc.length - 1]);
+        return acc;
+      }, []);
+    };
+    var fixupHueShorter = (arr) => hue2(arr, (d) => Math.abs(d) <= 180 ? d : d - 360 * Math.sign(d));
+    var fixupHueLonger = (arr) => hue2(arr, (d) => Math.abs(d) >= 180 || d === 0 ? d : d - 360 * Math.sign(d));
+    var fixupHueIncreasing = (arr) => hue2(arr, (d) => d >= 0 ? d : d + 360);
+    var fixupHueDecreasing = (arr) => hue2(arr, (d) => d <= 0 ? d : d - 360);
+    var M = [-0.14861, 1.78277, -0.29227, -0.90649, 1.97294, 0];
+    var degToRad = Math.PI / 180;
+    var radToDeg = 180 / Math.PI;
+    var DE = M[3] * M[4];
+    var BE = M[1] * M[4];
+    var BCAD = M[1] * M[2] - M[0] * M[3];
+    var convertRgbToCubehelix = ({ r: r2, g, b, alpha }) => {
+      if (r2 === void 0) r2 = 0;
+      if (g === void 0) g = 0;
+      if (b === void 0) b = 0;
+      let l = (BCAD * b + r2 * DE - g * BE) / (BCAD + DE - BE);
+      let x = b - l;
+      let y = (M[4] * (g - l) - M[2] * x) / M[3];
+      let res = {
+        mode: "cubehelix",
+        l,
+        s: l === 0 || l === 1 ? void 0 : Math.sqrt(x * x + y * y) / (M[4] * l * (1 - l))
+      };
+      if (res.s) res.h = Math.atan2(y, x) * radToDeg - 120;
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertRgbToCubehelix_default = convertRgbToCubehelix;
+    var convertCubehelixToRgb = ({ h, s, l, alpha }) => {
+      let res = { mode: "rgb" };
+      h = (h === void 0 ? 0 : h + 120) * degToRad;
+      if (l === void 0) l = 0;
+      let amp = s === void 0 ? 0 : s * l * (1 - l);
+      let cosh = Math.cos(h);
+      let sinh = Math.sin(h);
+      res.r = l + amp * (M[0] * cosh + M[1] * sinh);
+      res.g = l + amp * (M[2] * cosh + M[3] * sinh);
+      res.b = l + amp * (M[4] * cosh + M[5] * sinh);
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertCubehelixToRgb_default = convertCubehelixToRgb;
+    var differenceHueSaturation = (std, smp) => {
+      if (std.h === void 0 || smp.h === void 0 || !std.s || !smp.s) {
+        return 0;
+      }
+      let std_h = normalizeHue_default(std.h);
+      let smp_h = normalizeHue_default(smp.h);
+      let dH = Math.sin((smp_h - std_h + 360) / 2 * Math.PI / 180);
+      return 2 * Math.sqrt(std.s * smp.s) * dH;
+    };
+    var differenceHueNaive = (std, smp) => {
+      if (std.h === void 0 || smp.h === void 0) {
+        return 0;
+      }
+      let std_h = normalizeHue_default(std.h);
+      let smp_h = normalizeHue_default(smp.h);
+      if (Math.abs(smp_h - std_h) > 180) {
+        return std_h - (smp_h - 360 * Math.sign(smp_h - std_h));
+      }
+      return smp_h - std_h;
+    };
+    var differenceHueChroma = (std, smp) => {
+      if (std.h === void 0 || smp.h === void 0 || !std.c || !smp.c) {
+        return 0;
+      }
+      let std_h = normalizeHue_default(std.h);
+      let smp_h = normalizeHue_default(smp.h);
+      let dH = Math.sin((smp_h - std_h + 360) / 2 * Math.PI / 180);
+      return 2 * Math.sqrt(std.c * smp.c) * dH;
+    };
+    var differenceEuclidean = (mode = "rgb", weights = [1, 1, 1, 0]) => {
+      let def = getMode(mode);
+      let channels = def.channels;
+      let diffs = def.difference;
+      let conv = converter_default(mode);
+      return (std, smp) => {
+        let ConvStd = conv(std);
+        let ConvSmp = conv(smp);
+        return Math.sqrt(
+          channels.reduce((sum, k4, idx) => {
+            let delta = diffs[k4] ? diffs[k4](ConvStd, ConvSmp) : ConvStd[k4] - ConvSmp[k4];
+            return sum + (weights[idx] || 0) * Math.pow(isNaN(delta) ? 0 : delta, 2);
+          }, 0)
+        );
+      };
+    };
+    var differenceCie76 = () => differenceEuclidean("lab65");
+    var differenceCie94 = (kL = 1, K1 = 0.045, K2 = 0.015) => {
+      let lab2 = converter_default("lab65");
+      return (std, smp) => {
+        let LabStd = lab2(std);
+        let LabSmp = lab2(smp);
+        let lStd = LabStd.l;
+        let aStd = LabStd.a;
+        let bStd = LabStd.b;
+        let cStd = Math.sqrt(aStd * aStd + bStd * bStd);
+        let lSmp = LabSmp.l;
+        let aSmp = LabSmp.a;
+        let bSmp = LabSmp.b;
+        let cSmp = Math.sqrt(aSmp * aSmp + bSmp * bSmp);
+        let dL2 = Math.pow(lStd - lSmp, 2);
+        let dC2 = Math.pow(cStd - cSmp, 2);
+        let dH2 = Math.pow(aStd - aSmp, 2) + Math.pow(bStd - bSmp, 2) - dC2;
+        return Math.sqrt(
+          dL2 / Math.pow(kL, 2) + dC2 / Math.pow(1 + K1 * cStd, 2) + dH2 / Math.pow(1 + K2 * cStd, 2)
+        );
+      };
+    };
+    var differenceCiede2000 = (Kl = 1, Kc = 1, Kh = 1) => {
+      let lab2 = converter_default("lab65");
+      return (std, smp) => {
+        let LabStd = lab2(std);
+        let LabSmp = lab2(smp);
+        let lStd = LabStd.l;
+        let aStd = LabStd.a;
+        let bStd = LabStd.b;
+        let cStd = Math.sqrt(aStd * aStd + bStd * bStd);
+        let lSmp = LabSmp.l;
+        let aSmp = LabSmp.a;
+        let bSmp = LabSmp.b;
+        let cSmp = Math.sqrt(aSmp * aSmp + bSmp * bSmp);
+        let cAvg = (cStd + cSmp) / 2;
+        let G = 0.5 * (1 - Math.sqrt(
+          Math.pow(cAvg, 7) / (Math.pow(cAvg, 7) + Math.pow(25, 7))
+        ));
+        let apStd = aStd * (1 + G);
+        let apSmp = aSmp * (1 + G);
+        let cpStd = Math.sqrt(apStd * apStd + bStd * bStd);
+        let cpSmp = Math.sqrt(apSmp * apSmp + bSmp * bSmp);
+        let hpStd = Math.abs(apStd) + Math.abs(bStd) === 0 ? 0 : Math.atan2(bStd, apStd);
+        hpStd += (hpStd < 0) * 2 * Math.PI;
+        let hpSmp = Math.abs(apSmp) + Math.abs(bSmp) === 0 ? 0 : Math.atan2(bSmp, apSmp);
+        hpSmp += (hpSmp < 0) * 2 * Math.PI;
+        let dL = lSmp - lStd;
+        let dC = cpSmp - cpStd;
+        let dhp = cpStd * cpSmp === 0 ? 0 : hpSmp - hpStd;
+        dhp -= (dhp > Math.PI) * 2 * Math.PI;
+        dhp += (dhp < -Math.PI) * 2 * Math.PI;
+        let dH = 2 * Math.sqrt(cpStd * cpSmp) * Math.sin(dhp / 2);
+        let Lp = (lStd + lSmp) / 2;
+        let Cp = (cpStd + cpSmp) / 2;
+        let hp;
+        if (cpStd * cpSmp === 0) {
+          hp = hpStd + hpSmp;
+        } else {
+          hp = (hpStd + hpSmp) / 2;
+          hp -= (Math.abs(hpStd - hpSmp) > Math.PI) * Math.PI;
+          hp += (hp < 0) * 2 * Math.PI;
+        }
+        let Lpm50 = Math.pow(Lp - 50, 2);
+        let T = 1 - 0.17 * Math.cos(hp - Math.PI / 6) + 0.24 * Math.cos(2 * hp) + 0.32 * Math.cos(3 * hp + Math.PI / 30) - 0.2 * Math.cos(4 * hp - 63 * Math.PI / 180);
+        let Sl = 1 + 0.015 * Lpm50 / Math.sqrt(20 + Lpm50);
+        let Sc = 1 + 0.045 * Cp;
+        let Sh = 1 + 0.015 * Cp * T;
+        let deltaTheta = 30 * Math.PI / 180 * Math.exp(-1 * Math.pow((180 / Math.PI * hp - 275) / 25, 2));
+        let Rc = 2 * Math.sqrt(Math.pow(Cp, 7) / (Math.pow(Cp, 7) + Math.pow(25, 7)));
+        let Rt = -1 * Math.sin(2 * deltaTheta) * Rc;
+        return Math.sqrt(
+          Math.pow(dL / (Kl * Sl), 2) + Math.pow(dC / (Kc * Sc), 2) + Math.pow(dH / (Kh * Sh), 2) + Rt * dC / (Kc * Sc) * dH / (Kh * Sh)
+        );
+      };
+    };
+    var differenceCmc = (l = 1, c2 = 1) => {
+      let lab2 = converter_default("lab65");
+      return (std, smp) => {
+        let LabStd = lab2(std);
+        let lStd = LabStd.l;
+        let aStd = LabStd.a;
+        let bStd = LabStd.b;
+        let cStd = Math.sqrt(aStd * aStd + bStd * bStd);
+        let hStd = Math.atan2(bStd, aStd);
+        hStd = hStd + 2 * Math.PI * (hStd < 0);
+        let LabSmp = lab2(smp);
+        let lSmp = LabSmp.l;
+        let aSmp = LabSmp.a;
+        let bSmp = LabSmp.b;
+        let cSmp = Math.sqrt(aSmp * aSmp + bSmp * bSmp);
+        let dL2 = Math.pow(lStd - lSmp, 2);
+        let dC2 = Math.pow(cStd - cSmp, 2);
+        let dH2 = Math.pow(aStd - aSmp, 2) + Math.pow(bStd - bSmp, 2) - dC2;
+        let F = Math.sqrt(Math.pow(cStd, 4) / (Math.pow(cStd, 4) + 1900));
+        let T = hStd >= 164 / 180 * Math.PI && hStd <= 345 / 180 * Math.PI ? 0.56 + Math.abs(0.2 * Math.cos(hStd + 168 / 180 * Math.PI)) : 0.36 + Math.abs(0.4 * Math.cos(hStd + 35 / 180 * Math.PI));
+        let Sl = lStd < 16 ? 0.511 : 0.040975 * lStd / (1 + 0.01765 * lStd);
+        let Sc = 0.0638 * cStd / (1 + 0.0131 * cStd) + 0.638;
+        let Sh = Sc * (F * T + 1 - F);
+        return Math.sqrt(
+          dL2 / Math.pow(l * Sl, 2) + dC2 / Math.pow(c2 * Sc, 2) + dH2 / Math.pow(Sh, 2)
+        );
+      };
+    };
+    var differenceHyab = () => {
+      let lab2 = converter_default("lab65");
+      return (std, smp) => {
+        let LabStd = lab2(std);
+        let LabSmp = lab2(smp);
+        let dL = LabStd.l - LabSmp.l;
+        let dA = LabStd.a - LabSmp.a;
+        let dB = LabStd.b - LabSmp.b;
+        return Math.abs(dL) + Math.sqrt(dA * dA + dB * dB);
+      };
+    };
+    var differenceKotsarenkoRamos = () => differenceEuclidean("yiq", [0.5053, 0.299, 0.1957]);
+    var differenceItp = () => differenceEuclidean("itp", [518400, 129600, 518400]);
+    var averageAngle = (val) => {
+      let sum = val.reduce(
+        (sum2, val2) => {
+          if (val2 !== void 0) {
+            let rad = val2 * Math.PI / 180;
+            sum2.sin += Math.sin(rad);
+            sum2.cos += Math.cos(rad);
+          }
+          return sum2;
+        },
+        { sin: 0, cos: 0 }
+      );
+      let angle = Math.atan2(sum.sin, sum.cos) * 180 / Math.PI;
+      return angle < 0 ? 360 + angle : angle;
+    };
+    var averageNumber = (val) => {
+      let a = val.filter((v) => v !== void 0);
+      return a.length ? a.reduce((sum, v) => sum + v, 0) / a.length : void 0;
+    };
+    var isfn = (o) => typeof o === "function";
+    function average(colors, mode = "rgb", overrides) {
+      let def = getMode(mode);
+      let cc = colors.map(converter_default(mode));
+      return def.channels.reduce(
+        (res, ch) => {
+          let arr = cc.map((c2) => c2[ch]).filter((val) => val !== void 0);
+          if (arr.length) {
+            let fn5;
+            if (isfn(overrides)) {
+              fn5 = overrides;
+            } else if (overrides && isfn(overrides[ch])) {
+              fn5 = overrides[ch];
+            } else if (def.average && isfn(def.average[ch])) {
+              fn5 = def.average[ch];
+            } else {
+              fn5 = averageNumber;
+            }
+            res[ch] = fn5(arr, ch);
+          }
+          return res;
+        },
+        { mode }
+      );
+    }
+    var definition3 = {
+      mode: "cubehelix",
+      channels: ["h", "s", "l", "alpha"],
+      parse: ["--cubehelix"],
+      serialize: "--cubehelix",
+      ranges: {
+        h: [0, 360],
+        s: [0, 4.614],
+        l: [0, 1]
+      },
+      fromMode: {
+        rgb: convertRgbToCubehelix_default
+      },
+      toMode: {
+        rgb: convertCubehelixToRgb_default
+      },
+      interpolate: {
+        h: {
+          use: interpolatorLinear,
+          fixup: fixupHueShorter
+        },
+        s: interpolatorLinear,
+        l: interpolatorLinear,
+        alpha: {
+          use: interpolatorLinear,
+          fixup: fixupAlpha
+        }
+      },
+      difference: {
+        h: differenceHueSaturation
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default3 = definition3;
+    var convertLabToLch = ({ l, a, b, alpha }, mode = "lch") => {
+      if (a === void 0) a = 0;
+      if (b === void 0) b = 0;
+      let c2 = Math.sqrt(a * a + b * b);
+      let res = { mode, l, c: c2 };
+      if (c2) res.h = normalizeHue_default(Math.atan2(b, a) * 180 / Math.PI);
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertLabToLch_default = convertLabToLch;
+    var convertLchToLab = ({ l, c: c2, h, alpha }, mode = "lab") => {
+      if (h === void 0) h = 0;
+      let res = {
+        mode,
+        l,
+        a: c2 ? c2 * Math.cos(h / 180 * Math.PI) : 0,
+        b: c2 ? c2 * Math.sin(h / 180 * Math.PI) : 0
+      };
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertLchToLab_default = convertLchToLab;
+    var k = Math.pow(29, 3) / Math.pow(3, 3);
+    var e = Math.pow(6, 3) / Math.pow(29, 3);
+    var D50 = {
+      X: 0.3457 / 0.3585,
+      Y: 1,
+      Z: (1 - 0.3457 - 0.3585) / 0.3585
+    };
+    var D65 = {
+      X: 0.3127 / 0.329,
+      Y: 1,
+      Z: (1 - 0.3127 - 0.329) / 0.329
+    };
+    var k2 = Math.pow(29, 3) / Math.pow(3, 3);
+    var e2 = Math.pow(6, 3) / Math.pow(29, 3);
+    var fn3 = (v) => Math.pow(v, 3) > e ? Math.pow(v, 3) : (116 * v - 16) / k;
+    var convertLab65ToXyz65 = ({ l, a, b, alpha }) => {
+      if (l === void 0) l = 0;
+      if (a === void 0) a = 0;
+      if (b === void 0) b = 0;
+      let fy = (l + 16) / 116;
+      let fx = a / 500 + fy;
+      let fz = fy - b / 200;
+      let res = {
+        mode: "xyz65",
+        x: fn3(fx) * D65.X,
+        y: fn3(fy) * D65.Y,
+        z: fn3(fz) * D65.Z
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertLab65ToXyz65_default = convertLab65ToXyz65;
+    var convertLab65ToRgb = (lab2) => convertXyz65ToRgb_default(convertLab65ToXyz65_default(lab2));
+    var convertLab65ToRgb_default = convertLab65ToRgb;
+    var f = (value) => value > e ? Math.cbrt(value) : (k * value + 16) / 116;
+    var convertXyz65ToLab65 = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let f0 = f(x / D65.X);
+      let f1 = f(y / D65.Y);
+      let f22 = f(z / D65.Z);
+      let res = {
+        mode: "lab65",
+        l: 116 * f1 - 16,
+        a: 500 * (f0 - f1),
+        b: 200 * (f1 - f22)
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToLab65_default = convertXyz65ToLab65;
+    var convertRgbToLab65 = (rgb5) => {
+      let res = convertXyz65ToLab65_default(convertRgbToXyz65_default(rgb5));
+      if (rgb5.r === rgb5.b && rgb5.b === rgb5.g) {
+        res.a = res.b = 0;
+      }
+      return res;
+    };
+    var convertRgbToLab65_default = convertRgbToLab65;
+    var kE = 1;
+    var kCH = 1;
+    var \u03B8 = 26 / 180 * Math.PI;
+    var cos\u03B8 = Math.cos(\u03B8);
+    var sin\u03B8 = Math.sin(\u03B8);
+    var factor = 100 / Math.log(139 / 100);
+    var convertDlchToLab65 = ({ l, c: c2, h, alpha }) => {
+      if (l === void 0) l = 0;
+      if (c2 === void 0) c2 = 0;
+      if (h === void 0) h = 0;
+      let res = {
+        mode: "lab65",
+        l: (Math.exp(l * kE / factor) - 1) / 39e-4
+      };
+      let G = (Math.exp(0.0435 * c2 * kCH * kE) - 1) / 0.075;
+      let e4 = G * Math.cos(h / 180 * Math.PI - \u03B8);
+      let f3 = G * Math.sin(h / 180 * Math.PI - \u03B8);
+      res.a = e4 * cos\u03B8 - f3 / 0.83 * sin\u03B8;
+      res.b = e4 * sin\u03B8 + f3 / 0.83 * cos\u03B8;
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertDlchToLab65_default = convertDlchToLab65;
+    var convertLab65ToDlch = ({ l, a, b, alpha }) => {
+      if (l === void 0) l = 0;
+      if (a === void 0) a = 0;
+      if (b === void 0) b = 0;
+      let e4 = a * cos\u03B8 + b * sin\u03B8;
+      let f3 = 0.83 * (b * cos\u03B8 - a * sin\u03B8);
+      let G = Math.sqrt(e4 * e4 + f3 * f3);
+      let res = {
+        mode: "dlch",
+        l: factor / kE * Math.log(1 + 39e-4 * l),
+        c: Math.log(1 + 0.075 * G) / (0.0435 * kCH * kE)
+      };
+      if (res.c) {
+        res.h = normalizeHue_default((Math.atan2(f3, e4) + \u03B8) / Math.PI * 180);
+      }
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertLab65ToDlch_default = convertLab65ToDlch;
+    var convertDlabToLab65 = (c2) => convertDlchToLab65_default(convertLabToLch_default(c2, "dlch"));
+    var convertLab65ToDlab = (c2) => convertLchToLab_default(convertLab65ToDlch_default(c2), "dlab");
+    var definition4 = {
+      mode: "dlab",
+      parse: ["--din99o-lab"],
+      serialize: "--din99o-lab",
+      toMode: {
+        lab65: convertDlabToLab65,
+        rgb: (c2) => convertLab65ToRgb_default(convertDlabToLab65(c2))
+      },
+      fromMode: {
+        lab65: convertLab65ToDlab,
+        rgb: (c2) => convertLab65ToDlab(convertRgbToLab65_default(c2))
+      },
+      channels: ["l", "a", "b", "alpha"],
+      ranges: {
+        l: [0, 100],
+        a: [-40.09, 45.501],
+        b: [-40.469, 44.344]
+      },
+      interpolate: {
+        l: interpolatorLinear,
+        a: interpolatorLinear,
+        b: interpolatorLinear,
+        alpha: {
+          use: interpolatorLinear,
+          fixup: fixupAlpha
+        }
+      }
+    };
+    var definition_default4 = definition4;
+    var definition5 = {
+      mode: "dlch",
+      parse: ["--din99o-lch"],
+      serialize: "--din99o-lch",
+      toMode: {
+        lab65: convertDlchToLab65_default,
+        dlab: (c2) => convertLchToLab_default(c2, "dlab"),
+        rgb: (c2) => convertLab65ToRgb_default(convertDlchToLab65_default(c2))
+      },
+      fromMode: {
+        lab65: convertLab65ToDlch_default,
+        dlab: (c2) => convertLabToLch_default(c2, "dlch"),
+        rgb: (c2) => convertLab65ToDlch_default(convertRgbToLab65_default(c2))
+      },
+      channels: ["l", "c", "h", "alpha"],
+      ranges: {
+        l: [0, 100],
+        c: [0, 51.484],
+        h: [0, 360]
+      },
+      interpolate: {
+        l: interpolatorLinear,
+        c: interpolatorLinear,
+        h: {
+          use: interpolatorLinear,
+          fixup: fixupHueShorter
+        },
+        alpha: {
+          use: interpolatorLinear,
+          fixup: fixupAlpha
+        }
+      },
+      difference: {
+        h: differenceHueChroma
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default5 = definition5;
+    function convertHsiToRgb({ h, s, i: i2, alpha }) {
+      h = normalizeHue_default(h !== void 0 ? h : 0);
+      if (s === void 0) s = 0;
+      if (i2 === void 0) i2 = 0;
+      let f3 = Math.abs(h / 60 % 2 - 1);
+      let res;
+      switch (Math.floor(h / 60)) {
+        case 0:
+          res = {
+            r: i2 * (1 + s * (3 / (2 - f3) - 1)),
+            g: i2 * (1 + s * (3 * (1 - f3) / (2 - f3) - 1)),
+            b: i2 * (1 - s)
+          };
+          break;
+        case 1:
+          res = {
+            r: i2 * (1 + s * (3 * (1 - f3) / (2 - f3) - 1)),
+            g: i2 * (1 + s * (3 / (2 - f3) - 1)),
+            b: i2 * (1 - s)
+          };
+          break;
+        case 2:
+          res = {
+            r: i2 * (1 - s),
+            g: i2 * (1 + s * (3 / (2 - f3) - 1)),
+            b: i2 * (1 + s * (3 * (1 - f3) / (2 - f3) - 1))
+          };
+          break;
+        case 3:
+          res = {
+            r: i2 * (1 - s),
+            g: i2 * (1 + s * (3 * (1 - f3) / (2 - f3) - 1)),
+            b: i2 * (1 + s * (3 / (2 - f3) - 1))
+          };
+          break;
+        case 4:
+          res = {
+            r: i2 * (1 + s * (3 * (1 - f3) / (2 - f3) - 1)),
+            g: i2 * (1 - s),
+            b: i2 * (1 + s * (3 / (2 - f3) - 1))
+          };
+          break;
+        case 5:
+          res = {
+            r: i2 * (1 + s * (3 / (2 - f3) - 1)),
+            g: i2 * (1 - s),
+            b: i2 * (1 + s * (3 * (1 - f3) / (2 - f3) - 1))
+          };
+          break;
+        default:
+          res = { r: i2 * (1 - s), g: i2 * (1 - s), b: i2 * (1 - s) };
+      }
+      res.mode = "rgb";
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    }
+    function convertRgbToHsi({ r: r2, g, b, alpha }) {
+      if (r2 === void 0) r2 = 0;
+      if (g === void 0) g = 0;
+      if (b === void 0) b = 0;
+      let M3 = Math.max(r2, g, b), m = Math.min(r2, g, b);
+      let res = {
+        mode: "hsi",
+        s: r2 + g + b === 0 ? 0 : 1 - 3 * m / (r2 + g + b),
+        i: (r2 + g + b) / 3
+      };
+      if (M3 - m !== 0)
+        res.h = (M3 === r2 ? (g - b) / (M3 - m) + (g < b) * 6 : M3 === g ? (b - r2) / (M3 - m) + 2 : (r2 - g) / (M3 - m) + 4) * 60;
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    }
+    var definition6 = {
+      mode: "hsi",
+      toMode: {
+        rgb: convertHsiToRgb
+      },
+      parse: ["--hsi"],
+      serialize: "--hsi",
+      fromMode: {
+        rgb: convertRgbToHsi
+      },
+      channels: ["h", "s", "i", "alpha"],
+      ranges: {
+        h: [0, 360]
+      },
+      gamut: "rgb",
+      interpolate: {
+        h: { use: interpolatorLinear, fixup: fixupHueShorter },
+        s: interpolatorLinear,
+        i: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      difference: {
+        h: differenceHueSaturation
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default6 = definition6;
+    function convertHslToRgb({ h, s, l, alpha }) {
+      h = normalizeHue_default(h !== void 0 ? h : 0);
+      if (s === void 0) s = 0;
+      if (l === void 0) l = 0;
+      let m1 = l + s * (l < 0.5 ? l : 1 - l);
+      let m2 = m1 - (m1 - l) * 2 * Math.abs(h / 60 % 2 - 1);
+      let res;
+      switch (Math.floor(h / 60)) {
+        case 0:
+          res = { r: m1, g: m2, b: 2 * l - m1 };
+          break;
+        case 1:
+          res = { r: m2, g: m1, b: 2 * l - m1 };
+          break;
+        case 2:
+          res = { r: 2 * l - m1, g: m1, b: m2 };
+          break;
+        case 3:
+          res = { r: 2 * l - m1, g: m2, b: m1 };
+          break;
+        case 4:
+          res = { r: m2, g: 2 * l - m1, b: m1 };
+          break;
+        case 5:
+          res = { r: m1, g: 2 * l - m1, b: m2 };
+          break;
+        default:
+          res = { r: 2 * l - m1, g: 2 * l - m1, b: 2 * l - m1 };
+      }
+      res.mode = "rgb";
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    }
+    function convertRgbToHsl({ r: r2, g, b, alpha }) {
+      if (r2 === void 0) r2 = 0;
+      if (g === void 0) g = 0;
+      if (b === void 0) b = 0;
+      let M3 = Math.max(r2, g, b), m = Math.min(r2, g, b);
+      let res = {
+        mode: "hsl",
+        s: M3 === m ? 0 : (M3 - m) / (1 - Math.abs(M3 + m - 1)),
+        l: 0.5 * (M3 + m)
+      };
+      if (M3 - m !== 0)
+        res.h = (M3 === r2 ? (g - b) / (M3 - m) + (g < b) * 6 : M3 === g ? (b - r2) / (M3 - m) + 2 : (r2 - g) / (M3 - m) + 4) * 60;
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    }
+    var hueToDeg = (val, unit) => {
+      switch (unit) {
+        case "deg":
+          return +val;
+        case "rad":
+          return val / Math.PI * 180;
+        case "grad":
+          return val / 10 * 9;
+        case "turn":
+          return val * 360;
+      }
+    };
+    var hue_default = hueToDeg;
+    var hsl_old = new RegExp(
+      `^hsla?\\(\\s*${hue}${c}${per}${c}${per}\\s*(?:,\\s*${num_per}\\s*)?\\)$`
+    );
+    var parseHslLegacy = (color) => {
+      let match = color.match(hsl_old);
+      if (!match) return;
+      let res = { mode: "hsl" };
+      if (match[3] !== void 0) {
+        res.h = +match[3];
+      } else if (match[1] !== void 0 && match[2] !== void 0) {
+        res.h = hue_default(match[1], match[2]);
+      }
+      if (match[4] !== void 0) {
+        res.s = Math.min(Math.max(0, match[4] / 100), 1);
+      }
+      if (match[5] !== void 0) {
+        res.l = Math.min(Math.max(0, match[5] / 100), 1);
+      }
+      if (match[6] !== void 0) {
+        res.alpha = Math.max(0, Math.min(1, match[6] / 100));
+      } else if (match[7] !== void 0) {
+        res.alpha = Math.max(0, Math.min(1, +match[7]));
+      }
+      return res;
+    };
+    var parseHslLegacy_default = parseHslLegacy;
+    function parseHsl(color, parsed) {
+      if (!parsed || parsed[0] !== "hsl" && parsed[0] !== "hsla") {
+        return void 0;
+      }
+      const res = { mode: "hsl" };
+      const [, h, s, l, alpha] = parsed;
+      if (h.type !== Tok.None) {
+        if (h.type === Tok.Percentage) {
+          return void 0;
+        }
+        res.h = h.value;
+      }
+      if (s.type !== Tok.None) {
+        if (s.type === Tok.Hue) {
+          return void 0;
+        }
+        res.s = s.value / 100;
+      }
+      if (l.type !== Tok.None) {
+        if (l.type === Tok.Hue) {
+          return void 0;
+        }
+        res.l = l.value / 100;
+      }
+      if (alpha.type !== Tok.None) {
+        res.alpha = Math.min(
+          1,
+          Math.max(
+            0,
+            alpha.type === Tok.Number ? alpha.value : alpha.value / 100
+          )
+        );
+      }
+      return res;
+    }
+    var parseHsl_default = parseHsl;
+    var definition7 = {
+      mode: "hsl",
+      toMode: {
+        rgb: convertHslToRgb
+      },
+      fromMode: {
+        rgb: convertRgbToHsl
+      },
+      channels: ["h", "s", "l", "alpha"],
+      ranges: {
+        h: [0, 360]
+      },
+      gamut: "rgb",
+      parse: [parseHsl_default, parseHslLegacy_default],
+      serialize: (c2) => `hsl(${c2.h !== void 0 ? c2.h : "none"} ${c2.s !== void 0 ? c2.s * 100 + "%" : "none"} ${c2.l !== void 0 ? c2.l * 100 + "%" : "none"}${c2.alpha < 1 ? ` / ${c2.alpha}` : ""})`,
+      interpolate: {
+        h: { use: interpolatorLinear, fixup: fixupHueShorter },
+        s: interpolatorLinear,
+        l: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      difference: {
+        h: differenceHueSaturation
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default7 = definition7;
+    function convertHsvToRgb({ h, s, v, alpha }) {
+      h = normalizeHue_default(h !== void 0 ? h : 0);
+      if (s === void 0) s = 0;
+      if (v === void 0) v = 0;
+      let f3 = Math.abs(h / 60 % 2 - 1);
+      let res;
+      switch (Math.floor(h / 60)) {
+        case 0:
+          res = { r: v, g: v * (1 - s * f3), b: v * (1 - s) };
+          break;
+        case 1:
+          res = { r: v * (1 - s * f3), g: v, b: v * (1 - s) };
+          break;
+        case 2:
+          res = { r: v * (1 - s), g: v, b: v * (1 - s * f3) };
+          break;
+        case 3:
+          res = { r: v * (1 - s), g: v * (1 - s * f3), b: v };
+          break;
+        case 4:
+          res = { r: v * (1 - s * f3), g: v * (1 - s), b: v };
+          break;
+        case 5:
+          res = { r: v, g: v * (1 - s), b: v * (1 - s * f3) };
+          break;
+        default:
+          res = { r: v * (1 - s), g: v * (1 - s), b: v * (1 - s) };
+      }
+      res.mode = "rgb";
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    }
+    function convertRgbToHsv({ r: r2, g, b, alpha }) {
+      if (r2 === void 0) r2 = 0;
+      if (g === void 0) g = 0;
+      if (b === void 0) b = 0;
+      let M3 = Math.max(r2, g, b), m = Math.min(r2, g, b);
+      let res = {
+        mode: "hsv",
+        s: M3 === 0 ? 0 : 1 - m / M3,
+        v: M3
+      };
+      if (M3 - m !== 0)
+        res.h = (M3 === r2 ? (g - b) / (M3 - m) + (g < b) * 6 : M3 === g ? (b - r2) / (M3 - m) + 2 : (r2 - g) / (M3 - m) + 4) * 60;
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    }
+    var definition8 = {
+      mode: "hsv",
+      toMode: {
+        rgb: convertHsvToRgb
+      },
+      parse: ["--hsv"],
+      serialize: "--hsv",
+      fromMode: {
+        rgb: convertRgbToHsv
+      },
+      channels: ["h", "s", "v", "alpha"],
+      ranges: {
+        h: [0, 360]
+      },
+      gamut: "rgb",
+      interpolate: {
+        h: { use: interpolatorLinear, fixup: fixupHueShorter },
+        s: interpolatorLinear,
+        v: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      difference: {
+        h: differenceHueSaturation
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default8 = definition8;
+    function convertHwbToRgb({ h, w, b, alpha }) {
+      if (w === void 0) w = 0;
+      if (b === void 0) b = 0;
+      if (w + b > 1) {
+        let s = w + b;
+        w /= s;
+        b /= s;
+      }
+      return convertHsvToRgb({
+        h,
+        s: b === 1 ? 1 : 1 - w / (1 - b),
+        v: 1 - b,
+        alpha
+      });
+    }
+    function convertRgbToHwb(rgba) {
+      let hsv2 = convertRgbToHsv(rgba);
+      if (hsv2 === void 0) return void 0;
+      let s = hsv2.s !== void 0 ? hsv2.s : 0;
+      let v = hsv2.v !== void 0 ? hsv2.v : 0;
+      let res = {
+        mode: "hwb",
+        w: (1 - s) * v,
+        b: 1 - v
+      };
+      if (hsv2.h !== void 0) res.h = hsv2.h;
+      if (hsv2.alpha !== void 0) res.alpha = hsv2.alpha;
+      return res;
+    }
+    function ParseHwb(color, parsed) {
+      if (!parsed || parsed[0] !== "hwb") {
+        return void 0;
+      }
+      const res = { mode: "hwb" };
+      const [, h, w, b, alpha] = parsed;
+      if (h.type !== Tok.None) {
+        if (h.type === Tok.Percentage) {
+          return void 0;
+        }
+        res.h = h.value;
+      }
+      if (w.type !== Tok.None) {
+        if (w.type === Tok.Hue) {
+          return void 0;
+        }
+        res.w = w.value / 100;
+      }
+      if (b.type !== Tok.None) {
+        if (b.type === Tok.Hue) {
+          return void 0;
+        }
+        res.b = b.value / 100;
+      }
+      if (alpha.type !== Tok.None) {
+        res.alpha = Math.min(
+          1,
+          Math.max(
+            0,
+            alpha.type === Tok.Number ? alpha.value : alpha.value / 100
+          )
+        );
+      }
+      return res;
+    }
+    var parseHwb_default = ParseHwb;
+    var definition9 = {
+      mode: "hwb",
+      toMode: {
+        rgb: convertHwbToRgb
+      },
+      fromMode: {
+        rgb: convertRgbToHwb
+      },
+      channels: ["h", "w", "b", "alpha"],
+      ranges: {
+        h: [0, 360]
+      },
+      gamut: "rgb",
+      parse: [parseHwb_default],
+      serialize: (c2) => `hwb(${c2.h !== void 0 ? c2.h : "none"} ${c2.w !== void 0 ? c2.w * 100 + "%" : "none"} ${c2.b !== void 0 ? c2.b * 100 + "%" : "none"}${c2.alpha < 1 ? ` / ${c2.alpha}` : ""})`,
+      interpolate: {
+        h: { use: interpolatorLinear, fixup: fixupHueShorter },
+        w: interpolatorLinear,
+        b: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      difference: {
+        h: differenceHueNaive
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default9 = definition9;
+    var YW = 203;
+    var M1 = 0.1593017578125;
+    var M2 = 78.84375;
+    var C1 = 0.8359375;
+    var C2 = 18.8515625;
+    var C3 = 18.6875;
+    function transferPqDecode(v) {
+      if (v < 0) return 0;
+      const c2 = Math.pow(v, 1 / M2);
+      return 1e4 * Math.pow(Math.max(0, c2 - C1) / (C2 - C3 * c2), 1 / M1);
+    }
+    function transferPqEncode(v) {
+      if (v < 0) return 0;
+      const c2 = Math.pow(v / 1e4, M1);
+      return Math.pow((C1 + C2 * c2) / (1 + C3 * c2), M2);
+    }
+    var toRel = (c2) => Math.max(c2 / YW, 0);
+    var convertItpToXyz65 = ({ i: i2, t, p: p4, alpha }) => {
+      if (i2 === void 0) i2 = 0;
+      if (t === void 0) t = 0;
+      if (p4 === void 0) p4 = 0;
+      const l = transferPqDecode(
+        i2 + 0.008609037037932761 * t + 0.11102962500302593 * p4
+      );
+      const m = transferPqDecode(
+        i2 - 0.00860903703793275 * t - 0.11102962500302599 * p4
+      );
+      const s = transferPqDecode(
+        i2 + 0.5600313357106791 * t - 0.32062717498731885 * p4
+      );
+      const res = {
+        mode: "xyz65",
+        x: toRel(
+          2.070152218389422 * l - 1.3263473389671556 * m + 0.2066510476294051 * s
+        ),
+        y: toRel(
+          0.3647385209748074 * l + 0.680566024947227 * m - 0.0453045459220346 * s
+        ),
+        z: toRel(
+          -0.049747207535812 * l - 0.0492609666966138 * m + 1.1880659249923042 * s
+        )
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertItpToXyz65_default = convertItpToXyz65;
+    var toAbs = (c2 = 0) => Math.max(c2 * YW, 0);
+    var convertXyz65ToItp = ({ x, y, z, alpha }) => {
+      const absX = toAbs(x);
+      const absY = toAbs(y);
+      const absZ = toAbs(z);
+      const l = transferPqEncode(
+        0.3592832590121217 * absX + 0.6976051147779502 * absY - 0.0358915932320289 * absZ
+      );
+      const m = transferPqEncode(
+        -0.1920808463704995 * absX + 1.1004767970374323 * absY + 0.0753748658519118 * absZ
+      );
+      const s = transferPqEncode(
+        0.0070797844607477 * absX + 0.0748396662186366 * absY + 0.8433265453898765 * absZ
+      );
+      const i2 = 0.5 * l + 0.5 * m;
+      const t = 1.61376953125 * l - 3.323486328125 * m + 1.709716796875 * s;
+      const p4 = 4.378173828125 * l - 4.24560546875 * m - 0.132568359375 * s;
+      const res = { mode: "itp", i: i2, t, p: p4 };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToItp_default = convertXyz65ToItp;
+    var definition10 = {
+      mode: "itp",
+      channels: ["i", "t", "p", "alpha"],
+      parse: ["--ictcp"],
+      serialize: "--ictcp",
+      toMode: {
+        xyz65: convertItpToXyz65_default,
+        rgb: (color) => convertXyz65ToRgb_default(convertItpToXyz65_default(color))
+      },
+      fromMode: {
+        xyz65: convertXyz65ToItp_default,
+        rgb: (color) => convertXyz65ToItp_default(convertRgbToXyz65_default(color))
+      },
+      ranges: {
+        i: [0, 0.581],
+        t: [-0.369, 0.272],
+        p: [-0.164, 0.331]
+      },
+      interpolate: {
+        i: interpolatorLinear,
+        t: interpolatorLinear,
+        p: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default10 = definition10;
+    var p = 134.03437499999998;
+    var d0 = 16295499532821565e-27;
+    var jabPqEncode = (v) => {
+      if (v < 0) return 0;
+      let vn3 = Math.pow(v / 1e4, M1);
+      return Math.pow((C1 + C2 * vn3) / (1 + C3 * vn3), p);
+    };
+    var abs = (v = 0) => Math.max(v * 203, 0);
+    var convertXyz65ToJab = ({ x, y, z, alpha }) => {
+      x = abs(x);
+      y = abs(y);
+      z = abs(z);
+      let xp = 1.15 * x - 0.15 * z;
+      let yp = 0.66 * y + 0.34 * x;
+      let l = jabPqEncode(0.41478972 * xp + 0.579999 * yp + 0.014648 * z);
+      let m = jabPqEncode(-0.20151 * xp + 1.120649 * yp + 0.0531008 * z);
+      let s = jabPqEncode(-0.0166008 * xp + 0.2648 * yp + 0.6684799 * z);
+      let i2 = (l + m) / 2;
+      let res = {
+        mode: "jab",
+        j: 0.44 * i2 / (1 - 0.56 * i2) - d0,
+        a: 3.524 * l - 4.066708 * m + 0.542708 * s,
+        b: 0.199076 * l + 1.096799 * m - 1.295875 * s
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToJab_default = convertXyz65ToJab;
+    var p2 = 134.03437499999998;
+    var d02 = 16295499532821565e-27;
+    var jabPqDecode = (v) => {
+      if (v < 0) return 0;
+      let vp = Math.pow(v, 1 / p2);
+      return 1e4 * Math.pow((C1 - vp) / (C3 * vp - C2), 1 / M1);
+    };
+    var rel = (v) => v / 203;
+    var convertJabToXyz65 = ({ j, a, b, alpha }) => {
+      if (j === void 0) j = 0;
+      if (a === void 0) a = 0;
+      if (b === void 0) b = 0;
+      let i2 = (j + d02) / (0.44 + 0.56 * (j + d02));
+      let l = jabPqDecode(i2 + 0.13860504 * a + 0.058047316 * b);
+      let m = jabPqDecode(i2 - 0.13860504 * a - 0.058047316 * b);
+      let s = jabPqDecode(i2 - 0.096019242 * a - 0.8118919 * b);
+      let res = {
+        mode: "xyz65",
+        x: rel(
+          1.661373024652174 * l - 0.914523081304348 * m + 0.23136208173913045 * s
+        ),
+        y: rel(
+          -0.3250758611844533 * l + 1.571847026732543 * m - 0.21825383453227928 * s
+        ),
+        z: rel(-0.090982811 * l - 0.31272829 * m + 1.5227666 * s)
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertJabToXyz65_default = convertJabToXyz65;
+    var convertRgbToJab = (rgb5) => {
+      let res = convertXyz65ToJab_default(convertRgbToXyz65_default(rgb5));
+      if (rgb5.r === rgb5.b && rgb5.b === rgb5.g) {
+        res.a = res.b = 0;
+      }
+      return res;
+    };
+    var convertRgbToJab_default = convertRgbToJab;
+    var convertJabToRgb = (color) => convertXyz65ToRgb_default(convertJabToXyz65_default(color));
+    var convertJabToRgb_default = convertJabToRgb;
+    var definition11 = {
+      mode: "jab",
+      channels: ["j", "a", "b", "alpha"],
+      parse: ["--jzazbz"],
+      serialize: "--jzazbz",
+      fromMode: {
+        rgb: convertRgbToJab_default,
+        xyz65: convertXyz65ToJab_default
+      },
+      toMode: {
+        rgb: convertJabToRgb_default,
+        xyz65: convertJabToXyz65_default
+      },
+      ranges: {
+        j: [0, 0.222],
+        a: [-0.109, 0.129],
+        b: [-0.185, 0.134]
+      },
+      interpolate: {
+        j: interpolatorLinear,
+        a: interpolatorLinear,
+        b: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default11 = definition11;
+    var convertJabToJch = ({ j, a, b, alpha }) => {
+      if (a === void 0) a = 0;
+      if (b === void 0) b = 0;
+      let c2 = Math.sqrt(a * a + b * b);
+      let res = {
+        mode: "jch",
+        j,
+        c: c2
+      };
+      if (c2) {
+        res.h = normalizeHue_default(Math.atan2(b, a) * 180 / Math.PI);
+      }
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertJabToJch_default = convertJabToJch;
+    var convertJchToJab = ({ j, c: c2, h, alpha }) => {
+      if (h === void 0) h = 0;
+      let res = {
+        mode: "jab",
+        j,
+        a: c2 ? c2 * Math.cos(h / 180 * Math.PI) : 0,
+        b: c2 ? c2 * Math.sin(h / 180 * Math.PI) : 0
+      };
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertJchToJab_default = convertJchToJab;
+    var definition12 = {
+      mode: "jch",
+      parse: ["--jzczhz"],
+      serialize: "--jzczhz",
+      toMode: {
+        jab: convertJchToJab_default,
+        rgb: (c2) => convertJabToRgb_default(convertJchToJab_default(c2))
+      },
+      fromMode: {
+        rgb: (c2) => convertJabToJch_default(convertRgbToJab_default(c2)),
+        jab: convertJabToJch_default
+      },
+      channels: ["j", "c", "h", "alpha"],
+      ranges: {
+        j: [0, 0.221],
+        c: [0, 0.19],
+        h: [0, 360]
+      },
+      interpolate: {
+        h: { use: interpolatorLinear, fixup: fixupHueShorter },
+        c: interpolatorLinear,
+        j: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      difference: {
+        h: differenceHueChroma
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default12 = definition12;
+    var k3 = Math.pow(29, 3) / Math.pow(3, 3);
+    var e3 = Math.pow(6, 3) / Math.pow(29, 3);
+    var fn4 = (v) => Math.pow(v, 3) > e3 ? Math.pow(v, 3) : (116 * v - 16) / k3;
+    var convertLabToXyz50 = ({ l, a, b, alpha }) => {
+      if (l === void 0) l = 0;
+      if (a === void 0) a = 0;
+      if (b === void 0) b = 0;
+      let fy = (l + 16) / 116;
+      let fx = a / 500 + fy;
+      let fz = fy - b / 200;
+      let res = {
+        mode: "xyz50",
+        x: fn4(fx) * D50.X,
+        y: fn4(fy) * D50.Y,
+        z: fn4(fz) * D50.Z
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertLabToXyz50_default = convertLabToXyz50;
+    var convertXyz50ToRgb = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = convertLrgbToRgb_default({
+        r: x * 3.1341359569958707 - y * 1.6173863321612538 - 0.4906619460083532 * z,
+        g: x * -0.978795502912089 + y * 1.916254567259524 + 0.03344273116131949 * z,
+        b: x * 0.07195537988411677 - y * 0.2289768264158322 + 1.405386058324125 * z
+      });
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz50ToRgb_default = convertXyz50ToRgb;
+    var convertLabToRgb = (lab2) => convertXyz50ToRgb_default(convertLabToXyz50_default(lab2));
+    var convertLabToRgb_default = convertLabToRgb;
+    var convertRgbToXyz50 = (rgb5) => {
+      let { r: r2, g, b, alpha } = convertRgbToLrgb_default(rgb5);
+      let res = {
+        mode: "xyz50",
+        x: 0.436065742824811 * r2 + 0.3851514688337912 * g + 0.14307845442264197 * b,
+        y: 0.22249319175623702 * r2 + 0.7168870538238823 * g + 0.06061979053616537 * b,
+        z: 0.013923904500943465 * r2 + 0.09708128566574634 * g + 0.7140993584005155 * b
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertRgbToXyz50_default = convertRgbToXyz50;
+    var f2 = (value) => value > e3 ? Math.cbrt(value) : (k3 * value + 16) / 116;
+    var convertXyz50ToLab = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let f0 = f2(x / D50.X);
+      let f1 = f2(y / D50.Y);
+      let f22 = f2(z / D50.Z);
+      let res = {
+        mode: "lab",
+        l: 116 * f1 - 16,
+        a: 500 * (f0 - f1),
+        b: 200 * (f1 - f22)
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz50ToLab_default = convertXyz50ToLab;
+    var convertRgbToLab = (rgb5) => {
+      let res = convertXyz50ToLab_default(convertRgbToXyz50_default(rgb5));
+      if (rgb5.r === rgb5.b && rgb5.b === rgb5.g) {
+        res.a = res.b = 0;
+      }
+      return res;
+    };
+    var convertRgbToLab_default = convertRgbToLab;
+    function parseLab(color, parsed) {
+      if (!parsed || parsed[0] !== "lab") {
+        return void 0;
+      }
+      const res = { mode: "lab" };
+      const [, l, a, b, alpha] = parsed;
+      if (l.type === Tok.Hue || a.type === Tok.Hue || b.type === Tok.Hue) {
+        return void 0;
+      }
+      if (l.type !== Tok.None) {
+        res.l = Math.min(Math.max(0, l.value), 100);
+      }
+      if (a.type !== Tok.None) {
+        res.a = a.type === Tok.Number ? a.value : a.value * 125 / 100;
+      }
+      if (b.type !== Tok.None) {
+        res.b = b.type === Tok.Number ? b.value : b.value * 125 / 100;
+      }
+      if (alpha.type !== Tok.None) {
+        res.alpha = Math.min(
+          1,
+          Math.max(
+            0,
+            alpha.type === Tok.Number ? alpha.value : alpha.value / 100
+          )
+        );
+      }
+      return res;
+    }
+    var parseLab_default = parseLab;
+    var definition13 = {
+      mode: "lab",
+      toMode: {
+        xyz50: convertLabToXyz50_default,
+        rgb: convertLabToRgb_default
+      },
+      fromMode: {
+        xyz50: convertXyz50ToLab_default,
+        rgb: convertRgbToLab_default
+      },
+      channels: ["l", "a", "b", "alpha"],
+      ranges: {
+        l: [0, 100],
+        a: [-125, 125],
+        b: [-125, 125]
+      },
+      parse: [parseLab_default],
+      serialize: (c2) => `lab(${c2.l !== void 0 ? c2.l : "none"} ${c2.a !== void 0 ? c2.a : "none"} ${c2.b !== void 0 ? c2.b : "none"}${c2.alpha < 1 ? ` / ${c2.alpha}` : ""})`,
+      interpolate: {
+        l: interpolatorLinear,
+        a: interpolatorLinear,
+        b: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default13 = definition13;
+    var definition14 = {
+      ...definition_default13,
+      mode: "lab65",
+      parse: ["--lab-d65"],
+      serialize: "--lab-d65",
+      toMode: {
+        xyz65: convertLab65ToXyz65_default,
+        rgb: convertLab65ToRgb_default
+      },
+      fromMode: {
+        xyz65: convertXyz65ToLab65_default,
+        rgb: convertRgbToLab65_default
+      },
+      ranges: {
+        l: [0, 100],
+        a: [-125, 125],
+        b: [-125, 125]
+      }
+    };
+    var definition_default14 = definition14;
+    function parseLch(color, parsed) {
+      if (!parsed || parsed[0] !== "lch") {
+        return void 0;
+      }
+      const res = { mode: "lch" };
+      const [, l, c2, h, alpha] = parsed;
+      if (l.type !== Tok.None) {
+        if (l.type === Tok.Hue) {
+          return void 0;
+        }
+        res.l = Math.min(Math.max(0, l.value), 100);
+      }
+      if (c2.type !== Tok.None) {
+        res.c = Math.max(
+          0,
+          c2.type === Tok.Number ? c2.value : c2.value * 150 / 100
+        );
+      }
+      if (h.type !== Tok.None) {
+        if (h.type === Tok.Percentage) {
+          return void 0;
+        }
+        res.h = h.value;
+      }
+      if (alpha.type !== Tok.None) {
+        res.alpha = Math.min(
+          1,
+          Math.max(
+            0,
+            alpha.type === Tok.Number ? alpha.value : alpha.value / 100
+          )
+        );
+      }
+      return res;
+    }
+    var parseLch_default = parseLch;
+    var definition15 = {
+      mode: "lch",
+      toMode: {
+        lab: convertLchToLab_default,
+        rgb: (c2) => convertLabToRgb_default(convertLchToLab_default(c2))
+      },
+      fromMode: {
+        rgb: (c2) => convertLabToLch_default(convertRgbToLab_default(c2)),
+        lab: convertLabToLch_default
+      },
+      channels: ["l", "c", "h", "alpha"],
+      ranges: {
+        l: [0, 100],
+        c: [0, 150],
+        h: [0, 360]
+      },
+      parse: [parseLch_default],
+      serialize: (c2) => `lch(${c2.l !== void 0 ? c2.l : "none"} ${c2.c !== void 0 ? c2.c : "none"} ${c2.h !== void 0 ? c2.h : "none"}${c2.alpha < 1 ? ` / ${c2.alpha}` : ""})`,
+      interpolate: {
+        h: { use: interpolatorLinear, fixup: fixupHueShorter },
+        c: interpolatorLinear,
+        l: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      difference: {
+        h: differenceHueChroma
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default15 = definition15;
+    var definition16 = {
+      ...definition_default15,
+      mode: "lch65",
+      parse: ["--lch-d65"],
+      serialize: "--lch-d65",
+      toMode: {
+        lab65: (c2) => convertLchToLab_default(c2, "lab65"),
+        rgb: (c2) => convertLab65ToRgb_default(convertLchToLab_default(c2, "lab65"))
+      },
+      fromMode: {
+        rgb: (c2) => convertLabToLch_default(convertRgbToLab65_default(c2), "lch65"),
+        lab65: (c2) => convertLabToLch_default(c2, "lch65")
+      },
+      ranges: {
+        l: [0, 100],
+        c: [0, 150],
+        h: [0, 360]
+      }
+    };
+    var definition_default16 = definition16;
+    var convertLuvToLchuv = ({ l, u, v, alpha }) => {
+      if (u === void 0) u = 0;
+      if (v === void 0) v = 0;
+      let c2 = Math.sqrt(u * u + v * v);
+      let res = {
+        mode: "lchuv",
+        l,
+        c: c2
+      };
+      if (c2) {
+        res.h = normalizeHue_default(Math.atan2(v, u) * 180 / Math.PI);
+      }
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertLuvToLchuv_default = convertLuvToLchuv;
+    var convertLchuvToLuv = ({ l, c: c2, h, alpha }) => {
+      if (h === void 0) h = 0;
+      let res = {
+        mode: "luv",
+        l,
+        u: c2 ? c2 * Math.cos(h / 180 * Math.PI) : 0,
+        v: c2 ? c2 * Math.sin(h / 180 * Math.PI) : 0
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertLchuvToLuv_default = convertLchuvToLuv;
+    var u_fn = (x, y, z) => 4 * x / (x + 15 * y + 3 * z);
+    var v_fn = (x, y, z) => 9 * y / (x + 15 * y + 3 * z);
+    var un = u_fn(D50.X, D50.Y, D50.Z);
+    var vn = v_fn(D50.X, D50.Y, D50.Z);
+    var l_fn = (value) => value <= e3 ? k3 * value : 116 * Math.cbrt(value) - 16;
+    var convertXyz50ToLuv = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let l = l_fn(y / D50.Y);
+      let u = u_fn(x, y, z);
+      let v = v_fn(x, y, z);
+      if (!isFinite(u) || !isFinite(v)) {
+        l = u = v = 0;
+      } else {
+        u = 13 * l * (u - un);
+        v = 13 * l * (v - vn);
+      }
+      let res = {
+        mode: "luv",
+        l,
+        u,
+        v
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz50ToLuv_default = convertXyz50ToLuv;
+    var u_fn2 = (x, y, z) => 4 * x / (x + 15 * y + 3 * z);
+    var v_fn2 = (x, y, z) => 9 * y / (x + 15 * y + 3 * z);
+    var un2 = u_fn2(D50.X, D50.Y, D50.Z);
+    var vn2 = v_fn2(D50.X, D50.Y, D50.Z);
+    var convertLuvToXyz50 = ({ l, u, v, alpha }) => {
+      if (l === void 0) l = 0;
+      if (l === 0) {
+        return { mode: "xyz50", x: 0, y: 0, z: 0 };
+      }
+      if (u === void 0) u = 0;
+      if (v === void 0) v = 0;
+      let up = u / (13 * l) + un2;
+      let vp = v / (13 * l) + vn2;
+      let y = D50.Y * (l <= 8 ? l / k3 : Math.pow((l + 16) / 116, 3));
+      let x = y * (9 * up) / (4 * vp);
+      let z = y * (12 - 3 * up - 20 * vp) / (4 * vp);
+      let res = { mode: "xyz50", x, y, z };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertLuvToXyz50_default = convertLuvToXyz50;
+    var convertRgbToLchuv = (rgb5) => convertLuvToLchuv_default(convertXyz50ToLuv_default(convertRgbToXyz50_default(rgb5)));
+    var convertLchuvToRgb = (lchuv2) => convertXyz50ToRgb_default(convertLuvToXyz50_default(convertLchuvToLuv_default(lchuv2)));
+    var definition17 = {
+      mode: "lchuv",
+      toMode: {
+        luv: convertLchuvToLuv_default,
+        rgb: convertLchuvToRgb
+      },
+      fromMode: {
+        rgb: convertRgbToLchuv,
+        luv: convertLuvToLchuv_default
+      },
+      channels: ["l", "c", "h", "alpha"],
+      parse: ["--lchuv"],
+      serialize: "--lchuv",
+      ranges: {
+        l: [0, 100],
+        c: [0, 176.956],
+        h: [0, 360]
+      },
+      interpolate: {
+        h: { use: interpolatorLinear, fixup: fixupHueShorter },
+        c: interpolatorLinear,
+        l: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      },
+      difference: {
+        h: differenceHueChroma
+      },
+      average: {
+        h: averageAngle
+      }
+    };
+    var definition_default17 = definition17;
+    var definition18 = {
+      ...definition_default,
+      mode: "lrgb",
+      toMode: {
+        rgb: convertLrgbToRgb_default
+      },
+      fromMode: {
+        rgb: convertRgbToLrgb_default
+      },
+      parse: ["srgb-linear"],
+      serialize: "srgb-linear"
+    };
+    var definition_default18 = definition18;
+    var definition19 = {
+      mode: "luv",
+      toMode: {
+        xyz50: convertLuvToXyz50_default,
+        rgb: (luv2) => convertXyz50ToRgb_default(convertLuvToXyz50_default(luv2))
+      },
+      fromMode: {
+        xyz50: convertXyz50ToLuv_default,
+        rgb: (rgb5) => convertXyz50ToLuv_default(convertRgbToXyz50_default(rgb5))
+      },
+      channels: ["l", "u", "v", "alpha"],
+      parse: ["--luv"],
+      serialize: "--luv",
+      ranges: {
+        l: [0, 100],
+        u: [-84.936, 175.042],
+        v: [-125.882, 87.243]
+      },
+      interpolate: {
+        l: interpolatorLinear,
+        u: interpolatorLinear,
+        v: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default19 = definition19;
+    var convertLrgbToOklab = ({ r: r2, g, b, alpha }) => {
+      if (r2 === void 0) r2 = 0;
+      if (g === void 0) g = 0;
+      if (b === void 0) b = 0;
+      let L = Math.cbrt(
+        0.412221469470763 * r2 + 0.5363325372617348 * g + 0.0514459932675022 * b
+      );
+      let M3 = Math.cbrt(
+        0.2119034958178252 * r2 + 0.6806995506452344 * g + 0.1073969535369406 * b
+      );
+      let S = Math.cbrt(
+        0.0883024591900564 * r2 + 0.2817188391361215 * g + 0.6299787016738222 * b
+      );
+      let res = {
+        mode: "oklab",
+        l: 0.210454268309314 * L + 0.7936177747023054 * M3 - 0.0040720430116193 * S,
+        a: 1.9779985324311684 * L - 2.42859224204858 * M3 + 0.450593709617411 * S,
+        b: 0.0259040424655478 * L + 0.7827717124575296 * M3 - 0.8086757549230774 * S
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertLrgbToOklab_default = convertLrgbToOklab;
+    var convertRgbToOklab = (rgb5) => {
+      let res = convertLrgbToOklab_default(convertRgbToLrgb_default(rgb5));
+      if (rgb5.r === rgb5.b && rgb5.b === rgb5.g) {
+        res.a = res.b = 0;
+      }
+      return res;
+    };
+    var convertRgbToOklab_default = convertRgbToOklab;
+    var convertOklabToLrgb = ({ l, a, b, alpha }) => {
+      if (l === void 0) l = 0;
+      if (a === void 0) a = 0;
+      if (b === void 0) b = 0;
+      let L = Math.pow(l + 0.3963377773761749 * a + 0.2158037573099136 * b, 3);
+      let M3 = Math.pow(l - 0.1055613458156586 * a - 0.0638541728258133 * b, 3);
+      let S = Math.pow(l - 0.0894841775298119 * a - 1.2914855480194092 * b, 3);
+      let res = {
+        mode: "lrgb",
+        r: 4.076741636075957 * L - 3.3077115392580616 * M3 + 0.2309699031821044 * S,
+        g: -1.2684379732850317 * L + 2.6097573492876887 * M3 - 0.3413193760026573 * S,
+        b: -0.0041960761386756 * L - 0.7034186179359362 * M3 + 1.7076146940746117 * S
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertOklabToLrgb_default = convertOklabToLrgb;
+    var convertOklabToRgb = (c2) => convertLrgbToRgb_default(convertOklabToLrgb_default(c2));
+    var convertOklabToRgb_default = convertOklabToRgb;
+    function toe(x) {
+      const k_1 = 0.206;
+      const k_2 = 0.03;
+      const k_3 = (1 + k_1) / (1 + k_2);
+      return 0.5 * (k_3 * x - k_1 + Math.sqrt((k_3 * x - k_1) * (k_3 * x - k_1) + 4 * k_2 * k_3 * x));
+    }
+    function toe_inv(x) {
+      const k_1 = 0.206;
+      const k_2 = 0.03;
+      const k_3 = (1 + k_1) / (1 + k_2);
+      return (x * x + k_1 * x) / (k_3 * (x + k_2));
+    }
+    function compute_max_saturation(a, b) {
+      let k0, k1, k22, k32, k4, wl, wm, ws;
+      if (-1.88170328 * a - 0.80936493 * b > 1) {
+        k0 = 1.19086277;
+        k1 = 1.76576728;
+        k22 = 0.59662641;
+        k32 = 0.75515197;
+        k4 = 0.56771245;
+        wl = 4.0767416621;
+        wm = -3.3077115913;
+        ws = 0.2309699292;
+      } else if (1.81444104 * a - 1.19445276 * b > 1) {
+        k0 = 0.73956515;
+        k1 = -0.45954404;
+        k22 = 0.08285427;
+        k32 = 0.1254107;
+        k4 = 0.14503204;
+        wl = -1.2684380046;
+        wm = 2.6097574011;
+        ws = -0.3413193965;
+      } else {
+        k0 = 1.35733652;
+        k1 = -915799e-8;
+        k22 = -1.1513021;
+        k32 = -0.50559606;
+        k4 = 692167e-8;
+        wl = -0.0041960863;
+        wm = -0.7034186147;
+        ws = 1.707614701;
+      }
+      let S = k0 + k1 * a + k22 * b + k32 * a * a + k4 * a * b;
+      let k_l = 0.3963377774 * a + 0.2158037573 * b;
+      let k_m = -0.1055613458 * a - 0.0638541728 * b;
+      let k_s = -0.0894841775 * a - 1.291485548 * b;
+      {
+        let l_ = 1 + S * k_l;
+        let m_ = 1 + S * k_m;
+        let s_ = 1 + S * k_s;
+        let l = l_ * l_ * l_;
+        let m = m_ * m_ * m_;
+        let s = s_ * s_ * s_;
+        let l_dS = 3 * k_l * l_ * l_;
+        let m_dS = 3 * k_m * m_ * m_;
+        let s_dS = 3 * k_s * s_ * s_;
+        let l_dS2 = 6 * k_l * k_l * l_;
+        let m_dS2 = 6 * k_m * k_m * m_;
+        let s_dS2 = 6 * k_s * k_s * s_;
+        let f3 = wl * l + wm * m + ws * s;
+        let f1 = wl * l_dS + wm * m_dS + ws * s_dS;
+        let f22 = wl * l_dS2 + wm * m_dS2 + ws * s_dS2;
+        S = S - f3 * f1 / (f1 * f1 - 0.5 * f3 * f22);
+      }
+      return S;
+    }
+    function find_cusp(a, b) {
+      let S_cusp = compute_max_saturation(a, b);
+      let rgb5 = convertOklabToLrgb_default({ l: 1, a: S_cusp * a, b: S_cusp * b });
+      let L_cusp = Math.cbrt(1 / Math.max(rgb5.r, rgb5.g, rgb5.b));
+      let C_cusp = L_cusp * S_cusp;
+      return [L_cusp, C_cusp];
+    }
+    function find_gamut_intersection(a, b, L1, C12, L0, cusp = null) {
+      if (!cusp) {
+        cusp = find_cusp(a, b);
+      }
+      let t;
+      if ((L1 - L0) * cusp[1] - (cusp[0] - L0) * C12 <= 0) {
+        t = cusp[1] * L0 / (C12 * cusp[0] + cusp[1] * (L0 - L1));
+      } else {
+        t = cusp[1] * (L0 - 1) / (C12 * (cusp[0] - 1) + cusp[1] * (L0 - L1));
+        {
+          let dL = L1 - L0;
+          let dC = C12;
+          let k_l = 0.3963377774 * a + 0.2158037573 * b;
+          let k_m = -0.1055613458 * a - 0.0638541728 * b;
+          let k_s = -0.0894841775 * a - 1.291485548 * b;
+          let l_dt = dL + dC * k_l;
+          let m_dt = dL + dC * k_m;
+          let s_dt = dL + dC * k_s;
+          {
+            let L = L0 * (1 - t) + t * L1;
+            let C = t * C12;
+            let l_ = L + C * k_l;
+            let m_ = L + C * k_m;
+            let s_ = L + C * k_s;
+            let l = l_ * l_ * l_;
+            let m = m_ * m_ * m_;
+            let s = s_ * s_ * s_;
+            let ldt = 3 * l_dt * l_ * l_;
+            let mdt = 3 * m_dt * m_ * m_;
+            let sdt = 3 * s_dt * s_ * s_;
+            let ldt2 = 6 * l_dt * l_dt * l_;
+            let mdt2 = 6 * m_dt * m_dt * m_;
+            let sdt2 = 6 * s_dt * s_dt * s_;
+            let r2 = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s - 1;
+            let r1 = 4.0767416621 * ldt - 3.3077115913 * mdt + 0.2309699292 * sdt;
+            let r22 = 4.0767416621 * ldt2 - 3.3077115913 * mdt2 + 0.2309699292 * sdt2;
+            let u_r = r1 / (r1 * r1 - 0.5 * r2 * r22);
+            let t_r = -r2 * u_r;
+            let g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s - 1;
+            let g1 = -1.2684380046 * ldt + 2.6097574011 * mdt - 0.3413193965 * sdt;
+            let g2 = -1.2684380046 * ldt2 + 2.6097574011 * mdt2 - 0.3413193965 * sdt2;
+            let u_g = g1 / (g1 * g1 - 0.5 * g * g2);
+            let t_g = -g * u_g;
+            let b2 = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s - 1;
+            let b1 = -0.0041960863 * ldt - 0.7034186147 * mdt + 1.707614701 * sdt;
+            let b22 = -0.0041960863 * ldt2 - 0.7034186147 * mdt2 + 1.707614701 * sdt2;
+            let u_b = b1 / (b1 * b1 - 0.5 * b2 * b22);
+            let t_b = -b2 * u_b;
+            t_r = u_r >= 0 ? t_r : 1e6;
+            t_g = u_g >= 0 ? t_g : 1e6;
+            t_b = u_b >= 0 ? t_b : 1e6;
+            t += Math.min(t_r, Math.min(t_g, t_b));
+          }
+        }
+      }
+      return t;
+    }
+    function get_ST_max(a_, b_, cusp = null) {
+      if (!cusp) {
+        cusp = find_cusp(a_, b_);
+      }
+      let L = cusp[0];
+      let C = cusp[1];
+      return [C / L, C / (1 - L)];
+    }
+    function get_Cs(L, a_, b_) {
+      let cusp = find_cusp(a_, b_);
+      let C_max = find_gamut_intersection(a_, b_, L, 1, L, cusp);
+      let ST_max = get_ST_max(a_, b_, cusp);
+      let S_mid = 0.11516993 + 1 / (7.4477897 + 4.1590124 * b_ + a_ * (-2.19557347 + 1.75198401 * b_ + a_ * (-2.13704948 - 10.02301043 * b_ + a_ * (-4.24894561 + 5.38770819 * b_ + 4.69891013 * a_))));
+      let T_mid = 0.11239642 + 1 / (1.6132032 - 0.68124379 * b_ + a_ * (0.40370612 + 0.90148123 * b_ + a_ * (-0.27087943 + 0.6122399 * b_ + a_ * (299215e-8 - 0.45399568 * b_ - 0.14661872 * a_))));
+      let k4 = C_max / Math.min(L * ST_max[0], (1 - L) * ST_max[1]);
+      let C_a = L * S_mid;
+      let C_b = (1 - L) * T_mid;
+      let C_mid = 0.9 * k4 * Math.sqrt(
+        Math.sqrt(
+          1 / (1 / (C_a * C_a * C_a * C_a) + 1 / (C_b * C_b * C_b * C_b))
+        )
+      );
+      C_a = L * 0.4;
+      C_b = (1 - L) * 0.8;
+      let C_0 = Math.sqrt(1 / (1 / (C_a * C_a) + 1 / (C_b * C_b)));
+      return [C_0, C_mid, C_max];
+    }
+    function convertOklabToOkhsl(lab2) {
+      const l = lab2.l !== void 0 ? lab2.l : 0;
+      const a = lab2.a !== void 0 ? lab2.a : 0;
+      const b = lab2.b !== void 0 ? lab2.b : 0;
+      const ret = { mode: "okhsl", l: toe(l) };
+      if (lab2.alpha !== void 0) {
+        ret.alpha = lab2.alpha;
+      }
+      let c2 = Math.sqrt(a * a + b * b);
+      if (!c2) {
+        ret.s = 0;
+        return ret;
+      }
+      let [C_0, C_mid, C_max] = get_Cs(l, a / c2, b / c2);
+      let s;
+      if (c2 < C_mid) {
+        let k_0 = 0;
+        let k_1 = 0.8 * C_0;
+        let k_2 = 1 - k_1 / C_mid;
+        let t = (c2 - k_0) / (k_1 + k_2 * (c2 - k_0));
+        s = t * 0.8;
+      } else {
+        let k_0 = C_mid;
+        let k_1 = 0.2 * C_mid * C_mid * 1.25 * 1.25 / C_0;
+        let k_2 = 1 - k_1 / (C_max - C_mid);
+        let t = (c2 - k_0) / (k_1 + k_2 * (c2 - k_0));
+        s = 0.8 + 0.2 * t;
+      }
+      if (s) {
+        ret.s = s;
+        ret.h = normalizeHue_default(Math.atan2(b, a) * 180 / Math.PI);
+      }
+      return ret;
+    }
+    function convertOkhslToOklab(hsl3) {
+      let h = hsl3.h !== void 0 ? hsl3.h : 0;
+      let s = hsl3.s !== void 0 ? hsl3.s : 0;
+      let l = hsl3.l !== void 0 ? hsl3.l : 0;
+      const ret = { mode: "oklab", l: toe_inv(l) };
+      if (hsl3.alpha !== void 0) {
+        ret.alpha = hsl3.alpha;
+      }
+      if (!s || l === 1) {
+        ret.a = ret.b = 0;
+        return ret;
+      }
+      let a_ = Math.cos(h / 180 * Math.PI);
+      let b_ = Math.sin(h / 180 * Math.PI);
+      let [C_0, C_mid, C_max] = get_Cs(ret.l, a_, b_);
+      let t, k_0, k_1, k_2;
+      if (s < 0.8) {
+        t = 1.25 * s;
+        k_0 = 0;
+        k_1 = 0.8 * C_0;
+        k_2 = 1 - k_1 / C_mid;
+      } else {
+        t = 5 * (s - 0.8);
+        k_0 = C_mid;
+        k_1 = 0.2 * C_mid * C_mid * 1.25 * 1.25 / C_0;
+        k_2 = 1 - k_1 / (C_max - C_mid);
+      }
+      let C = k_0 + t * k_1 / (1 - k_2 * t);
+      ret.a = C * a_;
+      ret.b = C * b_;
+      return ret;
+    }
+    var modeOkhsl = {
+      ...definition_default7,
+      mode: "okhsl",
+      channels: ["h", "s", "l", "alpha"],
+      parse: ["--okhsl"],
+      serialize: "--okhsl",
+      fromMode: {
+        oklab: convertOklabToOkhsl,
+        rgb: (c2) => convertOklabToOkhsl(convertRgbToOklab_default(c2))
+      },
+      toMode: {
+        oklab: convertOkhslToOklab,
+        rgb: (c2) => convertOklabToRgb_default(convertOkhslToOklab(c2))
+      }
+    };
+    var modeOkhsl_default = modeOkhsl;
+    function convertOklabToOkhsv(lab2) {
+      let l = lab2.l !== void 0 ? lab2.l : 0;
+      let a = lab2.a !== void 0 ? lab2.a : 0;
+      let b = lab2.b !== void 0 ? lab2.b : 0;
+      let c2 = Math.sqrt(a * a + b * b);
+      let a_ = c2 ? a / c2 : 1;
+      let b_ = c2 ? b / c2 : 1;
+      let [S_max, T] = get_ST_max(a_, b_);
+      let S_0 = 0.5;
+      let k4 = 1 - S_0 / S_max;
+      let t = T / (c2 + l * T);
+      let L_v = t * l;
+      let C_v = t * c2;
+      let L_vt = toe_inv(L_v);
+      let C_vt = C_v * L_vt / L_v;
+      let rgb_scale = convertOklabToLrgb_default({ l: L_vt, a: a_ * C_vt, b: b_ * C_vt });
+      let scale_L = Math.cbrt(
+        1 / Math.max(rgb_scale.r, rgb_scale.g, rgb_scale.b, 0)
+      );
+      l = l / scale_L;
+      c2 = c2 / scale_L * toe(l) / l;
+      l = toe(l);
+      const ret = {
+        mode: "okhsv",
+        s: c2 ? (S_0 + T) * C_v / (T * S_0 + T * k4 * C_v) : 0,
+        v: l ? l / L_v : 0
+      };
+      if (ret.s) {
+        ret.h = normalizeHue_default(Math.atan2(b, a) * 180 / Math.PI);
+      }
+      if (lab2.alpha !== void 0) {
+        ret.alpha = lab2.alpha;
+      }
+      return ret;
+    }
+    function convertOkhsvToOklab(hsv2) {
+      const ret = { mode: "oklab" };
+      if (hsv2.alpha !== void 0) {
+        ret.alpha = hsv2.alpha;
+      }
+      const h = hsv2.h !== void 0 ? hsv2.h : 0;
+      const s = hsv2.s !== void 0 ? hsv2.s : 0;
+      const v = hsv2.v !== void 0 ? hsv2.v : 0;
+      const a_ = Math.cos(h / 180 * Math.PI);
+      const b_ = Math.sin(h / 180 * Math.PI);
+      const [S_max, T] = get_ST_max(a_, b_);
+      const S_0 = 0.5;
+      const k4 = 1 - S_0 / S_max;
+      const L_v = 1 - s * S_0 / (S_0 + T - T * k4 * s);
+      const C_v = s * T * S_0 / (S_0 + T - T * k4 * s);
+      const L_vt = toe_inv(L_v);
+      const C_vt = C_v * L_vt / L_v;
+      const rgb_scale = convertOklabToLrgb_default({
+        l: L_vt,
+        a: a_ * C_vt,
+        b: b_ * C_vt
+      });
+      const scale_L = Math.cbrt(
+        1 / Math.max(rgb_scale.r, rgb_scale.g, rgb_scale.b, 0)
+      );
+      const L_new = toe_inv(v * L_v);
+      const C = C_v * L_new / L_v;
+      ret.l = L_new * scale_L;
+      ret.a = C * a_ * scale_L;
+      ret.b = C * b_ * scale_L;
+      return ret;
+    }
+    var modeOkhsv = {
+      ...definition_default8,
+      mode: "okhsv",
+      channels: ["h", "s", "v", "alpha"],
+      parse: ["--okhsv"],
+      serialize: "--okhsv",
+      fromMode: {
+        oklab: convertOklabToOkhsv,
+        rgb: (c2) => convertOklabToOkhsv(convertRgbToOklab_default(c2))
+      },
+      toMode: {
+        oklab: convertOkhsvToOklab,
+        rgb: (c2) => convertOklabToRgb_default(convertOkhsvToOklab(c2))
+      }
+    };
+    var modeOkhsv_default = modeOkhsv;
+    function parseOklab(color, parsed) {
+      if (!parsed || parsed[0] !== "oklab") {
+        return void 0;
+      }
+      const res = { mode: "oklab" };
+      const [, l, a, b, alpha] = parsed;
+      if (l.type === Tok.Hue || a.type === Tok.Hue || b.type === Tok.Hue) {
+        return void 0;
+      }
+      if (l.type !== Tok.None) {
+        res.l = Math.min(
+          Math.max(0, l.type === Tok.Number ? l.value : l.value / 100),
+          1
+        );
+      }
+      if (a.type !== Tok.None) {
+        res.a = a.type === Tok.Number ? a.value : a.value * 0.4 / 100;
+      }
+      if (b.type !== Tok.None) {
+        res.b = b.type === Tok.Number ? b.value : b.value * 0.4 / 100;
+      }
+      if (alpha.type !== Tok.None) {
+        res.alpha = Math.min(
+          1,
+          Math.max(
+            0,
+            alpha.type === Tok.Number ? alpha.value : alpha.value / 100
+          )
+        );
+      }
+      return res;
+    }
+    var parseOklab_default = parseOklab;
+    var definition20 = {
+      ...definition_default13,
+      mode: "oklab",
+      toMode: {
+        lrgb: convertOklabToLrgb_default,
+        rgb: convertOklabToRgb_default
+      },
+      fromMode: {
+        lrgb: convertLrgbToOklab_default,
+        rgb: convertRgbToOklab_default
+      },
+      ranges: {
+        l: [0, 1],
+        a: [-0.4, 0.4],
+        b: [-0.4, 0.4]
+      },
+      parse: [parseOklab_default],
+      serialize: (c2) => `oklab(${c2.l !== void 0 ? c2.l : "none"} ${c2.a !== void 0 ? c2.a : "none"} ${c2.b !== void 0 ? c2.b : "none"}${c2.alpha < 1 ? ` / ${c2.alpha}` : ""})`
+    };
+    var definition_default20 = definition20;
+    function parseOklch(color, parsed) {
+      if (!parsed || parsed[0] !== "oklch") {
+        return void 0;
+      }
+      const res = { mode: "oklch" };
+      const [, l, c2, h, alpha] = parsed;
+      if (l.type !== Tok.None) {
+        if (l.type === Tok.Hue) {
+          return void 0;
+        }
+        res.l = Math.min(
+          Math.max(0, l.type === Tok.Number ? l.value : l.value / 100),
+          1
+        );
+      }
+      if (c2.type !== Tok.None) {
+        res.c = Math.max(
+          0,
+          c2.type === Tok.Number ? c2.value : c2.value * 0.4 / 100
+        );
+      }
+      if (h.type !== Tok.None) {
+        if (h.type === Tok.Percentage) {
+          return void 0;
+        }
+        res.h = h.value;
+      }
+      if (alpha.type !== Tok.None) {
+        res.alpha = Math.min(
+          1,
+          Math.max(
+            0,
+            alpha.type === Tok.Number ? alpha.value : alpha.value / 100
+          )
+        );
+      }
+      return res;
+    }
+    var parseOklch_default = parseOklch;
+    var definition21 = {
+      ...definition_default15,
+      mode: "oklch",
+      toMode: {
+        oklab: (c2) => convertLchToLab_default(c2, "oklab"),
+        rgb: (c2) => convertOklabToRgb_default(convertLchToLab_default(c2, "oklab"))
+      },
+      fromMode: {
+        rgb: (c2) => convertLabToLch_default(convertRgbToOklab_default(c2), "oklch"),
+        oklab: (c2) => convertLabToLch_default(c2, "oklch")
+      },
+      parse: [parseOklch_default],
+      serialize: (c2) => `oklch(${c2.l !== void 0 ? c2.l : "none"} ${c2.c !== void 0 ? c2.c : "none"} ${c2.h !== void 0 ? c2.h : "none"}${c2.alpha < 1 ? ` / ${c2.alpha}` : ""})`,
+      ranges: {
+        l: [0, 1],
+        c: [0, 0.4],
+        h: [0, 360]
+      }
+    };
+    var definition_default21 = definition21;
+    var convertP3ToXyz65 = (rgb5) => {
+      let { r: r2, g, b, alpha } = convertRgbToLrgb_default(rgb5);
+      let res = {
+        mode: "xyz65",
+        x: 0.486570948648216 * r2 + 0.265667693169093 * g + 0.1982172852343625 * b,
+        y: 0.2289745640697487 * r2 + 0.6917385218365062 * g + 0.079286914093745 * b,
+        z: 0 * r2 + 0.0451133818589026 * g + 1.043944368900976 * b
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertP3ToXyz65_default = convertP3ToXyz65;
+    var convertXyz65ToP3 = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = convertLrgbToRgb_default(
+        {
+          r: x * 2.4934969119414263 - y * 0.9313836179191242 - 0.402710784450717 * z,
+          g: x * -0.8294889695615749 + y * 1.7626640603183465 + 0.0236246858419436 * z,
+          b: x * 0.0358458302437845 - y * 0.0761723892680418 + 0.9568845240076871 * z
+        },
+        "p3"
+      );
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToP3_default = convertXyz65ToP3;
+    var definition22 = {
+      ...definition_default,
+      mode: "p3",
+      parse: ["display-p3"],
+      serialize: "display-p3",
+      fromMode: {
+        rgb: (color) => convertXyz65ToP3_default(convertRgbToXyz65_default(color)),
+        xyz65: convertXyz65ToP3_default
+      },
+      toMode: {
+        rgb: (color) => convertXyz65ToRgb_default(convertP3ToXyz65_default(color)),
+        xyz65: convertP3ToXyz65_default
+      }
+    };
+    var definition_default22 = definition22;
+    var gamma2 = (v) => {
+      let abs3 = Math.abs(v);
+      if (abs3 >= 1 / 512) {
+        return Math.sign(v) * Math.pow(abs3, 1 / 1.8);
+      }
+      return 16 * v;
+    };
+    var convertXyz50ToProphoto = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = {
+        mode: "prophoto",
+        r: gamma2(
+          x * 1.3457868816471585 - y * 0.2555720873797946 - 0.0511018649755453 * z
+        ),
+        g: gamma2(
+          x * -0.5446307051249019 + y * 1.5082477428451466 + 0.0205274474364214 * z
+        ),
+        b: gamma2(x * 0 + y * 0 + 1.2119675456389452 * z)
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz50ToProphoto_default = convertXyz50ToProphoto;
+    var linearize2 = (v = 0) => {
+      let abs3 = Math.abs(v);
+      if (abs3 >= 16 / 512) {
+        return Math.sign(v) * Math.pow(abs3, 1.8);
+      }
+      return v / 16;
+    };
+    var convertProphotoToXyz50 = (prophoto2) => {
+      let r2 = linearize2(prophoto2.r);
+      let g = linearize2(prophoto2.g);
+      let b = linearize2(prophoto2.b);
+      let res = {
+        mode: "xyz50",
+        x: 0.7977666449006423 * r2 + 0.1351812974005331 * g + 0.0313477341283922 * b,
+        y: 0.2880748288194013 * r2 + 0.7118352342418731 * g + 899369387256e-16 * b,
+        z: 0 * r2 + 0 * g + 0.8251046025104602 * b
+      };
+      if (prophoto2.alpha !== void 0) {
+        res.alpha = prophoto2.alpha;
+      }
+      return res;
+    };
+    var convertProphotoToXyz50_default = convertProphotoToXyz50;
+    var definition23 = {
+      ...definition_default,
+      mode: "prophoto",
+      parse: ["prophoto-rgb"],
+      serialize: "prophoto-rgb",
+      fromMode: {
+        xyz50: convertXyz50ToProphoto_default,
+        rgb: (color) => convertXyz50ToProphoto_default(convertRgbToXyz50_default(color))
+      },
+      toMode: {
+        xyz50: convertProphotoToXyz50_default,
+        rgb: (color) => convertXyz50ToRgb_default(convertProphotoToXyz50_default(color))
+      }
+    };
+    var definition_default23 = definition23;
+    var \u03B1 = 1.09929682680944;
+    var \u03B2 = 0.018053968510807;
+    var gamma3 = (v) => {
+      const abs3 = Math.abs(v);
+      if (abs3 > \u03B2) {
+        return (Math.sign(v) || 1) * (\u03B1 * Math.pow(abs3, 0.45) - (\u03B1 - 1));
+      }
+      return 4.5 * v;
+    };
+    var convertXyz65ToRec2020 = ({ x, y, z, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = {
+        mode: "rec2020",
+        r: gamma3(
+          x * 1.7166511879712683 - y * 0.3556707837763925 - 0.2533662813736599 * z
+        ),
+        g: gamma3(
+          x * -0.6666843518324893 + y * 1.6164812366349395 + 0.0157685458139111 * z
+        ),
+        b: gamma3(
+          x * 0.0176398574453108 - y * 0.0427706132578085 + 0.9421031212354739 * z
+        )
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToRec2020_default = convertXyz65ToRec2020;
+    var \u03B12 = 1.09929682680944;
+    var \u03B22 = 0.018053968510807;
+    var linearize3 = (v = 0) => {
+      let abs3 = Math.abs(v);
+      if (abs3 < \u03B22 * 4.5) {
+        return v / 4.5;
+      }
+      return (Math.sign(v) || 1) * Math.pow((abs3 + \u03B12 - 1) / \u03B12, 1 / 0.45);
+    };
+    var convertRec2020ToXyz65 = (rec20202) => {
+      let r2 = linearize3(rec20202.r);
+      let g = linearize3(rec20202.g);
+      let b = linearize3(rec20202.b);
+      let res = {
+        mode: "xyz65",
+        x: 0.6369580483012911 * r2 + 0.1446169035862083 * g + 0.1688809751641721 * b,
+        y: 0.262700212011267 * r2 + 0.6779980715188708 * g + 0.059301716469862 * b,
+        z: 0 * r2 + 0.0280726930490874 * g + 1.0609850577107909 * b
+      };
+      if (rec20202.alpha !== void 0) {
+        res.alpha = rec20202.alpha;
+      }
+      return res;
+    };
+    var convertRec2020ToXyz65_default = convertRec2020ToXyz65;
+    var definition24 = {
+      ...definition_default,
+      mode: "rec2020",
+      fromMode: {
+        xyz65: convertXyz65ToRec2020_default,
+        rgb: (color) => convertXyz65ToRec2020_default(convertRgbToXyz65_default(color))
+      },
+      toMode: {
+        xyz65: convertRec2020ToXyz65_default,
+        rgb: (color) => convertXyz65ToRgb_default(convertRec2020ToXyz65_default(color))
+      },
+      parse: ["rec2020"],
+      serialize: "rec2020"
+    };
+    var definition_default24 = definition24;
+    var bias = 0.0037930732552754493;
+    var bias_cbrt = Math.cbrt(bias);
+    var transfer = (v) => Math.cbrt(v) - bias_cbrt;
+    var convertRgbToXyb = (color) => {
+      const { r: r2, g, b, alpha } = convertRgbToLrgb_default(color);
+      const l = transfer(0.3 * r2 + 0.622 * g + 0.078 * b + bias);
+      const m = transfer(0.23 * r2 + 0.692 * g + 0.078 * b + bias);
+      const s = transfer(
+        0.2434226892454782 * r2 + 0.2047674442449682 * g + 0.5518098665095535 * b + bias
+      );
+      const res = {
+        mode: "xyb",
+        x: (l - m) / 2,
+        y: (l + m) / 2,
+        /* Apply default chroma from luma (subtract Y from B) */
+        b: s - (l + m) / 2
+      };
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertRgbToXyb_default = convertRgbToXyb;
+    var transfer2 = (v) => Math.pow(v + bias_cbrt, 3);
+    var convertXybToRgb = ({ x, y, b, alpha }) => {
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (b === void 0) b = 0;
+      const l = transfer2(x + y) - bias;
+      const m = transfer2(y - x) - bias;
+      const s = transfer2(b + y) - bias;
+      const res = convertLrgbToRgb_default({
+        r: 11.031566904639861 * l - 9.866943908131562 * m - 0.16462299650829934 * s,
+        g: -3.2541473810744237 * l + 4.418770377582723 * m - 0.16462299650829934 * s,
+        b: -3.6588512867136815 * l + 2.7129230459360922 * m + 1.9459282407775895 * s
+      });
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertXybToRgb_default = convertXybToRgb;
+    var definition25 = {
+      mode: "xyb",
+      channels: ["x", "y", "b", "alpha"],
+      parse: ["--xyb"],
+      serialize: "--xyb",
+      toMode: {
+        rgb: convertXybToRgb_default
+      },
+      fromMode: {
+        rgb: convertRgbToXyb_default
+      },
+      ranges: {
+        x: [-0.0154, 0.0281],
+        y: [0, 0.8453],
+        b: [-0.2778, 0.388]
+      },
+      interpolate: {
+        x: interpolatorLinear,
+        y: interpolatorLinear,
+        b: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default25 = definition25;
+    var definition26 = {
+      mode: "xyz50",
+      parse: ["xyz-d50"],
+      serialize: "xyz-d50",
+      toMode: {
+        rgb: convertXyz50ToRgb_default,
+        lab: convertXyz50ToLab_default
+      },
+      fromMode: {
+        rgb: convertRgbToXyz50_default,
+        lab: convertLabToXyz50_default
+      },
+      channels: ["x", "y", "z", "alpha"],
+      ranges: {
+        x: [0, 0.964],
+        y: [0, 0.999],
+        z: [0, 0.825]
+      },
+      interpolate: {
+        x: interpolatorLinear,
+        y: interpolatorLinear,
+        z: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default26 = definition26;
+    var convertXyz65ToXyz50 = (xyz652) => {
+      let { x, y, z, alpha } = xyz652;
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = {
+        mode: "xyz50",
+        x: 1.0479298208405488 * x + 0.0229467933410191 * y - 0.0501922295431356 * z,
+        y: 0.0296278156881593 * x + 0.990434484573249 * y - 0.0170738250293851 * z,
+        z: -0.0092430581525912 * x + 0.0150551448965779 * y + 0.7518742899580008 * z
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz65ToXyz50_default = convertXyz65ToXyz50;
+    var convertXyz50ToXyz65 = (xyz502) => {
+      let { x, y, z, alpha } = xyz502;
+      if (x === void 0) x = 0;
+      if (y === void 0) y = 0;
+      if (z === void 0) z = 0;
+      let res = {
+        mode: "xyz65",
+        x: 0.9554734527042182 * x - 0.0230985368742614 * y + 0.0632593086610217 * z,
+        y: -0.0283697069632081 * x + 1.0099954580058226 * y + 0.021041398966943 * z,
+        z: 0.0123140016883199 * x - 0.0205076964334779 * y + 1.3303659366080753 * z
+      };
+      if (alpha !== void 0) {
+        res.alpha = alpha;
+      }
+      return res;
+    };
+    var convertXyz50ToXyz65_default = convertXyz50ToXyz65;
+    var definition27 = {
+      mode: "xyz65",
+      toMode: {
+        rgb: convertXyz65ToRgb_default,
+        xyz50: convertXyz65ToXyz50_default
+      },
+      fromMode: {
+        rgb: convertRgbToXyz65_default,
+        xyz50: convertXyz50ToXyz65_default
+      },
+      ranges: {
+        x: [0, 0.95],
+        y: [0, 1],
+        z: [0, 1.088]
+      },
+      channels: ["x", "y", "z", "alpha"],
+      parse: ["xyz", "xyz-d65"],
+      serialize: "xyz-d65",
+      interpolate: {
+        x: interpolatorLinear,
+        y: interpolatorLinear,
+        z: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default27 = definition27;
+    var convertRgbToYiq = ({ r: r2, g, b, alpha }) => {
+      if (r2 === void 0) r2 = 0;
+      if (g === void 0) g = 0;
+      if (b === void 0) b = 0;
+      const res = {
+        mode: "yiq",
+        y: 0.29889531 * r2 + 0.58662247 * g + 0.11448223 * b,
+        i: 0.59597799 * r2 - 0.2741761 * g - 0.32180189 * b,
+        q: 0.21147017 * r2 - 0.52261711 * g + 0.31114694 * b
+      };
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertRgbToYiq_default = convertRgbToYiq;
+    var convertYiqToRgb = ({ y, i: i2, q, alpha }) => {
+      if (y === void 0) y = 0;
+      if (i2 === void 0) i2 = 0;
+      if (q === void 0) q = 0;
+      const res = {
+        mode: "rgb",
+        r: y + 0.95608445 * i2 + 0.6208885 * q,
+        g: y - 0.27137664 * i2 - 0.6486059 * q,
+        b: y - 1.10561724 * i2 + 1.70250126 * q
+      };
+      if (alpha !== void 0) res.alpha = alpha;
+      return res;
+    };
+    var convertYiqToRgb_default = convertYiqToRgb;
+    var definition28 = {
+      mode: "yiq",
+      toMode: {
+        rgb: convertYiqToRgb_default
+      },
+      fromMode: {
+        rgb: convertRgbToYiq_default
+      },
+      channels: ["y", "i", "q", "alpha"],
+      parse: ["--yiq"],
+      serialize: "--yiq",
+      ranges: {
+        i: [-0.595, 0.595],
+        q: [-0.522, 0.522]
+      },
+      interpolate: {
+        y: interpolatorLinear,
+        i: interpolatorLinear,
+        q: interpolatorLinear,
+        alpha: { use: interpolatorLinear, fixup: fixupAlpha }
+      }
+    };
+    var definition_default28 = definition28;
+    var r = (value, precision) => Math.round(value * (precision = Math.pow(10, precision))) / precision;
+    var round = (precision = 4) => (value) => typeof value === "number" ? r(value, precision) : value;
+    var round_default = round;
+    var twoDecimals = round_default(2);
+    var clamp = (value) => Math.max(0, Math.min(1, value || 0));
+    var fixup = (value) => Math.round(clamp(value) * 255);
+    var rgb = converter_default("rgb");
+    var hsl = converter_default("hsl");
+    var serializeHex = (color) => {
+      if (color === void 0) {
+        return void 0;
+      }
+      let r2 = fixup(color.r);
+      let g = fixup(color.g);
+      let b = fixup(color.b);
+      return "#" + (1 << 24 | r2 << 16 | g << 8 | b).toString(16).slice(1);
+    };
+    var serializeHex8 = (color) => {
+      if (color === void 0) {
+        return void 0;
+      }
+      let a = fixup(color.alpha !== void 0 ? color.alpha : 1);
+      return serializeHex(color) + (1 << 8 | a).toString(16).slice(1);
+    };
+    var serializeRgb = (color) => {
+      if (color === void 0) {
+        return void 0;
+      }
+      let r2 = fixup(color.r);
+      let g = fixup(color.g);
+      let b = fixup(color.b);
+      if (color.alpha === void 0 || color.alpha === 1) {
+        return `rgb(${r2}, ${g}, ${b})`;
+      } else {
+        return `rgba(${r2}, ${g}, ${b}, ${twoDecimals(clamp(color.alpha))})`;
+      }
+    };
+    var serializeHsl = (color) => {
+      if (color === void 0) {
+        return void 0;
+      }
+      const h = twoDecimals(color.h || 0);
+      const s = twoDecimals(clamp(color.s) * 100) + "%";
+      const l = twoDecimals(clamp(color.l) * 100) + "%";
+      if (color.alpha === void 0 || color.alpha === 1) {
+        return `hsl(${h}, ${s}, ${l})`;
+      } else {
+        return `hsla(${h}, ${s}, ${l}, ${twoDecimals(clamp(color.alpha))})`;
+      }
+    };
+    var formatCss = (c2) => {
+      const color = prepare_default(c2);
+      if (!color) {
+        return void 0;
+      }
+      const def = getMode(color.mode);
+      if (!def.serialize || typeof def.serialize === "string") {
+        let res = `color(${def.serialize || `--${color.mode}`} `;
+        def.channels.forEach((ch, i2) => {
+          if (ch !== "alpha") {
+            res += (i2 ? " " : "") + (color[ch] !== void 0 ? color[ch] : "none");
+          }
+        });
+        if (color.alpha !== void 0 && color.alpha < 1) {
+          res += ` / ${color.alpha}`;
+        }
+        return res + ")";
+      }
+      if (typeof def.serialize === "function") {
+        return def.serialize(color);
+      }
+      return void 0;
+    };
+    var formatHex = (c2) => serializeHex(rgb(c2));
+    var formatHex8 = (c2) => serializeHex8(rgb(c2));
+    var formatRgb = (c2) => serializeRgb(rgb(c2));
+    var formatHsl = (c2) => serializeHsl(hsl(c2));
+    var BLENDS = {
+      normal: (b, s) => s,
+      multiply: (b, s) => b * s,
+      screen: (b, s) => b + s - b * s,
+      "hard-light": (b, s) => s < 0.5 ? b * 2 * s : 2 * s * (1 - b) - 1,
+      overlay: (b, s) => b < 0.5 ? s * 2 * b : 2 * b * (1 - s) - 1,
+      darken: (b, s) => Math.min(b, s),
+      lighten: (b, s) => Math.max(b, s),
+      "color-dodge": (b, s) => b === 0 ? 0 : s === 1 ? 1 : Math.min(1, b / (1 - s)),
+      "color-burn": (b, s) => b === 1 ? 1 : s === 0 ? 0 : 1 - Math.min(1, (1 - b) / s),
+      "soft-light": (b, s) => s < 0.5 ? b - (1 - 2 * s) * b * (1 - b) : b + (2 * s - 1) * ((b < 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b)) - b),
+      difference: (b, s) => Math.abs(b - s),
+      exclusion: (b, s) => b + s - 2 * b * s
+    };
+    var blend = (colors, type = "normal", mode = "rgb") => {
+      let fn5 = typeof type === "function" ? type : BLENDS[type];
+      let conv = converter_default(mode);
+      let channels = getMode(mode).channels;
+      let converted = colors.map((c2) => {
+        let cc = conv(c2);
+        if (cc.alpha === void 0) {
+          cc.alpha = 1;
+        }
+        return cc;
+      });
+      return converted.reduce((b, s) => {
+        if (b === void 0) return s;
+        let alpha = s.alpha + b.alpha * (1 - s.alpha);
+        return channels.reduce(
+          (res, ch) => {
+            if (ch !== "alpha") {
+              if (alpha === 0) {
+                res[ch] = 0;
+              } else {
+                res[ch] = s.alpha * (1 - b.alpha) * s[ch] + s.alpha * b.alpha * fn5(b[ch], s[ch]) + (1 - s.alpha) * b.alpha * b[ch];
+                res[ch] = Math.max(0, Math.min(1, res[ch] / alpha));
+              }
+            }
+            return res;
+          },
+          { mode, alpha }
+        );
+      });
+    };
+    var blend_default = blend;
+    var rand = ([min2, max]) => min2 + Math.random() * (max - min2);
+    var to_intervals = (constraints) => Object.keys(constraints).reduce((o, k4) => {
+      let v = constraints[k4];
+      o[k4] = Array.isArray(v) ? v : [v, v];
+      return o;
+    }, {});
+    var random = (mode = "rgb", constraints = {}) => {
+      let def = getMode(mode);
+      let limits = to_intervals(constraints);
+      return def.channels.reduce(
+        (res, ch) => {
+          if (limits.alpha || ch !== "alpha") {
+            res[ch] = rand(limits[ch] || def.ranges[ch]);
+          }
+          return res;
+        },
+        { mode }
+      );
+    };
+    var random_default = random;
+    var mapper = (fn5, mode = "rgb", preserve_mode = false) => {
+      let channels = mode ? getMode(mode).channels : null;
+      let conv = mode ? converter_default(mode) : prepare_default;
+      return (color) => {
+        let conv_color = conv(color);
+        if (!conv_color) {
+          return void 0;
+        }
+        let res = (channels || getMode(conv_color.mode).channels).reduce(
+          (res2, ch) => {
+            let v = fn5(conv_color[ch], ch, conv_color, mode);
+            if (v !== void 0 && !isNaN(v)) {
+              res2[ch] = v;
+            }
+            return res2;
+          },
+          { mode: conv_color.mode }
+        );
+        if (!preserve_mode) {
+          return res;
+        }
+        let prep = prepare_default(color);
+        if (prep && prep.mode !== res.mode) {
+          return converter_default(prep.mode)(res);
+        }
+        return res;
+      };
+    };
+    var mapAlphaMultiply = (v, ch, c2) => {
+      if (ch !== "alpha") {
+        return (v || 0) * (c2.alpha !== void 0 ? c2.alpha : 1);
+      }
+      return v;
+    };
+    var mapAlphaDivide = (v, ch, c2) => {
+      if (ch !== "alpha" && c2.alpha !== 0) {
+        return (v || 0) / (c2.alpha !== void 0 ? c2.alpha : 1);
+      }
+      return v;
+    };
+    var mapTransferLinear = (slope = 1, intercept = 0) => (v, ch) => {
+      if (ch !== "alpha") {
+        return v * slope + intercept;
+      }
+      return v;
+    };
+    var mapTransferGamma = (amplitude = 1, exponent = 1, offset = 0) => (v, ch) => {
+      if (ch !== "alpha") {
+        return amplitude * Math.pow(v, exponent) + offset;
+      }
+      return v;
+    };
+    var normalizePositions = (arr) => {
+      if (arr[0] === void 0) {
+        arr[0] = 0;
+      }
+      if (arr[arr.length - 1] === void 0) {
+        arr[arr.length - 1] = 1;
+      }
+      let i2 = 1;
+      let j;
+      let from_idx;
+      let from_pos;
+      let inc;
+      while (i2 < arr.length) {
+        if (arr[i2] === void 0) {
+          from_idx = i2;
+          from_pos = arr[i2 - 1];
+          j = i2;
+          while (arr[j] === void 0) j++;
+          inc = (arr[j] - from_pos) / (j - i2 + 1);
+          while (i2 < j) {
+            arr[i2] = from_pos + (i2 + 1 - from_idx) * inc;
+            i2++;
+          }
+        } else if (arr[i2] < arr[i2 - 1]) {
+          arr[i2] = arr[i2 - 1];
+        }
+        i2++;
+      }
+      return arr;
+    };
+    var normalizePositions_default = normalizePositions;
+    var midpoint = (H = 0.5) => (t) => H <= 0 ? 1 : H >= 1 ? 0 : Math.pow(t, Math.log(0.5) / Math.log(H));
+    var midpoint_default = midpoint;
+    var isfn2 = (o) => typeof o === "function";
+    var isobj = (o) => o && typeof o === "object";
+    var isnum = (o) => typeof o === "number";
+    var interpolate_fn = (colors, mode = "rgb", overrides, premap) => {
+      let def = getMode(mode);
+      let conv = converter_default(mode);
+      let conv_colors = [];
+      let positions = [];
+      let fns = {};
+      colors.forEach((val) => {
+        if (Array.isArray(val)) {
+          conv_colors.push(conv(val[0]));
+          positions.push(val[1]);
+        } else if (isnum(val) || isfn2(val)) {
+          fns[positions.length] = val;
+        } else {
+          conv_colors.push(conv(val));
+          positions.push(void 0);
+        }
+      });
+      normalizePositions_default(positions);
+      let fixed = def.channels.reduce((res, ch) => {
+        let ffn;
+        if (isobj(overrides) && isobj(overrides[ch]) && overrides[ch].fixup) {
+          ffn = overrides[ch].fixup;
+        } else if (isobj(def.interpolate[ch]) && def.interpolate[ch].fixup) {
+          ffn = def.interpolate[ch].fixup;
+        } else {
+          ffn = (v) => v;
+        }
+        res[ch] = ffn(conv_colors.map((color) => color[ch]));
+        return res;
+      }, {});
+      if (premap) {
+        let ccolors = conv_colors.map((color, idx) => {
+          return def.channels.reduce(
+            (c2, ch) => {
+              c2[ch] = fixed[ch][idx];
+              return c2;
+            },
+            { mode }
+          );
+        });
+        fixed = def.channels.reduce((res, ch) => {
+          res[ch] = ccolors.map((c2) => {
+            let v = premap(c2[ch], ch, c2, mode);
+            return isNaN(v) ? void 0 : v;
+          });
+          return res;
+        }, {});
+      }
+      let interpolators = def.channels.reduce((res, ch) => {
+        let ifn;
+        if (isfn2(overrides)) {
+          ifn = overrides;
+        } else if (isobj(overrides) && isfn2(overrides[ch])) {
+          ifn = overrides[ch];
+        } else if (isobj(overrides) && isobj(overrides[ch]) && overrides[ch].use) {
+          ifn = overrides[ch].use;
+        } else if (isfn2(def.interpolate[ch])) {
+          ifn = def.interpolate[ch];
+        } else if (isobj(def.interpolate[ch])) {
+          ifn = def.interpolate[ch].use;
+        }
+        res[ch] = ifn(fixed[ch]);
+        return res;
+      }, {});
+      let n = conv_colors.length - 1;
+      return (t) => {
+        t = Math.min(Math.max(0, t), 1);
+        if (t <= positions[0]) {
+          return conv_colors[0];
+        }
+        if (t > positions[n]) {
+          return conv_colors[n];
+        }
+        let idx = 0;
+        while (positions[idx] < t) idx++;
+        let start = positions[idx - 1];
+        let delta = positions[idx] - start;
+        let P = (t - start) / delta;
+        let fn5 = fns[idx] || fns[0];
+        if (fn5 !== void 0) {
+          if (isnum(fn5)) {
+            fn5 = midpoint_default((fn5 - start) / delta);
+          }
+          P = fn5(P);
+        }
+        let t0 = (idx - 1 + P) / n;
+        return def.channels.reduce(
+          (res, channel) => {
+            let val = interpolators[channel](t0);
+            if (val !== void 0) {
+              res[channel] = val;
+            }
+            return res;
+          },
+          { mode }
+        );
+      };
+    };
+    var interpolate = (colors, mode = "rgb", overrides) => interpolate_fn(colors, mode, overrides);
+    var interpolateWith = (premap, postmap) => (colors, mode = "rgb", overrides) => {
+      let post = postmap ? mapper(postmap, mode) : void 0;
+      let it = interpolate_fn(colors, mode, overrides, premap);
+      return post ? (t) => post(it(t)) : it;
+    };
+    var interpolateWithPremultipliedAlpha = interpolateWith(
+      mapAlphaMultiply,
+      mapAlphaDivide
+    );
+    var mod = (v, l) => (v + l) % l;
+    var bspline = (Vim2, Vim1, Vi, Vip1, t) => {
+      let t2 = t * t;
+      let t3 = t2 * t;
+      return ((1 - 3 * t + 3 * t2 - t3) * Vim2 + (4 - 6 * t2 + 3 * t3) * Vim1 + (1 + 3 * t + 3 * t2 - 3 * t3) * Vi + t3 * Vip1) / 6;
+    };
+    var interpolatorSplineBasis = (arr) => (t) => {
+      let classes = arr.length - 1;
+      let i2 = t >= 1 ? classes - 1 : Math.max(0, Math.floor(t * classes));
+      return bspline(
+        i2 > 0 ? arr[i2 - 1] : 2 * arr[i2] - arr[i2 + 1],
+        arr[i2],
+        arr[i2 + 1],
+        i2 < classes - 1 ? arr[i2 + 2] : 2 * arr[i2 + 1] - arr[i2],
+        (t - i2 / classes) * classes
+      );
+    };
+    var interpolatorSplineBasisClosed = (arr) => (t) => {
+      const classes = arr.length - 1;
+      const i2 = Math.floor(t * classes);
+      return bspline(
+        arr[mod(i2 - 1, arr.length)],
+        arr[mod(i2, arr.length)],
+        arr[mod(i2 + 1, arr.length)],
+        arr[mod(i2 + 2, arr.length)],
+        (t - i2 / classes) * classes
+      );
+    };
+    var solve = (v) => {
+      let i2;
+      let n = v.length - 1;
+      let c2 = new Array(n);
+      let _v = new Array(n);
+      let sol = new Array(n);
+      c2[1] = 1 / 4;
+      _v[1] = (6 * v[1] - v[0]) / 4;
+      for (i2 = 2; i2 < n; ++i2) {
+        c2[i2] = 1 / (4 - c2[i2 - 1]);
+        _v[i2] = (6 * v[i2] - (i2 == n - 1 ? v[n] : 0) - _v[i2 - 1]) * c2[i2];
+      }
+      sol[0] = v[0];
+      sol[n] = v[n];
+      if (n - 1 > 0) {
+        sol[n - 1] = _v[n - 1];
+      }
+      for (i2 = n - 2; i2 > 0; --i2) {
+        sol[i2] = _v[i2] - c2[i2] * sol[i2 + 1];
+      }
+      return sol;
+    };
+    var interpolatorSplineNatural = (arr) => interpolatorSplineBasis(solve(arr));
+    var interpolatorSplineNaturalClosed = (arr) => interpolatorSplineBasisClosed(solve(arr));
+    var sgn = Math.sign;
+    var min = Math.min;
+    var abs2 = Math.abs;
+    var mono = (arr) => {
+      let n = arr.length - 1;
+      let s = [];
+      let p4 = [];
+      let yp = [];
+      for (let i2 = 0; i2 < n; i2++) {
+        s.push((arr[i2 + 1] - arr[i2]) * n);
+        p4.push(i2 > 0 ? 0.5 * (arr[i2 + 1] - arr[i2 - 1]) * n : void 0);
+        yp.push(
+          i2 > 0 ? (sgn(s[i2 - 1]) + sgn(s[i2])) * min(abs2(s[i2 - 1]), abs2(s[i2]), 0.5 * abs2(p4[i2])) : void 0
+        );
+      }
+      return [s, p4, yp];
+    };
+    var interpolator = (arr, yp, s) => {
+      let n = arr.length - 1;
+      let n2 = n * n;
+      return (t) => {
+        let i2;
+        if (t >= 1) {
+          i2 = n - 1;
+        } else {
+          i2 = Math.max(0, Math.floor(t * n));
+        }
+        let t1 = t - i2 / n;
+        let t2 = t1 * t1;
+        let t3 = t2 * t1;
+        return (yp[i2] + yp[i2 + 1] - 2 * s[i2]) * n2 * t3 + (3 * s[i2] - 2 * yp[i2] - yp[i2 + 1]) * n * t2 + yp[i2] * t1 + arr[i2];
+      };
+    };
+    var interpolatorSplineMonotone = (arr) => {
+      if (arr.length < 3) {
+        return interpolatorLinear(arr);
+      }
+      let n = arr.length - 1;
+      let [s, , yp] = mono(arr);
+      yp[0] = s[0];
+      yp[n] = s[n - 1];
+      return interpolator(arr, yp, s);
+    };
+    var interpolatorSplineMonotone2 = (arr) => {
+      if (arr.length < 3) {
+        return interpolatorLinear(arr);
+      }
+      let n = arr.length - 1;
+      let [s, p4, yp] = mono(arr);
+      p4[0] = (arr[1] * 2 - arr[0] * 1.5 - arr[2] * 0.5) * n;
+      p4[n] = (arr[n] * 1.5 - arr[n - 1] * 2 + arr[n - 2] * 0.5) * n;
+      yp[0] = p4[0] * s[0] <= 0 ? 0 : abs2(p4[0]) > 2 * abs2(s[0]) ? 2 * s[0] : p4[0];
+      yp[n] = p4[n] * s[n - 1] <= 0 ? 0 : abs2(p4[n]) > 2 * abs2(s[n - 1]) ? 2 * s[n - 1] : p4[n];
+      return interpolator(arr, yp, s);
+    };
+    var interpolatorSplineMonotoneClosed = (arr) => {
+      let n = arr.length - 1;
+      let [s, p4, yp] = mono(arr);
+      p4[0] = 0.5 * (arr[1] - arr[n]) * n;
+      p4[n] = 0.5 * (arr[0] - arr[n - 1]) * n;
+      let s_m1 = (arr[0] - arr[n]) * n;
+      let s_n = s_m1;
+      yp[0] = (sgn(s_m1) + sgn(s[0])) * min(abs2(s_m1), abs2(s[0]), 0.5 * abs2(p4[0]));
+      yp[n] = (sgn(s[n - 1]) + sgn(s_n)) * min(abs2(s[n - 1]), abs2(s_n), 0.5 * abs2(p4[n]));
+      return interpolator(arr, yp, s);
+    };
+    var gamma4 = (\u03B3 = 1) => \u03B3 === 1 ? (t) => t : (t) => Math.pow(t, \u03B3);
+    var gamma_default = gamma4;
+    var samples = (n = 2, \u03B3 = 1) => {
+      let ease = gamma_default(\u03B3);
+      if (n < 2) {
+        return n < 1 ? [] : [ease(0.5)];
+      }
+      let res = [];
+      for (let i2 = 0; i2 < n; i2++) {
+        res.push(ease(i2 / (n - 1)));
+      }
+      return res;
+    };
+    var samples_default = samples;
+    var rgb2 = converter_default("rgb");
+    var fixup_rgb = (c2) => {
+      const res = {
+        mode: c2.mode,
+        r: Math.max(0, Math.min(c2.r !== void 0 ? c2.r : 0, 1)),
+        g: Math.max(0, Math.min(c2.g !== void 0 ? c2.g : 0, 1)),
+        b: Math.max(0, Math.min(c2.b !== void 0 ? c2.b : 0, 1))
+      };
+      if (c2.alpha !== void 0) {
+        res.alpha = c2.alpha;
+      }
+      return res;
+    };
+    var to_displayable_srgb = (c2) => fixup_rgb(rgb2(c2));
+    var inrange_rgb = (c2) => {
+      return c2 !== void 0 && (c2.r === void 0 || c2.r >= 0 && c2.r <= 1) && (c2.g === void 0 || c2.g >= 0 && c2.g <= 1) && (c2.b === void 0 || c2.b >= 0 && c2.b <= 1);
+    };
+    function displayable(color) {
+      return inrange_rgb(rgb2(color));
+    }
+    function inGamut(mode = "rgb") {
+      const { gamut } = getMode(mode);
+      if (!gamut) {
+        return (color) => true;
+      }
+      const conv = converter_default(typeof gamut === "string" ? gamut : mode);
+      return (color) => inrange_rgb(conv(color));
+    }
+    function clampRgb(color) {
+      color = prepare_default(color);
+      if (color === void 0 || displayable(color)) return color;
+      let conv = converter_default(color.mode);
+      return conv(to_displayable_srgb(color));
+    }
+    function clampGamut(mode = "rgb") {
+      const { gamut } = getMode(mode);
+      if (!gamut) {
+        return (color) => prepare_default(color);
+      }
+      const destMode = typeof gamut === "string" ? gamut : mode;
+      const destConv = converter_default(destMode);
+      const inDestGamut = inGamut(destMode);
+      return (color) => {
+        const original = prepare_default(color);
+        if (!original) {
+          return void 0;
+        }
+        const converted = destConv(original);
+        if (inDestGamut(converted)) {
+          return original;
+        }
+        const clamped = fixup_rgb(converted);
+        if (original.mode === clamped.mode) {
+          return clamped;
+        }
+        return converter_default(original.mode)(clamped);
+      };
+    }
+    function clampChroma(color, mode = "lch", rgbGamut = "rgb") {
+      color = prepare_default(color);
+      let inDestinationGamut = rgbGamut === "rgb" ? displayable : inGamut(rgbGamut);
+      let clipToGamut = rgbGamut === "rgb" ? to_displayable_srgb : clampGamut(rgbGamut);
+      if (color === void 0 || inDestinationGamut(color)) return color;
+      let conv = converter_default(color.mode);
+      color = converter_default(mode)(color);
+      let clamped = { ...color, c: 0 };
+      if (!inDestinationGamut(clamped)) {
+        return conv(clipToGamut(clamped));
+      }
+      let start = 0;
+      let end = color.c !== void 0 ? color.c : 0;
+      let range = getMode(mode).ranges.c;
+      let resolution = (range[1] - range[0]) / Math.pow(2, 13);
+      let _last_good_c = clamped.c;
+      while (end - start > resolution) {
+        clamped.c = start + (end - start) * 0.5;
+        if (inDestinationGamut(clamped)) {
+          _last_good_c = clamped.c;
+          start = clamped.c;
+        } else {
+          end = clamped.c;
+        }
+      }
+      return conv(
+        inDestinationGamut(clamped) ? clamped : { ...clamped, c: _last_good_c }
+      );
+    }
+    function toGamut(dest = "rgb", mode = "oklch", delta = differenceEuclidean("oklch"), jnd = 0.02) {
+      const destConv = converter_default(dest);
+      const destMode = getMode(dest);
+      if (!destMode.gamut) {
+        return (color) => destConv(color);
+      }
+      const inDestinationGamut = inGamut(dest);
+      const clipToGamut = clampGamut(dest);
+      const ucs = converter_default(mode);
+      const { ranges } = getMode(mode);
+      if (!ranges.l || !ranges.c) {
+        throw new Error("LCH-like space expected");
+      }
+      return (color) => {
+        color = prepare_default(color);
+        if (color === void 0) {
+          return void 0;
+        }
+        const candidate = { ...ucs(color) };
+        if (candidate.l === void 0) candidate.l = 0;
+        if (candidate.c === void 0) candidate.c = 0;
+        if (candidate.l >= ranges.l[1]) {
+          const res = { ...destMode.white, mode: dest };
+          if (color.alpha !== void 0) {
+            res.alpha = color.alpha;
+          }
+          return res;
+        }
+        if (candidate.l <= ranges.l[0]) {
+          const res = { ...destMode.black, mode: dest };
+          if (color.alpha !== void 0) {
+            res.alpha = color.alpha;
+          }
+          return res;
+        }
+        if (inDestinationGamut(candidate)) {
+          return destConv(candidate);
+        }
+        let start = 0;
+        let end = candidate.c;
+        let epsilon = (ranges.c[1] - ranges.c[0]) / 4e3;
+        let clipped = clipToGamut(candidate);
+        while (end - start > epsilon) {
+          candidate.c = (start + end) * 0.5;
+          clipped = clipToGamut(candidate);
+          if (inDestinationGamut(candidate) || delta && jnd > 0 && delta(candidate, clipped) <= jnd) {
+            start = candidate.c;
+          } else {
+            end = candidate.c;
+          }
+        }
+        return destConv(inDestinationGamut(candidate) ? candidate : clipped);
+      };
+    }
+    var nearest = (colors, metric = differenceEuclidean(), accessor = (d) => d) => {
+      let arr = colors.map((c2, idx) => ({ color: accessor(c2), i: idx }));
+      return (color, n = 1, \u03C4 = Infinity) => {
+        if (isFinite(n)) {
+          n = Math.max(1, Math.min(n, arr.length - 1));
+        }
+        arr.forEach((c2) => {
+          c2.d = metric(color, c2.color);
+        });
+        return arr.sort((a, b) => a.d - b.d).slice(0, n).filter((c2) => c2.d < \u03C4).map((c2) => colors[c2.i]);
+      };
+    };
+    var nearest_default = nearest;
+    var minzero = (v) => Math.max(v, 0);
+    var clamp2 = (v) => Math.max(Math.min(v, 1), 0);
+    var lerp2 = (a, b, t) => a === void 0 || b === void 0 ? void 0 : a + t * (b - a);
+    var matrixSepia = (amount) => {
+      let a = 1 - clamp2(amount);
+      return [
+        0.393 + 0.607 * a,
+        0.769 - 0.769 * a,
+        0.189 - 0.189 * a,
+        0,
+        0.349 - 0.349 * a,
+        0.686 + 0.314 * a,
+        0.168 - 0.168 * a,
+        0,
+        0.272 - 0.272 * a,
+        0.534 - 0.534 * a,
+        0.131 + 0.869 * a,
+        0,
+        0,
+        0,
+        0,
+        1
+      ];
+    };
+    var matrixSaturate = (sat) => {
+      let s = minzero(sat);
+      return [
+        0.213 + 0.787 * s,
+        0.715 - 0.715 * s,
+        0.072 - 0.072 * s,
+        0,
+        0.213 - 0.213 * s,
+        0.715 + 0.285 * s,
+        0.072 - 0.072 * s,
+        0,
+        0.213 - 0.213 * s,
+        0.715 - 0.715 * s,
+        0.072 + 0.928 * s,
+        0,
+        0,
+        0,
+        0,
+        1
+      ];
+    };
+    var matrixGrayscale = (amount) => {
+      let a = 1 - clamp2(amount);
+      return [
+        0.2126 + 0.7874 * a,
+        0.7152 - 0.7152 * a,
+        0.0722 - 0.0722 * a,
+        0,
+        0.2126 - 0.2126 * a,
+        0.7152 + 0.2848 * a,
+        0.0722 - 0.0722 * a,
+        0,
+        0.2126 - 0.2126 * a,
+        0.7152 - 0.7152 * a,
+        0.0722 + 0.9278 * a,
+        0,
+        0,
+        0,
+        0,
+        1
+      ];
+    };
+    var matrixHueRotate = (degrees) => {
+      let rad = Math.PI * degrees / 180;
+      let c2 = Math.cos(rad);
+      let s = Math.sin(rad);
+      return [
+        0.213 + c2 * 0.787 - s * 0.213,
+        0.715 - c2 * 0.715 - s * 0.715,
+        0.072 - c2 * 0.072 + s * 0.928,
+        0,
+        0.213 - c2 * 0.213 + s * 0.143,
+        0.715 + c2 * 0.285 + s * 0.14,
+        0.072 - c2 * 0.072 - s * 0.283,
+        0,
+        0.213 - c2 * 0.213 - s * 0.787,
+        0.715 - c2 * 0.715 + s * 0.715,
+        0.072 + c2 * 0.928 + s * 0.072,
+        0,
+        0,
+        0,
+        0,
+        1
+      ];
+    };
+    var matrix = (values, mode, preserve_mode = false) => {
+      let conv = converter_default(mode);
+      let channels = getMode(mode).channels;
+      return (color) => {
+        let c2 = conv(color);
+        if (!c2) {
+          return void 0;
+        }
+        let res = { mode };
+        let ch;
+        let count = channels.length;
+        for (let i2 = 0; i2 < values.length; i2++) {
+          ch = channels[Math.floor(i2 / count)];
+          if (c2[ch] === void 0) {
+            continue;
+          }
+          res[ch] = (res[ch] || 0) + values[i2] * (c2[channels[i2 % count]] || 0);
+        }
+        if (!preserve_mode) {
+          return res;
+        }
+        let prep = prepare_default(color);
+        return prep && res.mode !== prep.mode ? converter_default(prep.mode)(res) : res;
+      };
+    };
+    var filterBrightness = (amt = 1, mode = "rgb") => {
+      let a = minzero(amt);
+      return mapper(mapTransferLinear(a), mode, true);
+    };
+    var filterContrast = (amt = 1, mode = "rgb") => {
+      let a = minzero(amt);
+      return mapper(mapTransferLinear(a, (1 - a) / 2), mode, true);
+    };
+    var filterSepia = (amt = 1, mode = "rgb") => matrix(matrixSepia(amt), mode, true);
+    var filterSaturate = (amt = 1, mode = "rgb") => matrix(matrixSaturate(amt), mode, true);
+    var filterGrayscale = (amt = 1, mode = "rgb") => matrix(matrixGrayscale(amt), mode, true);
+    var filterInvert = (amt = 1, mode = "rgb") => {
+      let a = clamp2(amt);
+      return mapper(
+        (v, ch) => ch === "alpha" ? v : lerp2(a, 1 - a, v),
+        mode,
+        true
+      );
+    };
+    var filterHueRotate = (deg = 0, mode = "rgb") => matrix(matrixHueRotate(deg), mode, true);
+    var rgb3 = converter_default("rgb");
+    var PROT = [
+      [1, 0, -0, 0, 1, 0, -0, -0, 1],
+      [
+        0.856167,
+        0.182038,
+        -0.038205,
+        0.029342,
+        0.955115,
+        0.015544,
+        -288e-5,
+        -1563e-6,
+        1.004443
+      ],
+      [
+        0.734766,
+        0.334872,
+        -0.069637,
+        0.05184,
+        0.919198,
+        0.028963,
+        -4928e-6,
+        -4209e-6,
+        1.009137
+      ],
+      [
+        0.630323,
+        0.465641,
+        -0.095964,
+        0.069181,
+        0.890046,
+        0.040773,
+        -6308e-6,
+        -7724e-6,
+        1.014032
+      ],
+      [
+        0.539009,
+        0.579343,
+        -0.118352,
+        0.082546,
+        0.866121,
+        0.051332,
+        -7136e-6,
+        -0.011959,
+        1.019095
+      ],
+      [
+        0.458064,
+        0.679578,
+        -0.137642,
+        0.092785,
+        0.846313,
+        0.060902,
+        -7494e-6,
+        -0.016807,
+        1.024301
+      ],
+      [
+        0.38545,
+        0.769005,
+        -0.154455,
+        0.100526,
+        0.829802,
+        0.069673,
+        -7442e-6,
+        -0.02219,
+        1.029632
+      ],
+      [
+        0.319627,
+        0.849633,
+        -0.169261,
+        0.106241,
+        0.815969,
+        0.07779,
+        -7025e-6,
+        -0.028051,
+        1.035076
+      ],
+      [
+        0.259411,
+        0.923008,
+        -0.18242,
+        0.110296,
+        0.80434,
+        0.085364,
+        -6276e-6,
+        -0.034346,
+        1.040622
+      ],
+      [
+        0.203876,
+        0.990338,
+        -0.194214,
+        0.112975,
+        0.794542,
+        0.092483,
+        -5222e-6,
+        -0.041043,
+        1.046265
+      ],
+      [
+        0.152286,
+        1.052583,
+        -0.204868,
+        0.114503,
+        0.786281,
+        0.099216,
+        -3882e-6,
+        -0.048116,
+        1.051998
+      ]
+    ];
+    var DEUTER = [
+      [1, 0, -0, 0, 1, 0, -0, -0, 1],
+      [
+        0.866435,
+        0.177704,
+        -0.044139,
+        0.049567,
+        0.939063,
+        0.01137,
+        -3453e-6,
+        7233e-6,
+        0.99622
+      ],
+      [
+        0.760729,
+        0.319078,
+        -0.079807,
+        0.090568,
+        0.889315,
+        0.020117,
+        -6027e-6,
+        0.013325,
+        0.992702
+      ],
+      [
+        0.675425,
+        0.43385,
+        -0.109275,
+        0.125303,
+        0.847755,
+        0.026942,
+        -795e-5,
+        0.018572,
+        0.989378
+      ],
+      [
+        0.605511,
+        0.52856,
+        -0.134071,
+        0.155318,
+        0.812366,
+        0.032316,
+        -9376e-6,
+        0.023176,
+        0.9862
+      ],
+      [
+        0.547494,
+        0.607765,
+        -0.155259,
+        0.181692,
+        0.781742,
+        0.036566,
+        -0.01041,
+        0.027275,
+        0.983136
+      ],
+      [
+        0.498864,
+        0.674741,
+        -0.173604,
+        0.205199,
+        0.754872,
+        0.039929,
+        -0.011131,
+        0.030969,
+        0.980162
+      ],
+      [
+        0.457771,
+        0.731899,
+        -0.18967,
+        0.226409,
+        0.731012,
+        0.042579,
+        -0.011595,
+        0.034333,
+        0.977261
+      ],
+      [
+        0.422823,
+        0.781057,
+        -0.203881,
+        0.245752,
+        0.709602,
+        0.044646,
+        -0.011843,
+        0.037423,
+        0.974421
+      ],
+      [
+        0.392952,
+        0.82361,
+        -0.216562,
+        0.263559,
+        0.69021,
+        0.046232,
+        -0.01191,
+        0.040281,
+        0.97163
+      ],
+      [
+        0.367322,
+        0.860646,
+        -0.227968,
+        0.280085,
+        0.672501,
+        0.047413,
+        -0.01182,
+        0.04294,
+        0.968881
+      ]
+    ];
+    var TRIT = [
+      [1, 0, -0, 0, 1, 0, -0, -0, 1],
+      [
+        0.92667,
+        0.092514,
+        -0.019184,
+        0.021191,
+        0.964503,
+        0.014306,
+        8437e-6,
+        0.054813,
+        0.93675
+      ],
+      [
+        0.89572,
+        0.13333,
+        -0.02905,
+        0.029997,
+        0.9454,
+        0.024603,
+        0.013027,
+        0.104707,
+        0.882266
+      ],
+      [
+        0.905871,
+        0.127791,
+        -0.033662,
+        0.026856,
+        0.941251,
+        0.031893,
+        0.01341,
+        0.148296,
+        0.838294
+      ],
+      [
+        0.948035,
+        0.08949,
+        -0.037526,
+        0.014364,
+        0.946792,
+        0.038844,
+        0.010853,
+        0.193991,
+        0.795156
+      ],
+      [
+        1.017277,
+        0.027029,
+        -0.044306,
+        -6113e-6,
+        0.958479,
+        0.047634,
+        6379e-6,
+        0.248708,
+        0.744913
+      ],
+      [
+        1.104996,
+        -0.046633,
+        -0.058363,
+        -0.032137,
+        0.971635,
+        0.060503,
+        1336e-6,
+        0.317922,
+        0.680742
+      ],
+      [
+        1.193214,
+        -0.109812,
+        -0.083402,
+        -0.058496,
+        0.97941,
+        0.079086,
+        -2346e-6,
+        0.403492,
+        0.598854
+      ],
+      [
+        1.257728,
+        -0.139648,
+        -0.118081,
+        -0.078003,
+        0.975409,
+        0.102594,
+        -3316e-6,
+        0.501214,
+        0.502102
+      ],
+      [
+        1.278864,
+        -0.125333,
+        -0.153531,
+        -0.084748,
+        0.957674,
+        0.127074,
+        -989e-6,
+        0.601151,
+        0.399838
+      ],
+      [
+        1.255528,
+        -0.076749,
+        -0.178779,
+        -0.078411,
+        0.930809,
+        0.147602,
+        4733e-6,
+        0.691367,
+        0.3039
+      ]
+    ];
+    var deficiency = (lut, t) => {
+      let tt = Math.max(0, Math.min(1, t));
+      let i2 = Math.round(tt / 0.1);
+      let w = Math.round(tt % 0.1);
+      let arr = lut[i2];
+      if (w > 0 && i2 < lut.length - 1) {
+        let arr_2 = lut[i2 + 1];
+        arr = arr.map((v, idx) => lerp(arr[idx], arr_2[idx], w));
+      }
+      return (color) => {
+        let c2 = prepare_default(color);
+        if (c2 === void 0) {
+          return void 0;
+        }
+        let { r: r2, g, b } = rgb3(c2);
+        let ret = {
+          mode: "rgb",
+          r: arr[0] * r2 + arr[1] * g + arr[2] * b,
+          g: arr[3] * r2 + arr[4] * g + arr[5] * b,
+          b: arr[6] * r2 + arr[7] * g + arr[8] * b
+        };
+        if (c2.alpha !== void 0) {
+          ret.alpha = c2.alpha;
+        }
+        return converter_default(c2.mode)(ret);
+      };
+    };
+    var filterDeficiencyProt = (severity = 1) => deficiency(PROT, severity);
+    var filterDeficiencyDeuter = (severity = 1) => deficiency(DEUTER, severity);
+    var filterDeficiencyTrit = (severity = 1) => deficiency(TRIT, severity);
+    var easingSmoothstep = (t) => t * t * (3 - 2 * t);
+    var easingSmoothstepInverse = (t) => 0.5 - Math.sin(Math.asin(1 - 2 * t) / 3);
+    var smootherstep = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    var smootherstep_default = smootherstep;
+    var inOutSine = (t) => (1 - Math.cos(t * Math.PI)) / 2;
+    var inOutSine_default = inOutSine;
+    function luminance(color) {
+      let c2 = converter_default("lrgb")(color);
+      return 0.2126 * c2.r + 0.7152 * c2.g + 0.0722 * c2.b;
+    }
+    function contrast(a, b) {
+      let L1 = luminance(a);
+      let L2 = luminance(b);
+      return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    }
+    var a98 = useMode(definition_default2);
+    var cubehelix = useMode(definition_default3);
+    var dlab = useMode(definition_default4);
+    var dlch = useMode(definition_default5);
+    var hsi = useMode(definition_default6);
+    var hsl2 = useMode(definition_default7);
+    var hsv = useMode(definition_default8);
+    var hwb = useMode(definition_default9);
+    var itp = useMode(definition_default10);
+    var jab = useMode(definition_default11);
+    var jch = useMode(definition_default12);
+    var lab = useMode(definition_default13);
+    var lab65 = useMode(definition_default14);
+    var lch = useMode(definition_default15);
+    var lch65 = useMode(definition_default16);
+    var lchuv = useMode(definition_default17);
+    var lrgb = useMode(definition_default18);
+    var luv = useMode(definition_default19);
+    var okhsl = useMode(modeOkhsl_default);
+    var okhsv = useMode(modeOkhsv_default);
+    var oklab = useMode(definition_default20);
+    var oklch = useMode(definition_default21);
+    var p3 = useMode(definition_default22);
+    var prophoto = useMode(definition_default23);
+    var rec2020 = useMode(definition_default24);
+    var rgb4 = useMode(definition_default);
+    var xyb = useMode(definition_default25);
+    var xyz50 = useMode(definition_default26);
+    var xyz65 = useMode(definition_default27);
+    var yiq = useMode(definition_default28);
+  }
+});
+
+// node_modules/base64-arraybuffer/dist/base64-arraybuffer.es5.js
+var base64_arraybuffer_es5_exports = {};
+__export(base64_arraybuffer_es5_exports, {
+  decode: () => decode,
+  encode: () => encode
+});
+var chars, lookup, i, encode, decode;
+var init_base64_arraybuffer_es5 = __esm({
+  "node_modules/base64-arraybuffer/dist/base64-arraybuffer.es5.js"() {
+    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    lookup = typeof Uint8Array === "undefined" ? [] : new Uint8Array(256);
+    for (i = 0; i < chars.length; i++) {
+      lookup[chars.charCodeAt(i)] = i;
+    }
+    encode = function(arraybuffer) {
+      var bytes = new Uint8Array(arraybuffer), i2, len = bytes.length, base64 = "";
+      for (i2 = 0; i2 < len; i2 += 3) {
+        base64 += chars[bytes[i2] >> 2];
+        base64 += chars[(bytes[i2] & 3) << 4 | bytes[i2 + 1] >> 4];
+        base64 += chars[(bytes[i2 + 1] & 15) << 2 | bytes[i2 + 2] >> 6];
+        base64 += chars[bytes[i2 + 2] & 63];
+      }
+      if (len % 3 === 2) {
+        base64 = base64.substring(0, base64.length - 1) + "=";
+      } else if (len % 3 === 1) {
+        base64 = base64.substring(0, base64.length - 2) + "==";
+      }
+      return base64;
+    };
+    decode = function(base64) {
+      var bufferLength = base64.length * 0.75, len = base64.length, i2, p = 0, encoded1, encoded2, encoded3, encoded4;
+      if (base64[base64.length - 1] === "=") {
+        bufferLength--;
+        if (base64[base64.length - 2] === "=") {
+          bufferLength--;
+        }
+      }
+      var arraybuffer = new ArrayBuffer(bufferLength), bytes = new Uint8Array(arraybuffer);
+      for (i2 = 0; i2 < len; i2 += 4) {
+        encoded1 = lookup[base64.charCodeAt(i2)];
+        encoded2 = lookup[base64.charCodeAt(i2 + 1)];
+        encoded3 = lookup[base64.charCodeAt(i2 + 2)];
+        encoded4 = lookup[base64.charCodeAt(i2 + 3)];
+        bytes[p++] = encoded1 << 2 | encoded2 >> 4;
+        bytes[p++] = (encoded2 & 15) << 4 | encoded3 >> 2;
+        bytes[p++] = (encoded3 & 3) << 6 | encoded4 & 63;
+      }
+      return arraybuffer;
+    };
+  }
+});
+
+// node_modules/plotly.js/src/lib/is_plain_object.js
+var require_is_plain_object = __commonJS({
+  "node_modules/plotly.js/src/lib/is_plain_object.js"(exports, module) {
+    "use strict";
+    module.exports = function isPlainObject(obj) {
+      if (window && window.process && window.process.versions) {
+        return Object.prototype.toString.call(obj) === "[object Object]";
+      }
+      return Object.prototype.toString.call(obj) === "[object Object]" && Object.getPrototypeOf(obj).hasOwnProperty("hasOwnProperty");
+    };
+  }
+});
+
+// node_modules/plotly.js/src/lib/array.js
+var require_array = __commonJS({
+  "node_modules/plotly.js/src/lib/array.js"(exports) {
+    "use strict";
+    var b64decode = (init_base64_arraybuffer_es5(), __toCommonJS(base64_arraybuffer_es5_exports)).decode;
+    var isPlainObject = require_is_plain_object();
+    var isArray = Array.isArray;
+    var ab = ArrayBuffer;
+    var dv = DataView;
+    function isTypedArray(a) {
+      return ab.isView(a) && !(a instanceof dv);
+    }
+    exports.isTypedArray = isTypedArray;
+    function isArrayOrTypedArray(a) {
+      return isArray(a) || isTypedArray(a);
+    }
+    exports.isArrayOrTypedArray = isArrayOrTypedArray;
+    function isArray1D(a) {
+      return !isArrayOrTypedArray(a[0]);
+    }
+    exports.isArray1D = isArray1D;
+    exports.ensureArray = function(out, n) {
+      if (!isArray(out)) out = [];
+      out.length = n;
+      return out;
+    };
+    var typedArrays = {
+      u1c: typeof Uint8ClampedArray === "undefined" ? void 0 : Uint8ClampedArray,
+      // not supported in numpy?
+      i1: typeof Int8Array === "undefined" ? void 0 : Int8Array,
+      u1: typeof Uint8Array === "undefined" ? void 0 : Uint8Array,
+      i2: typeof Int16Array === "undefined" ? void 0 : Int16Array,
+      u2: typeof Uint16Array === "undefined" ? void 0 : Uint16Array,
+      i4: typeof Int32Array === "undefined" ? void 0 : Int32Array,
+      u4: typeof Uint32Array === "undefined" ? void 0 : Uint32Array,
+      f4: typeof Float32Array === "undefined" ? void 0 : Float32Array,
+      f8: typeof Float64Array === "undefined" ? void 0 : Float64Array
+      /* TODO: potentially add Big Int
+      
+          i8: typeof BigInt64Array === 'undefined' ? undefined :
+                     BigInt64Array,
+      
+          u8: typeof BigUint64Array === 'undefined' ? undefined :
+                     BigUint64Array,
+          */
+    };
+    typedArrays.uint8c = typedArrays.u1c;
+    typedArrays.uint8 = typedArrays.u1;
+    typedArrays.int8 = typedArrays.i1;
+    typedArrays.uint16 = typedArrays.u2;
+    typedArrays.int16 = typedArrays.i2;
+    typedArrays.uint32 = typedArrays.u4;
+    typedArrays.int32 = typedArrays.i4;
+    typedArrays.float32 = typedArrays.f4;
+    typedArrays.float64 = typedArrays.f8;
+    function isArrayBuffer(a) {
+      return a.constructor === ArrayBuffer;
+    }
+    exports.isArrayBuffer = isArrayBuffer;
+    exports.decodeTypedArraySpec = function(vIn) {
+      var out = [];
+      var v = coerceTypedArraySpec(vIn);
+      var dtype = v.dtype;
+      var T = typedArrays[dtype];
+      if (!T) throw new Error('Error in dtype: "' + dtype + '"');
+      var BYTES_PER_ELEMENT = T.BYTES_PER_ELEMENT;
+      var buffer = v.bdata;
+      if (!isArrayBuffer(buffer)) {
+        buffer = b64decode(buffer);
+      }
+      var shape = v.shape === void 0 ? (
+        // detect 1-d length
+        [buffer.byteLength / BYTES_PER_ELEMENT]
+      ) : (
+        // convert number to string and split to array
+        ("" + v.shape).split(",")
+      );
+      shape.reverse();
+      var ndim = shape.length;
+      var nj, j;
+      var ni = +shape[0];
+      var rowBytes = BYTES_PER_ELEMENT * ni;
+      var pos = 0;
+      if (ndim === 1) {
+        out = new T(buffer);
+      } else if (ndim === 2) {
+        nj = +shape[1];
+        for (j = 0; j < nj; j++) {
+          out[j] = new T(buffer, pos, ni);
+          pos += rowBytes;
+        }
+      } else if (ndim === 3) {
+        nj = +shape[1];
+        var nk = +shape[2];
+        for (var k = 0; k < nk; k++) {
+          out[k] = [];
+          for (j = 0; j < nj; j++) {
+            out[k][j] = new T(buffer, pos, ni);
+            pos += rowBytes;
+          }
+        }
+      } else {
+        throw new Error("ndim: " + ndim + 'is not supported with the shape:"' + v.shape + '"');
+      }
+      out.bdata = v.bdata;
+      out.dtype = v.dtype;
+      out.shape = shape.reverse().join(",");
+      vIn._inputArray = out;
+      return out;
+    };
+    exports.isTypedArraySpec = function(v) {
+      return isPlainObject(v) && v.hasOwnProperty("dtype") && typeof v.dtype === "string" && v.hasOwnProperty("bdata") && (typeof v.bdata === "string" || isArrayBuffer(v.bdata)) && (v.shape === void 0 || v.hasOwnProperty("shape") && (typeof v.shape === "string" || typeof v.shape === "number"));
+    };
+    function coerceTypedArraySpec(v) {
+      return {
+        bdata: v.bdata,
+        dtype: v.dtype,
+        shape: v.shape
+      };
+    }
+    exports.concat = function() {
+      var args = [];
+      var allArray = true;
+      var totalLen = 0;
+      var _constructor, arg0, i2, argi, posi, leni, out, j;
+      for (i2 = 0; i2 < arguments.length; i2++) {
+        argi = arguments[i2];
+        leni = argi.length;
+        if (leni) {
+          if (arg0) args.push(argi);
+          else {
+            arg0 = argi;
+            posi = leni;
+          }
+          if (isArray(argi)) {
+            _constructor = false;
+          } else {
+            allArray = false;
+            if (!totalLen) {
+              _constructor = argi.constructor;
+            } else if (_constructor !== argi.constructor) {
+              _constructor = false;
+            }
+          }
+          totalLen += leni;
+        }
+      }
+      if (!totalLen) return [];
+      if (!args.length) return arg0;
+      if (allArray) return arg0.concat.apply(arg0, args);
+      if (_constructor) {
+        out = new _constructor(totalLen);
+        out.set(arg0);
+        for (i2 = 0; i2 < args.length; i2++) {
+          argi = args[i2];
+          out.set(argi, posi);
+          posi += argi.length;
+        }
+        return out;
+      }
+      out = new Array(totalLen);
+      for (j = 0; j < arg0.length; j++) out[j] = arg0[j];
+      for (i2 = 0; i2 < args.length; i2++) {
+        argi = args[i2];
+        for (j = 0; j < argi.length; j++) out[posi + j] = argi[j];
+        posi += j;
+      }
+      return out;
+    };
+    exports.maxRowLength = function(z) {
+      return _rowLength(z, Math.max, 0);
+    };
+    exports.minRowLength = function(z) {
+      return _rowLength(z, Math.min, Infinity);
+    };
+    function _rowLength(z, fn, len0) {
+      if (isArrayOrTypedArray(z)) {
+        if (isArrayOrTypedArray(z[0])) {
+          var len = len0;
+          for (var i2 = 0; i2 < z.length; i2++) {
+            len = fn(len, z[i2].length);
+          }
+          return len;
+        } else {
+          return z.length;
+        }
+      }
+      return 0;
+    }
+  }
+});
+
+// node_modules/plotly.js/src/plot_api/to_image_attributes.js
+var require_to_image_attributes = __commonJS({
+  "node_modules/plotly.js/src/plot_api/to_image_attributes.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    var attributes = {
+      format: {
+        valType: "enumerated",
+        values: ["png", "jpeg", "webp", "svg", "full-json"],
+        dflt: "png",
+        description: "Sets the format of exported image."
+      },
+      width: {
+        valType: "number",
+        min: 1,
+        description: [
+          "Sets the exported image width.",
+          "Defaults to the value found in `layout.width`",
+          "If set to *null*, the exported image width will match the current graph width."
+        ].join(" ")
+      },
+      height: {
+        valType: "number",
+        min: 1,
+        description: [
+          "Sets the exported image height.",
+          "Defaults to the value found in `layout.height`",
+          "If set to *null*, the exported image height will match the current graph height."
+        ].join(" ")
+      },
+      scale: {
+        valType: "number",
+        min: 0,
+        dflt: 1,
+        description: [
+          "Sets a scaling for the generated image.",
+          "If set, all features of a graphs (e.g. text, line width)",
+          "are scaled, unlike simply setting",
+          "a bigger *width* and *height*."
+        ].join(" ")
+      },
+      setBackground: {
+        valType: "any",
+        dflt: false,
+        description: [
+          "Sets the image background mode.",
+          "By default, the image background is determined by `layout.paper_bgcolor`,",
+          "the *transparent* mode.",
+          "One might consider setting `setBackground` to *opaque*",
+          "when exporting a *jpeg* image as JPEGs do not support opacity."
+        ].join(" ")
+      },
+      imageDataOnly: {
+        valType: "boolean",
+        dflt: false,
+        description: [
+          "Determines whether or not the return value is prefixed by",
+          "the image format's corresponding 'data:image;' spec."
+        ].join(" ")
+      }
+    };
+    exports.default = attributes;
+  }
+});
+
+// node_modules/plotly.js/src/plot_api/plot_config.js
+var require_plot_config = __commonJS({
+  "node_modules/plotly.js/src/plot_api/plot_config.js"(exports, module) {
+    "use strict";
+    var { format, width, height, scale } = require_to_image_attributes().default;
+    var { dflt: scaleDflt, ...buttonScale } = scale;
+    var configAttributes = {
+      staticPlot: {
+        valType: "boolean",
+        dflt: false,
+        description: [
+          "Determines whether the graphs are interactive or not.",
+          "If *false*, no interactivity, for export or image generation."
+        ].join(" ")
+      },
+      typesetMath: {
+        valType: "boolean",
+        dflt: true,
+        description: [
+          "Determines whether math should be typeset or not,",
+          "when MathJax (either v3 or v4) is present on the page."
+        ].join(" ")
+      },
+      plotlyServerURL: {
+        valType: "string",
+        dflt: "https://cloud.plotly.com/newchart",
+        description: [
+          "Sets the URL for the `sendChartToCloud` modebar button.",
+          "When clicked, the button will send the chart data to this URL."
+        ].join(" ")
+      },
+      editable: {
+        valType: "boolean",
+        dflt: false,
+        description: [
+          "Determines whether the graph is editable or not.",
+          "Sets all pieces of `edits`",
+          "unless a separate `edits` config item overrides individual parts."
+        ].join(" ")
+      },
+      edits: {
+        description: [
+          "Determines which parts of the graph a user can edit directly.",
+          "`editable` sets every key here at once, and a key set here overrides it.",
+          "`staticPlot` disables all of them."
+        ].join(" "),
+        annotationPosition: {
+          valType: "boolean",
+          dflt: false,
+          description: [
+            "Determines if the main anchor of the annotation is editable.",
+            "The main anchor corresponds to the",
+            "text (if no arrow) or the arrow (which drags the whole thing leaving",
+            "the arrow length & direction unchanged)."
+          ].join(" ")
+        },
+        annotationTail: {
+          valType: "boolean",
+          dflt: false,
+          description: [
+            "Has only an effect for annotations with arrows.",
+            "Enables changing the length and direction of the arrow."
+          ].join(" ")
+        },
+        annotationText: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables editing annotation text."
+        },
+        axisTitleText: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables editing axis title text."
+        },
+        colorbarPosition: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables moving colorbars."
+        },
+        colorbarTitleText: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables editing colorbar title text."
+        },
+        legendPosition: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables moving the legend."
+        },
+        legendText: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables editing the trace name fields from the legend"
+        },
+        shapePosition: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables moving shapes."
+        },
+        titleText: {
+          valType: "boolean",
+          dflt: false,
+          description: "Enables editing the global layout title."
+        }
+      },
+      editSelection: {
+        valType: "boolean",
+        dflt: true,
+        description: "Enables moving selections."
+      },
+      autosizable: {
+        valType: "boolean",
+        dflt: false,
+        description: [
+          "Determines whether the graphs are plotted with respect to",
+          "layout.autosize:true and infer its container size."
+        ].join(" ")
+      },
+      responsive: {
+        valType: "boolean",
+        dflt: false,
+        description: [
+          "Determines whether to change the layout size when the graph container is resized.",
+          "In v5, this option will be removed and will always be true."
+        ].join(" ")
+      },
+      fillFrame: {
+        valType: "boolean",
+        dflt: false,
+        description: [
+          "When `layout.autosize` is turned on, determines whether the graph",
+          "fills the container (the default) or the screen (if set to *true*)."
+        ].join(" ")
+      },
+      frameMargins: {
+        valType: "number",
+        dflt: 0,
+        min: 0,
+        max: 0.5,
+        description: [
+          "When `layout.autosize` is turned on, set the frame margins",
+          "in fraction of the graph size."
+        ].join(" ")
+      },
+      scrollZoom: {
+        valType: "flaglist",
+        flags: ["cartesian", "gl3d", "geo", "map"],
+        extras: [true, false],
+        dflt: "gl3d+geo+map",
+        description: [
+          "Determines whether mouse wheel or two-finger scroll zooms is enable.",
+          "Turned on by default for gl3d, geo and map subplots",
+          "(as these subplot types do not have zoombox via pan),",
+          "but turned off by default for cartesian subplots.",
+          "Set `scrollZoom` to *false* to disable scrolling for all subplots."
+        ].join(" ")
+      },
+      doubleClick: {
+        valType: "enumerated",
+        values: [false, "reset", "autosize", "reset+autosize"],
+        dflt: "reset+autosize",
+        description: [
+          "Sets the double click interaction mode.",
+          "Has an effect only in cartesian plots.",
+          "If *false*, double click is disable.",
+          "If *reset*, double click resets the axis ranges to their initial values.",
+          "If *autosize*, double click set the axis ranges to their autorange values.",
+          "If *reset+autosize*, the odd double clicks resets the axis ranges",
+          "to their initial values and even double clicks set the axis ranges",
+          "to their autorange values."
+        ].join(" ")
+      },
+      doubleClickDelay: {
+        valType: "number",
+        dflt: 500,
+        min: 0,
+        description: [
+          "Sets the delay for registering a double-click in ms.",
+          "This is the time interval (in ms) between first mousedown and",
+          "2nd mouseup to constitute a double-click.",
+          "This setting propagates to all on-subplot double clicks",
+          "(except for geo and map) and on-legend double clicks."
+        ].join(" ")
+      },
+      showAxisDragHandles: {
+        valType: "boolean",
+        dflt: true,
+        description: [
+          "Set to *false* to omit cartesian axis pan/zoom drag handles."
+        ].join(" ")
+      },
+      showAxisRangeEntryBoxes: {
+        valType: "boolean",
+        dflt: true,
+        description: [
+          "Set to *false* to omit direct range entry at the pan/zoom drag points,",
+          "note that `showAxisDragHandles` must be enabled to have an effect."
+        ].join(" ")
+      },
+      showTips: {
+        valType: "boolean",
+        dflt: true,
+        description: [
+          "Determines whether or not tips are shown while interacting",
+          "with the resulting graphs."
+        ].join(" ")
+      },
+      displayNotifier: {
+        valType: "boolean",
+        dflt: true,
+        description: "Determines whether or not notifier is displayed."
+      },
+      displayModeBar: {
+        valType: "enumerated",
+        values: ["hover", true, false],
+        dflt: "hover",
+        description: [
+          "Determines the mode bar display mode.",
+          "If *true*, the mode bar is always visible.",
+          "If *false*, the mode bar is always hidden.",
+          "If *hover*, the mode bar is visible while the mouse cursor",
+          "is on the graph container."
+        ].join(" ")
+      },
+      showSendToCloud: {
+        valType: "boolean",
+        dflt: true,
+        description: [
+          "Should we include a modebar button that sends this chart to a URL",
+          "specified by `plotlyServerURL`, for sharing the chart with others?",
+          "Note that this button will (after a confirmation step)",
+          "send chart data to an external server."
+        ].join(" ")
+      },
+      modeBarButtonsToRemove: {
+        valType: "any",
+        dflt: [],
+        description: [
+          "Remove mode bar buttons by name.",
+          "See ./components/modebar/buttons.js for the list of names."
+        ].join(" ")
+      },
+      modeBarButtonsToAdd: {
+        valType: "any",
+        dflt: [],
+        description: [
+          "Add mode bar button using config objects",
+          "See ./components/modebar/buttons.js for list of arguments.",
+          "To enable predefined modebar buttons e.g. shape drawing, hover and spikelines,",
+          "simply provide their string name(s). This could include:",
+          "*v1hovermode*, *hoverclosest*, *hovercompare*, *togglehover*, *togglespikelines*,",
+          "*drawline*, *drawopenpath*, *drawclosedpath*, *drawcircle*, *drawrect*, *eraseshape*",
+          "and *downloadJson*.",
+          "Please note that these predefined buttons will only be shown if they are compatible",
+          "with all trace types used in a graph."
+        ].join(" ")
+      },
+      modeBarButtons: {
+        valType: "any",
+        dflt: false,
+        description: [
+          "Define fully custom mode bar buttons as nested array,",
+          "where the outer arrays represents button groups, and",
+          "the inner arrays have buttons config objects or names of default buttons",
+          "See ./components/modebar/buttons.js for more info."
+        ].join(" ")
+      },
+      toImageButtonOptions: {
+        description: [
+          "Statically overrides options for the toImage modebar button.",
+          "The button reads only `format`, `filename`, `width`, `height` and `scale`,",
+          "and drops every other key."
+        ].join(" "),
+        format,
+        filename: {
+          valType: "string",
+          description: [
+            "Sets the name of the downloaded file, without an extension.",
+            "The button appends the extension that matches `format`.",
+            "The name defaults to the plot title, then the plot subtitle,",
+            "then *plot-image*."
+          ].join(" ")
+        },
+        width,
+        height,
+        scale: buttonScale
+      },
+      displaylogo: {
+        valType: "boolean",
+        dflt: true,
+        description: [
+          "Determines whether or not the plotly logo is displayed",
+          "on the end of the mode bar."
+        ].join(" ")
+      },
+      watermark: {
+        valType: "boolean",
+        dflt: false,
+        description: "watermark the images with the company's logo"
+      },
+      plotGlPixelRatio: {
+        valType: "number",
+        dflt: 2,
+        min: 1,
+        max: 4,
+        description: [
+          "Set the pixel ratio during WebGL image export."
+        ].join(" ")
+      },
+      setBackground: {
+        valType: "any",
+        dflt: "transparent",
+        description: [
+          "Set function to add the background color (i.e. `layout.paper_color`)",
+          "to a different container.",
+          "This function take the graph div as first argument and the current background",
+          "color as second argument.",
+          "Alternatively, set to string *opaque* to ensure there is white behind it."
+        ].join(" ")
+      },
+      topojsonURL: {
+        valType: "string",
+        noBlank: true,
+        // TODO: Switch the default back to 'https://cdn.plot.ly/' once we remove the legacy maps
+        dflt: "https://cdn.plot.ly/un/",
+        description: [
+          "Set the URL to topojson used in geo charts.",
+          "By default, the topojson files are fetched from cdn.plot.ly.",
+          "For example, set this option to:",
+          "<path-to-plotly.js>/dist/topojson/",
+          "to render geographical feature using the topojson files",
+          "that ship with the plotly.js module."
+        ].join(" ")
+      },
+      logging: {
+        valType: "integer",
+        min: 0,
+        max: 2,
+        dflt: 1,
+        description: [
+          "Turn all console logging on or off (errors will be thrown)",
+          "This should ONLY be set via Plotly.setPlotConfig",
+          "Available levels:",
+          "0: no logs",
+          "1: warnings and errors, but not informational messages",
+          "2: verbose logs"
+        ].join(" ")
+      },
+      notifyOnLogging: {
+        valType: "integer",
+        min: 0,
+        max: 2,
+        dflt: 0,
+        description: [
+          "Set on-graph logging (notifier) level",
+          "This should ONLY be set via Plotly.setPlotConfig",
+          "Available levels:",
+          "0: no on-graph logs",
+          "1: warnings and errors, but not informational messages",
+          "2: verbose logs"
+        ].join(" ")
+      },
+      queueLength: {
+        valType: "integer",
+        min: 0,
+        dflt: 0,
+        description: "Sets the length of the undo/redo queue."
+      },
+      locale: {
+        valType: "string",
+        dflt: "en-US",
+        description: [
+          "Which localization should we use?",
+          "Should be a string like 'en' or 'en-US'."
+        ].join(" ")
+      },
+      locales: {
+        valType: "any",
+        dflt: {},
+        description: [
+          "Localization definitions",
+          "Locales can be provided either here (specific to one chart) or globally",
+          "by registering them as modules.",
+          "Should be an object of objects {locale: {dictionary: {...}, format: {...}}}",
+          "{",
+          "  da: {",
+          "      dictionary: {'Reset axes': 'Nulstil aksler', ...},",
+          "      format: {months: [...], shortMonths: [...]}",
+          "  },",
+          "  ...",
+          "}",
+          "All parts are optional. When looking for translation or format fields, we",
+          "look first for an exact match in a config locale, then in a registered",
+          "module. If those fail, we strip off any regionalization ('en-US' -> 'en')",
+          "and try each (config, registry) again. The final fallback for translation",
+          "is untranslated (which is US English) and for formats is the base English",
+          "(the only consequence being the last fallback date format %x is DD/MM/YYYY",
+          "instead of MM/DD/YYYY). Currently `grouping` and `currency` are ignored",
+          "for our automatic number formatting, but can be used in custom formats."
+        ].join(" ")
+      }
+    };
+    var dfltConfig = {};
+    function crawl(src, target) {
+      for (const k in src) {
+        const obj = src[k];
+        if (typeof obj !== "object" || obj === null) continue;
+        if (obj.valType) {
+          if ("dflt" in obj) target[k] = obj.dflt;
+        } else {
+          if (!target[k]) {
+            target[k] = {};
+          }
+          crawl(obj, target[k]);
+        }
+      }
+    }
+    crawl(configAttributes, dfltConfig);
+    module.exports = {
+      configAttributes,
+      dfltConfig
+    };
+  }
+});
+
+// node_modules/@plotly/d3/d3.js
+var require_d3 = __commonJS({
+  "node_modules/@plotly/d3/d3.js"(exports, module) {
+    !function() {
+      var d3 = {
+        version: "3.8.2"
+      };
+      var d3_arraySlice = [].slice, d3_array = function(list) {
+        return d3_arraySlice.call(list);
+      };
+      var d3_document = globalThis.document;
+      function d3_documentElement(node) {
+        return node && (node.ownerDocument || node.document || node).documentElement;
+      }
+      function d3_window(node) {
+        return node && (node.ownerDocument && node.ownerDocument.defaultView || node.document && node || node.defaultView);
+      }
+      if (d3_document) {
+        try {
+          d3_array(d3_document.documentElement.childNodes)[0].nodeType;
+        } catch (e) {
+          d3_array = function(list) {
+            var i2 = list.length, array = new Array(i2);
+            while (i2--) array[i2] = list[i2];
+            return array;
+          };
+        }
+      }
+      if (!Date.now) Date.now = function() {
+        return +/* @__PURE__ */ new Date();
+      };
+      if (d3_document) {
+        try {
+          d3_document.createElement("DIV").style.setProperty("opacity", 0, "");
+        } catch (error) {
+          var d3_element_prototype = this.Element.prototype, d3_element_setAttribute = d3_element_prototype.setAttribute, d3_element_setAttributeNS = d3_element_prototype.setAttributeNS, d3_style_prototype = this.CSSStyleDeclaration.prototype, d3_style_setProperty = d3_style_prototype.setProperty;
+          d3_element_prototype.setAttribute = function(name, value) {
+            d3_element_setAttribute.call(this, name, value + "");
+          };
+          d3_element_prototype.setAttributeNS = function(space, local, value) {
+            d3_element_setAttributeNS.call(this, space, local, value + "");
+          };
+          d3_style_prototype.setProperty = function(name, value, priority) {
+            d3_style_setProperty.call(this, name, value + "", priority);
+          };
+        }
+      }
+      d3.ascending = d3_ascending;
+      function d3_ascending(a, b) {
+        return a < b ? -1 : a > b ? 1 : a >= b ? 0 : NaN;
+      }
+      d3.descending = function(a, b) {
+        return b < a ? -1 : b > a ? 1 : b >= a ? 0 : NaN;
+      };
+      d3.min = function(array, f) {
+        var i2 = -1, n = array.length, a, b;
+        if (arguments.length === 1) {
+          while (++i2 < n) if ((b = array[i2]) != null && b >= b) {
+            a = b;
+            break;
+          }
+          while (++i2 < n) if ((b = array[i2]) != null && a > b) a = b;
+        } else {
+          while (++i2 < n) if ((b = f.call(array, array[i2], i2)) != null && b >= b) {
+            a = b;
+            break;
+          }
+          while (++i2 < n) if ((b = f.call(array, array[i2], i2)) != null && a > b) a = b;
+        }
+        return a;
+      };
+      d3.max = function(array, f) {
+        var i2 = -1, n = array.length, a, b;
+        if (arguments.length === 1) {
+          while (++i2 < n) if ((b = array[i2]) != null && b >= b) {
+            a = b;
+            break;
+          }
+          while (++i2 < n) if ((b = array[i2]) != null && b > a) a = b;
+        } else {
+          while (++i2 < n) if ((b = f.call(array, array[i2], i2)) != null && b >= b) {
+            a = b;
+            break;
+          }
+          while (++i2 < n) if ((b = f.call(array, array[i2], i2)) != null && b > a) a = b;
+        }
+        return a;
+      };
+      d3.extent = function(array, f) {
+        var i2 = -1, n = array.length, a, b, c;
+        if (arguments.length === 1) {
+          while (++i2 < n) if ((b = array[i2]) != null && b >= b) {
+            a = c = b;
+            break;
+          }
+          while (++i2 < n) if ((b = array[i2]) != null) {
+            if (a > b) a = b;
+            if (c < b) c = b;
+          }
+        } else {
+          while (++i2 < n) if ((b = f.call(array, array[i2], i2)) != null && b >= b) {
+            a = c = b;
+            break;
+          }
+          while (++i2 < n) if ((b = f.call(array, array[i2], i2)) != null) {
+            if (a > b) a = b;
+            if (c < b) c = b;
+          }
+        }
+        return [a, c];
+      };
+      function d3_number(x) {
+        return x === null ? NaN : +x;
+      }
+      function d3_numeric(x) {
+        return !isNaN(x);
+      }
+      d3.sum = function(array, f) {
+        var s = 0, n = array.length, a, i2 = -1;
+        if (arguments.length === 1) {
+          while (++i2 < n) if (d3_numeric(a = +array[i2])) s += a;
+        } else {
+          while (++i2 < n) if (d3_numeric(a = +f.call(array, array[i2], i2))) s += a;
+        }
+        return s;
+      };
+      d3.mean = function(array, f) {
+        var s = 0, n = array.length, a, i2 = -1, j = n;
+        if (arguments.length === 1) {
+          while (++i2 < n) if (d3_numeric(a = d3_number(array[i2]))) s += a;
+          else --j;
+        } else {
+          while (++i2 < n) if (d3_numeric(a = d3_number(f.call(array, array[i2], i2)))) s += a;
+          else --j;
+        }
+        if (j) return s / j;
+      };
+      d3.quantile = function(values, p) {
+        var H = (values.length - 1) * p + 1, h = Math.floor(H), v = +values[h - 1], e = H - h;
+        return e ? v + e * (values[h] - v) : v;
+      };
+      d3.median = function(array, f) {
+        var numbers = [], n = array.length, a, i2 = -1;
+        if (arguments.length === 1) {
+          while (++i2 < n) if (d3_numeric(a = d3_number(array[i2]))) numbers.push(a);
+        } else {
+          while (++i2 < n) if (d3_numeric(a = d3_number(f.call(array, array[i2], i2)))) numbers.push(a);
+        }
+        if (numbers.length) return d3.quantile(numbers.sort(d3_ascending), 0.5);
+      };
+      d3.variance = function(array, f) {
+        var n = array.length, m = 0, a, d, s = 0, i2 = -1, j = 0;
+        if (arguments.length === 1) {
+          while (++i2 < n) {
+            if (d3_numeric(a = d3_number(array[i2]))) {
+              d = a - m;
+              m += d / ++j;
+              s += d * (a - m);
+            }
+          }
+        } else {
+          while (++i2 < n) {
+            if (d3_numeric(a = d3_number(f.call(array, array[i2], i2)))) {
+              d = a - m;
+              m += d / ++j;
+              s += d * (a - m);
+            }
+          }
+        }
+        if (j > 1) return s / (j - 1);
+      };
+      d3.deviation = function() {
+        var v = d3.variance.apply(this, arguments);
+        return v ? Math.sqrt(v) : v;
+      };
+      function d3_bisector(compare) {
+        return {
+          left: function(a, x, lo, hi) {
+            if (arguments.length < 3) lo = 0;
+            if (arguments.length < 4) hi = a.length;
+            while (lo < hi) {
+              var mid = lo + hi >>> 1;
+              if (compare(a[mid], x) < 0) lo = mid + 1;
+              else hi = mid;
+            }
+            return lo;
+          },
+          right: function(a, x, lo, hi) {
+            if (arguments.length < 3) lo = 0;
+            if (arguments.length < 4) hi = a.length;
+            while (lo < hi) {
+              var mid = lo + hi >>> 1;
+              if (compare(a[mid], x) > 0) hi = mid;
+              else lo = mid + 1;
+            }
+            return lo;
+          }
+        };
+      }
+      var d3_bisect = d3_bisector(d3_ascending);
+      d3.bisectLeft = d3_bisect.left;
+      d3.bisect = d3.bisectRight = d3_bisect.right;
+      d3.bisector = function(f) {
+        return d3_bisector(f.length === 1 ? function(d, x) {
+          return d3_ascending(f(d), x);
+        } : f);
+      };
+      d3.shuffle = function(array, i0, i1) {
+        if ((m = arguments.length) < 3) {
+          i1 = array.length;
+          if (m < 2) i0 = 0;
+        }
+        var m = i1 - i0, t, i2;
+        while (m) {
+          i2 = Math.random() * m-- | 0;
+          t = array[m + i0], array[m + i0] = array[i2 + i0], array[i2 + i0] = t;
+        }
+        return array;
+      };
+      d3.permute = function(array, indexes) {
+        var i2 = indexes.length, permutes = new Array(i2);
+        while (i2--) permutes[i2] = array[indexes[i2]];
+        return permutes;
+      };
+      d3.pairs = function(array) {
+        var i2 = 0, n = array.length - 1, p0, p1 = array[0], pairs = new Array(n < 0 ? 0 : n);
+        while (i2 < n) pairs[i2] = [p0 = p1, p1 = array[++i2]];
+        return pairs;
+      };
+      d3.transpose = function(matrix) {
+        if (!(n = matrix.length)) return [];
+        for (var i2 = -1, m = d3.min(matrix, d3_transposeLength), transpose = new Array(m); ++i2 < m; ) {
+          for (var j = -1, n, row = transpose[i2] = new Array(n); ++j < n; ) {
+            row[j] = matrix[j][i2];
+          }
+        }
+        return transpose;
+      };
+      function d3_transposeLength(d) {
+        return d.length;
+      }
+      d3.zip = function() {
+        return d3.transpose(arguments);
+      };
+      d3.keys = function(map) {
+        var keys = [];
+        for (var key in map) keys.push(key);
+        return keys;
+      };
+      d3.values = function(map) {
+        var values = [];
+        for (var key in map) values.push(map[key]);
+        return values;
+      };
+      d3.entries = function(map) {
+        var entries = [];
+        for (var key in map) entries.push({
+          key,
+          value: map[key]
+        });
+        return entries;
+      };
+      d3.merge = function(arrays) {
+        var n = arrays.length, m, i2 = -1, j = 0, merged, array;
+        while (++i2 < n) j += arrays[i2].length;
+        merged = new Array(j);
+        while (--n >= 0) {
+          array = arrays[n];
+          m = array.length;
+          while (--m >= 0) {
+            merged[--j] = array[m];
+          }
+        }
+        return merged;
+      };
+      var abs = Math.abs;
+      d3.range = function(start, stop, step) {
+        if (arguments.length < 3) {
+          step = 1;
+          if (arguments.length < 2) {
+            stop = start;
+            start = 0;
+          }
+        }
+        if ((stop - start) / step === Infinity) throw new Error("infinite range");
+        var range = [], k = d3_range_integerScale(abs(step)), i2 = -1, j;
+        start *= k, stop *= k, step *= k;
+        if (step < 0) while ((j = start + step * ++i2) > stop) range.push(j / k);
+        else while ((j = start + step * ++i2) < stop) range.push(j / k);
+        return range;
+      };
+      function d3_range_integerScale(x) {
+        var k = 1;
+        while (x * k % 1) k *= 10;
+        return k;
+      }
+      function d3_class(ctor, properties) {
+        for (var key in properties) {
+          Object.defineProperty(ctor.prototype, key, {
+            value: properties[key],
+            enumerable: false
+          });
+        }
+      }
+      d3.map = function(object, f) {
+        var map = new d3_Map();
+        if (object instanceof d3_Map) {
+          object.forEach(function(key2, value) {
+            map.set(key2, value);
+          });
+        } else if (Array.isArray(object)) {
+          var i2 = -1, n = object.length, o;
+          if (arguments.length === 1) while (++i2 < n) map.set(i2, object[i2]);
+          else while (++i2 < n) map.set(f.call(object, o = object[i2], i2), o);
+        } else {
+          for (var key in object) map.set(key, object[key]);
+        }
+        return map;
+      };
+      function d3_Map() {
+        this._ = /* @__PURE__ */ Object.create(null);
+      }
+      var d3_map_proto = "__proto__", d3_map_zero = "\0";
+      d3_class(d3_Map, {
+        has: d3_map_has,
+        get: function(key) {
+          return this._[d3_map_escape(key)];
+        },
+        set: function(key, value) {
+          return this._[d3_map_escape(key)] = value;
+        },
+        remove: d3_map_remove,
+        keys: d3_map_keys,
+        values: function() {
+          var values = [];
+          for (var key in this._) values.push(this._[key]);
+          return values;
+        },
+        entries: function() {
+          var entries = [];
+          for (var key in this._) entries.push({
+            key: d3_map_unescape(key),
+            value: this._[key]
+          });
+          return entries;
+        },
+        size: d3_map_size,
+        empty: d3_map_empty,
+        forEach: function(f) {
+          for (var key in this._) f.call(this, d3_map_unescape(key), this._[key]);
+        }
+      });
+      function d3_map_escape(key) {
+        return (key += "") === d3_map_proto || key[0] === d3_map_zero ? d3_map_zero + key : key;
+      }
+      function d3_map_unescape(key) {
+        return (key += "")[0] === d3_map_zero ? key.slice(1) : key;
+      }
+      function d3_map_has(key) {
+        return d3_map_escape(key) in this._;
+      }
+      function d3_map_remove(key) {
+        return (key = d3_map_escape(key)) in this._ && delete this._[key];
+      }
+      function d3_map_keys() {
+        var keys = [];
+        for (var key in this._) keys.push(d3_map_unescape(key));
+        return keys;
+      }
+      function d3_map_size() {
+        var size = 0;
+        for (var key in this._) ++size;
+        return size;
+      }
+      function d3_map_empty() {
+        for (var key in this._) return false;
+        return true;
+      }
+      d3.nest = function() {
+        var nest = {}, keys = [], sortKeys = [], sortValues, rollup;
+        function map(mapType, array, depth) {
+          if (depth >= keys.length) return rollup ? rollup.call(nest, array) : sortValues ? array.sort(sortValues) : array;
+          var i2 = -1, n = array.length, key = keys[depth++], keyValue, object, setter, valuesByKey = new d3_Map(), values;
+          while (++i2 < n) {
+            if (values = valuesByKey.get(keyValue = key(object = array[i2]))) {
+              values.push(object);
+            } else {
+              valuesByKey.set(keyValue, [object]);
+            }
+          }
+          if (mapType) {
+            object = mapType();
+            setter = function(keyValue2, values2) {
+              object.set(keyValue2, map(mapType, values2, depth));
+            };
+          } else {
+            object = {};
+            setter = function(keyValue2, values2) {
+              object[keyValue2] = map(mapType, values2, depth);
+            };
+          }
+          valuesByKey.forEach(setter);
+          return object;
+        }
+        function entries(map2, depth) {
+          if (depth >= keys.length) return map2;
+          var array = [], sortKey = sortKeys[depth++];
+          map2.forEach(function(key, keyMap) {
+            array.push({
+              key,
+              values: entries(keyMap, depth)
+            });
+          });
+          return sortKey ? array.sort(function(a, b) {
+            return sortKey(a.key, b.key);
+          }) : array;
+        }
+        nest.map = function(array, mapType) {
+          return map(mapType, array, 0);
+        };
+        nest.entries = function(array) {
+          return entries(map(d3.map, array, 0), 0);
+        };
+        nest.key = function(d) {
+          keys.push(d);
+          return nest;
+        };
+        nest.sortKeys = function(order) {
+          sortKeys[keys.length - 1] = order;
+          return nest;
+        };
+        nest.sortValues = function(order) {
+          sortValues = order;
+          return nest;
+        };
+        nest.rollup = function(f) {
+          rollup = f;
+          return nest;
+        };
+        return nest;
+      };
+      d3.set = function(array) {
+        var set = new d3_Set();
+        if (array) for (var i2 = 0, n = array.length; i2 < n; ++i2) set.add(array[i2]);
+        return set;
+      };
+      function d3_Set() {
+        this._ = /* @__PURE__ */ Object.create(null);
+      }
+      d3_class(d3_Set, {
+        has: d3_map_has,
+        add: function(key) {
+          this._[d3_map_escape(key += "")] = true;
+          return key;
+        },
+        remove: d3_map_remove,
+        values: d3_map_keys,
+        size: d3_map_size,
+        empty: d3_map_empty,
+        forEach: function(f) {
+          for (var key in this._) f.call(this, d3_map_unescape(key));
+        }
+      });
+      d3.behavior = {};
+      function d3_identity(d) {
+        return d;
+      }
+      d3.rebind = function(target, source) {
+        var i2 = 1, n = arguments.length, method;
+        while (++i2 < n) target[method = arguments[i2]] = d3_rebind(target, source, source[method]);
+        return target;
+      };
+      function d3_rebind(target, source, method) {
+        return function() {
+          var value = method.apply(source, arguments);
+          return value === source ? target : value;
+        };
+      }
+      function d3_vendorSymbol(object, name) {
+        if (name in object) return name;
+        name = name.charAt(0).toUpperCase() + name.slice(1);
+        for (var i2 = 0, n = d3_vendorPrefixes.length; i2 < n; ++i2) {
+          var prefixName = d3_vendorPrefixes[i2] + name;
+          if (prefixName in object) return prefixName;
+        }
+      }
+      var d3_vendorPrefixes = ["webkit", "ms", "moz", "Moz", "o", "O"];
+      function d3_noop() {
+      }
+      d3.dispatch = function() {
+        var dispatch = new d3_dispatch(), i2 = -1, n = arguments.length;
+        while (++i2 < n) dispatch[arguments[i2]] = d3_dispatch_event(dispatch);
+        return dispatch;
+      };
+      function d3_dispatch() {
+      }
+      d3_dispatch.prototype.on = function(type, listener) {
+        var i2 = type.indexOf("."), name = "";
+        if (i2 >= 0) {
+          name = type.slice(i2 + 1);
+          type = type.slice(0, i2);
+        }
+        if (type) return arguments.length < 2 ? this[type].on(name) : this[type].on(name, listener);
+        if (arguments.length === 2) {
+          if (listener == null) for (type in this) {
+            if (this.hasOwnProperty(type)) this[type].on(name, null);
+          }
+          return this;
+        }
+      };
+      function d3_dispatch_event(dispatch) {
+        var listeners = [], listenerByName = new d3_Map();
+        function event() {
+          var z = listeners, i2 = -1, n = z.length, l;
+          while (++i2 < n) if (l = z[i2].on) l.apply(this, arguments);
+          return dispatch;
+        }
+        event.on = function(name, listener) {
+          var l = listenerByName.get(name), i2;
+          if (arguments.length < 2) return l && l.on;
+          if (l) {
+            l.on = null;
+            listeners = listeners.slice(0, i2 = listeners.indexOf(l)).concat(listeners.slice(i2 + 1));
+            listenerByName.remove(name);
+          }
+          if (listener) listeners.push(listenerByName.set(name, {
+            on: listener
+          }));
+          return dispatch;
+        };
+        return event;
+      }
+      d3.event = null;
+      function d3_eventPreventDefault() {
+        d3.event.preventDefault();
+      }
+      function d3_eventSource() {
+        var e = d3.event, s;
+        while (s = e.sourceEvent) e = s;
+        return e;
+      }
+      function d3_eventDispatch(target) {
+        var dispatch = new d3_dispatch(), i2 = 0, n = arguments.length;
+        while (++i2 < n) dispatch[arguments[i2]] = d3_dispatch_event(dispatch);
+        dispatch.of = function(thiz, argumentz) {
+          return function(e1) {
+            try {
+              var e0 = e1.sourceEvent = d3.event;
+              e1.target = target;
+              d3.event = e1;
+              dispatch[e1.type].apply(thiz, argumentz);
+            } finally {
+              d3.event = e0;
+            }
+          };
+        };
+        return dispatch;
+      }
+      d3.requote = function(s) {
+        return s.replace(d3_requote_re, "\\$&");
+      };
+      var d3_requote_re = /[\\\^\$\*\+\?\|\[\]\(\)\.\{\}]/g;
+      var d3_subclass = {}.__proto__ ? function(object, prototype) {
+        object.__proto__ = prototype;
+      } : function(object, prototype) {
+        for (var property in prototype) object[property] = prototype[property];
+      };
+      function d3_selection(groups) {
+        d3_subclass(groups, d3_selectionPrototype);
+        return groups;
+      }
+      var d3_select = function(s, n) {
+        return n.querySelector(s);
+      }, d3_selectAll = function(s, n) {
+        return n.querySelectorAll(s);
+      }, d3_selectMatches = function(n, s) {
+        var d3_selectMatcher = n.matches || n[d3_vendorSymbol(n, "matchesSelector")];
+        d3_selectMatches = function(n2, s2) {
+          return d3_selectMatcher.call(n2, s2);
+        };
+        return d3_selectMatches(n, s);
+      };
+      if (typeof Sizzle === "function") {
+        d3_select = function(s, n) {
+          return Sizzle(s, n)[0] || null;
+        };
+        d3_selectAll = Sizzle;
+        d3_selectMatches = Sizzle.matchesSelector;
+      }
+      d3.selection = function() {
+        return d3.select(d3_document.documentElement);
+      };
+      var d3_selectionPrototype = d3.selection.prototype = [];
+      d3_selectionPrototype.select = function(selector) {
+        var subgroups = [], subgroup, subnode, group, node;
+        selector = d3_selection_selector(selector);
+        for (var j = -1, m = this.length; ++j < m; ) {
+          subgroups.push(subgroup = []);
+          subgroup.parentNode = (group = this[j]).parentNode;
+          for (var i2 = -1, n = group.length; ++i2 < n; ) {
+            if (node = group[i2]) {
+              subgroup.push(subnode = selector.call(node, node.__data__, i2, j));
+              if (subnode && "__data__" in node) subnode.__data__ = node.__data__;
+            } else {
+              subgroup.push(null);
+            }
+          }
+        }
+        return d3_selection(subgroups);
+      };
+      function d3_selection_selector(selector) {
+        return typeof selector === "function" ? selector : function() {
+          return d3_select(selector, this);
+        };
+      }
+      d3_selectionPrototype.selectAll = function(selector) {
+        var subgroups = [], subgroup, node;
+        selector = d3_selection_selectorAll(selector);
+        for (var j = -1, m = this.length; ++j < m; ) {
+          for (var group = this[j], i2 = -1, n = group.length; ++i2 < n; ) {
+            if (node = group[i2]) {
+              subgroups.push(subgroup = d3_array(selector.call(node, node.__data__, i2, j)));
+              subgroup.parentNode = node;
+            }
+          }
+        }
+        return d3_selection(subgroups);
+      };
+      function d3_selection_selectorAll(selector) {
+        return typeof selector === "function" ? selector : function() {
+          return d3_selectAll(selector, this);
+        };
+      }
+      var d3_nsXhtml = "http://www.w3.org/1999/xhtml";
+      var d3_nsPrefix = {
+        svg: "http://www.w3.org/2000/svg",
+        xhtml: d3_nsXhtml,
+        xlink: "http://www.w3.org/1999/xlink",
+        xml: "http://www.w3.org/XML/1998/namespace",
+        xmlns: "http://www.w3.org/2000/xmlns/"
+      };
+      d3.ns = {
+        prefix: d3_nsPrefix,
+        qualify: function(name) {
+          var i2 = name.indexOf(":"), prefix = name;
+          if (i2 >= 0 && (prefix = name.slice(0, i2)) !== "xmlns") name = name.slice(i2 + 1);
+          return d3_nsPrefix.hasOwnProperty(prefix) ? {
+            space: d3_nsPrefix[prefix],
+            local: name
+          } : name;
+        }
+      };
+      d3_selectionPrototype.attr = function(name, value) {
+        if (arguments.length < 2) {
+          if (typeof name === "string") {
+            var node = this.node();
+            name = d3.ns.qualify(name);
+            return name.local ? node.getAttributeNS(name.space, name.local) : node.getAttribute(name);
+          }
+          for (value in name) this.each(d3_selection_attr(value, name[value]));
+          return this;
+        }
+        return this.each(d3_selection_attr(name, value));
+      };
+      function d3_selection_attr(name, value) {
+        name = d3.ns.qualify(name);
+        function attrNull() {
+          this.removeAttribute(name);
+        }
+        function attrNullNS() {
+          this.removeAttributeNS(name.space, name.local);
+        }
+        function attrConstant() {
+          this.setAttribute(name, value);
+        }
+        function attrConstantNS() {
+          this.setAttributeNS(name.space, name.local, value);
+        }
+        function attrFunction() {
+          var x = value.apply(this, arguments);
+          if (x == null) this.removeAttribute(name);
+          else this.setAttribute(name, x);
+        }
+        function attrFunctionNS() {
+          var x = value.apply(this, arguments);
+          if (x == null) this.removeAttributeNS(name.space, name.local);
+          else this.setAttributeNS(name.space, name.local, x);
+        }
+        return value == null ? name.local ? attrNullNS : attrNull : typeof value === "function" ? name.local ? attrFunctionNS : attrFunction : name.local ? attrConstantNS : attrConstant;
+      }
+      function d3_collapse(s) {
+        return s.trim().replace(/\s+/g, " ");
+      }
+      d3_selectionPrototype.classed = function(name, value) {
+        if (arguments.length < 2) {
+          if (typeof name === "string") {
+            var node = this.node(), n = (name = d3_selection_classes(name)).length, i2 = -1;
+            if (value = node.classList) {
+              while (++i2 < n) if (!value.contains(name[i2])) return false;
+            } else {
+              value = node.getAttribute("class");
+              while (++i2 < n) if (!d3_selection_classedRe(name[i2]).test(value)) return false;
+            }
+            return true;
+          }
+          for (value in name) this.each(d3_selection_classed(value, name[value]));
+          return this;
+        }
+        return this.each(d3_selection_classed(name, value));
+      };
+      function d3_selection_classedRe(name) {
+        return new RegExp("(?:^|\\s+)" + d3.requote(name) + "(?:\\s+|$)", "g");
+      }
+      function d3_selection_classes(name) {
+        return (name + "").trim().split(/^|\s+/);
+      }
+      function d3_selection_classed(name, value) {
+        name = d3_selection_classes(name).map(d3_selection_classedName);
+        var n = name.length;
+        function classedConstant() {
+          var i2 = -1;
+          while (++i2 < n) name[i2](this, value);
+        }
+        function classedFunction() {
+          var i2 = -1, x = value.apply(this, arguments);
+          while (++i2 < n) name[i2](this, x);
+        }
+        return typeof value === "function" ? classedFunction : classedConstant;
+      }
+      function d3_selection_classedName(name) {
+        var re = d3_selection_classedRe(name);
+        return function(node, value) {
+          if (c = node.classList) return value ? c.add(name) : c.remove(name);
+          var c = node.getAttribute("class") || "";
+          if (value) {
+            re.lastIndex = 0;
+            if (!re.test(c)) node.setAttribute("class", d3_collapse(c + " " + name));
+          } else {
+            node.setAttribute("class", d3_collapse(c.replace(re, " ")));
+          }
+        };
+      }
+      d3_selectionPrototype.style = function(name, value, priority) {
+        var n = arguments.length;
+        if (n < 3) {
+          if (typeof name !== "string") {
+            if (n < 2) value = "";
+            for (priority in name) this.each(d3_selection_style(priority, name[priority], value));
+            return this;
+          }
+          if (n < 2) {
+            var node = this.node();
+            return d3_window(node).getComputedStyle(node, null).getPropertyValue(name);
+          }
+          priority = "";
+        }
+        return this.each(d3_selection_style(name, value, priority));
+      };
+      function d3_selection_style(name, value, priority) {
+        function styleNull() {
+          this.style.removeProperty(name);
+        }
+        function styleConstant() {
+          this.style.setProperty(name, value, priority);
+        }
+        function styleFunction() {
+          var x = value.apply(this, arguments);
+          if (x == null) this.style.removeProperty(name);
+          else this.style.setProperty(name, x, priority);
+        }
+        return value == null ? styleNull : typeof value === "function" ? styleFunction : styleConstant;
+      }
+      d3_selectionPrototype.property = function(name, value) {
+        if (arguments.length < 2) {
+          if (typeof name === "string") return this.node()[name];
+          for (value in name) this.each(d3_selection_property(value, name[value]));
+          return this;
+        }
+        return this.each(d3_selection_property(name, value));
+      };
+      function d3_selection_property(name, value) {
+        function propertyNull() {
+          delete this[name];
+        }
+        function propertyConstant() {
+          this[name] = value;
+        }
+        function propertyFunction() {
+          var x = value.apply(this, arguments);
+          if (x == null) delete this[name];
+          else this[name] = x;
+        }
+        return value == null ? propertyNull : typeof value === "function" ? propertyFunction : propertyConstant;
+      }
+      d3_selectionPrototype.text = function(value) {
+        return arguments.length ? this.each(typeof value === "function" ? function() {
+          var v = value.apply(this, arguments);
+          this.textContent = v == null ? "" : v;
+        } : value == null ? function() {
+          this.textContent = "";
+        } : function() {
+          this.textContent = value;
+        }) : this.node().textContent;
+      };
+      d3_selectionPrototype.html = function(value) {
+        return arguments.length ? this.each(typeof value === "function" ? function() {
+          var v = value.apply(this, arguments);
+          this.innerHTML = v == null ? "" : v;
+        } : value == null ? function() {
+          this.innerHTML = "";
+        } : function() {
+          this.innerHTML = value;
+        }) : this.node().innerHTML;
+      };
+      d3_selectionPrototype.append = function(name) {
+        name = d3_selection_creator(name);
+        return this.select(function() {
+          return this.appendChild(name.apply(this, arguments));
+        });
+      };
+      function d3_selection_creator(name) {
+        function create() {
+          var document = this.ownerDocument, namespace = this.namespaceURI;
+          return namespace === d3_nsXhtml && document.documentElement.namespaceURI === d3_nsXhtml ? document.createElement(name) : document.createElementNS(namespace, name);
+        }
+        function createNS() {
+          return this.ownerDocument.createElementNS(name.space, name.local);
+        }
+        return typeof name === "function" ? name : (name = d3.ns.qualify(name)).local ? createNS : create;
+      }
+      d3_selectionPrototype.insert = function(name, before) {
+        name = d3_selection_creator(name);
+        before = d3_selection_selector(before);
+        return this.select(function() {
+          return this.insertBefore(name.apply(this, arguments), before.apply(this, arguments) || null);
+        });
+      };
+      d3_selectionPrototype.remove = function() {
+        return this.each(d3_selectionRemove);
+      };
+      function d3_selectionRemove() {
+        var parent = this.parentNode;
+        if (parent) parent.removeChild(this);
+      }
+      d3_selectionPrototype.data = function(value, key) {
+        var i2 = -1, n = this.length, group, node;
+        if (!arguments.length) {
+          value = new Array(n = (group = this[0]).length);
+          while (++i2 < n) {
+            if (node = group[i2]) {
+              value[i2] = node.__data__;
+            }
+          }
+          return value;
+        }
+        function bind(group2, groupData) {
+          var i3, n2 = group2.length, m = groupData.length, n0 = Math.min(n2, m), updateNodes = new Array(m), enterNodes = new Array(m), exitNodes = new Array(n2), node2, nodeData;
+          if (key) {
+            var nodeByKeyValue = new d3_Map(), keyValues = new Array(n2), keyValue;
+            for (i3 = -1; ++i3 < n2; ) {
+              if (node2 = group2[i3]) {
+                if (nodeByKeyValue.has(keyValue = key.call(node2, node2.__data__, i3))) {
+                  exitNodes[i3] = node2;
+                } else {
+                  nodeByKeyValue.set(keyValue, node2);
+                }
+                keyValues[i3] = keyValue;
+              }
+            }
+            for (i3 = -1; ++i3 < m; ) {
+              if (!(node2 = nodeByKeyValue.get(keyValue = key.call(groupData, nodeData = groupData[i3], i3)))) {
+                enterNodes[i3] = d3_selection_dataNode(nodeData);
+              } else if (node2 !== true) {
+                updateNodes[i3] = node2;
+                node2.__data__ = nodeData;
+              }
+              nodeByKeyValue.set(keyValue, true);
+            }
+            for (i3 = -1; ++i3 < n2; ) {
+              if (i3 in keyValues && nodeByKeyValue.get(keyValues[i3]) !== true) {
+                exitNodes[i3] = group2[i3];
+              }
+            }
+          } else {
+            for (i3 = -1; ++i3 < n0; ) {
+              node2 = group2[i3];
+              nodeData = groupData[i3];
+              if (node2) {
+                node2.__data__ = nodeData;
+                updateNodes[i3] = node2;
+              } else {
+                enterNodes[i3] = d3_selection_dataNode(nodeData);
+              }
+            }
+            for (; i3 < m; ++i3) {
+              enterNodes[i3] = d3_selection_dataNode(groupData[i3]);
+            }
+            for (; i3 < n2; ++i3) {
+              exitNodes[i3] = group2[i3];
+            }
+          }
+          enterNodes.update = updateNodes;
+          enterNodes.parentNode = updateNodes.parentNode = exitNodes.parentNode = group2.parentNode;
+          enter.push(enterNodes);
+          update.push(updateNodes);
+          exit.push(exitNodes);
+        }
+        var enter = d3_selection_enter([]), update = d3_selection([]), exit = d3_selection([]);
+        if (typeof value === "function") {
+          while (++i2 < n) {
+            bind(group = this[i2], value.call(group, group.parentNode.__data__, i2));
+          }
+        } else {
+          while (++i2 < n) {
+            bind(group = this[i2], value);
+          }
+        }
+        update.enter = function() {
+          return enter;
+        };
+        update.exit = function() {
+          return exit;
+        };
+        return update;
+      };
+      function d3_selection_dataNode(data) {
+        return {
+          __data__: data
+        };
+      }
+      d3_selectionPrototype.datum = function(value) {
+        return arguments.length ? this.property("__data__", value) : this.property("__data__");
+      };
+      d3_selectionPrototype.filter = function(filter) {
+        var subgroups = [], subgroup, group, node;
+        if (typeof filter !== "function") filter = d3_selection_filter(filter);
+        for (var j = 0, m = this.length; j < m; j++) {
+          subgroups.push(subgroup = []);
+          subgroup.parentNode = (group = this[j]).parentNode;
+          for (var i2 = 0, n = group.length; i2 < n; i2++) {
+            if ((node = group[i2]) && filter.call(node, node.__data__, i2, j)) {
+              subgroup.push(node);
+            }
+          }
+        }
+        return d3_selection(subgroups);
+      };
+      function d3_selection_filter(selector) {
+        return function() {
+          return d3_selectMatches(this, selector);
+        };
+      }
+      d3_selectionPrototype.order = function() {
+        for (var j = -1, m = this.length; ++j < m; ) {
+          for (var group = this[j], i2 = group.length - 1, next = group[i2], node; --i2 >= 0; ) {
+            if (node = group[i2]) {
+              if (next && next !== node.nextSibling) next.parentNode.insertBefore(node, next);
+              next = node;
+            }
+          }
+        }
+        return this;
+      };
+      d3_selectionPrototype.sort = function(comparator) {
+        comparator = d3_selection_sortComparator.apply(this, arguments);
+        for (var j = -1, m = this.length; ++j < m; ) this[j].sort(comparator);
+        return this.order();
+      };
+      function d3_selection_sortComparator(comparator) {
+        if (!arguments.length) comparator = d3_ascending;
+        return function(a, b) {
+          return a && b ? comparator(a.__data__, b.__data__) : !a - !b;
+        };
+      }
+      d3_selectionPrototype.each = function(callback) {
+        return d3_selection_each(this, function(node, i2, j) {
+          callback.call(node, node.__data__, i2, j);
+        });
+      };
+      function d3_selection_each(groups, callback) {
+        for (var j = 0, m = groups.length; j < m; j++) {
+          for (var group = groups[j], i2 = 0, n = group.length, node; i2 < n; i2++) {
+            if (node = group[i2]) callback(node, i2, j);
+          }
+        }
+        return groups;
+      }
+      d3_selectionPrototype.call = function(callback) {
+        var args = d3_array(arguments);
+        callback.apply(args[0] = this, args);
+        return this;
+      };
+      d3_selectionPrototype.empty = function() {
+        return !this.node();
+      };
+      d3_selectionPrototype.node = function() {
+        for (var j = 0, m = this.length; j < m; j++) {
+          for (var group = this[j], i2 = 0, n = group.length; i2 < n; i2++) {
+            var node = group[i2];
+            if (node) return node;
+          }
+        }
+        return null;
+      };
+      d3_selectionPrototype.size = function() {
+        var n = 0;
+        d3_selection_each(this, function() {
+          ++n;
+        });
+        return n;
+      };
+      function d3_selection_enter(selection) {
+        d3_subclass(selection, d3_selection_enterPrototype);
+        return selection;
+      }
+      var d3_selection_enterPrototype = [];
+      d3.selection.enter = d3_selection_enter;
+      d3.selection.enter.prototype = d3_selection_enterPrototype;
+      d3_selection_enterPrototype.append = d3_selectionPrototype.append;
+      d3_selection_enterPrototype.empty = d3_selectionPrototype.empty;
+      d3_selection_enterPrototype.node = d3_selectionPrototype.node;
+      d3_selection_enterPrototype.call = d3_selectionPrototype.call;
+      d3_selection_enterPrototype.size = d3_selectionPrototype.size;
+      d3_selection_enterPrototype.select = function(selector) {
+        var subgroups = [], subgroup, subnode, upgroup, group, node;
+        for (var j = -1, m = this.length; ++j < m; ) {
+          upgroup = (group = this[j]).update;
+          subgroups.push(subgroup = []);
+          subgroup.parentNode = group.parentNode;
+          for (var i2 = -1, n = group.length; ++i2 < n; ) {
+            if (node = group[i2]) {
+              subgroup.push(upgroup[i2] = subnode = selector.call(group.parentNode, node.__data__, i2, j));
+              subnode.__data__ = node.__data__;
+            } else {
+              subgroup.push(null);
+            }
+          }
+        }
+        return d3_selection(subgroups);
+      };
+      d3_selection_enterPrototype.insert = function(name, before) {
+        if (arguments.length < 2) before = d3_selection_enterInsertBefore(this);
+        return d3_selectionPrototype.insert.call(this, name, before);
+      };
+      function d3_selection_enterInsertBefore(enter) {
+        var i0, j0;
+        return function(d, i2, j) {
+          var group = enter[j].update, n = group.length, node;
+          if (j != j0) j0 = j, i0 = 0;
+          if (i2 >= i0) i0 = i2 + 1;
+          while (!(node = group[i0]) && ++i0 < n) ;
+          return node;
+        };
+      }
+      d3.select = function(node) {
+        var group;
+        if (typeof node === "string") {
+          group = [d3_select(node, d3_document)];
+          group.parentNode = d3_document.documentElement;
+        } else {
+          group = [node];
+          group.parentNode = d3_documentElement(node);
+        }
+        return d3_selection([group]);
+      };
+      d3.selectAll = function(nodes) {
+        var group;
+        if (typeof nodes === "string") {
+          group = d3_array(d3_selectAll(nodes, d3_document));
+          group.parentNode = d3_document.documentElement;
+        } else {
+          group = d3_array(nodes);
+          group.parentNode = null;
+        }
+        return d3_selection([group]);
+      };
+      d3_selectionPrototype.on = function(type, listener, capture) {
+        var n = arguments.length;
+        if (n < 3) {
+          if (typeof type !== "string") {
+            if (n < 2) listener = false;
+            for (capture in type) this.each(d3_selection_on(capture, type[capture], listener));
+            return this;
+          }
+          if (n < 2) return (n = this.node()["__on" + type]) && n._;
+          capture = false;
+        }
+        return this.each(d3_selection_on(type, listener, capture));
+      };
+      function d3_selection_on(type, listener, capture) {
+        var name = "__on" + type, i2 = type.indexOf("."), wrap = d3_selection_onListener;
+        if (i2 > 0) type = type.slice(0, i2);
+        var filter = d3_selection_onFilters.get(type);
+        if (filter) type = filter, wrap = d3_selection_onFilter;
+        function onRemove() {
+          var l = this[name];
+          if (l) {
+            this.removeEventListener(type, l, l.$);
+            delete this[name];
+          }
+        }
+        function onAdd() {
+          var l = wrap(listener, d3_array(arguments));
+          onRemove.call(this);
+          this.addEventListener(type, this[name] = l, l.$ = capture);
+          l._ = listener;
+        }
+        function removeAll() {
+          var re = new RegExp("^__on([^.]+)" + d3.requote(type) + "$"), match;
+          for (var name2 in this) {
+            if (match = name2.match(re)) {
+              var l = this[name2];
+              this.removeEventListener(match[1], l, l.$);
+              delete this[name2];
+            }
+          }
+        }
+        return i2 ? listener ? onAdd : onRemove : listener ? d3_noop : removeAll;
+      }
+      var d3_selection_onFilters = d3.map({
+        mouseenter: "mouseover",
+        mouseleave: "mouseout"
+      });
+      if (d3_document) {
+        d3_selection_onFilters.forEach(function(k) {
+          if ("on" + k in d3_document) d3_selection_onFilters.remove(k);
+        });
+      }
+      function d3_selection_onListener(listener, argumentz) {
+        return function(e) {
+          var o = d3.event;
+          d3.event = e;
+          argumentz[0] = this.__data__;
+          try {
+            listener.apply(this, argumentz);
+          } finally {
+            d3.event = o;
+          }
+        };
+      }
+      function d3_selection_onFilter(listener, argumentz) {
+        var l = d3_selection_onListener(listener, argumentz);
+        return function(e) {
+          var target = this, related = e.relatedTarget;
+          if (!related || related !== target && !(related.compareDocumentPosition(target) & 8)) {
+            l.call(target, e);
+          }
+        };
+      }
+      var d3_event_dragSelect, d3_event_dragId = 0;
+      function d3_event_dragSuppress(node) {
+        var name = ".dragsuppress-" + ++d3_event_dragId, click = "click" + name, w = d3.select(d3_window(node)).on("touchmove" + name, d3_eventPreventDefault).on("dragstart" + name, d3_eventPreventDefault).on("selectstart" + name, d3_eventPreventDefault);
+        if (d3_event_dragSelect == null) {
+          d3_event_dragSelect = "onselectstart" in node ? false : d3_vendorSymbol(node.style, "userSelect");
+        }
+        if (d3_event_dragSelect) {
+          var style = d3_documentElement(node).style, select = style[d3_event_dragSelect];
+          style[d3_event_dragSelect] = "none";
+        }
+        return function(suppressClick) {
+          w.on(name, null);
+          if (d3_event_dragSelect) style[d3_event_dragSelect] = select;
+          if (suppressClick) {
+            var off = function() {
+              w.on(click, null);
+            };
+            w.on(click, function() {
+              d3_eventPreventDefault();
+              off();
+            }, true);
+            setTimeout(off, 0);
+          }
+        };
+      }
+      d3.mouse = function(container) {
+        return d3_mousePoint(container, d3_eventSource());
+      };
+      var d3_mouse_bug44083 = this.navigator && /WebKit/.test(this.navigator.userAgent) ? -1 : 0;
+      function d3_mousePoint(container, e) {
+        if (e.changedTouches) e = e.changedTouches[0];
+        var svg = container.ownerSVGElement || container;
+        if (svg.createSVGPoint) {
+          var point = svg.createSVGPoint();
+          if (d3_mouse_bug44083 < 0) {
+            var window2 = d3_window(container);
+            if (window2.scrollX || window2.scrollY) {
+              svg = d3.select("body").append("svg").style({
+                position: "absolute",
+                top: 0,
+                left: 0,
+                margin: 0,
+                padding: 0,
+                border: "none"
+              }, "important");
+              var ctm = svg[0][0].getScreenCTM();
+              d3_mouse_bug44083 = !(ctm.f || ctm.e);
+              svg.remove();
+            }
+          }
+          if (d3_mouse_bug44083) point.x = e.pageX, point.y = e.pageY;
+          else point.x = e.clientX, point.y = e.clientY;
+          point = point.matrixTransform(container.getScreenCTM().inverse());
+          return [point.x, point.y];
+        }
+        var rect = container.getBoundingClientRect();
+        return [e.clientX - rect.left - container.clientLeft, e.clientY - rect.top - container.clientTop];
+      }
+      d3.touch = function(container, touches, identifier) {
+        if (arguments.length < 3) identifier = touches, touches = d3_eventSource().changedTouches;
+        if (touches) for (var i2 = 0, n = touches.length, touch; i2 < n; ++i2) {
+          if ((touch = touches[i2]).identifier === identifier) {
+            return d3_mousePoint(container, touch);
+          }
+        }
+      };
+      d3.behavior.drag = function() {
+        var event = d3_eventDispatch(drag, "drag", "dragstart", "dragend"), origin = null, mousedown = dragstart(d3_noop, d3.mouse, d3_window, "mousemove", "mouseup"), touchstart = dragstart(d3_behavior_dragTouchId, d3.touch, d3_identity, "touchmove", "touchend");
+        function drag() {
+          this.on("mousedown.drag", mousedown).on("touchstart.drag", touchstart);
+        }
+        function dragstart(id, position, subject, move, end) {
+          return function() {
+            var that = this, target = d3.event.target.correspondingElement || d3.event.target, parent = that.parentNode, dispatch = event.of(that, arguments), dragged = 0, dragId = id(), dragName = ".drag" + (dragId == null ? "" : "-" + dragId), dragOffset, dragSubject = d3.select(subject(target)).on(move + dragName, moved).on(end + dragName, ended), dragRestore = d3_event_dragSuppress(target), position0 = position(parent, dragId);
+            if (origin) {
+              dragOffset = origin.apply(that, arguments);
+              dragOffset = [dragOffset.x - position0[0], dragOffset.y - position0[1]];
+            } else {
+              dragOffset = [0, 0];
+            }
+            dispatch({
+              type: "dragstart"
+            });
+            function moved() {
+              var position1 = position(parent, dragId), dx, dy;
+              if (!position1) return;
+              dx = position1[0] - position0[0];
+              dy = position1[1] - position0[1];
+              dragged |= dx | dy;
+              position0 = position1;
+              dispatch({
+                type: "drag",
+                x: position1[0] + dragOffset[0],
+                y: position1[1] + dragOffset[1],
+                dx,
+                dy
+              });
+            }
+            function ended() {
+              if (!position(parent, dragId)) return;
+              dragSubject.on(move + dragName, null).on(end + dragName, null);
+              dragRestore(dragged);
+              dispatch({
+                type: "dragend"
+              });
+            }
+          };
+        }
+        drag.origin = function(x) {
+          if (!arguments.length) return origin;
+          origin = x;
+          return drag;
+        };
+        return d3.rebind(drag, event, "on");
+      };
+      function d3_behavior_dragTouchId() {
+        return d3.event.changedTouches[0].identifier;
+      }
+      d3.touches = function(container, touches) {
+        if (arguments.length < 2) touches = d3_eventSource().touches;
+        return touches ? d3_array(touches).map(function(touch) {
+          var point = d3_mousePoint(container, touch);
+          point.identifier = touch.identifier;
+          return point;
+        }) : [];
+      };
+      var \u03B5 = 1e-6, \u03B52 = \u03B5 * \u03B5, \u03C0 = Math.PI, \u03C4 = 2 * \u03C0, \u03C4\u03B5 = \u03C4 - \u03B5, half\u03C0 = \u03C0 / 2, d3_radians = \u03C0 / 180, d3_degrees = 180 / \u03C0;
+      function d3_sgn(x) {
+        return x > 0 ? 1 : x < 0 ? -1 : 0;
+      }
+      function d3_cross2d(a, b, c) {
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      }
+      function d3_acos(x) {
+        return x > 1 ? 0 : x < -1 ? \u03C0 : Math.acos(x);
+      }
+      function d3_asin(x) {
+        return x > 1 ? half\u03C0 : x < -1 ? -half\u03C0 : Math.asin(x);
+      }
+      function d3_sinh(x) {
+        return ((x = Math.exp(x)) - 1 / x) / 2;
+      }
+      function d3_cosh(x) {
+        return ((x = Math.exp(x)) + 1 / x) / 2;
+      }
+      function d3_tanh(x) {
+        return ((x = Math.exp(2 * x)) - 1) / (x + 1);
+      }
+      function d3_haversin(x) {
+        return (x = Math.sin(x / 2)) * x;
+      }
+      var \u03C1 = Math.SQRT2, \u03C12 = 2, \u03C14 = 4;
+      d3.interpolateZoom = function(p0, p1) {
+        var ux0 = p0[0], uy0 = p0[1], w0 = p0[2], ux1 = p1[0], uy1 = p1[1], w1 = p1[2], dx = ux1 - ux0, dy = uy1 - uy0, d2 = dx * dx + dy * dy, i2, S;
+        if (d2 < \u03B52) {
+          S = Math.log(w1 / w0) / \u03C1;
+          i2 = function(t) {
+            return [ux0 + t * dx, uy0 + t * dy, w0 * Math.exp(\u03C1 * t * S)];
+          };
+        } else {
+          var d1 = Math.sqrt(d2), b0 = (w1 * w1 - w0 * w0 + \u03C14 * d2) / (2 * w0 * \u03C12 * d1), b1 = (w1 * w1 - w0 * w0 - \u03C14 * d2) / (2 * w1 * \u03C12 * d1), r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+          S = (r1 - r0) / \u03C1;
+          i2 = function(t) {
+            var s = t * S, coshr0 = d3_cosh(r0), u = w0 / (\u03C12 * d1) * (coshr0 * d3_tanh(\u03C1 * s + r0) - d3_sinh(r0));
+            return [ux0 + u * dx, uy0 + u * dy, w0 * coshr0 / d3_cosh(\u03C1 * s + r0)];
+          };
+        }
+        i2.duration = S * 1e3;
+        return i2;
+      };
+      d3.behavior.zoom = function() {
+        var view = {
+          x: 0,
+          y: 0,
+          k: 1
+        }, translate0, center0, center, size = [960, 500], scaleExtent = d3_behavior_zoomInfinity, duration = 250, zooming = 0, mousedown = "mousedown.zoom", mousemove = "mousemove.zoom", mouseup = "mouseup.zoom", mousewheelTimer, touchstart = "touchstart.zoom", touchtime, event = d3_eventDispatch(zoom, "zoomstart", "zoom", "zoomend"), x0, x1, y0, y1;
+        if (!d3_behavior_zoomWheel) {
+          d3_behavior_zoomWheel = "onwheel" in d3_document ? (d3_behavior_zoomDelta = function() {
+            return -d3.event.deltaY * (d3.event.deltaMode ? 120 : 1);
+          }, "wheel") : "onmousewheel" in d3_document ? (d3_behavior_zoomDelta = function() {
+            return d3.event.wheelDelta;
+          }, "mousewheel") : (d3_behavior_zoomDelta = function() {
+            return -d3.event.detail;
+          }, "MozMousePixelScroll");
+        }
+        function zoom(g) {
+          g.on(mousedown, mousedowned).on(d3_behavior_zoomWheel + ".zoom", mousewheeled).on("dblclick.zoom", dblclicked).on(touchstart, touchstarted);
+        }
+        zoom.event = function(g) {
+          g.each(function() {
+            var dispatch = event.of(this, arguments), view1 = view;
+            if (d3_transitionInheritId) {
+              d3.select(this).transition().each("start.zoom", function() {
+                view = this.__chart__ || {
+                  x: 0,
+                  y: 0,
+                  k: 1
+                };
+                zoomstarted(dispatch);
+              }).tween("zoom:zoom", function() {
+                var dx = size[0], dy = size[1], cx = center0 ? center0[0] : dx / 2, cy = center0 ? center0[1] : dy / 2, i2 = d3.interpolateZoom([(cx - view.x) / view.k, (cy - view.y) / view.k, dx / view.k], [(cx - view1.x) / view1.k, (cy - view1.y) / view1.k, dx / view1.k]);
+                return function(t) {
+                  var l = i2(t), k = dx / l[2];
+                  this.__chart__ = view = {
+                    x: cx - l[0] * k,
+                    y: cy - l[1] * k,
+                    k
+                  };
+                  zoomed(dispatch);
+                };
+              }).each("interrupt.zoom", function() {
+                zoomended(dispatch);
+              }).each("end.zoom", function() {
+                zoomended(dispatch);
+              });
+            } else {
+              this.__chart__ = view;
+              zoomstarted(dispatch);
+              zoomed(dispatch);
+              zoomended(dispatch);
+            }
+          });
+        };
+        zoom.translate = function(_) {
+          if (!arguments.length) return [view.x, view.y];
+          view = {
+            x: +_[0],
+            y: +_[1],
+            k: view.k
+          };
+          rescale();
+          return zoom;
+        };
+        zoom.scale = function(_) {
+          if (!arguments.length) return view.k;
+          view = {
+            x: view.x,
+            y: view.y,
+            k: null
+          };
+          scaleTo(+_);
+          rescale();
+          return zoom;
+        };
+        zoom.scaleExtent = function(_) {
+          if (!arguments.length) return scaleExtent;
+          scaleExtent = _ == null ? d3_behavior_zoomInfinity : [+_[0], +_[1]];
+          return zoom;
+        };
+        zoom.center = function(_) {
+          if (!arguments.length) return center;
+          center = _ && [+_[0], +_[1]];
+          return zoom;
+        };
+        zoom.size = function(_) {
+          if (!arguments.length) return size;
+          size = _ && [+_[0], +_[1]];
+          return zoom;
+        };
+        zoom.duration = function(_) {
+          if (!arguments.length) return duration;
+          duration = +_;
+          return zoom;
+        };
+        zoom.x = function(z) {
+          if (!arguments.length) return x1;
+          x1 = z;
+          x0 = z.copy();
+          view = {
+            x: 0,
+            y: 0,
+            k: 1
+          };
+          return zoom;
+        };
+        zoom.y = function(z) {
+          if (!arguments.length) return y1;
+          y1 = z;
+          y0 = z.copy();
+          view = {
+            x: 0,
+            y: 0,
+            k: 1
+          };
+          return zoom;
+        };
+        function location2(p) {
+          return [(p[0] - view.x) / view.k, (p[1] - view.y) / view.k];
+        }
+        function point(l) {
+          return [l[0] * view.k + view.x, l[1] * view.k + view.y];
+        }
+        function scaleTo(s) {
+          view.k = Math.max(scaleExtent[0], Math.min(scaleExtent[1], s));
+        }
+        function translateTo(p, l) {
+          l = point(l);
+          view.x += p[0] - l[0];
+          view.y += p[1] - l[1];
+        }
+        function zoomTo(that, p, l, k) {
+          that.__chart__ = {
+            x: view.x,
+            y: view.y,
+            k: view.k
+          };
+          scaleTo(Math.pow(2, k));
+          translateTo(center0 = p, l);
+          that = d3.select(that);
+          if (duration > 0) that = that.transition().duration(duration);
+          that.call(zoom.event);
+        }
+        function rescale() {
+          if (x1) x1.domain(x0.range().map(function(x) {
+            return (x - view.x) / view.k;
+          }).map(x0.invert));
+          if (y1) y1.domain(y0.range().map(function(y) {
+            return (y - view.y) / view.k;
+          }).map(y0.invert));
+        }
+        function zoomstarted(dispatch) {
+          if (!zooming++) dispatch({
+            type: "zoomstart"
+          });
+        }
+        function zoomed(dispatch) {
+          rescale();
+          dispatch({
+            type: "zoom",
+            scale: view.k,
+            translate: [view.x, view.y]
+          });
+        }
+        function zoomended(dispatch) {
+          if (!--zooming) dispatch({
+            type: "zoomend"
+          }), center0 = null;
+        }
+        function mousedowned() {
+          var that = this, dispatch = event.of(that, arguments), dragged = 0, subject = d3.select(d3_window(that)).on(mousemove, moved).on(mouseup, ended), location0 = location2(d3.mouse(that)), dragRestore = d3_event_dragSuppress(that);
+          d3_selection_interrupt.call(that);
+          zoomstarted(dispatch);
+          function moved() {
+            dragged = 1;
+            translateTo(d3.mouse(that), location0);
+            zoomed(dispatch);
+          }
+          function ended() {
+            subject.on(mousemove, null).on(mouseup, null);
+            dragRestore(dragged);
+            zoomended(dispatch);
+          }
+        }
+        function touchstarted() {
+          var that = this, dispatch = event.of(that, arguments), locations0 = {}, distance0 = 0, scale0, zoomName = ".zoom-" + d3.event.changedTouches[0].identifier, touchmove = "touchmove" + zoomName, touchend = "touchend" + zoomName, targets = [], subject = d3.select(that), dragRestore = d3_event_dragSuppress(that);
+          started();
+          zoomstarted(dispatch);
+          subject.on(mousedown, null).on(touchstart, started);
+          function relocate() {
+            var touches = d3.touches(that);
+            scale0 = view.k;
+            touches.forEach(function(t) {
+              if (t.identifier in locations0) locations0[t.identifier] = location2(t);
+            });
+            return touches;
+          }
+          function started() {
+            var target = d3.event.target;
+            d3.select(target).on(touchmove, moved).on(touchend, ended);
+            targets.push(target);
+            var changed = d3.event.changedTouches;
+            for (var i2 = 0, n = changed.length; i2 < n; ++i2) {
+              locations0[changed[i2].identifier] = null;
+            }
+            var touches = relocate(), now = Date.now();
+            if (touches.length === 1) {
+              if (now - touchtime < 500) {
+                var p = touches[0];
+                zoomTo(that, p, locations0[p.identifier], Math.floor(Math.log(view.k) / Math.LN2) + 1);
+                d3_eventPreventDefault();
+              }
+              touchtime = now;
+            } else if (touches.length > 1) {
+              var p = touches[0], q = touches[1], dx = p[0] - q[0], dy = p[1] - q[1];
+              distance0 = dx * dx + dy * dy;
+            }
+          }
+          function moved() {
+            var touches = d3.touches(that), p0, l0, p1, l1;
+            d3_selection_interrupt.call(that);
+            for (var i2 = 0, n = touches.length; i2 < n; ++i2, l1 = null) {
+              p1 = touches[i2];
+              if (l1 = locations0[p1.identifier]) {
+                if (l0) break;
+                p0 = p1, l0 = l1;
+              }
+            }
+            if (l1) {
+              var distance1 = (distance1 = p1[0] - p0[0]) * distance1 + (distance1 = p1[1] - p0[1]) * distance1, scale1 = distance0 && Math.sqrt(distance1 / distance0);
+              p0 = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+              l0 = [(l0[0] + l1[0]) / 2, (l0[1] + l1[1]) / 2];
+              scaleTo(scale1 * scale0);
+            }
+            touchtime = null;
+            translateTo(p0, l0);
+            zoomed(dispatch);
+          }
+          function ended() {
+            if (d3.event.touches.length) {
+              var changed = d3.event.changedTouches;
+              for (var i2 = 0, n = changed.length; i2 < n; ++i2) {
+                delete locations0[changed[i2].identifier];
+              }
+              for (var identifier in locations0) {
+                return void relocate();
+              }
+            }
+            d3.selectAll(targets).on(zoomName, null);
+            subject.on(mousedown, mousedowned).on(touchstart, touchstarted);
+            dragRestore();
+            zoomended(dispatch);
+          }
+        }
+        function mousewheeled() {
+          var dispatch = event.of(this, arguments);
+          if (mousewheelTimer) clearTimeout(mousewheelTimer);
+          else d3_selection_interrupt.call(this), translate0 = location2(center0 = center || d3.mouse(this)), zoomstarted(dispatch);
+          mousewheelTimer = setTimeout(function() {
+            mousewheelTimer = null;
+            zoomended(dispatch);
+          }, 50);
+          d3_eventPreventDefault();
+          scaleTo(Math.pow(2, d3_behavior_zoomDelta() * 2e-3) * view.k);
+          translateTo(center0, translate0);
+          zoomed(dispatch);
+        }
+        function dblclicked() {
+          var p = d3.mouse(this), k = Math.log(view.k) / Math.LN2;
+          zoomTo(this, p, location2(p), d3.event.shiftKey ? Math.ceil(k) - 1 : Math.floor(k) + 1);
+        }
+        return d3.rebind(zoom, event, "on");
+      };
+      var d3_behavior_zoomInfinity = [0, Infinity], d3_behavior_zoomDelta, d3_behavior_zoomWheel;
+      d3.color = d3_color;
+      function d3_color() {
+      }
+      d3_color.prototype.toString = function() {
+        return this.rgb() + "";
+      };
+      d3.hsl = d3_hsl;
+      function d3_hsl(h, s, l) {
+        return this instanceof d3_hsl ? void (this.h = +h, this.s = +s, this.l = +l) : arguments.length < 2 ? h instanceof d3_hsl ? new d3_hsl(h.h, h.s, h.l) : d3_rgb_parse("" + h, d3_rgb_hsl, d3_hsl) : new d3_hsl(h, s, l);
+      }
+      var d3_hslPrototype = d3_hsl.prototype = new d3_color();
+      d3_hslPrototype.brighter = function(k) {
+        k = Math.pow(0.7, arguments.length ? k : 1);
+        return new d3_hsl(this.h, this.s, this.l / k);
+      };
+      d3_hslPrototype.darker = function(k) {
+        k = Math.pow(0.7, arguments.length ? k : 1);
+        return new d3_hsl(this.h, this.s, k * this.l);
+      };
+      d3_hslPrototype.rgb = function() {
+        return d3_hsl_rgb(this.h, this.s, this.l);
+      };
+      function d3_hsl_rgb(h, s, l) {
+        var m1, m2;
+        h = isNaN(h) ? 0 : (h %= 360) < 0 ? h + 360 : h;
+        s = isNaN(s) ? 0 : s < 0 ? 0 : s > 1 ? 1 : s;
+        l = l < 0 ? 0 : l > 1 ? 1 : l;
+        m2 = l <= 0.5 ? l * (1 + s) : l + s - l * s;
+        m1 = 2 * l - m2;
+        function v(h2) {
+          if (h2 > 360) h2 -= 360;
+          else if (h2 < 0) h2 += 360;
+          if (h2 < 60) return m1 + (m2 - m1) * h2 / 60;
+          if (h2 < 180) return m2;
+          if (h2 < 240) return m1 + (m2 - m1) * (240 - h2) / 60;
+          return m1;
+        }
+        function vv(h2) {
+          return Math.round(v(h2) * 255);
+        }
+        return new d3_rgb(vv(h + 120), vv(h), vv(h - 120));
+      }
+      d3.hcl = d3_hcl;
+      function d3_hcl(h, c, l) {
+        return this instanceof d3_hcl ? void (this.h = +h, this.c = +c, this.l = +l) : arguments.length < 2 ? h instanceof d3_hcl ? new d3_hcl(h.h, h.c, h.l) : h instanceof d3_lab ? d3_lab_hcl(h.l, h.a, h.b) : d3_lab_hcl((h = d3_rgb_lab((h = d3.rgb(h)).r, h.g, h.b)).l, h.a, h.b) : new d3_hcl(h, c, l);
+      }
+      var d3_hclPrototype = d3_hcl.prototype = new d3_color();
+      d3_hclPrototype.brighter = function(k) {
+        return new d3_hcl(this.h, this.c, Math.min(100, this.l + d3_lab_K * (arguments.length ? k : 1)));
+      };
+      d3_hclPrototype.darker = function(k) {
+        return new d3_hcl(this.h, this.c, Math.max(0, this.l - d3_lab_K * (arguments.length ? k : 1)));
+      };
+      d3_hclPrototype.rgb = function() {
+        return d3_hcl_lab(this.h, this.c, this.l).rgb();
+      };
+      function d3_hcl_lab(h, c, l) {
+        if (isNaN(h)) h = 0;
+        if (isNaN(c)) c = 0;
+        return new d3_lab(l, Math.cos(h *= d3_radians) * c, Math.sin(h) * c);
+      }
+      d3.lab = d3_lab;
+      function d3_lab(l, a, b) {
+        return this instanceof d3_lab ? void (this.l = +l, this.a = +a, this.b = +b) : arguments.length < 2 ? l instanceof d3_lab ? new d3_lab(l.l, l.a, l.b) : l instanceof d3_hcl ? d3_hcl_lab(l.h, l.c, l.l) : d3_rgb_lab((l = d3_rgb(l)).r, l.g, l.b) : new d3_lab(l, a, b);
+      }
+      var d3_lab_K = 18;
+      var d3_lab_X = 0.95047, d3_lab_Y = 1, d3_lab_Z = 1.08883;
+      var d3_labPrototype = d3_lab.prototype = new d3_color();
+      d3_labPrototype.brighter = function(k) {
+        return new d3_lab(Math.min(100, this.l + d3_lab_K * (arguments.length ? k : 1)), this.a, this.b);
+      };
+      d3_labPrototype.darker = function(k) {
+        return new d3_lab(Math.max(0, this.l - d3_lab_K * (arguments.length ? k : 1)), this.a, this.b);
+      };
+      d3_labPrototype.rgb = function() {
+        return d3_lab_rgb(this.l, this.a, this.b);
+      };
+      function d3_lab_rgb(l, a, b) {
+        var y = (l + 16) / 116, x = y + a / 500, z = y - b / 200;
+        x = d3_lab_xyz(x) * d3_lab_X;
+        y = d3_lab_xyz(y) * d3_lab_Y;
+        z = d3_lab_xyz(z) * d3_lab_Z;
+        return new d3_rgb(d3_xyz_rgb(3.2404542 * x - 1.5371385 * y - 0.4985314 * z), d3_xyz_rgb(-0.969266 * x + 1.8760108 * y + 0.041556 * z), d3_xyz_rgb(0.0556434 * x - 0.2040259 * y + 1.0572252 * z));
+      }
+      function d3_lab_hcl(l, a, b) {
+        return l > 0 ? new d3_hcl(Math.atan2(b, a) * d3_degrees, Math.sqrt(a * a + b * b), l) : new d3_hcl(NaN, NaN, l);
+      }
+      function d3_lab_xyz(x) {
+        return x > 0.206893034 ? x * x * x : (x - 4 / 29) / 7.787037;
+      }
+      function d3_xyz_lab(x) {
+        return x > 8856e-6 ? Math.pow(x, 1 / 3) : 7.787037 * x + 4 / 29;
+      }
+      function d3_xyz_rgb(r) {
+        return Math.round(255 * (r <= 304e-5 ? 12.92 * r : 1.055 * Math.pow(r, 1 / 2.4) - 0.055));
+      }
+      d3.rgb = d3_rgb;
+      function d3_rgb(r, g, b) {
+        return this instanceof d3_rgb ? void (this.r = ~~r, this.g = ~~g, this.b = ~~b) : arguments.length < 2 ? r instanceof d3_rgb ? new d3_rgb(r.r, r.g, r.b) : d3_rgb_parse("" + r, d3_rgb, d3_hsl_rgb) : new d3_rgb(r, g, b);
+      }
+      function d3_rgbNumber(value) {
+        return new d3_rgb(value >> 16, value >> 8 & 255, value & 255);
+      }
+      function d3_rgbString(value) {
+        return d3_rgbNumber(value) + "";
+      }
+      var d3_rgbPrototype = d3_rgb.prototype = new d3_color();
+      d3_rgbPrototype.brighter = function(k) {
+        k = Math.pow(0.7, arguments.length ? k : 1);
+        var r = this.r, g = this.g, b = this.b, i2 = 30;
+        if (!r && !g && !b) return new d3_rgb(i2, i2, i2);
+        if (r && r < i2) r = i2;
+        if (g && g < i2) g = i2;
+        if (b && b < i2) b = i2;
+        return new d3_rgb(Math.min(255, r / k), Math.min(255, g / k), Math.min(255, b / k));
+      };
+      d3_rgbPrototype.darker = function(k) {
+        k = Math.pow(0.7, arguments.length ? k : 1);
+        return new d3_rgb(k * this.r, k * this.g, k * this.b);
+      };
+      d3_rgbPrototype.hsl = function() {
+        return d3_rgb_hsl(this.r, this.g, this.b);
+      };
+      d3_rgbPrototype.toString = function() {
+        return "#" + d3_rgb_hex(this.r) + d3_rgb_hex(this.g) + d3_rgb_hex(this.b);
+      };
+      function d3_rgb_hex(v) {
+        return v < 16 ? "0" + Math.max(0, v).toString(16) : Math.min(255, v).toString(16);
+      }
+      function d3_rgb_parse(format, rgb, hsl) {
+        var r = 0, g = 0, b = 0, m1, m2, color;
+        m1 = /([a-z]+)\((.*)\)/.exec(format = format.toLowerCase());
+        if (m1) {
+          m2 = m1[2].split(",");
+          switch (m1[1]) {
+            case "hsl": {
+              return hsl(parseFloat(m2[0]), parseFloat(m2[1]) / 100, parseFloat(m2[2]) / 100);
+            }
+            case "rgb": {
+              return rgb(d3_rgb_parseNumber(m2[0]), d3_rgb_parseNumber(m2[1]), d3_rgb_parseNumber(m2[2]));
+            }
+          }
+        }
+        if (color = d3_rgb_names.get(format)) {
+          return rgb(color.r, color.g, color.b);
+        }
+        if (format != null && format.charAt(0) === "#" && !isNaN(color = parseInt(format.slice(1), 16))) {
+          if (format.length === 4) {
+            r = (color & 3840) >> 4;
+            r = r >> 4 | r;
+            g = color & 240;
+            g = g >> 4 | g;
+            b = color & 15;
+            b = b << 4 | b;
+          } else if (format.length === 7) {
+            r = (color & 16711680) >> 16;
+            g = (color & 65280) >> 8;
+            b = color & 255;
+          }
+        }
+        return rgb(r, g, b);
+      }
+      function d3_rgb_hsl(r, g, b) {
+        var min = Math.min(r /= 255, g /= 255, b /= 255), max = Math.max(r, g, b), d = max - min, h, s, l = (max + min) / 2;
+        if (d) {
+          s = l < 0.5 ? d / (max + min) : d / (2 - max - min);
+          if (r == max) h = (g - b) / d + (g < b ? 6 : 0);
+          else if (g == max) h = (b - r) / d + 2;
+          else h = (r - g) / d + 4;
+          h *= 60;
+        } else {
+          h = NaN;
+          s = l > 0 && l < 1 ? 0 : h;
+        }
+        return new d3_hsl(h, s, l);
+      }
+      function d3_rgb_lab(r, g, b) {
+        r = d3_rgb_xyz(r);
+        g = d3_rgb_xyz(g);
+        b = d3_rgb_xyz(b);
+        var x = d3_xyz_lab((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / d3_lab_X), y = d3_xyz_lab((0.2126729 * r + 0.7151522 * g + 0.072175 * b) / d3_lab_Y), z = d3_xyz_lab((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / d3_lab_Z);
+        return d3_lab(116 * y - 16, 500 * (x - y), 200 * (y - z));
+      }
+      function d3_rgb_xyz(r) {
+        return (r /= 255) <= 0.04045 ? r / 12.92 : Math.pow((r + 0.055) / 1.055, 2.4);
+      }
+      function d3_rgb_parseNumber(c) {
+        var f = parseFloat(c);
+        return c.charAt(c.length - 1) === "%" ? Math.round(f * 2.55) : f;
+      }
+      var d3_rgb_names = d3.map({
+        aliceblue: 15792383,
+        antiquewhite: 16444375,
+        aqua: 65535,
+        aquamarine: 8388564,
+        azure: 15794175,
+        beige: 16119260,
+        bisque: 16770244,
+        black: 0,
+        blanchedalmond: 16772045,
+        blue: 255,
+        blueviolet: 9055202,
+        brown: 10824234,
+        burlywood: 14596231,
+        cadetblue: 6266528,
+        chartreuse: 8388352,
+        chocolate: 13789470,
+        coral: 16744272,
+        cornflowerblue: 6591981,
+        cornsilk: 16775388,
+        crimson: 14423100,
+        cyan: 65535,
+        darkblue: 139,
+        darkcyan: 35723,
+        darkgoldenrod: 12092939,
+        darkgray: 11119017,
+        darkgreen: 25600,
+        darkgrey: 11119017,
+        darkkhaki: 12433259,
+        darkmagenta: 9109643,
+        darkolivegreen: 5597999,
+        darkorange: 16747520,
+        darkorchid: 10040012,
+        darkred: 9109504,
+        darksalmon: 15308410,
+        darkseagreen: 9419919,
+        darkslateblue: 4734347,
+        darkslategray: 3100495,
+        darkslategrey: 3100495,
+        darkturquoise: 52945,
+        darkviolet: 9699539,
+        deeppink: 16716947,
+        deepskyblue: 49151,
+        dimgray: 6908265,
+        dimgrey: 6908265,
+        dodgerblue: 2003199,
+        firebrick: 11674146,
+        floralwhite: 16775920,
+        forestgreen: 2263842,
+        fuchsia: 16711935,
+        gainsboro: 14474460,
+        ghostwhite: 16316671,
+        gold: 16766720,
+        goldenrod: 14329120,
+        gray: 8421504,
+        green: 32768,
+        greenyellow: 11403055,
+        grey: 8421504,
+        honeydew: 15794160,
+        hotpink: 16738740,
+        indianred: 13458524,
+        indigo: 4915330,
+        ivory: 16777200,
+        khaki: 15787660,
+        lavender: 15132410,
+        lavenderblush: 16773365,
+        lawngreen: 8190976,
+        lemonchiffon: 16775885,
+        lightblue: 11393254,
+        lightcoral: 15761536,
+        lightcyan: 14745599,
+        lightgoldenrodyellow: 16448210,
+        lightgray: 13882323,
+        lightgreen: 9498256,
+        lightgrey: 13882323,
+        lightpink: 16758465,
+        lightsalmon: 16752762,
+        lightseagreen: 2142890,
+        lightskyblue: 8900346,
+        lightslategray: 7833753,
+        lightslategrey: 7833753,
+        lightsteelblue: 11584734,
+        lightyellow: 16777184,
+        lime: 65280,
+        limegreen: 3329330,
+        linen: 16445670,
+        magenta: 16711935,
+        maroon: 8388608,
+        mediumaquamarine: 6737322,
+        mediumblue: 205,
+        mediumorchid: 12211667,
+        mediumpurple: 9662683,
+        mediumseagreen: 3978097,
+        mediumslateblue: 8087790,
+        mediumspringgreen: 64154,
+        mediumturquoise: 4772300,
+        mediumvioletred: 13047173,
+        midnightblue: 1644912,
+        mintcream: 16121850,
+        mistyrose: 16770273,
+        moccasin: 16770229,
+        navajowhite: 16768685,
+        navy: 128,
+        oldlace: 16643558,
+        olive: 8421376,
+        olivedrab: 7048739,
+        orange: 16753920,
+        orangered: 16729344,
+        orchid: 14315734,
+        palegoldenrod: 15657130,
+        palegreen: 10025880,
+        paleturquoise: 11529966,
+        palevioletred: 14381203,
+        papayawhip: 16773077,
+        peachpuff: 16767673,
+        peru: 13468991,
+        pink: 16761035,
+        plum: 14524637,
+        powderblue: 11591910,
+        purple: 8388736,
+        rebeccapurple: 6697881,
+        red: 16711680,
+        rosybrown: 12357519,
+        royalblue: 4286945,
+        saddlebrown: 9127187,
+        salmon: 16416882,
+        sandybrown: 16032864,
+        seagreen: 3050327,
+        seashell: 16774638,
+        sienna: 10506797,
+        silver: 12632256,
+        skyblue: 8900331,
+        slateblue: 6970061,
+        slategray: 7372944,
+        slategrey: 7372944,
+        snow: 16775930,
+        springgreen: 65407,
+        steelblue: 4620980,
+        tan: 13808780,
+        teal: 32896,
+        thistle: 14204888,
+        tomato: 16737095,
+        turquoise: 4251856,
+        violet: 15631086,
+        wheat: 16113331,
+        white: 16777215,
+        whitesmoke: 16119285,
+        yellow: 16776960,
+        yellowgreen: 10145074
+      });
+      d3_rgb_names.forEach(function(key, value) {
+        d3_rgb_names.set(key, d3_rgbNumber(value));
+      });
+      function d3_functor(v) {
+        return typeof v === "function" ? v : function() {
+          return v;
+        };
+      }
+      d3.functor = d3_functor;
+      d3.xhr = d3_xhrType(d3_identity);
+      function d3_xhrType(response) {
+        return function(url, mimeType, callback) {
+          if (arguments.length === 2 && typeof mimeType === "function") callback = mimeType, mimeType = null;
+          return d3_xhr(url, mimeType, response, callback);
+        };
+      }
+      function d3_xhr(url, mimeType, response, callback) {
+        var xhr = {}, dispatch = d3.dispatch("beforesend", "progress", "load", "error"), headers = {}, request = new XMLHttpRequest(), responseType = null;
+        if (globalThis.XDomainRequest && !("withCredentials" in request) && /^(http(s)?:)?\/\//.test(url)) request = new XDomainRequest();
+        "onload" in request ? request.onload = request.onerror = respond : request.onreadystatechange = function() {
+          request.readyState > 3 && respond();
+        };
+        function respond() {
+          var status = request.status, result;
+          if (!status && d3_xhrHasResponse(request) || status >= 200 && status < 300 || status === 304) {
+            try {
+              result = response.call(xhr, request);
+            } catch (e) {
+              dispatch.error.call(xhr, e);
+              return;
+            }
+            dispatch.load.call(xhr, result);
+          } else {
+            dispatch.error.call(xhr, request);
+          }
+        }
+        request.onprogress = function(event) {
+          var o = d3.event;
+          d3.event = event;
+          try {
+            dispatch.progress.call(xhr, request);
+          } finally {
+            d3.event = o;
+          }
+        };
+        xhr.header = function(name, value) {
+          name = (name + "").toLowerCase();
+          if (arguments.length < 2) return headers[name];
+          if (value == null) delete headers[name];
+          else headers[name] = value + "";
+          return xhr;
+        };
+        xhr.mimeType = function(value) {
+          if (!arguments.length) return mimeType;
+          mimeType = value == null ? null : value + "";
+          return xhr;
+        };
+        xhr.responseType = function(value) {
+          if (!arguments.length) return responseType;
+          responseType = value;
+          return xhr;
+        };
+        xhr.response = function(value) {
+          response = value;
+          return xhr;
+        };
+        ["get", "post"].forEach(function(method) {
+          xhr[method] = function() {
+            return xhr.send.apply(xhr, [method].concat(d3_array(arguments)));
+          };
+        });
+        xhr.send = function(method, data, callback2) {
+          if (arguments.length === 2 && typeof data === "function") callback2 = data, data = null;
+          request.open(method, url, true);
+          if (mimeType != null && !("accept" in headers)) headers["accept"] = mimeType + ",*/*";
+          if (request.setRequestHeader) for (var name in headers) request.setRequestHeader(name, headers[name]);
+          if (mimeType != null && request.overrideMimeType) request.overrideMimeType(mimeType);
+          if (responseType != null) request.responseType = responseType;
+          if (callback2 != null) xhr.on("error", callback2).on("load", function(request2) {
+            callback2(null, request2);
+          });
+          dispatch.beforesend.call(xhr, request);
+          request.send(data == null ? null : data);
+          return xhr;
+        };
+        xhr.abort = function() {
+          request.abort();
+          return xhr;
+        };
+        d3.rebind(xhr, dispatch, "on");
+        return callback == null ? xhr : xhr.get(d3_xhr_fixCallback(callback));
+      }
+      function d3_xhr_fixCallback(callback) {
+        return callback.length === 1 ? function(error, request) {
+          callback(error == null ? request : null);
+        } : callback;
+      }
+      function d3_xhrHasResponse(request) {
+        var type = request.responseType;
+        return type && type !== "text" ? request.response : request.responseText;
+      }
+      d3.dsv = function(delimiter, mimeType) {
+        var reFormat = new RegExp('["' + delimiter + "\n]"), delimiterCode = delimiter.charCodeAt(0);
+        function dsv(url, row, callback) {
+          if (arguments.length < 3) callback = row, row = null;
+          var xhr = d3_xhr(url, mimeType, row == null ? response : typedResponse(row), callback);
+          xhr.row = function(_) {
+            return arguments.length ? xhr.response((row = _) == null ? response : typedResponse(_)) : row;
+          };
+          return xhr;
+        }
+        function response(request) {
+          return dsv.parse(request.responseText);
+        }
+        function typedResponse(f) {
+          return function(request) {
+            return dsv.parse(request.responseText, f);
+          };
+        }
+        dsv.parse = function(text, f) {
+          var o;
+          return dsv.parseRows(text, function(row, i2) {
+            if (o) return o(row, i2 - 1);
+            var a = function(d) {
+              var obj = {};
+              var len = row.length;
+              for (var k = 0; k < len; ++k) {
+                obj[row[k]] = d[k];
+              }
+              return obj;
+            };
+            o = f ? function(row2, i3) {
+              return f(a(row2), i3);
+            } : a;
+          });
+        };
+        dsv.parseRows = function(text, f) {
+          var EOL = {}, EOF = {}, rows = [], N = text.length, I = 0, n = 0, t, eol;
+          function token() {
+            if (I >= N) return EOF;
+            if (eol) return eol = false, EOL;
+            var j = I;
+            if (text.charCodeAt(j) === 34) {
+              var i2 = j;
+              while (i2++ < N) {
+                if (text.charCodeAt(i2) === 34) {
+                  if (text.charCodeAt(i2 + 1) !== 34) break;
+                  ++i2;
+                }
+              }
+              I = i2 + 2;
+              var c = text.charCodeAt(i2 + 1);
+              if (c === 13) {
+                eol = true;
+                if (text.charCodeAt(i2 + 2) === 10) ++I;
+              } else if (c === 10) {
+                eol = true;
+              }
+              return text.slice(j + 1, i2).replace(/""/g, '"');
+            }
+            while (I < N) {
+              var c = text.charCodeAt(I++), k = 1;
+              if (c === 10) eol = true;
+              else if (c === 13) {
+                eol = true;
+                if (text.charCodeAt(I) === 10) ++I, ++k;
+              } else if (c !== delimiterCode) continue;
+              return text.slice(j, I - k);
+            }
+            return text.slice(j);
+          }
+          while ((t = token()) !== EOF) {
+            var a = [];
+            while (t !== EOL && t !== EOF) {
+              a.push(t);
+              t = token();
+            }
+            if (f && (a = f(a, n++)) == null) continue;
+            rows.push(a);
+          }
+          return rows;
+        };
+        dsv.format = function(rows) {
+          if (Array.isArray(rows[0])) return dsv.formatRows(rows);
+          var fieldSet = new d3_Set(), fields = [];
+          rows.forEach(function(row) {
+            for (var field in row) {
+              if (!fieldSet.has(field)) {
+                fields.push(fieldSet.add(field));
+              }
+            }
+          });
+          return [fields.map(formatValue).join(delimiter)].concat(rows.map(function(row) {
+            return fields.map(function(field) {
+              return formatValue(row[field]);
+            }).join(delimiter);
+          })).join("\n");
+        };
+        dsv.formatRows = function(rows) {
+          return rows.map(formatRow).join("\n");
+        };
+        function formatRow(row) {
+          return row.map(formatValue).join(delimiter);
+        }
+        function formatValue(text) {
+          return reFormat.test(text) ? '"' + text.replace(/\"/g, '""') + '"' : text;
+        }
+        return dsv;
+      };
+      d3.csv = d3.dsv(",", "text/csv");
+      d3.tsv = d3.dsv("	", "text/tab-separated-values");
+      var d3_timer_queueHead, d3_timer_queueTail, d3_timer_interval, d3_timer_timeout, d3_timer_frame = this[d3_vendorSymbol(this, "requestAnimationFrame")] || function(callback) {
+        setTimeout(callback, 17);
+      };
+      d3.timer = function() {
+        d3_timer.apply(this, arguments);
+      };
+      function d3_timer(callback, delay, then) {
+        var n = arguments.length;
+        if (n < 2) delay = 0;
+        if (n < 3) then = Date.now();
+        var time = then + delay, timer = {
+          c: callback,
+          t: time,
+          n: null
+        };
+        if (d3_timer_queueTail) d3_timer_queueTail.n = timer;
+        else d3_timer_queueHead = timer;
+        d3_timer_queueTail = timer;
+        if (!d3_timer_interval) {
+          d3_timer_timeout = clearTimeout(d3_timer_timeout);
+          d3_timer_interval = 1;
+          d3_timer_frame(d3_timer_step);
+        }
+        return timer;
+      }
+      function d3_timer_step() {
+        var now = d3_timer_mark(), delay = d3_timer_sweep() - now;
+        if (delay > 24) {
+          if (isFinite(delay)) {
+            clearTimeout(d3_timer_timeout);
+            d3_timer_timeout = setTimeout(d3_timer_step, delay);
+          }
+          d3_timer_interval = 0;
+        } else {
+          d3_timer_interval = 1;
+          d3_timer_frame(d3_timer_step);
+        }
+      }
+      d3.timer.flush = function() {
+        d3_timer_mark();
+        d3_timer_sweep();
+      };
+      function d3_timer_mark() {
+        var now = Date.now(), timer = d3_timer_queueHead;
+        while (timer) {
+          if (now >= timer.t && timer.c(now - timer.t)) timer.c = null;
+          timer = timer.n;
+        }
+        return now;
+      }
+      function d3_timer_sweep() {
+        var t0, t1 = d3_timer_queueHead, time = Infinity;
+        while (t1) {
+          if (t1.c) {
+            if (t1.t < time) time = t1.t;
+            t1 = (t0 = t1).n;
+          } else {
+            t1 = t0 ? t0.n = t1.n : d3_timer_queueHead = t1.n;
+          }
+        }
+        d3_timer_queueTail = t0;
+        return time;
+      }
+      d3.round = function(x, n) {
+        return n ? Math.round(x * (n = Math.pow(10, n))) / n : Math.round(x);
+      };
+      d3.geom = {};
+      function d3_geom_pointX(d) {
+        return d[0];
+      }
+      function d3_geom_pointY(d) {
+        return d[1];
+      }
+      d3.geom.hull = function(vertices) {
+        var x = d3_geom_pointX, y = d3_geom_pointY;
+        if (arguments.length) return hull(vertices);
+        function hull(data) {
+          if (data.length < 3) return [];
+          var fx = d3_functor(x), fy = d3_functor(y), i2, n = data.length, points = [], flippedPoints = [];
+          for (i2 = 0; i2 < n; i2++) {
+            points.push([+fx.call(this, data[i2], i2), +fy.call(this, data[i2], i2), i2]);
+          }
+          points.sort(d3_geom_hullOrder);
+          for (i2 = 0; i2 < n; i2++) flippedPoints.push([points[i2][0], -points[i2][1]]);
+          var upper = d3_geom_hullUpper(points), lower = d3_geom_hullUpper(flippedPoints);
+          var skipLeft = lower[0] === upper[0], skipRight = lower[lower.length - 1] === upper[upper.length - 1], polygon = [];
+          for (i2 = upper.length - 1; i2 >= 0; --i2) polygon.push(data[points[upper[i2]][2]]);
+          for (i2 = +skipLeft; i2 < lower.length - skipRight; ++i2) polygon.push(data[points[lower[i2]][2]]);
+          return polygon;
+        }
+        hull.x = function(_) {
+          return arguments.length ? (x = _, hull) : x;
+        };
+        hull.y = function(_) {
+          return arguments.length ? (y = _, hull) : y;
+        };
+        return hull;
+      };
+      function d3_geom_hullUpper(points) {
+        var n = points.length, hull = [0, 1], hs = 2;
+        for (var i2 = 2; i2 < n; i2++) {
+          while (hs > 1 && d3_cross2d(points[hull[hs - 2]], points[hull[hs - 1]], points[i2]) <= 0) --hs;
+          hull[hs++] = i2;
+        }
+        return hull.slice(0, hs);
+      }
+      function d3_geom_hullOrder(a, b) {
+        return a[0] - b[0] || a[1] - b[1];
+      }
+      d3.geom.polygon = function(coordinates) {
+        d3_subclass(coordinates, d3_geom_polygonPrototype);
+        return coordinates;
+      };
+      var d3_geom_polygonPrototype = d3.geom.polygon.prototype = [];
+      d3_geom_polygonPrototype.area = function() {
+        var i2 = -1, n = this.length, a, b = this[n - 1], area = 0;
+        while (++i2 < n) {
+          a = b;
+          b = this[i2];
+          area += a[1] * b[0] - a[0] * b[1];
+        }
+        return area * 0.5;
+      };
+      d3_geom_polygonPrototype.centroid = function(k) {
+        var i2 = -1, n = this.length, x = 0, y = 0, a, b = this[n - 1], c;
+        if (!arguments.length) k = -1 / (6 * this.area());
+        while (++i2 < n) {
+          a = b;
+          b = this[i2];
+          c = a[0] * b[1] - b[0] * a[1];
+          x += (a[0] + b[0]) * c;
+          y += (a[1] + b[1]) * c;
+        }
+        return [x * k, y * k];
+      };
+      d3_geom_polygonPrototype.clip = function(subject) {
+        var input, closed = d3_geom_polygonClosed(subject), i2 = -1, n = this.length - d3_geom_polygonClosed(this), j, m, a = this[n - 1], b, c, d;
+        while (++i2 < n) {
+          input = subject.slice();
+          subject.length = 0;
+          b = this[i2];
+          c = input[(m = input.length - closed) - 1];
+          j = -1;
+          while (++j < m) {
+            d = input[j];
+            if (d3_geom_polygonInside(d, a, b)) {
+              if (!d3_geom_polygonInside(c, a, b)) {
+                subject.push(d3_geom_polygonIntersect(c, d, a, b));
+              }
+              subject.push(d);
+            } else if (d3_geom_polygonInside(c, a, b)) {
+              subject.push(d3_geom_polygonIntersect(c, d, a, b));
+            }
+            c = d;
+          }
+          if (closed) subject.push(subject[0]);
+          a = b;
+        }
+        return subject;
+      };
+      function d3_geom_polygonInside(p, a, b) {
+        return (b[0] - a[0]) * (p[1] - a[1]) < (b[1] - a[1]) * (p[0] - a[0]);
+      }
+      function d3_geom_polygonIntersect(c, d, a, b) {
+        var x1 = c[0], x3 = a[0], x21 = d[0] - x1, x43 = b[0] - x3, y1 = c[1], y3 = a[1], y21 = d[1] - y1, y43 = b[1] - y3, ua = (x43 * (y1 - y3) - y43 * (x1 - x3)) / (y43 * x21 - x43 * y21);
+        return [x1 + ua * x21, y1 + ua * y21];
+      }
+      function d3_geom_polygonClosed(coordinates) {
+        var a = coordinates[0], b = coordinates[coordinates.length - 1];
+        return !(a[0] - b[0] || a[1] - b[1]);
+      }
+      var d3_geom_voronoiEdges, d3_geom_voronoiCells, d3_geom_voronoiBeaches, d3_geom_voronoiBeachPool = [], d3_geom_voronoiFirstCircle, d3_geom_voronoiCircles, d3_geom_voronoiCirclePool = [];
+      function d3_geom_voronoiBeach() {
+        d3_geom_voronoiRedBlackNode(this);
+        this.edge = this.site = this.circle = null;
+      }
+      function d3_geom_voronoiCreateBeach(site) {
+        var beach = d3_geom_voronoiBeachPool.pop() || new d3_geom_voronoiBeach();
+        beach.site = site;
+        return beach;
+      }
+      function d3_geom_voronoiDetachBeach(beach) {
+        d3_geom_voronoiDetachCircle(beach);
+        d3_geom_voronoiBeaches.remove(beach);
+        d3_geom_voronoiBeachPool.push(beach);
+        d3_geom_voronoiRedBlackNode(beach);
+      }
+      function d3_geom_voronoiRemoveBeach(beach) {
+        var circle = beach.circle, x = circle.x, y = circle.cy, vertex = {
+          x,
+          y
+        }, previous = beach.P, next = beach.N, disappearing = [beach];
+        d3_geom_voronoiDetachBeach(beach);
+        var lArc = previous;
+        while (lArc.circle && abs(x - lArc.circle.x) < \u03B5 && abs(y - lArc.circle.cy) < \u03B5) {
+          previous = lArc.P;
+          disappearing.unshift(lArc);
+          d3_geom_voronoiDetachBeach(lArc);
+          lArc = previous;
+        }
+        disappearing.unshift(lArc);
+        d3_geom_voronoiDetachCircle(lArc);
+        var rArc = next;
+        while (rArc.circle && abs(x - rArc.circle.x) < \u03B5 && abs(y - rArc.circle.cy) < \u03B5) {
+          next = rArc.N;
+          disappearing.push(rArc);
+          d3_geom_voronoiDetachBeach(rArc);
+          rArc = next;
+        }
+        disappearing.push(rArc);
+        d3_geom_voronoiDetachCircle(rArc);
+        var nArcs = disappearing.length, iArc;
+        for (iArc = 1; iArc < nArcs; ++iArc) {
+          rArc = disappearing[iArc];
+          lArc = disappearing[iArc - 1];
+          d3_geom_voronoiSetEdgeEnd(rArc.edge, lArc.site, rArc.site, vertex);
+        }
+        lArc = disappearing[0];
+        rArc = disappearing[nArcs - 1];
+        rArc.edge = d3_geom_voronoiCreateEdge(lArc.site, rArc.site, null, vertex);
+        d3_geom_voronoiAttachCircle(lArc);
+        d3_geom_voronoiAttachCircle(rArc);
+      }
+      function d3_geom_voronoiAddBeach(site) {
+        var x = site.x, directrix = site.y, lArc, rArc, dxl, dxr, node = d3_geom_voronoiBeaches._;
+        while (node) {
+          dxl = d3_geom_voronoiLeftBreakPoint(node, directrix) - x;
+          if (dxl > \u03B5) node = node.L;
+          else {
+            dxr = x - d3_geom_voronoiRightBreakPoint(node, directrix);
+            if (dxr > \u03B5) {
+              if (!node.R) {
+                lArc = node;
+                break;
+              }
+              node = node.R;
+            } else {
+              if (dxl > -\u03B5) {
+                lArc = node.P;
+                rArc = node;
+              } else if (dxr > -\u03B5) {
+                lArc = node;
+                rArc = node.N;
+              } else {
+                lArc = rArc = node;
+              }
+              break;
+            }
+          }
+        }
+        var newArc = d3_geom_voronoiCreateBeach(site);
+        d3_geom_voronoiBeaches.insert(lArc, newArc);
+        if (!lArc && !rArc) return;
+        if (lArc === rArc) {
+          d3_geom_voronoiDetachCircle(lArc);
+          rArc = d3_geom_voronoiCreateBeach(lArc.site);
+          d3_geom_voronoiBeaches.insert(newArc, rArc);
+          newArc.edge = rArc.edge = d3_geom_voronoiCreateEdge(lArc.site, newArc.site);
+          d3_geom_voronoiAttachCircle(lArc);
+          d3_geom_voronoiAttachCircle(rArc);
+          return;
+        }
+        if (!rArc) {
+          newArc.edge = d3_geom_voronoiCreateEdge(lArc.site, newArc.site);
+          return;
+        }
+        d3_geom_voronoiDetachCircle(lArc);
+        d3_geom_voronoiDetachCircle(rArc);
+        var lSite = lArc.site, ax = lSite.x, ay = lSite.y, bx = site.x - ax, by = site.y - ay, rSite = rArc.site, cx = rSite.x - ax, cy = rSite.y - ay, d = 2 * (bx * cy - by * cx), hb = bx * bx + by * by, hc = cx * cx + cy * cy, vertex = {
+          x: (cy * hb - by * hc) / d + ax,
+          y: (bx * hc - cx * hb) / d + ay
+        };
+        d3_geom_voronoiSetEdgeEnd(rArc.edge, lSite, rSite, vertex);
+        newArc.edge = d3_geom_voronoiCreateEdge(lSite, site, null, vertex);
+        rArc.edge = d3_geom_voronoiCreateEdge(site, rSite, null, vertex);
+        d3_geom_voronoiAttachCircle(lArc);
+        d3_geom_voronoiAttachCircle(rArc);
+      }
+      function d3_geom_voronoiLeftBreakPoint(arc, directrix) {
+        var site = arc.site, rfocx = site.x, rfocy = site.y, pby2 = rfocy - directrix;
+        if (!pby2) return rfocx;
+        var lArc = arc.P;
+        if (!lArc) return -Infinity;
+        site = lArc.site;
+        var lfocx = site.x, lfocy = site.y, plby2 = lfocy - directrix;
+        if (!plby2) return lfocx;
+        var hl = lfocx - rfocx, aby2 = 1 / pby2 - 1 / plby2, b = hl / plby2;
+        if (aby2) return (-b + Math.sqrt(b * b - 2 * aby2 * (hl * hl / (-2 * plby2) - lfocy + plby2 / 2 + rfocy - pby2 / 2))) / aby2 + rfocx;
+        return (rfocx + lfocx) / 2;
+      }
+      function d3_geom_voronoiRightBreakPoint(arc, directrix) {
+        var rArc = arc.N;
+        if (rArc) return d3_geom_voronoiLeftBreakPoint(rArc, directrix);
+        var site = arc.site;
+        return site.y === directrix ? site.x : Infinity;
+      }
+      function d3_geom_voronoiCell(site) {
+        this.site = site;
+        this.edges = [];
+      }
+      d3_geom_voronoiCell.prototype.prepare = function() {
+        var halfEdges = this.edges, iHalfEdge = halfEdges.length, edge;
+        while (iHalfEdge--) {
+          edge = halfEdges[iHalfEdge].edge;
+          if (!edge.b || !edge.a) halfEdges.splice(iHalfEdge, 1);
+        }
+        halfEdges.sort(d3_geom_voronoiHalfEdgeOrder);
+        return halfEdges.length;
+      };
+      function d3_geom_voronoiCloseCells(extent) {
+        var x0 = extent[0][0], x1 = extent[1][0], y0 = extent[0][1], y1 = extent[1][1], x2, y2, x3, y3, cells = d3_geom_voronoiCells, iCell = cells.length, cell, iHalfEdge, halfEdges, nHalfEdges, start, end;
+        while (iCell--) {
+          cell = cells[iCell];
+          if (!cell || !cell.prepare()) continue;
+          halfEdges = cell.edges;
+          nHalfEdges = halfEdges.length;
+          iHalfEdge = 0;
+          while (iHalfEdge < nHalfEdges) {
+            end = halfEdges[iHalfEdge].end(), x3 = end.x, y3 = end.y;
+            start = halfEdges[++iHalfEdge % nHalfEdges].start(), x2 = start.x, y2 = start.y;
+            if (abs(x3 - x2) > \u03B5 || abs(y3 - y2) > \u03B5) {
+              halfEdges.splice(iHalfEdge, 0, new d3_geom_voronoiHalfEdge(d3_geom_voronoiCreateBorderEdge(cell.site, end, abs(x3 - x0) < \u03B5 && y1 - y3 > \u03B5 ? {
+                x: x0,
+                y: abs(x2 - x0) < \u03B5 ? y2 : y1
+              } : abs(y3 - y1) < \u03B5 && x1 - x3 > \u03B5 ? {
+                x: abs(y2 - y1) < \u03B5 ? x2 : x1,
+                y: y1
+              } : abs(x3 - x1) < \u03B5 && y3 - y0 > \u03B5 ? {
+                x: x1,
+                y: abs(x2 - x1) < \u03B5 ? y2 : y0
+              } : abs(y3 - y0) < \u03B5 && x3 - x0 > \u03B5 ? {
+                x: abs(y2 - y0) < \u03B5 ? x2 : x0,
+                y: y0
+              } : null), cell.site, null));
+              ++nHalfEdges;
+            }
+          }
+        }
+      }
+      function d3_geom_voronoiHalfEdgeOrder(a, b) {
+        return b.angle - a.angle;
+      }
+      function d3_geom_voronoiCircle() {
+        d3_geom_voronoiRedBlackNode(this);
+        this.x = this.y = this.arc = this.site = this.cy = null;
+      }
+      function d3_geom_voronoiAttachCircle(arc) {
+        var lArc = arc.P, rArc = arc.N;
+        if (!lArc || !rArc) return;
+        var lSite = lArc.site, cSite = arc.site, rSite = rArc.site;
+        if (lSite === rSite) return;
+        var bx = cSite.x, by = cSite.y, ax = lSite.x - bx, ay = lSite.y - by, cx = rSite.x - bx, cy = rSite.y - by;
+        var d = 2 * (ax * cy - ay * cx);
+        if (d >= -\u03B52) return;
+        var ha = ax * ax + ay * ay, hc = cx * cx + cy * cy, x = (cy * ha - ay * hc) / d, y = (ax * hc - cx * ha) / d, cy = y + by;
+        var circle = d3_geom_voronoiCirclePool.pop() || new d3_geom_voronoiCircle();
+        circle.arc = arc;
+        circle.site = cSite;
+        circle.x = x + bx;
+        circle.y = cy + Math.sqrt(x * x + y * y);
+        circle.cy = cy;
+        arc.circle = circle;
+        var before = null, node = d3_geom_voronoiCircles._;
+        while (node) {
+          if (circle.y < node.y || circle.y === node.y && circle.x <= node.x) {
+            if (node.L) node = node.L;
+            else {
+              before = node.P;
+              break;
+            }
+          } else {
+            if (node.R) node = node.R;
+            else {
+              before = node;
+              break;
+            }
+          }
+        }
+        d3_geom_voronoiCircles.insert(before, circle);
+        if (!before) d3_geom_voronoiFirstCircle = circle;
+      }
+      function d3_geom_voronoiDetachCircle(arc) {
+        var circle = arc.circle;
+        if (circle) {
+          if (!circle.P) d3_geom_voronoiFirstCircle = circle.N;
+          d3_geom_voronoiCircles.remove(circle);
+          d3_geom_voronoiCirclePool.push(circle);
+          d3_geom_voronoiRedBlackNode(circle);
+          arc.circle = null;
+        }
+      }
+      function d3_geom_clipLine(x0, y0, x1, y1) {
+        return function(line) {
+          var a = line.a, b = line.b, ax = a.x, ay = a.y, bx = b.x, by = b.y, t0 = 0, t1 = 1, dx = bx - ax, dy = by - ay, r;
+          r = x0 - ax;
+          if (!dx && r > 0) return;
+          r /= dx;
+          if (dx < 0) {
+            if (r < t0) return;
+            if (r < t1) t1 = r;
+          } else if (dx > 0) {
+            if (r > t1) return;
+            if (r > t0) t0 = r;
+          }
+          r = x1 - ax;
+          if (!dx && r < 0) return;
+          r /= dx;
+          if (dx < 0) {
+            if (r > t1) return;
+            if (r > t0) t0 = r;
+          } else if (dx > 0) {
+            if (r < t0) return;
+            if (r < t1) t1 = r;
+          }
+          r = y0 - ay;
+          if (!dy && r > 0) return;
+          r /= dy;
+          if (dy < 0) {
+            if (r < t0) return;
+            if (r < t1) t1 = r;
+          } else if (dy > 0) {
+            if (r > t1) return;
+            if (r > t0) t0 = r;
+          }
+          r = y1 - ay;
+          if (!dy && r < 0) return;
+          r /= dy;
+          if (dy < 0) {
+            if (r > t1) return;
+            if (r > t0) t0 = r;
+          } else if (dy > 0) {
+            if (r < t0) return;
+            if (r < t1) t1 = r;
+          }
+          if (t0 > 0) line.a = {
+            x: ax + t0 * dx,
+            y: ay + t0 * dy
+          };
+          if (t1 < 1) line.b = {
+            x: ax + t1 * dx,
+            y: ay + t1 * dy
+          };
+          return line;
+        };
+      }
+      function d3_geom_voronoiClipEdges(extent) {
+        var edges = d3_geom_voronoiEdges, clip = d3_geom_clipLine(extent[0][0], extent[0][1], extent[1][0], extent[1][1]), i2 = edges.length, e;
+        while (i2--) {
+          e = edges[i2];
+          if (!d3_geom_voronoiConnectEdge(e, extent) || !clip(e) || abs(e.a.x - e.b.x) < \u03B5 && abs(e.a.y - e.b.y) < \u03B5) {
+            e.a = e.b = null;
+            edges.splice(i2, 1);
+          }
+        }
+      }
+      function d3_geom_voronoiConnectEdge(edge, extent) {
+        var vb = edge.b;
+        if (vb) return true;
+        var va = edge.a, x0 = extent[0][0], x1 = extent[1][0], y0 = extent[0][1], y1 = extent[1][1], lSite = edge.l, rSite = edge.r, lx = lSite.x, ly = lSite.y, rx = rSite.x, ry = rSite.y, fx = (lx + rx) / 2, fy = (ly + ry) / 2, fm, fb;
+        if (ry === ly) {
+          if (fx < x0 || fx >= x1) return;
+          if (lx > rx) {
+            if (!va) va = {
+              x: fx,
+              y: y0
+            };
+            else if (va.y >= y1) return;
+            vb = {
+              x: fx,
+              y: y1
+            };
+          } else {
+            if (!va) va = {
+              x: fx,
+              y: y1
+            };
+            else if (va.y < y0) return;
+            vb = {
+              x: fx,
+              y: y0
+            };
+          }
+        } else {
+          fm = (lx - rx) / (ry - ly);
+          fb = fy - fm * fx;
+          if (fm < -1 || fm > 1) {
+            if (lx > rx) {
+              if (!va) va = {
+                x: (y0 - fb) / fm,
+                y: y0
+              };
+              else if (va.y >= y1) return;
+              vb = {
+                x: (y1 - fb) / fm,
+                y: y1
+              };
+            } else {
+              if (!va) va = {
+                x: (y1 - fb) / fm,
+                y: y1
+              };
+              else if (va.y < y0) return;
+              vb = {
+                x: (y0 - fb) / fm,
+                y: y0
+              };
+            }
+          } else {
+            if (ly < ry) {
+              if (!va) va = {
+                x: x0,
+                y: fm * x0 + fb
+              };
+              else if (va.x >= x1) return;
+              vb = {
+                x: x1,
+                y: fm * x1 + fb
+              };
+            } else {
+              if (!va) va = {
+                x: x1,
+                y: fm * x1 + fb
+              };
+              else if (va.x < x0) return;
+              vb = {
+                x: x0,
+                y: fm * x0 + fb
+              };
+            }
+          }
+        }
+        edge.a = va;
+        edge.b = vb;
+        return true;
+      }
+      function d3_geom_voronoiEdge(lSite, rSite) {
+        this.l = lSite;
+        this.r = rSite;
+        this.a = this.b = null;
+      }
+      function d3_geom_voronoiCreateEdge(lSite, rSite, va, vb) {
+        var edge = new d3_geom_voronoiEdge(lSite, rSite);
+        d3_geom_voronoiEdges.push(edge);
+        if (va) d3_geom_voronoiSetEdgeEnd(edge, lSite, rSite, va);
+        if (vb) d3_geom_voronoiSetEdgeEnd(edge, rSite, lSite, vb);
+        d3_geom_voronoiCells[lSite.i].edges.push(new d3_geom_voronoiHalfEdge(edge, lSite, rSite));
+        d3_geom_voronoiCells[rSite.i].edges.push(new d3_geom_voronoiHalfEdge(edge, rSite, lSite));
+        return edge;
+      }
+      function d3_geom_voronoiCreateBorderEdge(lSite, va, vb) {
+        var edge = new d3_geom_voronoiEdge(lSite, null);
+        edge.a = va;
+        edge.b = vb;
+        d3_geom_voronoiEdges.push(edge);
+        return edge;
+      }
+      function d3_geom_voronoiSetEdgeEnd(edge, lSite, rSite, vertex) {
+        if (!edge.a && !edge.b) {
+          edge.a = vertex;
+          edge.l = lSite;
+          edge.r = rSite;
+        } else if (edge.l === rSite) {
+          edge.b = vertex;
+        } else {
+          edge.a = vertex;
+        }
+      }
+      function d3_geom_voronoiHalfEdge(edge, lSite, rSite) {
+        var va = edge.a, vb = edge.b;
+        this.edge = edge;
+        this.site = lSite;
+        this.angle = rSite ? Math.atan2(rSite.y - lSite.y, rSite.x - lSite.x) : edge.l === lSite ? Math.atan2(vb.x - va.x, va.y - vb.y) : Math.atan2(va.x - vb.x, vb.y - va.y);
+      }
+      d3_geom_voronoiHalfEdge.prototype = {
+        start: function() {
+          return this.edge.l === this.site ? this.edge.a : this.edge.b;
+        },
+        end: function() {
+          return this.edge.l === this.site ? this.edge.b : this.edge.a;
+        }
+      };
+      function d3_geom_voronoiRedBlackTree() {
+        this._ = null;
+      }
+      function d3_geom_voronoiRedBlackNode(node) {
+        node.U = node.C = node.L = node.R = node.P = node.N = null;
+      }
+      d3_geom_voronoiRedBlackTree.prototype = {
+        insert: function(after, node) {
+          var parent, grandpa, uncle;
+          if (after) {
+            node.P = after;
+            node.N = after.N;
+            if (after.N) after.N.P = node;
+            after.N = node;
+            if (after.R) {
+              after = after.R;
+              while (after.L) after = after.L;
+              after.L = node;
+            } else {
+              after.R = node;
+            }
+            parent = after;
+          } else if (this._) {
+            after = d3_geom_voronoiRedBlackFirst(this._);
+            node.P = null;
+            node.N = after;
+            after.P = after.L = node;
+            parent = after;
+          } else {
+            node.P = node.N = null;
+            this._ = node;
+            parent = null;
+          }
+          node.L = node.R = null;
+          node.U = parent;
+          node.C = true;
+          after = node;
+          while (parent && parent.C) {
+            grandpa = parent.U;
+            if (parent === grandpa.L) {
+              uncle = grandpa.R;
+              if (uncle && uncle.C) {
+                parent.C = uncle.C = false;
+                grandpa.C = true;
+                after = grandpa;
+              } else {
+                if (after === parent.R) {
+                  d3_geom_voronoiRedBlackRotateLeft(this, parent);
+                  after = parent;
+                  parent = after.U;
+                }
+                parent.C = false;
+                grandpa.C = true;
+                d3_geom_voronoiRedBlackRotateRight(this, grandpa);
+              }
+            } else {
+              uncle = grandpa.L;
+              if (uncle && uncle.C) {
+                parent.C = uncle.C = false;
+                grandpa.C = true;
+                after = grandpa;
+              } else {
+                if (after === parent.L) {
+                  d3_geom_voronoiRedBlackRotateRight(this, parent);
+                  after = parent;
+                  parent = after.U;
+                }
+                parent.C = false;
+                grandpa.C = true;
+                d3_geom_voronoiRedBlackRotateLeft(this, grandpa);
+              }
+            }
+            parent = after.U;
+          }
+          this._.C = false;
+        },
+        remove: function(node) {
+          if (node.N) node.N.P = node.P;
+          if (node.P) node.P.N = node.N;
+          node.N = node.P = null;
+          var parent = node.U, sibling, left = node.L, right = node.R, next, red;
+          if (!left) next = right;
+          else if (!right) next = left;
+          else next = d3_geom_voronoiRedBlackFirst(right);
+          if (parent) {
+            if (parent.L === node) parent.L = next;
+            else parent.R = next;
+          } else {
+            this._ = next;
+          }
+          if (left && right) {
+            red = next.C;
+            next.C = node.C;
+            next.L = left;
+            left.U = next;
+            if (next !== right) {
+              parent = next.U;
+              next.U = node.U;
+              node = next.R;
+              parent.L = node;
+              next.R = right;
+              right.U = next;
+            } else {
+              next.U = parent;
+              parent = next;
+              node = next.R;
+            }
+          } else {
+            red = node.C;
+            node = next;
+          }
+          if (node) node.U = parent;
+          if (red) return;
+          if (node && node.C) {
+            node.C = false;
+            return;
+          }
+          do {
+            if (node === this._) break;
+            if (node === parent.L) {
+              sibling = parent.R;
+              if (sibling.C) {
+                sibling.C = false;
+                parent.C = true;
+                d3_geom_voronoiRedBlackRotateLeft(this, parent);
+                sibling = parent.R;
+              }
+              if (sibling.L && sibling.L.C || sibling.R && sibling.R.C) {
+                if (!sibling.R || !sibling.R.C) {
+                  sibling.L.C = false;
+                  sibling.C = true;
+                  d3_geom_voronoiRedBlackRotateRight(this, sibling);
+                  sibling = parent.R;
+                }
+                sibling.C = parent.C;
+                parent.C = sibling.R.C = false;
+                d3_geom_voronoiRedBlackRotateLeft(this, parent);
+                node = this._;
+                break;
+              }
+            } else {
+              sibling = parent.L;
+              if (sibling.C) {
+                sibling.C = false;
+                parent.C = true;
+                d3_geom_voronoiRedBlackRotateRight(this, parent);
+                sibling = parent.L;
+              }
+              if (sibling.L && sibling.L.C || sibling.R && sibling.R.C) {
+                if (!sibling.L || !sibling.L.C) {
+                  sibling.R.C = false;
+                  sibling.C = true;
+                  d3_geom_voronoiRedBlackRotateLeft(this, sibling);
+                  sibling = parent.L;
+                }
+                sibling.C = parent.C;
+                parent.C = sibling.L.C = false;
+                d3_geom_voronoiRedBlackRotateRight(this, parent);
+                node = this._;
+                break;
+              }
+            }
+            sibling.C = true;
+            node = parent;
+            parent = parent.U;
+          } while (!node.C);
+          if (node) node.C = false;
+        }
+      };
+      function d3_geom_voronoiRedBlackRotateLeft(tree, node) {
+        var p = node, q = node.R, parent = p.U;
+        if (parent) {
+          if (parent.L === p) parent.L = q;
+          else parent.R = q;
+        } else {
+          tree._ = q;
+        }
+        q.U = parent;
+        p.U = q;
+        p.R = q.L;
+        if (p.R) p.R.U = p;
+        q.L = p;
+      }
+      function d3_geom_voronoiRedBlackRotateRight(tree, node) {
+        var p = node, q = node.L, parent = p.U;
+        if (parent) {
+          if (parent.L === p) parent.L = q;
+          else parent.R = q;
+        } else {
+          tree._ = q;
+        }
+        q.U = parent;
+        p.U = q;
+        p.L = q.R;
+        if (p.L) p.L.U = p;
+        q.R = p;
+      }
+      function d3_geom_voronoiRedBlackFirst(node) {
+        while (node.L) node = node.L;
+        return node;
+      }
+      function d3_geom_voronoi(sites, bbox) {
+        var site = sites.sort(d3_geom_voronoiVertexOrder).pop(), x0, y0, circle;
+        d3_geom_voronoiEdges = [];
+        d3_geom_voronoiCells = new Array(sites.length);
+        d3_geom_voronoiBeaches = new d3_geom_voronoiRedBlackTree();
+        d3_geom_voronoiCircles = new d3_geom_voronoiRedBlackTree();
+        while (true) {
+          circle = d3_geom_voronoiFirstCircle;
+          if (site && (!circle || site.y < circle.y || site.y === circle.y && site.x < circle.x)) {
+            if (site.x !== x0 || site.y !== y0) {
+              d3_geom_voronoiCells[site.i] = new d3_geom_voronoiCell(site);
+              d3_geom_voronoiAddBeach(site);
+              x0 = site.x, y0 = site.y;
+            }
+            site = sites.pop();
+          } else if (circle) {
+            d3_geom_voronoiRemoveBeach(circle.arc);
+          } else {
+            break;
+          }
+        }
+        if (bbox) d3_geom_voronoiClipEdges(bbox), d3_geom_voronoiCloseCells(bbox);
+        var diagram = {
+          cells: d3_geom_voronoiCells,
+          edges: d3_geom_voronoiEdges
+        };
+        d3_geom_voronoiBeaches = d3_geom_voronoiCircles = d3_geom_voronoiEdges = d3_geom_voronoiCells = null;
+        return diagram;
+      }
+      function d3_geom_voronoiVertexOrder(a, b) {
+        return b.y - a.y || b.x - a.x;
+      }
+      d3.geom.voronoi = function(points) {
+        var x = d3_geom_pointX, y = d3_geom_pointY, fx = x, fy = y, clipExtent = d3_geom_voronoiClipExtent;
+        if (points) return voronoi(points);
+        function voronoi(data) {
+          var polygons = new Array(data.length), x0 = clipExtent[0][0], y0 = clipExtent[0][1], x1 = clipExtent[1][0], y1 = clipExtent[1][1];
+          d3_geom_voronoi(sites(data), clipExtent).cells.forEach(function(cell, i2) {
+            var edges = cell.edges, site = cell.site, polygon = polygons[i2] = edges.length ? edges.map(function(e) {
+              var s = e.start();
+              return [s.x, s.y];
+            }) : site.x >= x0 && site.x <= x1 && site.y >= y0 && site.y <= y1 ? [[x0, y1], [x1, y1], [x1, y0], [x0, y0]] : [];
+            polygon.point = data[i2];
+          });
+          return polygons;
+        }
+        function sites(data) {
+          return data.map(function(d, i2) {
+            return {
+              x: Math.round(fx(d, i2) / \u03B5) * \u03B5,
+              y: Math.round(fy(d, i2) / \u03B5) * \u03B5,
+              i: i2
+            };
+          });
+        }
+        voronoi.links = function(data) {
+          return d3_geom_voronoi(sites(data)).edges.filter(function(edge) {
+            return edge.l && edge.r;
+          }).map(function(edge) {
+            return {
+              source: data[edge.l.i],
+              target: data[edge.r.i]
+            };
+          });
+        };
+        voronoi.triangles = function(data) {
+          var triangles = [];
+          d3_geom_voronoi(sites(data)).cells.forEach(function(cell, i2) {
+            var site = cell.site, edges = cell.edges.sort(d3_geom_voronoiHalfEdgeOrder), j = -1, m = edges.length, e0, s0, e1 = edges[m - 1].edge, s1 = e1.l === site ? e1.r : e1.l;
+            while (++j < m) {
+              e0 = e1;
+              s0 = s1;
+              e1 = edges[j].edge;
+              s1 = e1.l === site ? e1.r : e1.l;
+              if (i2 < s0.i && i2 < s1.i && d3_geom_voronoiTriangleArea(site, s0, s1) < 0) {
+                triangles.push([data[i2], data[s0.i], data[s1.i]]);
+              }
+            }
+          });
+          return triangles;
+        };
+        voronoi.x = function(_) {
+          return arguments.length ? (fx = d3_functor(x = _), voronoi) : x;
+        };
+        voronoi.y = function(_) {
+          return arguments.length ? (fy = d3_functor(y = _), voronoi) : y;
+        };
+        voronoi.clipExtent = function(_) {
+          if (!arguments.length) return clipExtent === d3_geom_voronoiClipExtent ? null : clipExtent;
+          clipExtent = _ == null ? d3_geom_voronoiClipExtent : _;
+          return voronoi;
+        };
+        voronoi.size = function(_) {
+          if (!arguments.length) return clipExtent === d3_geom_voronoiClipExtent ? null : clipExtent && clipExtent[1];
+          return voronoi.clipExtent(_ && [[0, 0], _]);
+        };
+        return voronoi;
+      };
+      var d3_geom_voronoiClipExtent = [[-1e6, -1e6], [1e6, 1e6]];
+      function d3_geom_voronoiTriangleArea(a, b, c) {
+        return (a.x - c.x) * (b.y - a.y) - (a.x - b.x) * (c.y - a.y);
+      }
+      d3.geom.delaunay = function(vertices) {
+        return d3.geom.voronoi().triangles(vertices);
+      };
+      d3.geom.quadtree = function(points, x1, y1, x2, y2) {
+        var x = d3_geom_pointX, y = d3_geom_pointY, compat;
+        if (compat = arguments.length) {
+          x = d3_geom_quadtreeCompatX;
+          y = d3_geom_quadtreeCompatY;
+          if (compat === 3) {
+            y2 = y1;
+            x2 = x1;
+            y1 = x1 = 0;
+          }
+          return quadtree(points);
+        }
+        function quadtree(data) {
+          var d, fx = d3_functor(x), fy = d3_functor(y), xs, ys, i2, n, x1_, y1_, x2_, y2_;
+          if (x1 != null) {
+            x1_ = x1, y1_ = y1, x2_ = x2, y2_ = y2;
+          } else {
+            x2_ = y2_ = -(x1_ = y1_ = Infinity);
+            xs = [], ys = [];
+            n = data.length;
+            if (compat) for (i2 = 0; i2 < n; ++i2) {
+              d = data[i2];
+              if (d.x < x1_) x1_ = d.x;
+              if (d.y < y1_) y1_ = d.y;
+              if (d.x > x2_) x2_ = d.x;
+              if (d.y > y2_) y2_ = d.y;
+              xs.push(d.x);
+              ys.push(d.y);
+            }
+            else for (i2 = 0; i2 < n; ++i2) {
+              var x_ = +fx(d = data[i2], i2), y_ = +fy(d, i2);
+              if (x_ < x1_) x1_ = x_;
+              if (y_ < y1_) y1_ = y_;
+              if (x_ > x2_) x2_ = x_;
+              if (y_ > y2_) y2_ = y_;
+              xs.push(x_);
+              ys.push(y_);
+            }
+          }
+          var dx = x2_ - x1_, dy = y2_ - y1_;
+          if (dx > dy) y2_ = y1_ + dx;
+          else x2_ = x1_ + dy;
+          function insert(n2, d2, x3, y3, x12, y12, x22, y22) {
+            if (isNaN(x3) || isNaN(y3)) return;
+            if (n2.leaf) {
+              var nx = n2.x, ny = n2.y;
+              if (nx != null) {
+                if (abs(nx - x3) + abs(ny - y3) < 0.01) {
+                  insertChild(n2, d2, x3, y3, x12, y12, x22, y22);
+                } else {
+                  var nPoint = n2.point;
+                  n2.x = n2.y = n2.point = null;
+                  insertChild(n2, nPoint, nx, ny, x12, y12, x22, y22);
+                  insertChild(n2, d2, x3, y3, x12, y12, x22, y22);
+                }
+              } else {
+                n2.x = x3, n2.y = y3, n2.point = d2;
+              }
+            } else {
+              insertChild(n2, d2, x3, y3, x12, y12, x22, y22);
+            }
+          }
+          function insertChild(n2, d2, x3, y3, x12, y12, x22, y22) {
+            var xm = (x12 + x22) * 0.5, ym = (y12 + y22) * 0.5, right = x3 >= xm, below = y3 >= ym, i3 = below << 1 | right;
+            n2.leaf = false;
+            n2 = n2.nodes[i3] || (n2.nodes[i3] = d3_geom_quadtreeNode());
+            if (right) x12 = xm;
+            else x22 = xm;
+            if (below) y12 = ym;
+            else y22 = ym;
+            insert(n2, d2, x3, y3, x12, y12, x22, y22);
+          }
+          var root = d3_geom_quadtreeNode();
+          root.add = function(d2) {
+            insert(root, d2, +fx(d2, ++i2), +fy(d2, i2), x1_, y1_, x2_, y2_);
+          };
+          root.visit = function(f) {
+            d3_geom_quadtreeVisit(f, root, x1_, y1_, x2_, y2_);
+          };
+          root.find = function(point) {
+            return d3_geom_quadtreeFind(root, point[0], point[1], x1_, y1_, x2_, y2_);
+          };
+          i2 = -1;
+          if (x1 == null) {
+            while (++i2 < n) {
+              insert(root, data[i2], xs[i2], ys[i2], x1_, y1_, x2_, y2_);
+            }
+            --i2;
+          } else data.forEach(root.add);
+          xs = ys = data = d = null;
+          return root;
+        }
+        quadtree.x = function(_) {
+          return arguments.length ? (x = _, quadtree) : x;
+        };
+        quadtree.y = function(_) {
+          return arguments.length ? (y = _, quadtree) : y;
+        };
+        quadtree.extent = function(_) {
+          if (!arguments.length) return x1 == null ? null : [[x1, y1], [x2, y2]];
+          if (_ == null) x1 = y1 = x2 = y2 = null;
+          else x1 = +_[0][0], y1 = +_[0][1], x2 = +_[1][0], y2 = +_[1][1];
+          return quadtree;
+        };
+        quadtree.size = function(_) {
+          if (!arguments.length) return x1 == null ? null : [x2 - x1, y2 - y1];
+          if (_ == null) x1 = y1 = x2 = y2 = null;
+          else x1 = y1 = 0, x2 = +_[0], y2 = +_[1];
+          return quadtree;
+        };
+        return quadtree;
+      };
+      function d3_geom_quadtreeCompatX(d) {
+        return d.x;
+      }
+      function d3_geom_quadtreeCompatY(d) {
+        return d.y;
+      }
+      function d3_geom_quadtreeNode() {
+        return {
+          leaf: true,
+          nodes: [],
+          point: null,
+          x: null,
+          y: null
+        };
+      }
+      function d3_geom_quadtreeVisit(f, node, x1, y1, x2, y2) {
+        if (!f(node, x1, y1, x2, y2)) {
+          var sx = (x1 + x2) * 0.5, sy = (y1 + y2) * 0.5, children = node.nodes;
+          if (children[0]) d3_geom_quadtreeVisit(f, children[0], x1, y1, sx, sy);
+          if (children[1]) d3_geom_quadtreeVisit(f, children[1], sx, y1, x2, sy);
+          if (children[2]) d3_geom_quadtreeVisit(f, children[2], x1, sy, sx, y2);
+          if (children[3]) d3_geom_quadtreeVisit(f, children[3], sx, sy, x2, y2);
+        }
+      }
+      function d3_geom_quadtreeFind(root, x, y, x0, y0, x3, y3) {
+        var minDistance2 = Infinity, closestPoint;
+        (function find(node, x1, y1, x2, y2) {
+          if (x1 > x3 || y1 > y3 || x2 < x0 || y2 < y0) return;
+          if (point = node.point) {
+            var point, dx = x - node.x, dy = y - node.y, distance2 = dx * dx + dy * dy;
+            if (distance2 < minDistance2) {
+              var distance = Math.sqrt(minDistance2 = distance2);
+              x0 = x - distance, y0 = y - distance;
+              x3 = x + distance, y3 = y + distance;
+              closestPoint = point;
+            }
+          }
+          var children = node.nodes, xm = (x1 + x2) * 0.5, ym = (y1 + y2) * 0.5, right = x >= xm, below = y >= ym;
+          for (var i2 = below << 1 | right, j = i2 + 4; i2 < j; ++i2) {
+            if (node = children[i2 & 3]) switch (i2 & 3) {
+              case 0:
+                find(node, x1, y1, xm, ym);
+                break;
+              case 1:
+                find(node, xm, y1, x2, ym);
+                break;
+              case 2:
+                find(node, x1, ym, xm, y2);
+                break;
+              case 3:
+                find(node, xm, ym, x2, y2);
+                break;
+            }
+          }
+        })(root, x0, y0, x3, y3);
+        return closestPoint;
+      }
+      d3.interpolateRgb = d3_interpolateRgb;
+      function d3_interpolateRgb(a, b) {
+        a = d3.rgb(a);
+        b = d3.rgb(b);
+        var ar = a.r, ag = a.g, ab = a.b, br = b.r - ar, bg = b.g - ag, bb = b.b - ab;
+        return function(t) {
+          return "#" + d3_rgb_hex(Math.round(ar + br * t)) + d3_rgb_hex(Math.round(ag + bg * t)) + d3_rgb_hex(Math.round(ab + bb * t));
+        };
+      }
+      d3.interpolateObject = d3_interpolateObject;
+      function d3_interpolateObject(a, b) {
+        var i2 = {}, c = {}, k;
+        for (k in a) {
+          if (k in b) {
+            i2[k] = d3_interpolate(a[k], b[k]);
+          } else {
+            c[k] = a[k];
+          }
+        }
+        for (k in b) {
+          if (!(k in a)) {
+            c[k] = b[k];
+          }
+        }
+        return function(t) {
+          for (k in i2) c[k] = i2[k](t);
+          return c;
+        };
+      }
+      d3.interpolateNumber = d3_interpolateNumber;
+      function d3_interpolateNumber(a, b) {
+        a = +a, b = +b;
+        return function(t) {
+          return a * (1 - t) + b * t;
+        };
+      }
+      d3.interpolateString = d3_interpolateString;
+      function d3_interpolateString(a, b) {
+        var bi = d3_interpolate_numberA.lastIndex = d3_interpolate_numberB.lastIndex = 0, am, bm, bs, i2 = -1, s = [], q = [];
+        a = a + "", b = b + "";
+        while ((am = d3_interpolate_numberA.exec(a)) && (bm = d3_interpolate_numberB.exec(b))) {
+          if ((bs = bm.index) > bi) {
+            bs = b.slice(bi, bs);
+            if (s[i2]) s[i2] += bs;
+            else s[++i2] = bs;
+          }
+          if ((am = am[0]) === (bm = bm[0])) {
+            if (s[i2]) s[i2] += bm;
+            else s[++i2] = bm;
+          } else {
+            s[++i2] = null;
+            q.push({
+              i: i2,
+              x: d3_interpolateNumber(am, bm)
+            });
+          }
+          bi = d3_interpolate_numberB.lastIndex;
+        }
+        if (bi < b.length) {
+          bs = b.slice(bi);
+          if (s[i2]) s[i2] += bs;
+          else s[++i2] = bs;
+        }
+        return s.length < 2 ? q[0] ? (b = q[0].x, function(t) {
+          return b(t) + "";
+        }) : function() {
+          return b;
+        } : (b = q.length, function(t) {
+          for (var i3 = 0, o; i3 < b; ++i3) s[(o = q[i3]).i] = o.x(t);
+          return s.join("");
+        });
+      }
+      var d3_interpolate_numberA = /[-+]?(?:\d+\.?\d*|\.?\d+)(?:[eE][-+]?\d+)?/g, d3_interpolate_numberB = new RegExp(d3_interpolate_numberA.source, "g");
+      d3.interpolate = d3_interpolate;
+      function d3_interpolate(a, b) {
+        var i2 = d3.interpolators.length, f;
+        while (--i2 >= 0 && !(f = d3.interpolators[i2](a, b))) ;
+        return f;
+      }
+      d3.interpolators = [function(a, b) {
+        var t = typeof b;
+        return (t === "string" ? d3_rgb_names.has(b.toLowerCase()) || /^(#|rgb\(|hsl\()/i.test(b) ? d3_interpolateRgb : d3_interpolateString : b instanceof d3_color ? d3_interpolateRgb : Array.isArray(b) ? d3_interpolateArray : t === "object" && isNaN(b) ? d3_interpolateObject : d3_interpolateNumber)(a, b);
+      }];
+      d3.interpolateArray = d3_interpolateArray;
+      function d3_interpolateArray(a, b) {
+        var x = [], c = [], na = a.length, nb = b.length, n0 = Math.min(a.length, b.length), i2;
+        for (i2 = 0; i2 < n0; ++i2) x.push(d3_interpolate(a[i2], b[i2]));
+        for (; i2 < na; ++i2) c[i2] = a[i2];
+        for (; i2 < nb; ++i2) c[i2] = b[i2];
+        return function(t) {
+          for (i2 = 0; i2 < n0; ++i2) c[i2] = x[i2](t);
+          return c;
+        };
+      }
+      var d3_ease_default = function() {
+        return d3_identity;
+      };
+      var d3_ease = d3.map({
+        linear: d3_ease_default,
+        poly: d3_ease_poly,
+        quad: function() {
+          return d3_ease_quad;
+        },
+        cubic: function() {
+          return d3_ease_cubic;
+        },
+        sin: function() {
+          return d3_ease_sin;
+        },
+        exp: function() {
+          return d3_ease_exp;
+        },
+        circle: function() {
+          return d3_ease_circle;
+        },
+        elastic: d3_ease_elastic,
+        back: d3_ease_back,
+        bounce: function() {
+          return d3_ease_bounce;
+        }
+      });
+      var d3_ease_mode = d3.map({
+        "in": d3_identity,
+        out: d3_ease_reverse,
+        "in-out": d3_ease_reflect,
+        "out-in": function(f) {
+          return d3_ease_reflect(d3_ease_reverse(f));
+        }
+      });
+      d3.ease = function(name) {
+        var i2 = name.indexOf("-"), t = i2 >= 0 ? name.slice(0, i2) : name, m = i2 >= 0 ? name.slice(i2 + 1) : "in";
+        t = d3_ease.get(t) || d3_ease_default;
+        m = d3_ease_mode.get(m) || d3_identity;
+        return d3_ease_clamp(m(t.apply(null, d3_arraySlice.call(arguments, 1))));
+      };
+      function d3_ease_clamp(f) {
+        return function(t) {
+          return t <= 0 ? 0 : t >= 1 ? 1 : f(t);
+        };
+      }
+      function d3_ease_reverse(f) {
+        return function(t) {
+          return 1 - f(1 - t);
+        };
+      }
+      function d3_ease_reflect(f) {
+        return function(t) {
+          return 0.5 * (t < 0.5 ? f(2 * t) : 2 - f(2 - 2 * t));
+        };
+      }
+      function d3_ease_quad(t) {
+        return t * t;
+      }
+      function d3_ease_cubic(t) {
+        return t * t * t;
+      }
+      function d3_ease_cubicInOut(t) {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        var t2 = t * t, t3 = t2 * t;
+        return 4 * (t < 0.5 ? t3 : 3 * (t - t2) + t3 - 0.75);
+      }
+      function d3_ease_poly(e) {
+        return function(t) {
+          return Math.pow(t, e);
+        };
+      }
+      function d3_ease_sin(t) {
+        return 1 - Math.cos(t * half\u03C0);
+      }
+      function d3_ease_exp(t) {
+        return Math.pow(2, 10 * (t - 1));
+      }
+      function d3_ease_circle(t) {
+        return 1 - Math.sqrt(1 - t * t);
+      }
+      function d3_ease_elastic(a, p) {
+        var s;
+        if (arguments.length < 2) p = 0.45;
+        if (arguments.length) s = p / \u03C4 * Math.asin(1 / a);
+        else a = 1, s = p / 4;
+        return function(t) {
+          return 1 + a * Math.pow(2, -10 * t) * Math.sin((t - s) * \u03C4 / p);
+        };
+      }
+      function d3_ease_back(s) {
+        if (!s) s = 1.70158;
+        return function(t) {
+          return t * t * ((s + 1) * t - s);
+        };
+      }
+      function d3_ease_bounce(t) {
+        return t < 1 / 2.75 ? 7.5625 * t * t : t < 2 / 2.75 ? 7.5625 * (t -= 1.5 / 2.75) * t + 0.75 : t < 2.5 / 2.75 ? 7.5625 * (t -= 2.25 / 2.75) * t + 0.9375 : 7.5625 * (t -= 2.625 / 2.75) * t + 0.984375;
+      }
+      d3.interpolateHcl = d3_interpolateHcl;
+      function d3_interpolateHcl(a, b) {
+        a = d3.hcl(a);
+        b = d3.hcl(b);
+        var ah = a.h, ac = a.c, al = a.l, bh = b.h - ah, bc = b.c - ac, bl = b.l - al;
+        if (isNaN(bc)) bc = 0, ac = isNaN(ac) ? b.c : ac;
+        if (isNaN(bh)) bh = 0, ah = isNaN(ah) ? b.h : ah;
+        else if (bh > 180) bh -= 360;
+        else if (bh < -180) bh += 360;
+        return function(t) {
+          return d3_hcl_lab(ah + bh * t, ac + bc * t, al + bl * t) + "";
+        };
+      }
+      d3.interpolateHsl = d3_interpolateHsl;
+      function d3_interpolateHsl(a, b) {
+        a = d3.hsl(a);
+        b = d3.hsl(b);
+        var ah = a.h, as = a.s, al = a.l, bh = b.h - ah, bs = b.s - as, bl = b.l - al;
+        if (isNaN(bs)) bs = 0, as = isNaN(as) ? b.s : as;
+        if (isNaN(bh)) bh = 0, ah = isNaN(ah) ? b.h : ah;
+        else if (bh > 180) bh -= 360;
+        else if (bh < -180) bh += 360;
+        return function(t) {
+          return d3_hsl_rgb(ah + bh * t, as + bs * t, al + bl * t) + "";
+        };
+      }
+      d3.interpolateLab = d3_interpolateLab;
+      function d3_interpolateLab(a, b) {
+        a = d3.lab(a);
+        b = d3.lab(b);
+        var al = a.l, aa = a.a, ab = a.b, bl = b.l - al, ba = b.a - aa, bb = b.b - ab;
+        return function(t) {
+          return d3_lab_rgb(al + bl * t, aa + ba * t, ab + bb * t) + "";
+        };
+      }
+      d3.interpolateRound = d3_interpolateRound;
+      function d3_interpolateRound(a, b) {
+        b -= a;
+        return function(t) {
+          return Math.round(a + b * t);
+        };
+      }
+      d3.transform = function(string) {
+        var g = d3_document.createElementNS(d3.ns.prefix.svg, "g");
+        return (d3.transform = function(string2) {
+          if (string2 != null) {
+            g.setAttribute("transform", string2);
+            var t = g.transform.baseVal.consolidate();
+          }
+          return new d3_transform(t ? t.matrix : d3_transformIdentity);
+        })(string);
+      };
+      function d3_transform(m) {
+        var r0 = [m.a, m.b], r1 = [m.c, m.d], kx = d3_transformNormalize(r0), kz = d3_transformDot(r0, r1), ky = d3_transformNormalize(d3_transformCombine(r1, r0, -kz)) || 0;
+        if (r0[0] * r1[1] < r1[0] * r0[1]) {
+          r0[0] *= -1;
+          r0[1] *= -1;
+          kx *= -1;
+          kz *= -1;
+        }
+        this.rotate = (kx ? Math.atan2(r0[1], r0[0]) : Math.atan2(-r1[0], r1[1])) * d3_degrees;
+        this.translate = [m.e, m.f];
+        this.scale = [kx, ky];
+        this.skew = ky ? Math.atan2(kz, ky) * d3_degrees : 0;
+      }
+      d3_transform.prototype.toString = function() {
+        return "translate(" + this.translate + ")rotate(" + this.rotate + ")skewX(" + this.skew + ")scale(" + this.scale + ")";
+      };
+      function d3_transformDot(a, b) {
+        return a[0] * b[0] + a[1] * b[1];
+      }
+      function d3_transformNormalize(a) {
+        var k = Math.sqrt(d3_transformDot(a, a));
+        if (k) {
+          a[0] /= k;
+          a[1] /= k;
+        }
+        return k;
+      }
+      function d3_transformCombine(a, b, k) {
+        a[0] += k * b[0];
+        a[1] += k * b[1];
+        return a;
+      }
+      var d3_transformIdentity = {
+        a: 1,
+        b: 0,
+        c: 0,
+        d: 1,
+        e: 0,
+        f: 0
+      };
+      d3.interpolateTransform = d3_interpolateTransform;
+      function d3_interpolateTransformPop(s) {
+        return s.length ? s.pop() + "," : "";
+      }
+      function d3_interpolateTranslate(ta, tb, s, q) {
+        if (ta[0] !== tb[0] || ta[1] !== tb[1]) {
+          var i2 = s.push("translate(", null, ",", null, ")");
+          q.push({
+            i: i2 - 4,
+            x: d3_interpolateNumber(ta[0], tb[0])
+          }, {
+            i: i2 - 2,
+            x: d3_interpolateNumber(ta[1], tb[1])
+          });
+        } else if (tb[0] || tb[1]) {
+          s.push("translate(" + tb + ")");
+        }
+      }
+      function d3_interpolateRotate(ra, rb, s, q) {
+        if (ra !== rb) {
+          if (ra - rb > 180) rb += 360;
+          else if (rb - ra > 180) ra += 360;
+          q.push({
+            i: s.push(d3_interpolateTransformPop(s) + "rotate(", null, ")") - 2,
+            x: d3_interpolateNumber(ra, rb)
+          });
+        } else if (rb) {
+          s.push(d3_interpolateTransformPop(s) + "rotate(" + rb + ")");
+        }
+      }
+      function d3_interpolateSkew(wa, wb, s, q) {
+        if (wa !== wb) {
+          q.push({
+            i: s.push(d3_interpolateTransformPop(s) + "skewX(", null, ")") - 2,
+            x: d3_interpolateNumber(wa, wb)
+          });
+        } else if (wb) {
+          s.push(d3_interpolateTransformPop(s) + "skewX(" + wb + ")");
+        }
+      }
+      function d3_interpolateScale(ka, kb, s, q) {
+        if (ka[0] !== kb[0] || ka[1] !== kb[1]) {
+          var i2 = s.push(d3_interpolateTransformPop(s) + "scale(", null, ",", null, ")");
+          q.push({
+            i: i2 - 4,
+            x: d3_interpolateNumber(ka[0], kb[0])
+          }, {
+            i: i2 - 2,
+            x: d3_interpolateNumber(ka[1], kb[1])
+          });
+        } else if (kb[0] !== 1 || kb[1] !== 1) {
+          s.push(d3_interpolateTransformPop(s) + "scale(" + kb + ")");
+        }
+      }
+      function d3_interpolateTransform(a, b) {
+        var s = [], q = [];
+        a = d3.transform(a), b = d3.transform(b);
+        d3_interpolateTranslate(a.translate, b.translate, s, q);
+        d3_interpolateRotate(a.rotate, b.rotate, s, q);
+        d3_interpolateSkew(a.skew, b.skew, s, q);
+        d3_interpolateScale(a.scale, b.scale, s, q);
+        a = b = null;
+        return function(t) {
+          var i2 = -1, n = q.length, o;
+          while (++i2 < n) s[(o = q[i2]).i] = o.x(t);
+          return s.join("");
+        };
+      }
+      function d3_uninterpolateNumber(a, b) {
+        b = (b -= a = +a) || 1 / b;
+        return function(x) {
+          return (x - a) / b;
+        };
+      }
+      function d3_uninterpolateClamp(a, b) {
+        b = (b -= a = +a) || 1 / b;
+        return function(x) {
+          return Math.max(0, Math.min(1, (x - a) / b));
+        };
+      }
+      d3.layout = {};
+      d3.layout.bundle = function() {
+        return function(links) {
+          var paths = [], i2 = -1, n = links.length;
+          while (++i2 < n) paths.push(d3_layout_bundlePath(links[i2]));
+          return paths;
+        };
+      };
+      function d3_layout_bundlePath(link) {
+        var start = link.source, end = link.target, lca = d3_layout_bundleLeastCommonAncestor(start, end), points = [start];
+        while (start !== lca) {
+          start = start.parent;
+          points.push(start);
+        }
+        var k = points.length;
+        while (end !== lca) {
+          points.splice(k, 0, end);
+          end = end.parent;
+        }
+        return points;
+      }
+      function d3_layout_bundleAncestors(node) {
+        var ancestors = [], parent = node.parent;
+        while (parent != null) {
+          ancestors.push(node);
+          node = parent;
+          parent = parent.parent;
+        }
+        ancestors.push(node);
+        return ancestors;
+      }
+      function d3_layout_bundleLeastCommonAncestor(a, b) {
+        if (a === b) return a;
+        var aNodes = d3_layout_bundleAncestors(a), bNodes = d3_layout_bundleAncestors(b), aNode = aNodes.pop(), bNode = bNodes.pop(), sharedNode = null;
+        while (aNode === bNode) {
+          sharedNode = aNode;
+          aNode = aNodes.pop();
+          bNode = bNodes.pop();
+        }
+        return sharedNode;
+      }
+      d3.layout.chord = function() {
+        var chord = {}, chords, groups, matrix, n, padding = 0, sortGroups, sortSubgroups, sortChords;
+        function relayout() {
+          var subgroups = {}, groupSums = [], groupIndex = d3.range(n), subgroupIndex = [], k, x, x0, i2, j;
+          chords = [];
+          groups = [];
+          k = 0, i2 = -1;
+          while (++i2 < n) {
+            x = 0, j = -1;
+            while (++j < n) {
+              x += matrix[i2][j];
+            }
+            groupSums.push(x);
+            subgroupIndex.push(d3.range(n));
+            k += x;
+          }
+          if (sortGroups) {
+            groupIndex.sort(function(a, b) {
+              return sortGroups(groupSums[a], groupSums[b]);
+            });
+          }
+          if (sortSubgroups) {
+            subgroupIndex.forEach(function(d, i3) {
+              d.sort(function(a, b) {
+                return sortSubgroups(matrix[i3][a], matrix[i3][b]);
+              });
+            });
+          }
+          k = (\u03C4 - padding * n) / k;
+          x = 0, i2 = -1;
+          while (++i2 < n) {
+            x0 = x, j = -1;
+            while (++j < n) {
+              var di = groupIndex[i2], dj = subgroupIndex[di][j], v = matrix[di][dj], a0 = x, a1 = x += v * k;
+              subgroups[di + "-" + dj] = {
+                index: di,
+                subindex: dj,
+                startAngle: a0,
+                endAngle: a1,
+                value: v
+              };
+            }
+            groups[di] = {
+              index: di,
+              startAngle: x0,
+              endAngle: x,
+              value: groupSums[di]
+            };
+            x += padding;
+          }
+          i2 = -1;
+          while (++i2 < n) {
+            j = i2 - 1;
+            while (++j < n) {
+              var source = subgroups[i2 + "-" + j], target = subgroups[j + "-" + i2];
+              if (source.value || target.value) {
+                chords.push(source.value < target.value ? {
+                  source: target,
+                  target: source
+                } : {
+                  source,
+                  target
+                });
+              }
+            }
+          }
+          if (sortChords) resort();
+        }
+        function resort() {
+          chords.sort(function(a, b) {
+            return sortChords((a.source.value + a.target.value) / 2, (b.source.value + b.target.value) / 2);
+          });
+        }
+        chord.matrix = function(x) {
+          if (!arguments.length) return matrix;
+          n = (matrix = x) && matrix.length;
+          chords = groups = null;
+          return chord;
+        };
+        chord.padding = function(x) {
+          if (!arguments.length) return padding;
+          padding = x;
+          chords = groups = null;
+          return chord;
+        };
+        chord.sortGroups = function(x) {
+          if (!arguments.length) return sortGroups;
+          sortGroups = x;
+          chords = groups = null;
+          return chord;
+        };
+        chord.sortSubgroups = function(x) {
+          if (!arguments.length) return sortSubgroups;
+          sortSubgroups = x;
+          chords = null;
+          return chord;
+        };
+        chord.sortChords = function(x) {
+          if (!arguments.length) return sortChords;
+          sortChords = x;
+          if (chords) resort();
+          return chord;
+        };
+        chord.chords = function() {
+          if (!chords) relayout();
+          return chords;
+        };
+        chord.groups = function() {
+          if (!groups) relayout();
+          return groups;
+        };
+        return chord;
+      };
+      d3.layout.force = function() {
+        var force = {}, event = d3.dispatch("start", "tick", "end"), timer, size = [1, 1], drag, alpha, friction = 0.9, linkDistance = d3_layout_forceLinkDistance, linkStrength = d3_layout_forceLinkStrength, charge = -30, chargeDistance2 = d3_layout_forceChargeDistance2, gravity = 0.1, theta2 = 0.64, nodes = [], links = [], distances, strengths, charges;
+        function repulse(node) {
+          return function(quad, x1, _, x2) {
+            if (quad.point !== node) {
+              var dx = quad.cx - node.x, dy = quad.cy - node.y, dw = x2 - x1, dn = dx * dx + dy * dy;
+              if (dw * dw / theta2 < dn) {
+                if (dn < chargeDistance2) {
+                  var k = quad.charge / dn;
+                  node.px -= dx * k;
+                  node.py -= dy * k;
+                }
+                return true;
+              }
+              if (quad.point && dn && dn < chargeDistance2) {
+                var k = quad.pointCharge / dn;
+                node.px -= dx * k;
+                node.py -= dy * k;
+              }
+            }
+            return !quad.charge;
+          };
+        }
+        force.tick = function() {
+          if ((alpha *= 0.99) < 5e-3) {
+            timer = null;
+            event.end({
+              type: "end",
+              alpha: alpha = 0
+            });
+            return true;
+          }
+          var n = nodes.length, m = links.length, q, i2, o, s, t, l, k, x, y;
+          for (i2 = 0; i2 < m; ++i2) {
+            o = links[i2];
+            s = o.source;
+            t = o.target;
+            x = t.x - s.x;
+            y = t.y - s.y;
+            if (l = x * x + y * y) {
+              l = alpha * strengths[i2] * ((l = Math.sqrt(l)) - distances[i2]) / l;
+              x *= l;
+              y *= l;
+              t.x -= x * (k = s.weight + t.weight ? s.weight / (s.weight + t.weight) : 0.5);
+              t.y -= y * k;
+              s.x += x * (k = 1 - k);
+              s.y += y * k;
+            }
+          }
+          if (k = alpha * gravity) {
+            x = size[0] / 2;
+            y = size[1] / 2;
+            i2 = -1;
+            if (k) while (++i2 < n) {
+              o = nodes[i2];
+              o.x += (x - o.x) * k;
+              o.y += (y - o.y) * k;
+            }
+          }
+          if (charge) {
+            d3_layout_forceAccumulate(q = d3.geom.quadtree(nodes), alpha, charges);
+            i2 = -1;
+            while (++i2 < n) {
+              if (!(o = nodes[i2]).fixed) {
+                q.visit(repulse(o));
+              }
+            }
+          }
+          i2 = -1;
+          while (++i2 < n) {
+            o = nodes[i2];
+            if (o.fixed) {
+              o.x = o.px;
+              o.y = o.py;
+            } else {
+              o.x -= (o.px - (o.px = o.x)) * friction;
+              o.y -= (o.py - (o.py = o.y)) * friction;
+            }
+          }
+          event.tick({
+            type: "tick",
+            alpha
+          });
+        };
+        force.nodes = function(x) {
+          if (!arguments.length) return nodes;
+          nodes = x;
+          return force;
+        };
+        force.links = function(x) {
+          if (!arguments.length) return links;
+          links = x;
+          return force;
+        };
+        force.size = function(x) {
+          if (!arguments.length) return size;
+          size = x;
+          return force;
+        };
+        force.linkDistance = function(x) {
+          if (!arguments.length) return linkDistance;
+          linkDistance = typeof x === "function" ? x : +x;
+          return force;
+        };
+        force.distance = force.linkDistance;
+        force.linkStrength = function(x) {
+          if (!arguments.length) return linkStrength;
+          linkStrength = typeof x === "function" ? x : +x;
+          return force;
+        };
+        force.friction = function(x) {
+          if (!arguments.length) return friction;
+          friction = +x;
+          return force;
+        };
+        force.charge = function(x) {
+          if (!arguments.length) return charge;
+          charge = typeof x === "function" ? x : +x;
+          return force;
+        };
+        force.chargeDistance = function(x) {
+          if (!arguments.length) return Math.sqrt(chargeDistance2);
+          chargeDistance2 = x * x;
+          return force;
+        };
+        force.gravity = function(x) {
+          if (!arguments.length) return gravity;
+          gravity = +x;
+          return force;
+        };
+        force.theta = function(x) {
+          if (!arguments.length) return Math.sqrt(theta2);
+          theta2 = x * x;
+          return force;
+        };
+        force.alpha = function(x) {
+          if (!arguments.length) return alpha;
+          x = +x;
+          if (alpha) {
+            if (x > 0) {
+              alpha = x;
+            } else {
+              timer.c = null, timer.t = NaN, timer = null;
+              event.end({
+                type: "end",
+                alpha: alpha = 0
+              });
+            }
+          } else if (x > 0) {
+            event.start({
+              type: "start",
+              alpha: alpha = x
+            });
+            timer = d3_timer(force.tick);
+          }
+          return force;
+        };
+        force.start = function() {
+          var i2, n = nodes.length, m = links.length, w = size[0], h = size[1], neighbors, o;
+          for (i2 = 0; i2 < n; ++i2) {
+            (o = nodes[i2]).index = i2;
+            o.weight = 0;
+          }
+          for (i2 = 0; i2 < m; ++i2) {
+            o = links[i2];
+            if (typeof o.source == "number") o.source = nodes[o.source];
+            if (typeof o.target == "number") o.target = nodes[o.target];
+            ++o.source.weight;
+            ++o.target.weight;
+          }
+          for (i2 = 0; i2 < n; ++i2) {
+            o = nodes[i2];
+            if (isNaN(o.x)) o.x = position("x", w);
+            if (isNaN(o.y)) o.y = position("y", h);
+            if (isNaN(o.px)) o.px = o.x;
+            if (isNaN(o.py)) o.py = o.y;
+          }
+          distances = [];
+          if (typeof linkDistance === "function") for (i2 = 0; i2 < m; ++i2) distances[i2] = +linkDistance.call(this, links[i2], i2);
+          else for (i2 = 0; i2 < m; ++i2) distances[i2] = linkDistance;
+          strengths = [];
+          if (typeof linkStrength === "function") for (i2 = 0; i2 < m; ++i2) strengths[i2] = +linkStrength.call(this, links[i2], i2);
+          else for (i2 = 0; i2 < m; ++i2) strengths[i2] = linkStrength;
+          charges = [];
+          if (typeof charge === "function") for (i2 = 0; i2 < n; ++i2) charges[i2] = +charge.call(this, nodes[i2], i2);
+          else for (i2 = 0; i2 < n; ++i2) charges[i2] = charge;
+          function position(dimension, size2) {
+            if (!neighbors) {
+              neighbors = new Array(n);
+              for (j = 0; j < n; ++j) {
+                neighbors[j] = [];
+              }
+              for (j = 0; j < m; ++j) {
+                var o2 = links[j];
+                neighbors[o2.source.index].push(o2.target);
+                neighbors[o2.target.index].push(o2.source);
+              }
+            }
+            var candidates = neighbors[i2], j = -1, l = candidates.length, x;
+            while (++j < l) if (!isNaN(x = candidates[j][dimension])) return x;
+            return Math.random() * size2;
+          }
+          return force.resume();
+        };
+        force.resume = function() {
+          return force.alpha(0.1);
+        };
+        force.stop = function() {
+          return force.alpha(0);
+        };
+        force.drag = function() {
+          if (!drag) drag = d3.behavior.drag().origin(d3_identity).on("dragstart.force", d3_layout_forceDragstart).on("drag.force", dragmove).on("dragend.force", d3_layout_forceDragend);
+          if (!arguments.length) return drag;
+          this.on("mouseover.force", d3_layout_forceMouseover).on("mouseout.force", d3_layout_forceMouseout).call(drag);
+        };
+        function dragmove(d) {
+          d.px = d3.event.x, d.py = d3.event.y;
+          force.resume();
+        }
+        return d3.rebind(force, event, "on");
+      };
+      function d3_layout_forceDragstart(d) {
+        d.fixed |= 2;
+      }
+      function d3_layout_forceDragend(d) {
+        d.fixed &= ~6;
+      }
+      function d3_layout_forceMouseover(d) {
+        d.fixed |= 4;
+        d.px = d.x, d.py = d.y;
+      }
+      function d3_layout_forceMouseout(d) {
+        d.fixed &= ~4;
+      }
+      function d3_layout_forceAccumulate(quad, alpha, charges) {
+        var cx = 0, cy = 0;
+        quad.charge = 0;
+        if (!quad.leaf) {
+          var nodes = quad.nodes, n = nodes.length, i2 = -1, c;
+          while (++i2 < n) {
+            c = nodes[i2];
+            if (c == null) continue;
+            d3_layout_forceAccumulate(c, alpha, charges);
+            quad.charge += c.charge;
+            cx += c.charge * c.cx;
+            cy += c.charge * c.cy;
+          }
+        }
+        if (quad.point) {
+          if (!quad.leaf) {
+            quad.point.x += Math.random() - 0.5;
+            quad.point.y += Math.random() - 0.5;
+          }
+          var k = alpha * charges[quad.point.index];
+          quad.charge += quad.pointCharge = k;
+          cx += k * quad.point.x;
+          cy += k * quad.point.y;
+        }
+        quad.cx = cx / quad.charge;
+        quad.cy = cy / quad.charge;
+      }
+      var d3_layout_forceLinkDistance = 20, d3_layout_forceLinkStrength = 1, d3_layout_forceChargeDistance2 = Infinity;
+      d3.layout.hierarchy = function() {
+        var sort = d3_layout_hierarchySort, children = d3_layout_hierarchyChildren, value = d3_layout_hierarchyValue;
+        function hierarchy(root) {
+          var stack = [root], nodes = [], node;
+          root.depth = 0;
+          while ((node = stack.pop()) != null) {
+            nodes.push(node);
+            if ((childs = children.call(hierarchy, node, node.depth)) && (n = childs.length)) {
+              var n, childs, child;
+              while (--n >= 0) {
+                stack.push(child = childs[n]);
+                child.parent = node;
+                child.depth = node.depth + 1;
+              }
+              if (value) node.value = 0;
+              node.children = childs;
+            } else {
+              if (value) node.value = +value.call(hierarchy, node, node.depth) || 0;
+              delete node.children;
+            }
+          }
+          d3_layout_hierarchyVisitAfter(root, function(node2) {
+            var childs2, parent;
+            if (sort && (childs2 = node2.children)) childs2.sort(sort);
+            if (value && (parent = node2.parent)) parent.value += node2.value;
+          });
+          return nodes;
+        }
+        hierarchy.sort = function(x) {
+          if (!arguments.length) return sort;
+          sort = x;
+          return hierarchy;
+        };
+        hierarchy.children = function(x) {
+          if (!arguments.length) return children;
+          children = x;
+          return hierarchy;
+        };
+        hierarchy.value = function(x) {
+          if (!arguments.length) return value;
+          value = x;
+          return hierarchy;
+        };
+        hierarchy.revalue = function(root) {
+          if (value) {
+            d3_layout_hierarchyVisitBefore(root, function(node) {
+              if (node.children) node.value = 0;
+            });
+            d3_layout_hierarchyVisitAfter(root, function(node) {
+              var parent;
+              if (!node.children) node.value = +value.call(hierarchy, node, node.depth) || 0;
+              if (parent = node.parent) parent.value += node.value;
+            });
+          }
+          return root;
+        };
+        return hierarchy;
+      };
+      function d3_layout_hierarchyRebind(object, hierarchy) {
+        d3.rebind(object, hierarchy, "sort", "children", "value");
+        object.nodes = object;
+        object.links = d3_layout_hierarchyLinks;
+        return object;
+      }
+      function d3_layout_hierarchyVisitBefore(node, callback) {
+        var nodes = [node];
+        while ((node = nodes.pop()) != null) {
+          callback(node);
+          if ((children = node.children) && (n = children.length)) {
+            var n, children;
+            while (--n >= 0) nodes.push(children[n]);
+          }
+        }
+      }
+      function d3_layout_hierarchyVisitAfter(node, callback) {
+        var nodes = [node], nodes2 = [];
+        while ((node = nodes.pop()) != null) {
+          nodes2.push(node);
+          if ((children = node.children) && (n = children.length)) {
+            var i2 = -1, n, children;
+            while (++i2 < n) nodes.push(children[i2]);
+          }
+        }
+        while ((node = nodes2.pop()) != null) {
+          callback(node);
+        }
+      }
+      function d3_layout_hierarchyChildren(d) {
+        return d.children;
+      }
+      function d3_layout_hierarchyValue(d) {
+        return d.value;
+      }
+      function d3_layout_hierarchySort(a, b) {
+        return b.value - a.value;
+      }
+      function d3_layout_hierarchyLinks(nodes) {
+        return d3.merge(nodes.map(function(parent) {
+          return (parent.children || []).map(function(child) {
+            return {
+              source: parent,
+              target: child
+            };
+          });
+        }));
+      }
+      d3.layout.partition = function() {
+        var hierarchy = d3.layout.hierarchy(), size = [1, 1];
+        function position(node, x, dx, dy) {
+          var children = node.children;
+          node.x = x;
+          node.y = node.depth * dy;
+          node.dx = dx;
+          node.dy = dy;
+          if (children && (n = children.length)) {
+            var i2 = -1, n, c, d;
+            dx = node.value ? dx / node.value : 0;
+            while (++i2 < n) {
+              position(c = children[i2], x, d = c.value * dx, dy);
+              x += d;
+            }
+          }
+        }
+        function depth(node) {
+          var children = node.children, d = 0;
+          if (children && (n = children.length)) {
+            var i2 = -1, n;
+            while (++i2 < n) d = Math.max(d, depth(children[i2]));
+          }
+          return 1 + d;
+        }
+        function partition(d, i2) {
+          var nodes = hierarchy.call(this, d, i2);
+          position(nodes[0], 0, size[0], size[1] / depth(nodes[0]));
+          return nodes;
+        }
+        partition.size = function(x) {
+          if (!arguments.length) return size;
+          size = x;
+          return partition;
+        };
+        return d3_layout_hierarchyRebind(partition, hierarchy);
+      };
+      d3.layout.pie = function() {
+        var value = Number, sort = d3_layout_pieSortByValue, startAngle = 0, endAngle = \u03C4, padAngle = 0;
+        function pie(data) {
+          var n = data.length, values = data.map(function(d, i2) {
+            return +value.call(pie, d, i2);
+          }), a = +(typeof startAngle === "function" ? startAngle.apply(this, arguments) : startAngle), da = (typeof endAngle === "function" ? endAngle.apply(this, arguments) : endAngle) - a, p = Math.min(Math.abs(da) / n, +(typeof padAngle === "function" ? padAngle.apply(this, arguments) : padAngle)), pa = p * (da < 0 ? -1 : 1), sum = d3.sum(values), k = sum ? (da - n * pa) / sum : 0, index = d3.range(n), arcs = [], v;
+          if (sort != null) index.sort(sort === d3_layout_pieSortByValue ? function(i2, j) {
+            return values[j] - values[i2];
+          } : function(i2, j) {
+            return sort(data[i2], data[j]);
+          });
+          index.forEach(function(i2) {
+            arcs[i2] = {
+              data: data[i2],
+              value: v = values[i2],
+              startAngle: a,
+              endAngle: a += v * k + pa,
+              padAngle: p
+            };
+          });
+          return arcs;
+        }
+        pie.value = function(_) {
+          if (!arguments.length) return value;
+          value = _;
+          return pie;
+        };
+        pie.sort = function(_) {
+          if (!arguments.length) return sort;
+          sort = _;
+          return pie;
+        };
+        pie.startAngle = function(_) {
+          if (!arguments.length) return startAngle;
+          startAngle = _;
+          return pie;
+        };
+        pie.endAngle = function(_) {
+          if (!arguments.length) return endAngle;
+          endAngle = _;
+          return pie;
+        };
+        pie.padAngle = function(_) {
+          if (!arguments.length) return padAngle;
+          padAngle = _;
+          return pie;
+        };
+        return pie;
+      };
+      var d3_layout_pieSortByValue = {};
+      d3.layout.stack = function() {
+        var values = d3_identity, order = d3_layout_stackOrderDefault, offset = d3_layout_stackOffsetZero, out = d3_layout_stackOut, x = d3_layout_stackX, y = d3_layout_stackY;
+        function stack(data, index) {
+          if (!(n = data.length)) return data;
+          var series = data.map(function(d, i3) {
+            return values.call(stack, d, i3);
+          });
+          var points = series.map(function(d) {
+            return d.map(function(v, i3) {
+              return [x.call(stack, v, i3), y.call(stack, v, i3)];
+            });
+          });
+          var orders = order.call(stack, points, index);
+          series = d3.permute(series, orders);
+          points = d3.permute(points, orders);
+          var offsets = offset.call(stack, points, index);
+          var m = series[0].length, n, i2, j, o;
+          for (j = 0; j < m; ++j) {
+            out.call(stack, series[0][j], o = offsets[j], points[0][j][1]);
+            for (i2 = 1; i2 < n; ++i2) {
+              out.call(stack, series[i2][j], o += points[i2 - 1][j][1], points[i2][j][1]);
+            }
+          }
+          return data;
+        }
+        stack.values = function(x2) {
+          if (!arguments.length) return values;
+          values = x2;
+          return stack;
+        };
+        stack.order = function(x2) {
+          if (!arguments.length) return order;
+          order = typeof x2 === "function" ? x2 : d3_layout_stackOrders.get(x2) || d3_layout_stackOrderDefault;
+          return stack;
+        };
+        stack.offset = function(x2) {
+          if (!arguments.length) return offset;
+          offset = typeof x2 === "function" ? x2 : d3_layout_stackOffsets.get(x2) || d3_layout_stackOffsetZero;
+          return stack;
+        };
+        stack.x = function(z) {
+          if (!arguments.length) return x;
+          x = z;
+          return stack;
+        };
+        stack.y = function(z) {
+          if (!arguments.length) return y;
+          y = z;
+          return stack;
+        };
+        stack.out = function(z) {
+          if (!arguments.length) return out;
+          out = z;
+          return stack;
+        };
+        return stack;
+      };
+      function d3_layout_stackX(d) {
+        return d.x;
+      }
+      function d3_layout_stackY(d) {
+        return d.y;
+      }
+      function d3_layout_stackOut(d, y0, y) {
+        d.y0 = y0;
+        d.y = y;
+      }
+      var d3_layout_stackOrders = d3.map({
+        "inside-out": function(data) {
+          var n = data.length, i2, j, max = data.map(d3_layout_stackMaxIndex), sums = data.map(d3_layout_stackReduceSum), index = d3.range(n).sort(function(a, b) {
+            return max[a] - max[b];
+          }), top = 0, bottom = 0, tops = [], bottoms = [];
+          for (i2 = 0; i2 < n; ++i2) {
+            j = index[i2];
+            if (top < bottom) {
+              top += sums[j];
+              tops.push(j);
+            } else {
+              bottom += sums[j];
+              bottoms.push(j);
+            }
+          }
+          return bottoms.reverse().concat(tops);
+        },
+        reverse: function(data) {
+          return d3.range(data.length).reverse();
+        },
+        "default": d3_layout_stackOrderDefault
+      });
+      var d3_layout_stackOffsets = d3.map({
+        silhouette: function(data) {
+          var n = data.length, m = data[0].length, sums = [], max = 0, i2, j, o, y0 = [];
+          for (j = 0; j < m; ++j) {
+            for (i2 = 0, o = 0; i2 < n; i2++) o += data[i2][j][1];
+            if (o > max) max = o;
+            sums.push(o);
+          }
+          for (j = 0; j < m; ++j) {
+            y0[j] = (max - sums[j]) / 2;
+          }
+          return y0;
+        },
+        wiggle: function(data) {
+          var n = data.length, x = data[0], m = x.length, i2, j, k, s1, s2, s3, dx, o, o0, y0 = [];
+          y0[0] = o = o0 = 0;
+          for (j = 1; j < m; ++j) {
+            for (i2 = 0, s1 = 0; i2 < n; ++i2) s1 += data[i2][j][1];
+            for (i2 = 0, s2 = 0, dx = x[j][0] - x[j - 1][0]; i2 < n; ++i2) {
+              for (k = 0, s3 = (data[i2][j][1] - data[i2][j - 1][1]) / (2 * dx); k < i2; ++k) {
+                s3 += (data[k][j][1] - data[k][j - 1][1]) / dx;
+              }
+              s2 += s3 * data[i2][j][1];
+            }
+            y0[j] = o -= s1 ? s2 / s1 * dx : 0;
+            if (o < o0) o0 = o;
+          }
+          for (j = 0; j < m; ++j) y0[j] -= o0;
+          return y0;
+        },
+        expand: function(data) {
+          var n = data.length, m = data[0].length, k = 1 / n, i2, j, o, y0 = [];
+          for (j = 0; j < m; ++j) {
+            for (i2 = 0, o = 0; i2 < n; i2++) o += data[i2][j][1];
+            if (o) for (i2 = 0; i2 < n; i2++) data[i2][j][1] /= o;
+            else for (i2 = 0; i2 < n; i2++) data[i2][j][1] = k;
+          }
+          for (j = 0; j < m; ++j) y0[j] = 0;
+          return y0;
+        },
+        zero: d3_layout_stackOffsetZero
+      });
+      function d3_layout_stackOrderDefault(data) {
+        return d3.range(data.length);
+      }
+      function d3_layout_stackOffsetZero(data) {
+        var j = -1, m = data[0].length, y0 = [];
+        while (++j < m) y0[j] = 0;
+        return y0;
+      }
+      function d3_layout_stackMaxIndex(array) {
+        var i2 = 1, j = 0, v = array[0][1], k, n = array.length;
+        for (; i2 < n; ++i2) {
+          if ((k = array[i2][1]) > v) {
+            j = i2;
+            v = k;
+          }
+        }
+        return j;
+      }
+      function d3_layout_stackReduceSum(d) {
+        return d.reduce(d3_layout_stackSum, 0);
+      }
+      function d3_layout_stackSum(p, d) {
+        return p + d[1];
+      }
+      d3.layout.histogram = function() {
+        var frequency = true, valuer = Number, ranger = d3_layout_histogramRange, binner = d3_layout_histogramBinSturges;
+        function histogram(data, i2) {
+          var bins = [], values = data.map(valuer, this), range = ranger.call(this, values, i2), thresholds = binner.call(this, range, values, i2), bin, i2 = -1, n = values.length, m = thresholds.length - 1, k = frequency ? 1 : 1 / n, x;
+          while (++i2 < m) {
+            bin = bins[i2] = [];
+            bin.dx = thresholds[i2 + 1] - (bin.x = thresholds[i2]);
+            bin.y = 0;
+          }
+          if (m > 0) {
+            i2 = -1;
+            while (++i2 < n) {
+              x = values[i2];
+              if (x >= range[0] && x <= range[1]) {
+                bin = bins[d3.bisect(thresholds, x, 1, m) - 1];
+                bin.y += k;
+                bin.push(data[i2]);
+              }
+            }
+          }
+          return bins;
+        }
+        histogram.value = function(x) {
+          if (!arguments.length) return valuer;
+          valuer = x;
+          return histogram;
+        };
+        histogram.range = function(x) {
+          if (!arguments.length) return ranger;
+          ranger = d3_functor(x);
+          return histogram;
+        };
+        histogram.bins = function(x) {
+          if (!arguments.length) return binner;
+          binner = typeof x === "number" ? function(range) {
+            return d3_layout_histogramBinFixed(range, x);
+          } : d3_functor(x);
+          return histogram;
+        };
+        histogram.frequency = function(x) {
+          if (!arguments.length) return frequency;
+          frequency = !!x;
+          return histogram;
+        };
+        return histogram;
+      };
+      function d3_layout_histogramBinSturges(range, values) {
+        return d3_layout_histogramBinFixed(range, Math.ceil(Math.log(values.length) / Math.LN2 + 1));
+      }
+      function d3_layout_histogramBinFixed(range, n) {
+        var x = -1, b = +range[0], m = (range[1] - b) / n, f = [];
+        while (++x <= n) f[x] = m * x + b;
+        return f;
+      }
+      function d3_layout_histogramRange(values) {
+        return [d3.min(values), d3.max(values)];
+      }
+      d3.layout.pack = function() {
+        var hierarchy = d3.layout.hierarchy().sort(d3_layout_packSort), padding = 0, size = [1, 1], radius;
+        function pack(d, i2) {
+          var nodes = hierarchy.call(this, d, i2), root = nodes[0], w = size[0], h = size[1], r = radius == null ? Math.sqrt : typeof radius === "function" ? radius : function() {
+            return radius;
+          };
+          root.x = root.y = 0;
+          d3_layout_hierarchyVisitAfter(root, function(d2) {
+            d2.r = +r(d2.value);
+          });
+          d3_layout_hierarchyVisitAfter(root, d3_layout_packSiblings);
+          if (padding) {
+            var dr = padding * (radius ? 1 : Math.max(2 * root.r / w, 2 * root.r / h)) / 2;
+            d3_layout_hierarchyVisitAfter(root, function(d2) {
+              d2.r += dr;
+            });
+            d3_layout_hierarchyVisitAfter(root, d3_layout_packSiblings);
+            d3_layout_hierarchyVisitAfter(root, function(d2) {
+              d2.r -= dr;
+            });
+          }
+          d3_layout_packTransform(root, w / 2, h / 2, radius ? 1 : 1 / Math.max(2 * root.r / w, 2 * root.r / h));
+          return nodes;
+        }
+        pack.size = function(_) {
+          if (!arguments.length) return size;
+          size = _;
+          return pack;
+        };
+        pack.radius = function(_) {
+          if (!arguments.length) return radius;
+          radius = _ == null || typeof _ === "function" ? _ : +_;
+          return pack;
+        };
+        pack.padding = function(_) {
+          if (!arguments.length) return padding;
+          padding = +_;
+          return pack;
+        };
+        return d3_layout_hierarchyRebind(pack, hierarchy);
+      };
+      function d3_layout_packSort(a, b) {
+        return a.value - b.value;
+      }
+      function d3_layout_packInsert(a, b) {
+        var c = a._pack_next;
+        a._pack_next = b;
+        b._pack_prev = a;
+        b._pack_next = c;
+        c._pack_prev = b;
+      }
+      function d3_layout_packSplice(a, b) {
+        a._pack_next = b;
+        b._pack_prev = a;
+      }
+      function d3_layout_packIntersects(a, b) {
+        var dx = b.x - a.x, dy = b.y - a.y, dr = a.r + b.r;
+        return 0.999 * dr * dr > dx * dx + dy * dy;
+      }
+      function d3_layout_packSiblings(node) {
+        if (!(nodes = node.children) || !(n = nodes.length)) return;
+        var nodes, xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity, a, b, c, i2, j, k, n;
+        function bound(node2) {
+          xMin = Math.min(node2.x - node2.r, xMin);
+          xMax = Math.max(node2.x + node2.r, xMax);
+          yMin = Math.min(node2.y - node2.r, yMin);
+          yMax = Math.max(node2.y + node2.r, yMax);
+        }
+        nodes.forEach(d3_layout_packLink);
+        a = nodes[0];
+        a.x = -a.r;
+        a.y = 0;
+        bound(a);
+        if (n > 1) {
+          b = nodes[1];
+          b.x = b.r;
+          b.y = 0;
+          bound(b);
+          if (n > 2) {
+            c = nodes[2];
+            d3_layout_packPlace(a, b, c);
+            bound(c);
+            d3_layout_packInsert(a, c);
+            a._pack_prev = c;
+            d3_layout_packInsert(c, b);
+            b = a._pack_next;
+            for (i2 = 3; i2 < n; i2++) {
+              d3_layout_packPlace(a, b, c = nodes[i2]);
+              var isect = 0, s1 = 1, s2 = 1;
+              for (j = b._pack_next; j !== b; j = j._pack_next, s1++) {
+                if (d3_layout_packIntersects(j, c)) {
+                  isect = 1;
+                  break;
+                }
+              }
+              if (isect == 1) {
+                for (k = a._pack_prev; k !== j._pack_prev; k = k._pack_prev, s2++) {
+                  if (d3_layout_packIntersects(k, c)) {
+                    break;
+                  }
+                }
+              }
+              if (isect) {
+                if (s1 < s2 || s1 == s2 && b.r < a.r) d3_layout_packSplice(a, b = j);
+                else d3_layout_packSplice(a = k, b);
+                i2--;
+              } else {
+                d3_layout_packInsert(a, c);
+                b = c;
+                bound(c);
+              }
+            }
+          }
+        }
+        var cx = (xMin + xMax) / 2, cy = (yMin + yMax) / 2, cr = 0;
+        for (i2 = 0; i2 < n; i2++) {
+          c = nodes[i2];
+          c.x -= cx;
+          c.y -= cy;
+          cr = Math.max(cr, c.r + Math.sqrt(c.x * c.x + c.y * c.y));
+        }
+        node.r = cr;
+        nodes.forEach(d3_layout_packUnlink);
+      }
+      function d3_layout_packLink(node) {
+        node._pack_next = node._pack_prev = node;
+      }
+      function d3_layout_packUnlink(node) {
+        delete node._pack_next;
+        delete node._pack_prev;
+      }
+      function d3_layout_packTransform(node, x, y, k) {
+        var children = node.children;
+        node.x = x += k * node.x;
+        node.y = y += k * node.y;
+        node.r *= k;
+        if (children) {
+          var i2 = -1, n = children.length;
+          while (++i2 < n) d3_layout_packTransform(children[i2], x, y, k);
+        }
+      }
+      function d3_layout_packPlace(a, b, c) {
+        var db = a.r + c.r, dx = b.x - a.x, dy = b.y - a.y;
+        if (db && (dx || dy)) {
+          var da = b.r + c.r, dc = dx * dx + dy * dy;
+          da *= da;
+          db *= db;
+          var x = 0.5 + (db - da) / (2 * dc), y = Math.sqrt(Math.max(0, 2 * da * (db + dc) - (db -= dc) * db - da * da)) / (2 * dc);
+          c.x = a.x + x * dx + y * dy;
+          c.y = a.y + x * dy - y * dx;
+        } else {
+          c.x = a.x + db;
+          c.y = a.y;
+        }
+      }
+      d3.layout.tree = function() {
+        var hierarchy = d3.layout.hierarchy().sort(null).value(null), separation = d3_layout_treeSeparation, size = [1, 1], nodeSize = null;
+        function tree(d, i2) {
+          var nodes = hierarchy.call(this, d, i2), root0 = nodes[0], root1 = wrapTree(root0);
+          d3_layout_hierarchyVisitAfter(root1, firstWalk), root1.parent.m = -root1.z;
+          d3_layout_hierarchyVisitBefore(root1, secondWalk);
+          if (nodeSize) d3_layout_hierarchyVisitBefore(root0, sizeNode);
+          else {
+            var left = root0, right = root0, bottom = root0;
+            d3_layout_hierarchyVisitBefore(root0, function(node) {
+              if (node.x < left.x) left = node;
+              if (node.x > right.x) right = node;
+              if (node.depth > bottom.depth) bottom = node;
+            });
+            var tx = separation(left, right) / 2 - left.x, kx = size[0] / (right.x + separation(right, left) / 2 + tx), ky = size[1] / (bottom.depth || 1);
+            d3_layout_hierarchyVisitBefore(root0, function(node) {
+              node.x = (node.x + tx) * kx;
+              node.y = node.depth * ky;
+            });
+          }
+          return nodes;
+        }
+        function wrapTree(root0) {
+          var root1 = {
+            A: null,
+            children: [root0]
+          }, queue = [root1], node1;
+          while ((node1 = queue.pop()) != null) {
+            for (var children = node1.children, child, i2 = 0, n = children.length; i2 < n; ++i2) {
+              queue.push((children[i2] = child = {
+                _: children[i2],
+                parent: node1,
+                children: (child = children[i2].children) && child.slice() || [],
+                A: null,
+                a: null,
+                z: 0,
+                m: 0,
+                c: 0,
+                s: 0,
+                t: null,
+                i: i2
+              }).a = child);
+            }
+          }
+          return root1.children[0];
+        }
+        function firstWalk(v) {
+          var children = v.children, siblings = v.parent.children, w = v.i ? siblings[v.i - 1] : null;
+          if (children.length) {
+            d3_layout_treeShift(v);
+            var midpoint = (children[0].z + children[children.length - 1].z) / 2;
+            if (w) {
+              v.z = w.z + separation(v._, w._);
+              v.m = v.z - midpoint;
+            } else {
+              v.z = midpoint;
+            }
+          } else if (w) {
+            v.z = w.z + separation(v._, w._);
+          }
+          v.parent.A = apportion(v, w, v.parent.A || siblings[0]);
+        }
+        function secondWalk(v) {
+          v._.x = v.z + v.parent.m;
+          v.m += v.parent.m;
+        }
+        function apportion(v, w, ancestor) {
+          if (w) {
+            var vip = v, vop = v, vim = w, vom = vip.parent.children[0], sip = vip.m, sop = vop.m, sim = vim.m, som = vom.m, shift;
+            while (vim = d3_layout_treeRight(vim), vip = d3_layout_treeLeft(vip), vim && vip) {
+              vom = d3_layout_treeLeft(vom);
+              vop = d3_layout_treeRight(vop);
+              vop.a = v;
+              shift = vim.z + sim - vip.z - sip + separation(vim._, vip._);
+              if (shift > 0) {
+                d3_layout_treeMove(d3_layout_treeAncestor(vim, v, ancestor), v, shift);
+                sip += shift;
+                sop += shift;
+              }
+              sim += vim.m;
+              sip += vip.m;
+              som += vom.m;
+              sop += vop.m;
+            }
+            if (vim && !d3_layout_treeRight(vop)) {
+              vop.t = vim;
+              vop.m += sim - sop;
+            }
+            if (vip && !d3_layout_treeLeft(vom)) {
+              vom.t = vip;
+              vom.m += sip - som;
+              ancestor = v;
+            }
+          }
+          return ancestor;
+        }
+        function sizeNode(node) {
+          node.x *= size[0];
+          node.y = node.depth * size[1];
+        }
+        tree.separation = function(x) {
+          if (!arguments.length) return separation;
+          separation = x;
+          return tree;
+        };
+        tree.size = function(x) {
+          if (!arguments.length) return nodeSize ? null : size;
+          nodeSize = (size = x) == null ? sizeNode : null;
+          return tree;
+        };
+        tree.nodeSize = function(x) {
+          if (!arguments.length) return nodeSize ? size : null;
+          nodeSize = (size = x) == null ? null : sizeNode;
+          return tree;
+        };
+        return d3_layout_hierarchyRebind(tree, hierarchy);
+      };
+      function d3_layout_treeSeparation(a, b) {
+        return a.parent == b.parent ? 1 : 2;
+      }
+      function d3_layout_treeLeft(v) {
+        var children = v.children;
+        return children.length ? children[0] : v.t;
+      }
+      function d3_layout_treeRight(v) {
+        var children = v.children, n;
+        return (n = children.length) ? children[n - 1] : v.t;
+      }
+      function d3_layout_treeMove(wm, wp, shift) {
+        var change = shift / (wp.i - wm.i);
+        wp.c -= change;
+        wp.s += shift;
+        wm.c += change;
+        wp.z += shift;
+        wp.m += shift;
+      }
+      function d3_layout_treeShift(v) {
+        var shift = 0, change = 0, children = v.children, i2 = children.length, w;
+        while (--i2 >= 0) {
+          w = children[i2];
+          w.z += shift;
+          w.m += shift;
+          shift += w.s + (change += w.c);
+        }
+      }
+      function d3_layout_treeAncestor(vim, v, ancestor) {
+        return vim.a.parent === v.parent ? vim.a : ancestor;
+      }
+      d3.layout.cluster = function() {
+        var hierarchy = d3.layout.hierarchy().sort(null).value(null), separation = d3_layout_treeSeparation, size = [1, 1], nodeSize = false;
+        function cluster(d, i2) {
+          var nodes = hierarchy.call(this, d, i2), root = nodes[0], previousNode, x = 0;
+          d3_layout_hierarchyVisitAfter(root, function(node) {
+            var children = node.children;
+            if (children && children.length) {
+              node.x = d3_layout_clusterX(children);
+              node.y = d3_layout_clusterY(children);
+            } else {
+              node.x = previousNode ? x += separation(node, previousNode) : 0;
+              node.y = 0;
+              previousNode = node;
+            }
+          });
+          var left = d3_layout_clusterLeft(root), right = d3_layout_clusterRight(root), x0 = left.x - separation(left, right) / 2, x1 = right.x + separation(right, left) / 2;
+          d3_layout_hierarchyVisitAfter(root, nodeSize ? function(node) {
+            node.x = (node.x - root.x) * size[0];
+            node.y = (root.y - node.y) * size[1];
+          } : function(node) {
+            node.x = (node.x - x0) / (x1 - x0) * size[0];
+            node.y = (1 - (root.y ? node.y / root.y : 1)) * size[1];
+          });
+          return nodes;
+        }
+        cluster.separation = function(x) {
+          if (!arguments.length) return separation;
+          separation = x;
+          return cluster;
+        };
+        cluster.size = function(x) {
+          if (!arguments.length) return nodeSize ? null : size;
+          nodeSize = (size = x) == null;
+          return cluster;
+        };
+        cluster.nodeSize = function(x) {
+          if (!arguments.length) return nodeSize ? size : null;
+          nodeSize = (size = x) != null;
+          return cluster;
+        };
+        return d3_layout_hierarchyRebind(cluster, hierarchy);
+      };
+      function d3_layout_clusterY(children) {
+        return 1 + d3.max(children, function(child) {
+          return child.y;
+        });
+      }
+      function d3_layout_clusterX(children) {
+        return children.reduce(function(x, child) {
+          return x + child.x;
+        }, 0) / children.length;
+      }
+      function d3_layout_clusterLeft(node) {
+        var children = node.children;
+        return children && children.length ? d3_layout_clusterLeft(children[0]) : node;
+      }
+      function d3_layout_clusterRight(node) {
+        var children = node.children, n;
+        return children && (n = children.length) ? d3_layout_clusterRight(children[n - 1]) : node;
+      }
+      d3.layout.treemap = function() {
+        var hierarchy = d3.layout.hierarchy(), round = Math.round, size = [1, 1], padding = null, pad = d3_layout_treemapPadNull, sticky = false, stickies, mode = "squarify", ratio = 0.5 * (1 + Math.sqrt(5));
+        function scale(children, k) {
+          var i2 = -1, n = children.length, child, area;
+          while (++i2 < n) {
+            area = (child = children[i2]).value * (k < 0 ? 0 : k);
+            child.area = isNaN(area) || area <= 0 ? 0 : area;
+          }
+        }
+        function squarify(node) {
+          var children = node.children;
+          if (children && children.length) {
+            var rect = pad(node), row = [], remaining = children.slice(), child, best = Infinity, score, u = mode === "slice" ? rect.dx : mode === "dice" ? rect.dy : mode === "slice-dice" ? node.depth & 1 ? rect.dy : rect.dx : Math.min(rect.dx, rect.dy), n;
+            scale(remaining, rect.dx * rect.dy / node.value);
+            row.area = 0;
+            while ((n = remaining.length) > 0) {
+              row.push(child = remaining[n - 1]);
+              row.area += child.area;
+              if (mode !== "squarify" || (score = worst(row, u)) <= best) {
+                remaining.pop();
+                best = score;
+              } else {
+                row.area -= row.pop().area;
+                position(row, u, rect, false);
+                u = Math.min(rect.dx, rect.dy);
+                row.length = row.area = 0;
+                best = Infinity;
+              }
+            }
+            if (row.length) {
+              position(row, u, rect, true);
+              row.length = row.area = 0;
+            }
+            children.forEach(squarify);
+          }
+        }
+        function stickify(node) {
+          var children = node.children;
+          if (children && children.length) {
+            var rect = pad(node), remaining = children.slice(), child, row = [];
+            scale(remaining, rect.dx * rect.dy / node.value);
+            row.area = 0;
+            while (child = remaining.pop()) {
+              row.push(child);
+              row.area += child.area;
+              if (child.z != null) {
+                position(row, child.z ? rect.dx : rect.dy, rect, !remaining.length);
+                row.length = row.area = 0;
+              }
+            }
+            children.forEach(stickify);
+          }
+        }
+        function worst(row, u) {
+          var s = row.area, r, rmax = 0, rmin = Infinity, i2 = -1, n = row.length;
+          while (++i2 < n) {
+            if (!(r = row[i2].area)) continue;
+            if (r < rmin) rmin = r;
+            if (r > rmax) rmax = r;
+          }
+          s *= s;
+          u *= u;
+          return s ? Math.max(u * rmax * ratio / s, s / (u * rmin * ratio)) : Infinity;
+        }
+        function position(row, u, rect, flush) {
+          var i2 = -1, n = row.length, x = rect.x, y = rect.y, v = u ? round(row.area / u) : 0, o;
+          if (u == rect.dx) {
+            if (flush || v > rect.dy) v = rect.dy;
+            while (++i2 < n) {
+              o = row[i2];
+              o.x = x;
+              o.y = y;
+              o.dy = v;
+              x += o.dx = Math.min(rect.x + rect.dx - x, v ? round(o.area / v) : 0);
+            }
+            o.z = true;
+            o.dx += rect.x + rect.dx - x;
+            rect.y += v;
+            rect.dy -= v;
+          } else {
+            if (flush || v > rect.dx) v = rect.dx;
+            while (++i2 < n) {
+              o = row[i2];
+              o.x = x;
+              o.y = y;
+              o.dx = v;
+              y += o.dy = Math.min(rect.y + rect.dy - y, v ? round(o.area / v) : 0);
+            }
+            o.z = false;
+            o.dy += rect.y + rect.dy - y;
+            rect.x += v;
+            rect.dx -= v;
+          }
+        }
+        function treemap(d) {
+          var nodes = stickies || hierarchy(d), root = nodes[0];
+          root.x = root.y = 0;
+          if (root.value) root.dx = size[0], root.dy = size[1];
+          else root.dx = root.dy = 0;
+          if (stickies) hierarchy.revalue(root);
+          scale([root], root.dx * root.dy / root.value);
+          (stickies ? stickify : squarify)(root);
+          if (sticky) stickies = nodes;
+          return nodes;
+        }
+        treemap.size = function(x) {
+          if (!arguments.length) return size;
+          size = x;
+          return treemap;
+        };
+        treemap.padding = function(x) {
+          if (!arguments.length) return padding;
+          function padFunction(node) {
+            var p = x.call(treemap, node, node.depth);
+            return p == null ? d3_layout_treemapPadNull(node) : d3_layout_treemapPad(node, typeof p === "number" ? [p, p, p, p] : p);
+          }
+          function padConstant(node) {
+            return d3_layout_treemapPad(node, x);
+          }
+          var type;
+          pad = (padding = x) == null ? d3_layout_treemapPadNull : (type = typeof x) === "function" ? padFunction : type === "number" ? (x = [x, x, x, x], padConstant) : padConstant;
+          return treemap;
+        };
+        treemap.round = function(x) {
+          if (!arguments.length) return round != Number;
+          round = x ? Math.round : Number;
+          return treemap;
+        };
+        treemap.sticky = function(x) {
+          if (!arguments.length) return sticky;
+          sticky = x;
+          stickies = null;
+          return treemap;
+        };
+        treemap.ratio = function(x) {
+          if (!arguments.length) return ratio;
+          ratio = x;
+          return treemap;
+        };
+        treemap.mode = function(x) {
+          if (!arguments.length) return mode;
+          mode = x + "";
+          return treemap;
+        };
+        return d3_layout_hierarchyRebind(treemap, hierarchy);
+      };
+      function d3_layout_treemapPadNull(node) {
+        return {
+          x: node.x,
+          y: node.y,
+          dx: node.dx,
+          dy: node.dy
+        };
+      }
+      function d3_layout_treemapPad(node, padding) {
+        var x = node.x + padding[3], y = node.y + padding[0], dx = node.dx - padding[1] - padding[3], dy = node.dy - padding[0] - padding[2];
+        if (dx < 0) {
+          x += dx / 2;
+          dx = 0;
+        }
+        if (dy < 0) {
+          y += dy / 2;
+          dy = 0;
+        }
+        return {
+          x,
+          y,
+          dx,
+          dy
+        };
+      }
+      d3.random = {
+        normal: function(mu, sigma) {
+          var n = arguments.length;
+          if (n < 2) sigma = 1;
+          if (n < 1) mu = 0;
+          return function() {
+            var x, y, r;
+            do {
+              x = Math.random() * 2 - 1;
+              y = Math.random() * 2 - 1;
+              r = x * x + y * y;
+            } while (!r || r > 1);
+            return mu + sigma * x * Math.sqrt(-2 * Math.log(r) / r);
+          };
+        },
+        logNormal: function() {
+          var random = d3.random.normal.apply(d3, arguments);
+          return function() {
+            return Math.exp(random());
+          };
+        },
+        bates: function(m) {
+          var random = d3.random.irwinHall(m);
+          return function() {
+            return random() / m;
+          };
+        },
+        irwinHall: function(m) {
+          return function() {
+            for (var s = 0, j = 0; j < m; j++) s += Math.random();
+            return s;
+          };
+        }
+      };
+      d3.scale = {};
+      function d3_scaleExtent(domain) {
+        var start = domain[0], stop = domain[domain.length - 1];
+        return start < stop ? [start, stop] : [stop, start];
+      }
+      function d3_scaleRange(scale) {
+        return scale.rangeExtent ? scale.rangeExtent() : d3_scaleExtent(scale.range());
+      }
+      function d3_scale_bilinear(domain, range, uninterpolate, interpolate) {
+        var u = uninterpolate(domain[0], domain[1]), i2 = interpolate(range[0], range[1]);
+        return function(x) {
+          return i2(u(x));
+        };
+      }
+      function d3_scale_nice(domain, nice) {
+        var i0 = 0, i1 = domain.length - 1, x0 = domain[i0], x1 = domain[i1], dx;
+        if (x1 < x0) {
+          dx = i0, i0 = i1, i1 = dx;
+          dx = x0, x0 = x1, x1 = dx;
+        }
+        domain[i0] = nice.floor(x0);
+        domain[i1] = nice.ceil(x1);
+        return domain;
+      }
+      function d3_scale_niceStep(step) {
+        return step ? {
+          floor: function(x) {
+            return Math.floor(x / step) * step;
+          },
+          ceil: function(x) {
+            return Math.ceil(x / step) * step;
+          }
+        } : d3_scale_niceIdentity;
+      }
+      var d3_scale_niceIdentity = {
+        floor: d3_identity,
+        ceil: d3_identity
+      };
+      function d3_scale_polylinear(domain, range, uninterpolate, interpolate) {
+        var u = [], i2 = [], j = 0, k = Math.min(domain.length, range.length) - 1;
+        if (domain[k] < domain[0]) {
+          domain = domain.slice().reverse();
+          range = range.slice().reverse();
+        }
+        while (++j <= k) {
+          u.push(uninterpolate(domain[j - 1], domain[j]));
+          i2.push(interpolate(range[j - 1], range[j]));
+        }
+        return function(x) {
+          var j2 = d3.bisect(domain, x, 1, k) - 1;
+          return i2[j2](u[j2](x));
+        };
+      }
+      d3.scale.linear = function() {
+        return d3_scale_linear([0, 1], [0, 1], d3_interpolate, false);
+      };
+      function d3_scale_linear(domain, range, interpolate, clamp) {
+        var output, input;
+        function rescale() {
+          var linear = Math.min(domain.length, range.length) > 2 ? d3_scale_polylinear : d3_scale_bilinear, uninterpolate = clamp ? d3_uninterpolateClamp : d3_uninterpolateNumber;
+          output = linear(domain, range, uninterpolate, interpolate);
+          input = linear(range, domain, uninterpolate, d3_interpolate);
+          return scale;
+        }
+        function scale(x) {
+          return output(x);
+        }
+        scale.invert = function(y) {
+          return input(y);
+        };
+        scale.domain = function(x) {
+          if (!arguments.length) return domain;
+          domain = x.map(Number);
+          return rescale();
+        };
+        scale.range = function(x) {
+          if (!arguments.length) return range;
+          range = x;
+          return rescale();
+        };
+        scale.rangeRound = function(x) {
+          return scale.range(x).interpolate(d3_interpolateRound);
+        };
+        scale.clamp = function(x) {
+          if (!arguments.length) return clamp;
+          clamp = x;
+          return rescale();
+        };
+        scale.interpolate = function(x) {
+          if (!arguments.length) return interpolate;
+          interpolate = x;
+          return rescale();
+        };
+        scale.ticks = function(m) {
+          return d3_scale_linearTicks(domain, m);
+        };
+        scale.tickFormat = function(m, format) {
+          return d3_scale_linearTickFormat(domain, m, format);
+        };
+        scale.nice = function(m) {
+          d3_scale_linearNice(domain, m);
+          return rescale();
+        };
+        scale.copy = function() {
+          return d3_scale_linear(domain, range, interpolate, clamp);
+        };
+        return rescale();
+      }
+      function d3_scale_linearRebind(scale, linear) {
+        return d3.rebind(scale, linear, "range", "rangeRound", "interpolate", "clamp");
+      }
+      function d3_scale_linearNice(domain, m) {
+        d3_scale_nice(domain, d3_scale_niceStep(d3_scale_linearTickRange(domain, m)[2]));
+        d3_scale_nice(domain, d3_scale_niceStep(d3_scale_linearTickRange(domain, m)[2]));
+        return domain;
+      }
+      function d3_scale_linearTickRange(domain, m) {
+        if (m == null) m = 10;
+        var extent = d3_scaleExtent(domain), span = extent[1] - extent[0], step = Math.pow(10, Math.floor(Math.log(span / m) / Math.LN10)), err = m / span * step;
+        if (err <= 0.15) step *= 10;
+        else if (err <= 0.35) step *= 5;
+        else if (err <= 0.75) step *= 2;
+        extent[0] = Math.ceil(extent[0] / step) * step;
+        extent[1] = Math.floor(extent[1] / step) * step + step * 0.5;
+        extent[2] = step;
+        return extent;
+      }
+      function d3_scale_linearTicks(domain, m) {
+        return d3.range.apply(d3, d3_scale_linearTickRange(domain, m));
+      }
+      var d3_scale_linearFormatSignificant = {
+        s: 1,
+        g: 1,
+        p: 1,
+        r: 1,
+        e: 1
+      };
+      function d3_scale_linearPrecision(value) {
+        return -Math.floor(Math.log(value) / Math.LN10 + 0.01);
+      }
+      function d3_scale_linearFormatPrecision(type, range) {
+        var p = d3_scale_linearPrecision(range[2]);
+        return type in d3_scale_linearFormatSignificant ? Math.abs(p - d3_scale_linearPrecision(Math.max(abs(range[0]), abs(range[1])))) + +(type !== "e") : p - (type === "%") * 2;
+      }
+      d3.scale.log = function() {
+        return d3_scale_log(d3.scale.linear().domain([0, 1]), 10, true, [1, 10]);
+      };
+      function d3_scale_log(linear, base, positive, domain) {
+        function log(x) {
+          return (positive ? Math.log(x < 0 ? 0 : x) : -Math.log(x > 0 ? 0 : -x)) / Math.log(base);
+        }
+        function pow(x) {
+          return positive ? Math.pow(base, x) : -Math.pow(base, -x);
+        }
+        function scale(x) {
+          return linear(log(x));
+        }
+        scale.invert = function(x) {
+          return pow(linear.invert(x));
+        };
+        scale.domain = function(x) {
+          if (!arguments.length) return domain;
+          positive = x[0] >= 0;
+          linear.domain((domain = x.map(Number)).map(log));
+          return scale;
+        };
+        scale.base = function(_) {
+          if (!arguments.length) return base;
+          base = +_;
+          linear.domain(domain.map(log));
+          return scale;
+        };
+        scale.nice = function() {
+          var niced = d3_scale_nice(domain.map(log), positive ? Math : d3_scale_logNiceNegative);
+          linear.domain(niced);
+          domain = niced.map(pow);
+          return scale;
+        };
+        scale.ticks = function() {
+          var extent = d3_scaleExtent(domain), ticks = [], u = extent[0], v = extent[1], i2 = Math.floor(log(u)), j = Math.ceil(log(v)), n = base % 1 ? 2 : base;
+          if (isFinite(j - i2)) {
+            if (positive) {
+              for (; i2 < j; i2++) for (var k = 1; k < n; k++) ticks.push(pow(i2) * k);
+              ticks.push(pow(i2));
+            } else {
+              ticks.push(pow(i2));
+              for (; i2++ < j; ) for (var k = n - 1; k > 0; k--) ticks.push(pow(i2) * k);
+            }
+            for (i2 = 0; ticks[i2] < u; i2++) {
+            }
+            for (j = ticks.length; ticks[j - 1] > v; j--) {
+            }
+            ticks = ticks.slice(i2, j);
+          }
+          return ticks;
+        };
+        scale.copy = function() {
+          return d3_scale_log(linear.copy(), base, positive, domain);
+        };
+        return d3_scale_linearRebind(scale, linear);
+      }
+      var d3_scale_logNiceNegative = {
+        floor: function(x) {
+          return -Math.ceil(-x);
+        },
+        ceil: function(x) {
+          return -Math.floor(-x);
+        }
+      };
+      d3.scale.pow = function() {
+        return d3_scale_pow(d3.scale.linear(), 1, [0, 1]);
+      };
+      function d3_scale_pow(linear, exponent, domain) {
+        var powp = d3_scale_powPow(exponent), powb = d3_scale_powPow(1 / exponent);
+        function scale(x) {
+          return linear(powp(x));
+        }
+        scale.invert = function(x) {
+          return powb(linear.invert(x));
+        };
+        scale.domain = function(x) {
+          if (!arguments.length) return domain;
+          linear.domain((domain = x.map(Number)).map(powp));
+          return scale;
+        };
+        scale.ticks = function(m) {
+          return d3_scale_linearTicks(domain, m);
+        };
+        scale.tickFormat = function(m, format) {
+          return d3_scale_linearTickFormat(domain, m, format);
+        };
+        scale.nice = function(m) {
+          return scale.domain(d3_scale_linearNice(domain, m));
+        };
+        scale.exponent = function(x) {
+          if (!arguments.length) return exponent;
+          powp = d3_scale_powPow(exponent = x);
+          powb = d3_scale_powPow(1 / exponent);
+          linear.domain(domain.map(powp));
+          return scale;
+        };
+        scale.copy = function() {
+          return d3_scale_pow(linear.copy(), exponent, domain);
+        };
+        return d3_scale_linearRebind(scale, linear);
+      }
+      function d3_scale_powPow(e) {
+        return function(x) {
+          return x < 0 ? -Math.pow(-x, e) : Math.pow(x, e);
+        };
+      }
+      d3.scale.sqrt = function() {
+        return d3.scale.pow().exponent(0.5);
+      };
+      d3.scale.ordinal = function() {
+        return d3_scale_ordinal([], {
+          t: "range",
+          a: [[]]
+        });
+      };
+      function d3_scale_ordinal(domain, ranger) {
+        var index, range, rangeBand;
+        function scale(x) {
+          return range[((index.get(x) || (ranger.t === "range" ? index.set(x, domain.push(x)) : NaN)) - 1) % range.length];
+        }
+        function steps(start, step) {
+          return d3.range(domain.length).map(function(i2) {
+            return start + step * i2;
+          });
+        }
+        scale.domain = function(x) {
+          if (!arguments.length) return domain;
+          domain = [];
+          index = new d3_Map();
+          var i2 = -1, n = x.length, xi;
+          while (++i2 < n) if (!index.has(xi = x[i2])) index.set(xi, domain.push(xi));
+          return scale[ranger.t].apply(scale, ranger.a);
+        };
+        scale.range = function(x) {
+          if (!arguments.length) return range;
+          range = x;
+          rangeBand = 0;
+          ranger = {
+            t: "range",
+            a: arguments
+          };
+          return scale;
+        };
+        scale.rangePoints = function(x, padding) {
+          if (arguments.length < 2) padding = 0;
+          var start = x[0], stop = x[1], step = domain.length < 2 ? (start = (start + stop) / 2, 0) : (stop - start) / (domain.length - 1 + padding);
+          range = steps(start + step * padding / 2, step);
+          rangeBand = 0;
+          ranger = {
+            t: "rangePoints",
+            a: arguments
+          };
+          return scale;
+        };
+        scale.rangeRoundPoints = function(x, padding) {
+          if (arguments.length < 2) padding = 0;
+          var start = x[0], stop = x[1], step = domain.length < 2 ? (start = stop = Math.round((start + stop) / 2), 0) : (stop - start) / (domain.length - 1 + padding) | 0;
+          range = steps(start + Math.round(step * padding / 2 + (stop - start - (domain.length - 1 + padding) * step) / 2), step);
+          rangeBand = 0;
+          ranger = {
+            t: "rangeRoundPoints",
+            a: arguments
+          };
+          return scale;
+        };
+        scale.rangeBands = function(x, padding, outerPadding) {
+          if (arguments.length < 2) padding = 0;
+          if (arguments.length < 3) outerPadding = padding;
+          var reverse = x[1] < x[0], start = x[reverse - 0], stop = x[1 - reverse], step = (stop - start) / (domain.length - padding + 2 * outerPadding);
+          range = steps(start + step * outerPadding, step);
+          if (reverse) range.reverse();
+          rangeBand = step * (1 - padding);
+          ranger = {
+            t: "rangeBands",
+            a: arguments
+          };
+          return scale;
+        };
+        scale.rangeRoundBands = function(x, padding, outerPadding) {
+          if (arguments.length < 2) padding = 0;
+          if (arguments.length < 3) outerPadding = padding;
+          var reverse = x[1] < x[0], start = x[reverse - 0], stop = x[1 - reverse], step = Math.floor((stop - start) / (domain.length - padding + 2 * outerPadding));
+          range = steps(start + Math.round((stop - start - (domain.length - padding) * step) / 2), step);
+          if (reverse) range.reverse();
+          rangeBand = Math.round(step * (1 - padding));
+          ranger = {
+            t: "rangeRoundBands",
+            a: arguments
+          };
+          return scale;
+        };
+        scale.rangeBand = function() {
+          return rangeBand;
+        };
+        scale.rangeExtent = function() {
+          return d3_scaleExtent(ranger.a[0]);
+        };
+        scale.copy = function() {
+          return d3_scale_ordinal(domain, ranger);
+        };
+        return scale.domain(domain);
+      }
+      d3.scale.category10 = function() {
+        return d3.scale.ordinal().range(d3_category10);
+      };
+      d3.scale.category20 = function() {
+        return d3.scale.ordinal().range(d3_category20);
+      };
+      d3.scale.category20b = function() {
+        return d3.scale.ordinal().range(d3_category20b);
+      };
+      d3.scale.category20c = function() {
+        return d3.scale.ordinal().range(d3_category20c);
+      };
+      var d3_category10 = [2062260, 16744206, 2924588, 14034728, 9725885, 9197131, 14907330, 8355711, 12369186, 1556175].map(d3_rgbString);
+      var d3_category20 = [2062260, 11454440, 16744206, 16759672, 2924588, 10018698, 14034728, 16750742, 9725885, 12955861, 9197131, 12885140, 14907330, 16234194, 8355711, 13092807, 12369186, 14408589, 1556175, 10410725].map(d3_rgbString);
+      var d3_category20b = [3750777, 5395619, 7040719, 10264286, 6519097, 9216594, 11915115, 13556636, 9202993, 12426809, 15186514, 15190932, 8666169, 11356490, 14049643, 15177372, 8077683, 10834324, 13528509, 14589654].map(d3_rgbString);
+      var d3_category20c = [3244733, 7057110, 10406625, 13032431, 15095053, 16616764, 16625259, 16634018, 3253076, 7652470, 10607003, 13101504, 7695281, 10394312, 12369372, 14342891, 6513507, 9868950, 12434877, 14277081].map(d3_rgbString);
+      d3.scale.quantile = function() {
+        return d3_scale_quantile([], []);
+      };
+      function d3_scale_quantile(domain, range) {
+        var thresholds;
+        function rescale() {
+          var k = 0, q = range.length;
+          thresholds = [];
+          while (++k < q) thresholds[k - 1] = d3.quantile(domain, k / q);
+          return scale;
+        }
+        function scale(x) {
+          if (!isNaN(x = +x)) return range[d3.bisect(thresholds, x)];
+        }
+        scale.domain = function(x) {
+          if (!arguments.length) return domain;
+          domain = x.map(d3_number).filter(d3_numeric).sort(d3_ascending);
+          return rescale();
+        };
+        scale.range = function(x) {
+          if (!arguments.length) return range;
+          range = x;
+          return rescale();
+        };
+        scale.quantiles = function() {
+          return thresholds;
+        };
+        scale.invertExtent = function(y) {
+          y = range.indexOf(y);
+          return y < 0 ? [NaN, NaN] : [y > 0 ? thresholds[y - 1] : domain[0], y < thresholds.length ? thresholds[y] : domain[domain.length - 1]];
+        };
+        scale.copy = function() {
+          return d3_scale_quantile(domain, range);
+        };
+        return rescale();
+      }
+      d3.scale.quantize = function() {
+        return d3_scale_quantize(0, 1, [0, 1]);
+      };
+      function d3_scale_quantize(x0, x1, range) {
+        var kx, i2;
+        function scale(x) {
+          return range[Math.max(0, Math.min(i2, Math.floor(kx * (x - x0))))];
+        }
+        function rescale() {
+          kx = range.length / (x1 - x0);
+          i2 = range.length - 1;
+          return scale;
+        }
+        scale.domain = function(x) {
+          if (!arguments.length) return [x0, x1];
+          x0 = +x[0];
+          x1 = +x[x.length - 1];
+          return rescale();
+        };
+        scale.range = function(x) {
+          if (!arguments.length) return range;
+          range = x;
+          return rescale();
+        };
+        scale.invertExtent = function(y) {
+          y = range.indexOf(y);
+          y = y < 0 ? NaN : y / kx + x0;
+          return [y, y + 1 / kx];
+        };
+        scale.copy = function() {
+          return d3_scale_quantize(x0, x1, range);
+        };
+        return rescale();
+      }
+      d3.scale.threshold = function() {
+        return d3_scale_threshold([0.5], [0, 1]);
+      };
+      function d3_scale_threshold(domain, range) {
+        function scale(x) {
+          if (x <= x) return range[d3.bisect(domain, x)];
+        }
+        scale.domain = function(_) {
+          if (!arguments.length) return domain;
+          domain = _;
+          return scale;
+        };
+        scale.range = function(_) {
+          if (!arguments.length) return range;
+          range = _;
+          return scale;
+        };
+        scale.invertExtent = function(y) {
+          y = range.indexOf(y);
+          return [domain[y - 1], domain[y]];
+        };
+        scale.copy = function() {
+          return d3_scale_threshold(domain, range);
+        };
+        return scale;
+      }
+      d3.scale.identity = function() {
+        return d3_scale_identity([0, 1]);
+      };
+      function d3_scale_identity(domain) {
+        function identity(x) {
+          return +x;
+        }
+        identity.invert = identity;
+        identity.domain = identity.range = function(x) {
+          if (!arguments.length) return domain;
+          domain = x.map(identity);
+          return identity;
+        };
+        identity.ticks = function(m) {
+          return d3_scale_linearTicks(domain, m);
+        };
+        identity.tickFormat = function(m, format) {
+          return d3_scale_linearTickFormat(domain, m, format);
+        };
+        identity.copy = function() {
+          return d3_scale_identity(domain);
+        };
+        return identity;
+      }
+      d3.svg = {};
+      function d3_zero() {
+        return 0;
+      }
+      d3.svg.arc = function() {
+        var innerRadius = d3_svg_arcInnerRadius, outerRadius = d3_svg_arcOuterRadius, cornerRadius = d3_zero, padRadius = d3_svg_arcAuto, startAngle = d3_svg_arcStartAngle, endAngle = d3_svg_arcEndAngle, padAngle = d3_svg_arcPadAngle;
+        function arc() {
+          var r0 = Math.max(0, +innerRadius.apply(this, arguments)), r1 = Math.max(0, +outerRadius.apply(this, arguments)), a0 = startAngle.apply(this, arguments) - half\u03C0, a1 = endAngle.apply(this, arguments) - half\u03C0, da = Math.abs(a1 - a0), cw = a0 > a1 ? 0 : 1;
+          if (r1 < r0) rc = r1, r1 = r0, r0 = rc;
+          if (da >= \u03C4\u03B5) return circleSegment(r1, cw) + (r0 ? circleSegment(r0, 1 - cw) : "") + "Z";
+          var rc, cr, rp, ap, p0 = 0, p1 = 0, x0, y0, x1, y1, x2, y2, x3, y3, path = [];
+          if (ap = (+padAngle.apply(this, arguments) || 0) / 2) {
+            rp = padRadius === d3_svg_arcAuto ? Math.sqrt(r0 * r0 + r1 * r1) : +padRadius.apply(this, arguments);
+            if (!cw) p1 *= -1;
+            if (r1) p1 = d3_asin(rp / r1 * Math.sin(ap));
+            if (r0) p0 = d3_asin(rp / r0 * Math.sin(ap));
+          }
+          if (r1) {
+            x0 = r1 * Math.cos(a0 + p1);
+            y0 = r1 * Math.sin(a0 + p1);
+            x1 = r1 * Math.cos(a1 - p1);
+            y1 = r1 * Math.sin(a1 - p1);
+            var l1 = Math.abs(a1 - a0 - 2 * p1) <= \u03C0 ? 0 : 1;
+            if (p1 && d3_svg_arcSweep(x0, y0, x1, y1) === cw ^ l1) {
+              var h1 = (a0 + a1) / 2;
+              x0 = r1 * Math.cos(h1);
+              y0 = r1 * Math.sin(h1);
+              x1 = y1 = null;
+            }
+          } else {
+            x0 = y0 = 0;
+          }
+          if (r0) {
+            x2 = r0 * Math.cos(a1 - p0);
+            y2 = r0 * Math.sin(a1 - p0);
+            x3 = r0 * Math.cos(a0 + p0);
+            y3 = r0 * Math.sin(a0 + p0);
+            var l0 = Math.abs(a0 - a1 + 2 * p0) <= \u03C0 ? 0 : 1;
+            if (p0 && d3_svg_arcSweep(x2, y2, x3, y3) === 1 - cw ^ l0) {
+              var h0 = (a0 + a1) / 2;
+              x2 = r0 * Math.cos(h0);
+              y2 = r0 * Math.sin(h0);
+              x3 = y3 = null;
+            }
+          } else {
+            x2 = y2 = 0;
+          }
+          if (da > \u03B5 && (rc = Math.min(Math.abs(r1 - r0) / 2, +cornerRadius.apply(this, arguments))) > 1e-3) {
+            cr = r0 < r1 ^ cw ? 0 : 1;
+            var rc1 = rc, rc0 = rc;
+            if (da < \u03C0) {
+              var oc = x3 == null ? [x2, y2] : x1 == null ? [x0, y0] : d3_geom_polygonIntersect([x0, y0], [x3, y3], [x1, y1], [x2, y2]), ax = x0 - oc[0], ay = y0 - oc[1], bx = x1 - oc[0], by = y1 - oc[1], kc = 1 / Math.sin(Math.acos((ax * bx + ay * by) / (Math.sqrt(ax * ax + ay * ay) * Math.sqrt(bx * bx + by * by))) / 2), lc = Math.sqrt(oc[0] * oc[0] + oc[1] * oc[1]);
+              rc0 = Math.min(rc, (r0 - lc) / (kc - 1));
+              rc1 = Math.min(rc, (r1 - lc) / (kc + 1));
+            }
+            if (x1 != null) {
+              var t30 = d3_svg_arcCornerTangents(x3 == null ? [x2, y2] : [x3, y3], [x0, y0], r1, rc1, cw), t12 = d3_svg_arcCornerTangents([x1, y1], [x2, y2], r1, rc1, cw);
+              if (rc === rc1) {
+                path.push("M", t30[0], "A", rc1, ",", rc1, " 0 0,", cr, " ", t30[1], "A", r1, ",", r1, " 0 ", 1 - cw ^ d3_svg_arcSweep(t30[1][0], t30[1][1], t12[1][0], t12[1][1]), ",", cw, " ", t12[1], "A", rc1, ",", rc1, " 0 0,", cr, " ", t12[0]);
+              } else {
+                path.push("M", t30[0], "A", rc1, ",", rc1, " 0 1,", cr, " ", t12[0]);
+              }
+            } else {
+              path.push("M", x0, ",", y0);
+            }
+            if (x3 != null) {
+              var t03 = d3_svg_arcCornerTangents([x0, y0], [x3, y3], r0, -rc0, cw), t21 = d3_svg_arcCornerTangents([x2, y2], x1 == null ? [x0, y0] : [x1, y1], r0, -rc0, cw);
+              if (rc === rc0) {
+                path.push("L", t21[0], "A", rc0, ",", rc0, " 0 0,", cr, " ", t21[1], "A", r0, ",", r0, " 0 ", cw ^ d3_svg_arcSweep(t21[1][0], t21[1][1], t03[1][0], t03[1][1]), ",", 1 - cw, " ", t03[1], "A", rc0, ",", rc0, " 0 0,", cr, " ", t03[0]);
+              } else {
+                path.push("L", t21[0], "A", rc0, ",", rc0, " 0 0,", cr, " ", t03[0]);
+              }
+            } else {
+              path.push("L", x2, ",", y2);
+            }
+          } else {
+            path.push("M", x0, ",", y0);
+            if (x1 != null) path.push("A", r1, ",", r1, " 0 ", l1, ",", cw, " ", x1, ",", y1);
+            path.push("L", x2, ",", y2);
+            if (x3 != null) path.push("A", r0, ",", r0, " 0 ", l0, ",", 1 - cw, " ", x3, ",", y3);
+          }
+          path.push("Z");
+          return path.join("");
+        }
+        function circleSegment(r1, cw) {
+          return "M0," + r1 + "A" + r1 + "," + r1 + " 0 1," + cw + " 0," + -r1 + "A" + r1 + "," + r1 + " 0 1," + cw + " 0," + r1;
+        }
+        arc.innerRadius = function(v) {
+          if (!arguments.length) return innerRadius;
+          innerRadius = d3_functor(v);
+          return arc;
+        };
+        arc.outerRadius = function(v) {
+          if (!arguments.length) return outerRadius;
+          outerRadius = d3_functor(v);
+          return arc;
+        };
+        arc.cornerRadius = function(v) {
+          if (!arguments.length) return cornerRadius;
+          cornerRadius = d3_functor(v);
+          return arc;
+        };
+        arc.padRadius = function(v) {
+          if (!arguments.length) return padRadius;
+          padRadius = v == d3_svg_arcAuto ? d3_svg_arcAuto : d3_functor(v);
+          return arc;
+        };
+        arc.startAngle = function(v) {
+          if (!arguments.length) return startAngle;
+          startAngle = d3_functor(v);
+          return arc;
+        };
+        arc.endAngle = function(v) {
+          if (!arguments.length) return endAngle;
+          endAngle = d3_functor(v);
+          return arc;
+        };
+        arc.padAngle = function(v) {
+          if (!arguments.length) return padAngle;
+          padAngle = d3_functor(v);
+          return arc;
+        };
+        arc.centroid = function() {
+          var r = (+innerRadius.apply(this, arguments) + +outerRadius.apply(this, arguments)) / 2, a = (+startAngle.apply(this, arguments) + +endAngle.apply(this, arguments)) / 2 - half\u03C0;
+          return [Math.cos(a) * r, Math.sin(a) * r];
+        };
+        return arc;
+      };
+      var d3_svg_arcAuto = "auto";
+      function d3_svg_arcInnerRadius(d) {
+        return d.innerRadius;
+      }
+      function d3_svg_arcOuterRadius(d) {
+        return d.outerRadius;
+      }
+      function d3_svg_arcStartAngle(d) {
+        return d.startAngle;
+      }
+      function d3_svg_arcEndAngle(d) {
+        return d.endAngle;
+      }
+      function d3_svg_arcPadAngle(d) {
+        return d && d.padAngle;
+      }
+      function d3_svg_arcSweep(x0, y0, x1, y1) {
+        return (x0 - x1) * y0 - (y0 - y1) * x0 > 0 ? 0 : 1;
+      }
+      function d3_svg_arcCornerTangents(p0, p1, r1, rc, cw) {
+        var x01 = p0[0] - p1[0], y01 = p0[1] - p1[1], lo = (cw ? rc : -rc) / Math.sqrt(x01 * x01 + y01 * y01), ox = lo * y01, oy = -lo * x01, x1 = p0[0] + ox, y1 = p0[1] + oy, x2 = p1[0] + ox, y2 = p1[1] + oy, x3 = (x1 + x2) / 2, y3 = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, d2 = dx * dx + dy * dy, r = r1 - rc, D = x1 * y2 - x2 * y1, d = (dy < 0 ? -1 : 1) * Math.sqrt(Math.max(0, r * r * d2 - D * D)), cx0 = (D * dy - dx * d) / d2, cy0 = (-D * dx - dy * d) / d2, cx1 = (D * dy + dx * d) / d2, cy1 = (-D * dx + dy * d) / d2, dx0 = cx0 - x3, dy0 = cy0 - y3, dx1 = cx1 - x3, dy1 = cy1 - y3;
+        if (dx0 * dx0 + dy0 * dy0 > dx1 * dx1 + dy1 * dy1) cx0 = cx1, cy0 = cy1;
+        return [[cx0 - ox, cy0 - oy], [cx0 * r1 / r, cy0 * r1 / r]];
+      }
+      function d3_true() {
+        return true;
+      }
+      function d3_svg_line(projection) {
+        var x = d3_geom_pointX, y = d3_geom_pointY, defined = d3_true, interpolate = d3_svg_lineLinear, interpolateKey = interpolate.key, tension = 0.7;
+        function line(data) {
+          var segments = [], points = [], i2 = -1, n = data.length, d, fx = d3_functor(x), fy = d3_functor(y);
+          function segment() {
+            segments.push("M", interpolate(projection(points), tension));
+          }
+          while (++i2 < n) {
+            if (defined.call(this, d = data[i2], i2)) {
+              points.push([+fx.call(this, d, i2), +fy.call(this, d, i2)]);
+            } else if (points.length) {
+              segment();
+              points = [];
+            }
+          }
+          if (points.length) segment();
+          return segments.length ? segments.join("") : null;
+        }
+        line.x = function(_) {
+          if (!arguments.length) return x;
+          x = _;
+          return line;
+        };
+        line.y = function(_) {
+          if (!arguments.length) return y;
+          y = _;
+          return line;
+        };
+        line.defined = function(_) {
+          if (!arguments.length) return defined;
+          defined = _;
+          return line;
+        };
+        line.interpolate = function(_) {
+          if (!arguments.length) return interpolateKey;
+          if (typeof _ === "function") interpolateKey = interpolate = _;
+          else interpolateKey = (interpolate = d3_svg_lineInterpolators.get(_) || d3_svg_lineLinear).key;
+          return line;
+        };
+        line.tension = function(_) {
+          if (!arguments.length) return tension;
+          tension = _;
+          return line;
+        };
+        return line;
+      }
+      d3.svg.line = function() {
+        return d3_svg_line(d3_identity);
+      };
+      var d3_svg_lineInterpolators = d3.map({
+        linear: d3_svg_lineLinear,
+        "linear-closed": d3_svg_lineLinearClosed,
+        step: d3_svg_lineStep,
+        "step-before": d3_svg_lineStepBefore,
+        "step-after": d3_svg_lineStepAfter,
+        basis: d3_svg_lineBasis,
+        "basis-open": d3_svg_lineBasisOpen,
+        "basis-closed": d3_svg_lineBasisClosed,
+        bundle: d3_svg_lineBundle,
+        cardinal: d3_svg_lineCardinal,
+        "cardinal-open": d3_svg_lineCardinalOpen,
+        "cardinal-closed": d3_svg_lineCardinalClosed,
+        monotone: d3_svg_lineMonotone
+      });
+      d3_svg_lineInterpolators.forEach(function(key, value) {
+        value.key = key;
+        value.closed = /-closed$/.test(key);
+      });
+      function d3_svg_lineLinear(points) {
+        return points.length > 1 ? points.join("L") : points + "Z";
+      }
+      function d3_svg_lineLinearClosed(points) {
+        return points.join("L") + "Z";
+      }
+      function d3_svg_lineStep(points) {
+        var i2 = 0, n = points.length, p = points[0], path = [p[0], ",", p[1]];
+        while (++i2 < n) path.push("H", (p[0] + (p = points[i2])[0]) / 2, "V", p[1]);
+        if (n > 1) path.push("H", p[0]);
+        return path.join("");
+      }
+      function d3_svg_lineStepBefore(points) {
+        var i2 = 0, n = points.length, p = points[0], path = [p[0], ",", p[1]];
+        while (++i2 < n) path.push("V", (p = points[i2])[1], "H", p[0]);
+        return path.join("");
+      }
+      function d3_svg_lineStepAfter(points) {
+        var i2 = 0, n = points.length, p = points[0], path = [p[0], ",", p[1]];
+        while (++i2 < n) path.push("H", (p = points[i2])[0], "V", p[1]);
+        return path.join("");
+      }
+      function d3_svg_lineCardinalOpen(points, tension) {
+        return points.length < 4 ? d3_svg_lineLinear(points) : points[1] + d3_svg_lineHermite(points.slice(1, -1), d3_svg_lineCardinalTangents(points, tension));
+      }
+      function d3_svg_lineCardinalClosed(points, tension) {
+        return points.length < 3 ? d3_svg_lineLinearClosed(points) : points[0] + d3_svg_lineHermite((points.push(points[0]), points), d3_svg_lineCardinalTangents([points[points.length - 2]].concat(points, [points[1]]), tension));
+      }
+      function d3_svg_lineCardinal(points, tension) {
+        return points.length < 3 ? d3_svg_lineLinear(points) : points[0] + d3_svg_lineHermite(points, d3_svg_lineCardinalTangents(points, tension));
+      }
+      function d3_svg_lineHermite(points, tangents) {
+        if (tangents.length < 1 || points.length != tangents.length && points.length != tangents.length + 2) {
+          return d3_svg_lineLinear(points);
+        }
+        var quad = points.length != tangents.length, path = "", p0 = points[0], p = points[1], t0 = tangents[0], t = t0, pi = 1;
+        if (quad) {
+          path += "Q" + (p[0] - t0[0] * 2 / 3) + "," + (p[1] - t0[1] * 2 / 3) + "," + p[0] + "," + p[1];
+          p0 = points[1];
+          pi = 2;
+        }
+        if (tangents.length > 1) {
+          t = tangents[1];
+          p = points[pi];
+          pi++;
+          path += "C" + (p0[0] + t0[0]) + "," + (p0[1] + t0[1]) + "," + (p[0] - t[0]) + "," + (p[1] - t[1]) + "," + p[0] + "," + p[1];
+          for (var i2 = 2; i2 < tangents.length; i2++, pi++) {
+            p = points[pi];
+            t = tangents[i2];
+            path += "S" + (p[0] - t[0]) + "," + (p[1] - t[1]) + "," + p[0] + "," + p[1];
+          }
+        }
+        if (quad) {
+          var lp = points[pi];
+          path += "Q" + (p[0] + t[0] * 2 / 3) + "," + (p[1] + t[1] * 2 / 3) + "," + lp[0] + "," + lp[1];
+        }
+        return path;
+      }
+      function d3_svg_lineCardinalTangents(points, tension) {
+        var tangents = [], a = (1 - tension) / 2, p0, p1 = points[0], p2 = points[1], i2 = 1, n = points.length;
+        while (++i2 < n) {
+          p0 = p1;
+          p1 = p2;
+          p2 = points[i2];
+          tangents.push([a * (p2[0] - p0[0]), a * (p2[1] - p0[1])]);
+        }
+        return tangents;
+      }
+      function d3_svg_lineBasis(points) {
+        if (points.length < 3) return d3_svg_lineLinear(points);
+        var i2 = 1, n = points.length, pi = points[0], x0 = pi[0], y0 = pi[1], px = [x0, x0, x0, (pi = points[1])[0]], py = [y0, y0, y0, pi[1]], path = [x0, ",", y0, "L", d3_svg_lineDot4(d3_svg_lineBasisBezier3, px), ",", d3_svg_lineDot4(d3_svg_lineBasisBezier3, py)];
+        points.push(points[n - 1]);
+        while (++i2 <= n) {
+          pi = points[i2];
+          px.shift();
+          px.push(pi[0]);
+          py.shift();
+          py.push(pi[1]);
+          d3_svg_lineBasisBezier(path, px, py);
+        }
+        points.pop();
+        path.push("L", pi);
+        return path.join("");
+      }
+      function d3_svg_lineBasisOpen(points) {
+        if (points.length < 4) return d3_svg_lineLinear(points);
+        var path = [], i2 = -1, n = points.length, pi, px = [0], py = [0];
+        while (++i2 < 3) {
+          pi = points[i2];
+          px.push(pi[0]);
+          py.push(pi[1]);
+        }
+        path.push(d3_svg_lineDot4(d3_svg_lineBasisBezier3, px) + "," + d3_svg_lineDot4(d3_svg_lineBasisBezier3, py));
+        --i2;
+        while (++i2 < n) {
+          pi = points[i2];
+          px.shift();
+          px.push(pi[0]);
+          py.shift();
+          py.push(pi[1]);
+          d3_svg_lineBasisBezier(path, px, py);
+        }
+        return path.join("");
+      }
+      function d3_svg_lineBasisClosed(points) {
+        var path, i2 = -1, n = points.length, m = n + 4, pi, px = [], py = [];
+        while (++i2 < 4) {
+          pi = points[i2 % n];
+          px.push(pi[0]);
+          py.push(pi[1]);
+        }
+        path = [d3_svg_lineDot4(d3_svg_lineBasisBezier3, px), ",", d3_svg_lineDot4(d3_svg_lineBasisBezier3, py)];
+        --i2;
+        while (++i2 < m) {
+          pi = points[i2 % n];
+          px.shift();
+          px.push(pi[0]);
+          py.shift();
+          py.push(pi[1]);
+          d3_svg_lineBasisBezier(path, px, py);
+        }
+        return path.join("");
+      }
+      function d3_svg_lineBundle(points, tension) {
+        var n = points.length - 1;
+        if (n) {
+          var x0 = points[0][0], y0 = points[0][1], dx = points[n][0] - x0, dy = points[n][1] - y0, i2 = -1, p, t;
+          while (++i2 <= n) {
+            p = points[i2];
+            t = i2 / n;
+            p[0] = tension * p[0] + (1 - tension) * (x0 + t * dx);
+            p[1] = tension * p[1] + (1 - tension) * (y0 + t * dy);
+          }
+        }
+        return d3_svg_lineBasis(points);
+      }
+      function d3_svg_lineDot4(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+      }
+      var d3_svg_lineBasisBezier1 = [0, 2 / 3, 1 / 3, 0], d3_svg_lineBasisBezier2 = [0, 1 / 3, 2 / 3, 0], d3_svg_lineBasisBezier3 = [0, 1 / 6, 2 / 3, 1 / 6];
+      function d3_svg_lineBasisBezier(path, x, y) {
+        path.push("C", d3_svg_lineDot4(d3_svg_lineBasisBezier1, x), ",", d3_svg_lineDot4(d3_svg_lineBasisBezier1, y), ",", d3_svg_lineDot4(d3_svg_lineBasisBezier2, x), ",", d3_svg_lineDot4(d3_svg_lineBasisBezier2, y), ",", d3_svg_lineDot4(d3_svg_lineBasisBezier3, x), ",", d3_svg_lineDot4(d3_svg_lineBasisBezier3, y));
+      }
+      function d3_svg_lineSlope(p0, p1) {
+        return (p1[1] - p0[1]) / (p1[0] - p0[0]);
+      }
+      function d3_svg_lineFiniteDifferences(points) {
+        var i2 = 0, j = points.length - 1, m = [], p0 = points[0], p1 = points[1], d = m[0] = d3_svg_lineSlope(p0, p1);
+        while (++i2 < j) {
+          m[i2] = (d + (d = d3_svg_lineSlope(p0 = p1, p1 = points[i2 + 1]))) / 2;
+        }
+        m[i2] = d;
+        return m;
+      }
+      function d3_svg_lineMonotoneTangents(points) {
+        var tangents = [], d, a, b, s, m = d3_svg_lineFiniteDifferences(points), i2 = -1, j = points.length - 1;
+        while (++i2 < j) {
+          d = d3_svg_lineSlope(points[i2], points[i2 + 1]);
+          if (abs(d) < \u03B5) {
+            m[i2] = m[i2 + 1] = 0;
+          } else {
+            a = m[i2] / d;
+            b = m[i2 + 1] / d;
+            s = a * a + b * b;
+            if (s > 9) {
+              s = d * 3 / Math.sqrt(s);
+              m[i2] = s * a;
+              m[i2 + 1] = s * b;
+            }
+          }
+        }
+        i2 = -1;
+        while (++i2 <= j) {
+          s = (points[Math.min(j, i2 + 1)][0] - points[Math.max(0, i2 - 1)][0]) / (6 * (1 + m[i2] * m[i2]));
+          tangents.push([s || 0, m[i2] * s || 0]);
+        }
+        return tangents;
+      }
+      function d3_svg_lineMonotone(points) {
+        return points.length < 3 ? d3_svg_lineLinear(points) : points[0] + d3_svg_lineHermite(points, d3_svg_lineMonotoneTangents(points));
+      }
+      d3.svg.line.radial = function() {
+        var line = d3_svg_line(d3_svg_lineRadial);
+        line.radius = line.x, delete line.x;
+        line.angle = line.y, delete line.y;
+        return line;
+      };
+      function d3_svg_lineRadial(points) {
+        var point, i2 = -1, n = points.length, r, a;
+        while (++i2 < n) {
+          point = points[i2];
+          r = point[0];
+          a = point[1] - half\u03C0;
+          point[0] = r * Math.cos(a);
+          point[1] = r * Math.sin(a);
+        }
+        return points;
+      }
+      function d3_svg_area(projection) {
+        var x0 = d3_geom_pointX, x1 = d3_geom_pointX, y0 = 0, y1 = d3_geom_pointY, defined = d3_true, interpolate = d3_svg_lineLinear, interpolateKey = interpolate.key, interpolateReverse = interpolate, L = "L", tension = 0.7;
+        function area(data) {
+          var segments = [], points0 = [], points1 = [], i2 = -1, n = data.length, d, fx0 = d3_functor(x0), fy0 = d3_functor(y0), fx1 = x0 === x1 ? function() {
+            return x;
+          } : d3_functor(x1), fy1 = y0 === y1 ? function() {
+            return y;
+          } : d3_functor(y1), x, y;
+          function segment() {
+            segments.push("M", interpolate(projection(points1), tension), L, interpolateReverse(projection(points0.reverse()), tension), "Z");
+          }
+          while (++i2 < n) {
+            if (defined.call(this, d = data[i2], i2)) {
+              points0.push([x = +fx0.call(this, d, i2), y = +fy0.call(this, d, i2)]);
+              points1.push([+fx1.call(this, d, i2), +fy1.call(this, d, i2)]);
+            } else if (points0.length) {
+              segment();
+              points0 = [];
+              points1 = [];
+            }
+          }
+          if (points0.length) segment();
+          return segments.length ? segments.join("") : null;
+        }
+        area.x = function(_) {
+          if (!arguments.length) return x1;
+          x0 = x1 = _;
+          return area;
+        };
+        area.x0 = function(_) {
+          if (!arguments.length) return x0;
+          x0 = _;
+          return area;
+        };
+        area.x1 = function(_) {
+          if (!arguments.length) return x1;
+          x1 = _;
+          return area;
+        };
+        area.y = function(_) {
+          if (!arguments.length) return y1;
+          y0 = y1 = _;
+          return area;
+        };
+        area.y0 = function(_) {
+          if (!arguments.length) return y0;
+          y0 = _;
+          return area;
+        };
+        area.y1 = function(_) {
+          if (!arguments.length) return y1;
+          y1 = _;
+          return area;
+        };
+        area.defined = function(_) {
+          if (!arguments.length) return defined;
+          defined = _;
+          return area;
+        };
+        area.interpolate = function(_) {
+          if (!arguments.length) return interpolateKey;
+          if (typeof _ === "function") interpolateKey = interpolate = _;
+          else interpolateKey = (interpolate = d3_svg_lineInterpolators.get(_) || d3_svg_lineLinear).key;
+          interpolateReverse = interpolate.reverse || interpolate;
+          L = interpolate.closed ? "M" : "L";
+          return area;
+        };
+        area.tension = function(_) {
+          if (!arguments.length) return tension;
+          tension = _;
+          return area;
+        };
+        return area;
+      }
+      d3_svg_lineStepBefore.reverse = d3_svg_lineStepAfter;
+      d3_svg_lineStepAfter.reverse = d3_svg_lineStepBefore;
+      d3.svg.area = function() {
+        return d3_svg_area(d3_identity);
+      };
+      d3.svg.area.radial = function() {
+        var area = d3_svg_area(d3_svg_lineRadial);
+        area.radius = area.x, delete area.x;
+        area.innerRadius = area.x0, delete area.x0;
+        area.outerRadius = area.x1, delete area.x1;
+        area.angle = area.y, delete area.y;
+        area.startAngle = area.y0, delete area.y0;
+        area.endAngle = area.y1, delete area.y1;
+        return area;
+      };
+      function d3_source(d) {
+        return d.source;
+      }
+      function d3_target(d) {
+        return d.target;
+      }
+      d3.svg.chord = function() {
+        var source = d3_source, target = d3_target, radius = d3_svg_chordRadius, startAngle = d3_svg_arcStartAngle, endAngle = d3_svg_arcEndAngle;
+        function chord(d, i2) {
+          var s = subgroup(this, source, d, i2), t = subgroup(this, target, d, i2);
+          return "M" + s.p0 + arc(s.r, s.p1, s.a1 - s.a0) + (equals(s, t) ? curve(s.r, s.p1, s.r, s.p0) : curve(s.r, s.p1, t.r, t.p0) + arc(t.r, t.p1, t.a1 - t.a0) + curve(t.r, t.p1, s.r, s.p0)) + "Z";
+        }
+        function subgroup(self2, f, d, i2) {
+          var subgroup2 = f.call(self2, d, i2), r = radius.call(self2, subgroup2, i2), a0 = startAngle.call(self2, subgroup2, i2) - half\u03C0, a1 = endAngle.call(self2, subgroup2, i2) - half\u03C0;
+          return {
+            r,
+            a0,
+            a1,
+            p0: [r * Math.cos(a0), r * Math.sin(a0)],
+            p1: [r * Math.cos(a1), r * Math.sin(a1)]
+          };
+        }
+        function equals(a, b) {
+          return a.a0 == b.a0 && a.a1 == b.a1;
+        }
+        function arc(r, p, a) {
+          return "A" + r + "," + r + " 0 " + +(a > \u03C0) + ",1 " + p;
+        }
+        function curve(r0, p0, r1, p1) {
+          return "Q 0,0 " + p1;
+        }
+        chord.radius = function(v) {
+          if (!arguments.length) return radius;
+          radius = d3_functor(v);
+          return chord;
+        };
+        chord.source = function(v) {
+          if (!arguments.length) return source;
+          source = d3_functor(v);
+          return chord;
+        };
+        chord.target = function(v) {
+          if (!arguments.length) return target;
+          target = d3_functor(v);
+          return chord;
+        };
+        chord.startAngle = function(v) {
+          if (!arguments.length) return startAngle;
+          startAngle = d3_functor(v);
+          return chord;
+        };
+        chord.endAngle = function(v) {
+          if (!arguments.length) return endAngle;
+          endAngle = d3_functor(v);
+          return chord;
+        };
+        return chord;
+      };
+      function d3_svg_chordRadius(d) {
+        return d.radius;
+      }
+      d3.svg.diagonal = function() {
+        var source = d3_source, target = d3_target, projection = d3_svg_diagonalProjection;
+        function diagonal(d, i2) {
+          var p0 = source.call(this, d, i2), p3 = target.call(this, d, i2), m = (p0.y + p3.y) / 2, p = [p0, {
+            x: p0.x,
+            y: m
+          }, {
+            x: p3.x,
+            y: m
+          }, p3];
+          p = p.map(projection);
+          return "M" + p[0] + "C" + p[1] + " " + p[2] + " " + p[3];
+        }
+        diagonal.source = function(x) {
+          if (!arguments.length) return source;
+          source = d3_functor(x);
+          return diagonal;
+        };
+        diagonal.target = function(x) {
+          if (!arguments.length) return target;
+          target = d3_functor(x);
+          return diagonal;
+        };
+        diagonal.projection = function(x) {
+          if (!arguments.length) return projection;
+          projection = x;
+          return diagonal;
+        };
+        return diagonal;
+      };
+      function d3_svg_diagonalProjection(d) {
+        return [d.x, d.y];
+      }
+      d3.svg.diagonal.radial = function() {
+        var diagonal = d3.svg.diagonal(), projection = d3_svg_diagonalProjection, projection_ = diagonal.projection;
+        diagonal.projection = function(x) {
+          return arguments.length ? projection_(d3_svg_diagonalRadialProjection(projection = x)) : projection;
+        };
+        return diagonal;
+      };
+      function d3_svg_diagonalRadialProjection(projection) {
+        return function() {
+          var d = projection.apply(this, arguments), r = d[0], a = d[1] - half\u03C0;
+          return [r * Math.cos(a), r * Math.sin(a)];
+        };
+      }
+      d3.svg.symbol = function() {
+        var type = d3_svg_symbolType, size = d3_svg_symbolSize;
+        function symbol(d, i2) {
+          return (d3_svg_symbols.get(type.call(this, d, i2)) || d3_svg_symbolCircle)(size.call(this, d, i2));
+        }
+        symbol.type = function(x) {
+          if (!arguments.length) return type;
+          type = d3_functor(x);
+          return symbol;
+        };
+        symbol.size = function(x) {
+          if (!arguments.length) return size;
+          size = d3_functor(x);
+          return symbol;
+        };
+        return symbol;
+      };
+      function d3_svg_symbolSize() {
+        return 64;
+      }
+      function d3_svg_symbolType() {
+        return "circle";
+      }
+      function d3_svg_symbolCircle(size) {
+        var r = Math.sqrt(size / \u03C0);
+        return "M0," + r + "A" + r + "," + r + " 0 1,1 0," + -r + "A" + r + "," + r + " 0 1,1 0," + r + "Z";
+      }
+      var d3_svg_symbols = d3.map({
+        circle: d3_svg_symbolCircle,
+        cross: function(size) {
+          var r = Math.sqrt(size / 5) / 2;
+          return "M" + -3 * r + "," + -r + "H" + -r + "V" + -3 * r + "H" + r + "V" + -r + "H" + 3 * r + "V" + r + "H" + r + "V" + 3 * r + "H" + -r + "V" + r + "H" + -3 * r + "Z";
+        },
+        diamond: function(size) {
+          var ry = Math.sqrt(size / (2 * d3_svg_symbolTan30)), rx = ry * d3_svg_symbolTan30;
+          return "M0," + -ry + "L" + rx + ",0 0," + ry + " " + -rx + ",0Z";
+        },
+        square: function(size) {
+          var r = Math.sqrt(size) / 2;
+          return "M" + -r + "," + -r + "L" + r + "," + -r + " " + r + "," + r + " " + -r + "," + r + "Z";
+        },
+        "triangle-down": function(size) {
+          var rx = Math.sqrt(size / d3_svg_symbolSqrt3), ry = rx * d3_svg_symbolSqrt3 / 2;
+          return "M0," + ry + "L" + rx + "," + -ry + " " + -rx + "," + -ry + "Z";
+        },
+        "triangle-up": function(size) {
+          var rx = Math.sqrt(size / d3_svg_symbolSqrt3), ry = rx * d3_svg_symbolSqrt3 / 2;
+          return "M0," + -ry + "L" + rx + "," + ry + " " + -rx + "," + ry + "Z";
+        }
+      });
+      d3.svg.symbolTypes = d3_svg_symbols.keys();
+      var d3_svg_symbolSqrt3 = Math.sqrt(3), d3_svg_symbolTan30 = Math.tan(30 * d3_radians);
+      d3_selectionPrototype.transition = function(name) {
+        var id = d3_transitionInheritId || ++d3_transitionId, ns = d3_transitionNamespace(name), subgroups = [], subgroup, node, transition = d3_transitionInherit || {
+          time: Date.now(),
+          ease: d3_ease_cubicInOut,
+          delay: 0,
+          duration: 250
+        };
+        for (var j = -1, m = this.length; ++j < m; ) {
+          subgroups.push(subgroup = []);
+          for (var group = this[j], i2 = -1, n = group.length; ++i2 < n; ) {
+            if (node = group[i2]) d3_transitionNode(node, i2, ns, id, transition);
+            subgroup.push(node);
+          }
+        }
+        return d3_transition(subgroups, ns, id);
+      };
+      d3_selectionPrototype.interrupt = function(name) {
+        return this.each(name == null ? d3_selection_interrupt : d3_selection_interruptNS(d3_transitionNamespace(name)));
+      };
+      var d3_selection_interrupt = d3_selection_interruptNS(d3_transitionNamespace());
+      function d3_selection_interruptNS(ns) {
+        return function() {
+          var lock, activeId, active;
+          if ((lock = this[ns]) && (active = lock[activeId = lock.active])) {
+            active.timer.c = null;
+            active.timer.t = NaN;
+            if (--lock.count) delete lock[activeId];
+            else delete this[ns];
+            lock.active += 0.5;
+            active.event && active.event.interrupt.call(this, this.__data__, active.index);
+          }
+        };
+      }
+      function d3_transition(groups, ns, id) {
+        d3_subclass(groups, d3_transitionPrototype);
+        groups.namespace = ns;
+        groups.id = id;
+        return groups;
+      }
+      var d3_transitionPrototype = [], d3_transitionId = 0, d3_transitionInheritId, d3_transitionInherit;
+      d3_transitionPrototype.call = d3_selectionPrototype.call;
+      d3_transitionPrototype.empty = d3_selectionPrototype.empty;
+      d3_transitionPrototype.node = d3_selectionPrototype.node;
+      d3_transitionPrototype.size = d3_selectionPrototype.size;
+      d3.transition = function(selection, name) {
+        return selection && selection.transition ? d3_transitionInheritId ? selection.transition(name) : selection : d3.selection().transition(selection);
+      };
+      d3.transition.prototype = d3_transitionPrototype;
+      d3_transitionPrototype.select = function(selector) {
+        var id = this.id, ns = this.namespace, subgroups = [], subgroup, subnode, node;
+        selector = d3_selection_selector(selector);
+        for (var j = -1, m = this.length; ++j < m; ) {
+          subgroups.push(subgroup = []);
+          for (var group = this[j], i2 = -1, n = group.length; ++i2 < n; ) {
+            if ((node = group[i2]) && (subnode = selector.call(node, node.__data__, i2, j))) {
+              if ("__data__" in node) subnode.__data__ = node.__data__;
+              d3_transitionNode(subnode, i2, ns, id, node[ns][id]);
+              subgroup.push(subnode);
+            } else {
+              subgroup.push(null);
+            }
+          }
+        }
+        return d3_transition(subgroups, ns, id);
+      };
+      d3_transitionPrototype.selectAll = function(selector) {
+        var id = this.id, ns = this.namespace, subgroups = [], subgroup, subnodes, node, subnode, transition;
+        selector = d3_selection_selectorAll(selector);
+        for (var j = -1, m = this.length; ++j < m; ) {
+          for (var group = this[j], i2 = -1, n = group.length; ++i2 < n; ) {
+            if (node = group[i2]) {
+              transition = node[ns][id];
+              subnodes = selector.call(node, node.__data__, i2, j);
+              subgroups.push(subgroup = []);
+              for (var k = -1, o = subnodes.length; ++k < o; ) {
+                if (subnode = subnodes[k]) d3_transitionNode(subnode, k, ns, id, transition);
+                subgroup.push(subnode);
+              }
+            }
+          }
+        }
+        return d3_transition(subgroups, ns, id);
+      };
+      d3_transitionPrototype.filter = function(filter) {
+        var subgroups = [], subgroup, group, node;
+        if (typeof filter !== "function") filter = d3_selection_filter(filter);
+        for (var j = 0, m = this.length; j < m; j++) {
+          subgroups.push(subgroup = []);
+          for (var group = this[j], i2 = 0, n = group.length; i2 < n; i2++) {
+            if ((node = group[i2]) && filter.call(node, node.__data__, i2, j)) {
+              subgroup.push(node);
+            }
+          }
+        }
+        return d3_transition(subgroups, this.namespace, this.id);
+      };
+      d3_transitionPrototype.tween = function(name, tween) {
+        var id = this.id, ns = this.namespace;
+        if (arguments.length < 2) return this.node()[ns][id].tween.get(name);
+        return d3_selection_each(this, tween == null ? function(node) {
+          node[ns][id].tween.remove(name);
+        } : function(node) {
+          node[ns][id].tween.set(name, tween);
+        });
+      };
+      function d3_transition_tween(groups, name, value, tween) {
+        var id = groups.id, ns = groups.namespace;
+        return d3_selection_each(groups, typeof value === "function" ? function(node, i2, j) {
+          node[ns][id].tween.set(name, tween(value.call(node, node.__data__, i2, j)));
+        } : (value = tween(value), function(node) {
+          node[ns][id].tween.set(name, value);
+        }));
+      }
+      d3_transitionPrototype.attr = function(nameNS, value) {
+        if (arguments.length < 2) {
+          for (value in nameNS) this.attr(value, nameNS[value]);
+          return this;
+        }
+        var interpolate = nameNS == "transform" ? d3_interpolateTransform : d3_interpolate, name = d3.ns.qualify(nameNS);
+        function attrNull() {
+          this.removeAttribute(name);
+        }
+        function attrNullNS() {
+          this.removeAttributeNS(name.space, name.local);
+        }
+        function attrTween(b) {
+          return b == null ? attrNull : (b += "", function() {
+            var a = this.getAttribute(name), i2;
+            return a !== b && (i2 = interpolate(a, b), function(t) {
+              this.setAttribute(name, i2(t));
+            });
+          });
+        }
+        function attrTweenNS(b) {
+          return b == null ? attrNullNS : (b += "", function() {
+            var a = this.getAttributeNS(name.space, name.local), i2;
+            return a !== b && (i2 = interpolate(a, b), function(t) {
+              this.setAttributeNS(name.space, name.local, i2(t));
+            });
+          });
+        }
+        return d3_transition_tween(this, "attr." + nameNS, value, name.local ? attrTweenNS : attrTween);
+      };
+      d3_transitionPrototype.attrTween = function(nameNS, tween) {
+        var name = d3.ns.qualify(nameNS);
+        function attrTween(d, i2) {
+          var f = tween.call(this, d, i2, this.getAttribute(name));
+          return f && function(t) {
+            this.setAttribute(name, f(t));
+          };
+        }
+        function attrTweenNS(d, i2) {
+          var f = tween.call(this, d, i2, this.getAttributeNS(name.space, name.local));
+          return f && function(t) {
+            this.setAttributeNS(name.space, name.local, f(t));
+          };
+        }
+        return this.tween("attr." + nameNS, name.local ? attrTweenNS : attrTween);
+      };
+      d3_transitionPrototype.style = function(name, value, priority) {
+        var n = arguments.length;
+        if (n < 3) {
+          if (typeof name !== "string") {
+            if (n < 2) value = "";
+            for (priority in name) this.style(priority, name[priority], value);
+            return this;
+          }
+          priority = "";
+        }
+        function styleNull() {
+          this.style.removeProperty(name);
+        }
+        function styleString(b) {
+          return b == null ? styleNull : (b += "", function() {
+            var a = d3_window(this).getComputedStyle(this, null).getPropertyValue(name), i2;
+            return a !== b && (i2 = d3_interpolate(a, b), function(t) {
+              this.style.setProperty(name, i2(t), priority);
+            });
+          });
+        }
+        return d3_transition_tween(this, "style." + name, value, styleString);
+      };
+      d3_transitionPrototype.styleTween = function(name, tween, priority) {
+        if (arguments.length < 3) priority = "";
+        function styleTween(d, i2) {
+          var f = tween.call(this, d, i2, d3_window(this).getComputedStyle(this, null).getPropertyValue(name));
+          return f && function(t) {
+            this.style.setProperty(name, f(t), priority);
+          };
+        }
+        return this.tween("style." + name, styleTween);
+      };
+      d3_transitionPrototype.text = function(value) {
+        return d3_transition_tween(this, "text", value, d3_transition_text);
+      };
+      function d3_transition_text(b) {
+        if (b == null) b = "";
+        return function() {
+          this.textContent = b;
+        };
+      }
+      d3_transitionPrototype.remove = function() {
+        var ns = this.namespace;
+        return this.each("end.transition", function() {
+          var p;
+          if (this[ns].count < 2 && (p = this.parentNode)) p.removeChild(this);
+        });
+      };
+      d3_transitionPrototype.ease = function(value) {
+        var id = this.id, ns = this.namespace;
+        if (arguments.length < 1) return this.node()[ns][id].ease;
+        if (typeof value !== "function") value = d3.ease.apply(d3, arguments);
+        return d3_selection_each(this, function(node) {
+          node[ns][id].ease = value;
+        });
+      };
+      d3_transitionPrototype.delay = function(value) {
+        var id = this.id, ns = this.namespace;
+        if (arguments.length < 1) return this.node()[ns][id].delay;
+        return d3_selection_each(this, typeof value === "function" ? function(node, i2, j) {
+          node[ns][id].delay = +value.call(node, node.__data__, i2, j);
+        } : (value = +value, function(node) {
+          node[ns][id].delay = value;
+        }));
+      };
+      d3_transitionPrototype.duration = function(value) {
+        var id = this.id, ns = this.namespace;
+        if (arguments.length < 1) return this.node()[ns][id].duration;
+        return d3_selection_each(this, typeof value === "function" ? function(node, i2, j) {
+          node[ns][id].duration = Math.max(1, value.call(node, node.__data__, i2, j));
+        } : (value = Math.max(1, value), function(node) {
+          node[ns][id].duration = value;
+        }));
+      };
+      d3_transitionPrototype.each = function(type, listener) {
+        var id = this.id, ns = this.namespace;
+        if (arguments.length < 2) {
+          var inherit = d3_transitionInherit, inheritId = d3_transitionInheritId;
+          try {
+            d3_transitionInheritId = id;
+            d3_selection_each(this, function(node, i2, j) {
+              d3_transitionInherit = node[ns][id];
+              type.call(node, node.__data__, i2, j);
+            });
+          } finally {
+            d3_transitionInherit = inherit;
+            d3_transitionInheritId = inheritId;
+          }
+        } else {
+          d3_selection_each(this, function(node) {
+            var transition = node[ns][id];
+            (transition.event || (transition.event = d3.dispatch("start", "end", "interrupt"))).on(type, listener);
+          });
+        }
+        return this;
+      };
+      d3_transitionPrototype.transition = function() {
+        var id0 = this.id, id1 = ++d3_transitionId, ns = this.namespace, subgroups = [], subgroup, group, node, transition;
+        for (var j = 0, m = this.length; j < m; j++) {
+          subgroups.push(subgroup = []);
+          for (var group = this[j], i2 = 0, n = group.length; i2 < n; i2++) {
+            if (node = group[i2]) {
+              transition = node[ns][id0];
+              d3_transitionNode(node, i2, ns, id1, {
+                time: transition.time,
+                ease: transition.ease,
+                delay: transition.delay + transition.duration,
+                duration: transition.duration
+              });
+            }
+            subgroup.push(node);
+          }
+        }
+        return d3_transition(subgroups, ns, id1);
+      };
+      function d3_transitionNamespace(name) {
+        return name == null ? "__transition__" : "__transition_" + name + "__";
+      }
+      function d3_transitionNode(node, i2, ns, id, inherit) {
+        var lock = node[ns] || (node[ns] = {
+          active: 0,
+          count: 0
+        }), transition = lock[id], time, timer, duration, ease, tweens;
+        function schedule(elapsed) {
+          var delay = transition.delay;
+          timer.t = delay + time;
+          if (delay <= elapsed) return start(elapsed - delay);
+          timer.c = start;
+        }
+        function start(elapsed) {
+          var activeId = lock.active, active = lock[activeId];
+          if (active) {
+            active.timer.c = null;
+            active.timer.t = NaN;
+            --lock.count;
+            delete lock[activeId];
+            active.event && active.event.interrupt.call(node, node.__data__, active.index);
+          }
+          for (var cancelId in lock) {
+            if (+cancelId < id) {
+              var cancel = lock[cancelId];
+              cancel.timer.c = null;
+              cancel.timer.t = NaN;
+              --lock.count;
+              delete lock[cancelId];
+            }
+          }
+          timer.c = tick;
+          d3_timer(function() {
+            if (timer.c && tick(elapsed || 1)) {
+              timer.c = null;
+              timer.t = NaN;
+            }
+            return 1;
+          }, 0, time);
+          lock.active = id;
+          transition.event && transition.event.start.call(node, node.__data__, i2);
+          tweens = [];
+          transition.tween.forEach(function(key, value) {
+            if (value = value.call(node, node.__data__, i2)) {
+              tweens.push(value);
+            }
+          });
+          ease = transition.ease;
+          duration = transition.duration;
+        }
+        function tick(elapsed) {
+          var t = elapsed / duration, e = ease(t), n = tweens.length;
+          while (n > 0) {
+            tweens[--n].call(node, e);
+          }
+          if (t >= 1) {
+            transition.event && transition.event.end.call(node, node.__data__, i2);
+            if (--lock.count) delete lock[id];
+            else delete node[ns];
+            return 1;
+          }
+        }
+        if (!transition) {
+          time = inherit.time;
+          timer = d3_timer(schedule, 0, time);
+          transition = lock[id] = {
+            tween: new d3_Map(),
+            time,
+            timer,
+            delay: inherit.delay,
+            duration: inherit.duration,
+            ease: inherit.ease,
+            index: i2
+          };
+          inherit = null;
+          ++lock.count;
+        }
+      }
+      d3.svg.axis = function() {
+        var scale = d3.scale.linear(), orient = d3_svg_axisDefaultOrient, innerTickSize = 6, outerTickSize = 6, tickPadding = 3, tickArguments_ = [10], tickValues = null, tickFormat_;
+        function axis(g) {
+          g.each(function() {
+            var g2 = d3.select(this);
+            var scale0 = this.__chart__ || scale, scale1 = this.__chart__ = scale.copy();
+            var ticks = tickValues == null ? scale1.ticks ? scale1.ticks.apply(scale1, tickArguments_) : scale1.domain() : tickValues, tickFormat = tickFormat_ == null ? scale1.tickFormat ? scale1.tickFormat.apply(scale1, tickArguments_) : d3_identity : tickFormat_, tick = g2.selectAll(".tick").data(ticks, scale1), tickEnter = tick.enter().insert("g", ".domain").attr("class", "tick").style("opacity", \u03B5), tickExit = d3.transition(tick.exit()).style("opacity", \u03B5).remove(), tickUpdate = d3.transition(tick.order()).style("opacity", 1), tickSpacing = Math.max(innerTickSize, 0) + tickPadding, tickTransform;
+            var range = d3_scaleRange(scale1), path = g2.selectAll(".domain").data([0]), pathUpdate = (path.enter().append("path").attr("class", "domain"), d3.transition(path));
+            tickEnter.append("line");
+            tickEnter.append("text");
+            var lineEnter = tickEnter.select("line"), lineUpdate = tickUpdate.select("line"), text = tick.select("text").text(tickFormat), textEnter = tickEnter.select("text"), textUpdate = tickUpdate.select("text"), sign = orient === "top" || orient === "left" ? -1 : 1, x1, x2, y1, y2;
+            if (orient === "bottom" || orient === "top") {
+              tickTransform = d3_svg_axisX, x1 = "x", y1 = "y", x2 = "x2", y2 = "y2";
+              text.attr("dy", sign < 0 ? "0em" : ".71em").style("text-anchor", "middle");
+              pathUpdate.attr("d", "M" + range[0] + "," + sign * outerTickSize + "V0H" + range[1] + "V" + sign * outerTickSize);
+            } else {
+              tickTransform = d3_svg_axisY, x1 = "y", y1 = "x", x2 = "y2", y2 = "x2";
+              text.attr("dy", ".32em").style("text-anchor", sign < 0 ? "end" : "start");
+              pathUpdate.attr("d", "M" + sign * outerTickSize + "," + range[0] + "H0V" + range[1] + "H" + sign * outerTickSize);
+            }
+            lineEnter.attr(y2, sign * innerTickSize);
+            textEnter.attr(y1, sign * tickSpacing);
+            lineUpdate.attr(x2, 0).attr(y2, sign * innerTickSize);
+            textUpdate.attr(x1, 0).attr(y1, sign * tickSpacing);
+            if (scale1.rangeBand) {
+              var x = scale1, dx = x.rangeBand() / 2;
+              scale0 = scale1 = function(d) {
+                return x(d) + dx;
+              };
+            } else if (scale0.rangeBand) {
+              scale0 = scale1;
+            } else {
+              tickExit.call(tickTransform, scale1, scale0);
+            }
+            tickEnter.call(tickTransform, scale0, scale1);
+            tickUpdate.call(tickTransform, scale1, scale1);
+          });
+        }
+        axis.scale = function(x) {
+          if (!arguments.length) return scale;
+          scale = x;
+          return axis;
+        };
+        axis.orient = function(x) {
+          if (!arguments.length) return orient;
+          orient = x in d3_svg_axisOrients ? x + "" : d3_svg_axisDefaultOrient;
+          return axis;
+        };
+        axis.ticks = function() {
+          if (!arguments.length) return tickArguments_;
+          tickArguments_ = d3_array(arguments);
+          return axis;
+        };
+        axis.tickValues = function(x) {
+          if (!arguments.length) return tickValues;
+          tickValues = x;
+          return axis;
+        };
+        axis.tickFormat = function(x) {
+          if (!arguments.length) return tickFormat_;
+          tickFormat_ = x;
+          return axis;
+        };
+        axis.tickSize = function(x) {
+          var n = arguments.length;
+          if (!n) return innerTickSize;
+          innerTickSize = +x;
+          outerTickSize = +arguments[n - 1];
+          return axis;
+        };
+        axis.innerTickSize = function(x) {
+          if (!arguments.length) return innerTickSize;
+          innerTickSize = +x;
+          return axis;
+        };
+        axis.outerTickSize = function(x) {
+          if (!arguments.length) return outerTickSize;
+          outerTickSize = +x;
+          return axis;
+        };
+        axis.tickPadding = function(x) {
+          if (!arguments.length) return tickPadding;
+          tickPadding = +x;
+          return axis;
+        };
+        axis.tickSubdivide = function() {
+          return arguments.length && axis;
+        };
+        return axis;
+      };
+      var d3_svg_axisDefaultOrient = "bottom", d3_svg_axisOrients = {
+        top: 1,
+        right: 1,
+        bottom: 1,
+        left: 1
+      };
+      function d3_svg_axisX(selection, x0, x1) {
+        selection.attr("transform", function(d) {
+          var v0 = x0(d);
+          return "translate(" + (isFinite(v0) ? v0 : x1(d)) + ",0)";
+        });
+      }
+      function d3_svg_axisY(selection, y0, y1) {
+        selection.attr("transform", function(d) {
+          var v0 = y0(d);
+          return "translate(0," + (isFinite(v0) ? v0 : y1(d)) + ")";
+        });
+      }
+      d3.svg.brush = function() {
+        var event = d3_eventDispatch(brush, "brushstart", "brush", "brushend"), x = null, y = null, xExtent = [0, 0], yExtent = [0, 0], xExtentDomain, yExtentDomain, xClamp = true, yClamp = true, resizes = d3_svg_brushResizes[0];
+        function brush(g) {
+          g.each(function() {
+            var g2 = d3.select(this).style("pointer-events", "all").style("-webkit-tap-highlight-color", "rgba(0,0,0,0)").on("mousedown.brush", brushstart).on("touchstart.brush", brushstart);
+            var background = g2.selectAll(".background").data([0]);
+            background.enter().append("rect").attr("class", "background").style("visibility", "hidden").style("cursor", "crosshair");
+            g2.selectAll(".extent").data([0]).enter().append("rect").attr("class", "extent").style("cursor", "move");
+            var resize = g2.selectAll(".resize").data(resizes, d3_identity);
+            resize.exit().remove();
+            resize.enter().append("g").attr("class", function(d) {
+              return "resize " + d;
+            }).style("cursor", function(d) {
+              return d3_svg_brushCursor[d];
+            }).append("rect").attr("x", function(d) {
+              return /[ew]$/.test(d) ? -3 : null;
+            }).attr("y", function(d) {
+              return /^[ns]/.test(d) ? -3 : null;
+            }).attr("width", 6).attr("height", 6).style("visibility", "hidden");
+            resize.style("display", brush.empty() ? "none" : null);
+            var gUpdate = d3.transition(g2), backgroundUpdate = d3.transition(background), range;
+            if (x) {
+              range = d3_scaleRange(x);
+              backgroundUpdate.attr("x", range[0]).attr("width", range[1] - range[0]);
+              redrawX(gUpdate);
+            }
+            if (y) {
+              range = d3_scaleRange(y);
+              backgroundUpdate.attr("y", range[0]).attr("height", range[1] - range[0]);
+              redrawY(gUpdate);
+            }
+            redraw(gUpdate);
+          });
+        }
+        brush.event = function(g) {
+          g.each(function() {
+            var event_ = event.of(this, arguments), extent1 = {
+              x: xExtent,
+              y: yExtent,
+              i: xExtentDomain,
+              j: yExtentDomain
+            }, extent0 = this.__chart__ || extent1;
+            this.__chart__ = extent1;
+            if (d3_transitionInheritId) {
+              d3.select(this).transition().each("start.brush", function() {
+                xExtentDomain = extent0.i;
+                yExtentDomain = extent0.j;
+                xExtent = extent0.x;
+                yExtent = extent0.y;
+                event_({
+                  type: "brushstart"
+                });
+              }).tween("brush:brush", function() {
+                var xi = d3_interpolateArray(xExtent, extent1.x), yi = d3_interpolateArray(yExtent, extent1.y);
+                xExtentDomain = yExtentDomain = null;
+                return function(t) {
+                  xExtent = extent1.x = xi(t);
+                  yExtent = extent1.y = yi(t);
+                  event_({
+                    type: "brush",
+                    mode: "resize"
+                  });
+                };
+              }).each("end.brush", function() {
+                xExtentDomain = extent1.i;
+                yExtentDomain = extent1.j;
+                event_({
+                  type: "brush",
+                  mode: "resize"
+                });
+                event_({
+                  type: "brushend"
+                });
+              });
+            } else {
+              event_({
+                type: "brushstart"
+              });
+              event_({
+                type: "brush",
+                mode: "resize"
+              });
+              event_({
+                type: "brushend"
+              });
+            }
+          });
+        };
+        function redraw(g) {
+          g.selectAll(".resize").attr("transform", function(d) {
+            return "translate(" + xExtent[+/e$/.test(d)] + "," + yExtent[+/^s/.test(d)] + ")";
+          });
+        }
+        function redrawX(g) {
+          g.select(".extent").attr("x", xExtent[0]);
+          g.selectAll(".extent,.n>rect,.s>rect").attr("width", xExtent[1] - xExtent[0]);
+        }
+        function redrawY(g) {
+          g.select(".extent").attr("y", yExtent[0]);
+          g.selectAll(".extent,.e>rect,.w>rect").attr("height", yExtent[1] - yExtent[0]);
+        }
+        function brushstart() {
+          var target = this, eventTarget = d3.select(d3.event.target), event_ = event.of(target, arguments), g = d3.select(target), resizing = eventTarget.datum(), resizingX = !/^(n|s)$/.test(resizing) && x, resizingY = !/^(e|w)$/.test(resizing) && y, dragging = eventTarget.classed("extent"), dragRestore = d3_event_dragSuppress(target), center, origin = d3.mouse(target), offset;
+          var w = d3.select(d3_window(target)).on("keydown.brush", keydown).on("keyup.brush", keyup);
+          if (d3.event.changedTouches) {
+            w.on("touchmove.brush", brushmove).on("touchend.brush", brushend);
+          } else {
+            w.on("mousemove.brush", brushmove).on("mouseup.brush", brushend);
+          }
+          g.interrupt().selectAll("*").interrupt();
+          if (dragging) {
+            origin[0] = xExtent[0] - origin[0];
+            origin[1] = yExtent[0] - origin[1];
+          } else if (resizing) {
+            var ex = +/w$/.test(resizing), ey = +/^n/.test(resizing);
+            offset = [xExtent[1 - ex] - origin[0], yExtent[1 - ey] - origin[1]];
+            origin[0] = xExtent[ex];
+            origin[1] = yExtent[ey];
+          } else if (d3.event.altKey) center = origin.slice();
+          g.style("pointer-events", "none").selectAll(".resize").style("display", null);
+          d3.select("body").style("cursor", eventTarget.style("cursor"));
+          event_({
+            type: "brushstart"
+          });
+          brushmove();
+          function keydown() {
+            if (d3.event.keyCode == 32) {
+              if (!dragging) {
+                center = null;
+                origin[0] -= xExtent[1];
+                origin[1] -= yExtent[1];
+                dragging = 2;
+              }
+              d3_eventPreventDefault();
+            }
+          }
+          function keyup() {
+            if (d3.event.keyCode == 32 && dragging == 2) {
+              origin[0] += xExtent[1];
+              origin[1] += yExtent[1];
+              dragging = 0;
+              d3_eventPreventDefault();
+            }
+          }
+          function brushmove() {
+            var point = d3.mouse(target), moved = false;
+            if (offset) {
+              point[0] += offset[0];
+              point[1] += offset[1];
+            }
+            if (!dragging) {
+              if (d3.event.altKey) {
+                if (!center) center = [(xExtent[0] + xExtent[1]) / 2, (yExtent[0] + yExtent[1]) / 2];
+                origin[0] = xExtent[+(point[0] < center[0])];
+                origin[1] = yExtent[+(point[1] < center[1])];
+              } else center = null;
+            }
+            if (resizingX && move1(point, x, 0)) {
+              redrawX(g);
+              moved = true;
+            }
+            if (resizingY && move1(point, y, 1)) {
+              redrawY(g);
+              moved = true;
+            }
+            if (moved) {
+              redraw(g);
+              event_({
+                type: "brush",
+                mode: dragging ? "move" : "resize"
+              });
+            }
+          }
+          function move1(point, scale, i2) {
+            var range = d3_scaleRange(scale), r0 = range[0], r1 = range[1], position = origin[i2], extent = i2 ? yExtent : xExtent, size = extent[1] - extent[0], min, max;
+            if (dragging) {
+              r0 -= position;
+              r1 -= size + position;
+            }
+            min = (i2 ? yClamp : xClamp) ? Math.max(r0, Math.min(r1, point[i2])) : point[i2];
+            if (dragging) {
+              max = (min += position) + size;
+            } else {
+              if (center) position = Math.max(r0, Math.min(r1, 2 * center[i2] - min));
+              if (position < min) {
+                max = min;
+                min = position;
+              } else {
+                max = position;
+              }
+            }
+            if (extent[0] != min || extent[1] != max) {
+              if (i2) yExtentDomain = null;
+              else xExtentDomain = null;
+              extent[0] = min;
+              extent[1] = max;
+              return true;
+            }
+          }
+          function brushend() {
+            brushmove();
+            g.style("pointer-events", "all").selectAll(".resize").style("display", brush.empty() ? "none" : null);
+            d3.select("body").style("cursor", null);
+            w.on("mousemove.brush", null).on("mouseup.brush", null).on("touchmove.brush", null).on("touchend.brush", null).on("keydown.brush", null).on("keyup.brush", null);
+            dragRestore();
+            event_({
+              type: "brushend"
+            });
+          }
+        }
+        brush.x = function(z) {
+          if (!arguments.length) return x;
+          x = z;
+          resizes = d3_svg_brushResizes[!x << 1 | !y];
+          return brush;
+        };
+        brush.y = function(z) {
+          if (!arguments.length) return y;
+          y = z;
+          resizes = d3_svg_brushResizes[!x << 1 | !y];
+          return brush;
+        };
+        brush.clamp = function(z) {
+          if (!arguments.length) return x && y ? [xClamp, yClamp] : x ? xClamp : y ? yClamp : null;
+          if (x && y) xClamp = !!z[0], yClamp = !!z[1];
+          else if (x) xClamp = !!z;
+          else if (y) yClamp = !!z;
+          return brush;
+        };
+        brush.extent = function(z) {
+          var x0, x1, y0, y1, t;
+          if (!arguments.length) {
+            if (x) {
+              if (xExtentDomain) {
+                x0 = xExtentDomain[0], x1 = xExtentDomain[1];
+              } else {
+                x0 = xExtent[0], x1 = xExtent[1];
+                if (x.invert) x0 = x.invert(x0), x1 = x.invert(x1);
+                if (x1 < x0) t = x0, x0 = x1, x1 = t;
+              }
+            }
+            if (y) {
+              if (yExtentDomain) {
+                y0 = yExtentDomain[0], y1 = yExtentDomain[1];
+              } else {
+                y0 = yExtent[0], y1 = yExtent[1];
+                if (y.invert) y0 = y.invert(y0), y1 = y.invert(y1);
+                if (y1 < y0) t = y0, y0 = y1, y1 = t;
+              }
+            }
+            return x && y ? [[x0, y0], [x1, y1]] : x ? [x0, x1] : y && [y0, y1];
+          }
+          if (x) {
+            x0 = z[0], x1 = z[1];
+            if (y) x0 = x0[0], x1 = x1[0];
+            xExtentDomain = [x0, x1];
+            if (x.invert) x0 = x(x0), x1 = x(x1);
+            if (x1 < x0) t = x0, x0 = x1, x1 = t;
+            if (x0 != xExtent[0] || x1 != xExtent[1]) xExtent = [x0, x1];
+          }
+          if (y) {
+            y0 = z[0], y1 = z[1];
+            if (x) y0 = y0[1], y1 = y1[1];
+            yExtentDomain = [y0, y1];
+            if (y.invert) y0 = y(y0), y1 = y(y1);
+            if (y1 < y0) t = y0, y0 = y1, y1 = t;
+            if (y0 != yExtent[0] || y1 != yExtent[1]) yExtent = [y0, y1];
+          }
+          return brush;
+        };
+        brush.clear = function() {
+          if (!brush.empty()) {
+            xExtent = [0, 0], yExtent = [0, 0];
+            xExtentDomain = yExtentDomain = null;
+          }
+          return brush;
+        };
+        brush.empty = function() {
+          return !!x && xExtent[0] == xExtent[1] || !!y && yExtent[0] == yExtent[1];
+        };
+        return d3.rebind(brush, event, "on");
+      };
+      var d3_svg_brushCursor = {
+        n: "ns-resize",
+        e: "ew-resize",
+        s: "ns-resize",
+        w: "ew-resize",
+        nw: "nwse-resize",
+        ne: "nesw-resize",
+        se: "nwse-resize",
+        sw: "nesw-resize"
+      };
+      var d3_svg_brushResizes = [["n", "e", "s", "w", "nw", "ne", "se", "sw"], ["e", "w"], ["n", "s"], []];
+      d3.text = d3_xhrType(function(request) {
+        return request.responseText;
+      });
+      d3.json = function(url, callback) {
+        return d3_xhr(url, "application/json", d3_json, callback);
+      };
+      function d3_json(request) {
+        return JSON.parse(request.responseText);
+      }
+      d3.html = function(url, callback) {
+        return d3_xhr(url, "text/html", d3_html, callback);
+      };
+      function d3_html(request) {
+        var range = d3_document.createRange();
+        range.selectNode(d3_document.body);
+        return range.createContextualFragment(request.responseText);
+      }
+      d3.xml = d3_xhrType(function(request) {
+        return request.responseXML;
+      });
+      if (typeof define === "function" && define.amd) define(d3);
+      else if (typeof module === "object" && module.exports) module.exports = d3;
+      else this.d3 = d3;
+    }.apply(globalThis);
+  }
+});
+
+// node_modules/is-string-blank/index.js
+var require_is_string_blank = __commonJS({
+  "node_modules/is-string-blank/index.js"(exports, module) {
+    "use strict";
+    module.exports = function(str) {
+      var l = str.length, a;
+      for (var i2 = 0; i2 < l; i2++) {
+        a = str.charCodeAt(i2);
+        if ((a < 9 || a > 13) && a !== 32 && a !== 133 && a !== 160 && a !== 5760 && a !== 6158 && (a < 8192 || a > 8205) && a !== 8232 && a !== 8233 && a !== 8239 && a !== 8287 && a !== 8288 && a !== 12288 && a !== 65279) {
+          return false;
+        }
+      }
+      return true;
+    };
+  }
+});
+
+// node_modules/fast-isnumeric/index.js
+var require_fast_isnumeric = __commonJS({
+  "node_modules/fast-isnumeric/index.js"(exports, module) {
+    "use strict";
+    var allBlankCharCodes = require_is_string_blank();
+    module.exports = function(n) {
+      var type = typeof n;
+      if (type === "string") {
+        var original = n;
+        n = +n;
+        if (n === 0 && allBlankCharCodes(original)) return false;
+      } else if (type !== "number") return false;
+      return n - n < 1;
+    };
+  }
+});
+
+// node_modules/plotly.js/src/lib/notifier.js
+var require_notifier = __commonJS({
+  "node_modules/plotly.js/src/lib/notifier.js"(exports, module) {
+    "use strict";
+    var d3 = require_d3();
+    var isNumeric = require_fast_isnumeric();
+    var NOTEDATA = [];
+    module.exports = function(text, displayLength, gd) {
+      if (gd?._context?.displayNotifier === false) return;
+      if (NOTEDATA.indexOf(text) !== -1) return;
+      NOTEDATA.push(text);
+      var ts = 1e3;
+      if (isNumeric(displayLength)) ts = displayLength;
+      else if (displayLength === "long") ts = 3e3;
+      var notifierContainer = d3.select("body").selectAll(".plotly-notifier").data([0]);
+      notifierContainer.enter().append("div").classed("plotly-notifier", true);
+      var notes = notifierContainer.selectAll(".notifier-note").data(NOTEDATA);
+      function killNote(transition) {
+        transition.duration(700).style("opacity", 0).each("end", function(thisText) {
+          var thisIndex = NOTEDATA.indexOf(thisText);
+          if (thisIndex !== -1) NOTEDATA.splice(thisIndex, 1);
+          d3.select(this).remove();
+        });
+      }
+      notes.enter().append("div").classed("notifier-note", true).style("opacity", 0).each(function(thisText) {
+        var note = d3.select(this);
+        note.append("button").classed("notifier-close", true).html("&times;").on("click", function() {
+          note.transition().call(killNote);
+        });
+        var p = note.append("p");
+        var lines = thisText.split(/<br\s*\/?>/g);
+        for (var i2 = 0; i2 < lines.length; i2++) {
+          if (i2) p.append("br");
+          p.append("span").text(lines[i2]);
+        }
+        if (displayLength === "stick") {
+          note.transition().duration(350).style("opacity", 1);
+        } else {
+          note.transition().duration(700).style("opacity", 1).transition().delay(ts).call(killNote);
+        }
+      });
+    };
+  }
+});
+
+// node_modules/plotly.js/src/lib/loggers.js
+var require_loggers = __commonJS({
+  "node_modules/plotly.js/src/lib/loggers.js"(exports, module) {
+    "use strict";
+    var dfltConfig = require_plot_config().dfltConfig;
+    var notifier = require_notifier();
+    var loggers = module.exports = {};
+    loggers.log = function() {
+      var i2;
+      if (dfltConfig.logging > 1) {
+        var messages = ["LOG:"];
+        for (i2 = 0; i2 < arguments.length; i2++) {
+          messages.push(arguments[i2]);
+        }
+        console.trace.apply(console, messages);
+      }
+      if (dfltConfig.notifyOnLogging > 1) {
+        var lines = [];
+        for (i2 = 0; i2 < arguments.length; i2++) {
+          lines.push(arguments[i2]);
+        }
+        notifier(lines.join("<br>"), "long");
+      }
+    };
+    loggers.warn = function() {
+      var i2;
+      if (dfltConfig.logging > 0) {
+        var messages = ["WARN:"];
+        for (i2 = 0; i2 < arguments.length; i2++) {
+          messages.push(arguments[i2]);
+        }
+        console.trace.apply(console, messages);
+      }
+      if (dfltConfig.notifyOnLogging > 0) {
+        var lines = [];
+        for (i2 = 0; i2 < arguments.length; i2++) {
+          lines.push(arguments[i2]);
+        }
+        notifier(lines.join("<br>"), "stick");
+      }
+    };
+    loggers.error = function() {
+      var i2;
+      if (dfltConfig.logging > 0) {
+        var messages = ["ERROR:"];
+        for (i2 = 0; i2 < arguments.length; i2++) {
+          messages.push(arguments[i2]);
+        }
+        console.error.apply(console, messages);
+      }
+      if (dfltConfig.notifyOnLogging > 0) {
+        var lines = [];
+        for (i2 = 0; i2 < arguments.length; i2++) {
+          lines.push(arguments[i2]);
+        }
+        notifier(lines.join("<br>"), "stick");
+      }
+    };
+  }
+});
+
+// node_modules/plotly.js/src/components/color/attributes.js
+var require_attributes = __commonJS({
+  "node_modules/plotly.js/src/components/color/attributes.js"(exports) {
+    "use strict";
+    exports.defaults = [
+      "#1f77b4",
+      // muted blue
+      "#ff7f0e",
+      // safety orange
+      "#2ca02c",
+      // cooked asparagus green
+      "#d62728",
+      // brick red
+      "#9467bd",
+      // muted purple
+      "#8c564b",
+      // chestnut brown
+      "#e377c2",
+      // raspberry yogurt pink
+      "#7f7f7f",
+      // middle gray
+      "#bcbd22",
+      // curry yellow-green
+      "#17becf"
+      // blue-teal
+    ];
+    exports.defaultLine = "#444";
+    exports.lightLine = "#eee";
+    exports.background = "#fff";
+    exports.borderLine = "#BEC8D9";
+    exports.lightFraction = 100 * (14 - 4) / (15 - 4);
+  }
+});
+
+// node_modules/plotly.js/src/components/color/index.js
+var require_color = __commonJS({
+  "node_modules/plotly.js/src/components/color/index.js"(exports, module) {
+    "use strict";
+    var {
+      converter,
+      formatHex: culoriFormatHex,
+      formatRgb: culoriFormatRgb,
+      wcagContrast: culoriWcagContrast,
+      wcagLuminance
+    } = require_culori();
+    var { isArrayOrTypedArray } = require_array();
+    var { warn } = require_loggers();
+    var { background, defaultLine, defaults, lightLine } = require_attributes();
+    var toRgb = converter("rgb");
+    var toHsl = converter("hsl");
+    var toColor = (cstr) => {
+      if (typeof cstr !== "string") return void 0;
+      const s = cstr.trim().toLowerCase();
+      if (/^[0-9a-f]+$/.test(s)) return void 0;
+      try {
+        return toRgb(s);
+      } catch (e) {
+        return void 0;
+      }
+    };
+    var clamp01 = (v) => v > 0 ? v > 1 ? 1 : v : 0;
+    var BLACK = { mode: "rgb", r: 0, g: 0, b: 0, alpha: 1 };
+    var snap01 = (v) => Math.round(v * 255e6) / 255e6;
+    var snap = (c) => ({ ...c, r: snap01(c.r), g: snap01(c.g), b: snap01(c.b) });
+    var formatRgb = (c) => culoriFormatRgb(snap(c));
+    var formatHex = (c) => culoriFormatHex(snap(c));
+    var describe = (v) => {
+      if (typeof v === "string") return `"${v}"`;
+      if (isArrayOrTypedArray(v)) return `${v.constructor?.name ?? "Array"}(${v.length})`;
+      if (typeof v === "object") return v.constructor?.name ?? "Object";
+      return `${typeof v} ${v}`;
+    };
+    var parse = (cstr, silent) => {
+      const c = toColor(cstr);
+      if (!c) {
+        if (!silent && cstr != null) warn(`Invalid color specifier: ${describe(cstr)}. Defaulting to "#000"`);
+        return BLACK;
+      }
+      c.alpha ??= 1;
+      return c;
+    };
+    var rgb = (cstr) => formatRgb({ ...parse(cstr), alpha: 1 });
+    var opacity = (cstr) => cstr ? parse(cstr).alpha : 0;
+    var isChannelArray = (v) => {
+      return isArrayOrTypedArray(v) && v.length > 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]);
+    };
+    var channelsToRgb = (v) => {
+      const [r, g, b, alpha] = v;
+      const scale = Math.max(r, g, b) > 1 ? 1 / 255 : 1;
+      const a = alpha ?? 1;
+      return { mode: "rgb", r: r * scale, g: g * scale, b: b * scale, alpha: a > 1 ? a / 255 : a };
+    };
+    var normalize = (input, type) => {
+      const c = isChannelArray(input) ? channelsToRgb(input) : parse(input, true);
+      const v = [clamp01(c.r), clamp01(c.g), clamp01(c.b), clamp01(c.alpha)];
+      if (type === "uint8" || type === "uint8_clamped") return Uint8Array.from(v, (x) => Math.round(x * 255));
+      if (type === "float32") return Float32Array.from(v);
+      if (type === "float64") return Float64Array.from(v);
+      return v;
+    };
+    var addOpacity = (cstr, op) => formatRgb({ ...parse(cstr), alpha: clamp01(op) });
+    var combine = (front, back) => {
+      const fc = parse(front);
+      const fa = fc.alpha;
+      if (fa === 1) return formatRgb(fc);
+      const bc = parse(back || background);
+      const ba = bc.alpha;
+      const over = (f, b) => (ba === 1 ? b : 1 - ba + b * ba) * (1 - fa) + f * fa;
+      return formatRgb({ mode: "rgb", r: over(fc.r, bc.r), g: over(fc.g, bc.g), b: over(fc.b, bc.b) });
+    };
+    var interpolate = (first, second, factor) => {
+      const fc = parse(first);
+      const sc = parse(second);
+      const lerp = (a, b) => factor * a + (1 - factor) * b;
+      return formatRgb({ mode: "rgb", r: lerp(fc.r, sc.r), g: lerp(fc.g, sc.g), b: lerp(fc.b, sc.b) });
+    };
+    var adjustLightness = (cstr, delta) => {
+      const c = parse(cstr);
+      const h = toHsl(c) || { mode: "hsl", h: 0, s: 0, l: 0 };
+      return formatRgb(toRgb({ ...h, l: clamp01((h.l * 100 + delta) / 100), alpha: c.alpha }));
+    };
+    var wcagContrast = (cstr1, cstr2) => culoriWcagContrast(parse(cstr1), parse(cstr2));
+    var isDark = (cstr) => wcagContrast(cstr, background) > wcagContrast(cstr, defaultLine);
+    var backgroundRgb = formatRgb(parse(background));
+    var defaultLineRgb = formatRgb(parse(defaultLine));
+    var contrast = (cstr, lightAmount, darkAmount) => {
+      if (parse(cstr).alpha !== 1) cstr = combine(cstr, background);
+      if (isDark(cstr)) {
+        return lightAmount ? adjustLightness(cstr, lightAmount) : backgroundRgb;
+      } else {
+        return darkAmount ? adjustLightness(cstr, -darkAmount) : defaultLineRgb;
+      }
+    };
+    var stroke = (s, cstr) => {
+      s.style({ stroke: rgb(cstr), "stroke-opacity": parse(cstr).alpha });
+    };
+    var fill = (s, cstr) => {
+      s.style({ fill: rgb(cstr), "fill-opacity": parse(cstr).alpha });
+    };
+    var equals = (cstr1, cstr2) => !!(cstr1 && cstr2 && rgb(cstr1) === rgb(cstr2));
+    var isValid = (cstr) => toColor(cstr) !== void 0;
+    var brighten = (cstr, amount) => {
+      amount = amount === 0 ? 0 : amount || 10;
+      const c = parse(cstr);
+      const adj = amount / 100;
+      return formatRgb({
+        ...c,
+        r: clamp01(c.r + adj),
+        g: clamp01(c.g + adj),
+        b: clamp01(c.b + adj)
+      });
+    };
+    var mix = (cstr1, cstr2, weight) => {
+      const c1 = parse(cstr1);
+      const c2 = parse(cstr2);
+      const p = weight / 100;
+      const d = c2.alpha - c1.alpha;
+      const w = 2 * p - 1;
+      const w2 = ((w * d === -1 ? w : (w + d) / (1 + w * d)) + 1) / 2;
+      const w1 = 1 - w2;
+      const blend = (x, y) => w1 * x + w2 * y;
+      return formatRgb({
+        mode: "rgb",
+        r: blend(c1.r, c2.r),
+        g: blend(c1.g, c2.g),
+        b: blend(c1.b, c2.b),
+        alpha: c1.alpha * (1 - p) + c2.alpha * p
+      });
+    };
+    var mostReadable = (baseColor, colorList = ["#000", "#fff"]) => {
+      let bestColor;
+      let bestContrast = -Infinity;
+      for (const cstr of colorList) {
+        const ratio = wcagContrast(baseColor, cstr);
+        if (ratio > bestContrast) {
+          bestContrast = ratio;
+          bestColor = formatRgb(parse(cstr));
+        }
+      }
+      return bestColor;
+    };
+    var rgbaString = (cstr) => formatRgb(parse(cstr));
+    var hexString = (cstr) => formatHex(parse(cstr)).toUpperCase();
+    var rgbaArray = (cstr) => {
+      const c = parse(cstr);
+      return [clamp01(c.r) * 255, clamp01(c.g) * 255, clamp01(c.b) * 255, clamp01(c.alpha)];
+    };
+    var rgbaArrayToString = ([r, g, b, alpha]) => formatRgb({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255, alpha });
+    var luminosity = (cstr) => {
+      const c = parse(cstr);
+      return wcagLuminance({ mode: "rgb", r: clamp01(c.r), g: clamp01(c.g), b: clamp01(c.b) });
+    };
+    module.exports = {
+      addOpacity,
+      adjustLightness,
+      background,
+      brighten,
+      combine,
+      contrast,
+      defaultLine,
+      defaults,
+      equals,
+      fill,
+      hexString,
+      interpolate,
+      isChannelArray,
+      isDark,
+      isValid,
+      lightLine,
+      luminosity,
+      mix,
+      mostReadable,
+      normalize,
+      opacity,
+      parse,
+      rgb,
+      rgbaArray,
+      rgbaArrayToString,
+      rgbaString,
+      stroke,
+      wcagContrast
+    };
+  }
+});
+
 // src/generated/somegraphs_wasm.ts
 var SOMEGRAPHS_WASM_BASE64 = "AGFzbQEAAAABBwFgAn9/AXwDAgEABAUBcAEBAQUDAQABBx8CBm1lbW9yeQIAEnNvbWVncmFwaHNfc3VtX2YzMgAACqYBAaMBBAF/AXsCfwF8AkACQCABQQJPDQBBACEC/QwAAAAAAAAAAAAAAAAAAAAAIQMMAQv9DAAAAAAAAAAAAAAAAAAAAAAhA0EAIQIgACEEA0AgAiIFQQJqIQIgAyAE/V0AAP1f/fABIQMgBEEIaiEEIAVBBGogAU0NAAsLIAP9IQAgA/0hAaAhBgJAIAIgAU8NACAGIAAgAkECdGoqAgC7oCEGCyAGCw==";
 
@@ -31,6 +12799,9 @@ async function sum_float32(values) {
   new Float32Array(module.exports.memory.buffer, offset, values.length).set(values);
   return module.exports.somegraphs_sum_f32(offset, values.length);
 }
+
+// src/render/common.ts
+var import_color2 = __toESM(require_color(), 1);
 
 // src/schema_support.ts
 var Matrix = class {
@@ -67119,6 +79890,13557 @@ var SIDE_PLACEMENT_STRUCT = {
   build: (fields) => new SidePlacement(options_of(fields))
 };
 
+// src/render/number_texts.ts
+var DIGITS_SEPARATOR = "\u202F";
+function number_text(value, options) {
+  const special = special_text(value);
+  if (special !== null) {
+    return special;
+  }
+  const { digits = null, sigdigits = null, separated = true } = options;
+  let text;
+  if (digits !== null) {
+    text = place_point(round_scaled(value, digits), digits);
+  } else if (sigdigits === null) {
+    throw new Error("internal error: a number text without digits or sigdigits");
+  } else if (value === 0) {
+    text = place_point(0n, sigdigits - 1);
+  } else {
+    const decimals = digits_decimals(value, sigdigits);
+    text = place_point(round_scaled(value, decimals), decimals);
+  }
+  return separated ? separate_digits(text) : text;
+}
+function percent_text(value, options) {
+  const special = special_text(value);
+  return special ?? `${number_text(100 * value, options)}%`;
+}
+function scientific_text(value, options) {
+  const special = special_text(value);
+  if (special !== null) {
+    return special;
+  }
+  const { digits, separated = true } = options;
+  let scaled = 0n;
+  let power = 0;
+  if (value !== 0) {
+    const decimals = digits_decimals(value, digits + 1);
+    scaled = round_scaled(value, decimals);
+    power = digits - decimals;
+  }
+  const mantissa = place_point(scaled, digits);
+  const exponent = `${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(2, "0")}`;
+  return `${separated ? separate_digits(mantissa) : mantissa}e${exponent}`;
+}
+function special_text(value) {
+  if (Number.isNaN(value)) {
+    return "NaN";
+  } else if (!Number.isFinite(value)) {
+    return value > 0 ? "Inf" : "-Inf";
+  } else {
+    return null;
+  }
+}
+function exact_parts(value) {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value);
+  const high = view.getUint32(0);
+  const low = view.getUint32(4);
+  const biased = high >>> 20 & 2047;
+  let mantissa = BigInt(high & 1048575) << 32n | BigInt(low);
+  let exponent = -1074;
+  if (biased !== 0) {
+    mantissa |= 1n << 52n;
+    exponent = biased - 1075;
+  }
+  return [high >>> 31 === 1 ? -mantissa : mantissa, exponent];
+}
+function round_scaled(value, decimals) {
+  const [mantissa, exponent] = exact_parts(value);
+  let numerator = mantissa;
+  let denominator = 1n;
+  if (decimals >= 0) {
+    numerator *= 10n ** BigInt(decimals);
+  } else {
+    denominator *= 10n ** BigInt(-decimals);
+  }
+  if (exponent >= 0) {
+    numerator *= 2n ** BigInt(exponent);
+  } else {
+    denominator *= 2n ** BigInt(-exponent);
+  }
+  const magnitude = numerator < 0n ? -numerator : numerator;
+  let rounded2 = magnitude / denominator;
+  if (2n * (magnitude % denominator) >= denominator) {
+    rounded2 += 1n;
+  }
+  return numerator < 0n ? -rounded2 : rounded2;
+}
+function digits_decimals(value, digits) {
+  let decimals = digits - 1 - Math.floor(Math.log10(Math.abs(value)));
+  for (; ; ) {
+    const scaled = round_scaled(value, decimals);
+    const magnitude = scaled < 0n ? -scaled : scaled;
+    if (magnitude >= 10n ** BigInt(digits)) {
+      decimals -= 1;
+    } else if (magnitude < 10n ** BigInt(digits - 1)) {
+      decimals += 1;
+    } else {
+      return decimals;
+    }
+  }
+}
+function place_point(scaled, decimals) {
+  const sign = scaled < 0n ? "-" : "";
+  const digits = (scaled < 0n ? -scaled : scaled).toString();
+  if (decimals <= 0) {
+    return sign + (digits === "0" ? digits : digits + "0".repeat(-decimals));
+  }
+  const padded_digits = digits.padStart(decimals + 1, "0");
+  return `${sign}${padded_digits.slice(0, -decimals)}.${padded_digits.slice(-decimals)}`;
+}
+function separate_digits(text) {
+  const parts = /^([+-]?)([0-9]+)(?:\.([0-9]+))?(.*)$/s.exec(text);
+  if (parts === null) {
+    throw new Error(`internal error: not the text of a number: ${text}`);
+  }
+  const [, sign = "", integer = "", fraction, rest = ""] = parts;
+  const grouped_integer = integer.replace(/(?<=[0-9])(?=(?:[0-9]{3})+$)/g, DIGITS_SEPARATOR);
+  if (fraction === void 0) {
+    return `${sign}${grouped_integer}${rest}`;
+  }
+  return `${sign}${grouped_integer}.${(fraction.match(/.{1,3}/g) ?? []).join(DIGITS_SEPARATOR)}${rest}`;
+}
+
+// src/render/validations.ts
+var import_color = __toESM(require_color(), 1);
+var InvalidGraphError = class extends Error {
+  /** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
+  path;
+  /**
+   * Construct the error of a problem.
+   *
+   * @param where Where the problem is.
+   * @param message What is wrong.
+   */
+  constructor(where, message) {
+    super(message);
+    this.name = "InvalidGraphError";
+    this.path = location(where);
+  }
+};
+function location(where) {
+  return dotted_path(
+    "graph",
+    "",
+    where.map((segment) => String(segment)),
+    0
+  );
+}
+var MINIMAL_PLAIN_EXPONENT = -4;
+var MAXIMAL_PLAIN_EXPONENT = 5;
+var MAXIMAL_DIGITS = 17;
+function number_text2(value, type) {
+  if (type === "integer") {
+    return String(value);
+  }
+  const number = type === "float32" ? Math.fround(value) : value;
+  if (Number.isNaN(number)) {
+    return "NaN";
+  }
+  if (!Number.isFinite(number)) {
+    return number > 0 ? "Inf" : "-Inf";
+  }
+  const sign = number < 0 || Object.is(number, -0) ? "-" : "";
+  const magnitude = Math.abs(number);
+  if (magnitude === 0) {
+    return `${sign}0.0`;
+  }
+  let scientific = magnitude.toExponential();
+  for (let n_digits = 1; n_digits < MAXIMAL_DIGITS; n_digits += 1) {
+    const candidate = magnitude.toExponential(n_digits - 1);
+    const parsed = Number(candidate);
+    if ((type === "float32" ? Math.fround(parsed) : parsed) === magnitude) {
+      scientific = candidate;
+      break;
+    }
+  }
+  const [mantissa = "", exponent_text = ""] = scientific.split("e");
+  const digits = mantissa.replace(".", "");
+  const exponent = Number(exponent_text);
+  if (exponent < MINIMAL_PLAIN_EXPONENT || exponent > MAXIMAL_PLAIN_EXPONENT) {
+    return `${sign}${digits.slice(0, 1)}.${digits.length > 1 ? digits.slice(1) : "0"}e${String(exponent)}`;
+  }
+  if (exponent < 0) {
+    return `${sign}0.${"0".repeat(-exponent - 1)}${digits}`;
+  }
+  const integer_digits = digits.slice(0, exponent + 1).padEnd(exponent + 1, "0");
+  const fraction_digits = digits.slice(exponent + 1);
+  return `${sign}${integer_digits}.${fraction_digits === "" ? "0" : fraction_digits}`;
+}
+function vector_number_type(vector) {
+  return vector instanceof Float64Array ? "float64" : "float32";
+}
+function validate_is_at_least(where, value, minimum, type, text = location(where)) {
+  if (value !== null && value < minimum) {
+    throw new InvalidGraphError(
+      where,
+      `too low ${text}: ${number_text2(value, type)}
+is not at least: ${String(minimum)}`
+    );
+  }
+}
+function validate_is_above(where, value, minimum, type, text = location(where)) {
+  if (value !== null && value <= minimum) {
+    throw new InvalidGraphError(
+      where,
+      `too low ${text}: ${number_text2(value, type)}
+is not above: ${String(minimum)}`
+    );
+  }
+}
+function validate_has_log(where, value, scale_where, log_regularization, type) {
+  validate_is_above(
+    where,
+    value === null ? null : value + log_regularization,
+    0,
+    type,
+    `(${location(where)} + ${location(scale_where)}.log_regularization)`
+  );
+}
+function validate_is_at_most(where, value, maximum, type) {
+  if (value !== null && value > maximum) {
+    throw new InvalidGraphError(
+      where,
+      `too high ${location(where)}: ${number_text2(value, type)}
+is not at most: ${String(maximum)}`
+    );
+  }
+}
+function validate_is_finite(where, value, type) {
+  if (value !== null && !Number.isFinite(value)) {
+    throw new InvalidGraphError(where, `non-finite ${location(where)}: ${number_text2(value, type)}`);
+  }
+}
+function is_color(color) {
+  return import_color.default.isValid(color);
+}
+function validate_is_color(where, color) {
+  if (color !== null && !is_color(color)) {
+    throw new InvalidGraphError(where, `invalid ${location(where)}: ${color}`);
+  }
+}
+function validate_is_range(low_where, low_value, high_where, high_value, type) {
+  if (low_value !== null && high_value !== null && low_value >= high_value) {
+    throw new InvalidGraphError(
+      low_where,
+      `range low limit ${location(low_where)}: ${number_text2(low_value, type)}
+is not below high limit ${location(high_where)}: ${number_text2(high_value, type)}`
+    );
+  }
+}
+function validate_vector_length(where, vector, base_where, expected_length) {
+  if (vector !== null && vector.length !== expected_length) {
+    throw new InvalidGraphError(
+      where,
+      `invalid length of ${location(where)}: ${String(vector.length)}
+is different from length of ${location(base_where)}: ${String(expected_length)}`
+    );
+  }
+}
+function validate_vector_is_not_empty(where, vector) {
+  if (vector.length === 0) {
+    throw new InvalidGraphError(where, `empty vector ${location(where)}`);
+  }
+}
+function validate_mask_is_not_empty(where, mask) {
+  if (mask?.includes(true) === false) {
+    throw new InvalidGraphError(where, `all entries hidden by ${location(where)}`);
+  }
+}
+function validate_vector_entries(where, vector, mask, validation) {
+  if (vector !== null) {
+    Array.from(vector).forEach((entry, index) => {
+      if (mask === null || mask[index] === true) {
+        validation(entry, [...where, index], index);
+      }
+    });
+  }
+}
+function validate_vector_is_finite(where, vector) {
+  if (vector !== null && !is_string_vector(vector)) {
+    const index = Array.from(vector).findIndex((value) => !Number.isFinite(value));
+    if (index >= 0) {
+      validate_is_finite([...where, index], vector[index] ?? null, vector_number_type(vector));
+    }
+  }
+}
+function is_string_vector(vector) {
+  return Array.isArray(vector);
+}
+
+// src/render/common.ts
+function continuous_colors_scale(colors) {
+  return colors.map((color, index) => [index / (colors.length - 1), color]);
+}
+var NAMED_COLOR_SCALES = /* @__PURE__ */ new Map([
+  [
+    "Twilight",
+    continuous_colors_scale([
+      "#e2d9e2",
+      "#9ebbc9",
+      "#6785be",
+      "#5e43a5",
+      "#421257",
+      "#471340",
+      "#8e2c50",
+      "#ba6657",
+      "#ceac94",
+      "#e2d9e2"
+    ])
+  ],
+  [
+    "IceFire",
+    continuous_colors_scale([
+      "#000000",
+      "#001f4d",
+      "#003786",
+      "#0e58a8",
+      "#217eb8",
+      "#30a4ca",
+      "#54c8df",
+      "#9be4ef",
+      "#e1e9d1",
+      "#f3d573",
+      "#e7b000",
+      "#da8200",
+      "#c65400",
+      "#ac2301",
+      "#820000",
+      "#4c0000",
+      "#000000"
+    ])
+  ],
+  [
+    "Edge",
+    continuous_colors_scale([
+      "#313131",
+      "#3d019d",
+      "#3810dc",
+      "#2d47f9",
+      "#2593ff",
+      "#2adef6",
+      "#60fdfa",
+      "#aefdff",
+      "#f3f3f1",
+      "#fffda9",
+      "#fafd5b",
+      "#f7da29",
+      "#ff8e25",
+      "#f8432d",
+      "#d90d39",
+      "#97023d",
+      "#313131"
+    ])
+  ],
+  [
+    "Phase",
+    continuous_colors_scale([
+      "rgb(167, 119, 12)",
+      "rgb(197, 96, 51)",
+      "rgb(217, 67, 96)",
+      "rgb(221, 38, 163)",
+      "rgb(196, 59, 224)",
+      "rgb(153, 97, 244)",
+      "rgb(95, 127, 228)",
+      "rgb(40, 144, 183)",
+      "rgb(15, 151, 136)",
+      "rgb(39, 153, 79)",
+      "rgb(119, 141, 17)",
+      "rgb(167, 119, 12)"
+    ])
+  ],
+  [
+    "HSV",
+    continuous_colors_scale([
+      "#ff0000",
+      "#ffa700",
+      "#afff00",
+      "#08ff00",
+      "#00ff9f",
+      "#00b7ff",
+      "#0010ff",
+      "#9700ff",
+      "#ff00bf",
+      "#ff0000"
+    ])
+  ],
+  [
+    "mrybm",
+    continuous_colors_scale([
+      "#f884f7",
+      "#f968c4",
+      "#ea4388",
+      "#cf244b",
+      "#b51a15",
+      "#bd4304",
+      "#cc6904",
+      "#d58f04",
+      "#cfaa27",
+      "#a19f62",
+      "#588a93",
+      "#2269c4",
+      "#3e3ef0",
+      "#6b4ef9",
+      "#956bfa",
+      "#cd7dfe",
+      "#f884f7"
+    ])
+  ],
+  [
+    "mygbm",
+    continuous_colors_scale([
+      "#ef55f1",
+      "#fb84ce",
+      "#fbafa1",
+      "#fcd471",
+      "#f0ed35",
+      "#c6e516",
+      "#96d310",
+      "#61c10b",
+      "#31ac28",
+      "#439064",
+      "#3d719a",
+      "#284ec8",
+      "#2e21ea",
+      "#6324f5",
+      "#9139fa",
+      "#c543fa",
+      "#ef55f1"
+    ])
+  ],
+  [
+    "Blackbody",
+    [
+      [0, "rgb(0,0,0)"],
+      [0.2, "rgb(230,0,0)"],
+      [0.4, "rgb(230,210,0)"],
+      [0.7, "rgb(255,255,255)"],
+      [1, "rgb(160,200,255)"]
+    ]
+  ],
+  ["Bluered", continuous_colors_scale(["rgb(0,0,255)", "rgb(255,0,0)"])],
+  [
+    "Blues",
+    [
+      [0, "rgb(5,10,172)"],
+      [0.35, "rgb(40,60,190)"],
+      [0.5, "rgb(70,100,245)"],
+      [0.6, "rgb(90,120,245)"],
+      [0.7, "rgb(106,137,247)"],
+      [1, "rgb(220,220,220)"]
+    ]
+  ],
+  [
+    "Cividis",
+    continuous_colors_scale([
+      "rgb(0,32,76)",
+      "rgb(0,42,102)",
+      "rgb(0,52,110)",
+      "rgb(39,63,108)",
+      "rgb(60,74,107)",
+      "rgb(76,85,107)",
+      "rgb(91,95,109)",
+      "rgb(104,106,112)",
+      "rgb(117,117,117)",
+      "rgb(131,129,120)",
+      "rgb(146,140,120)",
+      "rgb(161,152,118)",
+      "rgb(176,165,114)",
+      "rgb(192,177,109)",
+      "rgb(209,191,102)",
+      "rgb(225,204,92)",
+      "rgb(243,219,79)",
+      "rgb(255,233,69)"
+    ])
+  ],
+  [
+    "Earth",
+    [
+      [0, "rgb(0,0,130)"],
+      [0.1, "rgb(0,180,180)"],
+      [0.2, "rgb(40,210,40)"],
+      [0.4, "rgb(230,230,50)"],
+      [0.6, "rgb(120,70,20)"],
+      [1, "rgb(255,255,255)"]
+    ]
+  ],
+  [
+    "Electric",
+    [
+      [0, "rgb(0,0,0)"],
+      [0.15, "rgb(30,0,100)"],
+      [0.4, "rgb(120,0,100)"],
+      [0.6, "rgb(160,90,0)"],
+      [0.8, "rgb(230,200,0)"],
+      [1, "rgb(255,250,220)"]
+    ]
+  ],
+  [
+    "Greens",
+    continuous_colors_scale([
+      "rgb(0,68,27)",
+      "rgb(0,109,44)",
+      "rgb(35,139,69)",
+      "rgb(65,171,93)",
+      "rgb(116,196,118)",
+      "rgb(161,217,155)",
+      "rgb(199,233,192)",
+      "rgb(229,245,224)",
+      "rgb(247,252,245)"
+    ])
+  ],
+  ["Greys", continuous_colors_scale(["rgb(0,0,0)", "rgb(255,255,255)"])],
+  [
+    "Hot",
+    [
+      [0, "rgb(0,0,0)"],
+      [0.3, "rgb(230,0,0)"],
+      [0.6, "rgb(255,210,0)"],
+      [1, "rgb(255,255,255)"]
+    ]
+  ],
+  [
+    "Jet",
+    [
+      [0, "rgb(0,0,131)"],
+      [0.125, "rgb(0,60,170)"],
+      [0.375, "rgb(5,255,255)"],
+      [0.625, "rgb(255,255,0)"],
+      [0.875, "rgb(250,0,0)"],
+      [1, "rgb(128,0,0)"]
+    ]
+  ],
+  [
+    "Picnic",
+    continuous_colors_scale([
+      "rgb(0,0,255)",
+      "rgb(51,153,255)",
+      "rgb(102,204,255)",
+      "rgb(153,204,255)",
+      "rgb(204,204,255)",
+      "rgb(255,255,255)",
+      "rgb(255,204,255)",
+      "rgb(255,153,255)",
+      "rgb(255,102,204)",
+      "rgb(255,102,102)",
+      "rgb(255,0,0)"
+    ])
+  ],
+  [
+    "Portland",
+    continuous_colors_scale([
+      "rgb(12,51,131)",
+      "rgb(10,136,186)",
+      "rgb(242,211,56)",
+      "rgb(242,143,56)",
+      "rgb(217,30,30)"
+    ])
+  ],
+  [
+    "Rainbow",
+    continuous_colors_scale([
+      "rgb(150,0,90)",
+      "rgb(0,0,200)",
+      "rgb(0,25,255)",
+      "rgb(0,152,255)",
+      "rgb(44,255,150)",
+      "rgb(151,255,0)",
+      "rgb(255,234,0)",
+      "rgb(255,111,0)",
+      "rgb(255,0,0)"
+    ])
+  ],
+  [
+    "RdBu",
+    [
+      [0, "rgb(5,10,172)"],
+      [0.35, "rgb(106,137,247)"],
+      [0.5, "rgb(190,190,190)"],
+      [0.6, "rgb(220,170,132)"],
+      [0.7, "rgb(230,145,90)"],
+      [1, "rgb(178,10,28)"]
+    ]
+  ],
+  ["BuWtRd", continuous_colors_scale(["rgb(5,10,172)", "rgb(255,255,255)", "rgb(178,10,28)"])],
+  ["WtYlOrRdDm", continuous_colors_scale(["white", "yellow", "orange", "darkred", "dimgray"])],
+  [
+    "Reds",
+    [
+      [0, "rgb(220,220,220)"],
+      [0.2, "rgb(245,195,157)"],
+      [0.4, "rgb(245,160,105)"],
+      [1, "rgb(178,10,28)"]
+    ]
+  ],
+  [
+    "Viridis",
+    [
+      [0, "#440154"],
+      [16 / 255, "#48186a"],
+      [32 / 255, "#472d7b"],
+      [48 / 255, "#424086"],
+      [64 / 255, "#3b528b"],
+      [80 / 255, "#33638d"],
+      [96 / 255, "#2c728e"],
+      [112 / 255, "#26828e"],
+      [128 / 255, "#21918c"],
+      [144 / 255, "#1fa088"],
+      [160 / 255, "#28ae80"],
+      [176 / 255, "#3fbc73"],
+      [192 / 255, "#5ec962"],
+      [208 / 255, "#84d44b"],
+      [224 / 255, "#addc30"],
+      [240 / 255, "#d8e219"],
+      [1, "#fde725"]
+    ]
+  ],
+  [
+    "YlGnBu",
+    continuous_colors_scale([
+      "rgb(8,29,88)",
+      "rgb(37,52,148)",
+      "rgb(34,94,168)",
+      "rgb(29,145,192)",
+      "rgb(65,182,196)",
+      "rgb(127,205,187)",
+      "rgb(199,233,180)",
+      "rgb(237,248,217)",
+      "rgb(255,255,217)"
+    ])
+  ],
+  [
+    "YlOrRd",
+    continuous_colors_scale([
+      "rgb(128,0,38)",
+      "rgb(189,0,38)",
+      "rgb(227,26,28)",
+      "rgb(252,78,42)",
+      "rgb(253,141,60)",
+      "rgb(254,178,76)",
+      "rgb(254,217,118)",
+      "rgb(255,237,160)",
+      "rgb(255,255,204)"
+    ])
+  ]
+]);
+var CACHED_COLOR_SCALES = /* @__PURE__ */ new Map();
+function ensure_cached_scale(name) {
+  let scale = CACHED_COLOR_SCALES.get(name);
+  if (scale === void 0) {
+    const [scale_name = "", ...suffixes] = name.split("_");
+    scale = NAMED_COLOR_SCALES.get(scale_name);
+    if (scale === void 0) {
+      throw new Error(`internal error: an invalid named palette: ${name}`);
+    }
+    for (const suffix of suffixes) {
+      scale = suffixed_colors_scale(scale, name, suffix.split(":"));
+    }
+    CACHED_COLOR_SCALES.set(name, scale);
+  }
+  return scale;
+}
+function suffixed_colors_scale(scale, name, parts) {
+  const [kind, first = "", second = ""] = parts;
+  switch (kind) {
+    case "r":
+      return reverse_colors_scale(scale);
+    case "z":
+      return zero_colors_scale(scale, Number(first), Number(second));
+    case "c":
+      return center_colors_scale(scale, Number(first), Number(second));
+    case "o":
+      return overflow_colors_scale(scale, Number(first), second);
+    case "u":
+      return underflow_colors_scale(scale, Number(first), second);
+    default:
+      throw new Error(`internal error: an invalid named palette: ${name}`);
+  }
+}
+function reverse_colors_scale(scale) {
+  return scale.map(([value, color]) => [1 - value, color]).reverse();
+}
+var COLORS_SCALE_STEP = 1e-6;
+function zero_colors_scale(scale, value_fraction, color_fraction) {
+  const result = [
+    [0, "white"],
+    [value_fraction - COLORS_SCALE_STEP, "white"]
+  ];
+  let [previous_value, previous_color] = scale[0];
+  let is_first = true;
+  for (const [value, color] of scale) {
+    if (value <= color_fraction) {
+      previous_value = value;
+      previous_color = color;
+      continue;
+    }
+    if (is_first) {
+      is_first = false;
+      const alpha = (color_fraction - previous_value) / (value - previous_value);
+      result.push([
+        value_fraction,
+        alpha > COLORS_SCALE_STEP ? blended_color(previous_color, color, alpha) : previous_color
+      ]);
+    }
+    result.push([(value - color_fraction) * (1 - value_fraction) / (1 - color_fraction) + value_fraction, color]);
+  }
+  return with_ends(result);
+}
+function center_colors_scale(scale, value_fraction, color_fraction) {
+  const result = [];
+  const low_value_fraction = 0.5 - value_fraction / 2;
+  const high_value_fraction = 0.5 + value_fraction / 2;
+  const low_color_fraction = 0.5 - color_fraction / 2;
+  const high_color_fraction = 0.5 + color_fraction / 2;
+  let [previous_value, previous_color] = scale[0];
+  let is_first_in_middle = true;
+  let is_first_in_high = true;
+  for (const [value, color] of scale) {
+    if (value <= low_color_fraction) {
+      previous_value = value;
+      previous_color = color;
+      result.push([value * low_value_fraction / low_color_fraction, color]);
+      continue;
+    }
+    if (is_first_in_middle) {
+      is_first_in_middle = false;
+      const alpha = (low_color_fraction - previous_value) / (value - previous_value);
+      if (alpha > COLORS_SCALE_STEP) {
+        result.push([low_value_fraction, blended_color(previous_color, color, alpha)]);
+      }
+      result.push([low_value_fraction + COLORS_SCALE_STEP, "white"]);
+      result.push([high_value_fraction - COLORS_SCALE_STEP, "white"]);
+    }
+    if (value < high_color_fraction) {
+      previous_value = value;
+      previous_color = color;
+      continue;
+    }
+    if (is_first_in_high) {
+      is_first_in_high = false;
+      const alpha = (high_color_fraction - previous_value) / (value - previous_value);
+      if (alpha > COLORS_SCALE_STEP) {
+        result.push([high_value_fraction, blended_color(previous_color, color, alpha)]);
+      }
+    }
+    result.push([
+      (value - high_color_fraction) * (1 - high_value_fraction) / (1 - high_color_fraction) + high_value_fraction,
+      color
+    ]);
+  }
+  return with_ends(result);
+}
+function overflow_colors_scale(scale, value_fraction, overflow_color) {
+  return with_ends([
+    ...scale.map(([value, color]) => [value * (1 - value_fraction), color]),
+    [1 - value_fraction + COLORS_SCALE_STEP, overflow_color],
+    [1, overflow_color]
+  ]);
+}
+function underflow_colors_scale(scale, value_fraction, underflow_color) {
+  return with_ends([
+    [0, underflow_color],
+    [value_fraction - COLORS_SCALE_STEP, underflow_color],
+    ...scale.map(([value, color]) => [value * (1 - value_fraction) + value_fraction, color])
+  ]);
+}
+function with_ends(scale) {
+  const first = scale[0];
+  const last = scale[scale.length - 1];
+  first[0] = 0;
+  last[0] = 1;
+  return scale;
+}
+function categorical_colors_dict(palette) {
+  return new Map(palette.keys.map((key, index) => [key, palette.colors[index]]));
+}
+function categorical_palette(values) {
+  const sorted_values = [...new Set(values)].sort();
+  const fraction = 1 / sorted_values.length;
+  const scale = ensure_cached_scale("HSV");
+  return new Map(sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)]));
+}
+function interpolate_color(scale, value) {
+  const [low_color, high_color, fraction] = palette_segment(scale, value);
+  return blended_color(low_color, high_color, fraction);
+}
+function palette_segment(scale, value) {
+  const high_index = scale.findIndex(([entry_value]) => entry_value >= value);
+  const [high_value, high_color] = scale[high_index];
+  if (high_value === value) {
+    return [high_color, high_color, 0];
+  }
+  const [low_value, low_color] = scale[high_index - 1];
+  return [low_color, high_color, (value - low_value) / (high_value - low_value)];
+}
+var RGB_TO_XYZ = [
+  [0.4124564390896921, 0.357576077643909, 0.18043748326639894],
+  [0.21267285140562248, 0.715152155287818, 0.07217499330655958],
+  [0.019333895582329317, 0.119192025881303, 0.9503040785363677]
+];
+var XYZ_TO_RGB = [
+  [3.2404541621141054, -1.5371385127977166, -0.4985314095560162],
+  [-0.9692660305051868, 1.8760108454466942, 0.04155601753034984],
+  [0.05564343095911469, -0.20402591351675387, 1.0572251882231791]
+];
+function blended_color(low_color, high_color, fraction) {
+  const high_xyz = xyz_color(high_color);
+  return xyz_hex(
+    xyz_color(low_color).map((low, index) => low * (1 - fraction) + high_xyz[index] * fraction)
+  );
+}
+function xyz_color(color) {
+  const { r, g, b } = import_color2.default.parse(color);
+  const linear = [r, g, b].map(
+    (channel) => channel > 0.04045 ? ((channel + 0.055) / 1.055) ** 2.4 : channel / 12.92
+  );
+  return matrix_product(RGB_TO_XYZ, linear);
+}
+function xyz_hex(xyz) {
+  const channels = matrix_product(XYZ_TO_RGB, xyz).map((linear) => {
+    const channel = linear > 31308e-7 ? 1.055 * linear ** (1 / 2.4) - 0.055 : 12.92 * linear;
+    const byte = Math.round(Math.min(Math.max(channel, 0), 1) * 255);
+    return byte.toString(16).toUpperCase().padStart(2, "0");
+  });
+  return `#${channels.join("")}`;
+}
+function matrix_product(matrix, vector) {
+  const [first, second, third] = matrix.map(
+    (row) => row.reduce((sum, entry, index) => sum + entry * vector[index], 0)
+  );
+  return [first, second, third];
+}
+function validate_margins_configuration(where, margins) {
+  for (const [field, value] of [
+    ["left", margins.left],
+    ["right", margins.right],
+    ["bottom", margins.bottom],
+    ["top", margins.top]
+  ]) {
+    validate_is_at_least([...where, field], value, 0, "integer");
+  }
+}
+function validate_figure_configuration(where, figure) {
+  validate_margins_configuration([...where, "margins"], figure.margins);
+  for (const [field, size] of [
+    ["size", figure.size],
+    ["data_size", figure.data_size]
+  ]) {
+    validate_size([...where, field], size);
+  }
+  for (const dimension of ["width", "height"]) {
+    if (figure.size[dimension] !== null && figure.data_size[dimension] !== null) {
+      throw new InvalidGraphError(
+        [...where, "size", dimension],
+        `can't specify both ${location([...where, "size", dimension])}
+and ${location([...where, "data_size", dimension])}`
+      );
+    }
+  }
+  validate_size([...where, "minimal_net_data_size"], figure.minimal_net_data_size);
+  validate_is_above([...where, "title_font_size"], figure.title_font_size, 0, "integer");
+  validate_is_at_least([...where, "legends_gap"], figure.legends_gap, 0, "integer");
+  validate_is_color([...where, "background_color"], figure.background_color);
+  validate_is_color([...where, "paper_color"], figure.paper_color);
+}
+function validate_size(where, size) {
+  validate_is_above([...where, "width"], size.width, 0, "integer");
+  validate_is_above([...where, "height"], size.height, 0, "integer");
+}
+function validate_scale_configuration(where, scale) {
+  for (const [field, value] of [
+    ["minimum", scale.minimum],
+    ["maximum", scale.maximum],
+    ["log_regularization", scale.log_regularization]
+  ]) {
+    validate_is_finite([...where, field], value, "float32");
+  }
+  validate_is_range([...where, "minimum"], scale.minimum, [...where, "maximum"], scale.maximum, "float32");
+  const regularization_where = [...where, "log_regularization"];
+  if (scale.log_base === null) {
+    if (scale.log_regularization !== 0) {
+      throw new InvalidGraphError(
+        regularization_where,
+        `non-zero non-log ${location(regularization_where)}: ` + number_text2(scale.log_regularization, "float32")
+      );
+    }
+  } else {
+    validate_is_at_least(regularization_where, scale.log_regularization, 0, "float32");
+    for (const [field, value] of [
+      ["minimum", scale.minimum],
+      ["maximum", scale.maximum]
+    ]) {
+      validate_has_log([...where, field], value, where, scale.log_regularization, "float32");
+    }
+  }
+  validate_is_at_least([...where, "ticks_digits"], scale.ticks_digits, 0, "integer");
+}
+function is_default_scale(scale) {
+  return scale.minimum === null && scale.maximum === null && scale.include_hidden && scale.log_base === null && scale.log_regularization === 0 && !scale.percent;
+}
+function validate_axis_configuration(where, axis) {
+  validate_scale_configuration([...where, "scale"], axis.scale);
+  const position_value_where = [...where, "position_value"];
+  if (axis.position === "ValuePosition") {
+    if (axis.position_value === null) {
+      throw new InvalidGraphError(
+        position_value_where,
+        `must specify ${location(position_value_where)} for a ValuePosition`
+      );
+    }
+    validate_is_finite(position_value_where, axis.position_value, "float32");
+  } else if (axis.position_value !== null) {
+    throw new InvalidGraphError(
+      position_value_where,
+      `can't specify ${location(position_value_where)} w/o a ValuePosition`
+    );
+  }
+  const ticks_angle_where = [...where, "ticks_angle"];
+  validate_is_finite(ticks_angle_where, axis.ticks_angle, "float32");
+  validate_is_at_least(ticks_angle_where, axis.ticks_angle, -90, "float32");
+  validate_is_at_most(ticks_angle_where, axis.ticks_angle, 90, "float32");
+  validate_is_above([...where, "ticks_font_size"], axis.ticks_font_size, 0, "integer");
+  validate_is_color([...where, "grid_color"], axis.grid_color);
+  validate_is_above([...where, "title_font_size"], axis.title_font_size, 0, "integer");
+}
+function validate_line_configuration(where, line) {
+  validate_is_above([...where, "width"], line.width, 0, "float32");
+  validate_is_color([...where, "color"], line.color);
+}
+function validate_band_configuration(where, band, axis) {
+  const offset_where = [...where, "offset"];
+  validate_is_finite(offset_where, band.offset, "float32");
+  if (axis.scale.log_base !== null) {
+    validate_is_above(offset_where, band.offset, 0, "float32");
+  }
+  validate_line_configuration([...where, "line"], band.line);
+}
+function validate_bands_configuration(where, bands, axis) {
+  for (const [field, band] of [
+    ["low", bands.low],
+    ["middle", bands.middle],
+    ["high", bands.high]
+  ]) {
+    validate_band_configuration([...where, field], band, axis);
+  }
+  for (const [low_field, high_field] of [
+    ["low", "middle"],
+    ["middle", "high"],
+    ["low", "high"]
+  ]) {
+    validate_is_range(
+      [...where, low_field, "offset"],
+      bands[low_field].offset,
+      [...where, high_field, "offset"],
+      bands[high_field].offset,
+      "float32"
+    );
+  }
+}
+var LEGEND_FONT_SIZES = [
+  ["font_size", 12],
+  ["title_font_size", 14]
+];
+function validate_legend_configuration(where, legend) {
+  const unless_shown = (field) => new InvalidGraphError(
+    [...where, field],
+    `can't specify ${location([...where, field])} w/o ${location([...where, "show"])}`
+  );
+  for (const [field, value] of [
+    ["width", legend.width],
+    ["height", legend.height],
+    ["column", legend.column],
+    ["order", legend.order]
+  ]) {
+    if (value !== null && !legend.show) {
+      throw unless_shown(field);
+    }
+  }
+  for (const [field, default_size] of LEGEND_FONT_SIZES) {
+    const size = legend[field];
+    if (size !== default_size && !legend.show) {
+      throw unless_shown(field);
+    }
+    validate_is_above([...where, field], size, 0, "integer");
+  }
+  validate_is_above([...where, "width"], legend.width, 0, "integer");
+  const height_where = [...where, "height"];
+  validate_is_finite(height_where, legend.height, "float32");
+  validate_is_above(height_where, legend.height, 0, "float32");
+  validate_is_at_most(height_where, legend.height, 1, "float32");
+  validate_is_at_least([...where, "column"], legend.column, 1, "integer");
+  validate_is_finite([...where, "order"], legend.order, "float32");
+}
+function validate_sizes_configuration(where, sizes) {
+  validate_scale_configuration([...where, "scale"], sizes.scale);
+  validate_legend_configuration([...where, "legend"], sizes.legend);
+  const percent_where = [...where, "scale", "percent"];
+  if (sizes.scale.percent) {
+    throw new InvalidGraphError(
+      percent_where,
+      `unsupported ${location(percent_where)}
+(sizes are not shown as percents)`
+    );
+  }
+  const ticks_digits_where = [...where, "scale", "ticks_digits"];
+  if (sizes.scale.ticks_digits !== null) {
+    throw new InvalidGraphError(
+      ticks_digits_where,
+      `unsupported ${location(ticks_digits_where)}
+(sizes are shown without ticks)`
+    );
+  }
+  if (sizes.fixed !== null) {
+    const fixed_where = [...where, "fixed"];
+    validate_is_finite(fixed_where, sizes.fixed, "float32");
+    validate_is_above(fixed_where, sizes.fixed, 0, "float32");
+    if (!is_default_scale(sizes.scale)) {
+      throw both_specified(fixed_where, [...where, "scale"]);
+    }
+    if (sizes.legend.show) {
+      throw both_specified(fixed_where, [...where, "legend", "show"]);
+    }
+  } else {
+    for (const [field, value] of [
+      ["smallest", sizes.smallest],
+      ["span", sizes.span]
+    ]) {
+      validate_is_finite([...where, field], value, "float32");
+      validate_is_above([...where, field], value, 0, "float32");
+    }
+  }
+}
+function both_specified(where, other_where) {
+  return new InvalidGraphError(where, `can't specify both ${location(where)}
+and ${location(other_where)}`);
+}
+function is_numeric_scale(colors) {
+  const scale = colors.scale;
+  return scale.minimum !== null || scale.maximum !== null || scale.log_base !== null || scale.percent;
+}
+function numeric_scale_text(where) {
+  return `${location([...where, "scale"])}.(minimum,maximum,log_base,percent)`;
+}
+function validate_colors_configuration(where, colors) {
+  validate_scale_configuration([...where, "scale"], colors.scale);
+  validate_legend_configuration([...where, "legend"], colors.legend);
+  const palette_where = [...where, "palette"];
+  const palette = colors.palette;
+  if (colors.fixed !== null) {
+    const fixed_where = [...where, "fixed"];
+    if (palette !== null) {
+      throw both_specified(fixed_where, palette_where);
+    }
+    if (is_numeric_scale(colors)) {
+      throw new InvalidGraphError(
+        fixed_where,
+        `can't specify both ${location(fixed_where)}
+and any of ${numeric_scale_text(where)}`
+      );
+    }
+    if (colors.legend.show) {
+      throw both_specified(fixed_where, [...where, "legend", "show"]);
+    }
+    validate_is_color(fixed_where, colors.fixed);
+  }
+  switch (palette?.kind) {
+    case void 0:
+    case "AutomaticColors":
+      break;
+    case "NamedPalette":
+      validate_named_palette([...palette_where, "name"], palette.name);
+      break;
+    case "ContinuousPalette":
+      validate_continuous_palette(where, palette, colors.scale);
+      break;
+    case "CategoricalPalette":
+      validate_categorical_palette(palette_where, palette);
+      if (is_numeric_scale(colors)) {
+        throw new InvalidGraphError(
+          palette_where,
+          `can't specify both categorical ${location(palette_where)}
+and any of ${numeric_scale_text(where)}`
+        );
+      }
+      break;
+  }
+}
+var FRACTIONS_SUFFIXES = /* @__PURE__ */ new Set(["z", "c"]);
+var FRACTION_COLOR_SUFFIXES = /* @__PURE__ */ new Set(["o", "u"]);
+function validate_named_palette(where, name) {
+  const [scale_name = "", ...suffixes] = name.split("_");
+  if (!NAMED_COLOR_SCALES.has(scale_name)) {
+    throw new InvalidGraphError(where, `invalid ${location(where)}: ${scale_name}`);
+  }
+  for (const suffix of suffixes) {
+    if (!is_palette_suffix(suffix.split(":"))) {
+      throw new InvalidGraphError(where, `invalid ${location(where)}: ${name}`);
+    }
+  }
+}
+function is_palette_suffix(parts) {
+  const [kind, first, second] = parts;
+  if (kind === void 0 || first === void 0 || second === void 0 || parts.length !== 3) {
+    return parts.length === 1 && kind === "r";
+  }
+  if (FRACTIONS_SUFFIXES.has(kind)) {
+    return is_fraction(first) && is_fraction(second);
+  }
+  return FRACTION_COLOR_SUFFIXES.has(kind) && is_fraction(first) && is_color(second);
+}
+function is_fraction(text) {
+  const number = text.trim() === "" ? NaN : Number(text);
+  return number >= 0 && number < 1;
+}
+function validate_continuous_palette(where, palette, scale) {
+  const values_where = [...where, "palette", "values"];
+  const colors_where = [...where, "palette", "colors"];
+  const values = palette.values;
+  validate_vector_is_not_empty(values_where, values);
+  validate_vector_length(colors_where, palette.colors, values_where, values.length);
+  validate_vector_entries(values_where, values, null, (value, value_where, index) => {
+    const next_value = values[index + 1];
+    if (next_value !== void 0 && value > next_value) {
+      throw new InvalidGraphError(
+        value_where,
+        `palette value ${location(value_where)}: ${number_text2(value, "float32")}
+is above value ${location([...values_where, index + 1])}: ${number_text2(next_value, "float32")}`
+      );
+    }
+  });
+  validate_vector_entries(colors_where, palette.colors, null, (color, color_where) => {
+    validate_is_color(color_where, color);
+  });
+  const last_index = values.length - 1;
+  const first_value = values[0] ?? null;
+  const last_value = values[last_index] ?? null;
+  validate_is_range([...values_where, 0], first_value, [...values_where, last_index], last_value, "float32");
+  const minimum_where = [...where, "scale", "minimum"];
+  if (scale.minimum !== null && last_value !== null && scale.minimum >= last_value) {
+    throw new InvalidGraphError(
+      minimum_where,
+      `range low limit ${location(minimum_where)}: ${number_text2(scale.minimum, "float32")}
+is not below palette value ${location([...values_where, last_index])}: ` + number_text2(last_value, "float32")
+    );
+  }
+  const maximum_where = [...where, "scale", "maximum"];
+  if (scale.maximum !== null && first_value !== null && scale.maximum <= first_value) {
+    throw new InvalidGraphError(
+      maximum_where,
+      `range high limit ${location(maximum_where)}: ${number_text2(scale.maximum, "float32")}
+is not above palette value ${location([...values_where, 0])}: ${number_text2(first_value, "float32")}`
+    );
+  }
+  if (scale.log_base !== null) {
+    validate_has_log([...values_where, 0], first_value, [...where, "scale"], scale.log_regularization, "float32");
+  }
+}
+function validate_categorical_palette(where, palette) {
+  const keys_where = [...where, "keys"];
+  const colors_where = [...where, "colors"];
+  if (palette.keys.length === 0) {
+    throw new InvalidGraphError(where, `empty dict ${location(where)}`);
+  }
+  validate_vector_length(colors_where, palette.colors, keys_where, palette.keys.length);
+  validate_vector_entries(keys_where, palette.keys, null, (key, key_where, index) => {
+    if (palette.keys.indexOf(key) !== index) {
+      throw new InvalidGraphError(key_where, `duplicate key ${location(key_where)}: ${key}`);
+    }
+  });
+  validate_vector_entries(colors_where, palette.colors, null, (color, color_where) => {
+    validate_is_color(color_where, color);
+  });
+}
+function validate_hover_lines_length(where, hover_lines, base_where, n_entities) {
+  hover_lines.forEach((line, index) => {
+    const entries = line.kind === "VectorHoverTexts" ? line.texts : line.values;
+    validate_vector_length([...where, "hover_lines", index], entries, base_where, n_entities);
+  });
+}
+function validate_hover_formats(where, hover_lines) {
+  hover_lines.forEach((line, index) => {
+    if (line.kind === "VectorHoverValues" && line.hover_format !== null) {
+      const line_where = [...where, "hover_lines", index];
+      const format_where = [...line_where, "hover_format"];
+      if (is_string_vector(line.values)) {
+        const values_where = [...line_where, "values"];
+        throw new InvalidGraphError(
+          format_where,
+          `can't specify ${location(format_where)}
+for the strings in ${location(values_where)}`
+        );
+      }
+      validate_hover_format(format_where, line.hover_format);
+    }
+  });
+}
+function validate_hover_format(where, hover_format) {
+  switch (hover_format.kind) {
+    case "LogFormat":
+      validate_hover_format([...where, "format"], hover_format.format);
+      break;
+    case "ScientificFormat":
+      validate_is_at_least([...where, "digits"], hover_format.digits, 0, "integer");
+      break;
+    case "NumberFormat":
+    case "PercentFormat": {
+      const digits_where = [...where, "digits"];
+      const sigdigits_where = [...where, "sigdigits"];
+      if (hover_format.digits !== null && hover_format.sigdigits !== null) {
+        throw both_specified(digits_where, sigdigits_where);
+      }
+      if (hover_format.digits === null && hover_format.sigdigits === null) {
+        throw new InvalidGraphError(
+          digits_where,
+          `must specify ${location(digits_where)}
+or ${location(sigdigits_where)}`
+        );
+      }
+      validate_is_at_least(digits_where, hover_format.digits, 0, "integer");
+      validate_is_at_least(sigdigits_where, hover_format.sigdigits, 1, "integer");
+      break;
+    }
+  }
+}
+function validate_entities_order(where, entities, base_where, n_entities) {
+  validate_vector_length([...where, "order"], entities.order, base_where, n_entities);
+}
+var PLOTLY_DEFAULT_WIDTH = 700;
+var PLOTLY_DEFAULT_HEIGHT = 450;
+var SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
+var SOME_GRAPHS_AXIS_LINES_KEY = "some_graphs_axis_lines";
+function sind(degrees) {
+  const reduced = degrees % 360;
+  const magnitude = Math.abs(reduced);
+  const sign = Math.sign(reduced);
+  if (reduced === 0) {
+    return reduced;
+  } else if (magnitude < 45) {
+    return Math.sin(radians(reduced));
+  } else if (magnitude <= 135) {
+    return sign * Math.cos(radians(90 - magnitude));
+  } else if (magnitude === 180) {
+    return sign * 0;
+  } else if (magnitude < 225) {
+    return Math.sin(radians((180 - magnitude) * sign));
+  } else if (magnitude <= 315) {
+    return -sign * Math.cos(radians(270 - magnitude));
+  } else {
+    return Math.sin(radians(reduced - sign * 360));
+  }
+}
+function cosd(degrees) {
+  const magnitude = Math.abs(degrees % 360);
+  if (magnitude <= 45) {
+    return Math.cos(radians(magnitude));
+  } else if (magnitude < 135) {
+    return Math.sin(radians(90 - magnitude));
+  } else if (magnitude <= 225) {
+    return -Math.cos(radians(180 - magnitude));
+  } else if (magnitude < 315) {
+    return Math.sin(radians(magnitude - 270));
+  } else {
+    return Math.cos(radians(360 - magnitude));
+  }
+}
+function atand(y, x) {
+  return Math.atan2(y, x) * (180 / Math.PI);
+}
+function radians(degrees) {
+  return degrees * (Math.PI / 180);
+}
+var FLOAT32_MAXIMAL_DIGITS = 9;
+function float32_text(value) {
+  const float32_value = Math.fround(value);
+  if (!Number.isFinite(float32_value)) {
+    return String(value);
+  }
+  for (let digits = 1; digits < FLOAT32_MAXIMAL_DIGITS; digits += 1) {
+    const short_value = Number(float32_value.toPrecision(digits));
+    if (Math.fround(short_value) === float32_value) {
+      return String(short_value);
+    }
+  }
+  return String(Number(float32_value.toPrecision(FLOAT32_MAXIMAL_DIGITS)));
+}
+function hover_lines_texts(hover_lines) {
+  return joined_hovers(...hover_lines.map(hover_line_texts));
+}
+function hover_line_texts(line) {
+  if (line.kind === "VectorHoverTexts") {
+    return line.texts;
+  }
+  const texts = hover_strings(line.values, line.hover_format);
+  const title = line.title;
+  return title === null ? texts : texts.map((text) => `${title}: ${text}`);
+}
+var DEFAULT_HOVER_FORMAT = new NumberFormat({ sigdigits: 3 });
+function hover_strings(values, hover_format) {
+  if (is_string_vector(values)) {
+    return values;
+  } else if (hover_format !== null) {
+    return Array.from(values, (value) => hover_text(value, hover_format));
+  } else if (values instanceof Float32Array || values instanceof Float64Array) {
+    return Array.from(values, (value) => hover_text(value, DEFAULT_HOVER_FORMAT));
+  } else {
+    return Array.from(values, String);
+  }
+}
+function hover_text(value, hover_format) {
+  switch (hover_format.kind) {
+    case "NumberFormat":
+      return number_text(value, hover_format);
+    case "PercentFormat":
+      return percent_text(value, hover_format);
+    case "ScientificFormat":
+      return scientific_text(value, hover_format);
+    case "LogFormat": {
+      const text = hover_text(value, hover_format.format);
+      const log_base = hover_format.log_base;
+      if (log_base === null || value <= 0) {
+        return text;
+      }
+      const base = log_base === "Log2Base" ? 2 : 10;
+      const scale = hover_format.percent ? 100 : 1;
+      const exponent = number_text(Math.log(scale * value) / Math.log(base), {
+        digits: 2,
+        separated: false
+      });
+      return `${text} (<sub>${String(base)}</sub>${exponent})`;
+    }
+  }
+}
+function joined_hovers(...parts) {
+  let joined = null;
+  for (const part of parts) {
+    if (part !== null) {
+      const joined_so_far = joined;
+      joined = joined_so_far === null ? [...part] : part.map((hover, index) => joined_hover(joined_so_far[index], hover));
+    }
+  }
+  return joined;
+}
+function joined_hover(first_hover, second_hover) {
+  const first_lines = first_hover.split("<br>");
+  const added_lines = second_hover.split("<br>").filter((line) => line !== "" && !first_lines.includes(line));
+  if (added_lines.length === 0) {
+    return first_hover;
+  } else if (first_hover === "") {
+    return added_lines.join("<br>");
+  } else {
+    return `${first_hover}<br>${added_lines.join("<br>")}`;
+  }
+}
+
+// src/render/utilities.ts
+var import_color3 = __toESM(require_color(), 1);
+
+// src/render/lato_metrics.ts
+var UNITS_PER_EM = 2e3;
+var WIDEST_ADVANCE = 2327;
+var GLYPHS = {
+  " ": [512, 0, 0],
+  "!": [538, 1, 1],
+  '"': [741, 2, 2],
+  "#": [1160, 1, 3],
+  $: [1160, 1, 3],
+  "%": [1603, 1, 3],
+  "&": [1424, 3, 4],
+  "'": [408, 2, 2],
+  "(": [534, 4, 3],
+  ")": [534, 1, 5],
+  "*": [850, 5, 6],
+  "+": [1160, 1, 3],
+  ",": [454, 6, 7],
+  "-": [743, 7, 8],
+  ".": [472, 8, 9],
+  "/": [904, 9, 10],
+  "0": [1160, 1, 3],
+  "1": [1160, 1, 3],
+  "2": [1160, 1, 3],
+  "3": [1160, 1, 3],
+  "4": [1160, 1, 3],
+  "5": [1160, 1, 3],
+  "6": [1160, 1, 3],
+  "7": [1160, 1, 3],
+  "8": [1160, 1, 3],
+  "9": [1160, 1, 3],
+  ":": [500, 10, 11],
+  ";": [523, 11, 12],
+  "<": [1160, 1, 3],
+  "=": [1160, 1, 3],
+  ">": [1160, 1, 3],
+  "?": [895, 1, 13],
+  "@": [1673, 12, 14],
+  A: [1354, 13, 15],
+  B: [1293, 14, 16],
+  C: [1336, 15, 17],
+  D: [1521, 16, 16],
+  E: [1155, 17, 16],
+  F: [1131, 18, 16],
+  G: [1461, 19, 17],
+  H: [1527, 20, 16],
+  I: [560, 20, 16],
+  J: [845, 21, 18],
+  K: [1325, 22, 16],
+  L: [1027, 23, 16],
+  M: [1857, 20, 16],
+  N: [1527, 20, 16],
+  O: [1601, 24, 17],
+  P: [1201, 25, 16],
+  Q: [1601, 26, 17],
+  R: [1253, 27, 16],
+  S: [1085, 28, 19],
+  T: [1181, 29, 20],
+  U: [1471, 30, 21],
+  V: [1354, 31, 22],
+  W: [2071, 32, 23],
+  X: [1298, 33, 24],
+  Y: [1248, 34, 25],
+  Z: [1204, 35, 26],
+  "[": [612, 36, 3],
+  "\\": [904, 37, 27],
+  "]": [612, 1, 28],
+  "^": [1160, 1, 3],
+  _: [918, 1, 3],
+  "`": [800, 1, 3],
+  a: [994, 38, 29],
+  b: [1120, 39, 30],
+  c: [955, 40, 31],
+  d: [1120, 41, 32],
+  e: [1056, 42, 31],
+  f: [701, 43, 33],
+  g: [1040, 44, 34],
+  h: [1116, 45, 30],
+  i: [480, 46, 35],
+  j: [480, 46, 36],
+  k: [1016, 47, 30],
+  l: [472, 48, 37],
+  m: [1645, 45, 38],
+  n: [1116, 45, 38],
+  o: [1134, 49, 31],
+  p: [1121, 39, 38],
+  q: [1120, 50, 32],
+  r: [728, 51, 38],
+  s: [866, 52, 39],
+  t: [717, 53, 40],
+  u: [1115, 50, 41],
+  v: [1032, 54, 42],
+  w: [1571, 55, 43],
+  x: [996, 56, 44],
+  y: [1031, 57, 45],
+  z: [904, 58, 46],
+  "{": [602, 59, 3],
+  "|": [501, 1, 47],
+  "}": [602, 1, 48],
+  "~": [1160, 1, 3],
+  "\xA0": [512, 0, 0],
+  "\xA1": [504, 60, 3],
+  "\xA2": [1160, 1, 3],
+  "\xA3": [1160, 1, 3],
+  "\xA4": [1160, 1, 3],
+  "\xA5": [1160, 1, 3],
+  "\xA6": [507, 1, 3],
+  "\xA7": [990, 1, 3],
+  "\xA8": [800, 1, 3],
+  "\xA9": [1663, 1, 49],
+  "\xAA": [735, 1, 50],
+  "\xAB": [858, 61, 51],
+  "\xAC": [1160, 1, 3],
+  "\xAD": [743, 7, 8],
+  "\xAE": [1663, 1, 52],
+  "\xAF": [800, 1, 3],
+  "\xB0": [829, 1, 3],
+  "\xB1": [1160, 1, 3],
+  "\xB2": [668, 1, 3],
+  "\xB3": [668, 1, 3],
+  "\xB4": [800, 1, 3],
+  "\xB5": [1299, 1, 3],
+  "\xB6": [1401, 1, 3],
+  "\xB7": [520, 62, 53],
+  "\xB8": [800, 1, 3],
+  "\xB9": [668, 1, 3],
+  "\xBA": [804, 1, 54],
+  "\xBB": [859, 63, 55],
+  "\xBC": [1468, 1, 3],
+  "\xBD": [1451, 1, 3],
+  "\xBE": [1484, 1, 3],
+  "\xBF": [880, 64, 3],
+  "\xC0": [1354, 13, 15],
+  "\xC1": [1354, 13, 15],
+  "\xC2": [1354, 13, 15],
+  "\xC3": [1354, 13, 15],
+  "\xC4": [1354, 13, 15],
+  "\xC5": [1354, 13, 15],
+  "\xC6": [1861, 65, 56],
+  "\xC7": [1336, 66, 17],
+  "\xC8": [1155, 65, 16],
+  "\xC9": [1155, 65, 16],
+  "\xCA": [1155, 65, 16],
+  "\xCB": [1155, 65, 16],
+  "\xCC": [560, 20, 16],
+  "\xCD": [560, 20, 16],
+  "\xCE": [560, 67, 57],
+  "\xCF": [560, 68, 58],
+  "\xD0": [1537, 16, 59],
+  "\xD1": [1527, 20, 16],
+  "\xD2": [1601, 24, 17],
+  "\xD3": [1601, 24, 17],
+  "\xD4": [1601, 24, 17],
+  "\xD5": [1601, 24, 17],
+  "\xD6": [1601, 24, 17],
+  "\xD7": [1160, 1, 3],
+  "\xD8": [1601, 24, 17],
+  "\xD9": [1471, 69, 21],
+  "\xDA": [1471, 69, 21],
+  "\xDB": [1471, 69, 21],
+  "\xDC": [1471, 69, 21],
+  "\xDD": [1248, 70, 25],
+  "\xDE": [1197, 71, 16],
+  "\xDF": [1160, 72, 60],
+  "\xE0": [994, 38, 61],
+  "\xE1": [994, 38, 29],
+  "\xE2": [994, 38, 62],
+  "\xE3": [994, 38, 63],
+  "\xE4": [994, 38, 64],
+  "\xE5": [994, 38, 29],
+  "\xE6": [1610, 42, 29],
+  "\xE7": [956, 40, 31],
+  "\xE8": [1056, 42, 65],
+  "\xE9": [1056, 42, 31],
+  "\xEA": [1056, 42, 66],
+  "\xEB": [1056, 42, 67],
+  "\xEC": [480, 73, 68],
+  "\xED": [480, 74, 69],
+  "\xEE": [480, 75, 70],
+  "\xEF": [480, 76, 71],
+  "\xF0": [1132, 77, 72],
+  "\xF1": [1116, 45, 38],
+  "\xF2": [1134, 49, 73],
+  "\xF3": [1134, 49, 31],
+  "\xF4": [1134, 49, 74],
+  "\xF5": [1134, 49, 31],
+  "\xF6": [1134, 49, 75],
+  "\xF7": [1160, 1, 3],
+  "\xF8": [1133, 78, 76],
+  "\xF9": [1115, 50, 77],
+  "\xFA": [1115, 50, 41],
+  "\xFB": [1115, 50, 41],
+  "\xFC": [1115, 50, 41],
+  "\xFD": [1031, 57, 45],
+  "\xFE": [1121, 39, 78],
+  "\xFF": [1031, 57, 45],
+  "\u2000": [1e3, 1, 3],
+  "\u2001": [1500, 1, 3],
+  "\u2002": [1e3, 1, 3],
+  "\u2003": [1500, 1, 3],
+  "\u2004": [666, 1, 3],
+  "\u2005": [500, 1, 3],
+  "\u2006": [333, 1, 3],
+  "\u2007": [1160, 1, 3],
+  "\u2008": [425, 1, 3],
+  "\u2009": [250, 1, 3],
+  "\u200A": [125, 1, 3],
+  "\u200B": [0, 1, 3],
+  "\u200C": [0, 1, 3],
+  "\u200D": [0, 1, 3],
+  "\u200E": [0, 1, 3],
+  "\u200F": [0, 1, 3],
+  "\u2010": [743, 7, 8],
+  "\u2012": [1080, 1, 3],
+  "\u2013": [1160, 1, 3],
+  "\u2014": [1587, 7, 8],
+  "\u2015": [1587, 7, 8],
+  "\u2016": [886, 1, 3],
+  "\u2017": [921, 1, 3],
+  "\u2018": [428, 79, 79],
+  "\u2019": [427, 80, 80],
+  "\u201A": [431, 81, 81],
+  "\u201B": [427, 82, 82],
+  "\u201C": [731, 79, 79],
+  "\u201D": [731, 80, 80],
+  "\u201E": [735, 81, 81],
+  "\u201F": [731, 83, 83],
+  "\u2020": [1160, 1, 3],
+  "\u2021": [1160, 1, 3],
+  "\u2022": [1160, 1, 3],
+  "\u2026": [1500, 1, 9],
+  "\u202F": [500, 1, 3],
+  "\u2030": [2327, 1, 3],
+  "\u2032": [654, 1, 3],
+  "\u2033": [1046, 1, 3],
+  "\u2034": [1433, 1, 3],
+  "\u2039": [562, 61, 51],
+  "\u203A": [563, 63, 55],
+  "\u203C": [931, 1, 1],
+  "\u203D": [972, 1, 84],
+  "\u203E": [1288, 1, 3],
+  "\u2044": [280, 1, 3],
+  "\u205E": [520, 1, 3],
+  "\u205F": [400, 1, 3],
+  "\u2212": [1160, 1, 3],
+  ffi: [1775, 84, 33],
+  fi: [1145, 84, 85],
+  ffb: [2458, 39, 33],
+  ffh: [2453, 45, 33],
+  ffj: [1775, 84, 33],
+  ffk: [2354, 47, 33],
+  fft: [2e3, 53, 33],
+  ffl: [1808, 48, 33],
+  "ff\xEC": [1773, 84, 33],
+  "ff\xED": [1774, 85, 33],
+  "ff\xEE": [1774, 86, 33],
+  "ff\xEF": [1774, 87, 33],
+  fb: [1828, 39, 33],
+  ff: [1331, 88, 33],
+  fh: [1823, 45, 33],
+  fj: [1145, 84, 85],
+  fk: [1723, 47, 33],
+  ft: [1369, 53, 33],
+  fl: [1179, 48, 86],
+  "f\xEC": [1145, 84, 87],
+  "f\xED": [1144, 89, 33],
+  "f\xEE": [1144, 90, 33],
+  "f\xEF": [1144, 91, 33],
+  ttf: [2024, 43, 40],
+  tti: [1861, 46, 40],
+  "tt\xEC": [1861, 92, 40],
+  "tt\xED": [1859, 85, 40],
+  "tt\xEE": [1861, 93, 40],
+  "tt\xEF": [1861, 94, 40],
+  tf: [1375, 43, 40],
+  ti: [1232, 46, 40],
+  tt: [1366, 53, 40],
+  "t\xEC": [1232, 95, 40],
+  "t\xED": [1230, 96, 40],
+  "t\xEE": [1232, 97, 40],
+  "t\xEF": [1232, 98, 40]
+};
+var LIGATURE_LOOKUPS = [
+  { f: ["ffi", "fi"] },
+  {
+    f: [
+      "ffb",
+      "ffh",
+      "ffj",
+      "ffk",
+      "fft",
+      "ffl",
+      "ff\xEC",
+      "ff\xED",
+      "ff\xEE",
+      "ff\xEF",
+      "fb",
+      "ff",
+      "fh",
+      "fj",
+      "fk",
+      "ft",
+      "fl",
+      "f\xEC",
+      "f\xED",
+      "f\xEE",
+      "f\xEF"
+    ],
+    t: [
+      "ttf",
+      "tti",
+      "tt\xEC",
+      "tt\xED",
+      "tt\xEE",
+      "tt\xEF",
+      "tf",
+      "ti",
+      "tt",
+      "t\xEC",
+      "t\xED",
+      "t\xEE",
+      "t\xEF"
+    ]
+  }
+];
+var KERNING = [
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -67,
+    0,
+    0,
+    -58,
+    0,
+    -60,
+    0,
+    -72,
+    0,
+    0,
+    -78,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    -41,
+    0,
+    -50,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -76,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    -33,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    -36,
+    0,
+    0,
+    -204,
+    0,
+    -204,
+    -98,
+    0,
+    0,
+    0,
+    0,
+    -113,
+    0,
+    0,
+    -141,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    0,
+    -41,
+    -50,
+    0,
+    -29,
+    0,
+    0,
+    0,
+    0,
+    -25,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -50,
+    0,
+    0,
+    0,
+    0,
+    -172,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    -29,
+    -29,
+    -29,
+    -41,
+    -41,
+    -41,
+    33,
+    0,
+    44,
+    25,
+    -45,
+    -41,
+    -41,
+    -41,
+    -41,
+    0,
+    0,
+    0,
+    0,
+    -204,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -56,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    46,
+    0,
+    0,
+    19,
+    0,
+    -99,
+    0,
+    -85,
+    -61,
+    39,
+    -108,
+    17,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -34,
+    0,
+    32,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    52,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -55,
+    0,
+    -64,
+    -64,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    14,
+    0,
+    0,
+    14,
+    0,
+    0,
+    0,
+    -38,
+    0,
+    -60,
+    -57,
+    -33,
+    0,
+    0,
+    32,
+    0,
+    0,
+    -37,
+    -38,
+    -44,
+    -46,
+    -39,
+    0,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -38,
+    -38,
+    -38,
+    -38,
+    -60,
+    -60,
+    -60,
+    47,
+    0,
+    0,
+    23,
+    -50,
+    -60,
+    -60,
+    -60,
+    -60,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    -33,
+    -33
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -112,
+    0,
+    0,
+    -140,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    -54,
+    -62,
+    0,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    -37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -172,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    -40,
+    -40,
+    -40,
+    -54,
+    -54,
+    -54,
+    0,
+    0,
+    13,
+    37,
+    -55,
+    -54,
+    -54,
+    -54,
+    -54,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -204,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -51,
+    0,
+    0,
+    -141,
+    -45,
+    -151,
+    -108,
+    0,
+    -161,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -71,
+    -46,
+    0,
+    -75,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -214,
+    -213,
+    0,
+    -214,
+    -227,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -109,
+    0,
+    -122,
+    0,
+    -62,
+    -33,
+    -48,
+    -129,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    0,
+    -25,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -69,
+    0,
+    -88,
+    -88,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -204,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    0,
+    -141,
+    -40,
+    -147,
+    -107,
+    0,
+    -165,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -68,
+    -43,
+    0,
+    -75,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -214,
+    -213,
+    0,
+    -214,
+    -236,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -447,
+    0,
+    0,
+    0,
+    0,
+    -113,
+    0,
+    0,
+    -114,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -80,
+    0,
+    -91,
+    -92,
+    0,
+    -84,
+    0,
+    0,
+    0,
+    -56,
+    -75,
+    0,
+    -51,
+    0,
+    0,
+    -33,
+    0,
+    -41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -149,
+    0,
+    0,
+    0,
+    0,
+    -80,
+    -80,
+    -80,
+    -80,
+    -91,
+    -91,
+    -91,
+    49,
+    0,
+    0,
+    0,
+    -66,
+    -91,
+    -91,
+    -91,
+    -91,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -106,
+    0,
+    -40,
+    0,
+    0,
+    -75,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -104,
+    0,
+    -38,
+    0,
+    0,
+    -74,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -65,
+    0,
+    -32,
+    0,
+    0,
+    -67,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    -67,
+    0,
+    -114,
+    0,
+    0,
+    0,
+    -113,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -37,
+    0,
+    0,
+    -141,
+    -33,
+    -108,
+    -86,
+    0,
+    -140,
+    0,
+    -113,
+    -36,
+    0,
+    0,
+    -27,
+    -22,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    -25,
+    -80,
+    -59,
+    0,
+    -85,
+    0,
+    0,
+    -33,
+    0,
+    -98,
+    0,
+    0,
+    0,
+    -110,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -27,
+    -27,
+    -27,
+    0,
+    0,
+    0,
+    0,
+    -24,
+    -27,
+    -27,
+    -27,
+    -27,
+    -25,
+    0,
+    -118,
+    -112,
+    0,
+    -132,
+    -132,
+    -38,
+    -44,
+    -44,
+    -44
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -20,
+    0,
+    0,
+    -20,
+    0,
+    -35,
+    0,
+    -27,
+    -16,
+    -21,
+    -46,
+    0,
+    0,
+    -40,
+    -16,
+    -20,
+    -15,
+    -15,
+    -29,
+    -37,
+    -21,
+    -21,
+    -20,
+    -22,
+    -41,
+    -30,
+    -21,
+    -24,
+    -15,
+    -37,
+    -25,
+    -33,
+    0,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    0,
+    -20,
+    -16,
+    -16,
+    -16,
+    -16,
+    -15,
+    -15,
+    -15,
+    -21,
+    -21,
+    1,
+    -21,
+    -15,
+    -15,
+    -15,
+    -15,
+    -15,
+    -21,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    -29,
+    -29
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -20,
+    -16,
+    -26,
+    -23,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -30,
+    -16,
+    -33,
+    -23,
+    0,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -20,
+    -20,
+    -20,
+    0,
+    0,
+    22,
+    43,
+    -18,
+    -20,
+    -20,
+    -20,
+    -20,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -26,
+    -26,
+    -26
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    -53,
+    0,
+    -45,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    -39,
+    0,
+    0,
+    -73,
+    0,
+    -66,
+    0,
+    -42,
+    -24,
+    -57,
+    -78,
+    -34,
+    0,
+    -51,
+    -26,
+    -19,
+    -14,
+    -14,
+    -11,
+    -24,
+    -20,
+    -20,
+    -19,
+    -21,
+    -17,
+    0,
+    -16,
+    0,
+    0,
+    -32,
+    0,
+    -22,
+    0,
+    -43,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -69,
+    0,
+    0,
+    0,
+    -19,
+    -26,
+    -26,
+    -26,
+    -26,
+    -14,
+    -14,
+    -14,
+    -20,
+    -20,
+    -20,
+    -20,
+    -18,
+    -14,
+    -14,
+    -14,
+    -14,
+    -16,
+    -19,
+    0,
+    0,
+    -40,
+    0,
+    0,
+    0,
+    -11,
+    -11,
+    -11
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -31,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    0,
+    -48,
+    -42,
+    -42,
+    -29,
+    0,
+    0,
+    0,
+    -27,
+    -16,
+    -44,
+    -43,
+    -46,
+    -35,
+    0,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -26,
+    -15,
+    -15,
+    -15,
+    -15,
+    -48,
+    -48,
+    -48,
+    21,
+    -11,
+    27,
+    15,
+    -47,
+    -48,
+    -48,
+    -48,
+    -48,
+    -43,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -42,
+    -42,
+    -42
+  ],
+  [
+    -46,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -181,
+    -29,
+    -190,
+    -91,
+    -27,
+    -24,
+    0,
+    0,
+    -116,
+    0,
+    -13,
+    -186,
+    -37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -142,
+    -18,
+    -87,
+    -89,
+    -46,
+    -97,
+    0,
+    0,
+    -18,
+    -86,
+    -91,
+    -44,
+    -75,
+    -32,
+    -27,
+    -58,
+    -31,
+    -79,
+    0,
+    0,
+    0,
+    0,
+    -45,
+    0,
+    0,
+    0,
+    -41,
+    -170,
+    0,
+    0,
+    0,
+    -57,
+    -142,
+    -142,
+    -142,
+    -142,
+    -87,
+    -87,
+    -87,
+    29,
+    -37,
+    35,
+    23,
+    -105,
+    -87,
+    -87,
+    -87,
+    -87,
+    -75,
+    -18,
+    0,
+    0,
+    -179,
+    0,
+    0,
+    0,
+    -46,
+    -46,
+    -46
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -25,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    0,
+    -11,
+    -14,
+    -12,
+    -12,
+    -32,
+    -22,
+    -12,
+    -12,
+    -14,
+    -16,
+    -13,
+    -32,
+    -17,
+    -35,
+    -21,
+    -17,
+    -38,
+    -17,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -16,
+    0,
+    0,
+    0,
+    -14,
+    -11,
+    -11,
+    -11,
+    -11,
+    -12,
+    -12,
+    -12,
+    -12,
+    -12,
+    -12,
+    5,
+    -12,
+    -12,
+    -12,
+    -12,
+    -12,
+    -17,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    -32,
+    -32
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -30,
+    -15,
+    -31,
+    -30,
+    -30,
+    -33,
+    -15,
+    -15,
+    -15,
+    -15,
+    -30,
+    -29,
+    -18,
+    -24,
+    -17,
+    0,
+    -23,
+    -22,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -30,
+    -30,
+    -30,
+    -30,
+    -31,
+    -31,
+    -31,
+    -15,
+    -15,
+    -15,
+    -15,
+    -34,
+    -31,
+    -31,
+    -31,
+    -31,
+    -18,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -30,
+    -30,
+    -30
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    0,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -19,
+    0,
+    0,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    -18,
+    -36,
+    -35,
+    -25,
+    -43,
+    -17,
+    -17,
+    -18,
+    -23,
+    -42,
+    -23,
+    -28,
+    -16,
+    0,
+    -21,
+    -16,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    0,
+    0,
+    0,
+    -18,
+    -40,
+    -40,
+    -40,
+    -40,
+    -36,
+    -36,
+    -36,
+    -17,
+    -17,
+    -3,
+    -17,
+    -40,
+    -36,
+    -36,
+    -36,
+    -36,
+    -28,
+    -18,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -25,
+    -25,
+    -25
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -58,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -86,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -12,
+    0,
+    -76,
+    -62,
+    -49,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -72,
+    -51,
+    -103,
+    -79,
+    0,
+    -104,
+    0,
+    0,
+    0,
+    -42,
+    0,
+    -57,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -12,
+    -12,
+    -12,
+    -12,
+    -76,
+    -76,
+    -76,
+    58,
+    0,
+    0,
+    12,
+    -73,
+    -76,
+    -76,
+    -76,
+    -54,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -49,
+    -49,
+    -49
+  ],
+  [
+    -60,
+    0,
+    -197,
+    0,
+    0,
+    0,
+    -207,
+    0,
+    -142,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -67,
+    0,
+    0,
+    -188,
+    -52,
+    -176,
+    -129,
+    0,
+    -189,
+    0,
+    -141,
+    0,
+    0,
+    0,
+    -73,
+    -57,
+    -65,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -11,
+    -88,
+    -57,
+    -184,
+    -141,
+    0,
+    -187,
+    0,
+    0,
+    0,
+    -51,
+    -204,
+    -93,
+    -51,
+    -287,
+    -205,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -73,
+    -73,
+    -73,
+    0,
+    0,
+    0,
+    0,
+    -68,
+    -73,
+    -73,
+    -73,
+    -73,
+    -57,
+    0,
+    -200,
+    -200,
+    0,
+    -201,
+    -204,
+    -44,
+    -65,
+    -65,
+    -65
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -39,
+    0,
+    -53,
+    0,
+    -47,
+    -33,
+    0,
+    0,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    -73,
+    0,
+    -64,
+    0,
+    -40,
+    -24,
+    -55,
+    -76,
+    -33,
+    0,
+    -50,
+    -26,
+    -19,
+    -13,
+    -14,
+    -11,
+    -23,
+    -19,
+    -19,
+    -19,
+    -20,
+    -16,
+    0,
+    -15,
+    0,
+    0,
+    -31,
+    0,
+    -22,
+    0,
+    -41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -67,
+    0,
+    0,
+    0,
+    -19,
+    -26,
+    -26,
+    -26,
+    -26,
+    -13,
+    -13,
+    -13,
+    -19,
+    -19,
+    -19,
+    -19,
+    -17,
+    -13,
+    -13,
+    -13,
+    -13,
+    -15,
+    -19,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    0,
+    -11,
+    -11,
+    -11
+  ],
+  [
+    -55,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -191,
+    -51,
+    -201,
+    -90,
+    0,
+    0,
+    0,
+    0,
+    -100,
+    0,
+    0,
+    -164,
+    0,
+    0,
+    0,
+    -17,
+    0,
+    -25,
+    -30,
+    0,
+    0,
+    0,
+    -32,
+    -11,
+    -53,
+    -54,
+    0,
+    -41,
+    0,
+    0,
+    -11,
+    -19,
+    -25,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    0,
+    0,
+    -164,
+    0,
+    0,
+    0,
+    -11,
+    -32,
+    -32,
+    -32,
+    -32,
+    -53,
+    -53,
+    -53,
+    0,
+    0,
+    35,
+    0,
+    -88,
+    -53,
+    -53,
+    -53,
+    -53,
+    -13,
+    -11,
+    0,
+    0,
+    -193,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -39,
+    0,
+    -53,
+    0,
+    -47,
+    -33,
+    0,
+    0,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    -73,
+    0,
+    -64,
+    0,
+    -40,
+    -24,
+    -55,
+    -76,
+    -33,
+    0,
+    -11,
+    -26,
+    -19,
+    -13,
+    -14,
+    -11,
+    -23,
+    -19,
+    -19,
+    -19,
+    -20,
+    -16,
+    0,
+    -15,
+    0,
+    0,
+    -31,
+    0,
+    -22,
+    0,
+    -9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -67,
+    0,
+    0,
+    0,
+    -19,
+    -26,
+    -26,
+    -26,
+    -26,
+    -13,
+    -13,
+    -13,
+    -19,
+    -19,
+    -19,
+    -19,
+    -17,
+    -13,
+    -13,
+    -13,
+    -13,
+    -15,
+    -19,
+    0,
+    0,
+    -10,
+    0,
+    0,
+    0,
+    -11,
+    -11,
+    -11
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -17,
+    0,
+    0,
+    -47,
+    0,
+    -37,
+    -24,
+    0,
+    -55,
+    0,
+    0,
+    0,
+    -15,
+    -13,
+    -65,
+    -52,
+    -30,
+    -11,
+    -14,
+    -14,
+    -13,
+    -14,
+    -16,
+    -34,
+    -41,
+    -33,
+    -25,
+    0,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    -15,
+    -15,
+    -15,
+    -15,
+    -65,
+    -65,
+    -65,
+    -14,
+    -14,
+    -14,
+    -14,
+    -70,
+    -65,
+    -65,
+    -65,
+    -52,
+    -41,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -30,
+    -30,
+    -30
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -26,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -26,
+    0,
+    0,
+    -29,
+    0,
+    0,
+    0,
+    -14,
+    -17,
+    -11,
+    0,
+    -46,
+    -31,
+    -14,
+    -14,
+    -17,
+    -22,
+    -27,
+    -45,
+    -20,
+    -50,
+    -34,
+    -48,
+    -52,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -42,
+    0,
+    0,
+    0,
+    -17,
+    -14,
+    -14,
+    -14,
+    -14,
+    -11,
+    -11,
+    -11,
+    -14,
+    -14,
+    -14,
+    4,
+    0,
+    -11,
+    -11,
+    -11,
+    -11,
+    -20,
+    -17,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    -46,
+    -46
+  ],
+  [
+    -60,
+    0,
+    0,
+    0,
+    -54,
+    0,
+    0,
+    -142,
+    -122,
+    -141,
+    -125,
+    -106,
+    -103,
+    0,
+    -91,
+    -140,
+    0,
+    -64,
+    -138,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -228,
+    -17,
+    -244,
+    -242,
+    -112,
+    -245,
+    0,
+    0,
+    -17,
+    -220,
+    -229,
+    -123,
+    -209,
+    -174,
+    -175,
+    -178,
+    -173,
+    -194,
+    0,
+    0,
+    -45,
+    0,
+    -160,
+    -45,
+    0,
+    0,
+    -148,
+    -181,
+    0,
+    0,
+    0,
+    -100,
+    -193,
+    -184,
+    -199,
+    -183,
+    -229,
+    -220,
+    -218,
+    45,
+    -73,
+    54,
+    32,
+    -164,
+    -244,
+    -227,
+    -226,
+    -244,
+    -209,
+    -17,
+    0,
+    0,
+    -131,
+    0,
+    0,
+    0,
+    -129,
+    -130,
+    -123
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    -40,
+    -37,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    -55,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    -20,
+    -38,
+    -38,
+    -25,
+    -48,
+    -21,
+    -21,
+    -20,
+    -30,
+    -48,
+    -22,
+    -31,
+    -14,
+    0,
+    -23,
+    -14,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -58,
+    0,
+    0,
+    0,
+    -20,
+    -48,
+    -48,
+    -48,
+    -48,
+    -38,
+    -38,
+    -38,
+    -21,
+    -21,
+    -3,
+    -21,
+    -45,
+    -38,
+    -38,
+    -38,
+    -38,
+    -31,
+    -20,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    0,
+    -25,
+    -25,
+    -25
+  ],
+  [
+    -72,
+    0,
+    0,
+    0,
+    -58,
+    14,
+    0,
+    -151,
+    -62,
+    -147,
+    -128,
+    -39,
+    -37,
+    0,
+    -53,
+    -108,
+    0,
+    -40,
+    -138,
+    -31,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    15,
+    -147,
+    0,
+    -150,
+    -144,
+    -53,
+    -149,
+    0,
+    0,
+    0,
+    -112,
+    -138,
+    -56,
+    -102,
+    -48,
+    -48,
+    -58,
+    -46,
+    -89,
+    0,
+    0,
+    0,
+    0,
+    -101,
+    0,
+    0,
+    0,
+    -66,
+    -159,
+    0,
+    0,
+    0,
+    -72,
+    -114,
+    -147,
+    -147,
+    -130,
+    -150,
+    -150,
+    -150,
+    72,
+    -45,
+    25,
+    41,
+    -131,
+    -150,
+    -150,
+    -150,
+    -150,
+    -102,
+    0,
+    0,
+    0,
+    -136,
+    0,
+    0,
+    0,
+    -53,
+    -53,
+    -53
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    -41,
+    0,
+    0,
+    -110,
+    -33,
+    -106,
+    -94,
+    0,
+    0,
+    0,
+    0,
+    -86,
+    0,
+    -24,
+    -116,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -113,
+    -13,
+    -113,
+    -107,
+    -42,
+    -112,
+    0,
+    0,
+    -13,
+    -85,
+    -106,
+    -45,
+    -76,
+    -31,
+    -30,
+    -38,
+    -30,
+    -65,
+    0,
+    0,
+    0,
+    0,
+    -71,
+    0,
+    0,
+    0,
+    -41,
+    -137,
+    0,
+    0,
+    -13,
+    -64,
+    -113,
+    -113,
+    -113,
+    -113,
+    -113,
+    -113,
+    -113,
+    59,
+    -41,
+    25,
+    32,
+    -117,
+    -113,
+    -113,
+    -113,
+    -113,
+    -76,
+    -13,
+    0,
+    0,
+    -97,
+    0,
+    0,
+    0,
+    -42,
+    -42,
+    -42
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -58,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -16,
+    -11,
+    -80,
+    -65,
+    -60,
+    -12,
+    0,
+    0,
+    -11,
+    -22,
+    -14,
+    -76,
+    -63,
+    -92,
+    -82,
+    0,
+    -93,
+    0,
+    0,
+    0,
+    -34,
+    0,
+    -57,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -11,
+    -16,
+    -16,
+    -16,
+    -16,
+    -80,
+    -80,
+    -80,
+    58,
+    -19,
+    0,
+    15,
+    -75,
+    -80,
+    -80,
+    -80,
+    -63,
+    -63,
+    -11,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    -60,
+    -60
+  ],
+  [
+    -79,
+    0,
+    0,
+    0,
+    -80,
+    14,
+    0,
+    -162,
+    -129,
+    -164,
+    -147,
+    -75,
+    -73,
+    0,
+    -93,
+    -140,
+    0,
+    -76,
+    -152,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    -222,
+    0,
+    -219,
+    -217,
+    -98,
+    -199,
+    0,
+    0,
+    0,
+    -169,
+    -213,
+    -97,
+    -168,
+    -111,
+    -106,
+    -106,
+    -111,
+    -145,
+    0,
+    14,
+    -61,
+    0,
+    -154,
+    -60,
+    0,
+    0,
+    -113,
+    -193,
+    0,
+    0,
+    0,
+    -97,
+    -148,
+    -222,
+    -207,
+    -172,
+    -177,
+    -219,
+    -201,
+    74,
+    -70,
+    0,
+    34,
+    -157,
+    -184,
+    -219,
+    -208,
+    -219,
+    -154,
+    0,
+    0,
+    0,
+    -154,
+    0,
+    0,
+    0,
+    -98,
+    -98,
+    -98
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    -11,
+    -48,
+    -42,
+    -48,
+    -24,
+    0,
+    0,
+    -11,
+    -28,
+    -16,
+    -51,
+    -46,
+    -62,
+    -52,
+    0,
+    -61,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -24,
+    -13,
+    -13,
+    -13,
+    -13,
+    -48,
+    -48,
+    -48,
+    34,
+    -13,
+    0,
+    27,
+    -44,
+    -48,
+    -48,
+    -48,
+    -48,
+    -46,
+    -11,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    -48,
+    -48
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -39,
+    0,
+    -50,
+    0,
+    -34,
+    0,
+    0,
+    17,
+    0,
+    0,
+    17,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    -69,
+    -68,
+    -48,
+    0,
+    0,
+    28,
+    0,
+    -54,
+    -60,
+    -53,
+    -58,
+    -58,
+    -50,
+    -43,
+    -45,
+    -45,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -51,
+    43,
+    22,
+    0,
+    0,
+    -60,
+    -60,
+    -60,
+    -60,
+    -69,
+    -69,
+    -69,
+    44,
+    0,
+    0,
+    13,
+    -61,
+    -69,
+    -69,
+    -69,
+    -69,
+    -58,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    -48,
+    -48
+  ],
+  [
+    0,
+    0,
+    -99,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -37,
+    0,
+    0,
+    -128,
+    -36,
+    -128,
+    -94,
+    0,
+    -147,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -43,
+    0,
+    -76,
+    -54,
+    0,
+    -71,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -97,
+    0,
+    -113,
+    -113,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -31,
+    0,
+    0,
+    -35,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    0,
+    -20,
+    -22,
+    0,
+    -18,
+    -248,
+    -37,
+    -131,
+    -92,
+    -17,
+    -210,
+    -20,
+    -83,
+    -59,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    -21,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    -52,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    0,
+    0,
+    -20,
+    -20,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    -31,
+    0,
+    -49,
+    -49,
+    -48,
+    -15,
+    -15,
+    -15
+  ],
+  [
+    0,
+    0,
+    -42,
+    0,
+    0,
+    -58,
+    -55,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -61,
+    0,
+    -28,
+    -29,
+    -12,
+    -64,
+    -28,
+    -242,
+    -37,
+    -144,
+    -108,
+    -76,
+    -203,
+    -50,
+    -86,
+    -68,
+    0,
+    0,
+    0,
+    0,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    -23,
+    -12,
+    -40,
+    -26,
+    -17,
+    0,
+    -59,
+    0,
+    -27,
+    0,
+    0,
+    0,
+    -37,
+    0,
+    0,
+    -29,
+    -29,
+    -29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -49,
+    -48,
+    0,
+    -68,
+    -68,
+    -60,
+    -16,
+    -16,
+    -16
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -34,
+    0,
+    0,
+    -25,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -21,
+    0,
+    0,
+    -214,
+    -36,
+    -115,
+    -80,
+    0,
+    -175,
+    0,
+    -60,
+    -58,
+    0,
+    0,
+    -18,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -51,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -18,
+    -18,
+    -18,
+    0,
+    0,
+    0,
+    0,
+    -23,
+    -18,
+    -18,
+    -18,
+    -18,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    -32,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -18,
+    0,
+    -13,
+    -17,
+    -20,
+    0,
+    -13,
+    -12,
+    0,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -35,
+    0,
+    0,
+    -46,
+    -48,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -50,
+    0,
+    -14,
+    -29,
+    -12,
+    -26,
+    -29,
+    -232,
+    -37,
+    -150,
+    -119,
+    -33,
+    -226,
+    -22,
+    -81,
+    -63,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -10,
+    0,
+    -22,
+    -12,
+    -13,
+    -26,
+    0,
+    0,
+    -57,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    0,
+    0,
+    -29,
+    -29,
+    -29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -42,
+    -35,
+    0,
+    -56,
+    -56,
+    -49,
+    -13,
+    -13,
+    -13
+  ],
+  [
+    -37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -49,
+    -30,
+    -46,
+    -64,
+    0,
+    0,
+    0,
+    0,
+    -90,
+    0,
+    0,
+    -134,
+    0,
+    0,
+    0,
+    34,
+    18,
+    16,
+    35,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    -33,
+    0,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    -32,
+    -32,
+    55,
+    0,
+    17,
+    53,
+    -62,
+    -32,
+    -32,
+    -32,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    -58,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -21,
+    -14,
+    0,
+    -12,
+    -199,
+    -25,
+    -77,
+    -51,
+    0,
+    -138,
+    -11,
+    -36,
+    0,
+    0,
+    0,
+    -16,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -21,
+    -21,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -16,
+    -16,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    -22,
+    -16,
+    -16,
+    -16,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -30,
+    0,
+    0,
+    -35,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    0,
+    -19,
+    -22,
+    0,
+    -19,
+    -248,
+    -37,
+    -131,
+    -92,
+    -16,
+    -208,
+    -20,
+    -83,
+    -59,
+    0,
+    0,
+    0,
+    0,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -14,
+    0,
+    -21,
+    0,
+    0,
+    -25,
+    0,
+    0,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -28,
+    0,
+    0,
+    -19,
+    -19,
+    -19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    -31,
+    0,
+    -49,
+    -49,
+    -48,
+    -16,
+    -16,
+    -16
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    12,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -41,
+    0,
+    0,
+    -178,
+    -25,
+    -64,
+    -41,
+    0,
+    -106,
+    0,
+    -40,
+    -43,
+    0,
+    0,
+    -57,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    -56,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -57,
+    -57,
+    -57,
+    0,
+    0,
+    0,
+    0,
+    -64,
+    -57,
+    -57,
+    -57,
+    -57,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -18,
+    0,
+    -13,
+    -17,
+    -20,
+    0,
+    -13,
+    -12,
+    0,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -66,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -42,
+    0,
+    0,
+    -60,
+    -54,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    -28,
+    -31,
+    -14,
+    -63,
+    -30,
+    -247,
+    -39,
+    -149,
+    -112,
+    -78,
+    -220,
+    -49,
+    -91,
+    -69,
+    0,
+    0,
+    0,
+    0,
+    -22,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -18,
+    0,
+    -28,
+    -15,
+    -45,
+    -32,
+    -20,
+    0,
+    -61,
+    0,
+    -27,
+    0,
+    0,
+    0,
+    -39,
+    0,
+    0,
+    -31,
+    -31,
+    -31,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -49,
+    -43,
+    0,
+    -63,
+    -63,
+    -59,
+    -22,
+    -22,
+    -22
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    -217,
+    -29,
+    -108,
+    -82,
+    -20,
+    -168,
+    -21,
+    -55,
+    -54,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    -42,
+    0,
+    0,
+    0,
+    0,
+    -41,
+    0,
+    -81,
+    -41,
+    -79,
+    -83,
+    0,
+    0,
+    0,
+    0,
+    -110,
+    -18,
+    0,
+    -154,
+    -11,
+    -174,
+    0,
+    -38,
+    -22,
+    -105,
+    -99,
+    -60,
+    0,
+    -52,
+    -16,
+    0,
+    -41,
+    -39,
+    0,
+    -27,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -45,
+    0,
+    0,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -18,
+    -18,
+    -18,
+    0,
+    -16,
+    -16,
+    -16,
+    -16,
+    -41,
+    -41,
+    -41,
+    0,
+    0,
+    0,
+    0,
+    -68,
+    -41,
+    -41,
+    -41,
+    -41,
+    0,
+    0,
+    0,
+    0,
+    -94,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -44,
+    -24,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    0,
+    -13,
+    -29,
+    -19,
+    -16,
+    0,
+    -226,
+    -38,
+    -118,
+    -95,
+    -32,
+    -194,
+    -18,
+    -66,
+    -60,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    0,
+    0,
+    -18,
+    0,
+    0,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    -29,
+    -29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    -33,
+    -36,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -178,
+    -12,
+    -57,
+    -33,
+    0,
+    -112,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    -48,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    -72,
+    0,
+    -67,
+    -76,
+    0,
+    0,
+    0,
+    0,
+    -80,
+    -24,
+    0,
+    -146,
+    -13,
+    -174,
+    -14,
+    -48,
+    -31,
+    -92,
+    -111,
+    -58,
+    0,
+    -58,
+    -22,
+    0,
+    -28,
+    -28,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -24,
+    -24,
+    -24,
+    0,
+    -22,
+    -22,
+    -22,
+    -22,
+    -28,
+    -28,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    -44,
+    -28,
+    -28,
+    -28,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    -76,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    -41,
+    0,
+    0,
+    0,
+    0,
+    -39,
+    0,
+    -47,
+    0,
+    -43,
+    -54,
+    0,
+    0,
+    0,
+    0,
+    -59,
+    -17,
+    0,
+    -124,
+    0,
+    -175,
+    0,
+    -48,
+    -30,
+    -82,
+    -106,
+    -46,
+    0,
+    -50,
+    -12,
+    0,
+    -14,
+    -15,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    -10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -17,
+    -17,
+    -17,
+    0,
+    -12,
+    -12,
+    -12,
+    -12,
+    -14,
+    -14,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    -25,
+    -14,
+    -14,
+    -14,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    -49,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -31,
+    0,
+    0,
+    -178,
+    -23,
+    -58,
+    -38,
+    0,
+    -106,
+    0,
+    -33,
+    -43,
+    0,
+    0,
+    -45,
+    -40,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -37,
+    0,
+    0,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -45,
+    -45,
+    -45,
+    0,
+    0,
+    0,
+    0,
+    -52,
+    -45,
+    -45,
+    -45,
+    -45,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    -49,
+    0,
+    0,
+    0,
+    0,
+    -43,
+    0,
+    -75,
+    0,
+    -70,
+    -75,
+    0,
+    0,
+    0,
+    0,
+    -83,
+    -22,
+    0,
+    -149,
+    -13,
+    -168,
+    -13,
+    -43,
+    -27,
+    -91,
+    -106,
+    -55,
+    0,
+    -55,
+    -20,
+    0,
+    -28,
+    -28,
+    0,
+    -22,
+    0,
+    0,
+    0,
+    0,
+    -18,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    0,
+    0,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -22,
+    -22,
+    -22,
+    0,
+    -20,
+    -20,
+    -20,
+    -20,
+    -28,
+    -28,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    -44,
+    -28,
+    -28,
+    -28,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    -79,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -22,
+    -16,
+    0,
+    0,
+    -187,
+    -31,
+    -76,
+    -55,
+    0,
+    -134,
+    0,
+    -35,
+    -45,
+    0,
+    0,
+    -19,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -22,
+    -22,
+    -22,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -19,
+    -19,
+    -19,
+    0,
+    0,
+    0,
+    0,
+    -28,
+    -19,
+    -19,
+    -19,
+    -19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -37,
+    0,
+    -43,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    14,
+    0,
+    0,
+    0,
+    -53,
+    0,
+    -61,
+    -59,
+    -41,
+    0,
+    0,
+    27,
+    0,
+    -45,
+    -55,
+    -44,
+    -50,
+    -51,
+    -41,
+    -37,
+    -39,
+    -41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    40,
+    19,
+    0,
+    0,
+    -53,
+    -53,
+    -53,
+    -53,
+    -61,
+    -61,
+    -61,
+    43,
+    0,
+    0,
+    16,
+    -54,
+    -61,
+    -61,
+    -61,
+    -61,
+    -50,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -41,
+    -41,
+    -41
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -132,
+    0,
+    -53,
+    0,
+    0,
+    -88,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -149,
+    0,
+    -66,
+    -40,
+    0,
+    -112,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -34,
+    -34,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -66,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -50,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -84,
+    0,
+    -161,
+    0,
+    -101,
+    -71,
+    -56,
+    -154,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -51,
+    -38,
+    -39,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    -81,
+    -81,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -39,
+    -37,
+    -54,
+    -52,
+    -35,
+    -173,
+    -56,
+    -113,
+    -91,
+    -36,
+    -144,
+    -35,
+    0,
+    0,
+    -51,
+    -34,
+    -65,
+    -62,
+    -37,
+    0,
+    -34,
+    6,
+    -34,
+    -34,
+    -53,
+    -40,
+    -51,
+    -47,
+    -40,
+    0,
+    -37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -42,
+    -37,
+    -37,
+    -37,
+    -34,
+    -51,
+    -51,
+    -51,
+    -51,
+    -65,
+    -65,
+    -65,
+    -34,
+    -34,
+    -34,
+    -34,
+    -68,
+    -65,
+    -65,
+    -65,
+    -65,
+    -51,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -37,
+    -37,
+    -37
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -31,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    0,
+    -48,
+    -42,
+    -42,
+    -29,
+    0,
+    0,
+    0,
+    -27,
+    -16,
+    -44,
+    -43,
+    -46,
+    -35,
+    0,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    -15,
+    -48,
+    -48,
+    -48,
+    0,
+    0,
+    0,
+    0,
+    -47,
+    -48,
+    -48,
+    -48,
+    -48,
+    -43,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -42,
+    -42,
+    -42
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -20,
+    -16,
+    -26,
+    -23,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -30,
+    -16,
+    -33,
+    -23,
+    0,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -20,
+    -20,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    -18,
+    -20,
+    -20,
+    -20,
+    -20,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -26,
+    -26,
+    -26
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    53,
+    -30,
+    -15,
+    -31,
+    -30,
+    -30,
+    -33,
+    -15,
+    -15,
+    -15,
+    -15,
+    -30,
+    -29,
+    -18,
+    -24,
+    -17,
+    0,
+    -23,
+    -22,
+    0,
+    51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -30,
+    -30,
+    -30,
+    -30,
+    -31,
+    -31,
+    -31,
+    -15,
+    -15,
+    -15,
+    -15,
+    -34,
+    -31,
+    -31,
+    -31,
+    -31,
+    -18,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -30,
+    -30,
+    -30
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    -30,
+    -15,
+    -31,
+    -30,
+    -30,
+    -33,
+    -15,
+    -15,
+    -15,
+    -15,
+    -30,
+    -29,
+    -18,
+    -24,
+    -17,
+    0,
+    -23,
+    -22,
+    0,
+    24,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -30,
+    -30,
+    -30,
+    -30,
+    -31,
+    -31,
+    -31,
+    -15,
+    -15,
+    -15,
+    -15,
+    -34,
+    -31,
+    -31,
+    -31,
+    -31,
+    -18,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -30,
+    -30,
+    -30
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -46,
+    0,
+    -40,
+    -37,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    -55,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -48,
+    -20,
+    -38,
+    -38,
+    -25,
+    -48,
+    -21,
+    -21,
+    -20,
+    -30,
+    -48,
+    -22,
+    -31,
+    -14,
+    0,
+    -23,
+    -14,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -58,
+    0,
+    0,
+    0,
+    -20,
+    -48,
+    -48,
+    -48,
+    -48,
+    -38,
+    -38,
+    -38,
+    -21,
+    -21,
+    -21,
+    -21,
+    -45,
+    -38,
+    -38,
+    -38,
+    -38,
+    -31,
+    -20,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    0,
+    -25,
+    -25,
+    -25
+  ],
+  [
+    -79,
+    0,
+    0,
+    0,
+    -80,
+    14,
+    0,
+    -162,
+    -129,
+    -164,
+    -147,
+    -75,
+    -73,
+    0,
+    -93,
+    -140,
+    0,
+    -76,
+    -152,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    -222,
+    0,
+    -219,
+    -217,
+    -98,
+    -199,
+    0,
+    0,
+    0,
+    -169,
+    -213,
+    -97,
+    -168,
+    -111,
+    -106,
+    -106,
+    -111,
+    -145,
+    0,
+    14,
+    -61,
+    0,
+    -154,
+    -60,
+    0,
+    0,
+    -113,
+    -193,
+    0,
+    0,
+    0,
+    0,
+    -222,
+    -222,
+    -222,
+    -222,
+    -219,
+    -219,
+    -219,
+    0,
+    0,
+    0,
+    0,
+    -157,
+    -219,
+    -219,
+    -219,
+    -219,
+    -168,
+    0,
+    0,
+    0,
+    -154,
+    0,
+    0,
+    0,
+    -98,
+    -98,
+    -98
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    0,
+    -61,
+    0,
+    -71,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    -44,
+    0,
+    0,
+    -85,
+    0,
+    -67,
+    0,
+    -42,
+    -22,
+    -72,
+    -86,
+    -46,
+    0,
+    -41,
+    -11,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -11,
+    -11,
+    -11,
+    -11,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -59,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    0,
+    0,
+    0,
+    -21,
+    -10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -21,
+    0,
+    -31,
+    -20,
+    -16,
+    -34,
+    0,
+    0,
+    -35,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -21,
+    -21,
+    -21
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    23,
+    52,
+    0,
+    0,
+    72,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    74,
+    69,
+    0,
+    35,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    35,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    24,
+    68,
+    0,
+    13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    24,
+    48,
+    0,
+    53,
+    53,
+    46,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    19,
+    53,
+    0,
+    0,
+    18,
+    21,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    19,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    0,
+    0,
+    15,
+    0,
+    0,
+    0,
+    69,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    64,
+    18,
+    0,
+    61,
+    61,
+    25,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    35,
+    0,
+    0,
+    33,
+    47,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    46,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    19,
+    23,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    22,
+    22,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    20,
+    0,
+    0,
+    0,
+    40,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    39,
+    15,
+    0,
+    49,
+    49,
+    30,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -41,
+    -51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    -10,
+    -12,
+    0,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -33,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -31,
+    0,
+    0,
+    -60,
+    -54,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    -28,
+    -31,
+    -14,
+    -63,
+    -30,
+    -247,
+    -39,
+    -149,
+    -112,
+    -78,
+    -220,
+    -49,
+    -91,
+    -69,
+    0,
+    0,
+    0,
+    0,
+    -22,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -18,
+    0,
+    -28,
+    -15,
+    -45,
+    -32,
+    -20,
+    0,
+    -61,
+    0,
+    -27,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    -31,
+    -31,
+    -31,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -26,
+    -43,
+    0,
+    -37,
+    -37,
+    -59,
+    -22,
+    -22,
+    -22
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -214,
+    0,
+    -214,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -123,
+    0,
+    0,
+    -141,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    -57,
+    -65,
+    0,
+    -40,
+    0,
+    0,
+    0,
+    0,
+    -35,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -183,
+    23,
+    0,
+    0,
+    0,
+    -40,
+    -40,
+    -40,
+    -40,
+    -57,
+    -57,
+    -57,
+    46,
+    0,
+    17,
+    0,
+    -52,
+    -57,
+    -57,
+    -57,
+    -57,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    -33,
+    0,
+    0,
+    0,
+    -39,
+    0,
+    0,
+    -213,
+    -87,
+    -213,
+    -113,
+    0,
+    0,
+    0,
+    -36,
+    -132,
+    0,
+    0,
+    -139,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -51,
+    0,
+    -64,
+    -78,
+    0,
+    -49,
+    0,
+    0,
+    0,
+    0,
+    -45,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -81,
+    0,
+    0,
+    0,
+    -34,
+    -192,
+    0,
+    0,
+    0,
+    0,
+    -51,
+    -51,
+    -51,
+    -51,
+    -64,
+    -64,
+    -64,
+    31,
+    0,
+    51,
+    39,
+    -45,
+    -64,
+    -64,
+    -64,
+    -64,
+    0,
+    0,
+    0,
+    0,
+    -209,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    -204,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    -131,
+    -33,
+    -135,
+    -97,
+    0,
+    -153,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -77,
+    -50,
+    0,
+    -86,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -209,
+    0,
+    -210,
+    -215,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    0,
+    -214,
+    -68,
+    -214,
+    -97,
+    0,
+    0,
+    0,
+    0,
+    -112,
+    0,
+    0,
+    -140,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    0,
+    -44,
+    -57,
+    0,
+    -29,
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    0,
+    0,
+    0,
+    -174,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    -29,
+    -29,
+    -29,
+    -44,
+    -44,
+    -44,
+    29,
+    0,
+    0,
+    0,
+    -49,
+    -44,
+    -44,
+    -44,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    -210,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    -40,
+    0,
+    0,
+    -227,
+    -68,
+    -236,
+    -97,
+    0,
+    0,
+    0,
+    0,
+    -112,
+    0,
+    0,
+    -140,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    0,
+    -44,
+    -57,
+    0,
+    -29,
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    0,
+    0,
+    0,
+    -174,
+    0,
+    0,
+    0,
+    0,
+    -29,
+    -29,
+    -29,
+    -29,
+    -44,
+    -44,
+    -44,
+    29,
+    0,
+    0,
+    0,
+    -49,
+    -44,
+    -44,
+    -44,
+    -44,
+    0,
+    0,
+    0,
+    0,
+    -215,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    32,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    32,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    137,
+    0,
+    0,
+    68,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    32,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    27,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    27,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    15,
+    167,
+    89,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    27,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    18,
+    18,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    52,
+    1,
+    87,
+    99,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    -37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -49,
+    -30,
+    -46,
+    -64,
+    0,
+    0,
+    0,
+    0,
+    -90,
+    0,
+    0,
+    -134,
+    0,
+    0,
+    0,
+    34,
+    18,
+    16,
+    35,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    -33,
+    0,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -32,
+    -32,
+    -32,
+    55,
+    0,
+    0,
+    53,
+    -62,
+    -32,
+    -32,
+    -32,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    -58,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    30,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    30,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    133,
+    0,
+    0,
+    65,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    30,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    169,
+    90,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    18,
+    18,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    52,
+    1,
+    86,
+    102,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    24,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    26,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    12,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    14,
+    167,
+    87,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    19,
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    53,
+    1,
+    87,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    27,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    1,
+    13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    140,
+    0,
+    12,
+    71,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    170,
+    91,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    29,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -19,
+    0,
+    -15,
+    0,
+    -21,
+    0,
+    0,
+    0,
+    0,
+    -13,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    23,
+    23,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -15,
+    -15,
+    -15,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    57,
+    1,
+    91,
+    103,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+];
+
+// src/render/text_widths.ts
+var SPACE = " ";
+var SOFT_HYPHEN = "\xAD";
+function is_ligature_at(tokens, index, ligature) {
+  return Array.from(ligature).every((character, offset) => tokens[index + offset] === character);
+}
+function ligated(tokens, lookup2) {
+  const result = [];
+  let n_replaced = 0;
+  for (const [index, token] of tokens.entries()) {
+    if (n_replaced > 0) {
+      n_replaced -= 1;
+      continue;
+    }
+    const ligature = lookup2[token]?.find((candidate) => is_ligature_at(tokens, index, candidate));
+    result.push(ligature ?? token);
+    n_replaced = ligature === void 0 ? 0 : Array.from(ligature).length - 1;
+  }
+  return result;
+}
+function kerning(left_class, right_class) {
+  const value = KERNING[left_class]?.[right_class];
+  if (value === void 0) {
+    throw new Error(`internal error: no kerning classes ${String(left_class)}, ${String(right_class)}`);
+  }
+  return value;
+}
+function text_width(text, font_size = 12) {
+  let tokens = Array.from(text);
+  for (const lookup2 of LIGATURE_LOOKUPS) {
+    tokens = ligated(tokens, lookup2);
+  }
+  let font_units = 0;
+  let left_class = null;
+  for (const token of tokens) {
+    if (token === SOFT_HYPHEN) {
+      left_class = null;
+      continue;
+    }
+    const glyph = GLYPHS[token];
+    if (glyph === void 0) {
+      font_units += WIDEST_ADVANCE;
+      left_class = null;
+      continue;
+    }
+    const [advance, glyph_left_class, glyph_right_class] = glyph;
+    font_units += advance;
+    if (token === SPACE) {
+      left_class = null;
+    } else {
+      if (left_class !== null) {
+        font_units += kerning(left_class, glyph_right_class);
+      }
+      left_class = glyph_left_class;
+    }
+  }
+  return font_units * font_size / UNITS_PER_EM;
+}
+
+// src/render/utilities.ts
+function validate_graph_bands(field, bands_configuration, bands_data, axis) {
+  const configuration_where = ["configuration", field];
+  const data_where = ["data", field];
+  if (bands_configuration.middle.line.is_filled) {
+    for (const [side, data_offset] of [
+      ["low", bands_data.low_offset],
+      ["high", bands_data.high_offset]
+    ]) {
+      if (bands_configuration[side].offset === null && data_offset === null) {
+        const is_filled_where = [...configuration_where, "middle", "line", "is_filled"];
+        throw new InvalidGraphError(
+          is_filled_where,
+          `${location(is_filled_where)} requires ${location([...configuration_where, side, "offset"])} or ${location([...data_where, `${side}_offset`])}`
+        );
+      }
+    }
+  }
+  const offsets = [
+    ["low_offset", bands_data.low_offset],
+    ["middle_offset", bands_data.middle_offset],
+    ["high_offset", bands_data.high_offset]
+  ];
+  for (const [offset_field, offset] of offsets) {
+    validate_is_finite([...data_where, offset_field], offset, "float32");
+  }
+  for (const [low_field, high_field] of [
+    ["low_offset", "middle_offset"],
+    ["middle_offset", "high_offset"],
+    ["low_offset", "high_offset"]
+  ]) {
+    validate_is_range(
+      [...data_where, low_field],
+      bands_data[low_field],
+      [...data_where, high_field],
+      bands_data[high_field],
+      "float32"
+    );
+  }
+  if (axis.scale.log_base !== null) {
+    for (const [offset_field, offset] of offsets) {
+      validate_is_above([...data_where, offset_field], offset, 0, "float32");
+    }
+  }
+}
+function validate_colors(data_where, colors_data, configuration_where, colors, mask) {
+  const data_text = location(data_where);
+  const configuration_text = location(configuration_where);
+  if (colors.fixed !== null) {
+    if (colors_data !== null) {
+      throw new InvalidGraphError(
+        data_where,
+        `can't specify ${data_text}
+for ${configuration_text}.fixed: ${colors.fixed}`
+      );
+    }
+    return;
+  }
+  const strings = colors_data !== null && is_string_vector(colors_data) ? colors_data : null;
+  const numbers = colors_data !== null && !is_string_vector(colors_data) ? colors_data : null;
+  if (colors.legend.show) {
+    if (colors_data === null) {
+      throw new InvalidGraphError(data_where, `must specify ${data_text}
+for ${configuration_text}.legend.show`);
+    }
+    if (strings !== null && colors.palette === null) {
+      throw new InvalidGraphError(
+        [...configuration_where, "legend", "show"],
+        `can't specify ${configuration_text}.legend.show
+for named ${data_text}`
+      );
+    }
+  }
+  if (is_numeric_scale(colors)) {
+    if (numbers === null) {
+      throw new InvalidGraphError(
+        data_where,
+        `must specify numeric ${data_text}
+when using any of ${numeric_scale_text(configuration_where)}`
+      );
+    }
+    validate_log_values(data_where, numbers, configuration_where, colors.scale);
+  }
+  const palette = colors.palette;
+  switch (palette?.kind) {
+    case void 0:
+      validate_vector_entries(data_where, strings, mask, (color, color_where) => {
+        validate_is_color(color_where, color);
+      });
+      break;
+    case "CategoricalPalette": {
+      if (strings === null) {
+        validate_kind_of_data(data_where, numbers, "categorical", configuration_where);
+      }
+      const keys = new Set(palette.keys);
+      validate_vector_entries(data_where, strings, mask, (key, key_where) => {
+        if (!keys.has(key)) {
+          throw new InvalidGraphError(
+            key_where,
+            `invalid ${location(key_where)}: ${key}
+does not exist in ${configuration_text}.palette`
+          );
+        }
+      });
+      break;
+    }
+    case "AutomaticColors":
+      if (strings === null) {
+        validate_kind_of_data(data_where, numbers, "automatic", configuration_where);
+      }
+      break;
+    case "ContinuousPalette":
+      if (numbers === null) {
+        validate_kind_of_data(data_where, strings, "continuous", configuration_where);
+      }
+      break;
+    case "NamedPalette":
+      break;
+  }
+}
+function validate_sizes(data_where, sizes_data, configuration_where, sizes) {
+  if (sizes_data !== null) {
+    validate_log_values(data_where, sizes_data, configuration_where, sizes.scale);
+  }
+}
+function validate_log_values(data_where, values, configuration_where, scale) {
+  if (scale.log_base !== null) {
+    validate_vector_entries(data_where, values, null, (value, value_where) => {
+      if (scale.minimum === null || value >= scale.minimum) {
+        validate_has_log(
+          value_where,
+          value,
+          [...configuration_where, "scale"],
+          scale.log_regularization,
+          vector_number_type(values)
+        );
+      }
+    });
+  }
+}
+function validate_kind_of_data(data_where, other_data, palette_kind, configuration_where) {
+  const data_text = location(data_where);
+  const palette_text = `${palette_kind} ${location(configuration_where)}.palette`;
+  const values_kind = palette_kind === "continuous" ? "numeric" : "categorical";
+  if (other_data === null) {
+    throw new InvalidGraphError(data_where, `must specify (${values_kind}) ${data_text}
+for ${palette_text}`);
+  }
+  const other_kind = palette_kind === "continuous" ? "categorical" : "numeric";
+  throw new InvalidGraphError(data_where, `${other_kind} ${data_text}
+specified for ${palette_text}`);
+}
+function validate_values(data_where, values, axis_where, axis) {
+  const scale = axis.scale;
+  if (values !== null && scale.log_base !== null) {
+    validate_vector_entries(data_where, values, null, (value, value_where) => {
+      validate_has_log(
+        value_where,
+        value,
+        [...axis_where, "scale"],
+        scale.log_regularization,
+        vector_number_type(values)
+      );
+    });
+  }
+}
+function validate_numeric_values(where, values, is_required) {
+  if (values === null) {
+    if (is_required) {
+      throw new InvalidGraphError(where, `must specify ${location(where)}`);
+    }
+    return null;
+  }
+  if (is_string_vector(values)) {
+    throw new InvalidGraphError(where, `non-numeric ${location(where)}`);
+  }
+  validate_vector_is_finite(where, values);
+  return values;
+}
+function numeric_values(values_data) {
+  const values = values_data.vector;
+  if (values !== null && is_string_vector(values)) {
+    throw new Error("internal error: numeric values data holds strings");
+  }
+  return values;
+}
+var SidesContent = class {
+  /** The least size of the plot's area. */
+  least_plot_size;
+  /** The size of the plot's area in this pass of the layout. */
+  plot_size;
+  /** How far the content reaches left of the plot. */
+  left = 0;
+  /** How far the content reaches right of the plot. */
+  right = 0;
+  /** How far the content reaches above the plot. */
+  top = 0;
+  /** How far the content reaches below the plot. */
+  bottom = 0;
+  /** How far the labels on the right of the plot reach. */
+  right_names = 0;
+  /** How far the labels above the plot reach. */
+  top_names = 0;
+  /** How tall the band of the figure's title is. */
+  title_band = 0;
+  /**
+   * Construct the empty content of the sides of a plot.
+   *
+   * @param least_plot_size The least size of the plot's area.
+   * @param plot_size The size of the plot's area in this pass of the layout.
+   */
+  constructor(least_plot_size, plot_size) {
+    this.least_plot_size = least_plot_size;
+    this.plot_size = plot_size;
+  }
+};
+var FIGURE_TITLE_GAP = 10;
+function plotly_layout(figure, options) {
+  const { size, sides_content, title, has_legend, has_hovers, shapes } = options;
+  let plotly_figure_title = null;
+  if (title !== null) {
+    plotly_figure_title = {
+      text: title,
+      yref: "container",
+      y: 1,
+      yanchor: "top",
+      pad: { t: figure.margins.top },
+      font: { size: figure.title_font_size }
+    };
+    sides_content.title_band = figure.title_font_size + FIGURE_TITLE_GAP;
+  }
+  return {
+    title: plotly_figure_title,
+    showlegend: has_legend,
+    legend: { tracegroupgap: 0 },
+    hoverlabel: { align: has_hovers ? "left" : null },
+    shapes,
+    // Lato is bundled with Kaleido, so static images always have it.
+    font: { family: "Lato, sans-serif" },
+    width: size.width,
+    height: size.height,
+    plot_bgcolor: figure.background_color,
+    paper_bgcolor: figure.paper_color,
+    margin: {
+      l: figure.margins.left,
+      r: figure.margins.right,
+      t: figure.margins.top,
+      b: figure.margins.bottom,
+      autoexpand: false
+    }
+  };
+}
+function plotly_title(title) {
+  return title === null ? null : { text: title };
+}
+function plotly_legend(index) {
+  return index === 1 ? "legend" : `legend${String(index)}`;
+}
+function set_layout_legend(layout, index, title) {
+  layout[plotly_legend(index)] = { title: plotly_title(title), itemdoubleclick: false, tracegroupgap: 0 };
+}
+function plotly_axis(prefix, index) {
+  if (index === null) {
+    return null;
+  }
+  return index === 1 ? `${prefix}axis` : `${prefix}axis${String(index)}`;
+}
+function axis_screen_ticks_angle(ticks_angle, is_vertical_axis) {
+  if (ticks_angle === null) {
+    return 0;
+  } else if (!is_vertical_axis) {
+    return ticks_angle;
+  } else if (ticks_angle < 0) {
+    return ticks_angle + 90;
+  } else {
+    return ticks_angle - 90;
+  }
+}
+var PLOTLY_X_TICK_LABELS_GAP = 7;
+var PLOTLY_Y_TICK_LABELS_GAP = 5;
+function tick_labels_gap(font_size, is_vertical_axis) {
+  return is_vertical_axis ? PLOTLY_Y_TICK_LABELS_GAP : PLOTLY_X_TICK_LABELS_GAP * font_size / 12;
+}
+var AXIS_TITLE_STANDOFF = 10;
+function set_layout_axis(layout, axis, axis_configuration, options) {
+  const { sides_content, title, range, line_place } = options;
+  const show_ticks = axis_configuration.show_ticks;
+  const scale = axis_configuration.scale;
+  const is_log_axis = scale.log_base === "Log10Base";
+  const is_vertical_axis = axis.startsWith("y");
+  const screen_ticks_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
+  const font_size = axis_configuration.ticks_font_size;
+  const labels = show_ticks ? axis_ticks_candidates(scale, range, font_size) : { widths: [], positions: [] };
+  const labels_depth = add_labels(sides_content, {
+    widths: labels.widths,
+    positions: labels.positions,
+    height: show_ticks ? font_size : 0,
+    screen_angle: screen_ticks_angle,
+    is_vertical_axis,
+    gap: show_ticks ? tick_labels_gap(font_size, is_vertical_axis) : 0,
+    title_height: title === null ? 0 : axis_configuration.title_font_size,
+    standoff: AXIS_TITLE_STANDOFF,
+    line_offset: line_place === null ? 0 : line_place.least_offset
+  });
+  let plotly_axis_title = null;
+  if (title !== null) {
+    if (line_place === null) {
+      plotly_axis_title = {
+        text: title,
+        standoff: AXIS_TITLE_STANDOFF,
+        font: { size: axis_configuration.title_font_size }
+      };
+    } else {
+      push_edge_axis_title(layout, {
+        axis,
+        title,
+        font_size: axis_configuration.title_font_size,
+        is_vertical_axis,
+        shift: labels_depth + AXIS_TITLE_STANDOFF
+      });
+    }
+  }
+  layout[axis] = {
+    title: plotly_axis_title,
+    automargin: true,
+    type: is_log_axis ? "log" : null,
+    range: [range.minimum, range.maximum],
+    showgrid: axis_configuration.show_grid,
+    gridcolor: axis_configuration.show_grid ? axis_configuration.grid_color : null,
+    showticklabels: show_ticks,
+    tickprefix: show_ticks && !is_log_axis ? axis_ticks_prefix(scale) : null,
+    ticksuffix: show_ticks ? axis_ticks_suffix(scale) : null,
+    exponentformat: show_ticks && is_log_axis ? "SI" : null,
+    tickformat: show_ticks && !is_log_axis ? axis_ticks_format(scale) : null,
+    labelalias: show_ticks && is_log_axis ? log_axis_ticks_aliases(scale) : null,
+    tickangle: show_ticks && screen_ticks_angle !== 0 ? screen_ticks_angle : null,
+    tickfont: show_ticks ? { size: font_size } : null,
+    zeroline: false,
+    anchor: line_place === null ? null : "free",
+    position: line_place === null ? null : line_place.fraction,
+    showline: line_place === null ? null : true
+  };
+}
+function push_edge_axis_title(layout, options) {
+  const { axis, title, font_size, is_vertical_axis, shift } = options;
+  (layout.annotations ??= []).push({
+    name: `${axis} title`,
+    text: title,
+    font: { size: font_size },
+    textangle: is_vertical_axis ? -90 : null,
+    x: is_vertical_axis ? 0 : 0.5,
+    y: is_vertical_axis ? 0.5 : 0,
+    xanchor: is_vertical_axis ? "right" : "center",
+    yanchor: is_vertical_axis ? "middle" : "top",
+    xshift: is_vertical_axis ? -shift : null,
+    yshift: is_vertical_axis ? null : -shift,
+    xref: "paper",
+    yref: "paper",
+    showarrow: false
+  });
+}
+function set_layout_colorscale(options) {
+  const {
+    layout,
+    colors_scale_index,
+    colors_configuration,
+    scaled_colors_palette,
+    range,
+    title,
+    is_scale_shown,
+    side_panel_items,
+    sides_content
+  } = options;
+  let colorscale;
+  const palette = colors_configuration.palette;
+  switch (palette?.kind) {
+    case void 0:
+      colorscale = null;
+      break;
+    case "NamedPalette":
+      colorscale = ensure_cached_scale(palette.name);
+      break;
+    case "ContinuousPalette":
+      colorscale = scaled_colors_palette;
+      break;
+    case "CategoricalPalette":
+    case "AutomaticColors":
+      throw new Error(`internal error: a color scale of a ${palette.kind}`);
+  }
+  const color_axis = plotly_axis("color", colors_scale_index);
+  let colorbar = null;
+  if (is_scale_shown) {
+    const legend_configuration = colors_configuration.legend;
+    const scale = colors_configuration.scale;
+    const plotly_colorbar_title = plotly_title(title);
+    if (plotly_colorbar_title !== null) {
+      plotly_colorbar_title.font = { size: legend_configuration.title_font_size };
+    }
+    colorbar = { title: plotly_colorbar_title, tickfont: { size: legend_configuration.font_size } };
+    if (scale.log_base === "Log10Base") {
+      const ticks = log10_plotly_ticks(
+        range,
+        colors_scale_n_ticks(colors_configuration, sides_content),
+        scale.ticks_digits,
+        legend_configuration.font_size
+      );
+      const ticks_suffix = axis_ticks_suffix(scale);
+      colorbar.tickmode = "array";
+      colorbar.tickvals = ticks.values;
+      colorbar.ticktext = ticks.labels.map(
+        (label) => ticks_suffix === null || is_minor_log_tick_label(label) ? label : label + ticks_suffix
+      );
+    } else {
+      colorbar.tickprefix = axis_ticks_prefix(scale);
+      colorbar.ticksuffix = axis_ticks_suffix(scale);
+      colorbar.tickformat = axis_ticks_format(scale);
+    }
+    side_panel_items.push(
+      colors_scale_side_panel_item({
+        color_axis,
+        colors_configuration,
+        ticks_range: range,
+        title,
+        sides_content
+      })
+    );
+  }
+  layout[color_axis] = {
+    showscale: is_scale_shown,
+    colorscale,
+    cmin: range.minimum,
+    cmax: range.maximum,
+    colorbar
+  };
+}
+var PLOTLY_VERTICAL_PIXELS_PER_TICK = 40;
+var PLAIN_LOG_TICKS_EXPONENTS = [-3, -2, -1, 0, 1, 2, 3];
+function log10_plotly_ticks(scaled_range, n_ticks, ticks_digits, font_size) {
+  const scaled_minimum = scaled_range.minimum;
+  const scaled_maximum = scaled_range.maximum;
+  const decades = scaled_maximum - scaled_minimum;
+  const rough_step = decades / n_ticks;
+  let are_digits = false;
+  let chosen;
+  if (decades === 0) {
+    chosen = [[scaled_minimum, single_value_places(10 ** scaled_minimum)]];
+  } else if (rough_step > 0.7) {
+    const candidates = log10_candidates(scaled_minimum, scaled_maximum);
+    chosen = candidates[Math.min(1 + Math.ceil(rough_step), candidates.length - 1)];
+  } else if (decades < 1) {
+    const linear_minimum = 10 ** scaled_minimum;
+    const linear_maximum = 10 ** scaled_maximum;
+    const { values, places } = linear_ticks(
+      linear_minimum,
+      linear_maximum,
+      (linear_maximum - linear_minimum) / (1.5 * n_ticks)
+    );
+    chosen = values.map((value) => [Math.log10(value), places]);
+  } else {
+    chosen = log10_candidates(scaled_minimum, scaled_maximum)[rough_step > 0.3 ? 1 : 0];
+    are_digits = true;
+  }
+  const labels = chosen.map(([scaled_value, places]) => {
+    const exponent = Math.round(scaled_value);
+    if (are_digits && fractional_part(scaled_value + 0.01) >= 0.1) {
+      return minor_log_tick_label(Math.round(10 ** fractional_part(scaled_value)), font_size);
+    } else if (ticks_digits !== null && Math.abs(scaled_value - exponent) < 1e-6 && PLAIN_LOG_TICKS_EXPONENTS.includes(exponent) && exponent >= -ticks_digits) {
+      return decimal_text(10 ** exponent, ticks_digits);
+    } else {
+      return scale_value_label(SI_SCALE, 10 ** scaled_value, places);
+    }
+  });
+  return { values: chosen.map(([scaled_value]) => scaled_value), labels };
+}
+function fractional_part(value) {
+  return value - Math.floor(value);
+}
+function minor_log_tick_font_size(font_size) {
+  return Math.round(3 * font_size / 4);
+}
+var MINOR_LOG_TICK_SUFFIX = "</span>";
+function minor_log_tick_label(digit, font_size) {
+  const style = `font-size:${String(minor_log_tick_font_size(font_size))}px`;
+  return `<span style="${style}">${String(digit)}${MINOR_LOG_TICK_SUFFIX}`;
+}
+function is_minor_log_tick_label(label) {
+  return label.endsWith(MINOR_LOG_TICK_SUFFIX);
+}
+function tick_label_pixel_width(label, font_size) {
+  if (is_minor_log_tick_label(label)) {
+    const digit = label.slice(-MINOR_LOG_TICK_SUFFIX.length - 1, -MINOR_LOG_TICK_SUFFIX.length);
+    return text_width(digit, minor_log_tick_font_size(font_size));
+  }
+  return text_width(label, font_size);
+}
+var SIDE_PANEL_EXACT_PARTS = 12;
+var SIDE_PANEL_EPSILON = 1e-9;
+function pack_side_panel_parts(parts, horizontal_gap, vertical_gap) {
+  if (parts.length === 0) {
+    return { places: [], width: 0 };
+  }
+  const column_per_part = parts.length <= SIDE_PANEL_EXACT_PARTS ? best_side_panel_columns(parts, vertical_gap) : first_fit_side_panel_columns(parts, vertical_gap);
+  return side_panel_places(parts, ordered_side_panel_columns(column_per_part, parts), horizontal_gap, vertical_gap);
+}
+function ordered_side_panel_columns(column_per_part, parts) {
+  const pinned_columns = new Set(parts.map((part) => part.column).filter((column) => column !== null));
+  const free_columns = [...new Set(column_per_part)].filter((column) => !pinned_columns.has(column)).sort((left, right) => left - right);
+  const key_of_column = (column) => [
+    Math.min(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.order)),
+    column_per_part.indexOf(column)
+  ];
+  const ordered_free_columns = [...free_columns].sort((left, right) => {
+    const [left_order, left_first] = key_of_column(left);
+    const [right_order, right_first] = key_of_column(right);
+    return left_order - right_order || left_first - right_first;
+  });
+  const new_column_per_old_column = new Map(
+    ordered_free_columns.map((column, index) => [column, free_columns[index]])
+  );
+  return column_per_part.map((column) => new_column_per_old_column.get(column) ?? column);
+}
+function pinned_side_panel_columns(parts) {
+  const column_per_part = parts.map((part) => part.column ?? 0);
+  return { column_per_part, n_columns: Math.max(...column_per_part) };
+}
+function side_panel_column_height(heights, vertical_gap) {
+  return heights.length === 0 ? 0 : heights.reduce((sum, height) => sum + height, 0) + vertical_gap * (heights.length - 1);
+}
+function side_panel_ranking(parts, column_per_part) {
+  let total_waste = 0;
+  let total_squared_waste = 0;
+  let n_columns = 0;
+  for (const column of new Set(column_per_part)) {
+    const column_parts = parts.filter((_part, index) => column_per_part[index] === column);
+    const column_width = Math.max(...column_parts.map((part) => part.width));
+    const waste = column_width - column_parts.reduce((sum, part) => sum + part.width * part.height, 0);
+    total_waste += waste;
+    total_squared_waste += waste ** 2;
+    n_columns += 1;
+  }
+  return [total_waste, total_squared_waste, n_columns];
+}
+function is_better_side_panel_ranking(ranking, best_ranking) {
+  if (best_ranking === null) {
+    return true;
+  }
+  for (const [index, value] of ranking.entries()) {
+    const best_value = best_ranking[index];
+    if (value < best_value - SIDE_PANEL_EPSILON) {
+      return true;
+    } else if (value > best_value + SIDE_PANEL_EPSILON) {
+      return false;
+    }
+  }
+  return false;
+}
+function best_side_panel_columns(parts, vertical_gap) {
+  const { column_per_part, n_columns } = pinned_side_panel_columns(parts);
+  const search = {
+    parts,
+    vertical_gap,
+    unpinned_indices: unpinned_side_panel_indices(column_per_part),
+    total_area: parts.reduce((sum, part) => sum + part.width * part.height, 0),
+    column_per_part,
+    best_column_per_part: null,
+    best_ranking: null
+  };
+  search_side_panel_columns(search, 0, n_columns);
+  if (search.best_column_per_part === null) {
+    throw new Error("internal error: no split of the side panel into columns");
+  }
+  return search.best_column_per_part;
+}
+function unpinned_side_panel_indices(column_per_part) {
+  return column_per_part.flatMap((column, index) => column === 0 ? [index] : []);
+}
+function search_side_panel_columns(search, next_unpinned, n_columns) {
+  const { parts, column_per_part } = search;
+  const best_ranking = search.best_ranking;
+  if (best_ranking !== null) {
+    let partial_width = 0;
+    for (const column of new Set(column_per_part)) {
+      if (column !== 0) {
+        partial_width += Math.max(
+          ...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.width)
+        );
+      }
+    }
+    if (partial_width - search.total_area > best_ranking[0] + SIDE_PANEL_EPSILON) {
+      return;
+    }
+  }
+  const part_index = search.unpinned_indices[next_unpinned];
+  if (part_index === void 0) {
+    const ranking = side_panel_ranking(parts, column_per_part);
+    if (is_better_side_panel_ranking(ranking, search.best_ranking)) {
+      search.best_ranking = ranking;
+      search.best_column_per_part = [...column_per_part];
+    }
+    return;
+  }
+  const part_height = parts[part_index].height;
+  for (let column = 1; column <= n_columns + 1; column += 1) {
+    if (column_height_with(parts, column_per_part, column, part_height, search.vertical_gap) <= 1 + SIDE_PANEL_EPSILON) {
+      column_per_part[part_index] = column;
+      search_side_panel_columns(search, next_unpinned + 1, Math.max(n_columns, column));
+      column_per_part[part_index] = 0;
+    }
+  }
+}
+function column_height_with(parts, column_per_part, column, part_height, vertical_gap) {
+  const heights = parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.height);
+  heights.push(part_height);
+  return side_panel_column_height(heights, vertical_gap);
+}
+function first_fit_side_panel_columns(parts, vertical_gap) {
+  const pinned = pinned_side_panel_columns(parts);
+  const column_per_part = pinned.column_per_part;
+  let n_columns = pinned.n_columns;
+  const unpinned_indices = unpinned_side_panel_indices(column_per_part).sort(
+    (left, right) => parts[right].height - parts[left].height
+  );
+  for (const part_index of unpinned_indices) {
+    const part_height = parts[part_index].height;
+    for (let column = 1; column <= n_columns + 1; column += 1) {
+      if (column_height_with(parts, column_per_part, column, part_height, vertical_gap) <= 1 + SIDE_PANEL_EPSILON) {
+        column_per_part[part_index] = column;
+        n_columns = Math.max(n_columns, column);
+        break;
+      }
+    }
+  }
+  return column_per_part;
+}
+function side_panel_places(parts, column_per_part, horizontal_gap, vertical_gap) {
+  const x_offset_per_column = /* @__PURE__ */ new Map();
+  let panel_width = 0;
+  for (const column of [...new Set(column_per_part)].sort((left, right) => left - right)) {
+    x_offset_per_column.set(column, panel_width + horizontal_gap);
+    panel_width += horizontal_gap + Math.max(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.width));
+  }
+  const y_top_per_column = /* @__PURE__ */ new Map();
+  const n_parts_per_column = /* @__PURE__ */ new Map();
+  const pixels_per_column = /* @__PURE__ */ new Map();
+  const places = new Array(parts.length);
+  const ordered_indices = parts.map((_part, index) => index).sort((left, right) => parts[left].order - parts[right].order);
+  for (const part_index of ordered_indices) {
+    const part = parts[part_index];
+    const column = column_per_part[part_index];
+    const y_top = y_top_per_column.get(column) ?? 1;
+    const n_parts_above = n_parts_per_column.get(column) ?? 0;
+    const pixels_above = pixels_per_column.get(column) ?? 0;
+    places[part_index] = {
+      column,
+      x_offset: x_offset_per_column.get(column),
+      y_top,
+      n_parts_above,
+      pixels_above
+    };
+    y_top_per_column.set(column, y_top - part.height - vertical_gap);
+    n_parts_per_column.set(column, n_parts_above + 1);
+    pixels_per_column.set(column, pixels_above + (part.pixel_height ?? 0));
+  }
+  return { places, width: panel_width };
+}
+var PLOTLY_LEGEND_LABEL_EXTRA_WIDTH = 46;
+var PLOTLY_LEGEND_TITLE_EXTRA_WIDTH = 6;
+var PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT = 16;
+var PLOTLY_LEGEND_ROW_EXTRA_HEIGHT = 3;
+var PLOTLY_LEGEND_EXTRA_HEIGHT = 10;
+var PLOTLY_LINE_HEIGHT = 1.3;
+var PLOTLY_COLORS_SCALE_THICKNESS = 30;
+var PLOTLY_COLORS_SCALE_TICKS_EXTRA_WIDTH = 2;
+var PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH = 2;
+function legend_pixel_width(labels, title, legend_configuration) {
+  let width = Math.max(0, ...labels.map((label) => text_width(label, legend_configuration.font_size))) + PLOTLY_LEGEND_LABEL_EXTRA_WIDTH;
+  if (title !== null) {
+    width = Math.max(
+      width,
+      text_width(title, legend_configuration.title_font_size) + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH
+    );
+  }
+  return Math.ceil(width);
+}
+function legend_pixel_height(n_entries, has_title, legend_configuration) {
+  const row_height = Math.max(PLOTLY_LINE_HEIGHT * legend_configuration.font_size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) + PLOTLY_LEGEND_ROW_EXTRA_HEIGHT;
+  const title_height = has_title ? PLOTLY_LINE_HEIGHT * legend_configuration.title_font_size : 0;
+  return Math.ceil(row_height * n_entries + title_height + PLOTLY_LEGEND_EXTRA_HEIGHT);
+}
+function colors_scale_pixel_width(tick_labels, title, legend_configuration) {
+  let width = PLOTLY_COLORS_SCALE_THICKNESS + Math.max(0, ...tick_labels.map((label) => tick_label_pixel_width(label, legend_configuration.font_size))) + PLOTLY_COLORS_SCALE_TICKS_EXTRA_WIDTH;
+  if (title !== null) {
+    const title_font_size = legend_configuration.title_font_size;
+    width = Math.max(
+      width,
+      text_width(title, title_font_size) + PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font_size / 14
+    );
+  }
+  return width;
+}
+var MINUS_SIGN = "\u2212";
+var SI_SCALE = new ScaleConfiguration({ log_base: "Log10Base" });
+function plain_ticks_affix(affix) {
+  return affix === null ? "" : affix.replace(/<[^>]*>/g, "");
+}
+function plotly_ticks(scale, scaled_range, n_ticks, font_size) {
+  const suffix = plain_ticks_affix(axis_ticks_suffix(scale));
+  if (scale.log_base === "Log10Base") {
+    const log10_ticks = log10_plotly_ticks(scaled_range, n_ticks, scale.ticks_digits, font_size);
+    return {
+      values: log10_ticks.values,
+      labels: log10_ticks.labels.map((label) => is_minor_log_tick_label(label) ? label : label + suffix)
+    };
+  }
+  const prefix = plain_ticks_affix(axis_ticks_prefix(scale));
+  const span = scaled_range.maximum - scaled_range.minimum;
+  let values;
+  let places;
+  if (span === 0) {
+    values = [scaled_range.minimum];
+    places = single_value_places(scaled_range.minimum);
+  } else {
+    ({ values, places } = linear_ticks(scaled_range.minimum, scaled_range.maximum, span / n_ticks));
+  }
+  const ticks_digits = scale.ticks_digits;
+  const labels = values.map((value) => {
+    let label;
+    if (ticks_digits === null) {
+      const plain = decimal_text(value, places);
+      const si = Math.abs(value) >= 1e3 ? scale_value_label(SI_SCALE, value, places) : plain;
+      label = text_width(si) > text_width(plain) ? si : plain;
+    } else {
+      label = decimal_text(value, ticks_digits);
+    }
+    return `${prefix}${label.replaceAll("-", MINUS_SIGN)}${suffix}`;
+  });
+  return { values, labels };
+}
+function linear_ticks(minimum, maximum, rough_step) {
+  const power = Math.floor(Math.log10(rough_step));
+  const multiplier = rough_step / 10 ** power;
+  const step = (multiplier < 2 ? 2 : multiplier < 5 ? 5 : 10) * 10 ** power;
+  const first_index = Math.ceil(minimum / step - 1e-9);
+  const last_index = Math.floor(maximum / step + 1e-9);
+  const values = [];
+  for (let index = first_index; index <= last_index; index += 1) {
+    values.push(index * step);
+  }
+  return { values, places: Math.max(0, -Math.floor(Math.log10(step))) };
+}
+function plotly_tick_labels(scale, scaled_range, n_ticks, font_size) {
+  return plotly_ticks(scale, scaled_range, n_ticks, font_size).labels;
+}
+function axis_ticks_candidates(scale, scaled_range, font_size) {
+  const span = scaled_range.maximum - scaled_range.minimum;
+  const widths = [];
+  const positions = [];
+  for (let n_ticks = 5; n_ticks <= 10; n_ticks += 1) {
+    const { values, labels } = plotly_ticks(scale, scaled_range, n_ticks, font_size);
+    widths.push(...labels.map((label) => tick_label_pixel_width(label, font_size)));
+    positions.push(...values.map((value) => span === 0 ? 0.5 : (value - scaled_range.minimum) / span));
+  }
+  return { widths, positions };
+}
+function rotated_label_extent(options) {
+  const { width, height, screen_angle, is_vertical_axis } = options;
+  const cosine = Math.abs(cosd(screen_angle));
+  const sine = Math.abs(sind(screen_angle));
+  const box_width = width * cosine + height * sine;
+  const box_height = width * sine + height * cosine;
+  const depth = is_vertical_axis ? box_width : box_height;
+  const along = is_vertical_axis ? box_height : box_width;
+  if (-90 < screen_angle && screen_angle < 0) {
+    return is_vertical_axis ? { depth, before: 0, after: along } : { depth, before: along, after: 0 };
+  } else if (0 < screen_angle && screen_angle < 90) {
+    return is_vertical_axis ? { depth, before: along, after: 0 } : { depth, before: 0, after: along };
+  } else {
+    return { depth, before: along / 2, after: along / 2 };
+  }
+}
+function add_labels(sides_content, options) {
+  const { widths, positions, height, screen_angle, is_vertical_axis, gap, title_height, standoff, line_offset } = options;
+  const least_plot_size = sides_content.least_plot_size;
+  const least_length = is_vertical_axis ? least_plot_size.height : least_plot_size.width;
+  let depth = 0;
+  let before = 0;
+  let after = 0;
+  widths.forEach((width, index) => {
+    const position = positions[index];
+    const extent = rotated_label_extent({ width, height, screen_angle, is_vertical_axis });
+    depth = Math.max(depth, extent.depth);
+    const before_distance = (is_vertical_axis ? 1 - position : position) * least_length;
+    const after_distance = (is_vertical_axis ? position : 1 - position) * least_length;
+    before = Math.max(before, extent.before - before_distance);
+    after = Math.max(after, extent.after - after_distance);
+  });
+  const labels_depth = Math.max(0, depth + gap - line_offset);
+  const titled_depth = title_height > 0 ? labels_depth + standoff + title_height : labels_depth;
+  if (is_vertical_axis) {
+    sides_content.left = Math.max(sides_content.left, titled_depth);
+    sides_content.top = Math.max(sides_content.top, before);
+    sides_content.bottom = Math.max(sides_content.bottom, after);
+  } else {
+    sides_content.bottom = Math.max(sides_content.bottom, titled_depth);
+    sides_content.left = Math.max(sides_content.left, before);
+    sides_content.right = Math.max(sides_content.right, after);
+  }
+  return labels_depth;
+}
+function add_markers(sides_content, options) {
+  const { x_fractions, y_fractions, radii } = options;
+  const least_width = sides_content.least_plot_size.width;
+  const least_height = sides_content.least_plot_size.height;
+  radii.forEach((radius, index) => {
+    const x_fraction = x_fractions[index];
+    const y_fraction = y_fractions[index];
+    sides_content.left = Math.max(sides_content.left, radius - x_fraction * least_width);
+    sides_content.right = Math.max(sides_content.right, radius - (1 - x_fraction) * least_width);
+    sides_content.bottom = Math.max(sides_content.bottom, radius - y_fraction * least_height);
+    sides_content.top = Math.max(sides_content.top, radius - (1 - y_fraction) * least_height);
+  });
+}
+var CATEGORICAL_LEGEND_ORDER = 1;
+var COLORS_SCALE_ORDER = 2;
+var SIZES_LEGEND_ORDER = 3;
+var COLORS_SCALE_DEFAULT_HEIGHT = 0.5;
+var LEGEND_TITLE_Y_SHIFT = -5;
+var LEGEND_HEIGHT_SLACK = 1;
+function colors_scale_n_ticks(colors_configuration, sides_content) {
+  const pixel_length = (colors_configuration.legend.height ?? COLORS_SCALE_DEFAULT_HEIGHT) * sides_content.plot_size.height;
+  return Math.min(Math.max(pixel_length / PLOTLY_VERTICAL_PIXELS_PER_TICK, 4), 9) + 1;
+}
+function legend_side_panel_item(options) {
+  const { legend, labels, title, legend_configuration, default_order, sides_content } = options;
+  const natural_pixel_height = legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
+  const natural_height = natural_pixel_height / sides_content.plot_size.height;
+  const is_natural_height = legend_configuration.height === null && natural_height < 1;
+  return {
+    part: {
+      width: legend_configuration.width ?? legend_pixel_width(labels, title, legend_configuration),
+      height: legend_configuration.height ?? Math.min(natural_height, 1),
+      pixel_height: is_natural_height ? natural_pixel_height : null,
+      column: legend_configuration.column,
+      order: legend_configuration.order ?? default_order
+    },
+    legend,
+    color_axis: null,
+    title,
+    font_size: legend_configuration.font_size,
+    title_font_size: legend_configuration.title_font_size
+  };
+}
+function colors_scale_side_panel_item(options) {
+  const { color_axis, colors_configuration, ticks_range, title, sides_content } = options;
+  const legend_configuration = colors_configuration.legend;
+  const tick_labels = plotly_tick_labels(
+    colors_configuration.scale,
+    ticks_range,
+    colors_scale_n_ticks(colors_configuration, sides_content),
+    legend_configuration.font_size
+  );
+  return {
+    part: {
+      width: legend_configuration.width ?? colors_scale_pixel_width(tick_labels, title, legend_configuration),
+      height: legend_configuration.height ?? COLORS_SCALE_DEFAULT_HEIGHT,
+      pixel_height: null,
+      column: legend_configuration.column,
+      order: legend_configuration.order ?? COLORS_SCALE_ORDER
+    },
+    legend: null,
+    color_axis,
+    title,
+    font_size: legend_configuration.font_size,
+    title_font_size: legend_configuration.title_font_size
+  };
+}
+function place_side_panel(layout, figure, items, options) {
+  const { sides_content, pixel_patches } = options;
+  if (items.length === 0) {
+    return;
+  }
+  const { places, width } = pack_side_panel_parts(
+    items.map((item) => item.part),
+    figure.legends_gap,
+    figure.legends_gap / sides_content.plot_size.height
+  );
+  const panel_offset = sides_content.right_names;
+  sides_content.right = Math.max(sides_content.right, panel_offset + width);
+  const annotations = layout.annotations ??= [];
+  const add_y_top_pixel_patch = (path, place) => {
+    if (pixel_patches !== null && place.n_parts_above > 0) {
+      const pixels_above = place.pixels_above + place.n_parts_above * figure.legends_gap;
+      add_pixel_scalar(pixel_patches, "height", "y");
+      add_pixel_patch(pixel_patches, {
+        path,
+        scalar: "height",
+        base: place.y_top + pixels_above / sides_content.plot_size.height,
+        rate: -pixels_above
+      });
+    }
+  };
+  items.forEach((item, index) => {
+    const place = places[index];
+    if (item.legend !== null) {
+      const legend = layout[item.legend];
+      legend.x = 1;
+      legend.xanchor = "left";
+      legend.y = place.y_top;
+      add_y_top_pixel_patch(`${item.legend}.y`, place);
+      legend.yanchor = "top";
+      legend.indentation = panel_offset + place.x_offset;
+      legend.bgcolor = NO_COLOR;
+      legend.font = { size: item.font_size };
+      legend.maxheight = item.part.height;
+      const pixel_height = item.part.pixel_height;
+      if (pixel_patches !== null && pixel_height !== null) {
+        add_pixel_scalar(pixel_patches, "height", "y");
+        add_pixel_patch(pixel_patches, {
+          path: `${item.legend}.maxheight`,
+          scalar: "height",
+          base: 0,
+          rate: pixel_height
+        });
+      }
+      if (item.title !== null) {
+        legend.title = { text: item.title, font: { color: NO_COLOR, size: item.title_font_size } };
+        annotations.push({
+          text: item.title,
+          showarrow: false,
+          x: 1,
+          xref: "paper",
+          xanchor: "left",
+          xshift: panel_offset + place.x_offset,
+          y: place.y_top,
+          yref: "paper",
+          yanchor: "top",
+          yshift: LEGEND_TITLE_Y_SHIFT,
+          font: { size: item.title_font_size }
+        });
+        add_y_top_pixel_patch(`annotations[${String(annotations.length - 1)}].y`, place);
+      }
+    } else {
+      const color_axis = layout[item.color_axis];
+      const colorbar = color_axis.colorbar;
+      colorbar.x = 1;
+      colorbar.xanchor = "left";
+      colorbar.xpad = panel_offset + place.x_offset;
+      colorbar.y = place.y_top;
+      add_y_top_pixel_patch(`${item.color_axis}.colorbar.y`, place);
+      colorbar.yanchor = "top";
+      colorbar.ypad = 0;
+      colorbar.len = item.part.height;
+      colorbar.lenmode = "fraction";
+      colorbar.thickness = PLOTLY_COLORS_SCALE_THICKNESS;
+    }
+  });
+}
+function set_layout_margins(layout, figure, sides_content) {
+  const margins = figure.margins;
+  layout.margin.l = margins.left + Math.ceil(sides_content.left);
+  layout.margin.r = margins.right + Math.ceil(sides_content.right);
+  const top = Math.max(sides_content.top, sides_content.top_names + sides_content.title_band);
+  layout.margin.t = margins.top + Math.ceil(top);
+  layout.margin.b = margins.bottom + Math.ceil(sides_content.bottom);
+}
+function configured_plot_pixel_size(figure) {
+  const margins = figure.margins;
+  return {
+    width: (figure.size.width ?? PLOTLY_DEFAULT_WIDTH) - margins.left - margins.right,
+    height: (figure.size.height ?? PLOTLY_DEFAULT_HEIGHT) - margins.top - margins.bottom
+  };
+}
+function least_plot_pixel_size(figure) {
+  return { width: figure.minimal_net_data_size.width, height: figure.minimal_net_data_size.height };
+}
+var MAX_LAYOUT_PASSES = 4;
+function finalize_layout(figure, build_layout) {
+  const least_plot_size = least_plot_pixel_size(figure);
+  const configured_plot_size = configured_plot_pixel_size(figure);
+  const first_plot_size = {
+    width: figure.data_size.width ?? Math.max(configured_plot_size.width, least_plot_size.width),
+    height: figure.data_size.height ?? Math.max(configured_plot_size.height, least_plot_size.height)
+  };
+  let margins = layout_margins(build_layout(figure.size, first_plot_size));
+  let layout = build_fitting_layout(figure, margins, build_layout);
+  for (let pass = 3; pass <= MAX_LAYOUT_PASSES; pass += 1) {
+    const final_margins = layout_margins(layout);
+    if (final_margins.every((margin, index) => margin === margins[index])) {
+      break;
+    }
+    margins = final_margins;
+    layout = build_fitting_layout(figure, margins, build_layout);
+  }
+  return layout;
+}
+function build_fitting_layout(figure, margins, build_layout) {
+  const [left, right, top, bottom] = margins;
+  const figure_size = fitting_figure_size(figure, margins);
+  const data_size = figure.data_size;
+  const size = data_size.width === null && data_size.height === null ? figure.size : new MaybePixelSize({
+    width: data_size.width === null ? figure.size.width : figure_size.width,
+    height: data_size.height === null ? figure.size.height : figure_size.height
+  });
+  return build_layout(size, {
+    width: figure_size.width - left - right,
+    height: figure_size.height - top - bottom
+  });
+}
+function layout_margins(layout) {
+  return [layout.margin.l, layout.margin.r, layout.margin.t, layout.margin.b];
+}
+function fitting_figure_size(figure, margins) {
+  const [left, right, top, bottom] = margins;
+  return {
+    width: fitting_figure_length({
+      length: figure.size.width,
+      data_length: figure.data_size.width,
+      default_length: PLOTLY_DEFAULT_WIDTH,
+      margins: left + right,
+      least_net_length: figure.minimal_net_data_size.width,
+      field: "width"
+    }),
+    height: fitting_figure_length({
+      length: figure.size.height,
+      data_length: figure.data_size.height,
+      default_length: PLOTLY_DEFAULT_HEIGHT,
+      margins: top + bottom,
+      least_net_length: figure.minimal_net_data_size.height,
+      field: "height"
+    })
+  };
+}
+function fitting_figure_length(options) {
+  const { length, data_length, default_length, margins, least_net_length, field } = options;
+  if (data_length !== null) {
+    if (data_length < least_net_length) {
+      throw too_small_error(["configuration", "figure", "data_size", field], {
+        length: data_length,
+        lines: [],
+        net_length: data_length,
+        least_net_length,
+        field
+      });
+    }
+    return margins + data_length;
+  }
+  if (length === null) {
+    return Math.max(default_length, margins + least_net_length);
+  }
+  if (length < margins + least_net_length) {
+    throw too_small_error(["configuration", "figure", "size", field], {
+      length,
+      lines: [`margins: ${String(margins)}`],
+      net_length: length - margins,
+      least_net_length,
+      field
+    });
+  }
+  return length;
+}
+function too_small_error(where, options) {
+  const { length, lines, net_length, least_net_length, field } = options;
+  return new InvalidGraphError(
+    where,
+    [
+      `too low ${location(where)}: ${String(length)}`,
+      ...lines,
+      `leave a net data ${field} of: ${String(net_length)}`,
+      `which is less than: ${String(least_net_length)}`
+    ].join("\n")
+  );
+}
+function add_pixel_scalar(pixel_patches, name, axis) {
+  pixel_patches.scalars[name] = { axis };
+}
+function add_pixel_patch(pixel_patches, options) {
+  const { path, scalar, base, rate } = options;
+  if (!Object.hasOwn(pixel_patches.scalars, scalar)) {
+    throw new Error(`internal error: a pixel patch of an unknown scalar: ${scalar}`);
+  }
+  pixel_patches.patches.push({ path, scalar, base, rate });
+}
+function set_layout_pixel_patches(layout, pixel_patches) {
+  if (pixel_patches !== null && pixel_patches.patches.length > 0) {
+    (layout.meta ??= {})[SOME_GRAPHS_PIXELS_KEY] = {
+      scalars: pixel_patches.scalars,
+      patches: pixel_patches.patches
+    };
+  }
+}
+var PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, showLink: false, staticPlot: false };
+function plotly_figure(traces, layout) {
+  return {
+    data: traces.map(purged_nulls),
+    layout: { ...purged_nulls(layout), template: { data: {}, layout: {} } },
+    config: { ...PLOTLY_CONFIG },
+    frames: []
+  };
+}
+var MISSING_VALUE = /* @__PURE__ */ Symbol("missing");
+function purged_nulls(object) {
+  const entries = Object.entries(object).map(([key, value]) => {
+    if (Array.isArray(value)) {
+      return [key, value.map((item) => is_plotly_object(item) ? purged_nulls(item) : item)];
+    }
+    return [key, is_plotly_object(value) ? purged_nulls(value) : value];
+  });
+  return Object.fromEntries(
+    entries.filter(
+      ([, value]) => value !== null && !(is_plotly_object(value) && Object.keys(value).length === 0) && !(Array.isArray(value) && value.every((item) => item === null))
+    ).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? value.map((item) => item === MISSING_VALUE ? null : item) : value
+    ])
+  );
+}
+function is_plotly_object(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function axis_ticks_prefix(scale) {
+  switch (scale.log_base) {
+    case "Log10Base":
+      throw new Error("internal error: the prefix of the ticks of a Log10Base scale");
+    case "Log2Base":
+      return "<sub>2</sub>";
+    case null:
+      return null;
+  }
+}
+function axis_ticks_suffix(scale) {
+  return scale.percent ? "<sub>%</sub>" : null;
+}
+function axis_ticks_format(scale) {
+  return scale.ticks_digits === null ? null : `.${String(scale.ticks_digits)}f`;
+}
+function log_axis_ticks_aliases(scale) {
+  const ticks_digits = scale.ticks_digits;
+  if (ticks_digits === null) {
+    return null;
+  }
+  const suffix = axis_ticks_suffix(scale) ?? "";
+  return Object.fromEntries(
+    PLAIN_LOG_TICKS_EXPONENTS.filter((exponent) => exponent >= -ticks_digits).map((exponent) => [
+      decimal_text(10 ** exponent, Math.max(0, -exponent)) + suffix,
+      decimal_text(10 ** exponent, ticks_digits) + suffix
+    ])
+  );
+}
+function scale_size_values(sizes_configuration, values, mask) {
+  if (values === null) {
+    return null;
+  }
+  const sizes_mapping = new SizesMapping(sizes_configuration, values, mask);
+  return scale_axis_values(sizes_configuration.scale, values).map(
+    (scaled_value) => sizes_mapping.pixel_size(scaled_value)
+  );
+}
+var SizesMapping = class {
+  sizes_configuration;
+  scaled_minimum_value;
+  scaled_maximum_value;
+  is_single_value;
+  is_minimum_clamped;
+  is_maximum_clamped;
+  // The mapping of the sizes `values` by the `sizes_configuration`, whose `mask` (if any) marks the shown entities.
+  constructor(sizes_configuration, values, mask) {
+    const scale = sizes_configuration.scale;
+    const all_values = Array.from(values);
+    const ranged_values = range_values(scale, all_values, mask);
+    let minimum_value;
+    if (scale.minimum === null) {
+      minimum_value = ranged_values.reduce((minimum, value) => Math.min(minimum, value));
+      this.is_minimum_clamped = false;
+    } else {
+      minimum_value = scale.minimum;
+      this.is_minimum_clamped = all_values.some((value) => value < minimum_value);
+    }
+    let maximum_value;
+    if (scale.maximum === null) {
+      maximum_value = ranged_values.reduce((maximum, value) => Math.max(maximum, value));
+      this.is_maximum_clamped = false;
+    } else {
+      maximum_value = scale.maximum;
+      this.is_maximum_clamped = all_values.some((value) => value > maximum_value);
+    }
+    this.is_single_value = maximum_value === minimum_value;
+    if (this.is_single_value) {
+      maximum_value += 1;
+    }
+    this.sizes_configuration = sizes_configuration;
+    this.scaled_minimum_value = scale_axis_value(scale, minimum_value, false);
+    this.scaled_maximum_value = scale_axis_value(scale, maximum_value, false);
+  }
+  // The pixel size of a scaled value of sizes.
+  pixel_size(scaled_value) {
+    const sizes_configuration = this.sizes_configuration;
+    return sizes_configuration.smallest + sizes_configuration.span * (scaled_value - this.scaled_minimum_value) / (this.scaled_maximum_value - this.scaled_minimum_value);
+  }
+};
+var SIZES_LEGEND_MINIMAL_PIXELS_GAP = 1;
+var SIZES_LEGEND_MAXIMAL_ENTRIES = 6;
+var SIZES_LEGEND_MINIMAL_ENTRIES = 3;
+function sizes_legend_entries(sizes_configuration, values, mask) {
+  const sizes_mapping = new SizesMapping(sizes_configuration, values, mask);
+  const scale = sizes_configuration.scale;
+  const scaled_minimum = sizes_mapping.scaled_minimum_value;
+  const scaled_maximum = sizes_mapping.scaled_maximum_value;
+  if (sizes_mapping.is_single_value) {
+    const places = single_value_places(legend_value(scale, scaled_minimum));
+    return [sizes_legend_entry(sizes_mapping, scaled_minimum, places)];
+  }
+  const candidates = sizes_legend_candidates(sizes_mapping);
+  let chosen_index = null;
+  for (const [index, candidate] of candidates.entries()) {
+    if (candidate.length <= SIZES_LEGEND_MAXIMAL_ENTRIES && is_sizes_legend_distinct(sizes_mapping, candidate)) {
+      chosen_index = index;
+      break;
+    }
+  }
+  if (chosen_index !== null && chosen_index > 0 && candidates[chosen_index].length < SIZES_LEGEND_MINIMAL_ENTRIES && is_sizes_legend_distinct(sizes_mapping, candidates[chosen_index - 1])) {
+    chosen_index -= 1;
+  }
+  let chosen;
+  if (chosen_index === null) {
+    const difference = legend_value(scale, scaled_maximum) - legend_value(scale, scaled_minimum);
+    const places = Math.max(0, -Math.floor(Math.log10(difference)));
+    chosen = [
+      [scaled_minimum, places],
+      [scaled_maximum, places]
+    ];
+  } else {
+    chosen = candidates[chosen_index];
+  }
+  const entries = chosen.map(([scaled_value, places]) => sizes_legend_entry(sizes_mapping, scaled_value, places));
+  if (sizes_mapping.is_minimum_clamped) {
+    clamp_sizes_legend_end(entries, {
+      sizes_mapping,
+      scaled_value: scaled_minimum,
+      places: chosen[0][1],
+      prefix: "\u2264 ",
+      is_first: true
+    });
+  }
+  if (sizes_mapping.is_maximum_clamped) {
+    clamp_sizes_legend_end(entries, {
+      sizes_mapping,
+      scaled_value: scaled_maximum,
+      places: chosen[chosen.length - 1][1],
+      prefix: "\u2265 ",
+      is_first: false
+    });
+  }
+  return entries;
+}
+function is_sizes_legend_distinct(sizes_mapping, candidate) {
+  const pixel_sizes = candidate.map(([scaled_value]) => sizes_mapping.pixel_size(scaled_value));
+  return pixel_sizes.every(
+    (pixel_size, index) => index === 0 || pixel_size - pixel_sizes[index - 1] >= SIZES_LEGEND_MINIMAL_PIXELS_GAP
+  );
+}
+function sizes_legend_candidates(sizes_mapping) {
+  const scaled_minimum = sizes_mapping.scaled_minimum_value;
+  const scaled_maximum = sizes_mapping.scaled_maximum_value;
+  if (sizes_mapping.sizes_configuration.scale.log_base === "Log10Base") {
+    if (scaled_maximum - scaled_minimum >= 1) {
+      return log10_candidates(scaled_minimum, scaled_maximum);
+    }
+    return linear_candidates_of(10 ** scaled_minimum, 10 ** scaled_maximum).map(
+      (candidate) => candidate.map(([value, places]) => [Math.log10(value), places])
+    );
+  }
+  return linear_candidates_of(scaled_minimum, scaled_maximum);
+}
+var FLOAT32_EPSILON = 2 ** -23;
+function linear_candidates_of(minimum_value, maximum_value) {
+  const candidates = [];
+  for (let power = Math.floor(Math.log10(maximum_value - minimum_value)) - 3; ; power += 1) {
+    for (const multiplier of [1, 2, 5]) {
+      const step = multiplier * 10 ** power;
+      const first_index = Math.ceil((minimum_value - Math.abs(minimum_value) * FLOAT32_EPSILON) / step);
+      const last_index = Math.floor((maximum_value + Math.abs(maximum_value) * FLOAT32_EPSILON) / step);
+      if (last_index - first_index + 1 < 2) {
+        return candidates;
+      }
+      const places = Math.max(0, -power);
+      const candidate = [];
+      for (let index = first_index; index <= last_index; index += 1) {
+        candidate.push([index * step, places]);
+      }
+      candidates.push(candidate);
+    }
+  }
+}
+var SI_SUFFIXES = ["k", "M", "G", "T", "P", "E"];
+function scale_value_label(scale, value, places) {
+  switch (scale.log_base) {
+    case "Log10Base": {
+      const thousands = Math.min(Math.floor(Math.log10(Math.abs(value)) / 3), SI_SUFFIXES.length);
+      if (thousands > 0) {
+        const suffix = SI_SUFFIXES[thousands - 1];
+        return decimal_text(value / 10 ** (3 * thousands), Math.max(0, places - 3 * thousands)) + suffix;
+      }
+      return decimal_text(value, places);
+    }
+    case "Log2Base":
+      return `${axis_ticks_prefix(scale) ?? ""}${decimal_text(value, places)}`;
+    case null:
+      return decimal_text(value, places);
+  }
+}
+function log10_candidates(scaled_minimum, scaled_maximum) {
+  const candidates = [];
+  const first_power = Math.floor(scaled_minimum);
+  const last_power = Math.ceil(scaled_maximum);
+  const is_in_range = (value) => scaled_minimum - 1e-9 <= value && value <= scaled_maximum + 1e-9;
+  for (const multipliers of [
+    [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 2, 5]
+  ]) {
+    const candidate = [];
+    for (let power = first_power; power <= last_power; power += 1) {
+      for (const multiplier of multipliers) {
+        const value = Math.log10(multiplier) + power;
+        if (is_in_range(value)) {
+          candidate.push([value, Math.max(0, -power)]);
+        }
+      }
+    }
+    candidates.push(candidate);
+  }
+  for (let powers_step = 1; ; powers_step += 1) {
+    const candidate = [];
+    for (let power = first_power; power <= last_power; power += 1) {
+      if (power % powers_step === 0 && is_in_range(power)) {
+        candidate.push([power, Math.max(0, -power)]);
+      }
+    }
+    if (candidate.length < 2) {
+      return candidates;
+    }
+    candidates.push(candidate);
+  }
+}
+function single_value_places(value) {
+  let places = value === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(Math.abs(value))));
+  while (places > 0 && rounded(value, places - 1) === rounded(value, places)) {
+    places -= 1;
+  }
+  return places;
+}
+function rounded(value, places) {
+  return Math.round(value * 10 ** places) / 10 ** places;
+}
+function decimal_text(value, places) {
+  const digits = String(Math.round(Math.abs(value) * 10 ** places));
+  const sign = value < 0 && digits !== "0" ? "-" : "";
+  if (places === 0) {
+    return sign + digits;
+  }
+  const padded = digits.padStart(places + 1, "0");
+  return `${sign}${padded.slice(0, -places)}.${padded.slice(-places)}`;
+}
+function legend_value(scale, scaled_value) {
+  return scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
+}
+function sizes_legend_entry(sizes_mapping, scaled_value, places) {
+  const scale = sizes_mapping.sizes_configuration.scale;
+  return {
+    pixel_size: sizes_mapping.pixel_size(scaled_value),
+    label: scale_value_label(scale, legend_value(scale, scaled_value), places)
+  };
+}
+function clamp_sizes_legend_end(entries, options) {
+  const { sizes_mapping, scaled_value, places, prefix, is_first } = options;
+  const nearest_index = is_first ? 0 : entries.length - 1;
+  const entry = sizes_legend_entry(sizes_mapping, scaled_value, places);
+  const end_entry = { pixel_size: entry.pixel_size, label: prefix + entry.label };
+  if (Math.abs(entries[nearest_index].pixel_size - end_entry.pixel_size) < SIZES_LEGEND_MINIMAL_PIXELS_GAP) {
+    entries[nearest_index] = end_entry;
+  } else if (is_first) {
+    entries.unshift(end_entry);
+  } else {
+    entries.push(end_entry);
+  }
+}
+function plotly_line_dash(line_style) {
+  switch (line_style) {
+    case "SolidLine":
+      return null;
+    case "DashLine":
+      return "dash";
+    case "DotLine":
+      return "dot";
+    case "DashDotLine":
+      return "dashdot";
+  }
+}
+var FAR_RANGE_SPANS = 1e3;
+var FAR_RANGE_LOG10_EXPONENT = 37;
+function far_range(range, scale) {
+  const span = range.maximum - range.minimum;
+  const minimum = range.minimum - FAR_RANGE_SPANS * span;
+  const maximum = range.maximum + FAR_RANGE_SPANS * span;
+  if (scale.log_base !== "Log10Base") {
+    return { minimum, maximum };
+  }
+  const clamped = (exponent) => Math.min(Math.max(exponent, -FAR_RANGE_LOG10_EXPONENT), FAR_RANGE_LOG10_EXPONENT);
+  return { minimum: clamped(minimum), maximum: clamped(maximum) };
+}
+function push_vertical_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration) {
+  push_straight_bands_shapes(shapes, "x", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+}
+function push_horizontal_bands_shapes(shapes, axis_configuration, scaled_values_range, bands_data, bands_configuration) {
+  push_straight_bands_shapes(shapes, "y", axis_configuration, scaled_values_range, bands_data, bands_configuration);
+}
+function push_straight_bands_shapes(shapes, values_letter, axis_configuration, scaled_values_range, bands_data, bands_configuration) {
+  const scale = axis_configuration.scale;
+  const cross_letter = values_letter === "x" ? "y" : "x";
+  const coordinates = (low2, high2) => ({
+    [`${values_letter}0`]: plotly_axis_value(scale, low2),
+    [`${values_letter}1`]: plotly_axis_value(scale, high2),
+    [`${values_letter}ref`]: values_letter,
+    [`${cross_letter}0`]: 0,
+    [`${cross_letter}1`]: 1,
+    [`${cross_letter}ref`]: `${cross_letter} domain`
+  });
+  const scaled_offset = (offset) => offset === null ? null : scale_axis_value(scale, offset);
+  const far_scaled_values_range = far_range(scaled_values_range, scale);
+  const { low, middle, high } = bands_configuration;
+  const scaled_low_offset = scaled_offset(bands_data.low_offset ?? low.offset);
+  const scaled_middle_offset = scaled_offset(bands_data.middle_offset ?? middle.offset);
+  const scaled_high_offset = scaled_offset(bands_data.high_offset ?? high.offset);
+  for (const [band_configuration, scaled_band_offset] of [
+    [low, scaled_low_offset],
+    [middle, scaled_middle_offset],
+    [high, scaled_high_offset]
+  ]) {
+    if (scaled_band_offset !== null) {
+      push_band_line_shape(shapes, band_configuration, coordinates(scaled_band_offset, scaled_band_offset));
+    }
+  }
+  if (scaled_low_offset !== null && low.line.is_filled) {
+    shapes.push(band_fill_shape("rect", low, coordinates(far_scaled_values_range.minimum, scaled_low_offset)));
+  }
+  if (scaled_low_offset !== null && scaled_high_offset !== null && middle.line.is_filled) {
+    shapes.push(band_fill_shape("rect", middle, coordinates(scaled_low_offset, scaled_high_offset)));
+  }
+  if (scaled_high_offset !== null && high.line.is_filled) {
+    shapes.push(band_fill_shape("rect", high, coordinates(scaled_high_offset, far_scaled_values_range.maximum)));
+  }
+}
+function push_band_line_shape(shapes, band_configuration, coordinates) {
+  const line = band_configuration.line;
+  if (line.style !== null) {
+    shapes.push({
+      type: "line",
+      line: { color: line.color, width: line.width, dash: plotly_line_dash(line.style) },
+      ...coordinates
+    });
+  }
+}
+function band_fill_shape(type, band_configuration, coordinates) {
+  return {
+    type,
+    layer: "below",
+    fillcolor: band_fill_color(band_configuration.line.color),
+    line: { width: 0 },
+    ...coordinates
+  };
+}
+function push_diagonal_bands_shapes(shapes, axis_configuration, x_scaled_values_range, y_scaled_values_range, bands_data, bands_configuration) {
+  const scale = axis_configuration.scale;
+  const far_x_scaled_values_range = far_range(x_scaled_values_range, scale);
+  const far_y_scaled_values_range = far_range(y_scaled_values_range, scale);
+  const { low, middle, high } = bands_configuration;
+  const band_points = (data_offset, band_configuration) => push_diagonal_bands_line(shapes, {
+    scale,
+    x_scaled_values_range: far_x_scaled_values_range,
+    y_scaled_values_range: far_y_scaled_values_range,
+    offset: data_offset ?? band_configuration.offset,
+    band_configuration
+  });
+  const low_band_points = band_points(bands_data.low_offset, low);
+  band_points(bands_data.middle_offset, middle);
+  const high_band_points = band_points(bands_data.high_offset, high);
+  const path_parts = () => new PathParts(scale, far_x_scaled_values_range, far_y_scaled_values_range);
+  if (low_band_points !== null && low.line.is_filled) {
+    shapes.push(band_fill_shape("path", low, diagonal_bands_low_fill(path_parts(), low_band_points)));
+  }
+  if (low_band_points !== null && high_band_points !== null && middle.line.is_filled) {
+    shapes.push(
+      band_fill_shape(
+        "path",
+        middle,
+        diagonal_bands_middle_fill(path_parts(), low_band_points, high_band_points)
+      )
+    );
+  }
+  if (high_band_points !== null && high.line.is_filled) {
+    shapes.push(band_fill_shape("path", high, diagonal_bands_high_fill(path_parts(), high_band_points)));
+  }
+}
+function push_diagonal_bands_line(shapes, options) {
+  const { scale, x_scaled_values_range, y_scaled_values_range, offset, band_configuration } = options;
+  if (offset === null) {
+    return null;
+  }
+  const scaled_offset = scale_axis_offset(scale, offset);
+  const start_point = start_diagonal_band_point(x_scaled_values_range, y_scaled_values_range, scaled_offset);
+  const end_point = end_diagonal_band_point(x_scaled_values_range, y_scaled_values_range, scaled_offset);
+  if (start_point === null || end_point === null) {
+    return null;
+  }
+  push_band_line_shape(shapes, band_configuration, {
+    x0: plotly_axis_value(scale, start_point.point.x),
+    x1: plotly_axis_value(scale, end_point.point.x),
+    xref: "x",
+    y0: plotly_axis_value(scale, start_point.point.y),
+    y1: plotly_axis_value(scale, end_point.point.y),
+    yref: "y"
+  });
+  return [start_point, end_point];
+}
+function start_diagonal_band_point(x_scaled_values_range, y_scaled_values_range, scaled_offset) {
+  const bottom = { x: y_scaled_values_range.minimum - scaled_offset, y: y_scaled_values_range.minimum };
+  const left = { x: x_scaled_values_range.minimum, y: x_scaled_values_range.minimum + scaled_offset };
+  const is_bottom_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, bottom);
+  const is_left_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, left);
+  if (is_bottom_in_bounds) {
+    return { point: bottom, side: is_left_in_bounds ? "BottomLeft" : "Bottom" };
+  } else if (is_left_in_bounds) {
+    return { point: left, side: "Left" };
+  } else {
+    return null;
+  }
+}
+function end_diagonal_band_point(x_scaled_values_range, y_scaled_values_range, scaled_offset) {
+  const top = { x: y_scaled_values_range.maximum - scaled_offset, y: y_scaled_values_range.maximum };
+  const right = { x: x_scaled_values_range.maximum, y: x_scaled_values_range.maximum + scaled_offset };
+  const is_top_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, top);
+  const is_right_in_bounds = is_in_bounds(x_scaled_values_range, y_scaled_values_range, right);
+  if (is_top_in_bounds) {
+    return { point: top, side: is_right_in_bounds ? "TopRight" : "Top" };
+  } else if (is_right_in_bounds) {
+    return { point: right, side: "Right" };
+  } else {
+    return null;
+  }
+}
+function scale_axis_offset(scale, offset) {
+  const factor = scale.percent ? 100 : 1;
+  switch (scale.log_base) {
+    case "Log10Base":
+      return Math.log10(offset * factor);
+    case "Log2Base":
+      return Math.log2(offset * factor);
+    case null:
+      return offset;
+  }
+}
+function is_in_bounds(x_scaled_values_range, y_scaled_values_range, point) {
+  return x_scaled_values_range.minimum <= point.x && point.x <= x_scaled_values_range.maximum && y_scaled_values_range.minimum <= point.y && point.y <= y_scaled_values_range.maximum;
+}
+function diagonal_bands_low_fill(path_parts, band_points) {
+  path_parts.to_bottom_right();
+  if (band_points[0].side === "Left") {
+    path_parts.to_bottom_left();
+  }
+  path_parts.to_start_point(band_points);
+  path_parts.to_end_point(band_points);
+  if (band_points[1].side === "Top") {
+    path_parts.to_top_right();
+  }
+  return path_parts.coordinates();
+}
+function diagonal_bands_high_fill(path_parts, band_points) {
+  path_parts.to_top_left();
+  if (band_points[0].side === "Bottom") {
+    path_parts.to_bottom_left();
+  }
+  path_parts.to_start_point(band_points);
+  path_parts.to_end_point(band_points);
+  if (band_points[1].side === "Right") {
+    path_parts.to_top_right();
+  }
+  return path_parts.coordinates();
+}
+function diagonal_bands_middle_fill(path_parts, low_band_points, high_band_points) {
+  path_parts.to_start_point(high_band_points);
+  path_parts.to_end_point(high_band_points);
+  if (high_band_points[1].side === "Top" && low_band_points[1].side === "Right") {
+    path_parts.to_top_right();
+  }
+  path_parts.to_end_point(low_band_points);
+  path_parts.to_start_point(low_band_points);
+  if (high_band_points[0].side === "Left" && low_band_points[0].side === "Bottom") {
+    path_parts.to_bottom_left();
+  }
+  return path_parts.coordinates();
+}
+var PathParts = class {
+  scale;
+  x_scaled_values_range;
+  y_scaled_values_range;
+  parts = [];
+  // The empty path of the `scale`, whose corners are those of the scaled values ranges.
+  constructor(scale, x_scaled_values_range, y_scaled_values_range) {
+    this.scale = scale;
+    this.x_scaled_values_range = x_scaled_values_range;
+    this.y_scaled_values_range = y_scaled_values_range;
+  }
+  // Continue the path to a scaled point (or start it there).
+  to_point(x, y) {
+    this.parts.push(
+      this.parts.length === 0 ? "M" : "L",
+      float32_text(plotly_axis_value(this.scale, x)),
+      float32_text(plotly_axis_value(this.scale, y))
+    );
+  }
+  // Continue the path to where a band's line enters the plot.
+  to_start_point(band_points) {
+    this.to_point(band_points[0].point.x, band_points[0].point.y);
+  }
+  // Continue the path to where a band's line leaves the plot.
+  to_end_point(band_points) {
+    this.to_point(band_points[1].point.x, band_points[1].point.y);
+  }
+  // Continue the path to the bottom left corner.
+  to_bottom_left() {
+    this.to_point(this.x_scaled_values_range.minimum, this.y_scaled_values_range.minimum);
+  }
+  // Continue the path to the bottom right corner.
+  to_bottom_right() {
+    this.to_point(this.x_scaled_values_range.maximum, this.y_scaled_values_range.minimum);
+  }
+  // Continue the path to the top left corner.
+  to_top_left() {
+    this.to_point(this.x_scaled_values_range.minimum, this.y_scaled_values_range.maximum);
+  }
+  // Continue the path to the top right corner.
+  to_top_right() {
+    this.to_point(this.x_scaled_values_range.maximum, this.y_scaled_values_range.maximum);
+  }
+  // The coordinates of a shape of the closed path.
+  coordinates() {
+    return { path: [...this.parts, "Z"].join(" "), xref: "x", yref: "y" };
+  }
+};
+function band_fill_color(line_color) {
+  const { r, g, b, alpha } = import_color3.default.parse(line_color ?? "black");
+  const bytes = [r, g, b, alpha * 0.5].map(
+    (channel) => Math.round(channel * 255).toString(16).toUpperCase().padStart(2, "0")
+  );
+  return `#${bytes.join("")}`;
+}
+function scale_axis_value(scale, value, is_clamped = true) {
+  let clamped_value = value;
+  if (is_clamped) {
+    if (scale.minimum !== null && clamped_value < scale.minimum) {
+      clamped_value = scale.minimum;
+    }
+    if (scale.maximum !== null && clamped_value > scale.maximum) {
+      clamped_value = scale.maximum;
+    }
+  }
+  const factor = scale.percent ? 100 : 1;
+  const offset = scale.log_regularization;
+  switch (scale.log_base) {
+    case "Log10Base":
+      return Math.log10((clamped_value + offset) * factor);
+    case "Log2Base":
+      return Math.log2((clamped_value + offset) * factor);
+    case null:
+      return clamped_value * factor + offset;
+  }
+}
+function scale_axis_values(scale, values, is_clamped = true) {
+  if (!scale.percent && scale.log_base === null && scale.minimum === null && scale.maximum === null) {
+    return Array.from(values);
+  }
+  return Array.from(values, (value) => scale_axis_value(scale, value, is_clamped));
+}
+function plotly_axis_value(scale, scaled_value) {
+  return scale.log_base === "Log10Base" ? 10 ** scaled_value : scaled_value;
+}
+function plotly_axis_values(scale, scaled_values) {
+  return scale.log_base === "Log10Base" ? scaled_values.map((scaled_value) => plotly_axis_value(scale, scaled_value)) : scaled_values;
+}
+function final_scaled_range(implicit_scaled_range, scale) {
+  return {
+    minimum: scale.minimum === null ? implicit_scaled_range.minimum : scale_axis_value(scale, scale.minimum, false),
+    maximum: scale.maximum === null ? implicit_scaled_range.maximum : scale_axis_value(scale, scale.maximum, false)
+  };
+}
+function range_values(scale, values, mask) {
+  return mask === null || scale.include_hidden ? values : values.filter((_value, index) => mask[index]);
+}
+function scaled_zero(scale) {
+  return scale.log_base === null ? scale_axis_value(scale, 0, false) : null;
+}
+function zero_forced_range(range, scale) {
+  const zero = scaled_zero(scale);
+  if (zero === null) {
+    return range;
+  }
+  return {
+    minimum: scale.minimum === null ? Math.min(range.minimum, zero) : range.minimum,
+    maximum: scale.maximum === null ? Math.max(range.maximum, zero) : range.maximum
+  };
+}
+function axis_line_place(axis_configuration, options) {
+  const { field, other_axis_configuration, other_range, other_least_pixel_length } = options;
+  let value;
+  switch (axis_configuration.position) {
+    case "EdgePosition":
+      return null;
+    case "MinimumPosition":
+      value = other_range.minimum;
+      break;
+    case "ZeroPosition": {
+      const zero = scaled_zero(other_axis_configuration.scale);
+      value = zero !== null && other_range.minimum <= zero && zero <= other_range.maximum ? zero : other_range.minimum;
+      break;
+    }
+    case "ValuePosition": {
+      const position_value = axis_configuration.position_value;
+      if (position_value === null) {
+        throw new Error("internal error: a ValuePosition without a position_value");
+      }
+      value = scale_axis_value(other_axis_configuration.scale, position_value, false);
+      break;
+    }
+  }
+  const span = other_range.maximum - other_range.minimum;
+  const fraction = span > 0 ? (value - other_range.minimum) / span : 0;
+  if (!(0 <= fraction && fraction <= 1)) {
+    const where = ["configuration", field, "position_value"];
+    const position_value = number_text2(axis_configuration.position_value ?? Number.NaN, "float32");
+    throw new InvalidGraphError(
+      where,
+      `invalid ${location(where)}: ${position_value}
+is outside the range of the other axis`
+    );
+  }
+  return { fraction, least_offset: fraction * other_least_pixel_length, value };
+}
+function masked_values(values, mask, order) {
+  const indices = order === null ? Array.from(values, (_value, index) => index) : Array.from(order);
+  return indices.filter((index) => mask?.[index] ?? true).map((index) => values[index]);
+}
+function entities_hovers(entities, names_title) {
+  const names = entities.names;
+  const titled_names = names !== null && names_title !== null ? names.map((name) => `${names_title}: ${name}`) : names;
+  return joined_hovers(titled_names, hover_lines_texts(entities.hover_lines));
+}
+var NO_COLOR = "rgba(0,0,0,0)";
+function configured_colors(options) {
+  const { colors_configuration, colors_title, colors_values, next_colors_scale_index, mask } = options;
+  const scale = colors_configuration.scale;
+  const palette = colors_configuration.palette;
+  let colors_scale_index = null;
+  let final_colors_values = null;
+  let final_colors_range = null;
+  let final_categorical_palette = null;
+  let scaled_colors_palette = null;
+  let is_shown_in_legend = false;
+  let is_scale_shown = false;
+  if (colors_values !== null && is_string_vector(colors_values)) {
+    is_shown_in_legend = colors_configuration.legend.show;
+    switch (palette?.kind) {
+      case void 0:
+        final_colors_values = colors_values;
+        break;
+      case "AutomaticColors":
+        final_categorical_palette = categorical_palette(non_empty_strings(colors_values));
+        break;
+      case "CategoricalPalette":
+        final_categorical_palette = categorical_colors_dict(palette);
+        break;
+      case "ContinuousPalette":
+      case "NamedPalette":
+        throw new Error(`internal error: categorical colors of a ${palette.kind}`);
+    }
+    if (final_categorical_palette !== null) {
+      final_colors_values = categorical_final_colors(
+        final_categorical_palette,
+        colors_values,
+        final_categorical_palette.get("") ?? NO_COLOR,
+        mask
+      );
+    }
+  } else if (colors_values !== null) {
+    is_scale_shown = colors_configuration.legend.show;
+    colors_scale_index = next_colors_scale_index.value;
+    next_colors_scale_index.value += 1;
+    const scaled_values = scale_axis_values(scale, colors_values);
+    final_colors_values = scaled_values;
+    if (palette?.kind === "ContinuousPalette") {
+      const scaled_palette_values = scale_axis_values(scale, palette.values);
+      const implicit_scaled_colors_range = {
+        minimum: scaled_palette_values[0],
+        maximum: scaled_palette_values[scaled_palette_values.length - 1]
+      };
+      final_colors_range = final_scaled_range(implicit_scaled_colors_range, scale);
+      const span = implicit_scaled_colors_range.maximum - implicit_scaled_colors_range.minimum;
+      const final_palette_values = scaled_palette_values.map(
+        (value) => (value - implicit_scaled_colors_range.minimum) / span
+      );
+      final_palette_values[0] = 0;
+      final_palette_values[final_palette_values.length - 1] = 1;
+      scaled_colors_palette = final_palette_values.map((value, index) => [
+        value,
+        palette.colors[index]
+      ]);
+    } else {
+      const ranged_values = range_values(scale, scaled_values, mask);
+      final_colors_range = final_scaled_range(
+        {
+          minimum: ranged_values.reduce((minimum, value) => Math.min(minimum, value)),
+          maximum: ranged_values.reduce((maximum, value) => Math.max(maximum, value))
+        },
+        scale
+      );
+    }
+  }
+  return {
+    colors_title,
+    colors_configuration,
+    colors_scale_index,
+    original_color_values: colors_values,
+    final_colors_values,
+    final_colors_range,
+    final_categorical_palette,
+    scaled_colors_palette,
+    is_shown_in_legend,
+    is_scale_shown
+  };
+}
+function non_empty_strings(strings) {
+  return strings.filter((string) => string !== "");
+}
+function categorical_final_colors(palette, colors_values, empty_value_color, mask) {
+  return colors_values.map((color, index) => {
+    if (!(mask?.[index] ?? true)) {
+      return NO_COLOR;
+    } else if (color === "") {
+      return empty_value_color;
+    } else {
+      return palette.get(color);
+    }
+  });
+}
+function categorical_legend_labels(colors) {
+  const palette = colors.final_categorical_palette;
+  if (palette === null) {
+    throw new Error("internal error: a categorical legend without a categorical palette");
+  }
+  return [...palette.keys()].filter((name) => name !== "");
+}
+
+// src/render/scatters.ts
+function validate_graph(graph) {
+  validate_points_graph_data(["data"], graph.data);
+  validate_points_graph_configuration(["configuration"], graph.configuration);
+  validate_points_graph(graph);
+}
+function validate_scatters_configuration(where, scatters) {
+  validate_colors_configuration([...where, "colors"], scatters.colors);
+  validate_sizes_configuration([...where, "sizes"], scatters.sizes);
+  const outline_width_where = [...where, "outline_width"];
+  validate_is_finite(outline_width_where, scatters.outline_width, "float32");
+  validate_is_at_least(outline_width_where, scatters.outline_width, 0, "float32");
+  validate_is_color([...where, "outline_color"], scatters.outline_color);
+}
+function validate_labels_configuration(where, labels) {
+  validate_is_above([...where, "font_size"], labels.font_size, 0, "integer");
+  validate_is_color([...where, "color"], labels.color);
+  validate_is_color([...where, "background_color"], labels.background_color);
+  for (const [field, line] of [
+    ["border", labels.border],
+    ["line", labels.line]
+  ]) {
+    validate_line_configuration([...where, field], line);
+    const style_where = [...where, field, "style"];
+    if (line.style !== null && line.style !== "SolidLine") {
+      throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style}`);
+    }
+    const is_filled_where = [...where, field, "is_filled"];
+    if (line.is_filled) {
+      throw new InvalidGraphError(is_filled_where, `can't specify ${location(is_filled_where)}`);
+    }
+  }
+}
+function validate_points_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
+  validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
+  validate_scatters_configuration([...where, "points"], configuration.points);
+  validate_labels_configuration([...where, "labels"], configuration.labels);
+  validate_scatters_configuration([...where, "borders"], configuration.borders);
+  validate_scatters_configuration([...where, "edges"], configuration.edges);
+  validate_bands_configuration([...where, "vertical_bands"], configuration.vertical_bands, configuration.x_axis);
+  validate_bands_configuration([...where, "horizontal_bands"], configuration.horizontal_bands, configuration.y_axis);
+  validate_bands_configuration([...where, "diagonal_bands"], configuration.diagonal_bands, configuration.x_axis);
+  const edges_palette = configuration.edges.colors.palette;
+  if (edges_palette?.kind === "ContinuousPalette" || edges_palette?.kind === "NamedPalette") {
+    const palette_where = [...where, "edges", "colors", "palette"];
+    throw new InvalidGraphError(
+      palette_where,
+      `continuous colors for ${location(palette_where)} are not implemented`
+    );
+  }
+  const diagonal_bands = configuration.diagonal_bands;
+  if (diagonal_bands.low.offset !== null || diagonal_bands.middle.offset !== null || diagonal_bands.high.offset !== null) {
+    validate_matching_scales(where, "diagonal bands require", configuration.x_axis, configuration.y_axis);
+  }
+  if (configuration.same_scale) {
+    validate_matching_scales(where, "same_scale requires", configuration.x_axis, configuration.y_axis);
+  }
+}
+function validate_matching_scales(where, feature, x_axis, y_axis) {
+  for (const field of ["log_base", "percent"]) {
+    if (x_axis.scale[field] !== y_axis.scale[field]) {
+      throw new InvalidGraphError(
+        [...where, "x_axis", "scale", field],
+        `${feature} ${location(where)}.(x_axis.scale.${field} == y_axis.scale.${field})`
+      );
+    }
+  }
+}
+function validate_points_graph_data(where, data) {
+  const x_where = [...where, "x", "vector"];
+  const y_where = [...where, "y", "vector"];
+  const xs = validate_numeric_values(x_where, data.x.vector, true);
+  validate_numeric_values(y_where, data.y.vector, true);
+  for (const part of ["points", "borders", "edges"]) {
+    validate_numeric_values([...where, part, "sizes", "vector"], data[part].sizes.vector, false);
+  }
+  validate_vector_is_not_empty(x_where, xs);
+  const n_points = xs.length;
+  validate_vector_length(y_where, data.y.vector, x_where, n_points);
+  const points = data.points;
+  const points_where = [...where, "points"];
+  const points_entities_where = [...points_where, "entities"];
+  validate_vector_is_finite([...points_where, "colors", "vector"], points.colors.vector);
+  validate_vector_length([...points_where, "colors", "vector"], points.colors.vector, x_where, n_points);
+  validate_vector_length([...points_where, "sizes", "vector"], points.sizes.vector, x_where, n_points);
+  validate_hover_lines_length(points_entities_where, points.entities.hover_lines, x_where, n_points);
+  validate_hover_formats(points_entities_where, points.entities.hover_lines);
+  validate_vector_length([...points_entities_where, "mask"], points.entities.mask, x_where, n_points);
+  validate_mask_is_not_empty([...points_entities_where, "mask"], points.entities.mask);
+  validate_entities_order(points_entities_where, points.entities, x_where, n_points);
+  const label_directions_where = [...points_where, "label_directions"];
+  const label_directions = points.label_directions;
+  validate_vector_length(label_directions_where, label_directions, x_where, n_points);
+  if (label_directions !== null && points.entities.names === null && label_directions.some((direction) => direction !== null)) {
+    throw new InvalidGraphError(
+      label_directions_where,
+      `can't specify ${location(label_directions_where)}
+w/o ${location([...points_entities_where, "names"])}`
+    );
+  }
+  const borders = data.borders;
+  const borders_where = [...where, "borders"];
+  validate_vector_is_finite([...borders_where, "colors", "vector"], borders.colors.vector);
+  validate_vector_length([...borders_where, "colors", "vector"], borders.colors.vector, x_where, n_points);
+  validate_vector_length([...borders_where, "sizes", "vector"], borders.sizes.vector, x_where, n_points);
+  validate_vector_length([...borders_where, "mask"], borders.mask, x_where, n_points);
+  const edges = data.edges;
+  const edges_where = [...where, "edges"];
+  const edges_entities_where = [...edges_where, "entities"];
+  const edge_points_where = [...edges_where, "points"];
+  const n_edges = edges.points?.length ?? 0;
+  validate_vector_length([...edges_where, "colors", "vector"], edges.colors.vector, edge_points_where, n_edges);
+  validate_vector_length([...edges_where, "sizes", "vector"], edges.sizes.vector, edge_points_where, n_edges);
+  validate_vector_length([...edges_where, "styles"], edges.styles, edge_points_where, n_edges);
+  validate_hover_lines_length(edges_entities_where, edges.entities.hover_lines, edge_points_where, n_edges);
+  validate_hover_formats(edges_entities_where, edges.entities.hover_lines);
+  validate_vector_length([...edges_entities_where, "mask"], edges.entities.mask, edge_points_where, n_edges);
+  validate_entities_order(edges_entities_where, edges.entities, edge_points_where, n_edges);
+  const edges_colors = edges.colors.vector;
+  if (edges_colors !== null && !is_string_vector(edges_colors)) {
+    const colors_where = [...edges_where, "colors", "vector"];
+    throw new InvalidGraphError(
+      colors_where,
+      `continuous colors for ${location(colors_where)} are not implemented`
+    );
+  }
+  validate_vector_entries(edge_points_where, edges.points, edges.entities.mask, (edge, edge_where) => {
+    for (const [field, point_index] of [
+      ["source", edge.source],
+      ["target", edge.target]
+    ]) {
+      validate_is_at_most([...edge_where, field], point_index, n_points - 1, "integer");
+    }
+  });
+  validate_selection([...where, "selection"], data.selection);
+}
+function validate_selection(where, selection) {
+  const box_where = [...where, "box"];
+  const polygon_where = [...where, "polygon"];
+  const box = selection.box;
+  const polygon = selection.polygon;
+  if (box !== null && polygon !== null) {
+    throw new InvalidGraphError(
+      box_where,
+      `can't specify both ${location(box_where)}
+and ${location(polygon_where)}`
+    );
+  }
+  if (box !== null) {
+    for (const [field, value] of [
+      ["x0", box.x0],
+      ["x1", box.x1],
+      ["y0", box.y0],
+      ["y1", box.y1]
+    ]) {
+      validate_is_finite([...box_where, field], value, "float32");
+    }
+    for (const [low_field, high_field] of [
+      ["x0", "x1"],
+      ["y0", "y1"]
+    ]) {
+      if (box[low_field] > box[high_field]) {
+        const low_where = [...box_where, low_field];
+        throw new InvalidGraphError(
+          low_where,
+          `range low limit ${location(low_where)}: ${number_text2(box[low_field], "float32")}
+is above high limit ${location([...box_where, high_field])}: ` + number_text2(box[high_field], "float32")
+        );
+      }
+    }
+  }
+  if (polygon !== null) {
+    if (polygon.length < 3) {
+      throw new InvalidGraphError(
+        polygon_where,
+        `too few vertices in ${location(polygon_where)}: ${String(polygon.length)}
+is not at least: 3`
+      );
+    }
+    polygon.forEach((vertex, index) => {
+      validate_is_finite([...polygon_where, index], vertex.x, "float32");
+      validate_is_finite([...polygon_where, index], vertex.y, "float32");
+    });
+  }
+}
+function validate_points_graph(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  validate_values(["data", "x", "vector"], numeric_values(data.x), ["configuration", "x_axis"], configuration.x_axis);
+  validate_values(["data", "y", "vector"], numeric_values(data.y), ["configuration", "y_axis"], configuration.y_axis);
+  validate_colors(
+    ["data", "points", "colors", "vector"],
+    data.points.colors.vector,
+    ["configuration", "points", "colors"],
+    configuration.points.colors,
+    data.points.entities.mask
+  );
+  validate_colors(
+    ["data", "borders", "colors", "vector"],
+    data.borders.colors.vector,
+    ["configuration", "borders", "colors"],
+    configuration.borders.colors,
+    data.borders.mask
+  );
+  validate_colors(
+    ["data", "edges", "colors", "vector"],
+    data.edges.colors.vector,
+    ["configuration", "edges", "colors"],
+    configuration.edges.colors,
+    data.edges.entities.mask
+  );
+  for (const part of ["points", "borders", "edges"]) {
+    validate_sizes(
+      ["data", part, "sizes", "vector"],
+      numeric_values(data[part].sizes),
+      ["configuration", part, "sizes"],
+      configuration[part].sizes
+    );
+    if (configuration[part].sizes.legend.show && data[part].sizes.vector === null) {
+      const sizes_where = ["data", part, "sizes", "vector"];
+      throw new InvalidGraphError(
+        sizes_where,
+        `must specify ${location(sizes_where)}
+for ${location(["configuration", part, "sizes", "legend", "show"])}`
+      );
+    }
+  }
+  const bands = configuration.diagonal_bands;
+  const bands_data = data.diagonal_bands;
+  if (bands.low.offset !== null || bands.middle.offset !== null || bands.high.offset !== null || bands_data.low_offset !== null || bands_data.middle_offset !== null || bands_data.high_offset !== null) {
+    validate_matching_scales(
+      ["configuration"],
+      "diagonal bands require",
+      configuration.x_axis,
+      configuration.y_axis
+    );
+  }
+  validate_graph_bands("vertical_bands", configuration.vertical_bands, data.vertical_bands, configuration.x_axis);
+  validate_graph_bands(
+    "horizontal_bands",
+    configuration.horizontal_bands,
+    data.horizontal_bands,
+    configuration.y_axis
+  );
+  validate_graph_bands("diagonal_bands", configuration.diagonal_bands, data.diagonal_bands, configuration.x_axis);
+  validate_graph_selection(graph);
+}
+function validate_graph_selection(graph) {
+  const selection = graph.data.selection;
+  const x_axis = [["configuration", "x_axis"], graph.configuration.x_axis.scale];
+  const y_axis = [["configuration", "y_axis"], graph.configuration.y_axis.scale];
+  const selection_where = ["data", "selection"];
+  const box = selection.box;
+  if (box !== null) {
+    for (const [field, value, [axis_where, scale]] of [
+      ["x0", box.x0, x_axis],
+      ["x1", box.x1, x_axis],
+      ["y0", box.y0, y_axis],
+      ["y1", box.y1, y_axis]
+    ]) {
+      validate_selection_coordinate([...selection_where, "box", field], value, axis_where, scale);
+    }
+  }
+  selection.polygon?.forEach((vertex, index) => {
+    validate_selection_coordinate([...selection_where, "polygon", index, "x"], vertex.x, ...x_axis);
+    validate_selection_coordinate([...selection_where, "polygon", index, "y"], vertex.y, ...y_axis);
+  });
+}
+function validate_selection_coordinate(where, value, axis_where, scale) {
+  if (scale.log_base !== null) {
+    validate_has_log(where, value, [...axis_where, "scale"], scale.log_regularization, "float32");
+  }
+}
+function graph_to_figure(graph) {
+  validate_graph(graph);
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const points = data.points;
+  if (points.label_directions?.some((direction) => direction !== null) ?? false) {
+    throw new Error("not implemented: point labels");
+  }
+  const scaled_points_xs = scaled_data(
+    configuration.x_axis,
+    numeric_values(data.x),
+    points.entities.mask
+  );
+  const scaled_points_ys = scaled_data(
+    configuration.y_axis,
+    numeric_values(data.y),
+    points.entities.mask
+  );
+  const next_colors_scale_index = { value: 1 };
+  const configured_points = configured_scatters(configuration.points, {
+    legend_group: "Points",
+    colors_title: points.colors.title ?? configuration.points.colors.title,
+    colors_values: points.colors.vector,
+    next_colors_scale_index,
+    sizes_title: points.sizes.title ?? configuration.points.sizes.title,
+    size_values: numeric_values(points.sizes),
+    mask: points.entities.mask,
+    order: points.entities.order,
+    is_unsized_middle: true
+  });
+  const borders = data.borders;
+  const are_borders_drawn = (borders.colors.vector !== null || borders.sizes.vector !== null || borders.mask !== null || configuration.borders.colors.fixed !== null || configuration.borders.sizes.fixed !== null) && is_any_entry_shown(borders.mask);
+  const configured_borders = are_borders_drawn ? configured_scatters(configuration.borders, {
+    legend_group: "Borders",
+    colors_title: borders.colors.title ?? configuration.borders.colors.title,
+    colors_values: borders.colors.vector,
+    next_colors_scale_index,
+    sizes_title: borders.sizes.title ?? configuration.borders.sizes.title,
+    size_values: numeric_values(borders.sizes),
+    mask: borders.mask,
+    order: points.entities.order,
+    is_unsized_middle: false
+  }) : null;
+  const points_hovers = entities_hovers(points.entities, configuration.points_title);
+  if (configured_borders !== null) {
+    add_pixel_sizes(configured_points, configured_borders);
+  }
+  const edges = data.edges;
+  const edges_points = edges.points;
+  const configured_edges = edges_points !== null && is_any_entry_shown(edges.entities.mask) ? configured_scatters(configuration.edges, {
+    legend_group: "Edges",
+    colors_title: edges.colors.title ?? configuration.edges.colors.title,
+    colors_values: edges.colors.vector,
+    next_colors_scale_index,
+    sizes_title: edges.sizes.title ?? configuration.edges.sizes.title,
+    size_values: numeric_values(edges.sizes),
+    mask: edges.entities.mask,
+    order: edges.entities.order,
+    is_unsized_middle: false
+  }) : null;
+  const all_configured = [configured_points, configured_borders, configured_edges].filter(
+    (configured) => configured !== null
+  );
+  let n_legends = 0;
+  for (const configured of all_configured) {
+    if (configured.is_shown_in_legend) {
+      n_legends += 1;
+      configured.legend = plotly_legend(n_legends);
+    }
+  }
+  const traces = [];
+  if (edges_points !== null && configured_edges !== null && !configuration.edges_over_points) {
+    push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+  }
+  if (configured_borders !== null) {
+    push_points_traces(traces, {
+      scaled_points_xs,
+      scaled_points_ys,
+      configured_points: configured_borders,
+      points_hovers
+    });
+  }
+  push_points_traces(traces, { scaled_points_xs, scaled_points_ys, configured_points, points_hovers });
+  if (edges_points !== null && configured_edges !== null && configuration.edges_over_points) {
+    push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+  }
+  const shapes = [];
+  push_vertical_bands_shapes(
+    shapes,
+    configuration.x_axis,
+    scaled_points_xs.range,
+    data.vertical_bands,
+    configuration.vertical_bands
+  );
+  push_horizontal_bands_shapes(
+    shapes,
+    configuration.y_axis,
+    scaled_points_ys.range,
+    data.horizontal_bands,
+    configuration.horizontal_bands
+  );
+  push_diagonal_bands_shapes(
+    shapes,
+    configuration.x_axis,
+    scaled_points_xs.range,
+    scaled_points_ys.range,
+    data.diagonal_bands,
+    configuration.diagonal_bands
+  );
+  const markers = points_markers({
+    scaled_points_xs,
+    scaled_points_ys,
+    configured_points,
+    configured_borders
+  });
+  const sizes_legends_traces = [];
+  const final_pixel_patches = { value: null };
+  const layout = finalize_layout(configuration.figure, (size, plot_size) => {
+    const pixel_patches = { scalars: {}, patches: [] };
+    final_pixel_patches.value = pixel_patches;
+    const sides_content = new SidesContent(least_plot_pixel_size(configuration.figure), plot_size);
+    const layout2 = scatters_layout(graph, {
+      size,
+      scaled_xs_range: scaled_points_xs.range,
+      scaled_ys_range: scaled_points_ys.range,
+      shapes,
+      has_legend: n_legends > 0,
+      has_hovers: points_hovers !== null,
+      sides_content,
+      markers
+    });
+    set_layout_selection(layout2, graph);
+    const side_panel_items = [];
+    let legend_index = 0;
+    for (const configured of all_configured) {
+      if (configured.legend !== null) {
+        legend_index += 1;
+        const colors = configured.colors;
+        set_layout_legend(layout2, legend_index, colors.colors_title);
+        side_panel_items.push(
+          legend_side_panel_item({
+            legend: configured.legend,
+            labels: categorical_legend_labels(colors),
+            title: colors.colors_title,
+            legend_configuration: colors.colors_configuration.legend,
+            default_order: CATEGORICAL_LEGEND_ORDER,
+            sides_content
+          })
+        );
+      }
+    }
+    for (const configured of all_configured) {
+      const colors = configured.colors;
+      if (colors.colors_scale_index !== null) {
+        set_layout_colorscale({
+          layout: layout2,
+          colors_scale_index: colors.colors_scale_index,
+          colors_configuration: colors.colors_configuration,
+          scaled_colors_palette: colors.scaled_colors_palette,
+          // Numeric colors have a range.
+          range: colors.final_colors_range,
+          title: colors.colors_title,
+          is_scale_shown: colors.is_scale_shown,
+          side_panel_items,
+          sides_content
+        });
+      }
+    }
+    sizes_legends_traces.length = 0;
+    const reference_pixel_size = configured_points.pixel_size ?? configuration.points.sizes.smallest;
+    for (const [kind, configured, sizes_configuration] of [
+      ["points", configured_points, configuration.points.sizes],
+      ["borders", configured_borders, configuration.borders.sizes],
+      ["edges", configured_edges, configuration.edges.sizes]
+    ]) {
+      const entries = configured?.sizes_legend_entries ?? null;
+      if (configured !== null && entries !== null) {
+        legend_index += 1;
+        push_sizes_legend(layout2, sizes_legends_traces, {
+          entries,
+          title: configured.sizes_title,
+          kind,
+          reference_pixel_size,
+          legend_index
+        });
+        side_panel_items.push(
+          legend_side_panel_item({
+            legend: plotly_legend(legend_index),
+            labels: entries.map((entry) => entry.label),
+            title: configured.sizes_title,
+            legend_configuration: sizes_configuration.legend,
+            default_order: SIZES_LEGEND_ORDER,
+            sides_content
+          })
+        );
+      }
+    }
+    place_side_panel(layout2, configuration.figure, side_panel_items, { sides_content, pixel_patches });
+    set_layout_margins(layout2, configuration.figure, sides_content);
+    fit_same_scale_domains(layout2, configuration);
+    return layout2;
+  });
+  set_layout_pixel_patches(layout, final_pixel_patches.value);
+  return plotly_figure([...traces, ...sizes_legends_traces], layout);
+}
+var SIZES_LEGEND_COLOR = "grey";
+var PLOTLY_LEGEND_LARGEST_SYMBOL = 16;
+var PLOTLY_LEGEND_WIDEST_OUTLINE = 5;
+var PLOTLY_LEGEND_WIDEST_LINE = 10;
+function push_sizes_legend(layout, traces, options) {
+  const { entries, title, kind, reference_pixel_size, legend_index } = options;
+  const legend = plotly_legend(legend_index);
+  for (const entry of [...entries].reverse()) {
+    let marker = null;
+    let line = null;
+    switch (kind) {
+      case "points":
+        marker = {
+          size: Math.min(entry.pixel_size, PLOTLY_LEGEND_LARGEST_SYMBOL),
+          color: SIZES_LEGEND_COLOR,
+          line: {
+            width: Math.min(
+              Math.max(entry.pixel_size - PLOTLY_LEGEND_LARGEST_SYMBOL, 0),
+              PLOTLY_LEGEND_WIDEST_OUTLINE
+            ),
+            color: SIZES_LEGEND_COLOR
+          }
+        };
+        break;
+      case "borders":
+        marker = {
+          size: Math.min(reference_pixel_size + entry.pixel_size / 2, PLOTLY_LEGEND_LARGEST_SYMBOL),
+          color: "white",
+          line: {
+            width: Math.min(entry.pixel_size / 2, PLOTLY_LEGEND_WIDEST_OUTLINE),
+            color: SIZES_LEGEND_COLOR
+          }
+        };
+        break;
+      case "edges":
+        line = { width: Math.min(entry.pixel_size, PLOTLY_LEGEND_WIDEST_LINE), color: SIZES_LEGEND_COLOR };
+        break;
+    }
+    traces.push({
+      type: "scatter",
+      mode: kind === "edges" ? "lines" : "markers",
+      marker,
+      line,
+      // A single missing point draws nothing, but makes Plotly show the trace in the legend.
+      x: [MISSING_VALUE],
+      y: [MISSING_VALUE],
+      name: entry.label,
+      legend,
+      showlegend: true,
+      hoverinfo: "skip"
+    });
+  }
+  set_layout_legend(layout, legend_index, title);
+  const plotly_legend_layout = layout[legend];
+  plotly_legend_layout.itemsizing = "trace";
+  plotly_legend_layout.itemclick = false;
+  layout.showlegend = true;
+}
+function add_pixel_sizes(configured_points, configured_borders) {
+  const points_pixel_size = configured_points.pixel_size;
+  const borders_pixel_size = configured_borders.pixel_size;
+  if (points_pixel_size !== null && borders_pixel_size !== null) {
+    configured_borders.pixel_size = borders_pixel_size + points_pixel_size;
+    return;
+  }
+  const per_point_pixel_sizes = configured_points.pixel_sizes ?? configured_borders.pixel_sizes;
+  configured_borders.pixel_sizes = Array.from(
+    per_point_pixel_sizes,
+    (_pixel_size, index) => configured_pixel_size(configured_borders, index) + configured_pixel_size(configured_points, index)
+  );
+  configured_borders.pixel_size = null;
+}
+function push_edge_traces(traces, options) {
+  const { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges } = options;
+  const edges = graph.data.edges;
+  const colors = configured_edges.colors;
+  const edges_names = colors.is_shown_in_legend ? colors.original_color_values : null;
+  const final_colors = colors.final_colors_values;
+  const seen_names = /* @__PURE__ */ new Set();
+  const edges_indices = configured_edges.order ?? edges_points.map((_edge, index) => index);
+  for (const edge_index of Array.from(edges_indices)) {
+    if (!(configured_edges.mask?.[edge_index] ?? true)) {
+      continue;
+    }
+    const edge = edges_points[edge_index];
+    const name = edges_names?.[edge_index] ?? null;
+    let is_shown_in_legend = configured_edges.is_shown_in_legend;
+    let legend_group = "Edges";
+    if (name !== null) {
+      legend_group = `Edges ${name}`;
+      if (seen_names.has(name)) {
+        is_shown_in_legend = false;
+      } else {
+        seen_names.add(name);
+      }
+    }
+    const edge_xs = plotly_axis_values(scaled_points_xs.scale_configuration, [
+      scaled_points_xs.values[edge.source],
+      scaled_points_xs.values[edge.target]
+    ]);
+    const edge_ys = plotly_axis_values(scaled_points_ys.scale_configuration, [
+      scaled_points_ys.values[edge.source],
+      scaled_points_ys.values[edge.target]
+    ]);
+    const edge_width = configured_pixel_size(configured_edges, edge_index);
+    if (configured_edges.outline_width > 0) {
+      traces.push({
+        type: "scatter",
+        x: edge_xs,
+        y: edge_ys,
+        line: { width: edge_width + 2 * configured_edges.outline_width, color: configured_edges.outline_color },
+        mode: "lines",
+        legendgroup: is_shown_in_legend ? legend_group : null,
+        showlegend: false,
+        hoverinfo: "skip"
+      });
+    }
+    traces.push({
+      type: "scatter",
+      x: edge_xs,
+      y: edge_ys,
+      line: {
+        width: edge_width,
+        color: final_colors?.[edge_index] ?? colors.colors_configuration.fixed ?? "darkgrey",
+        dash: plotly_line_dash(edges.styles?.[edge_index] ?? graph.configuration.edges_style)
+      },
+      name,
+      mode: "lines",
+      legendgroup: is_shown_in_legend ? legend_group : null,
+      legend: is_shown_in_legend ? configured_edges.legend : null,
+      showlegend: is_shown_in_legend,
+      // A two points line is hovered only at its ends, where its points hide it, so edges have no hovers.
+      hoverinfo: "skip"
+    });
+  }
+}
+function scaled_data(axis_configuration, values, mask) {
+  const scale = axis_configuration.scale;
+  const scaled_values = scale_axis_values(scale, values);
+  const ranged_values = range_values(scale, scaled_values, mask);
+  const implicit_scaled_range = {
+    minimum: ranged_values.reduce((minimum, value) => Math.min(minimum, value)),
+    maximum: ranged_values.reduce((maximum, value) => Math.max(maximum, value))
+  };
+  const clamping_per_value = Array.from(values, (value) => {
+    if (scale.minimum !== null && value < scale.minimum) {
+      return "ClampedToMinimum";
+    } else if (scale.maximum !== null && value > scale.maximum) {
+      return "ClampedToMaximum";
+    } else {
+      return "NotClamped";
+    }
+  });
+  return {
+    scale_configuration: scale,
+    values: scaled_values,
+    range: final_scaled_range(implicit_scaled_range, scale),
+    clamping_per_value
+  };
+}
+function clamped_arrow_angle(x_clamping, y_clamping) {
+  return atand(clamping_direction(x_clamping), clamping_direction(y_clamping));
+}
+function clamping_direction(clamping) {
+  switch (clamping) {
+    case "ClampedToMinimum":
+      return -1;
+    case "ClampedToMaximum":
+      return 1;
+    case "NotClamped":
+      return 0;
+  }
+}
+function configured_scatters(scatters_configuration, options) {
+  const {
+    legend_group,
+    colors_title,
+    colors_values,
+    next_colors_scale_index,
+    sizes_title,
+    size_values,
+    mask,
+    order
+  } = options;
+  const colors_configuration = scatters_configuration.colors;
+  const sizes = scatters_configuration.sizes;
+  const palette_kind = colors_configuration.palette?.kind;
+  let pixel_size = sizes.fixed;
+  let pixel_sizes = null;
+  if (pixel_size === null) {
+    pixel_sizes = scale_size_values(sizes, size_values, mask);
+    if (pixel_sizes === null) {
+      pixel_size = sizes.smallest + (options.is_unsized_middle ? sizes.span / 2 : 0);
+    }
+  }
+  return {
+    colors: configured_colors({ colors_configuration, colors_title, colors_values, next_colors_scale_index, mask }),
+    is_shown_in_legend: colors_configuration.legend.show && (palette_kind === "CategoricalPalette" || palette_kind === "AutomaticColors"),
+    legend: null,
+    legend_group,
+    pixel_size,
+    pixel_sizes,
+    sizes_title,
+    // The validation requires size data for a shown legend of sizes.
+    sizes_legend_entries: sizes.legend.show ? sizes_legend_entries(sizes, size_values, mask) : null,
+    mask,
+    order,
+    outline_width: scatters_configuration.outline_width,
+    outline_color: scatters_configuration.outline_color
+  };
+}
+function is_any_entry_shown(mask) {
+  return mask === null || mask.includes(true);
+}
+function configured_pixel_size(configured, index) {
+  return configured.pixel_size ?? configured.pixel_sizes?.[index];
+}
+function points_markers(options) {
+  const { scaled_points_xs, scaled_points_ys, configured_points, configured_borders } = options;
+  const xs = [];
+  const ys = [];
+  const radii = [];
+  scaled_points_xs.values.forEach((x, index) => {
+    if ((configured_points.mask?.[index] ?? true) && scaled_points_xs.clamping_per_value[index] === "NotClamped" && scaled_points_ys.clamping_per_value[index] === "NotClamped") {
+      xs.push(x);
+      ys.push(scaled_points_ys.values[index]);
+      radii.push(point_marker_radius(configured_points, configured_borders, index));
+    }
+  });
+  return { xs, ys, radii };
+}
+function point_marker_radius(configured_points, configured_borders, index) {
+  const radius = (configured_pixel_size(configured_points, index) + configured_points.outline_width) / 2;
+  if (configured_borders === null || !(configured_borders.mask?.[index] ?? true)) {
+    return radius;
+  }
+  const border_radius = (configured_pixel_size(configured_borders, index) + configured_borders.outline_width) / 2;
+  return Math.max(radius, border_radius);
+}
+var PLOTLY_DEFAULT_COLORS = [
+  "#1f77b4",
+  "#ff7f0e",
+  "#2ca02c",
+  "#d62728",
+  "#9467bd",
+  "#8c564b",
+  "#e377c2",
+  "#7f7f7f",
+  "#bcbd22",
+  "#17becf"
+];
+function pinned_trace_color(color, position, is_pinned) {
+  if (color === null && is_pinned) {
+    return PLOTLY_DEFAULT_COLORS[(position - 1) % PLOTLY_DEFAULT_COLORS.length];
+  }
+  return color;
+}
+function push_points_traces(traces, options) {
+  const configured_points = options.configured_points;
+  const colors = configured_points.colors;
+  const palette = colors.colors_configuration.palette;
+  if (colors.final_colors_values === null || palette?.kind !== "CategoricalPalette" && palette?.kind !== "AutomaticColors") {
+    push_points_trace(traces, {
+      ...options,
+      mask: configured_points.mask,
+      name: null,
+      color: colors.final_colors_values ?? colors.colors_configuration.fixed,
+      legend_group_suffix: null
+    });
+    return;
+  }
+  const color_values = colors.original_color_values;
+  const name_color_pairs = palette.kind === "AutomaticColors" ? [...new Set(color_values)].map((name) => [name, null]) : [...categorical_colors_dict(palette)];
+  const order = configured_points.order;
+  let position_per_point = null;
+  if (order !== null) {
+    const positions = new Array(order.length);
+    Array.from(order).forEach((point_index, position) => {
+      positions[point_index] = position + 1;
+    });
+    position_per_point = positions;
+  }
+  const categories = name_color_pairs.map(([name, color]) => {
+    const mask = color_values.map((value, index) => value === name && (configured_points.mask?.[index] ?? true));
+    let priority = 0;
+    if (position_per_point !== null) {
+      const positions = masked_values(position_per_point, mask, null);
+      priority = positions.length > 0 ? positions.reduce((sum, position) => sum + position, 0) / positions.length : Infinity;
+    }
+    return { name, color, mask, priority };
+  });
+  if (position_per_point !== null) {
+    categories.sort((left, right) => left.priority - right.priority);
+  }
+  for (const { name, color, mask } of categories) {
+    if (mask.includes(true)) {
+      push_points_trace(traces, { ...options, mask, name, color, legend_group_suffix: name });
+    }
+  }
+}
+function push_points_trace(traces, options) {
+  const { scaled_points_xs, scaled_points_ys, configured_points, points_hovers, mask, name, color } = options;
+  const order = configured_points.order;
+  const colors = configured_points.colors;
+  const fixed_color = colors.colors_configuration.fixed;
+  const legend_group = options.legend_group_suffix === null ? configured_points.legend_group : `${configured_points.legend_group} ${options.legend_group_suffix}`;
+  const is_shown_in_legend = colors.is_shown_in_legend;
+  const x_clamping_per_point = scaled_points_xs.clamping_per_value;
+  const y_clamping_per_point = scaled_points_ys.clamping_per_value;
+  const is_clamped_per_point = x_clamping_per_point.map(
+    (x_clamping, index) => (x_clamping !== "NotClamped" || y_clamping_per_point[index] !== "NotClamped") && (mask?.[index] ?? true)
+  );
+  const has_clamped = is_clamped_per_point.includes(true);
+  const trace_color = color === null || typeof color === "string" ? pinned_trace_color(color, traces.length + 1, color === null && fixed_color === null && has_clamped) : color;
+  const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
+  const part_trace = (part_mask, is_clamped) => {
+    const hovers = points_hovers === null ? null : masked_values(points_hovers, part_mask, order);
+    const angles = is_clamped ? masked_values(
+      x_clamping_per_point.map(
+        (x_clamping, index) => clamped_arrow_angle(x_clamping, y_clamping_per_point[index])
+      ),
+      part_mask,
+      order
+    ) : null;
+    return {
+      type: "scatter",
+      x: plotly_axis_values(
+        scaled_points_xs.scale_configuration,
+        masked_values(scaled_points_xs.values, part_mask, order)
+      ),
+      y: plotly_axis_values(
+        scaled_points_ys.scale_configuration,
+        masked_values(scaled_points_ys.values, part_mask, order)
+      ),
+      customdata: masked_values(point_numbers, part_mask, order),
+      text: hovers,
+      marker: {
+        size: configured_points.pixel_sizes === null ? configured_points.pixel_size : masked_values(configured_points.pixel_sizes, part_mask, order),
+        color: (trace_color === null || typeof trace_color === "string" ? trace_color : masked_values(trace_color, part_mask, order)) ?? fixed_color,
+        symbol: is_clamped ? "arrow-up" : null,
+        angle: angles,
+        line: { width: configured_points.outline_width, color: configured_points.outline_color },
+        coloraxis: plotly_axis("color", colors.colors_scale_index),
+        showscale: is_clamped ? false : colors.is_scale_shown
+      },
+      legendgroup: is_shown_in_legend ? legend_group : null,
+      legend: is_shown_in_legend && !is_clamped ? configured_points.legend : null,
+      showlegend: is_shown_in_legend && !is_clamped,
+      name,
+      hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
+      hoverinfo: hovers === null ? "none" : null,
+      mode: "markers",
+      // Markers at the plot's border extend past it, into the margins which hold them.
+      cliponaxis: false
+    };
+  };
+  if (!has_clamped) {
+    traces.push(part_trace(mask, false));
+    return;
+  }
+  const unclamped_mask = is_clamped_per_point.map((is_clamped, index) => !is_clamped && (mask?.[index] ?? true));
+  if (unclamped_mask.includes(true) || !is_shown_in_legend) {
+    traces.push(part_trace(unclamped_mask, false));
+  } else {
+    traces.push({
+      type: "scatter",
+      x: [MISSING_VALUE],
+      y: [MISSING_VALUE],
+      marker: {
+        size: configured_points.pixel_size,
+        color: trace_color ?? fixed_color,
+        line: { width: configured_points.outline_width, color: configured_points.outline_color }
+      },
+      legendgroup: legend_group,
+      legend: configured_points.legend,
+      showlegend: true,
+      name,
+      hoverinfo: "skip",
+      mode: "markers"
+    });
+  }
+  traces.push(part_trace(is_clamped_per_point, true));
+}
+function scatters_layout(graph, options) {
+  const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, markers } = options;
+  const configuration = graph.configuration;
+  const layout = plotly_layout(configuration.figure, {
+    size,
+    sides_content,
+    title: graph.data.figure_title,
+    has_legend,
+    has_hovers,
+    shapes
+  });
+  const x_axis = configuration.x_axis;
+  const y_axis = configuration.y_axis;
+  const [shown_xs_range, shown_ys_range] = shown_ranges(configuration, scaled_xs_range, scaled_ys_range);
+  add_markers(sides_content, {
+    x_fractions: range_fractions(markers.xs, shown_xs_range),
+    y_fractions: range_fractions(markers.ys, shown_ys_range),
+    radii: markers.radii
+  });
+  const x_line_place = axis_line_place(x_axis, {
+    field: "x_axis",
+    other_axis_configuration: y_axis,
+    other_range: shown_ys_range,
+    other_least_pixel_length: sides_content.least_plot_size.height
+  });
+  const y_line_place = axis_line_place(y_axis, {
+    field: "y_axis",
+    other_axis_configuration: x_axis,
+    other_range: shown_xs_range,
+    other_least_pixel_length: sides_content.least_plot_size.width
+  });
+  set_layout_axis(layout, "xaxis", x_axis, {
+    sides_content,
+    title: graph.data.x.title ?? x_axis.title,
+    range: shown_xs_range,
+    line_place: x_line_place
+  });
+  set_layout_axis(layout, "yaxis", y_axis, {
+    sides_content,
+    title: graph.data.y.title ?? y_axis.title,
+    range: shown_ys_range,
+    line_place: y_line_place
+  });
+  if (configuration.same_scale) {
+    set_layout_same_scale(layout, configuration, shown_xs_range, shown_ys_range);
+    if (x_line_place !== null || y_line_place !== null) {
+      (layout.meta ??= {})[SOME_GRAPHS_AXIS_LINES_KEY] = {
+        xaxis: x_line_place?.value ?? null,
+        yaxis: y_line_place?.value ?? null
+      };
+    }
+  }
+  return layout;
+}
+function range_fractions(values, range) {
+  const span = range.maximum - range.minimum;
+  return values.map((value) => span > 0 ? (value - range.minimum) / span : 0.5);
+}
+function shown_ranges(configuration, scaled_xs_range, scaled_ys_range) {
+  const x_axis = configuration.x_axis;
+  const y_axis = configuration.y_axis;
+  return [
+    y_axis.position === "ZeroPosition" ? zero_forced_range(scaled_xs_range, x_axis.scale) : scaled_xs_range,
+    x_axis.position === "ZeroPosition" ? zero_forced_range(scaled_ys_range, y_axis.scale) : scaled_ys_range
+  ];
+}
+function set_layout_same_scale(layout, configuration, scaled_xs_range, scaled_ys_range) {
+  for (const [axis, axis_configuration, scaled_range, low_toward, high_toward] of [
+    ["xaxis", configuration.x_axis, scaled_xs_range, "left", "right"],
+    ["yaxis", configuration.y_axis, scaled_ys_range, "bottom", "top"]
+  ]) {
+    const plotly_axis_layout = layout[axis];
+    const scale = axis_configuration.scale;
+    const has_minimum = scale.minimum !== null;
+    const has_maximum = scale.maximum !== null;
+    if (has_minimum && has_maximum) {
+      plotly_axis_layout.constrain = "domain";
+      plotly_axis_layout.constraintoward = high_toward;
+    } else {
+      const low = plotly_axis_value(scale, scaled_range.minimum);
+      const high = plotly_axis_value(scale, scaled_range.maximum);
+      plotly_axis_layout.range = null;
+      plotly_axis_layout.autorange = true;
+      plotly_axis_layout.autorangeoptions = { include: [low, high], clipmin: low, clipmax: high };
+      plotly_axis_layout.constrain = "range";
+      if (has_minimum) {
+        plotly_axis_layout.constraintoward = low_toward;
+      } else if (has_maximum) {
+        plotly_axis_layout.constraintoward = high_toward;
+      }
+    }
+  }
+  const y_axis_layout = layout.yaxis;
+  y_axis_layout.scaleanchor = "x";
+  y_axis_layout.scaleratio = 1;
+}
+function fit_same_scale_domains(layout, configuration) {
+  const figure_width = configuration.figure.size.width;
+  const figure_height = configuration.figure.size.height;
+  const x_scale = configuration.x_axis.scale;
+  const y_scale = configuration.y_axis.scale;
+  if (!configuration.same_scale || figure_width === null || figure_height === null || x_scale.minimum === null || x_scale.maximum === null || y_scale.minimum === null || y_scale.maximum === null) {
+    return;
+  }
+  const margin = layout.margin;
+  const plot_width = figure_width - margin.l - margin.r;
+  const plot_height = figure_height - margin.t - margin.b;
+  const x_axis_layout = layout.xaxis;
+  const y_axis_layout = layout.yaxis;
+  const [x_low, x_high] = x_axis_layout.range;
+  const [y_low, y_high] = y_axis_layout.range;
+  const x_span = Math.abs(x_high - x_low);
+  const y_span = Math.abs(y_high - y_low);
+  const pixels_per_unit = Math.min(plot_width / x_span, plot_height / y_span);
+  const x_fraction = Math.min(x_span * pixels_per_unit / plot_width, 1);
+  const y_fraction = Math.min(y_span * pixels_per_unit / plot_height, 1);
+  x_axis_layout.domain = [0, x_fraction];
+  y_axis_layout.domain = [1 - y_fraction, 1];
+  if (typeof x_axis_layout.position === "number") {
+    x_axis_layout.position = 1 - y_fraction + x_axis_layout.position * y_fraction;
+  }
+  if (typeof y_axis_layout.position === "number") {
+    y_axis_layout.position = y_axis_layout.position * x_fraction;
+  }
+  const annotations = layout.annotations ?? [];
+  for (const annotation of annotations) {
+    if (annotation.name === "xaxis title") {
+      annotation.x = x_fraction / 2;
+      annotation.y = 1 - y_fraction;
+    } else if (annotation.name === "yaxis title") {
+      annotation.y = 1 - y_fraction / 2;
+    }
+  }
+  if (x_fraction < 1) {
+    for (const [key, value] of Object.entries(layout)) {
+      if (key.startsWith("legend") && is_plotly_object(value) && value.x === 1) {
+        value.x = x_fraction;
+      } else if (key.startsWith("coloraxis") && is_plotly_object(value)) {
+        const colorbar = value.colorbar;
+        if (is_plotly_object(colorbar) && colorbar.x === 1) {
+          colorbar.x = x_fraction;
+        }
+      }
+    }
+    for (const annotation of annotations) {
+      if (annotation.xref === "paper" && annotation.x === 1) {
+        annotation.x = x_fraction;
+      }
+    }
+  }
+}
+function set_layout_selection(layout, graph) {
+  const x_scale = graph.configuration.x_axis.scale;
+  const y_scale = graph.configuration.y_axis.scale;
+  const plotly_x = (x) => plotly_axis_value(x_scale, scale_axis_value(x_scale, x));
+  const plotly_y = (y) => plotly_axis_value(y_scale, scale_axis_value(y_scale, y));
+  const { box, polygon } = graph.data.selection;
+  if (box !== null) {
+    layout.selections = [
+      {
+        type: "rect",
+        xref: "x",
+        yref: "y",
+        x0: plotly_x(box.x0),
+        x1: plotly_x(box.x1),
+        y0: plotly_y(box.y0),
+        y1: plotly_y(box.y1)
+      }
+    ];
+  } else if (polygon !== null) {
+    const vertices = polygon.map(
+      (vertex) => `${float32_text(plotly_x(vertex.x))},${float32_text(plotly_y(vertex.y))}`
+    );
+    layout.selections = [{ type: "path", xref: "x", yref: "y", path: `M ${vertices.join(" L ")} Z` }];
+  }
+}
+
 // src/index.ts
 var VERSION = "0.1.0";
 export {
@@ -67158,6 +93480,7 @@ export {
   HeatmapGraphPlacement,
   HeatmapSideConfiguration,
   HeatmapSideData,
+  InvalidGraphError,
   LabelsConfiguration,
   LegendConfiguration,
   LineConfiguration,
@@ -67205,6 +93528,7 @@ export {
   VectorHoverValues,
   VectorValuesData,
   from_wire,
+  graph_to_figure,
   sum_float32,
   to_wire
 };
