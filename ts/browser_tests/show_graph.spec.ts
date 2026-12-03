@@ -4,7 +4,8 @@ import { expect, type Page, test } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
 import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
-import { point_labels_offsets } from "../src/render/graphs.ts";
+import { graph_to_figure, point_labels_offsets } from "../src/render/graphs.ts";
+import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
 import { PointsGraph } from "../src/schema/types.ts";
 import {
@@ -346,8 +347,16 @@ function edit_free_size(input: ReturnType<typeof read_graph_input>): void {
 
 // The points graph of a fixture, whose figure's size is free, as the tests in Node read it.
 function free_points_graph(name: string): PointsGraph {
+    return edited_points_graph(name, edit_free_size);
+}
+
+// The points graph of a fixture, after an edit of its wire case, as the tests in Node read it.
+function edited_points_graph(
+    name: string,
+    edit_input: (input: ReturnType<typeof read_graph_input>) => void,
+): PointsGraph {
     const input = read_graph_input(name);
-    edit_free_size(input);
+    edit_input(input);
     const graph = wire_case_value(input);
     if (!(graph instanceof PointsGraph)) {
         throw new Error(`not a points graph: ${name}`);
@@ -427,18 +436,38 @@ async function plot_area_box(page: Page): Promise<{ x: number; y: number; width:
 }
 
 // Wait until plotly.js was called some times, and expect the labels of the points which the page shows to be placed
-// for the size of the element and the ranges which the axes show. The fresh placement is made by the renderer in Node,
-// which measures texts as the page does (see `show_fixture`). Returns the offsets of the labels, as an update of the
-// figure's layout.
+// for the size of the element and the ranges which the axes show (see `expect_labels_placed_for`). Returns the offsets
+// of the labels, as an update of the figure's layout.
 async function expect_placed_labels(page: Page, graph: PointsGraph, n_calls: number): Promise<PlotlyObject> {
     await wait_calls(page, n_calls);
     const shown = await shown_labels(page);
+    return expect_labels_placed_for(graph, shown, [scaled_range(shown.xs_range), scaled_range(shown.ys_range)]);
+}
+
+// Wait until plotly.js was called some times, and expect the labels of the points of a graph with the same scale,
+// which the page shows, to be placed for the size of the element and the ranges which Plotly shows along the whole
+// plot area (see `plotly_shown_ranges`). Returns the offsets of the labels, as an update of the figure's layout.
+async function expect_same_scale_placed_labels(page: Page, graph: PointsGraph, n_calls: number): Promise<PlotlyObject> {
+    await wait_calls(page, n_calls);
+    const shown = await shown_labels(page);
+    const [x_axis, y_axis] = figure_axes(graph, shown.size);
+    return expect_labels_placed_for(graph, shown, await plotly_shown_ranges(page, [x_axis.domain, y_axis.domain]));
+}
+
+// Expect the labels of the points which the page shows to be placed for the size of the element and the (scaled)
+// `shown_ranges`. The fresh placement is made by the renderer in Node, which measures texts as the page does (see
+// `show_fixture`). Returns the offsets of the labels, as an update of the figure's layout.
+function expect_labels_placed_for(
+    graph: PointsGraph,
+    shown: ShownLabels,
+    shown_ranges: readonly [Range, Range],
+): PlotlyObject {
     set_text_measurer(length_text_width);
     const placed_offsets = point_labels_offsets(
         graph,
         { size: shown.size },
         {
-            shown_ranges: [scaled_range(shown.xs_range), scaled_range(shown.ys_range)],
+            shown_ranges,
             placed: null,
             trace_per_label_annotation: new Map(),
         },
@@ -459,6 +488,163 @@ async function expect_placed_labels(page: Page, graph: PointsGraph, n_calls: num
 // The (scaled) range of a range of a Plotly axis.
 function scaled_range([minimum, maximum]: readonly [number, number]): Range {
     return { minimum, maximum };
+}
+
+// An axis of a figure: the (scaled) range which it gives Plotly (explicitly, or to autorange to), and its domain.
+interface FigureAxis {
+    readonly range: Range;
+    readonly domain: readonly [number, number];
+}
+
+// The x and the y axes of the figure of a graph for the size of its free dimensions, and the size of its plot area
+// (in pixels).
+function figure_axes(graph: PointsGraph, size: Size): readonly [FigureAxis, FigureAxis, Size] {
+    set_text_measurer(length_text_width);
+    const layout = graph_to_figure(graph, { size }).layout;
+    const width = layout["width"];
+    const height = layout["height"];
+    if (typeof width !== "number" || typeof height !== "number") {
+        throw new Error("a figure without a width and a height");
+    }
+    const margin = layout["margin"] as {
+        readonly l: number;
+        readonly r: number;
+        readonly t: number;
+        readonly b: number;
+    };
+    const [x_axis, y_axis] = (["xaxis", "yaxis"] as const).map((axis) => {
+        const axis_layout = layout[axis] as PlotlyObject;
+        const autorange_options = axis_layout["autorangeoptions"] as PlotlyObject | undefined;
+        const range = (axis_layout["range"] ?? autorange_options?.["include"]) as readonly [number, number];
+        return {
+            range: scaled_range(range),
+            domain: (axis_layout["domain"] ?? [0, 1]) as readonly [number, number],
+        };
+    }) as [FigureAxis, FigureAxis];
+    return [
+        x_axis,
+        y_axis,
+        {
+            width: (width - margin.l - margin.r) * (x_axis.domain[1] - x_axis.domain[0]),
+            height: (height - margin.t - margin.b) * (y_axis.domain[1] - y_axis.domain[0]),
+        },
+    ];
+}
+
+// The internals of Plotly which place an axis: the range it shows, and the offset (from the figure's left or top) and
+// the length of its part of the plot area, in pixels.
+interface PlotlyAxisInternals {
+    readonly range: readonly [number, number];
+    readonly _offset: number;
+    readonly _length: number;
+}
+
+// The internals of Plotly which place the axes in the plot area: its offsets from the figure's left and top, its width
+// and its height (in pixels), and the axes.
+interface PlotlyAxesInternals {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout: {
+        readonly _size: { readonly l: number; readonly t: number; readonly w: number; readonly h: number };
+        readonly xaxis: PlotlyAxisInternals;
+        readonly yaxis: PlotlyAxisInternals;
+    };
+}
+
+// The (scaled) ranges which Plotly shows along the whole parts of the plot area of the `domains` of the x and y axes.
+// With the same scale, Plotly may shrink the part of an axis (toward its high end), and show its range only there. This
+// uses Plotly's internals.
+async function plotly_shown_ranges(
+    page: Page,
+    domains: readonly [readonly [number, number], readonly [number, number]],
+): Promise<readonly [Range, Range]> {
+    const { size, x_axis, y_axis } = await page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as PlotlyAxesInternals;
+        const full_layout = element._fullLayout;
+        const axis_internals = (axis: PlotlyAxisInternals): PlotlyAxisInternals => ({
+            range: [axis.range[0], axis.range[1]],
+            _offset: axis._offset,
+            _length: axis._length,
+        });
+        const { l, t, w, h } = full_layout._size;
+        return {
+            size: { l, t, w, h },
+            x_axis: axis_internals(full_layout.xaxis),
+            y_axis: axis_internals(full_layout.yaxis),
+        };
+    });
+    const [[x_low, x_high], [y_low, y_high]] = domains;
+    const [x_minimum, x_maximum] = x_axis.range;
+    const x_pixels_per_unit = x_axis._length / (x_maximum - x_minimum);
+    const x_offset = size.l + x_low * size.w;
+    const shown_x_minimum = x_minimum - (x_axis._offset - x_offset) / x_pixels_per_unit;
+    const [y_minimum, y_maximum] = y_axis.range;
+    const y_pixels_per_unit = y_axis._length / (y_maximum - y_minimum);
+    const y_offset = size.t + (1 - y_high) * size.h;
+    const shown_y_maximum = y_maximum + (y_axis._offset - y_offset) / y_pixels_per_unit;
+    return [
+        { minimum: shown_x_minimum, maximum: shown_x_minimum + ((x_high - x_low) * size.w) / x_pixels_per_unit },
+        { minimum: shown_y_maximum - ((y_high - y_low) * size.h) / y_pixels_per_unit, maximum: shown_y_maximum },
+    ];
+}
+
+// The bounds (minimum and maximum) of the scale of an axis.
+type ScaleBounds = readonly [number | null, number | null];
+
+// The bounds of the scales of the axes in the tests of the same scale: a description, and the bounds of the x and the
+// y axes.
+const SAME_SCALE_BOUNDS: readonly (readonly [string, ScaleBounds, ScaleBounds])[] = [
+    ["free axes", [null, null], [null, null]],
+    ["a minimum of the x axis", [-20, null], [null, null]],
+    ["a maximum of the y axis", [null, null], [null, 150]],
+    ["both bounds of the x axis", [-10, 110], [null, null]],
+    ["both bounds of both axes", [-10, 110], [0, 100]],
+];
+
+// A wide and a tall size of a figure, by a description.
+const FIGURE_SHAPES: readonly (readonly [string, Size])[] = [
+    ["wide", { width: 900, height: 400 }],
+    ["tall", { width: 400, height: 900 }],
+];
+
+// An edit of the wire case of a fixture: its axes have the same scale, and their scales have the `x_bounds` and the
+// `y_bounds`. The size of its figure is the `figure_size`, or free if it is `null`.
+function same_scale_edit(
+    x_bounds: ScaleBounds,
+    y_bounds: ScaleBounds,
+    figure_size: Size | null,
+): (input: ReturnType<typeof read_graph_input>) => void {
+    return (input) => {
+        // The bounds of the scale of an axis.
+        interface ScaleInput {
+            minimum: number | null;
+            maximum: number | null;
+        }
+        const configuration = (
+            input.value as {
+                readonly configuration: {
+                    same_scale: boolean;
+                    readonly x_axis: { readonly scale: ScaleInput };
+                    readonly y_axis: { readonly scale: ScaleInput };
+                    readonly figure: { readonly size: { width: number | null; height: number | null } };
+                };
+            }
+        ).configuration;
+        configuration.same_scale = true;
+        [configuration.x_axis.scale.minimum, configuration.x_axis.scale.maximum] = x_bounds;
+        [configuration.y_axis.scale.minimum, configuration.y_axis.scale.maximum] = y_bounds;
+        configuration.figure.size.width = figure_size?.width ?? null;
+        configuration.figure.size.height = figure_size?.height ?? null;
+    };
+}
+
+// Expect (scaled) ranges to be within a tiny fraction of their spans of the expected ones.
+function expect_close_ranges(ranges: readonly [Range, Range], expected_ranges: readonly [Range, Range]): void {
+    for (const [index, range] of ranges.entries()) {
+        const expected_range = expected_ranges[index] as Range;
+        const tolerance = 1e-9 * (expected_range.maximum - expected_range.minimum);
+        expect(Math.abs(range.minimum - expected_range.minimum)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(range.maximum - expected_range.maximum)).toBeLessThanOrEqual(tolerance);
+    }
 }
 
 test("show_graph draws the figure at the element's size", async ({ page }) => {
@@ -678,6 +864,50 @@ test("show_graph keeps the ranges which the axes show, and places the labels for
     expect([resized.xs_range, resized.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "react"]);
 });
+
+for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
+    for (const [shape, size] of FIGURE_SHAPES) {
+        for (const is_free_size of [true, false]) {
+            test(`same_scale_shown_ranges gives the ranges which Plotly shows, for ${bounds_description}, in a ${
+                is_free_size ? "free" : "fixed"
+            } ${shape} figure`, async ({ page }) => {
+                const edit_input = same_scale_edit(x_bounds, y_bounds, is_free_size ? null : size);
+                const graph = edited_points_graph("points.labels", edit_input);
+                await show_fixture(page, "points.labels", size, { edit_input, is_measured_by_length: true });
+                const [x_axis, y_axis, plot_size] = figure_axes(graph, size);
+                expect_close_ranges(
+                    await plotly_shown_ranges(page, [x_axis.domain, y_axis.domain]),
+                    same_scale_shown_ranges(graph.configuration, x_axis.range, y_axis.range, plot_size),
+                );
+            });
+        }
+    }
+
+    test(`show_graph places same_scale labels for the ranges which Plotly shows, for ${bounds_description}`, async ({
+        page,
+    }) => {
+        const edit_input = same_scale_edit(x_bounds, y_bounds, null);
+        const graph = edited_points_graph("points.labels", edit_input);
+        await show_fixture(
+            page,
+            "points.labels",
+            { width: 900, height: 400 },
+            { edit_input, is_measured_by_length: true },
+        );
+        const full_offsets = await expect_same_scale_placed_labels(page, graph, 1);
+        const full = await shown_labels(page);
+
+        await relayout_shown(page, {
+            "xaxis.range": middle_half(full.xs_range),
+            "yaxis.range": middle_half(full.ys_range),
+        });
+        expect(await expect_same_scale_placed_labels(page, graph, 2)).not.toEqual(full_offsets);
+
+        await double_click_plot(page);
+        expect(await expect_same_scale_placed_labels(page, graph, 3)).toEqual(full_offsets);
+        expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "relayout"]);
+    });
+}
 
 test("show_graph stops when closed", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });

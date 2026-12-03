@@ -4,8 +4,9 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
-import { unify_lines_points } from "../src/render/scatters.ts";
+import type { Range, Size } from "../src/render/common.ts";
+import { graph_to_figure, point_labels_offsets, validate_graph } from "../src/render/graphs.ts";
+import { same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     Box,
@@ -543,6 +544,42 @@ describe("graph_to_figure of a points graph", () => {
         graph.configuration.figure.size.width = 1400;
         assert.notDeepEqual(offsets(), default_offsets);
     });
+
+    it("places the labels of a graph with the same scale for the ranges which Plotly shows", () => {
+        const graph = wire_case_value(read_graph_input("points.labels"));
+        assert.ok(graph instanceof PointsGraph);
+        graph.configuration.same_scale = true;
+        const layout = graph_to_figure(graph).layout;
+        const margin = layout.margin as Record<string, number>;
+        const [x_range, y_range] = [layout.xaxis, layout.yaxis].map((axis) => {
+            const [minimum, maximum] = (axis as { autorangeoptions: { include: [number, number] } }).autorangeoptions
+                .include;
+            return { minimum, maximum };
+        }) as [Range, Range];
+        const shown_ranges = same_scale_shown_ranges(graph.configuration, x_range, y_range, {
+            width: (layout.width as number) - (margin.l as number) - (margin.r as number),
+            height: (layout.height as number) - (margin.t as number) - (margin.b as number),
+        });
+        assert.notDeepEqual(shown_ranges, [x_range, y_range]);
+
+        // The same placement as for a graph without the same scale whose axes show these ranges.
+        graph.configuration.same_scale = false;
+        const placed_offsets = point_labels_offsets(
+            graph,
+            {},
+            { shown_ranges, placed: null, trace_per_label_annotation: new Map() },
+        );
+        const annotations = layout.annotations as Record<string, unknown>[];
+        assert.deepEqual(
+            placed_offsets,
+            Object.fromEntries(
+                Object.keys(placed_offsets).map((path) => {
+                    const [, index, field] = /^annotations\[(\d+)\]\.(\w+)$/.exec(path) as RegExpExecArray;
+                    return [path, (annotations[Number(index)] as Record<string, unknown>)[field as string]];
+                }),
+            ),
+        );
+    });
 });
 
 // A valid line graph: 11 points, on a parabola.
@@ -1049,6 +1086,100 @@ describe("unify_lines_points", () => {
                 { minimum: 0, maximum: 5 },
             ],
         );
+    });
+});
+
+// The bounds (minimum and maximum) of the scale of an axis.
+type ScaleBounds = readonly [number | null, number | null];
+
+// The bounds of the scale of a free axis.
+const FREE_BOUNDS: ScaleBounds = [null, null];
+
+// A plot area which is twice as wide as it is high, and one which is twice as high as it is wide.
+const WIDE_PLOT: Size = { width: 400, height: 200 };
+const TALL_PLOT: Size = { width: 200, height: 400 };
+
+// The (scaled) ranges [0, 100] of both axes.
+const SQUARE_RANGES: readonly [Range, Range] = [
+    { minimum: 0, maximum: 100 },
+    { minimum: 0, maximum: 100 },
+];
+
+// The ranges which the axes of the valid points graph show with the same scale, in a plot area of a size, for (scaled)
+// ranges of the axes, whose scales have the `x_bounds` and the `y_bounds`.
+function same_scale_ranges(
+    plot_size: Size,
+    x_bounds: ScaleBounds,
+    y_bounds: ScaleBounds,
+    ranges: readonly [Range, Range] = SQUARE_RANGES,
+): readonly [Range, Range] {
+    const configuration = points_graph().configuration;
+    [configuration.x_axis.scale.minimum, configuration.x_axis.scale.maximum] = x_bounds;
+    [configuration.y_axis.scale.minimum, configuration.y_axis.scale.maximum] = y_bounds;
+    return same_scale_shown_ranges(configuration, ranges[0], ranges[1], plot_size);
+}
+
+describe("same_scale_shown_ranges", () => {
+    it("grows a free axis around its middle", () => {
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, FREE_BOUNDS, FREE_BOUNDS), [
+            { minimum: -50, maximum: 150 },
+            { minimum: 0, maximum: 100 },
+        ]);
+        assert.deepEqual(same_scale_ranges(TALL_PLOT, FREE_BOUNDS, FREE_BOUNDS), [
+            { minimum: 0, maximum: 100 },
+            { minimum: -50, maximum: 150 },
+        ]);
+    });
+
+    it("grows an axis away from its only given bound", () => {
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, [0, null], FREE_BOUNDS), [
+            { minimum: 0, maximum: 200 },
+            { minimum: 0, maximum: 100 },
+        ]);
+        assert.deepEqual(same_scale_ranges(TALL_PLOT, FREE_BOUNDS, [0, null]), [
+            { minimum: 0, maximum: 100 },
+            { minimum: 0, maximum: 200 },
+        ]);
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, [null, 100], FREE_BOUNDS), [
+            { minimum: -100, maximum: 100 },
+            { minimum: 0, maximum: 100 },
+        ]);
+        assert.deepEqual(same_scale_ranges(TALL_PLOT, FREE_BOUNDS, [null, 100]), [
+            { minimum: 0, maximum: 100 },
+            { minimum: -100, maximum: 100 },
+        ]);
+    });
+
+    it("grows an axis with both bounds below its minimum", () => {
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, [0, 100], [0, 100]), [
+            { minimum: -100, maximum: 100 },
+            { minimum: 0, maximum: 100 },
+        ]);
+        assert.deepEqual(same_scale_ranges(TALL_PLOT, [0, 100], [0, 100]), [
+            { minimum: 0, maximum: 100 },
+            { minimum: -100, maximum: 100 },
+        ]);
+    });
+
+    it("keeps ranges which have the same pixels per unit", () => {
+        const ranges: readonly [Range, Range] = [
+            { minimum: 0, maximum: 200 },
+            { minimum: 0, maximum: 100 },
+        ];
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, FREE_BOUNDS, [0, 100], ranges), ranges);
+    });
+
+    it("keeps ranges if either has a zero span", () => {
+        const flat_xs_ranges: readonly [Range, Range] = [
+            { minimum: 5, maximum: 5 },
+            { minimum: 0, maximum: 100 },
+        ];
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, FREE_BOUNDS, FREE_BOUNDS, flat_xs_ranges), flat_xs_ranges);
+        const flat_ys_ranges: readonly [Range, Range] = [
+            { minimum: 0, maximum: 100 },
+            { minimum: 5, maximum: 5 },
+        ];
+        assert.deepEqual(same_scale_ranges(TALL_PLOT, FREE_BOUNDS, FREE_BOUNDS, flat_ys_ranges), flat_ys_ranges);
     });
 });
 

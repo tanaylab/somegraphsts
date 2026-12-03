@@ -89981,6 +89981,30 @@ function shown_ranges(configuration, scaled_xs_range, scaled_ys_range) {
     x_axis.position === "ZeroPosition" ? zero_forced_range(scaled_ys_range, y_axis.scale) : scaled_ys_range
   ];
 }
+function same_scale_shown_ranges(configuration, shown_xs_range, shown_ys_range, plot_size) {
+  const xs_span = shown_xs_range.maximum - shown_xs_range.minimum;
+  const ys_span = shown_ys_range.maximum - shown_ys_range.minimum;
+  if (xs_span <= 0 || ys_span <= 0) {
+    return [shown_xs_range, shown_ys_range];
+  }
+  const pixels_per_unit = Math.min(plot_size.width / xs_span, plot_size.height / ys_span);
+  return [
+    same_scale_shown_range(configuration.x_axis.scale, shown_xs_range, plot_size.width / pixels_per_unit),
+    same_scale_shown_range(configuration.y_axis.scale, shown_ys_range, plot_size.height / pixels_per_unit)
+  ];
+}
+function same_scale_shown_range(scale, shown_range, span) {
+  const has_minimum = scale.minimum !== null;
+  const has_maximum = scale.maximum !== null;
+  if (has_minimum && !has_maximum) {
+    return { minimum: shown_range.minimum, maximum: shown_range.minimum + span };
+  } else if (has_maximum) {
+    return { minimum: shown_range.maximum - span, maximum: shown_range.maximum };
+  } else {
+    const middle = (shown_range.minimum + shown_range.maximum) / 2;
+    return { minimum: middle - span / 2, maximum: middle + span / 2 };
+  }
+}
 function set_layout_same_scale(layout, configuration, scaled_xs_range, scaled_ys_range) {
   for (const [axis, axis_configuration, scaled_range, low_toward, high_toward] of [
     ["xaxis", configuration.x_axis, scaled_xs_range, "left", "right"],
@@ -90098,11 +90122,15 @@ function label_box_size(text, options) {
   return [Math.ceil(text_width(text, font_size, font_family)) + frame, font_size + frame];
 }
 function point_labels_inputs(graph, options) {
-  const { scaled_points_xs, scaled_points_ys, shown_xs_range, shown_ys_range, configured_points, markers, layout } = options;
+  const { scaled_points_xs, scaled_points_ys, configured_points, markers, layout } = options;
   const [x_low, x_high] = layout.xaxis.domain ?? [0, 1];
   const [y_low, y_high] = layout.yaxis.domain ?? [0, 1];
   const plot_width = options.plot_size.width * (x_high - x_low);
   const plot_height = options.plot_size.height * (y_high - y_low);
+  const [shown_xs_range, shown_ys_range] = graph.configuration.same_scale ? same_scale_shown_ranges(graph.configuration, options.shown_xs_range, options.shown_ys_range, {
+    width: plot_width,
+    height: plot_height
+  }) : [options.shown_xs_range, options.shown_ys_range];
   const points = graph.data.points;
   const label_directions = points.label_directions ?? [];
   const label_indices = [];

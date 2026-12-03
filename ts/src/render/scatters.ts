@@ -702,16 +702,16 @@ function validate_selection_coordinate(
 
 /**
  * A placement of the labels of the points of a points graph (see `place_point_labels`), for the size in pixels of the
- * data area and the (scaled) ranges which its axes show.
+ * data area and the (scaled) ranges of its axes in the layout.
  */
 export interface PlacedPointLabels {
     /** The width of the data area, in pixels. */
     readonly plot_width: number;
     /** The height of the data area, in pixels. */
     readonly plot_height: number;
-    /** The (scaled) range which the x axis shows. */
+    /** The (scaled) range of the x axis in the layout (with the `same_scale`, before Plotly lengthens it). */
     readonly xs_range: Range;
-    /** The (scaled) range which the y axis shows. */
+    /** The (scaled) range of the y axis in the layout (with the `same_scale`, before Plotly lengthens it). */
     readonly ys_range: Range;
     /** The horizontal offset in pixels of each label's center from its point. */
     readonly ax_per_label: readonly number[];
@@ -2367,6 +2367,52 @@ function shown_ranges(
     ];
 }
 
+/**
+ * The (scaled) ranges which Plotly shows on the axes of a scatter graph with the `same_scale`, in a plot area of some
+ * size. Plotly lengthens the `shown_xs_range` or the `shown_ys_range`, so both axes have the same pixels per unit (see
+ * `set_layout_same_scale`). A free axis grows around its middle, or away from its only given bound. An axis with an
+ * explicit range keeps it, but Plotly shrinks the plot area along it toward its high end. Within the whole plot area,
+ * this is the same as a range which grows below its minimum. If either range has a zero span, both are kept.
+ *
+ * @param configuration The configuration of the graph.
+ * @param shown_xs_range The (scaled) range of the x axis.
+ * @param shown_ys_range The (scaled) range of the y axis.
+ * @param plot_size The size of the plot area, in pixels.
+ * @returns The (scaled) ranges which the x and the y axes show along the whole plot area.
+ */
+export function same_scale_shown_ranges(
+    configuration: ScattersGraphConfiguration,
+    shown_xs_range: Range,
+    shown_ys_range: Range,
+    plot_size: Size,
+): readonly [Range, Range] {
+    const xs_span = shown_xs_range.maximum - shown_xs_range.minimum;
+    const ys_span = shown_ys_range.maximum - shown_ys_range.minimum;
+    if (xs_span <= 0 || ys_span <= 0) {
+        return [shown_xs_range, shown_ys_range];
+    }
+    const pixels_per_unit = Math.min(plot_size.width / xs_span, plot_size.height / ys_span);
+    return [
+        same_scale_shown_range(configuration.x_axis.scale, shown_xs_range, plot_size.width / pixels_per_unit),
+        same_scale_shown_range(configuration.y_axis.scale, shown_ys_range, plot_size.height / pixels_per_unit),
+    ];
+}
+
+// The (scaled) `shown_range` of an axis, lengthened to the `span` as Plotly does with the `same_scale` (see
+// `same_scale_shown_ranges`).
+function same_scale_shown_range(scale: ScaleConfiguration, shown_range: Range, span: number): Range {
+    const has_minimum = scale.minimum !== null;
+    const has_maximum = scale.maximum !== null;
+    if (has_minimum && !has_maximum) {
+        return { minimum: shown_range.minimum, maximum: shown_range.minimum + span };
+    } else if (has_maximum) {
+        return { minimum: shown_range.maximum - span, maximum: shown_range.maximum };
+    } else {
+        const middle = (shown_range.minimum + shown_range.maximum) / 2;
+        return { minimum: middle - span / 2, maximum: middle + span / 2 };
+    }
+}
+
 // Make one unit the same length on both axes (see `same_scale`), by Plotly's scale constraints on the `layout` axes.
 // An axis with an explicit range keeps it, and Plotly shrinks the plot area along it toward its high side. Otherwise
 // Plotly autoranges it to exactly its (scaled) computed range, and widens it as needed, keeping a given bound.
@@ -2530,8 +2576,9 @@ function label_box_size(
 // The labels of a points graph, and what `place_point_labels` needs to place them. The labeled points are those which
 // are shown and have a label direction. Their pixels are from the top left of the plot area, whose size is the
 // `plot_size` times the domains of the `layout`'s axes. The scaled values map to pixels through the axes'
-// `shown_xs_range` and `shown_ys_range`. The markers are those which may be under a label (see `points_markers`). Each
-// label's line starts at the edge of its point's marker. Returns the indices of the labeled points, and the inputs of
+// `shown_xs_range` and `shown_ys_range`. With the `same_scale`, these are lengthened as Plotly does (see
+// `same_scale_shown_ranges`). The markers are those which may be under a label (see `points_markers`). Each label's
+// line starts at the edge of its point's marker. Returns the indices of the labeled points, and the inputs of
 // `place_point_labels`.
 function point_labels_inputs(
     graph: PointsGraph,
@@ -2547,12 +2594,17 @@ function point_labels_inputs(
         readonly plot_size: Size;
     },
 ): readonly [number[], PointLabelsPlacementInputs] {
-    const { scaled_points_xs, scaled_points_ys, shown_xs_range, shown_ys_range, configured_points, markers, layout } =
-        options;
+    const { scaled_points_xs, scaled_points_ys, configured_points, markers, layout } = options;
     const [x_low, x_high] = ((layout.xaxis as PlotlyObject).domain ?? [0, 1]) as readonly [number, number];
     const [y_low, y_high] = ((layout.yaxis as PlotlyObject).domain ?? [0, 1]) as readonly [number, number];
     const plot_width = options.plot_size.width * (x_high - x_low);
     const plot_height = options.plot_size.height * (y_high - y_low);
+    const [shown_xs_range, shown_ys_range] = graph.configuration.same_scale
+        ? same_scale_shown_ranges(graph.configuration, options.shown_xs_range, options.shown_ys_range, {
+              width: plot_width,
+              height: plot_height,
+          })
+        : [options.shown_xs_range, options.shown_ys_range];
 
     const points = graph.data.points;
     const label_directions = points.label_directions ?? [];
