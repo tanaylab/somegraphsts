@@ -1,0 +1,61 @@
+<!doctype html>
+<!--
+    The template of a small page, which shows one graph filling the window. It loads plotly.js and the classic-script
+    bundle from jsDelivr, each at an exact version, and only with the integrity which the build wrote (see
+    scripts/small_page.ts). Each placeholder is an HTML comment, which `graph_to_html` (and each other host) replaces by
+    its value (see the usage page).
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title><!--SOMEGRAPHS_TITLE--></title>
+        <style>
+            html,
+            body,
+            #somegraphs-graph {
+                height: 100%;
+                margin: 0;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="somegraphs-graph"></div>
+        <script>
+            // If a script of the CDN doesn't load (offline, or its integrity differs), the page shows a message
+            // instead of the graph, and logs each error.
+            let is_somegraphs_offline = false;
+            function show_somegraphs_offline(error) {
+                console.error(error);
+                if (!is_somegraphs_offline) {
+                    is_somegraphs_offline = true;
+                    document.getElementById("somegraphs-graph").textContent =
+                        "This graph needs an internet connection; use the standalone HTML export instead.";
+                }
+            }
+        </script>
+        <script
+            src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.3.1/plotly.min.js"
+            integrity="sha384-2dY9TdhIWbG8s33TJPPNN2Yo8Bn2ix8Ju4MmH3wjMYGsISIpKhitUz5QB1NO15i4"
+            crossorigin="anonymous"
+            onerror="show_somegraphs_offline(new Error(`failed to load ${this.src}`))"
+        ></script>
+        <script
+            src="https://cdn.jsdelivr.net/npm/somegraphs@0.1.0/somegraphs.iife.js"
+            integrity="sha384-K0erO4ThWYGc4oiYnf1YRGUMLqXcxXom5N3UQ81CxzdahxTQEr41+slCjMbdngN1"
+            crossorigin="anonymous"
+            onerror="show_somegraphs_offline(new Error(`failed to load ${this.src}`))"
+        ></script>
+        <script type="application/json" id="somegraphs-graph-message">
+            <!--SOMEGRAPHS_GRAPH-->
+        </script>
+        <script type="application/json" id="somegraphs-placement-message">
+            <!--SOMEGRAPHS_PLACEMENT-->
+        </script>
+        <script>
+            if (!is_somegraphs_offline) {
+                SomeGraphs.show_page();
+            }
+        </script>
+    </body>
+</html>

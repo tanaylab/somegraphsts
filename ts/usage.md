@@ -42,33 +42,51 @@ numbers, and to an `Int32Array` for integers and indices. Booleans are `boolean[
 {@link graph_to_figure} validates a graph, then lays it out as a Plotly figure. A graph which can't be drawn throws an
 {@link InvalidGraphError}. Its message says what is wrong, and its `path` names the field of the problem.
 
+The layout fits the texts of the figure, so it measures them. In a browser, a canvas measures them (`measureText`) in
+the font the browser draws them with, so the layout fits whatever font the machine has. The figure's font family is
+{@link FONT_FAMILY}. Without a browser (e.g. in Node), give a measurer first with {@link set_text_measurer}.
+
 {@includeCode test/consumer/consumer.ts#figure}
 
-## Standalone pages
+## Pages
 
-{@link graph_to_html} writes a graph as a standalone HTML page. The page holds plotly.js, the classic-script bundle
-`somegraphs.iife.js` (which defines the global `SomeGraphs`), the Lato font and the graph. So it works offline, e.g.
-from a `file://` URL. When it loads, it calls {@link show_page}. This shows the graph filling the window, and draws it
-again when the window is resized. Any error (e.g. an invalid graph) is shown in the page.
+{@link graph_to_html} writes a graph as an HTML page. When the page loads, it calls {@link show_page}. This shows the
+graph filling the window, and draws it again when the window is resized. Any error (e.g. an invalid graph) is shown in
+the page. A page is standalone (the default) or small:
 
-The page's template is `somegraphs.standalone.html`, beside the bundles. Every language writes a page the same way: it
-replaces each placeholder of the template by its value, as plain text. Each placeholder is an HTML comment, which the
-template holds once. No value can hold a placeholder, so the replacements may be done in any order. (In JavaScript,
-`replace` and `replaceAll` treat `$` in a replacement string as special, so give them a function instead.)
+- A standalone page holds plotly.js, the classic-script bundle `somegraphs.iife.js` (which defines the global
+  `SomeGraphs`) and the graph. So it works offline, e.g. from a `file://` URL.
+- A small page (`is_standalone: false`) holds only the graph. It loads plotly.js and `somegraphs.iife.js` from
+  jsDelivr, each at an exact version. The browser checks each file by its subresource integrity. Without these files
+  (e.g. offline, or if a file was changed), the page shows "This graph needs an internet connection; use the
+  standalone HTML export instead." The page logs the errors in the browser's console.
 
-| Placeholder                   | Value                                                                            |
-| ----------------------------- | -------------------------------------------------------------------------------- |
-| `<!--SOMEGRAPHS_TITLE-->`     | The title as plain text, with `&`, `<`, `>` written as `&amp;`, `&lt;`, `&gt;`.  |
-| `<!--SOMEGRAPHS_LATO-->`      | The bytes of `Lato-Regular.ttf` in base64 (standard alphabet, padded, one line). |
-| `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.     |
-| `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                         |
-| `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                   |
-| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null` for any other graph.  |
+Neither page holds a font. The browser draws the texts with the machine's fonts, and the layout measures them in the
+same fonts.
+
+The templates are `somegraphs.standalone.html` and `somegraphs.small.html`, beside the bundles. Every language writes a
+page the same way: it replaces each placeholder of the template by its value, as plain text. Each placeholder is an
+HTML comment, which the template holds once. No value can hold a placeholder, so the replacements may be done in any
+order. (In JavaScript, `replace` and `replaceAll` treat `$` in a replacement string as special, so give them a function
+instead.)
+
+The standalone template holds all the placeholders below. The small template holds only `<!--SOMEGRAPHS_TITLE-->`,
+`<!--SOMEGRAPHS_GRAPH-->` and `<!--SOMEGRAPHS_PLACEMENT-->`, whose values are the same in both.
+
+| Placeholder                   | Value                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `<!--SOMEGRAPHS_TITLE-->`     | The title as plain text, with `&`, `<`, `>` written as `&amp;`, `&lt;`, `&gt;`. |
+| `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.    |
+| `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                        |
+| `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                  |
+| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null` for any other graph. |
 
 The default title is the figure's title as plain text: Plotly's tags are removed (`<br>` becomes a space) and its
-entities are decoded. A figure without a title gives "SomeGraphs graph". The font is the one whose metrics lay out the
-figure's texts (`fonts/Lato-Regular.ttf` of the repository). The plotly.js bundle may be `plotly.min.js` of the
-`plotly.js-dist-min` package.
+entities are decoded. A figure without a title gives "SomeGraphs graph". The plotly.js bundle may be `plotly.min.js` of
+the `plotly.js-dist-min` package.
+
+The small template holds the URLs and the integrities of its files. The build writes them from the very files: plotly.js
+is `plotly.min.js` of the pinned `plotly.js-dist-min`, and `somegraphs.iife.js` is that of this package's version.
 
 A page message is `{"message": <wire JSON>, "buffers": ["<base64>", ...]}`. Its `message` is the JSON text of the
 value's wire form (see {@link to_wire}), as is. Its `buffers` are the wire form's binary buffers in order, each in
@@ -76,6 +94,6 @@ base64. Then every `<` in the message's text is written as its JSON escape: a ba
 only be inside a JSON string, so this keeps the same JSON. The page reads the graph with `from_wire("Graph", ...)`,
 and the placement with `from_wire("HeatmapGraphPlacement", ...)`.
 
-A script is in the page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor `<!--`
-followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. The page is written as
+A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
+`<!--` followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. A page is written as
 UTF-8.

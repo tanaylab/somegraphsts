@@ -15,9 +15,13 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="graph_to_html"><span class="tsd-kind-call-signature">graph_to_html</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../types/DrawnGraph.html" class="tsd-signature-type tsd-kind-type-alias">DrawnGraph</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">assets</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/PageAssets.html" class="tsd-signature-type tsd-kind-interface">PageAssets</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/GraphToHtmlOptions.html" class="tsd-signature-type tsd-kind-interface">GraphToHtmlOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><a href="#graph_to_html" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Write a graph as a standalone HTML page, which shows it filling the window. The page holds all its assets, so it
-works offline. When it loads, it calls <a href="show_page.html" class="tsd-kind-function">show_page</a>, which shows the graph through <a href="show_graph.html" class="tsd-kind-function">show_graph</a>, and shows
-any error (e.g. an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>) in the page.</p>
+<div class="tsd-comment tsd-typography"><p>Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls <a href="show_page.html" class="tsd-kind-function">show_page</a>,
+which shows the graph through <a href="show_graph.html" class="tsd-kind-function">show_graph</a>, and shows any error (e.g. an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>) in the
+page.</p>
+<p>A standalone page holds all its assets, so it works offline. A small page loads plotly.js and the bundle from
+jsDelivr, each at the exact version which this package's build pinned, and checks each by its subresource integrity.
+Without them (e.g. offline), it shows a message which asks for the standalone page instead. Neither page holds a
+font: the browser draws the texts with its own fonts, and the layout measures them in the same fonts.</p>
 <p>This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
 and its placement are checked as <a href="to_wire.html" class="tsd-kind-function">to_wire</a> checks them. The page validates the graph when it shows it.</p>
 </div>
@@ -28,17 +32,17 @@ and its placement are checked as <a href="to_wire.html" class="tsd-kind-function
 <div class="tsd-comment tsd-typography"><p>The graph.</p>
 </div></li>
 <li><span><span class="tsd-kind-parameter">assets</span>: <a href="../interfaces/PageAssets.html" class="tsd-signature-type tsd-kind-interface">PageAssets</a></span>
-<div class="tsd-comment tsd-typography"><p>The files which the page holds.</p>
+<div class="tsd-comment tsd-typography"><p>The files of the page. A small page needs only the template.</p>
 </div></li>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/GraphToHtmlOptions.html" class="tsd-signature-type tsd-kind-interface">GraphToHtmlOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
-<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, and the page's title.</p>
+<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, whether the page is standalone, and its title.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><p>The page's HTML, to be written as UTF-8.</p>
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a script of the assets can't be in an inline script, or the template doesn't hold each
-placeholder once.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a standalone page lacks an asset, a script of the assets can't be in an inline script, or the
+template doesn't hold each placeholder of its kind once (and none of the other kind).</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

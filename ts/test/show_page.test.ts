@@ -1,4 +1,5 @@
 import "./plotly_globals.ts";
+import "./text_measurer.ts";
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -11,7 +12,7 @@ import { InvalidGraphError } from "../src/render/validations.ts";
 import { to_wire } from "../src/schema/types.ts";
 import { read_graph_input, read_graph_placement, read_invalid_fixture, wire_case_value } from "./parity_fixtures.ts";
 
-// What a test's page did, in order: loading a font, and calling Plotly.
+// The calls of Plotly by a test's page, in order.
 const events: string[] = [];
 
 // A stub element of a page: its text, its style, and its client size.
@@ -36,9 +37,6 @@ class StubElement {
 
 // The elements of the stub page, by their ids.
 const elements = new Map<string, StubElement>();
-
-// The font faces which the stub page loads for a font.
-let lato_faces: readonly { readonly status: string }[] = [];
 
 // A stub Plotly, which records its calls.
 const STUB_PLOTLY: PlotlyLibrary = {
@@ -66,16 +64,9 @@ const page_globals = globalThis as unknown as Record<string, unknown>;
 beforeEach(() => {
     events.length = 0;
     elements.clear();
-    lato_faces = [{ status: "loaded" }];
     page_globals["document"] = {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
         getElementById: (id: string) => elements.get(id) ?? null,
-        fonts: {
-            load: (font: string) => {
-                events.push(`load ${font}`);
-                return Promise.resolve(lato_faces);
-            },
-        },
     };
     page_globals["Plotly"] = STUB_PLOTLY;
     page_globals["ResizeObserver"] = StubResizeObserver;
@@ -109,65 +100,54 @@ function drawn_event(graph: DrawnGraph, options: GraphToFigureOptions = {}): str
 }
 
 // Expect `show_page` to fail with an error, which the element of the graph shows.
-async function expect_shown_error(
-    element: StubElement,
-    expected: Error | (new (...args: never[]) => Error),
-): Promise<void> {
+function expect_shown_error(element: StubElement, expected: Error | (new (...args: never[]) => Error)): void {
     let thrown: unknown = null;
-    await assert.rejects(
-        show_page().catch((error: unknown) => {
+    assert.throws(() => {
+        try {
+            show_page();
+        } catch (error) {
             thrown = error;
             throw error;
-        }),
-        expected,
-    );
+        }
+    }, expected);
     assert.equal(element.textContent, String(thrown));
     assert.equal(element.style.whiteSpace, "pre-wrap");
 }
 
 describe("show_page", () => {
-    it("shows the page's graph, once the Lato font face is loaded", async () => {
+    it("shows the page's graph", () => {
         const graph = fixture_graph("points");
         fill_page(page_message(to_wire(graph)), "null");
-        await show_page();
-        assert.deepEqual(events, ["load 12px Lato", drawn_event(graph)]);
+        show_page();
+        assert.deepEqual(events, [drawn_event(graph)]);
     });
 
-    it("shows a heatmap graph with its placement", async () => {
+    it("shows a heatmap graph with its placement", () => {
         const name = "heatmap.hclust";
         const graph = fixture_graph(name);
         const placement = read_graph_placement(name);
         fill_page(page_message(to_wire(graph)), page_message(to_wire(placement)));
-        await show_page();
-        assert.deepEqual(events, ["load 12px Lato", drawn_event(graph, { placement })]);
+        show_page();
+        assert.deepEqual(events, [drawn_event(graph, { placement })]);
     });
 
-    it("shows an error without the Lato font face", async () => {
-        const element = fill_page(page_message(to_wire(fixture_graph("points"))), "null");
-        lato_faces = [];
-        await expect_shown_error(element, new Error("the page has no Lato font face"));
-        lato_faces = [{ status: "error" }];
-        await expect_shown_error(element, new Error("the page has no Lato font face"));
-        assert.deepEqual(events, ["load 12px Lato", "load 12px Lato"]);
-    });
-
-    it("shows the error of an invalid graph", async () => {
+    it("shows the error of an invalid graph", () => {
         const graph = wire_case_value(read_invalid_fixture("points.invalid.continuous.explicit"));
         const element = fill_page(page_message(to_wire(graph)), "null");
-        await expect_shown_error(element, InvalidGraphError);
+        expect_shown_error(element, InvalidGraphError);
         assert.match(element.textContent, /^InvalidGraphError: /);
     });
 
-    it("shows the error of a page without a graph, or with a message of another shape", async () => {
-        await expect_shown_error(fill_page("null", "null"), new Error("the page has no graph"));
-        await expect_shown_error(
+    it("shows the error of a page without a graph, or with a message of another shape", () => {
+        expect_shown_error(fill_page("null", "null"), new Error("the page has no graph"));
+        expect_shown_error(
             fill_page(page_message(to_wire(fixture_graph("points"))), "[]"),
             new Error('the placement of the page isn\'t {"message": ..., "buffers": [<base64>, ...]}'),
         );
         assert.deepEqual(events, []);
     });
 
-    it("fails without the element of the graph", async () => {
-        await assert.rejects(show_page(), new Error(`the page has no element #${GRAPH_ELEMENT_ID}`));
+    it("fails without the element of the graph", () => {
+        assert.throws(() => show_page(), new Error(`the page has no element #${GRAPH_ELEMENT_ID}`));
     });
 });

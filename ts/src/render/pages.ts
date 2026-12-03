@@ -1,5 +1,5 @@
-// Writing a graph as a standalone HTML page, which shows it through `show_page`: the page template's placeholders, the
-// messages which hold the graph and its placement, and the page's title.
+// Writing a graph as an HTML page (standalone or small), which shows it through `show_page`: the page templates'
+// placeholders, the messages which hold the graph and its placement, and the page's title.
 
 import { type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
@@ -14,8 +14,14 @@ export const GRAPH_MESSAGE_ID = "somegraphs-graph-message";
 /** The id of the element of a page which holds the message of its placement, or `null`. */
 export const PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
 
-/** The names of the placeholders of the page template, each in a comment `<!--SOMEGRAPHS_<name>-->`. */
-export const PLACEHOLDER_NAMES = ["TITLE", "LATO", "PLOTLY", "BUNDLE", "GRAPH", "PLACEMENT"] as const;
+/**
+ * The names of the placeholders of the page templates, each in a comment `<!--SOMEGRAPHS_<name>-->`. The standalone
+ * template holds them all. The small template holds only `TITLE`, `GRAPH` and `PLACEMENT`.
+ */
+export const PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "GRAPH", "PLACEMENT"] as const;
+
+// The name of a placeholder of the page templates.
+type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number];
 
 // The title of a page whose figure has no title.
 const DEFAULT_TITLE = "SomeGraphs graph";
@@ -52,27 +58,36 @@ const SCRIPT_END = /<\/script/i;
 const SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
 
 /**
- * The files which a standalone page holds. A page holds them all, so it shows its graph offline, e.g. from a `file://`
- * URL.
+ * The files of a page. A standalone page holds them all, so it shows its graph offline, e.g. from a `file://` URL. A
+ * small page needs only its template, and ignores the other files: it loads them from jsDelivr.
  */
 export interface PageAssets {
-    /** The page template: the text of `somegraphs.standalone.html`, which is beside the bundles in the package. */
+    /**
+     * The page template: the text of `somegraphs.standalone.html` for a standalone page, or of `somegraphs.small.html`
+     * for a small page. Both are beside the bundles in the package.
+     */
     readonly template: string;
     /**
      * The text of a plotly.js 4.x bundle which defines the global `Plotly`, e.g. `plotly.min.js` of the
-     * `plotly.js-dist-min` package.
+     * `plotly.js-dist-min` package. A standalone page requires it.
      */
-    readonly plotly: string;
-    /** The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. */
-    readonly somegraphs: string;
-    /** The bytes of `Lato-Regular.ttf`, the font whose metrics lay out the figure's texts. */
-    readonly lato: Uint8Array;
+    readonly plotly?: string;
+    /**
+     * The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. A standalone
+     * page requires it.
+     */
+    readonly somegraphs?: string;
 }
 
 /** The options of {@link graph_to_html}. */
 export interface GraphToHtmlOptions {
     /** The placement of the rows and the columns of a heatmap graph, which it requires (see {@link show_graph}). */
     placement?: HeatmapGraphPlacement;
+    /**
+     * Whether the page is standalone (the default): it holds all its assets, so it works offline. Otherwise, the page
+     * is small: it loads plotly.js and the bundle from jsDelivr, so it needs an internet connection.
+     */
+    is_standalone?: boolean;
     /**
      * The title of the page, as plain text. By default, the figure's title as plain text (without Plotly's tags, and
      * with its entities decoded), or "SomeGraphs graph" if it has none.
@@ -81,45 +96,54 @@ export interface GraphToHtmlOptions {
 }
 
 /**
- * Write a graph as a standalone HTML page, which shows it filling the window. The page holds all its assets, so it
- * works offline. When it loads, it calls {@link show_page}, which shows the graph through {@link show_graph}, and shows
- * any error (e.g. an {@link InvalidGraphError}) in the page.
+ * Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls {@link show_page},
+ * which shows the graph through {@link show_graph}, and shows any error (e.g. an {@link InvalidGraphError}) in the
+ * page.
+ *
+ * A standalone page holds all its assets, so it works offline. A small page loads plotly.js and the bundle from
+ * jsDelivr, each at the exact version which this package's build pinned, and checks each by its subresource integrity.
+ * Without them (e.g. offline), it shows a message which asks for the standalone page instead. Neither page holds a
+ * font: the browser draws the texts with its own fonts, and the layout measures them in the same fonts.
  *
  * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
  * and its placement are checked as {@link to_wire} checks them. The page validates the graph when it shows it.
  *
  * @param graph The graph.
- * @param assets The files which the page holds.
- * @param options The options: the placement of a heatmap graph, and the page's title.
+ * @param assets The files of the page. A small page needs only the template.
+ * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
- * @throws {Error} If a script of the assets can't be in an inline script, or the template doesn't hold each
- * placeholder once.
+ * @throws {Error} If a standalone page lacks an asset, a script of the assets can't be in an inline script, or the
+ * template doesn't hold each placeholder of its kind once (and none of the other kind).
  */
 export function graph_to_html(graph: DrawnGraph, assets: PageAssets, options: GraphToHtmlOptions = {}): string {
-    check_inline_script("plotly", assets.plotly);
-    check_inline_script("somegraphs", assets.somegraphs);
     const placement = options.placement;
-    const values: Record<(typeof PLACEHOLDER_NAMES)[number], string> = {
+    const is_standalone = options.is_standalone ?? true;
+    const values: Partial<Record<PlaceholderName, string>> = {
         TITLE: escaped_html(options.title ?? graph_title(graph)),
-        LATO: base64(assets.lato),
-        PLOTLY: assets.plotly,
-        BUNDLE: assets.somegraphs,
         GRAPH: page_message(to_wire(graph, "graph")),
         PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, "placement")),
     };
+    if (is_standalone) {
+        values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
+        values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
+    }
+    const kind = is_standalone ? "standalone" : "small";
     let page = assets.template;
     for (const name of PLACEHOLDER_NAMES) {
+        const value = values[name];
         const parts = page.split(placeholder(name));
-        if (parts.length !== 2) {
-            throw new Error(`not a page template: it has ${String(parts.length - 1)} placeholders of ${name}`);
+        if (parts.length !== (value === undefined ? 1 : 2)) {
+            throw new Error(`not a ${kind} page template: it has ${String(parts.length - 1)} placeholders of ${name}`);
         }
-        page = parts.join(values[name]);
+        if (value !== undefined) {
+            page = parts.join(value);
+        }
     }
     return page;
 }
 
 /**
- * The placeholder of a name in the page template. The bundle builds it from the name, so the bundle's text holds no
+ * The placeholder of a name in the page templates. The bundle builds it from the name, so the bundle's text holds no
  * placeholder.
  *
  * @param name The name.
@@ -129,11 +153,20 @@ export function placeholder(name: string): string {
     return `<!--SOMEGRAPHS_${name}-->`;
 }
 
-// Fail unless a script can be in an inline script element.
-function check_inline_script(name: string, script: string): void {
+// An asset which a standalone page requires. Fail if it is missing.
+function needed_asset(name: string, asset: string | undefined): string {
+    if (asset === undefined) {
+        throw new Error(`a standalone page needs the ${name} asset`);
+    }
+    return asset;
+}
+
+// A script of the assets, which must be able to be in an inline script element.
+function inline_script(name: string, script: string): string {
     if (SCRIPT_END.test(script) || SCRIPT_DOUBLE_ESCAPE.test(script)) {
         throw new Error(`the ${name} script of the assets can't be in an inline script element`);
     }
+    return script;
 }
 
 /**

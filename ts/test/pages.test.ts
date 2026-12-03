@@ -19,16 +19,19 @@ import { from_wire, PointsGraph, to_wire } from "../src/schema/types.ts";
 import type { Wire } from "../src/wire.ts";
 import { read_graph_input, read_graph_placement, wire_case_value } from "./parity_fixtures.ts";
 
-// The source of the page template.
+// The sources of the page templates. The small one's URLs and integrities are tokens, which don't matter here.
 const TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "standalone_page.html"), "utf8");
+const SMALL_TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "small_page.html"), "utf8");
 
-// Assets with the real template, and small stand-ins for the scripts and the font.
-const ASSETS: PageAssets = {
+// The placeholders of the small template.
+const SMALL_PLACEHOLDER_NAMES: readonly string[] = ["TITLE", "GRAPH", "PLACEMENT"];
+
+// Assets with the real template, and small stand-ins for the scripts.
+const ASSETS = {
     template: TEMPLATE,
     plotly: "window.Plotly = { name: 'plotly' };",
     somegraphs: "var SomeGraphs = { show_page() { return 'a $& $1 $$ replacement'; } };",
-    lato: new Uint8Array([0, 1, 2, 250, 255]),
-};
+} satisfies PageAssets;
 
 // The graph of a fixture.
 function fixture_graph(name: string): DrawnGraph {
@@ -69,7 +72,7 @@ describe("graph_to_html", () => {
         assert.ok(page.startsWith("<!doctype html>\n"));
         assert.ok(page.includes(`<script>\n            ${ASSETS.plotly}\n        </script>`));
         assert.ok(page.includes(`<script>\n            ${ASSETS.somegraphs}\n        </script>`));
-        assert.ok(page.includes('src: url("data:font/ttf;base64,AAEC+v8=") format("truetype");'));
+        assert.ok(!page.includes("@font-face"));
         assert.equal(page_title(page), "SomeGraphs graph");
     });
 
@@ -132,11 +135,65 @@ describe("graph_to_html", () => {
         const title = placeholder("TITLE");
         assert.throws(
             () => graph_to_html(graph, { ...ASSETS, template: TEMPLATE.replace(title, "") }),
-            new Error("not a page template: it has 0 placeholders of TITLE"),
+            new Error("not a standalone page template: it has 0 placeholders of TITLE"),
         );
         assert.throws(
             () => graph_to_html(graph, { ...ASSETS, template: TEMPLATE.replace(title, title + title) }),
-            new Error("not a page template: it has 2 placeholders of TITLE"),
+            new Error("not a standalone page template: it has 2 placeholders of TITLE"),
+        );
+    });
+
+    it("rejects a standalone page without one of its assets", () => {
+        const graph = fixture_graph("points");
+        for (const name of ["plotly", "somegraphs"]) {
+            assert.throws(
+                () => graph_to_html(graph, { ...ASSETS, [name]: undefined }),
+                new Error(`a standalone page needs the ${name} asset`),
+            );
+        }
+    });
+
+    it("fills each placeholder of the small template once, with the template alone", () => {
+        for (const name of PLACEHOLDER_NAMES) {
+            const count = SMALL_PLACEHOLDER_NAMES.includes(name) ? 1 : 0;
+            assert.equal(SMALL_TEMPLATE.split(placeholder(name)).length, count + 1, name);
+        }
+        const name = "heatmap.hclust";
+        const graph = fixture_graph(name);
+        const placement = read_graph_placement(name);
+        const page = graph_to_html(graph, { template: SMALL_TEMPLATE }, { placement, is_standalone: false });
+        assert.ok(!page.includes("<!--SOMEGRAPHS_"));
+        assert.ok(page.startsWith("<!doctype html>\n"));
+        assert.equal(page_title(page), "SomeGraphs graph");
+        const graph_wire = page_message_wire(JSON.parse(element_text(page, GRAPH_MESSAGE_ID)), "graph");
+        assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, "graph")));
+        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
+        assert.deepEqual(wire_contents(placement_wire), wire_contents(to_wire(placement, "placement")));
+        const with_assets = graph_to_html(
+            graph,
+            { ...ASSETS, template: SMALL_TEMPLATE },
+            { placement, is_standalone: false },
+        );
+        assert.equal(with_assets, page);
+    });
+
+    it("escapes the title of a small page, and each < in its messages", () => {
+        const graph = titled_graph("</script><!--a & b-->");
+        const page = graph_to_html(graph, { template: SMALL_TEMPLATE }, { is_standalone: false });
+        assert.equal(page_title(page), "&lt;/script&gt;&lt;!--a &amp; b--&gt;");
+        assert.equal(element_text(page, PLACEMENT_MESSAGE_ID), "null");
+        assert.ok(!element_text(page, GRAPH_MESSAGE_ID).includes("<"));
+    });
+
+    it("rejects a template of the other kind", () => {
+        const graph = fixture_graph("points");
+        assert.throws(
+            () => graph_to_html(graph, { ...ASSETS, template: SMALL_TEMPLATE }),
+            new Error("not a standalone page template: it has 0 placeholders of PLOTLY"),
+        );
+        assert.throws(
+            () => graph_to_html(graph, { template: TEMPLATE }, { is_standalone: false }),
+            new Error("not a small page template: it has 1 placeholders of PLOTLY"),
         );
     });
 });

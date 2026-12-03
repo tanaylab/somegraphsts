@@ -44,7 +44,7 @@ import {
     sind,
     type Size,
 } from "./common.ts";
-import { text_width } from "./text_widths.ts";
+import { FONT_FAMILY, text_width } from "./text_widths.ts";
 import {
     InvalidGraphError,
     is_string_vector,
@@ -488,8 +488,7 @@ export function plotly_layout(
         legend: { tracegroupgap: 0 },
         hoverlabel: { align: has_hovers ? "left" : null },
         shapes,
-        // Lato is bundled with Kaleido, so static images always have it.
-        font: { family: "Lato, sans-serif" },
+        font: { family: FONT_FAMILY },
         width: size.width,
         height: size.height,
         plot_bgcolor: figure.background_color,

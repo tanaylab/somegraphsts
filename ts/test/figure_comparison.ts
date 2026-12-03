@@ -17,8 +17,8 @@ export const PIXEL_PATHS: readonly PixelPath[] = [
     {
         path: "layout.margin",
         reason:
-            "A margin holds texts, and is rounded up to whole pixels. The texts are measured by Chromium's kerning " +
-            "of Lato. SomeGraphs.jl's table has a few more pairs (e.g. `rs`), so its texts may be a bit narrower.",
+            "A margin holds texts, and is rounded up to whole pixels. The tests measure texts by HarfBuzz in Lato " +
+            "2.015, while SomeGraphs.jl used tables of Kaleido's Lato 2.007, so a text may be a bit wider or narrower.",
     },
 ];
 
@@ -133,6 +133,19 @@ const INTEGER_HOVERS_REASON =
 const FLOAT32_CELLS_REASON =
     "SomeGraphs.jl writes the `z` of a heatmap in the element type of its colors, so an unscaled Float64 matrix " +
     "gives `f8`. Ours is always `f4` (Float32), which colors need no more than.";
+
+// Why the sizes of a figure whose texts have other widths differ.
+const TEXT_WIDTHS_REASON =
+    "The tests measure texts by HarfBuzz in Lato 2.015 (a page measures them in the browser), while SomeGraphs.jl " +
+    "used tables of Kaleido's Lato 2.007. So `maybe` is 0.14 pixels wider, which widens the right margin by a pixel. " +
+    "The domains and the gaps between bars are fractions of the plot's size, so they move with it. The colorbar's " +
+    "padding holds the legend's width. And `\u2264 3` is 7 pixels narrower: SomeGraphs.jl's table lacks `\u2264`, " +
+    "so it counted as its widest character.";
+
+// The deliberate differences of a fixture whose texts have other widths: our value at each path.
+function text_widths_differences(fixture: string, values: Readonly<Record<string, number>>): DeliberateDifference[] {
+    return Object.entries(values).map(([path, value]) => ({ fixture, path, value, reason: TEXT_WIDTHS_REASON }));
+}
 
 // The deliberate differences of our figures from SomeGraphs.jl's.
 export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
@@ -260,6 +273,40 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         },
         reason: FLOAT32_CELLS_REASON,
     },
+    ...text_widths_differences("bars.horizontal.categorical.legend", {
+        "layout.xaxis.domain[1]": 0.027633851468048358,
+        "layout.xaxis2.domain[0]": 0.031088082901554404,
+    }),
+    ...text_widths_differences("bars.vertical.categorical.legend", { "layout.bargap": 0.014311270125223614 }),
+    ...text_widths_differences("heatmap.annotations.automatic", {
+        "layout.xaxis.domain[1]": 0.02872531418312388,
+        "layout.xaxis2.domain[0]": 0.03231597845601436,
+    }),
+    ...text_widths_differences("heatmap.annotations.legend", {
+        "layout.coloraxis.colorbar.xpad": 102,
+        "layout.xaxis.domain[1]": 0.031936127744510975,
+        "layout.xaxis2.domain[0]": 0.03592814371257485,
+    }),
+    ...text_widths_differences("points.sizes.legend.minimum", { "layout.margin.r": 83 }),
+    ...text_widths_differences("series_bars.horizontal.categorical.legend", {
+        "layout.xaxis.domain[1]": 0.0274442538593482,
+        "layout.xaxis2.domain[0]": 0.030874785591766724,
+    }),
+    ...text_widths_differences("series_bars.horizontal.gap.categorical.legend", {
+        "layout.xaxis.domain[1]": 0.0274442538593482,
+        "layout.xaxis2.domain[0]": 0.030874785591766724,
+        "layout.xaxis2.domain[1]": 0.4982847341337907,
+        "layout.xaxis3.domain[0]": 0.532590051457976,
+    }),
+    ...text_widths_differences("series_bars.horizontal.values.categorical.legend", {
+        "layout.xaxis.domain[1]": 0.0274442538593482,
+        "layout.xaxis2.domain[0]": 0.030874785591766724,
+    }),
+    ...text_widths_differences("series_bars.vertical.categorical.legend", { "layout.bargap": 0.03914590747330961 }),
+    ...text_widths_differences("series_bars.vertical.gap.categorical.legend", { "layout.bargap": 0.03914590747330961 }),
+    ...text_widths_differences("series_bars.vertical.values.categorical.legend", {
+        "layout.bargap": 0.03914590747330961,
+    }),
 ];
 
 // The fields and the indices of a path (written as `first_difference` writes it).

@@ -1,84 +1,74 @@
-// The widths of texts in the figures' font, Lato, from the metrics of its ttf. A text is measured as Chromium draws it:
-// with Lato's standard ligatures and its kerning.
+// The widths of texts in the figures' font family. In a browser, a canvas measures them in whatever font the browser
+// draws the family with, fallbacks included. Elsewhere (e.g. in Node), a text measurer must be set first.
 
-import { GLYPHS, KERNING, LIGATURE_LOOKUPS, UNITS_PER_EM, WIDEST_ADVANCE } from "./lato_metrics.ts";
+/** The font family of the figures' texts, as CSS gives it. */
+export const FONT_FAMILY = "Lato, sans-serif";
 
-// The space. Chromium shapes each word separately, so no kerning crosses a space.
-const SPACE = " ";
+/**
+ * A function which measures the width in pixels of a text written in the figures' font family ({@link FONT_FAMILY}),
+ * at a font size in pixels.
+ */
+export type TextMeasurer = (text: string, font_size: number) => number;
 
-// The soft hyphen. Chromium doesn't draw it: it has no width, and no kerning or ligature crosses it.
-const SOFT_HYPHEN = "\u00ad";
+// The most widths the cache holds. A full cache is emptied.
+const MAX_CACHED_WIDTHS = 100_000;
 
-// Whether the tokens from an index on are the characters of a ligature.
-function is_ligature_at(tokens: readonly string[], index: number, ligature: string): boolean {
-    return Array.from(ligature).every((character, offset) => tokens[index + offset] === character);
-}
+// The measurer of the texts, once it is chosen.
+let text_measurer: TextMeasurer | null = null;
 
-// Apply the ligatures of a lookup to tokens (characters and earlier ligatures), left to right, longest first.
-function ligated(tokens: readonly string[], lookup: Readonly<Record<string, readonly string[]>>): string[] {
-    const result: string[] = [];
-    let n_replaced = 0;
-    for (const [index, token] of tokens.entries()) {
-        if (n_replaced > 0) {
-            n_replaced -= 1;
-            continue;
-        }
-        const ligature = lookup[token]?.find((candidate) => is_ligature_at(tokens, index, candidate));
-        result.push(ligature ?? token);
-        n_replaced = ligature === undefined ? 0 : Array.from(ligature).length - 1;
-    }
-    return result;
-}
+// The widths measured so far, by the font size and the text.
+const cached_widths = new Map<string, number>();
 
-// The kerning in font units between glyphs of kerning classes.
-function kerning(left_class: number, right_class: number): number {
-    const value = KERNING[left_class]?.[right_class];
-    if (value === undefined) {
-        throw new Error(`internal error: no kerning classes ${String(left_class)}, ${String(right_class)}`); // UNTESTED
-    }
-    return value;
+/**
+ * Set the function which measures the widths of texts, which lay out the figures. By default, a browser's canvas
+ * measures them (`measureText`), in the font the browser draws them with. Without a browser (e.g. in Node), set a
+ * measurer before drawing a graph. Setting `null` restores the default.
+ *
+ * @param measurer The measurer, or `null` for the default one.
+ */
+export function set_text_measurer(measurer: TextMeasurer | null): void {
+    text_measurer = measurer;
+    cached_widths.clear();
 }
 
 /**
- * The width in pixels of a text written in Lato of a font size in pixels.
- *
- * This applies Lato's standard ligatures, then adds the advance of each glyph and the kerning of each pair of adjacent
- * glyphs. There is no kerning next to a space, and the soft hyphen has no width. A character Lato's metrics lack counts
- * as the widest one, without kerning.
+ * The width in pixels of a text written in the figures' font family, at a font size in pixels. The width of each text
+ * and size is measured once (see {@link set_text_measurer}).
  *
  * @param text The text to measure.
  * @param font_size The font size in pixels.
  * @returns The width of the text in pixels.
+ * @throws {Error} If no measurer is set, and there is no canvas to measure with.
  */
 export function text_width(text: string, font_size = 12): number {
-    let tokens = Array.from(text);
-    for (const lookup of LIGATURE_LOOKUPS) {
-        tokens = ligated(tokens, lookup);
+    const key = `${String(font_size)} ${text}`;
+    let width = cached_widths.get(key);
+    if (width === undefined) {
+        text_measurer ??= canvas_text_measurer();
+        width = text_measurer(text, font_size);
+        if (cached_widths.size >= MAX_CACHED_WIDTHS) {
+            cached_widths.clear();
+        }
+        cached_widths.set(key, width);
     }
-    let font_units = 0;
-    // The kerning class of the previous glyph as the left of a pair, unless nothing is kerned with it.
-    let left_class: number | null = null;
-    for (const token of tokens) {
-        if (token === SOFT_HYPHEN) {
-            left_class = null;
-            continue;
-        }
-        const glyph = GLYPHS[token];
-        if (glyph === undefined) {
-            font_units += WIDEST_ADVANCE;
-            left_class = null;
-            continue;
-        }
-        const [advance, glyph_left_class, glyph_right_class] = glyph;
-        font_units += advance;
-        if (token === SPACE) {
-            left_class = null;
-        } else {
-            if (left_class !== null) {
-                font_units += kerning(left_class, glyph_right_class);
-            }
-            left_class = glyph_left_class;
-        }
+    return width;
+}
+
+// A measurer which uses the `measureText` of a canvas: one of the page's document if there is one, else an
+// `OffscreenCanvas`. Fail if there is neither.
+function canvas_text_measurer(): TextMeasurer {
+    let canvas_context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
+    if (typeof document !== "undefined") {
+        canvas_context = document.createElement("canvas").getContext("2d");
+    } else if (typeof OffscreenCanvas !== "undefined") {
+        canvas_context = new OffscreenCanvas(1, 1).getContext("2d");
     }
-    return (font_units * font_size) / UNITS_PER_EM;
+    if (canvas_context === null) {
+        throw new Error("can't measure texts without a canvas: set a text measurer first (see set_text_measurer)");
+    }
+    const context = canvas_context;
+    return (text, font_size) => {
+        context.font = `${String(font_size)}px ${FONT_FAMILY}`;
+        return context.measureText(text).width;
+    };
 }

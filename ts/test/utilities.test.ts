@@ -1,4 +1,5 @@
 import "./plotly_globals.ts";
+import "./text_measurer.ts";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

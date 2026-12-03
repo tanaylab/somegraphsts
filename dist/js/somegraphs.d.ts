@@ -5361,26 +5361,35 @@ export interface GraphToFigureOptions {
  */
 export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): PlotlyFigure;
 /**
- * The files which a standalone page holds. A page holds them all, so it shows its graph offline, e.g. from a `file://`
- * URL.
+ * The files of a page. A standalone page holds them all, so it shows its graph offline, e.g. from a `file://` URL. A
+ * small page needs only its template, and ignores the other files: it loads them from jsDelivr.
  */
 export interface PageAssets {
-	/** The page template: the text of `somegraphs.standalone.html`, which is beside the bundles in the package. */
+	/**
+	 * The page template: the text of `somegraphs.standalone.html` for a standalone page, or of `somegraphs.small.html`
+	 * for a small page. Both are beside the bundles in the package.
+	 */
 	readonly template: string;
 	/**
 	 * The text of a plotly.js 4.x bundle which defines the global `Plotly`, e.g. `plotly.min.js` of the
-	 * `plotly.js-dist-min` package.
+	 * `plotly.js-dist-min` package. A standalone page requires it.
 	 */
-	readonly plotly: string;
-	/** The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. */
-	readonly somegraphs: string;
-	/** The bytes of `Lato-Regular.ttf`, the font whose metrics lay out the figure's texts. */
-	readonly lato: Uint8Array;
+	readonly plotly?: string;
+	/**
+	 * The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. A standalone
+	 * page requires it.
+	 */
+	readonly somegraphs?: string;
 }
 /** The options of {@link graph_to_html}. */
 export interface GraphToHtmlOptions {
 	/** The placement of the rows and the columns of a heatmap graph, which it requires (see {@link show_graph}). */
 	placement?: HeatmapGraphPlacement;
+	/**
+	 * Whether the page is standalone (the default): it holds all its assets, so it works offline. Otherwise, the page
+	 * is small: it loads plotly.js and the bundle from jsDelivr, so it needs an internet connection.
+	 */
+	is_standalone?: boolean;
 	/**
 	 * The title of the page, as plain text. By default, the figure's title as plain text (without Plotly's tags, and
 	 * with its entities decoded), or "SomeGraphs graph" if it has none.
@@ -5388,19 +5397,24 @@ export interface GraphToHtmlOptions {
 	title?: string;
 }
 /**
- * Write a graph as a standalone HTML page, which shows it filling the window. The page holds all its assets, so it
- * works offline. When it loads, it calls {@link show_page}, which shows the graph through {@link show_graph}, and shows
- * any error (e.g. an {@link InvalidGraphError}) in the page.
+ * Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls {@link show_page},
+ * which shows the graph through {@link show_graph}, and shows any error (e.g. an {@link InvalidGraphError}) in the
+ * page.
+ *
+ * A standalone page holds all its assets, so it works offline. A small page loads plotly.js and the bundle from
+ * jsDelivr, each at the exact version which this package's build pinned, and checks each by its subresource integrity.
+ * Without them (e.g. offline), it shows a message which asks for the standalone page instead. Neither page holds a
+ * font: the browser draws the texts with its own fonts, and the layout measures them in the same fonts.
  *
  * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
  * and its placement are checked as {@link to_wire} checks them. The page validates the graph when it shows it.
  *
  * @param graph The graph.
- * @param assets The files which the page holds.
- * @param options The options: the placement of a heatmap graph, and the page's title.
+ * @param assets The files of the page. A small page needs only the template.
+ * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
- * @throws {Error} If a script of the assets can't be in an inline script, or the template doesn't hold each
- * placeholder once.
+ * @throws {Error} If a standalone page lacks an asset, a script of the assets can't be in an inline script, or the
+ * template doesn't hold each placeholder of its kind once (and none of the other kind).
  */
 export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): string;
 /**
@@ -5481,15 +5495,30 @@ export interface ShownGraph {
 export declare function show_graph(element: HTMLElement, graph: DrawnGraph, options?: ShowGraphOptions): ShownGraph;
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
- * this when it loads. It reads the graph and its placement from the page, waits until the page's Lato font face is
- * loaded (the figure's texts are laid out with Lato's metrics), then shows the graph through {@link show_graph}.
+ * this when it loads. It reads the graph and its placement from the page, then shows the graph through
+ * {@link show_graph}.
  *
  * Any error (e.g. an {@link InvalidGraphError}) is shown in the element, as plain text, and thrown.
  *
  * @returns The shown graph.
  * @throws {Error} If the page can't show its graph.
  */
-export declare function show_page(): Promise<ShownGraph>;
+export declare function show_page(): ShownGraph;
+/** The font family of the figures' texts, as CSS gives it. */
+export declare const FONT_FAMILY = "Lato, sans-serif";
+/**
+ * A function which measures the width in pixels of a text written in the figures' font family ({@link FONT_FAMILY}),
+ * at a font size in pixels.
+ */
+export type TextMeasurer = (text: string, font_size: number) => number;
+/**
+ * Set the function which measures the widths of texts, which lay out the figures. By default, a browser's canvas
+ * measures them (`measureText`), in the font the browser draws them with. Without a browser (e.g. in Node), set a
+ * measurer before drawing a graph. Setting `null` restores the default.
+ *
+ * @param measurer The measurer, or `null` for the default one.
+ */
+export declare function set_text_measurer(measurer: TextMeasurer | null): void;
 /** The version of the SomeGraphs.js package. */
 export declare const VERSION = "0.1.0";
 
