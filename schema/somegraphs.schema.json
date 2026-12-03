@@ -148,8 +148,23 @@
                 "top": { "description": "The top margin.", "type": "integer", "default": 10 }
             }
         },
+        "FontSpec": {
+            "description": "A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["family", "url"],
+            "properties": {
+                "family": { "description": "The name of the font's family.", "type": "string" },
+                "url": { "description": "The URL of the font file.", "type": "string" },
+                "integrity": {
+                    "description": "The Subresource Integrity hash of the font file.",
+                    "oneOf": [{ "type": "string" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
         "FigureConfiguration": {
-            "description": "Generic configuration that applies to the whole figure. Each complete {AbstractGraphConfiguration} contains a `figure` field of this type.\n\nThe optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified in the same units.\n\nInstead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the `data_size` (see {GraphSizes}). The figure's size is then whatever holds this data area, beside the margins, annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension is an error.\n\nYou can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's area, that is, the margins).\n\nThe `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).\n\nThe legends and color scales of a graph (see {LegendConfiguration}) are in a side panel to the right of the plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't specified, the fractions are computed for Plotly's default height (450 pixels).\n\nA size too small for the graph's content is an error. The net data area (see {GraphSizes}) must be at least the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.",
+            "description": "Generic configuration that applies to the whole figure. Each complete {AbstractGraphConfiguration} contains a `figure` field of this type.\n\nThe optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified in the same units.\n\nInstead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the `data_size` (see {GraphSizes}). The figure's size is then whatever holds this data area, beside the margins, annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension is an error.\n\nYou can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's area, that is, the margins).\n\nThe `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).\n\nAll the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list: comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks about the same everywhere. For an identical look, the figure can bundle its `fonts` (see {FontSpec}), and name their families in the `font_family`.\n\nThe legends and color scales of a graph (see {LegendConfiguration}) are in a side panel to the right of the plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't specified, the fractions are computed for Plotly's default height (450 pixels).\n\nA size too small for the graph's content is an error. The net data area (see {GraphSizes}) must be at least the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -188,6 +203,17 @@
                     "description": "The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends of a column.",
                     "type": "integer",
                     "default": 10
+                },
+                "font_family": {
+                    "description": "The CSS font-family list of all the figure's texts.",
+                    "type": "string",
+                    "default": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif"
+                },
+                "fonts": {
+                    "description": "The fonts the figure bundles, a {FontSpec} each.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/FontSpec" },
+                    "default": []
                 }
             }
         },

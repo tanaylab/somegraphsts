@@ -4,8 +4,9 @@
 # `capture_invalid_graph`, which the patched SomeGraphs.jl calls (see `src.patch`).
 #
 # The converter maps SomeGraphs.jl's structs to the schema's structs of the same names, field by field. The fields which
-# `differences.json` lists as missing from the schema (the caches of drawing) are skipped. Any other field the schema
-# doesn't have, or a schema field the struct doesn't have, fails. The schema's constructors convert the shorthands
+# `differences.json` lists as missing from the schema (the caches of drawing) are skipped. The schema fields which it
+# lists as extra (e.g. the figure's fonts) get their defaults. Any other field the schema doesn't have, or a schema
+# field the struct doesn't have, fails. The schema's constructors convert the shorthands
 # SomeGraphs.jl holds (e.g. a palette given as a string, or a hover line given as a vector of strings). The values the
 # schema has no shorthand for are converted here: a hover format, a metric, a palette given as a `Dict`, and the
 # vectors of tuples of the edges and of the polygon of a points graph.
@@ -25,14 +26,21 @@ import SomeGraphs.Common.Maybe
 
 include(joinpath(@__DIR__, "..", "..", "dist", "julia", "SomeGraphsSchema.jl"))
 
-# The fields of SomeGraphs.jl's structs which the schema doesn't have, as the names of the struct and the field.
-const SKIPPED_FIELDS = let
+# The fields which `differences.json` lists for Julia with an aspect, as the names of the struct and the field.
+function listed_fields(aspect::AbstractString)::Set{Tuple{Symbol, Symbol}}
     differences = JSON.parsefile(joinpath(@__DIR__, "..", "test", "reference", "differences.json"))
-    Set{Tuple{Symbol, Symbol}}(
+    return Set{Tuple{Symbol, Symbol}}(
         (Symbol(difference["name"]), Symbol(difference["field"])) for
-        difference in differences if difference["language"] == "julia" && difference["aspect"] == "missing field"
+        difference in differences if difference["language"] == "julia" && difference["aspect"] == aspect
     )
 end
+
+# The fields of SomeGraphs.jl's structs which the schema doesn't have, as the names of the struct and the field.
+const SKIPPED_FIELDS = listed_fields("missing field")
+
+# The fields of the schema's structs which SomeGraphs.jl's structs don't have, as the names of the struct and the
+# field. A converted struct gives them their defaults.
+const DEFAULTED_FIELDS = listed_fields("extra field")
 
 # The metrics of SomeGraphs.jl which the schema has, with their schema values.
 const SCHEMA_METRICS = (
@@ -274,22 +282,30 @@ function schema_value(hover_format::SomeGraphs.HoverFormat)::SomeGraphsSchema.Ho
     return schema_format
 end
 
-# The schema's struct of the same name, with the converted values of the fields of the same names.
+# The schema's struct of the same name, with the converted values of the fields of the same names. The schema's fields
+# which SomeGraphs.jl's struct doesn't have, as `differences.json` lists them, get their defaults.
 function schema_struct(value::Any)::Any
     type = typeof(value)
     schema_type = schema_type_of(type)
     field_names = [name for name in fieldnames(type) if !((nameof(type), name) in SKIPPED_FIELDS)]
     schema_field_names = collect(fieldnames(schema_type))
-    if sort(field_names) != sort(schema_field_names)
+    converted_names = [name for name in schema_field_names if !((nameof(schema_type), name) in DEFAULTED_FIELDS)]
+    if sort(field_names) != sort(converted_names)
         error(
             "the fields of $(type) differ from those of the schema's $(schema_type): " *
-            "only in SomeGraphs.jl: $(setdiff(field_names, schema_field_names)), " *
-            "only in the schema: $(setdiff(schema_field_names, field_names))",
+            "only in SomeGraphs.jl: $(setdiff(field_names, converted_names)), " *
+            "only in the schema: $(setdiff(converted_names, field_names))",
         )
     end
-    return schema_type(
-        (schema_field_value(nameof(type), name, getfield(value, name)) for name in schema_field_names)...,
-    )
+    if length(converted_names) == length(schema_field_names)
+        return schema_type(
+            (schema_field_value(nameof(type), name, getfield(value, name)) for name in schema_field_names)...,
+        )
+    else
+        return schema_type(;
+            (name => schema_field_value(nameof(type), name, getfield(value, name)) for name in converted_names)...,
+        )
+    end
 end
 
 # The value of the schema for the value of a field of a struct of SomeGraphs.jl.

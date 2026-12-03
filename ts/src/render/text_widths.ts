@@ -1,14 +1,12 @@
-// The widths of texts in the figures' font family. In a browser, a canvas measures them in whatever font the browser
-// draws the family with, fallbacks included. Elsewhere (e.g. in Node), a text measurer must be set first.
-
-/** The font family of the figures' texts, as CSS gives it. */
-export const FONT_FAMILY = "Lato, sans-serif";
+// The widths of texts in a figure's font family, and the names of a font family list. In a browser, a canvas measures
+// the texts in whatever font the browser draws the family with, fallbacks included. Elsewhere (e.g. in Node), a text
+// measurer must be set first.
 
 /**
- * A function which measures the width in pixels of a text written in the figures' font family ({@link FONT_FAMILY}),
- * at a font size in pixels.
+ * A function which measures the width in pixels of a text, at a font size in pixels, in a font family (a CSS
+ * font-family list, as the `font_family` of a figure's configuration).
  */
-export type TextMeasurer = (text: string, font_size: number) => number;
+export type TextMeasurer = (text: string, font_size: number, font_family: string) => number;
 
 // The most widths the cache holds. A full cache is emptied.
 const MAX_CACHED_WIDTHS = 100_000;
@@ -16,7 +14,7 @@ const MAX_CACHED_WIDTHS = 100_000;
 // The measurer of the texts, once it is chosen.
 let text_measurer: TextMeasurer | null = null;
 
-// The widths measured so far, by the font size and the text.
+// The widths measured so far, by the font size, the font family and the text.
 const cached_widths = new Map<string, number>();
 
 /**
@@ -32,26 +30,114 @@ export function set_text_measurer(measurer: TextMeasurer | null): void {
 }
 
 /**
- * The width in pixels of a text written in the figures' font family, at a font size in pixels. The width of each text
- * and size is measured once (see {@link set_text_measurer}).
+ * The width in pixels of a text, at a font size in pixels, in a font family (a CSS font-family list). The width of
+ * each text, size and family is measured once (see {@link set_text_measurer}).
  *
  * @param text The text to measure.
  * @param font_size The font size in pixels.
+ * @param font_family The font family.
  * @returns The width of the text in pixels.
  * @throws {Error} If no measurer is set, and there is no canvas to measure with.
  */
-export function text_width(text: string, font_size = 12): number {
-    const key = `${String(font_size)} ${text}`;
+export function text_width(text: string, font_size: number, font_family: string): number {
+    // The family is quoted as JSON, so it ends where its closing quote is, whatever it holds.
+    const key = `${String(font_size)} ${JSON.stringify(font_family)} ${text}`;
     let width = cached_widths.get(key);
     if (width === undefined) {
         text_measurer ??= canvas_text_measurer();
-        width = text_measurer(text, font_size);
+        width = text_measurer(text, font_size, font_family);
         if (cached_widths.size >= MAX_CACHED_WIDTHS) {
             cached_widths.clear();
         }
         cached_widths.set(key, width);
     }
     return width;
+}
+
+/** A name in a CSS font-family list: the name of a family, or a generic family (e.g. `sans-serif`). */
+export interface FontFamilyName {
+    /** The name: without its quotes, or with single spaces between its words, or a generic family in lower case. */
+    readonly name: string;
+    /** Whether it is a generic family. */
+    readonly is_generic: boolean;
+}
+
+// The generic families of CSS, which a font-family list gives unquoted, in any case.
+const GENERIC_FONT_FAMILIES: ReadonlySet<string> = new Set([
+    "serif",
+    "sans-serif",
+    "monospace",
+    "cursive",
+    "fantasy",
+    "system-ui",
+    "ui-serif",
+    "ui-sans-serif",
+    "ui-monospace",
+    "ui-rounded",
+    "math",
+    "emoji",
+    "fangsong",
+]);
+
+// The CSS-wide keywords (and `default`), which can't be a word of an unquoted name, in any case.
+const CSS_WIDE_KEYWORDS: ReadonlySet<string> = new Set([
+    "inherit",
+    "initial",
+    "unset",
+    "revert",
+    "revert-layer",
+    "default",
+]);
+
+// The white space of CSS.
+const CSS_WHITE_SPACE = /[ \t\n\r\f]+/;
+
+// A CSS identifier, without escapes.
+const CSS_IDENTIFIER = String.raw`(?:--|-?[_a-zA-Z\u0080-\u{10FFFF}])[-\w\u0080-\u{10FFFF}]*`;
+
+// A CSS string in double or single quotes, without escapes.
+const CSS_STRING = String.raw`"([^"\\\n]*)"|'([^'\\\n]*)'`;
+
+// A name of a font-family list, and the comma after it (or the end of the list): a quoted string, or CSS identifiers
+// separated by white space.
+const FONT_FAMILY_NAME = new RegExp(
+    String.raw`[ \t\n\r\f]*(?:${CSS_STRING}|(${CSS_IDENTIFIER}(?:[ \t\n\r\f]+${CSS_IDENTIFIER})*))[ \t\n\r\f]*(,|$)`,
+    "uy",
+);
+
+/**
+ * The names of a CSS font-family list, in order, or `null` if the text isn't one. The names are separated by commas.
+ * Each is a quoted string, or a sequence of CSS identifiers separated by white space, or a generic family. Neither may
+ * hold escapes. A CSS-wide keyword (e.g. `inherit`) can't be a word of an unquoted name.
+ *
+ * @param font_family The text.
+ * @returns The names, or `null`.
+ */
+export function font_family_names(font_family: string): FontFamilyName[] | null {
+    const names: FontFamilyName[] = [];
+    FONT_FAMILY_NAME.lastIndex = 0;
+    for (;;) {
+        const match = FONT_FAMILY_NAME.exec(font_family);
+        if (match === null) {
+            return null;
+        }
+        const [, double_quoted, single_quoted, identifiers, separator] = match;
+        const quoted = double_quoted ?? single_quoted;
+        if (quoted === undefined) {
+            const words = (identifiers as string).split(CSS_WHITE_SPACE);
+            if (words.some((word) => CSS_WIDE_KEYWORDS.has(word.toLowerCase()))) {
+                return null;
+            }
+            const name = words.join(" ");
+            const is_generic = GENERIC_FONT_FAMILIES.has(name.toLowerCase());
+            names.push({ name: is_generic ? name.toLowerCase() : name, is_generic });
+        } else {
+            names.push({ name: quoted, is_generic: false });
+        }
+        if (separator === "") {
+            return names;
+        }
+    }
 }
 
 // A measurer which uses the `measureText` of a canvas: one of the page's document if there is one, else an
@@ -67,8 +153,8 @@ function canvas_text_measurer(): TextMeasurer {
         throw new Error("can't measure texts without a canvas: set a text measurer first (see set_text_measurer)");
     }
     const context = canvas_context;
-    return (text, font_size) => {
-        context.font = `${String(font_size)}px ${FONT_FAMILY}`;
+    return (text, font_size, font_family) => {
+        context.font = `${String(font_size)}px ${font_family}`;
         return context.measureText(text).width;
     };
 }

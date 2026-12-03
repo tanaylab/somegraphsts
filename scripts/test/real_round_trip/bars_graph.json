@@ -82,7 +82,9 @@
                 "background_color": "ivory",
                 "paper_color": "white",
                 "title_font_size": 17,
-                "legends_gap": 10
+                "legends_gap": 10,
+                "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
+                "fonts": []
             },
             "value_axis": {
                 "scale": {

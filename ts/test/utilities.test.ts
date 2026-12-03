@@ -1,11 +1,10 @@
 import "./plotly_globals.ts";
-import "./text_measurer.ts";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { ContinuousColors, MaybeRange, PlotlyObject } from "../src/render/common.ts";
-import { text_width } from "../src/render/text_widths.ts";
+import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import {
     add_markers,
     axis_line_place,
@@ -99,6 +98,10 @@ import {
 } from "../src/schema/types.ts";
 import { Matrix } from "../src/schema_support.ts";
 import { first_difference } from "./figure_comparison.ts";
+import { harfbuzz_text_width } from "./text_measurer.ts";
+
+// The default font family of a figure.
+const FONT_FAMILY = new FigureConfiguration().font_family;
 
 // Where the colors data and configuration of the tests are.
 const DATA_WHERE: Where = ["data", "colors", "vector"];
@@ -433,11 +436,11 @@ describe("plotly_ticks", () => {
     const linear_scale = new ScaleConfiguration();
 
     it("steps by 2, 5 or 10 times a power of 10", () => {
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: -0.15, maximum: 0.25 }, 5, 12), {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: -0.15, maximum: 0.25 }, 5, 12, FONT_FAMILY), {
             values: [-0.1, 0, 0.1, 0.2],
             labels: ["\u22120.1", "0.0", "0.1", "0.2"],
         });
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0, maximum: 20_000 }, 5, 12).labels, [
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0, maximum: 20_000 }, 5, 12, FONT_FAMILY).labels, [
             "0",
             "5000",
             "10000",
@@ -446,8 +449,22 @@ describe("plotly_ticks", () => {
         ]);
     });
 
+    it("picks the wider of the plain and the SI labels in their font size and family", () => {
+        const measured_fonts = new Set<string>();
+        set_text_measurer((text, font_size, font_family) => {
+            measured_fonts.add(`${String(font_size)}px ${font_family}`);
+            return harfbuzz_text_width(text, font_size, font_family);
+        });
+        try {
+            plotly_ticks(linear_scale, { minimum: 0, maximum: 20_000 }, 5, 17, "Arimo");
+        } finally {
+            set_text_measurer(harfbuzz_text_width);
+        }
+        assert.deepEqual([...measured_fonts], ["17px Arimo"]);
+    });
+
     it("keeps a tick within 1e-4 of the span past the range, as Plotly does", () => {
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.005, maximum: 99.995 }, 5, 12).labels, [
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.005, maximum: 99.995 }, 5, 12, FONT_FAMILY).labels, [
             "0",
             "20",
             "40",
@@ -455,7 +472,7 @@ describe("plotly_ticks", () => {
             "80",
             "100",
         ]);
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.02, maximum: 99.98 }, 5, 12).labels, [
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.02, maximum: 99.98 }, 5, 12, FONT_FAMILY).labels, [
             "20",
             "40",
             "60",
@@ -463,13 +480,13 @@ describe("plotly_ticks", () => {
         ]);
         const log10_scale = new ScaleConfiguration({ log_base: "Log10Base" });
         const range = { minimum: Math.log10(43), maximum: Math.fround(Math.log10(150)) };
-        assert.equal(plotly_ticks(log10_scale, range, 8, 12).labels.at(-1), "150");
+        assert.equal(plotly_ticks(log10_scale, range, 8, 12, FONT_FAMILY).labels.at(-1), "150");
         const decades = { minimum: 0, maximum: 4 - 3e-4 };
-        assert.deepEqual(plotly_ticks(log10_scale, decades, 5, 12).labels.at(-1), "10k");
+        assert.deepEqual(plotly_ticks(log10_scale, decades, 5, 12, FONT_FAMILY).labels.at(-1), "10k");
     });
 
     it("shows a single value with up to 3 significant digits", () => {
-        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.125, maximum: 0.125 }, 5, 12), {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0.125, maximum: 0.125 }, 5, 12, FONT_FAMILY), {
             values: [0.125],
             labels: ["0.125"],
         });
@@ -477,13 +494,17 @@ describe("plotly_ticks", () => {
 
     it("shows the ticks digits, the prefix and the suffix", () => {
         const scale = new ScaleConfiguration({ ticks_digits: 2, percent: true });
-        assert.deepEqual(plotly_ticks(scale, { minimum: -1, maximum: 1 }, 4, 12).labels, [
+        assert.deepEqual(plotly_ticks(scale, { minimum: -1, maximum: 1 }, 4, 12, FONT_FAMILY).labels, [
             "\u22121.00%",
             "0.00%",
             "1.00%",
         ]);
         const log2_scale = new ScaleConfiguration({ log_base: "Log2Base" });
-        assert.deepEqual(plotly_ticks(log2_scale, { minimum: 0, maximum: 4 }, 4, 12).labels, ["20", "22", "24"]);
+        assert.deepEqual(plotly_ticks(log2_scale, { minimum: 0, maximum: 4 }, 4, 12, FONT_FAMILY).labels, [
+            "20",
+            "22",
+            "24",
+        ]);
     });
 
     describe("of a Log10Base scale", () => {
@@ -504,7 +525,13 @@ describe("plotly_ticks", () => {
             expected: { readonly values: readonly number[]; readonly labels: readonly string[] },
         ): void {
             const [minimum, maximum] = options.range;
-            const ticks = plotly_ticks(scale, { minimum, maximum }, options.n_ticks, options.font_size ?? 12);
+            const ticks = plotly_ticks(
+                scale,
+                { minimum, maximum },
+                options.n_ticks,
+                options.font_size ?? 12,
+                FONT_FAMILY,
+            );
             assert.deepEqual(ticks.labels, expected.labels);
             assert.equal(ticks.values.length, expected.values.length);
             ticks.values.forEach((value, index) => {
@@ -604,9 +631,13 @@ describe("the legends", () => {
                 legend_configuration,
                 default_order: 1,
                 sides_content,
+                font_family: FONT_FAMILY,
             });
-        assert.equal(item(null).part.width, Math.ceil(text_width("bb") + 46));
-        assert.equal(item("A much longer title").part.width, Math.ceil(text_width("A much longer title", 14) + 6));
+        assert.equal(item(null).part.width, Math.ceil(text_width("bb", 12, FONT_FAMILY) + 46));
+        assert.equal(
+            item("A much longer title").part.width,
+            Math.ceil(text_width("A much longer title", 14, FONT_FAMILY) + 6),
+        );
         // 2 rows of 16 + 3 pixels, a title of 1.3 * 14 pixels, the padding of 10 pixels, and a slack of 1 pixel, of the
         // plot's 400 pixels.
         assert.equal(item("Title").part.height, (Math.ceil(2 * 19 + 18.2 + 10) + 1) / 400);
@@ -622,6 +653,7 @@ describe("the legends", () => {
                 legend_configuration,
                 default_order: 1,
                 sides_content,
+                font_family: FONT_FAMILY,
             });
         assert.deepEqual(item(null), item(new LegendConfiguration()));
     });
@@ -656,6 +688,7 @@ describe("the axes", () => {
         const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
         set_layout_axis(layout, "xaxis2", axis_configuration, {
             sides_content,
+            font_family: FONT_FAMILY,
             title: null,
             range: { minimum: 0, maximum: 2 },
             line_place: null,
@@ -707,6 +740,7 @@ describe("the axes", () => {
             const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
             set_layout_axis(layout, "yaxis", new AxisConfiguration(), {
                 sides_content,
+                font_family: FONT_FAMILY,
                 title: null,
                 range: null,
                 labels_range,
@@ -730,6 +764,7 @@ describe("the twin log axis", () => {
             title: "Title",
             range: { minimum: 0, maximum: 2 },
             sides_content,
+            font_family: FONT_FAMILY,
         });
         return [layout, sides_content];
     }
@@ -1258,6 +1293,7 @@ describe("configured_colors", () => {
                 is_scale_shown: false,
                 side_panel_items: [],
                 sides_content: new SidesContent({ width: 100, height: 100 }, { width: 100, height: 100 }),
+                font_family: FONT_FAMILY,
             });
         }, new Error("internal error: a color scale of a CategoricalPalette"));
     });

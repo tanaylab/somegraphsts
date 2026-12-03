@@ -1,5 +1,4 @@
 import "./plotly_globals.ts";
-import "./text_measurer.ts";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -36,6 +35,7 @@ import {
     read_invalid_fixture,
     wire_case_value,
 } from "./parity_fixtures.ts";
+import { bundle_lato } from "./text_measurer.ts";
 
 // The kinds of graphs which are drawn: their name, their class, and how many fixtures and invalid fixtures they have.
 const DRAWN_KINDS = [
@@ -82,6 +82,7 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
         for (const name of graph_fixtures) {
             const graph = wire_case_value(read_graph_input(name));
             assert.ok(graph instanceof graph_class);
+            bundle_lato(graph);
             const options: GraphToFigureOptions =
                 graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
             it(`draw ${name}`, () => {
@@ -125,6 +126,7 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             const fixture = read_invalid_fixture(name);
             const graph = wire_case_value(fixture);
             assert.ok(graph instanceof graph_class);
+            bundle_lato(graph);
             // SomeGraphs.jl rejected an invalid heatmap graph before it placed it. Only the heatmaps rejected for their
             // size are drawn. Their columns are in the order of their entries (`EntryOrder`), and their rows have no
             // groups, so the order of the rows doesn't change their size.
@@ -407,6 +409,54 @@ describe("the size of the free dimensions of a figure", () => {
         ] as const) {
             assert.throws(() => graph_to_figure(graph, { size }), new Error(message));
         }
+    });
+});
+
+describe("the font family of a figure", () => {
+    // The font families of the layout of a graph's figure: of all its texts, and of its hover labels.
+    function layout_font_families(graph: DrawnGraph, name: string): readonly [unknown, unknown] {
+        const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
+        const layout = graph_to_figure(graph, placement).layout as {
+            font: { family: unknown };
+            hoverlabel: { font: { family: unknown } };
+        };
+        return [layout.font.family, layout.hoverlabel.font.family];
+    }
+
+    it("is the default list unless configured", () => {
+        const graph = fixture_graph("points", PointsGraph);
+        const font_family = 'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif';
+        assert.equal(graph.configuration.figure.font_family, font_family);
+        assert.deepEqual(layout_font_families(graph, "points"), [font_family, font_family]);
+    });
+
+    it("is of all the texts and of the hover labels of each kind of graph", () => {
+        for (const [name, graph_class] of [
+            ["points", PointsGraph],
+            ["line", LineGraph],
+            ["lines", LinesGraph],
+            ["bars.vertical", BarsGraph],
+            ["series_bars.vertical", SeriesBarsGraph],
+            ["distribution.name", DistributionGraph],
+            ["distributions.mask", DistributionsGraph],
+            ["heatmap", HeatmapGraph],
+        ] as const) {
+            const graph = fixture_graph<DrawnGraph>(name, graph_class);
+            graph.configuration.figure.font_family = "Arimo, sans-serif";
+            assert.deepEqual(layout_font_families(graph, name), ["Arimo, sans-serif", "Arimo, sans-serif"], name);
+        }
+    });
+
+    it("must be a CSS font-family list", () => {
+        const graph = fixture_graph("points", PointsGraph);
+        graph.configuration.figure.font_family = "12px Lato";
+        assert.throws(
+            () => graph_to_figure(graph),
+            new InvalidGraphError(
+                ["configuration", "figure", "font_family"],
+                "invalid graph.configuration.figure.font_family: 12px Lato\nis not a CSS font-family list",
+            ),
+        );
     });
 });
 

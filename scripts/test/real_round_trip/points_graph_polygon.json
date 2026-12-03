@@ -64,7 +64,15 @@
                 "background_color": "white",
                 "paper_color": "white",
                 "title_font_size": 17,
-                "legends_gap": 20
+                "legends_gap": 20,
+                "font_family": "Lato, sans-serif",
+                "fonts": [
+                    {
+                        "family": "Lato",
+                        "url": "https://cdn.jsdelivr.net/npm/lato-webfont@2.15.1/fonts/Lato-Regular.woff2",
+                        "integrity": "sha384-VCFRSXDFRau0iTtQjvYgz/RNKq4MEkomvm25OXwNqSj3yDtEZB21K/r2onMdSXlc"
+                    }
+                ]
             },
             "x_axis": {
                 "scale": {

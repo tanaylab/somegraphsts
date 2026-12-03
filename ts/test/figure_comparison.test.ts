@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+    ADDED_FIELDS,
     COLOR_PATHS,
     type ColorPath,
     DELIBERATE_DIFFERENCES,
@@ -407,23 +408,52 @@ describe("expected_figure", () => {
         return [expected_figure(fixture, julia_figure, used_differences), used_differences];
     }
 
-    it("is SomeGraphs.jl's figure for a fixture without deliberate differences", () => {
+    // The hover label of our figures, which adds its font to SomeGraphs.jl's (if any).
+    function hoverlabel(julia_hoverlabel: Record<string, unknown> = {}): Record<string, unknown> {
+        return { ...julia_hoverlabel, font: { family: "Lato, sans-serif" } };
+    }
+
+    it("is SomeGraphs.jl's figure with the added fields for a fixture without deliberate differences", () => {
         const [expected, used_differences] = expected_of("points", figure());
-        assert.deepEqual(expected, figure());
+        const our_figure = figure();
+        our_figure["layout"] = { ...(our_figure["layout"] as Record<string, unknown>), hoverlabel: hoverlabel() };
+        assert.deepEqual(expected, our_figure);
         assert.equal(used_differences.size, 0);
+    });
+
+    it("adds a field to an object of SomeGraphs.jl's figure which it has", () => {
+        const [expected] = expected_of("points", { layout: { hoverlabel: { align: "left" } } });
+        assert.deepEqual(expected, { layout: { hoverlabel: hoverlabel({ align: "left" }) } });
     });
 
     it("replaces a value of SomeGraphs.jl's figure", () => {
         const julia_figure = { layout: { margin: { r: 15, t: 10 } } };
         const [expected, used_differences] = expected_of("distribution.box.horizontal.log10", julia_figure);
-        assert.deepEqual(expected, { layout: { margin: { r: 21, t: 10 } } });
+        assert.deepEqual(expected, { layout: { margin: { r: 21, t: 10 }, hoverlabel: hoverlabel() } });
         assert.deepEqual(julia_figure, { layout: { margin: { r: 15, t: 10 } } });
         assert.equal(used_differences.size, 1);
     });
 
     it("adds a field to an object of SomeGraphs.jl's figure", () => {
         const [expected] = expected_of("distribution.box.horizontal.line", { data: [{ type: "box" }] });
-        assert.deepEqual(expected, { data: [{ type: "box", fillcolor: "rgba(0,0,0,0)" }] });
+        assert.deepEqual(expected, {
+            data: [{ type: "box", fillcolor: "rgba(0,0,0,0)" }],
+            layout: { hoverlabel: hoverlabel() },
+        });
+    });
+
+    it("fails on an added field which SomeGraphs.jl's figure has", () => {
+        assert.throws(
+            () => expected_of("points", { layout: { hoverlabel: { font: { family: "Arial" } } } }),
+            /^Error: points: an added field which SomeGraphs.jl's figure has: layout\.hoverlabel\.font$/,
+        );
+    });
+
+    it("fails without an object of the path of an added field", () => {
+        assert.throws(
+            () => expected_of("points", { layout: { hoverlabel: "left" } }),
+            /^Error: points: no object of layout\.hoverlabel\.font for an added field$/,
+        );
     });
 
     it("fails without the object of the path", () => {
@@ -449,6 +479,14 @@ describe("expected_figure", () => {
         assert.equal(new Set(keys).size, keys.length);
         for (const { fixture, reason } of DELIBERATE_DIFFERENCES) {
             assert.notEqual(reason, "", fixture);
+        }
+    });
+
+    it("adds fields listed each once, with a reason", () => {
+        const paths = ADDED_FIELDS.map(({ path }) => path);
+        assert.equal(new Set(paths).size, paths.length);
+        for (const { path, reason } of ADDED_FIELDS) {
+            assert.notEqual(reason, "", path);
         }
     });
 });

@@ -257,6 +257,127 @@ describe("validate_figure_configuration", () => {
             `invalid ${PART}.paper_color: Oobleck`,
         );
     });
+
+    it("accepts a CSS font-family list", () => {
+        const accented = `${String.fromCodePoint(0xe9)}t${String.fromCodePoint(0xe9)}`;
+        for (const font_family of [
+            "Lato",
+            "sans-serif",
+            "Lato, sans-serif",
+            ' "Lato Bold" ,  Open   Sans,serif ',
+            `'Font, with comma', -x-font, --custom, ${accented}`,
+            "Arial, MONOSPACE, ui-rounded",
+        ]) {
+            validate_figure_configuration(WHERE, new FigureConfiguration({ font_family }));
+        }
+    });
+
+    it("rejects a font family which isn't a CSS font-family list", () => {
+        for (const font_family of [
+            "",
+            " ",
+            "Lato,",
+            ", Lato",
+            "Lato,,serif",
+            '"Lato',
+            String.raw`"La\to"`,
+            "12px Lato",
+            "Lato Bold!",
+            "inherit",
+            "Lato, initial",
+            "Open Default",
+        ]) {
+            assert_invalid(
+                () => {
+                    validate_figure_configuration(WHERE, new FigureConfiguration({ font_family }));
+                },
+                ".font_family",
+                `invalid ${PART}.font_family: ${font_family}\nis not a CSS font-family list`,
+            );
+        }
+    });
+
+    it("accepts fonts of https: URLs with their integrity, and of file: URLs with or without it", () => {
+        validate_figure_configuration(
+            WHERE,
+            new FigureConfiguration({
+                fonts: [
+                    { family: "A", url: "https://example.com/a.woff2", integrity: `sha256-${"A".repeat(43)}=` },
+                    { family: "B", url: "https://example.com/b.woff2", integrity: `sha384-${"B".repeat(64)}` },
+                    { family: "C", url: "https://example.com/c.woff2", integrity: `sha512-${"C".repeat(86)}==` },
+                    { family: "D", url: "file:///fonts/d.ttf" },
+                    { family: "E", url: "file:///fonts/e.ttf", integrity: `sha384-${"+/".repeat(32)}` },
+                ],
+            }),
+        );
+    });
+
+    it("rejects a font without a family name", () => {
+        assert_invalid(
+            () => {
+                validate_figure_configuration(
+                    WHERE,
+                    new FigureConfiguration({ fonts: [{ family: " ", url: "file:///fonts/a.ttf" }] }),
+                );
+            },
+            ".fonts[0].family",
+            `empty ${PART}.fonts[0].family`,
+        );
+    });
+
+    it("rejects a font whose URL isn't https: or file:", () => {
+        for (const url of ["http://example.com/a.ttf", "fonts/a.ttf", "data:font/ttf;base64,AAAA"]) {
+            assert_invalid(
+                () => {
+                    validate_figure_configuration(WHERE, new FigureConfiguration({ fonts: [{ family: "A", url }] }));
+                },
+                ".fonts[0].url",
+                `unsupported ${PART}.fonts[0].url: ${url}\nis not an https: or a file: URL`,
+            );
+        }
+    });
+
+    it("rejects a font of an https: URL without its integrity", () => {
+        const url = "https://example.com/a.woff2";
+        assert_invalid(
+            () => {
+                validate_figure_configuration(
+                    WHERE,
+                    new FigureConfiguration({
+                        fonts: [
+                            { family: "A", url: "file:///a.ttf" },
+                            { family: "B", url },
+                        ],
+                    }),
+                );
+            },
+            ".fonts[1].integrity",
+            `must specify ${PART}.fonts[1].integrity\nfor ${PART}.fonts[1].url: ${url}`,
+        );
+    });
+
+    it("rejects a font whose integrity isn't a Subresource Integrity hash", () => {
+        for (const integrity of [
+            "",
+            `sha384-${"B".repeat(63)}`,
+            `sha256-${"A".repeat(44)}`,
+            `md5-${"A".repeat(22)}==`,
+            `sha384-${"B".repeat(64)} sha384-${"B".repeat(64)}`,
+            `sha512-${"C".repeat(86)}=`,
+        ]) {
+            assert_invalid(
+                () => {
+                    validate_figure_configuration(
+                        WHERE,
+                        new FigureConfiguration({ fonts: [{ family: "A", url: "file:///a.ttf", integrity }] }),
+                    );
+                },
+                ".fonts[0].integrity",
+                `invalid ${PART}.fonts[0].integrity: ${integrity}\n` +
+                    "is not a sha256, sha384 or sha512 Subresource Integrity hash",
+            );
+        }
+    });
 });
 
 describe("validate_scale_configuration", () => {

@@ -63,6 +63,7 @@ __all__ = [
     "EdgesData",
     "EntriesConfiguration",
     "FigureConfiguration",
+    "FontSpec",
     "Graph",
     "GraphSizes",
     "HeatmapGraph",
@@ -1897,6 +1898,53 @@ class MarginsConfiguration(SchemaStruct):
         setattr(self, "top", top)
 
 
+class FontSpec(SchemaStruct):
+    """
+    A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
+    `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
+    file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
+    `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+    """
+
+    __slots__ = ("family", "url", "integrity")
+
+    _FIELD_NAMES = ("family", "url", "integrity")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "family": _check_str,
+        "url": _check_str,
+        "integrity": _check_maybe_str,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("family", _write_str, _read_str),
+        ("url", _write_str, _read_str),
+        ("integrity", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    family: str
+    """
+    The name of the font's family.
+    """
+
+    url: str
+    """
+    The URL of the font file.
+    """
+
+    integrity: str | None
+    """
+    The Subresource Integrity hash of the font file.
+    """
+
+    def __init__(self, *, family: str, url: str, integrity: str | None = None) -> None:
+        setattr(self, "family", family)
+        setattr(self, "url", url)
+        setattr(self, "integrity", integrity)
+
+
 class FigureConfiguration(SchemaStruct):
     """
     Generic configuration that applies to the whole figure. Each complete :py:obj:`AbstractGraphConfiguration` contains
@@ -1916,6 +1964,13 @@ class FigureConfiguration(SchemaStruct):
 
     The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
 
+    All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
+    comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
+    browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
+    font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
+    about the same everywhere. For an identical look, the figure can bundle its `fonts` (see :py:obj:`FontSpec`), and
+    name their families in the `font_family`.
+
     The legends and color scales of a graph (see :py:obj:`LegendConfiguration`) are in a side panel to the right of the
     plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
     plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each
@@ -1933,6 +1988,8 @@ class FigureConfiguration(SchemaStruct):
         "paper_color",
         "title_font_size",
         "legends_gap",
+        "font_family",
+        "fonts",
         "_margins",
         "_size",
         "_data_size",
@@ -1948,6 +2005,8 @@ class FigureConfiguration(SchemaStruct):
         "paper_color",
         "title_font_size",
         "legends_gap",
+        "font_family",
+        "fonts",
     )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
@@ -1955,6 +2014,8 @@ class FigureConfiguration(SchemaStruct):
         "paper_color": _check_str,
         "title_font_size": _check_scalar_int,
         "legends_gap": _check_scalar_int,
+        "font_family": _check_str,
+        "fonts": _check_sequence(_check_instance(FontSpec)),
     }
 
     _IS_ABSTRACT = False
@@ -1968,6 +2029,8 @@ class FigureConfiguration(SchemaStruct):
         ("paper_color", _write_str, _read_str),
         ("title_font_size", _write_int, _read_scalar_int),
         ("legends_gap", _write_int, _read_scalar_int),
+        ("font_family", _write_str, _read_str),
+        ("fonts", _write_sequence(_write_struct(FontSpec)), _read_sequence(_read_struct(FontSpec))),
     )
 
     background_color: str
@@ -1991,6 +2054,16 @@ class FigureConfiguration(SchemaStruct):
     column.
     """
 
+    font_family: str
+    """
+    The CSS font-family list of all the figure's texts.
+    """
+
+    fonts: Sequence[FontSpec]
+    """
+    The fonts the figure bundles, a :py:obj:`FontSpec` each.
+    """
+
     def __init__(
         self,
         *,
@@ -2002,6 +2075,8 @@ class FigureConfiguration(SchemaStruct):
         paper_color: str = "white",
         title_font_size: int = 17,
         legends_gap: int = 10,
+        font_family: str = 'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif',
+        fonts: Sequence[FontSpec] = (),
     ) -> None:
         setattr(self, "margins", MarginsConfiguration() if isinstance(margins, EllipsisType) else margins)
         setattr(self, "size", MaybePixelSize() if isinstance(size, EllipsisType) else size)
@@ -2019,6 +2094,8 @@ class FigureConfiguration(SchemaStruct):
         setattr(self, "paper_color", paper_color)
         setattr(self, "title_font_size", title_font_size)
         setattr(self, "legends_gap", legends_gap)
+        setattr(self, "font_family", font_family)
+        setattr(self, "fonts", fonts)
 
     @property
     def margins(self) -> MarginsConfiguration:

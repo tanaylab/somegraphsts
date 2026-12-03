@@ -1211,10 +1211,11 @@ function heatmap_layout(
     }
 
     const side_panel_items: SidePanelItem[] = [];
-    set_layout_legends(layout, legends, { side_panel_items, sides_content });
+    set_layout_legends(layout, legends, { side_panel_items, sides_content, font_family: figure.font_family });
     set_layout_colors_scales(layout, [colors, ...COLUMNS_FIRST_SIDES.flatMap((side) => annotations_colors[side])], {
         side_panel_items,
         sides_content,
+        font_family: figure.font_family,
     });
     if (sides_traces.has_legend_only_traces) {
         set_layout_legend_only_axes(layout);
@@ -1256,6 +1257,7 @@ function set_layout_side_strips(
             ticks_font_size: across_configuration.ticks_font_size,
         }),
         sides_content,
+        font_family: graph.configuration.figure.font_family,
         pixel_length,
     });
 
@@ -1266,6 +1268,7 @@ function set_layout_side_strips(
     const axis = plotly_axis(SIDE_LETTERS[across_side], annotations_data.length + 2) as string;
     set_layout_axis(layout, axis, new AxisConfiguration({ show_grid: false, show_ticks: false }), {
         sides_content,
+        font_family: graph.configuration.figure.font_family,
         title: null,
         range: { minimum: 0, maximum: dendrogram.max_height > 0 ? dendrogram.max_height : 1 },
         line_place: null,
@@ -1332,6 +1335,7 @@ function set_layout_side_axes(
         }),
         {
             sides_content,
+            font_family: graph.configuration.figure.font_family,
             title: side_configuration.title,
             range,
             ticks_values: names === null ? null : axis_entries(centers, alternate_names, false),
@@ -1348,6 +1352,7 @@ function set_layout_side_axes(
     const far_axis = plotly_axis(letter, far_axes.index) as string;
     set_layout_axis(layout, far_axis, new AxisConfiguration({ show_grid: false, ticks_angle, ticks_font_size }), {
         sides_content,
+        font_family: graph.configuration.figure.font_family,
         title: null,
         range,
         ticks_values: axis_entries(centers, true, true),

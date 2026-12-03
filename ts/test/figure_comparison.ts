@@ -309,6 +309,25 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     }),
 ];
 
+// A field which our figures add to every figure of a fixture, and SomeGraphs.jl's figures don't have: its path (the
+// fields to it, separated by `.`), our value there, and why it is added.
+export interface AddedField {
+    readonly path: string;
+    readonly value: unknown;
+    readonly reason: string;
+}
+
+// The fields which our figures add to every figure of a fixture.
+export const ADDED_FIELDS: readonly AddedField[] = [
+    {
+        path: "layout.hoverlabel.font",
+        value: { family: "Lato, sans-serif" },
+        reason:
+            "Our hover labels are in the figure's font family, which the tests make Lato's. SomeGraphs.jl's are in " +
+            "Plotly's default font family.",
+    },
+];
+
 // The fields and the indices of a path (written as `first_difference` writes it).
 const PATH_PARTS = /([^.[\]]+)|\[(\d+)\]/g;
 
@@ -322,7 +341,8 @@ function is_container(value: unknown): value is JsonContainer {
 
 // The figure we expect for a fixture: SomeGraphs.jl's figure, with our value at the path of each deliberate difference
 // of the fixture, which is added to the `used_differences`. Our value there must differ from SomeGraphs.jl's. It may
-// be a field which SomeGraphs.jl's figure doesn't have, of an object which it has.
+// be a field which SomeGraphs.jl's figure doesn't have, of an object which it has. Each added field is then added,
+// with the objects of its path which SomeGraphs.jl's figure lacks. SomeGraphs.jl's figure must not have the field.
 export function expected_figure(
     fixture: string,
     julia_figure: unknown,
@@ -351,6 +371,23 @@ export function expected_figure(
             container[last_key] = difference.value;
             used_differences.add(difference);
         }
+    }
+    for (const added_field of ADDED_FIELDS) {
+        const keys = added_field.path.split(".");
+        const last_key = keys.pop() as string;
+        let container: unknown = figure;
+        for (const key of keys) {
+            if (is_container(container)) {
+                container = container[key] ??= {};
+            }
+        }
+        if (!is_container(container) || Array.isArray(container)) {
+            throw new Error(`${fixture}: no object of ${added_field.path} for an added field`);
+        }
+        if (Object.hasOwn(container, last_key)) {
+            throw new Error(`${fixture}: an added field which SomeGraphs.jl's figure has: ${added_field.path}`);
+        }
+        container[last_key] = structuredClone(added_field.value);
     }
     return figure;
 }

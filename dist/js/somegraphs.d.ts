@@ -305,6 +305,42 @@ export interface MarginsConfigurationOptions {
 	top?: number;
 }
 /**
+ * A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
+ * `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
+ * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
+ * `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+ */
+export declare class FontSpec {
+	/** The name of the font's family. */
+	family: string;
+	/** The URL of the font file. */
+	url: string;
+	/** The Subresource Integrity hash of the font file. */
+	integrity: string | null;
+	/**
+	 * Construct a {@link FontSpec} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options: FontSpecOptions);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link FontSpec}. A field which isn't given has its default. */
+export interface FontSpecOptions {
+	/** The name of the font's family. */
+	family: string;
+	/** The URL of the font file. */
+	url: string;
+	/** The Subresource Integrity hash of the font file. */
+	integrity?: string | null;
+}
+/**
  * Generic configuration that applies to the whole figure. Each complete {@link AbstractGraphConfiguration} contains a
  * `figure` field of this type.
  *
@@ -321,6 +357,13 @@ export interface MarginsConfigurationOptions {
  * area, that is, the margins).
  *
  * The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+ *
+ * All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
+ * comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
+ * browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
+ * font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
+ * about the same everywhere. For an identical look, the figure can bundle its `fonts` (see {@link FontSpec}), and name
+ * their families in the `font_family`.
  *
  * The legends and color scales of a graph (see {@link LegendConfiguration}) are in a side panel to the right of the
  * plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
@@ -339,6 +382,8 @@ export declare class FigureConfiguration {
 	background_color: string;
 	/** The color of the area around the graph. */
 	paper_color: string;
+	/** The CSS font-family list of all the figure's texts. */
+	font_family: string;
 	/**
 	 * Construct a {@link FigureConfiguration} from its fields. Each field is checked (and converted) as when it is set.
 	 *
@@ -368,6 +413,9 @@ export declare class FigureConfiguration {
 	 */
 	get legends_gap(): number;
 	set legends_gap(value: number);
+	/** The fonts the figure bundles, a {@link FontSpec} each. */
+	get fonts(): FontSpec[];
+	set fonts(value: readonly FontSpecInput[]);
 	/**
 	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
 	 * or in an array in place. It fails at the first wrong value, naming its path.
@@ -399,6 +447,10 @@ export interface FigureConfigurationOptions {
 	 * of a column.
 	 */
 	legends_gap?: number;
+	/** The CSS font-family list of all the figure's texts. */
+	font_family?: string;
+	/** The fonts the figure bundles, a {@link FontSpec} each. */
+	fonts?: readonly FontSpecInput[];
 }
 /**
  * The orientation of the values axis in a distribution(s) or bars graph:
@@ -4525,6 +4577,12 @@ export type MarginsConfigurationInput = MarginsConfiguration | readonly [
 	right: number,
 	top: number
 ] | MarginsConfigurationOptions;
+/** A {@link FontSpec}, an array of its fields in order, or an object of them. */
+export type FontSpecInput = FontSpec | readonly [
+	family: string,
+	url: string,
+	integrity: string | null
+] | FontSpecOptions;
 /** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
 export type FigureConfigurationInput = FigureConfiguration | readonly [
 	margins: MarginsConfigurationInput,
@@ -4534,7 +4592,9 @@ export type FigureConfigurationInput = FigureConfiguration | readonly [
 	background_color: string,
 	paper_color: string,
 	title_font_size: number,
-	legends_gap: number
+	legends_gap: number,
+	font_family: string,
+	fonts: readonly FontSpecInput[]
 ] | FigureConfigurationOptions;
 /** A {@link ScaleConfiguration}, an array of its fields in order, or an object of them. */
 export type ScaleConfigurationInput = ScaleConfiguration | readonly [
@@ -4997,6 +5057,8 @@ export interface SchemaTypes {
 	MaybePixelSize: MaybePixelSize;
 	/** A {@link MarginsConfiguration}. */
 	MarginsConfiguration: MarginsConfiguration;
+	/** A {@link FontSpec}. */
+	FontSpec: FontSpec;
 	/** A {@link FigureConfiguration}. */
 	FigureConfiguration: FigureConfiguration;
 	/** A {@link ScaleConfiguration}. */
@@ -5504,13 +5566,11 @@ export declare function show_graph(element: HTMLElement, graph: DrawnGraph, opti
  * @throws {Error} If the page can't show its graph.
  */
 export declare function show_page(): ShownGraph;
-/** The font family of the figures' texts, as CSS gives it. */
-export declare const FONT_FAMILY = "Lato, sans-serif";
 /**
- * A function which measures the width in pixels of a text written in the figures' font family ({@link FONT_FAMILY}),
- * at a font size in pixels.
+ * A function which measures the width in pixels of a text, at a font size in pixels, in a font family (a CSS
+ * font-family list, as the `font_family` of a figure's configuration).
  */
-export type TextMeasurer = (text: string, font_size: number) => number;
+export type TextMeasurer = (text: string, font_size: number, font_family: string) => number;
 /**
  * Set the function which measures the widths of texts, which lay out the figures. By default, a browser's canvas
  * measures them (`measureText`), in the font the browser draws them with. Without a browser (e.g. in Node), set a

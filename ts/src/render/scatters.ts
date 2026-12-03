@@ -907,6 +907,7 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null): Plo
                         legend_configuration: colors.colors_configuration.legend,
                         default_order: CATEGORICAL_LEGEND_ORDER,
                         sides_content,
+                        font_family: configuration.figure.font_family,
                     }),
                 );
             }
@@ -926,6 +927,7 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null): Plo
                     is_scale_shown: colors.is_scale_shown,
                     side_panel_items,
                     sides_content,
+                    font_family: configuration.figure.font_family,
                 });
             }
         }
@@ -956,6 +958,7 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null): Plo
                         legend_configuration: sizes_configuration.legend,
                         default_order: SIZES_LEGEND_ORDER,
                         sides_content,
+                        font_family: configuration.figure.font_family,
                     }),
                 );
             }
@@ -1955,6 +1958,7 @@ function lines_graph_to_figure(graph: LinesGraph, free_size: Size | null): Plotl
                 legend_configuration: configuration.legend,
                 default_order: CATEGORICAL_LEGEND_ORDER,
                 sides_content,
+                font_family: configuration.figure.font_family,
             });
             place_side_panel(layout, configuration.figure, [item], { sides_content });
         }
@@ -2228,12 +2232,14 @@ function scatters_layout(
 
     set_layout_axis(layout, "xaxis", x_axis, {
         sides_content,
+        font_family: configuration.figure.font_family,
         title: x_axis_title ?? x_axis.title,
         range: shown_xs_range,
         line_place: x_line_place,
     });
     set_layout_axis(layout, "yaxis", y_axis, {
         sides_content,
+        font_family: configuration.figure.font_family,
         title: y_axis_title ?? y_axis.title,
         range: shown_ys_range,
         line_place: y_line_place,
@@ -2411,15 +2417,20 @@ function set_layout_selection(layout: PlotlyLayout, graph: PointsGraph): void {
 // The padding (in pixels) inside the box of a label, between its text and its border (Plotly's default).
 const LABEL_BORDER_PAD = 1;
 
-// The width and height (in pixels) of the box Plotly draws for a label of some `text`. The height is exact. The width
-// rounds the text's width up, so it is at most 1 pixel wider than Plotly's.
+// The width and height (in pixels) of the box Plotly draws for a label of some `text` in the `font_family`. The height
+// is exact. The width rounds the text's width up, so it is at most 1 pixel wider than Plotly's.
 function label_box_size(
     text: string,
-    options: { readonly font_size: number; readonly borderpad: number; readonly borderwidth: number },
+    options: {
+        readonly font_size: number;
+        readonly font_family: string;
+        readonly borderpad: number;
+        readonly borderwidth: number;
+    },
 ): readonly [number, number] {
-    const { font_size, borderpad, borderwidth } = options;
+    const { font_size, font_family, borderpad, borderwidth } = options;
     const frame = 2 * (borderpad + borderwidth);
-    return [Math.ceil(text_width(text, font_size)) + frame, font_size + frame];
+    return [Math.ceil(text_width(text, font_size, font_family)) + frame, font_size + frame];
 }
 
 // The labels of a points graph, and what `place_point_labels` needs to place them. The labeled points are those which
@@ -2481,6 +2492,7 @@ function point_labels_inputs(
     const box_size_per_label = label_indices.map((index) =>
         label_box_size((names as readonly string[])[index] as string, {
             font_size,
+            font_family: graph.configuration.figure.font_family,
             borderpad: LABEL_BORDER_PAD,
             borderwidth,
         }),

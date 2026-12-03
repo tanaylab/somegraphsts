@@ -14,6 +14,7 @@ import {
     type TreeArrays,
 } from "../schema_support.ts";
 import { dotted_path } from "../validation.ts";
+import { font_family_names } from "./text_widths.ts";
 
 /** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
 export type Where = readonly (string | number)[];
@@ -246,6 +247,19 @@ export function is_color(color: string): boolean {
 export function validate_is_color(where: Where, color: string | null): void {
     if (color !== null && !is_color(color)) {
         throw new InvalidGraphError(where, `invalid ${location(where)}: ${color}`);
+    }
+}
+
+/**
+ * Validate that a text is a CSS font-family list (see {@link font_family_names}). A canvas silently ignores a font
+ * whose family isn't valid, so it would measure the texts in another font.
+ *
+ * @param where Where the text is.
+ * @param font_family The text.
+ */
+export function validate_is_font_family(where: Where, font_family: string): void {
+    if (font_family_names(font_family) === null) {
+        throw new InvalidGraphError(where, `invalid ${location(where)}: ${font_family}\nis not a CSS font-family list`);
     }
 }
 

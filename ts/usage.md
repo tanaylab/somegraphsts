@@ -42,9 +42,11 @@ numbers, and to an `Int32Array` for integers and indices. Booleans are `boolean[
 {@link graph_to_figure} validates a graph, then lays it out as a Plotly figure. A graph which can't be drawn throws an
 {@link InvalidGraphError}. Its message says what is wrong, and its `path` names the field of the problem.
 
-The layout fits the texts of the figure, so it measures them. In a browser, a canvas measures them (`measureText`) in
-the font the browser draws them with, so the layout fits whatever font the machine has. The figure's font family is
-{@link FONT_FAMILY}. Without a browser (e.g. in Node), give a measurer first with {@link set_text_measurer}.
+The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
+`font_family` of the figure's configuration (see {@link FigureConfiguration}). In a browser, a canvas measures them
+(`measureText`) in the font the browser draws this family with, so the layout fits whatever font the machine has.
+Without a browser (e.g. in Node), give a measurer first with {@link set_text_measurer}. It measures a text at a font
+size in a font family (a CSS font-family list), and must pick the font of the family as a browser would.
 
 {@includeCode test/consumer/consumer.ts#figure}
 

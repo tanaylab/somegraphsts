@@ -442,6 +442,61 @@ export interface MarginsConfigurationOptions {
 }
 
 /**
+ * A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
+ * `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
+ * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
+ * `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+ */
+export class FontSpec {
+    /** The name of the font's family. */
+    family: string;
+
+    /** The URL of the font file. */
+    url: string;
+
+    /** The Subresource Integrity hash of the font file. */
+    integrity: string | null;
+
+    /**
+     * Construct a {@link FontSpec} from its fields. Each field is checked (and converted) as when it is set.
+     *
+     * @param options The fields. A field which isn't given has its default.
+     */
+    constructor(options: FontSpecOptions) {
+        check_options(options, "FontSpec", ["family", "url", "integrity"]);
+        this.family = check_string(options.family, "FontSpec.family");
+        this.url = check_string(options.url, "FontSpec.url");
+        this.integrity = check_maybe(
+            options.integrity === undefined ? null : options.integrity,
+            "FontSpec.integrity",
+            (value_1, path_1) => check_string(value_1, path_1),
+        );
+    }
+
+    /**
+     * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+     * or in an array in place. It fails at the first wrong value, naming its path.
+     *
+     * @param path The path of this value, in the errors.
+     */
+    check(path = "value"): void {
+        check_string(this.family, `${path}.family`);
+        check_string(this.url, `${path}.url`);
+        check_maybe(this.integrity, `${path}.integrity`, (value_1, path_1) => check_string(value_1, path_1));
+    }
+}
+
+/** The fields of a new {@link FontSpec}. A field which isn't given has its default. */
+export interface FontSpecOptions {
+    /** The name of the font's family. */
+    family: string;
+    /** The URL of the font file. */
+    url: string;
+    /** The Subresource Integrity hash of the font file. */
+    integrity?: string | null;
+}
+
+/**
  * Generic configuration that applies to the whole figure. Each complete {@link AbstractGraphConfiguration} contains a
  * `figure` field of this type.
  *
@@ -458,6 +513,13 @@ export interface MarginsConfigurationOptions {
  * area, that is, the margins).
  *
  * The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+ *
+ * All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
+ * comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
+ * browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
+ * font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
+ * about the same everywhere. For an identical look, the figure can bundle its `fonts` (see {@link FontSpec}), and name
+ * their families in the `font_family`.
  *
  * The legends and color scales of a graph (see {@link LegendConfiguration}) are in a side panel to the right of the
  * plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
@@ -489,6 +551,11 @@ export class FigureConfiguration {
 
     #legends_gap: number;
 
+    /** The CSS font-family list of all the figure's texts. */
+    font_family: string;
+
+    #fonts: FontSpec[];
+
     /**
      * Construct a {@link FigureConfiguration} from its fields. Each field is checked (and converted) as when it is set.
      *
@@ -504,6 +571,8 @@ export class FigureConfiguration {
             "paper_color",
             "title_font_size",
             "legends_gap",
+            "font_family",
+            "fonts",
         ]);
         this.#margins = to_struct(
             options.margins === undefined ? new MarginsConfiguration({}) : options.margins,
@@ -542,6 +611,17 @@ export class FigureConfiguration {
         this.#legends_gap = check_integer(
             options.legends_gap === undefined ? 10 : options.legends_gap,
             "FigureConfiguration.legends_gap",
+        );
+        this.font_family = check_string(
+            options.font_family === undefined
+                ? 'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif'
+                : options.font_family,
+            "FigureConfiguration.font_family",
+        );
+        this.#fonts = to_array(
+            options.fonts === undefined ? [] : options.fonts,
+            "FigureConfiguration.fonts",
+            (value_1, path_1) => to_struct(value_1, path_1, FONT_SPEC_STRUCT),
         );
     }
 
@@ -604,6 +684,17 @@ export class FigureConfiguration {
         this.#legends_gap = check_integer(value, "FigureConfiguration.legends_gap");
     }
 
+    /** The fonts the figure bundles, a {@link FontSpec} each. */
+    get fonts(): FontSpec[] {
+        return this.#fonts;
+    }
+
+    set fonts(value: readonly FontSpecInput[]) {
+        this.#fonts = to_array(value, "FigureConfiguration.fonts", (value_1, path_1) =>
+            to_struct(value_1, path_1, FONT_SPEC_STRUCT),
+        );
+    }
+
     /**
      * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
      * or in an array in place. It fails at the first wrong value, naming its path.
@@ -619,6 +710,8 @@ export class FigureConfiguration {
         check_string(this.paper_color, `${path}.paper_color`);
         check_integer(this.#title_font_size, `${path}.title_font_size`);
         check_integer(this.#legends_gap, `${path}.legends_gap`);
+        check_string(this.font_family, `${path}.font_family`);
+        check_array(this.#fonts, `${path}.fonts`, (value_1, path_1) => walk_struct(value_1, path_1, FONT_SPEC_STRUCT));
     }
 }
 
@@ -645,6 +738,10 @@ export interface FigureConfigurationOptions {
      * of a column.
      */
     legends_gap?: number;
+    /** The CSS font-family list of all the figure's texts. */
+    font_family?: string;
+    /** The fonts the figure bundles, a {@link FontSpec} each. */
+    fonts?: readonly FontSpecInput[];
 }
 
 /**
@@ -9435,6 +9532,10 @@ export type MarginsConfigurationInput =
     | readonly [left: number, bottom: number, right: number, top: number]
     | MarginsConfigurationOptions;
 
+/** A {@link FontSpec}, an array of its fields in order, or an object of them. */
+export type FontSpecInput =
+    FontSpec | readonly [family: string, url: string, integrity: string | null] | FontSpecOptions;
+
 /** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
 export type FigureConfigurationInput =
     | FigureConfiguration
@@ -9447,6 +9548,8 @@ export type FigureConfigurationInput =
           paper_color: string,
           title_font_size: number,
           legends_gap: number,
+          font_family: string,
+          fonts: readonly FontSpecInput[],
       ]
     | FigureConfigurationOptions;
 
@@ -10110,6 +10213,29 @@ function read_margins_configuration(json: unknown, _reader: WireReader, path: st
     });
 }
 
+// Write a FontSpec to the wire, checking each field and each value it holds.
+function write_font_spec(value: FontSpec, _writer: WireWriter, path: string): Json {
+    return {
+        family: check_string(value.family, `${path}.family`),
+        url: check_string(value.url, `${path}.url`),
+        integrity: check_maybe(value.integrity, `${path}.integrity`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    };
+}
+
+// Read a FontSpec from the wire, converting each field at its path.
+function read_font_spec(json: unknown, _reader: WireReader, path: string): FontSpec {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new FontSpec({
+        family: check_string(fields.family, `${path}.family`),
+        url: check_string(fields.url, `${path}.url`),
+        integrity: check_maybe(fields.integrity, `${path}.integrity`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    });
+}
+
 // Write a FigureConfiguration to the wire, checking each field and each value it holds.
 function write_figure_configuration(value: FigureConfiguration, writer: WireWriter, path: string): Json {
     return {
@@ -10137,6 +10263,10 @@ function write_figure_configuration(value: FigureConfiguration, writer: WireWrit
         paper_color: check_string(value.paper_color, `${path}.paper_color`),
         title_font_size: check_integer(value.title_font_size, `${path}.title_font_size`),
         legends_gap: check_integer(value.legends_gap, `${path}.legends_gap`),
+        font_family: check_string(value.font_family, `${path}.font_family`),
+        fonts: to_array(value.fonts, `${path}.fonts`, (value_1, path_1) =>
+            write_font_spec(check_instance(value_1, path_1, FontSpec, "FontSpec"), writer, path_1),
+        ),
     };
 }
 
@@ -10152,6 +10282,8 @@ function read_figure_configuration(json: unknown, reader: WireReader, path: stri
         paper_color: check_string(fields.paper_color, `${path}.paper_color`),
         title_font_size: check_integer(fields.title_font_size, `${path}.title_font_size`),
         legends_gap: check_integer(fields.legends_gap, `${path}.legends_gap`),
+        font_family: check_string(fields.font_family, `${path}.font_family`),
+        fonts: to_array(fields.fonts, `${path}.fonts`, (value_1, path_1) => read_font_spec(value_1, reader, path_1)),
     });
 }
 
@@ -13044,6 +13176,9 @@ function write_value(value: unknown, writer: WireWriter, path: string): Json {
     if (value instanceof MarginsConfiguration) {
         return write_margins_configuration(value, writer, path);
     }
+    if (value instanceof FontSpec) {
+        return write_font_spec(value, writer, path);
+    }
     if (value instanceof FigureConfiguration) {
         return write_figure_configuration(value, writer, path);
     }
@@ -13281,6 +13416,8 @@ export interface SchemaTypes {
     MaybePixelSize: MaybePixelSize;
     /** A {@link MarginsConfiguration}. */
     MarginsConfiguration: MarginsConfiguration;
+    /** A {@link FontSpec}. */
+    FontSpec: FontSpec;
     /** A {@link FigureConfiguration}. */
     FigureConfiguration: FigureConfiguration;
     /** A {@link ScaleConfiguration}. */
@@ -13457,6 +13594,7 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
     PixelSize: { check: checks.check_pixel_size, read: read_pixel_size },
     MaybePixelSize: { check: checks.check_maybe_pixel_size, read: read_maybe_pixel_size },
     MarginsConfiguration: { check: checks.check_margins_configuration, read: read_margins_configuration },
+    FontSpec: { check: checks.check_font_spec, read: read_font_spec },
     FigureConfiguration: { check: checks.check_figure_configuration, read: read_figure_configuration },
     ScaleConfiguration: { check: checks.check_scale_configuration, read: read_scale_configuration },
     AxisConfiguration: { check: checks.check_axis_configuration, read: read_axis_configuration },
@@ -13646,6 +13784,14 @@ const MARGINS_CONFIGURATION_STRUCT: StructShape<MarginsConfiguration> = {
     build: (fields) => new MarginsConfiguration(options_of(fields)),
 };
 
+// The shape of FontSpec.
+const FONT_SPEC_STRUCT: StructShape<FontSpec> = {
+    name: "FontSpec",
+    type: FontSpec,
+    fields: ["family", "url", "integrity"],
+    build: (fields) => new FontSpec(options_of(fields)),
+};
+
 // The shape of FigureConfiguration.
 const FIGURE_CONFIGURATION_STRUCT: StructShape<FigureConfiguration> = {
     name: "FigureConfiguration",
@@ -13659,6 +13805,8 @@ const FIGURE_CONFIGURATION_STRUCT: StructShape<FigureConfiguration> = {
         "paper_color",
         "title_font_size",
         "legends_gap",
+        "font_family",
+        "fonts",
     ],
     build: (fields) => new FigureConfiguration(options_of(fields)),
 };

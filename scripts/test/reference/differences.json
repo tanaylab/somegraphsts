@@ -47,6 +47,26 @@
     },
     {
         "language": "julia",
+        "name": "FigureConfiguration",
+        "field": "font_family",
+        "aspect": "extra field",
+        "reason": "SomeGraphs.jl draws every figure in Lato. The schema lets a figure choose its font family."
+    },
+    {
+        "language": "julia",
+        "name": "FigureConfiguration",
+        "field": "fonts",
+        "aspect": "extra field",
+        "reason": "SomeGraphs.jl bundles no fonts. The schema lets a figure bundle its fonts."
+    },
+    {
+        "language": "julia",
+        "name": "FontSpec",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl bundles no fonts."
+    },
+    {
+        "language": "julia",
         "name": "ColorsConfiguration",
         "field": "palette",
         "aspect": "type",
@@ -637,6 +657,26 @@
         "field": "final_sizes",
         "aspect": "missing field",
         "reason": "The sizes of the last figure are an output of drawing (GraphSizes)."
+    },
+    {
+        "language": "python",
+        "name": "FigureConfiguration",
+        "field": "font_family",
+        "aspect": "extra field",
+        "reason": "somegraphspy draws every figure in Lato. The schema lets a figure choose its font family."
+    },
+    {
+        "language": "python",
+        "name": "FigureConfiguration",
+        "field": "fonts",
+        "aspect": "extra field",
+        "reason": "somegraphspy bundles no fonts. The schema lets a figure bundle its fonts."
+    },
+    {
+        "language": "python",
+        "name": "FontSpec",
+        "aspect": "only ours",
+        "reason": "somegraphspy bundles no fonts."
     },
     {
         "language": "python",

@@ -1579,6 +1579,31 @@ MarginsConfiguration <- function(left = 10L, bottom = 10L, right = 10L, top = 10
     )
 )
 
+#' A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
+#' `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
+#' file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
+#' `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+#'
+#' @param family The name of the font's family.
+#' @param url The URL of the font file.
+#' @param integrity The Subresource Integrity hash of the font file.
+#' @return A new \code{FontSpec}.
+#' @export
+FontSpec <- function(family, url, integrity = NULL) {
+    .new_struct(c("FontSpec", "SchemaStruct"), list(family = family, url = url, integrity = integrity))
+}
+
+.struct_fields$FontSpec <- list(family = .check_str, url = .check_str, integrity = .check_maybe(.check_str))
+
+.struct_wire$FontSpec <- list(
+    kind = NULL,
+    fields = list(
+        family = list(write = .write_value, read = .read_str),
+        url = list(write = .write_value, read = .read_str),
+        integrity = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+    )
+)
+
 #' Generic configuration that applies to the whole figure. Each complete \link{AbstractGraphConfiguration} contains a
 #' `figure` field of this type.
 #'
@@ -1595,6 +1620,13 @@ MarginsConfiguration <- function(left = 10L, bottom = 10L, right = 10L, top = 10
 #' area, that is, the margins).
 #'
 #' The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+#'
+#' All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
+#' comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
+#' browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
+#' font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
+#' about the same everywhere. For an identical look, the figure can bundle its `fonts` (see \link{FontSpec}), and name
+#' their families in the `font_family`.
 #'
 #' The legends and color scales of a graph (see \link{LegendConfiguration}) are in a side panel to the right of the
 #' plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
@@ -1617,6 +1649,8 @@ MarginsConfiguration <- function(left = 10L, bottom = 10L, right = 10L, top = 10
 #' @param title_font_size The font size of the figure's title, in pixels.
 #' @param legends_gap The gap in pixels between the graph and the side panel of legends, between its columns, and
 #' between the legends of a column.
+#' @param font_family The CSS font-family list of all the figure's texts.
+#' @param fonts The fonts the figure bundles, a \link{FontSpec} each.
 #' @return A new \code{FigureConfiguration}.
 #' @export
 FigureConfiguration <- function(
@@ -1627,7 +1661,9 @@ FigureConfiguration <- function(
     background_color = "white",
     paper_color = "white",
     title_font_size = 17L,
-    legends_gap = 10L
+    legends_gap = 10L,
+    font_family = "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
+    fonts = list()
 ) {
     .new_struct(
         c("FigureConfiguration", "SchemaStruct"),
@@ -1639,7 +1675,9 @@ FigureConfiguration <- function(
             background_color = background_color,
             paper_color = paper_color,
             title_font_size = title_font_size,
-            legends_gap = legends_gap
+            legends_gap = legends_gap,
+            font_family = font_family,
+            fonts = fonts
         )
     )
 }
@@ -1652,7 +1690,9 @@ FigureConfiguration <- function(
     background_color = .check_str,
     paper_color = .check_str,
     title_font_size = .check_int,
-    legends_gap = .check_int
+    legends_gap = .check_int,
+    font_family = .check_str,
+    fonts = .check_list(.to_struct("FontSpec"))
 )
 
 .struct_wire$FigureConfiguration <- list(
@@ -1665,7 +1705,9 @@ FigureConfiguration <- function(
         background_color = list(write = .write_value, read = .read_str),
         paper_color = list(write = .write_value, read = .read_str),
         title_font_size = list(write = .write_value, read = .read_int),
-        legends_gap = list(write = .write_value, read = .read_int)
+        legends_gap = list(write = .write_value, read = .read_int),
+        font_family = list(write = .write_value, read = .read_str),
+        fonts = list(write = .write_list(.write_struct), read = .read_list(.read_struct("FontSpec")))
     )
 )
 

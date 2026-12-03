@@ -67,6 +67,7 @@ export EntriesConfiguration
 export EntryOrder
 export EuclideanMetric
 export FigureConfiguration
+export FontSpec
 export GivenOrder
 export GivenTree
 export GivenTreeOrder
@@ -681,6 +682,37 @@ function Base.setproperty!(value::MarginsConfiguration, name::Symbol, field_valu
 end
 
 """
+    @kwdef mutable struct FontSpec
+        family::String
+        url::String
+        integrity::Maybe{String} = nothing
+    end
+
+A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
+`font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font file.
+The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512`
+digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+
+  - `family`: The name of the font's family.
+  - `url`: The URL of the font file.
+  - `integrity`: The Subresource Integrity hash of the font file.
+"""
+@kwdef mutable struct FontSpec
+    """
+    The name of the font's family.
+    """
+    family::String
+    """
+    The URL of the font file.
+    """
+    url::String
+    """
+    The Subresource Integrity hash of the font file.
+    """
+    integrity::Maybe{String} = nothing
+end
+
+"""
     @kwdef mutable struct FigureConfiguration
         margins::MarginsConfiguration = MarginsConfiguration()
         size::MaybePixelSize = MaybePixelSize()
@@ -690,6 +722,8 @@ end
         paper_color::String = "white"
         title_font_size::Int = 17
         legends_gap::Int = 10
+        font_family::String = "Arial, \\"Liberation Sans\\", Arimo, Helvetica, \\"Nimbus Sans\\", sans-serif"
+        fonts::AbstractVector{<:FontSpec} = FontSpec[]
     end
 
 Generic configuration that applies to the whole figure. Each complete [`AbstractGraphConfiguration`](@ref) contains a
@@ -707,6 +741,13 @@ You can also manually change the `background_color` (inside the graph's area) an
 area, that is, the margins).
 
 The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+
+All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list: comma-separated
+names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The browser draws each text
+in the first of these it has. The layout is measured in that same font, so it fits whatever font is drawn. The default
+list prefers fonts with Arial's metrics, which most machines have, so the figure looks about the same everywhere. For an
+identical look, the figure can bundle its `fonts` (see [`FontSpec`](@ref)), and name their families in the
+`font_family`.
 
 The legends and color scales of a graph (see [`LegendConfiguration`](@ref)) are in a side panel to the right of the
 plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width plus
@@ -729,6 +770,8 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
   - `title_font_size`: The font size of the figure's title, in pixels.
   - `legends_gap`: The gap in pixels between the graph and the side panel of legends, between its columns, and between
     the legends of a column.
+  - `font_family`: The CSS font-family list of all the figure's texts.
+  - `fonts`: The fonts the figure bundles, a [`FontSpec`](@ref) each.
 """
 @kwdef mutable struct FigureConfiguration
     """
@@ -764,6 +807,14 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     column.
     """
     legends_gap::Int = 10
+    """
+    The CSS font-family list of all the figure's texts.
+    """
+    font_family::String = "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif"
+    """
+    The fonts the figure bundles, a [`FontSpec`](@ref) each.
+    """
+    fonts::AbstractVector{<:FontSpec} = FontSpec[]
 
     function FigureConfiguration(
         margins,
@@ -774,6 +825,8 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
         paper_color,
         title_font_size,
         legends_gap,
+        font_family,
+        fonts,
     )
         return new(
             margins,
@@ -784,6 +837,8 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
             paper_color,
             checked_integer(title_font_size, "FigureConfiguration.title_font_size"),
             checked_integer(legends_gap, "FigureConfiguration.legends_gap"),
+            font_family,
+            fonts,
         )
     end
 end
@@ -5237,9 +5292,13 @@ function Base.convert(::Type{MarginsConfiguration}, value::Tuple{Any, Any, Any, 
     return MarginsConfiguration(; left = value[1], bottom = value[2], right = value[3], top = value[4])
 end
 
+function Base.convert(::Type{FontSpec}, value::Tuple{Any, Any, Any})::FontSpec
+    return FontSpec(; family = value[1], url = value[2], integrity = value[3])
+end
+
 function Base.convert(
     ::Type{FigureConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::FigureConfiguration
     return FigureConfiguration(;
         margins = value[1],
@@ -5250,6 +5309,8 @@ function Base.convert(
         paper_color = value[6],
         title_font_size = value[7],
         legends_gap = value[8],
+        font_family = value[9],
+        fonts = value[10],
     )
 end
 
@@ -7296,6 +7357,27 @@ function read_struct(
     )
 end
 
+function write_struct(value::FontSpec, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "family" => write_string(value.family, "$(path).family"),
+        "url" => write_string(value.url, "$(path).url"),
+        "integrity" => (
+            let maybe_0 = value.integrity
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).integrity")
+            end
+        ),
+    )
+end
+
+function read_struct(::Type{FontSpec}, @nospecialize(json), ::WireReader, path::AbstractString)::FontSpec
+    object = read_object(json, path, ("family", "url", "integrity"), nothing)
+    return FontSpec(
+        read_string(object["family"], "$(path).family"),
+        read_string(object["url"], "$(path).url"),
+        (object["integrity"] === nothing ? nothing : read_string(object["integrity"], "$(path).integrity")),
+    )
+end
+
 function write_struct(value::FigureConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "margins" => write_struct(value.margins, writer, "$(path).margins"),
@@ -7306,6 +7388,14 @@ function write_struct(value::FigureConfiguration, writer::WireWriter, path::Abst
         "paper_color" => write_string(value.paper_color, "$(path).paper_color"),
         "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
         "legends_gap" => write_integer(value.legends_gap, "$(path).legends_gap"),
+        "font_family" => write_string(value.font_family, "$(path).font_family"),
+        "fonts" => Core.invokelatest(
+            write_vector,
+            Dict{String, Any},
+            (element_0, path_0) -> write_struct(element_0, writer, path_0),
+            value.fonts,
+            "$(path).fonts",
+        )::Vector{Dict{String, Any}},
     )
 end
 
@@ -7327,6 +7417,8 @@ function read_struct(
             "paper_color",
             "title_font_size",
             "legends_gap",
+            "font_family",
+            "fonts",
         ),
         nothing,
     )
@@ -7339,6 +7431,13 @@ function read_struct(
         read_string(object["paper_color"], "$(path).paper_color"),
         read_field_integer(object["title_font_size"], "$(path).title_font_size"),
         read_field_integer(object["legends_gap"], "$(path).legends_gap"),
+        read_string(object["font_family"], "$(path).font_family"),
+        read_vector(
+            FontSpec,
+            (element_0, path_0) -> read_struct(FontSpec, element_0, reader, path_0),
+            object["fonts"],
+            "$(path).fonts",
+        ),
     )
 end
 

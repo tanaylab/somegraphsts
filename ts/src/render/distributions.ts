@@ -966,6 +966,7 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
     // Plotly computes the distribution (bins, densities, quartiles) from the values it is given. So it must be given
     // the scaled (log) values, even when showing the ticks of the real values.
     const value_axis_title = options.values_title ?? value_axis.title;
+    const font_family = configuration.figure.font_family;
     if (value_axis.scale.log_base === "Log10Base") {
         set_layout_twin_log_axis(layout, {
             letter: value_axis_letter,
@@ -974,10 +975,12 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
             title: value_axis_title,
             range: scaled_values_range,
             sides_content,
+            font_family,
         });
     } else {
         set_layout_axis(layout, `${value_axis_letter}axis`, value_axis, {
             sides_content,
+            font_family,
             title: value_axis_title,
             range: scaled_values_range,
             line_place: null,
@@ -1002,6 +1005,7 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
             legend_configuration: null,
             default_order: CATEGORICAL_LEGEND_ORDER,
             sides_content,
+            font_family,
         });
         place_side_panel(layout, configuration.figure, [item], { sides_content });
     }
@@ -1069,6 +1073,7 @@ function set_layout_distribution_density_axis(
         const cumulative_range = cumulative_density_range(configuration, n_values);
         set_layout_axis(layout, density_axis_name, density_axis, {
             sides_content,
+            font_family: configuration.figure.font_family,
             title: density_axis_title,
             range: cumulative_range,
             line_place: null,
@@ -1089,6 +1094,7 @@ function set_layout_distribution_density_axis(
         const density_range = configured_density_range(density_axis);
         set_layout_axis(layout, density_axis_name, density_axis, {
             sides_content,
+            font_family: configuration.figure.font_family,
             title: density_axis_title,
             range: density_range,
             labels_range: histogram_density_axis_labels_range(configuration, density_range, n_values),
@@ -1143,6 +1149,7 @@ function set_layout_distributions_density_axes(
                 : most_n_values;
             set_layout_axis(layout, axis, density_axis, {
                 sides_content,
+                font_family: configuration.figure.font_family,
                 title,
                 range: cumulative_density_range(configuration, n_values),
                 line_place: null,
@@ -1151,6 +1158,7 @@ function set_layout_distributions_density_axes(
         } else if (style === "HistogramDistribution") {
             set_layout_axis(layout, axis, density_axis, {
                 sides_content,
+                font_family: configuration.figure.font_family,
                 title,
                 range: density_range,
                 labels_range: histogram_density_axis_labels_range(configuration, density_range, most_n_values),
@@ -1230,7 +1238,7 @@ function push_series_annotations(
             // Each name is at the middle of its distribution's sub-graph.
             const sub_graph = distribution_sub_graph(configuration, index, names.length);
             const [domain_start, domain_end] = plotly_sub_graph_domain(sub_graph, pixel_length) ?? [0, 1];
-            names_widths.push(text_width(name, font_size));
+            names_widths.push(text_width(name, font_size, configuration.figure.font_family));
             names_positions.push((domain_start + domain_end) / 2);
         });
     }

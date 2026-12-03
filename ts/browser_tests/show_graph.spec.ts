@@ -327,6 +327,27 @@ test("show_graph shows the hover of a heatmap's cell in a label like Plotly's ow
     expect(our_label).toEqual(await shown_label(page));
 });
 
+test("show_graph shows the hover of a heatmap's cell in the figure's font family", async ({ page }) => {
+    await show_fixture(page, HEATMAP, { width: 640, height: 480 });
+    await hover_cell(page, 2, 3);
+    await wait_label(page, true);
+    const font_family = await page.evaluate(() => {
+        const { test_state } = window as unknown as TestWindow;
+        const probe = document.createElement("span");
+        probe.style.fontFamily = test_state.graph.configuration.figure.font_family;
+        document.body.append(probe);
+        const computed = getComputedStyle(probe).getPropertyValue("font-family");
+        probe.remove();
+        return computed;
+    });
+    expect(font_family).toContain("Liberation Sans");
+    const texts = (await shown_label(page)).parts.filter((part) => part.tag === "text");
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) {
+        expect(text.computed).toContain(`font-family: ${font_family}`);
+    }
+});
+
 test("show_graph shows no label for a gap between a heatmap's groups", async ({ page }) => {
     await show_fixture(page, HEATMAP, { width: 640, height: 480 });
     await hover_cell(page, 2, 3);

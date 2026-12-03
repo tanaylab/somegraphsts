@@ -1299,6 +1299,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
             series_index === null ? null : ((data as SeriesBarsGraphData).series[series_index] as SeriesData).name;
         set_layout_axis(layout, value_axis_name, value_axis, {
             sides_content,
+            font_family: figure.font_family,
             title: series_name ?? values_title,
             range: specific_scaled_ranges?.[axis_position] ?? scaled_values_range,
             line_place: null,
@@ -1352,7 +1353,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     const is_names_shown = show_tick_names && bars_names !== null;
     const font_size = bar_axis.ticks_font_size;
     const widest = is_names_shown
-        ? bars_names.reduce((width, name) => Math.max(width, text_width(name, font_size)), 0)
+        ? bars_names.reduce((width, name) => Math.max(width, text_width(name, font_size, figure.font_family)), 0)
         : 0;
     const n_names = is_names_shown ? bars_names.length : 0;
     add_labels(sides_content, {
@@ -1373,14 +1374,16 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         values_orientation: configuration.values_orientation,
         axis_configuration: value_axis,
         sides_content,
+        font_family: figure.font_family,
         pixel_length,
     });
 
     const side_panel_items: SidePanelItem[] = [];
-    set_layout_legends(layout, legends, { side_panel_items, sides_content });
+    set_layout_legends(layout, legends, { side_panel_items, sides_content, font_family: figure.font_family });
     set_layout_colors_scales(layout, [...(colors === null ? [] : [colors]), ...annotations_colors], {
         side_panel_items,
         sides_content,
+        font_family: figure.font_family,
     });
     if (options.has_legend_only_traces) {
         set_layout_legend_only_axes(layout);
@@ -1435,7 +1438,7 @@ export function annotations_legends(
  * @param layout The layout.
  * @param options The data of the annotations, the sub-graphs along the values axis, the orientation of the values, the
  * configuration of the axes of the annotations (whose ticks angle and font size are also of their titles), the content
- * of the sides of the plot, and the length of the plot along the values axis in pixels.
+ * of the sides of the plot, the figure's font family, and the length of the plot along the values axis in pixels.
  */
 export function set_layout_annotations(
     layout: PlotlyLayout,
@@ -1445,10 +1448,11 @@ export function set_layout_annotations(
         readonly values_orientation: ValuesOrientation;
         readonly axis_configuration: AxisConfiguration;
         readonly sides_content: SidesContent;
+        readonly font_family: string;
         readonly pixel_length: number;
     },
 ): void {
-    const { values_orientation, axis_configuration, sides_content, pixel_length } = options;
+    const { values_orientation, axis_configuration, sides_content, font_family, pixel_length } = options;
     const values_letter = values_orientation === "VerticalValues" ? "y" : "x";
     options.annotations_data.forEach((annotation_data, annotation_index) => {
         const annotation_axis_name = plotly_axis(values_letter, annotation_index + 1) as string;
@@ -1460,10 +1464,12 @@ export function set_layout_annotations(
             ticks_angle: axis_configuration.ticks_angle,
             font_size: axis_configuration.ticks_font_size,
             sides_content,
+            font_family,
             pixel_length,
         });
         set_layout_axis(layout, annotation_axis_name, axis_configuration, {
             sides_content,
+            font_family,
             title: null,
             range: { minimum: 0, maximum: 1 },
             line_place: null,
@@ -1480,14 +1486,18 @@ export function set_layout_annotations(
  *
  * @param layout The layout.
  * @param legends The legends.
- * @param options The items of the side panel, and the content of the sides of the plot.
+ * @param options The items of the side panel, the content of the sides of the plot, and the figure's font family.
  */
 export function set_layout_legends(
     layout: PlotlyLayout,
     legends: readonly SidePanelLegend[],
-    options: { readonly side_panel_items: SidePanelItem[]; readonly sides_content: SidesContent },
+    options: {
+        readonly side_panel_items: SidePanelItem[];
+        readonly sides_content: SidesContent;
+        readonly font_family: string;
+    },
 ): void {
-    const { side_panel_items, sides_content } = options;
+    const { side_panel_items, sides_content, font_family } = options;
     legends.forEach(({ title, labels, legend_configuration }, legend_index) => {
         set_layout_legend(layout, legend_index + 1, title);
         side_panel_items.push(
@@ -1498,6 +1508,7 @@ export function set_layout_legends(
                 legend_configuration,
                 default_order: CATEGORICAL_LEGEND_ORDER,
                 sides_content,
+                font_family,
             }),
         );
     });
@@ -1509,12 +1520,16 @@ export function set_layout_legends(
  *
  * @param layout The layout.
  * @param configured_colors_list The configured colors.
- * @param options The items of the side panel, and the content of the sides of the plot.
+ * @param options The items of the side panel, the content of the sides of the plot, and the figure's font family.
  */
 export function set_layout_colors_scales(
     layout: PlotlyLayout,
     configured_colors_list: readonly ConfiguredColors[],
-    options: { readonly side_panel_items: SidePanelItem[]; readonly sides_content: SidesContent },
+    options: {
+        readonly side_panel_items: SidePanelItem[];
+        readonly sides_content: SidesContent;
+        readonly font_family: string;
+    },
 ): void {
     for (const configured of configured_colors_list) {
         if (configured.colors_scale_index !== null) {
@@ -1529,6 +1544,7 @@ export function set_layout_colors_scales(
                 is_scale_shown: configured.is_scale_shown,
                 side_panel_items: options.side_panel_items,
                 sides_content: options.sides_content,
+                font_family: options.font_family,
             });
         }
     }
@@ -1550,7 +1566,7 @@ export function set_layout_legend_only_axes(layout: PlotlyLayout): void {
 // label lines up with the tick labels of the vertical axis (left of a horizontal strip) or of the horizontal axis
 // (below a vertical strip), so it is rotated and anchored like them, by the `ticks_angle` of the value axis. Unless
 // this is set, the label below a vertical strip stands up, so labels of narrow strips side by side don't overlap. The
-// label is added to the `sides_content`.
+// label is added to the `sides_content`, measured in the `font_family`.
 function push_plotly_annotation(
     plotly_annotations: PlotlyObject[],
     options: {
@@ -1560,10 +1576,11 @@ function push_plotly_annotation(
         readonly ticks_angle: number | null;
         readonly font_size: number;
         readonly sides_content: SidesContent;
+        readonly font_family: string;
         readonly pixel_length: number;
     },
 ): void {
-    const { values_sub_graph, values_orientation, title, ticks_angle, font_size } = options;
+    const { values_sub_graph, values_orientation, title, ticks_angle, font_size, font_family } = options;
     if (title === null) {
         return;
     }
@@ -1580,7 +1597,7 @@ function push_plotly_annotation(
     // The label is at the middle of its annotation, along the values axis.
     const [domain_start, domain_end] = plotly_sub_graph_domain(values_sub_graph, options.pixel_length) ?? [0, 1];
     add_labels(options.sides_content, {
-        widths: [text_width(title, font_size)],
+        widths: [text_width(title, font_size, font_family)],
         positions: [(domain_start + domain_end) / 2],
         height: font_size,
         screen_angle,

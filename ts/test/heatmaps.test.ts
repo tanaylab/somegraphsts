@@ -516,7 +516,8 @@ describe("graph_to_figure of a heatmap graph", () => {
         graph.configuration.rows.alternate_names = true;
         const margin = layout_object(heatmap_figure(graph), "margin");
         // The configured margin, then the far names beyond their gap of 5 pixels from the axis.
-        assert.equal(margin.r, 10 + Math.ceil(text_width("Yellowstone Park") + 5));
+        const font_family = graph.configuration.figure.font_family;
+        assert.equal(margin.r, 10 + Math.ceil(text_width("Yellowstone Park", 12, font_family) + 5));
     });
 
     it("has no far axis of names for a single shown entry", () => {

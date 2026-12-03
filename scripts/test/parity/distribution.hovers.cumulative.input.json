@@ -29,7 +29,9 @@
                 "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
                 "minimal_net_data_size": { "height": 100, "width": 100 },
                 "background_color": "white",
+                "fonts": [],
                 "data_size": { "height": null, "width": null },
+                "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
                 "size": { "height": null, "width": null },
                 "legends_gap": 10
             },

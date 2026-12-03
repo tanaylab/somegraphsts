@@ -14,6 +14,7 @@ import {
     type ColorsConfiguration,
     type ContinuousPalette,
     type FigureConfiguration,
+    type FontSpec,
     type HoverFormat,
     type LegendConfiguration,
     type LineConfiguration,
@@ -41,6 +42,7 @@ import {
     validate_is_at_most,
     validate_is_color,
     validate_is_finite,
+    validate_is_font_family,
     validate_is_range,
     validate_matrix_size,
     validate_order_is_permutation,
@@ -723,7 +725,8 @@ export function validate_margins_configuration(where: Where, margins: MarginsCon
 }
 
 /**
- * Validate the configuration of a figure. A dimension may be given by its `size` or its `data_size`, not both.
+ * Validate the configuration of a figure. A dimension may be given by its `size` or its `data_size`, not both. The
+ * `font_family` is a CSS font-family list, and each of the `fonts` is valid (see {@link validate_font_spec}).
  *
  * @param where Where the configuration is.
  * @param figure The configuration.
@@ -750,6 +753,53 @@ export function validate_figure_configuration(where: Where, figure: FigureConfig
     validate_is_at_least([...where, "legends_gap"], figure.legends_gap, 0, "integer");
     validate_is_color([...where, "background_color"], figure.background_color);
     validate_is_color([...where, "paper_color"], figure.paper_color);
+    validate_is_font_family([...where, "font_family"], figure.font_family);
+    figure.fonts.forEach((font, index) => {
+        validate_font_spec([...where, "fonts", index], font);
+    });
+}
+
+// A Subresource Integrity hash: one SHA-256, SHA-384 or SHA-512 digest, in padded base64.
+const INTEGRITY_HASH = /^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$/;
+
+/**
+ * Validate a font which a figure bundles. Its `family` isn't empty. Its `url` is an `https:` URL, or a `file:` URL. Its
+ * `integrity` must be given for an `https:` URL. If it is given, it is a Subresource Integrity hash of one SHA-256,
+ * SHA-384 or SHA-512 digest.
+ *
+ * @param where Where the font is.
+ * @param font The font.
+ */
+export function validate_font_spec(where: Where, font: FontSpec): void {
+    const family_where = [...where, "family"];
+    if (font.family.trim() === "") {
+        throw new InvalidGraphError(family_where, `empty ${location(family_where)}`);
+    }
+
+    const url_where = [...where, "url"];
+    const protocol = URL.canParse(font.url) ? new URL(font.url).protocol : null;
+    if (protocol !== "https:" && protocol !== "file:") {
+        throw new InvalidGraphError(
+            url_where,
+            `unsupported ${location(url_where)}: ${font.url}\nis not an https: or a file: URL`,
+        );
+    }
+
+    const integrity_where = [...where, "integrity"];
+    if (font.integrity === null) {
+        if (protocol === "https:") {
+            throw new InvalidGraphError(
+                integrity_where,
+                `must specify ${location(integrity_where)}\nfor ${location(url_where)}: ${font.url}`,
+            );
+        }
+    } else if (!INTEGRITY_HASH.test(font.integrity)) {
+        throw new InvalidGraphError(
+            integrity_where,
+            `invalid ${location(integrity_where)}: ${font.integrity}\n` +
+                "is not a sha256, sha384 or sha512 Subresource Integrity hash",
+        );
+    }
 }
 
 // Validate that the dimensions of a size (if they are specified) are positive.

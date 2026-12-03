@@ -50,7 +50,9 @@
                 "background_color": "white",
                 "paper_color": "white",
                 "title_font_size": 17,
-                "legends_gap": 10
+                "legends_gap": 10,
+                "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
+                "fonts": []
             },
             "x_axis": {
                 "scale": {

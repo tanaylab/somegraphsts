@@ -4,8 +4,11 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { buildSync } from "esbuild";
 
-import { FONT_FAMILY } from "../src/render/text_widths.ts";
-import { harfbuzz_text_width, LATO_PATH } from "../test/text_measurer.ts";
+import { FigureConfiguration } from "../src/schema/types.ts";
+import { harfbuzz_text_width, LATO_FONT, LATO_PATH, register_fonts } from "../test/text_measurer.ts";
+
+// The default font family of a figure.
+const FONT_FAMILY = new FigureConfiguration().font_family;
 
 // The most a width which HarfBuzz gives may differ from Chromium's, in pixels, at a font size of 2000 pixels.
 const WIDTH_TOLERANCE = 1e-3;
@@ -98,11 +101,17 @@ test("text_width in a page measures with the page's canvas, each text and size o
     });
     await page.setContent("<!doctype html><body></body>");
     await page.addScriptTag({ content: module.outputFiles[0]?.text ?? "" });
-    const [first_widths, second_widths] = await page.evaluate((texts) => {
-        const { text_width } = (window as unknown as { text_widths: { text_width: (text: string) => number } })
-            .text_widths;
-        return [texts.map((text) => text_width(text)), texts.map((text) => text_width(text))];
-    }, MEASURED_TEXTS);
+    const [first_widths, second_widths] = await page.evaluate(
+        ([texts, font_family]) => {
+            type TextWidth = (text: string, font_size: number, font_family: string) => number;
+            const { text_width } = (window as unknown as { text_widths: { text_width: TextWidth } }).text_widths;
+            return [
+                texts.map((text) => text_width(text, 12, font_family)),
+                texts.map((text) => text_width(text, 12, font_family)),
+            ];
+        },
+        [MEASURED_TEXTS, FONT_FAMILY] as const,
+    );
     expect(first_widths).toEqual(await measured_widths(page, MEASURED_TEXTS, `12px ${FONT_FAMILY}`));
     expect(second_widths).toEqual(first_widths);
 });
@@ -120,8 +129,10 @@ test("HarfBuzz measures as Chromium does in Lato 2.015, except for 2 known pairs
     );
     expect(statuses).toEqual(["loaded"]);
     const widths = await measured_widths(page, MEASURED_TEXTS, font);
+    register_fonts([LATO_FONT]);
     const differences = MEASURED_TEXTS.map(
-        (text, index) => [text, (widths[index] as number) - harfbuzz_text_width(text, FONT_UNITS_SIZE)] as const,
+        (text, index) =>
+            [text, (widths[index] as number) - harfbuzz_text_width(text, FONT_UNITS_SIZE, LATO_FONT.family)] as const,
     ).filter(([text, difference]) => Math.abs(difference - (KNOWN_DIFFERENCES.get(text) ?? 0)) >= WIDTH_TOLERANCE);
     expect(differences).toEqual([]);
 });
