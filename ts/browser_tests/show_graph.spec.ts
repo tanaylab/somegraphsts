@@ -16,7 +16,8 @@ interface PageMessage {
     readonly buffers: readonly (readonly number[])[];
 }
 
-// A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure (if any).
+// A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure or its update (if
+// any).
 type PlotlyCall = readonly [string, string];
 
 // What a test keeps in the page: the element which shows the graph, the graph and its placement, the calls of
@@ -83,9 +84,17 @@ function page_message(wire_case: Parameters<typeof wire_case_message>[0]): PageM
     };
 }
 
-// Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls.
-async function show_fixture(page: Page, name: string, size: { width: number; height: number }): Promise<void> {
-    const graph_message = page_message(read_graph_input(name));
+// Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls. The `edit_input`
+// (if any) changes the wire case of the graph first.
+async function show_fixture(
+    page: Page,
+    name: string,
+    size: { width: number; height: number },
+    edit_input?: (input: ReturnType<typeof read_graph_input>) => void,
+): Promise<void> {
+    const graph_input = read_graph_input(name);
+    edit_input?.(graph_input);
+    const graph_message = page_message(graph_input);
     const placement_message = name.startsWith("heatmap") ? page_message(read_placement_input(name)) : null;
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
@@ -118,6 +127,10 @@ async function show_fixture(page: Page, name: string, size: { width: number; hei
                 react: (plot_element, figure) => {
                     calls.push(["react", JSON.stringify(figure)]);
                     return plotly.react(plot_element, figure);
+                },
+                relayout: (plot_element, update) => {
+                    calls.push(["relayout", JSON.stringify(update)]);
+                    return plotly.relayout(plot_element, update);
                 },
                 purge: (plot_element) => {
                     calls.push(["purge", ""]);
@@ -258,6 +271,46 @@ async function shown_label(page: Page): Promise<HoverLabel> {
     });
 }
 
+// Edit the wire case of the points.labels.categorical fixture: its legend shows a trace per category, and points of
+// both categories have labels: "Bar" (B and H), and "Foo" (A, C, E, I and K).
+function edit_labeled_categories(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as {
+        readonly data: { readonly points: { readonly label_directions: (string | null)[] } };
+        readonly configuration: { readonly points: { readonly colors: { readonly legend: { show: boolean } } } };
+    };
+    value.configuration.points.colors.legend.show = true;
+    value.data.points.label_directions[1] = "UpDirection";
+    value.data.points.label_directions[7] = "UpDirection";
+}
+
+// The box (left, top, width and height) of each annotation which Plotly drew, by its text.
+async function drawn_annotations(page: Page): Promise<Record<string, readonly number[]>> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return Object.fromEntries(
+            [...element.querySelectorAll("g.annotation")].map((annotation) => {
+                const box = annotation.getBoundingClientRect();
+                return [annotation.textContent, [box.x, box.y, box.width, box.height]];
+            }),
+        );
+    });
+}
+
+// The `visible` of each trace which Plotly shows (`null` if it has none).
+async function traces_visibility(page: Page): Promise<readonly unknown[]> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as {
+            readonly data: readonly Record<string, unknown>[];
+        };
+        return element.data.map((trace) => trace["visible"] ?? null);
+    });
+}
+
+// Click the entry of a trace in the legend.
+async function click_legend_entry(page: Page, name: string): Promise<void> {
+    await page.locator("g.traces", { hasText: name }).click();
+}
+
 test("show_graph draws the figure at the element's size", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await wait_frames(page, 3);
@@ -357,6 +410,35 @@ test("show_graph shows no label for a gap between a heatmap's groups", async ({ 
     await hover_cell(page, 1, 3);
     await wait_frames(page, 10);
     await wait_label(page, false);
+});
+
+test("show_graph shows the labels of a trace only while the legend shows the trace", async ({ page }) => {
+    await show_fixture(page, "points.labels.categorical", { width: 640, height: 480 }, edit_labeled_categories);
+    const all_annotations = await drawn_annotations(page);
+    expect(Object.keys(all_annotations).sort()).toEqual(["A", "B", "C", "E", "H", "I", "K"]);
+    const foo_annotations = Object.fromEntries(
+        Object.entries(all_annotations).filter(([text]) => text !== "B" && text !== "H"),
+    );
+    await click_legend_entry(page, "Bar");
+    await wait_calls(page, 2);
+    await expect.poll(() => drawn_annotations(page)).toEqual(foo_annotations);
+    await click_legend_entry(page, "Bar");
+    await wait_calls(page, 3);
+    await expect.poll(() => drawn_annotations(page)).toEqual(all_annotations);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "relayout"]);
+});
+
+test("show_graph keeps a hidden trace and its labels hidden when the figure is drawn again", async ({ page }) => {
+    await show_fixture(page, "points.labels.categorical", { width: 640, height: 480 }, edit_labeled_categories);
+    await click_legend_entry(page, "Bar");
+    await wait_calls(page, 2);
+    const hidden_visibility = await traces_visibility(page);
+    expect(hidden_visibility).toContain("legendonly");
+    await resize_element(page, { width: 800, height: 500 });
+    await wait_calls(page, 3);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "react"]);
+    expect(await traces_visibility(page)).toEqual(hidden_visibility);
+    expect(Object.keys(await drawn_annotations(page)).sort()).toEqual(["A", "C", "E", "I", "K"]);
 });
 
 test("show_graph stops when closed", async ({ page }) => {

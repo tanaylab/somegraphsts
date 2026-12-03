@@ -167,6 +167,25 @@ function not_drawn_graph_error(): Error {
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): PlotlyFigure {
+    return graph_to_labeled_figure(graph, options, null);
+}
+
+/**
+ * The Plotly figure of a graph, after validating it (see {@link graph_to_figure}). It also gives the trace of the point
+ * of each label.
+ *
+ * @param graph The graph.
+ * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
+ * @param trace_per_label_annotation If given, gets the (0-based) index of the trace of the point of each label of a
+ * points graph, by the (0-based) index of the label's annotation. Other graphs have no labels of points.
+ * @returns The figure.
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ */
+export function graph_to_labeled_figure(
+    graph: DrawnGraph,
+    options: GraphToFigureOptions,
+    trace_per_label_annotation: Map<number, number> | null,
+): PlotlyFigure {
     const placement = options.placement;
     const free_size = options.size ?? null;
     if (free_size !== null) {
@@ -182,7 +201,7 @@ export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions
         throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
     }
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-        return scatters_graph_to_figure(graph, free_size);
+        return scatters_graph_to_figure(graph, free_size, trace_per_label_annotation);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
         return any_bars_graph_to_figure(graph, free_size);
     } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {

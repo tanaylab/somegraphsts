@@ -1,9 +1,9 @@
 // Showing a graph in a page: drawing its figure with Plotly at the size of an element, drawing it again whenever the
-// element is resized, and showing the hover of a heatmap's cell.
+// element is resized, showing the hover of a heatmap's cell, and hiding the labels of the points of a hidden trace.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
 import type { PlotlyFigure, PlotlyObject, Size } from "./common.ts";
-import { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "./graphs.ts";
+import { type DrawnGraph, graph_to_labeled_figure, type GraphToFigureOptions } from "./graphs.ts";
 import { heatmap_cell_hover } from "./heatmaps.ts";
 
 /**
@@ -28,6 +28,14 @@ export interface PlotlyLibrary {
      * @returns When the figure is drawn.
      */
     react(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
+    /**
+     * Change the layout of the figure in an element.
+     *
+     * @param element The element.
+     * @param update The new values, by the path of their attribute (e.g. `annotations[0].visible`).
+     * @returns When the figure is drawn.
+     */
+    relayout(element: HTMLElement, update: PlotlyObject): Promise<unknown>;
     /**
      * Remove the figure from an element, with its event handlers.
      *
@@ -101,8 +109,11 @@ interface PlotlyHoverEvent {
     readonly points: readonly PlotlyHoverPoint[];
 }
 
-// An element which Plotly drew a figure in: Plotly makes it an emitter of its events.
+// An element which Plotly drew a figure in: Plotly makes it an emitter of its events, and keeps in it the traces and
+// the layout it shows, as changed since (e.g. by a click on the legend).
 interface PlotlyElement extends HTMLElement {
+    readonly data: readonly PlotlyObject[];
+    readonly layout: PlotlyObject;
     on(event_name: string, handler: (event: PlotlyHoverEvent) => void): void;
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     removeListener(event_name: string, handler: (event: PlotlyHoverEvent) => void): void;
@@ -114,7 +125,11 @@ interface PlotlyElement extends HTMLElement {
  * than the graph needs (see the `size` of {@link GraphToFigureOptions}). A dimension which the configuration gives
  * keeps its size. The element may hold nothing else.
  *
- * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
+ * The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
+ * which a click on the legend hid stays hidden when the figure is drawn again.
+ *
+ * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
+ * label doesn't move the other labels.
  *
  * Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
  * `heatmap_cell_hover`) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
@@ -131,7 +146,13 @@ export function show_graph(element: HTMLElement, graph: DrawnGraph, options: Sho
     const placement = options.placement;
     const figure_options: GraphToFigureOptions = placement === undefined ? {} : { placement };
     let shown_size = client_size(element);
-    void plotly.newPlot(element, graph_to_figure(graph, { ...figure_options, size: shown_size }));
+    // The (0-based) index of the trace of each label of a point in the shown figure, by the index of its annotation.
+    let trace_per_label_annotation = new Map<number, number>();
+    const sized_figure = (size: Size): PlotlyFigure => {
+        trace_per_label_annotation = new Map();
+        return graph_to_labeled_figure(graph, { ...figure_options, size }, trace_per_label_annotation);
+    };
+    void plotly.newPlot(element, sized_figure(shown_size));
     const plotly_element = element as PlotlyElement;
 
     const is_heatmap = graph instanceof HeatmapGraph;
@@ -159,6 +180,22 @@ export function show_graph(element: HTMLElement, graph: DrawnGraph, options: Sho
         };
         handlers.push(["plotly_hover", show_cell_hover], ["plotly_unhover", hide_cell_hover]);
     }
+    // Show each label of a point only while Plotly shows its trace. A click on the legend hides or shows traces by a
+    // restyle.
+    const show_labels_of_shown_traces = (): void => {
+        const annotations = plotly_element.layout["annotations"] as readonly PlotlyObject[];
+        const update: PlotlyObject = {};
+        for (const [annotation_index, trace_index] of trace_per_label_annotation) {
+            const is_shown = is_trace_shown(plotly_element.data[trace_index] as PlotlyObject);
+            if (((annotations[annotation_index] as PlotlyObject)["visible"] ?? true) !== is_shown) {
+                update[`annotations[${String(annotation_index)}].visible`] = is_shown;
+            }
+        }
+        if (Object.keys(update).length > 0) {
+            void plotly.relayout(element, update);
+        }
+    };
+    handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
     for (const [event_name, handler] of handlers) {
         plotly_element.on(event_name, handler);
     }
@@ -171,7 +208,9 @@ export function show_graph(element: HTMLElement, graph: DrawnGraph, options: Sho
         if (size.width !== shown_size.width || size.height !== shown_size.height) {
             shown_size = size;
             hide_cell_hover();
-            void plotly.react(element, graph_to_figure(graph, { ...figure_options, size }));
+            const figure = sized_figure(size);
+            keep_traces_visibility(figure, plotly_element.data, trace_per_label_annotation);
+            void plotly.react(element, figure);
         }
     };
     const observer = new ResizeObserver(() => {
@@ -212,6 +251,45 @@ function global_plotly(): PlotlyLibrary {
 // The client size of an element (inside its borders), in whole pixels.
 function client_size(element: HTMLElement): Size {
     return { width: element.clientWidth, height: element.clientHeight };
+}
+
+// Whether Plotly shows a trace: a click on the legend hides it (`"legendonly"`), and `false` hides it entirely.
+function is_trace_shown(trace: PlotlyObject): boolean {
+    const visible = trace["visible"];
+    switch (visible) {
+        case undefined:
+        case true:
+            return true;
+        case false:
+        case "legendonly":
+            return false;
+        default:
+            throw new Error(`invalid visible of a Plotly trace: ${JSON.stringify(visible)}`);
+    }
+}
+
+// Give the traces of a `figure` the visibility of the `shown_traces`, which Plotly shows (as a click on the legend
+// changed them), and hide the label of each point whose trace is hidden (see `trace_per_label_annotation`).
+function keep_traces_visibility(
+    figure: PlotlyFigure,
+    shown_traces: readonly PlotlyObject[],
+    trace_per_label_annotation: ReadonlyMap<number, number>,
+): void {
+    if (shown_traces.length !== figure.data.length) {
+        throw new Error("internal error: the figure drawn again has another number of traces"); // UNTESTED
+    }
+    shown_traces.forEach((shown_trace, trace_index) => {
+        const visible = shown_trace["visible"];
+        if (visible !== undefined) {
+            (figure.data[trace_index] as PlotlyObject)["visible"] = visible;
+        }
+    });
+    const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
+    for (const [annotation_index, trace_index] of trace_per_label_annotation) {
+        if (!is_trace_shown(figure.data[trace_index] as PlotlyObject)) {
+            (annotations[annotation_index] as PlotlyObject)["visible"] = false;
+        }
+    }
 }
 
 // The layer of the hover labels of the figure Plotly drew in an element.

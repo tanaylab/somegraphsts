@@ -19,7 +19,10 @@
 gives neither its <code>size</code> nor its <code>data_size</code>) is of the element's client size (inside its borders), but never less
 than the graph needs (see the <code>size</code> of <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives
 keeps its size. The element may hold nothing else.</p>
-<p>The figure is drawn again whenever the element's client size changes, at most once per animation frame.</p>
+<p>The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
+which a click on the legend hid stays hidden when the figure is drawn again.</p>
+<p>The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
+label doesn't move the other labels.</p>
 <p>Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
 <code>heatmap_cell_hover</code>) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
 without a hover shows no label.</p>

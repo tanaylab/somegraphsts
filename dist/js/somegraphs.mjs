@@ -88812,17 +88812,17 @@ function validate_selection_coordinate(where, value, axis_where, scale) {
     validate_has_log(where, value, [...axis_where, "scale"], scale.log_regularization, "float32");
   }
 }
-function scatters_graph_to_figure(graph, free_size) {
+function scatters_graph_to_figure(graph, free_size, trace_per_label_annotation) {
   validate_scatters_graph(graph);
   if (graph instanceof PointsGraph) {
-    return points_graph_to_figure(graph, free_size);
+    return points_graph_to_figure(graph, free_size, trace_per_label_annotation);
   } else if (graph instanceof LineGraph) {
     return line_graph_to_figure(graph, free_size);
   } else {
     return lines_graph_to_figure(graph, free_size);
   }
 }
-function points_graph_to_figure(graph, free_size) {
+function points_graph_to_figure(graph, free_size, trace_per_label_annotation) {
   const data = graph.data;
   const configuration = graph.configuration;
   const points = data.points;
@@ -88898,16 +88898,21 @@ function points_graph_to_figure(graph, free_size) {
       scaled_points_ys,
       configured_points: configured_borders,
       points_hovers,
-      color_per_point: null
+      color_per_point: null,
+      trace_per_point: null
     });
   }
-  const color_per_point = points.label_directions?.some((direction) => direction !== null) ?? false ? new Array(scaled_points_xs.values.length).fill(null) : null;
+  const has_labels = points.label_directions?.some((direction) => direction !== null) ?? false;
+  const n_points = scaled_points_xs.values.length;
+  const color_per_point = has_labels ? new Array(n_points).fill(null) : null;
+  const trace_per_point = has_labels ? new Array(n_points).fill(-1) : null;
   push_points_traces(traces, {
     scaled_points_xs,
     scaled_points_ys,
     configured_points,
     points_hovers,
-    color_per_point
+    color_per_point,
+    trace_per_point
   });
   if (edges_points !== null && configured_edges !== null && configuration.edges_over_points) {
     push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
@@ -89050,6 +89055,11 @@ function points_graph_to_figure(graph, free_size) {
       plot_size: final_plot_size.value
     });
     const [ax_per_label, ay_per_label] = place_point_labels(placement_inputs);
+    const first_label_annotation = layout.annotations?.length ?? 0;
+    label_indices.forEach((point_index, label_index) => {
+      const trace_index = trace_per_point[point_index];
+      trace_per_label_annotation?.set(first_label_annotation + label_index, trace_index);
+    });
     push_point_labels_annotations(layout, graph, {
       scaled_points_xs,
       scaled_points_ys,
@@ -89444,13 +89454,24 @@ function push_points_trace(traces, options) {
       cliponaxis: false
     };
   };
+  const push_part_trace = (part_mask, is_clamped) => {
+    const trace_per_point = options.trace_per_point;
+    if (trace_per_point !== null) {
+      trace_per_point.forEach((_trace, index) => {
+        if (part_mask?.[index] ?? true) {
+          trace_per_point[index] = traces.length;
+        }
+      });
+    }
+    traces.push(part_trace(part_mask, is_clamped));
+  };
   if (!has_clamped) {
-    traces.push(part_trace(mask, false));
+    push_part_trace(mask, false);
     return;
   }
   const unclamped_mask = is_clamped_per_point.map((is_clamped, index) => !is_clamped && (mask?.[index] ?? true));
   if (unclamped_mask.includes(true) || !is_shown_in_legend) {
-    traces.push(part_trace(unclamped_mask, false));
+    push_part_trace(unclamped_mask, false);
   } else {
     traces.push({
       type: "scatter",
@@ -89469,7 +89490,7 @@ function push_points_trace(traces, options) {
       mode: "markers"
     });
   }
-  traces.push(part_trace(is_clamped_per_point, true));
+  push_part_trace(is_clamped_per_point, true);
 }
 function line_graph_to_figure(graph, free_size) {
   const data = graph.data;
@@ -90202,6 +90223,9 @@ function not_drawn_graph_error() {
   );
 }
 function graph_to_figure(graph, options = {}) {
+  return graph_to_labeled_figure(graph, options, null);
+}
+function graph_to_labeled_figure(graph, options, trace_per_label_annotation) {
   const placement = options.placement;
   const free_size = options.size ?? null;
   if (free_size !== null) {
@@ -90217,7 +90241,7 @@ function graph_to_figure(graph, options = {}) {
     throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
   }
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-    return scatters_graph_to_figure(graph, free_size);
+    return scatters_graph_to_figure(graph, free_size, trace_per_label_annotation);
   } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
     return any_bars_graph_to_figure(graph, free_size);
   } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
@@ -90367,7 +90391,12 @@ function show_graph(element, graph, options = {}) {
   const placement = options.placement;
   const figure_options = placement === void 0 ? {} : { placement };
   let shown_size = client_size(element);
-  void plotly.newPlot(element, graph_to_figure(graph, { ...figure_options, size: shown_size }));
+  let trace_per_label_annotation = /* @__PURE__ */ new Map();
+  const sized_figure = (size) => {
+    trace_per_label_annotation = /* @__PURE__ */ new Map();
+    return graph_to_labeled_figure(graph, { ...figure_options, size }, trace_per_label_annotation);
+  };
+  void plotly.newPlot(element, sized_figure(shown_size));
   const plotly_element = element;
   const is_heatmap = graph instanceof HeatmapGraph;
   const hide_cell_hover = () => {
@@ -90393,6 +90422,20 @@ function show_graph(element, graph, options = {}) {
     };
     handlers.push(["plotly_hover", show_cell_hover], ["plotly_unhover", hide_cell_hover]);
   }
+  const show_labels_of_shown_traces = () => {
+    const annotations = plotly_element.layout["annotations"];
+    const update = {};
+    for (const [annotation_index, trace_index] of trace_per_label_annotation) {
+      const is_shown = is_trace_shown(plotly_element.data[trace_index]);
+      if ((annotations[annotation_index]["visible"] ?? true) !== is_shown) {
+        update[`annotations[${String(annotation_index)}].visible`] = is_shown;
+      }
+    }
+    if (Object.keys(update).length > 0) {
+      void plotly.relayout(element, update);
+    }
+  };
+  handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
   for (const [event_name, handler] of handlers) {
     plotly_element.on(event_name, handler);
   }
@@ -90403,7 +90446,9 @@ function show_graph(element, graph, options = {}) {
     if (size.width !== shown_size.width || size.height !== shown_size.height) {
       shown_size = size;
       hide_cell_hover();
-      void plotly.react(element, graph_to_figure(graph, { ...figure_options, size }));
+      const figure = sized_figure(size);
+      keep_traces_visibility(figure, plotly_element.data, trace_per_label_annotation);
+      void plotly.react(element, figure);
     }
   };
   const observer = new ResizeObserver(() => {
@@ -90438,6 +90483,36 @@ function global_plotly() {
 }
 function client_size(element) {
   return { width: element.clientWidth, height: element.clientHeight };
+}
+function is_trace_shown(trace) {
+  const visible = trace["visible"];
+  switch (visible) {
+    case void 0:
+    case true:
+      return true;
+    case false:
+    case "legendonly":
+      return false;
+    default:
+      throw new Error(`invalid visible of a Plotly trace: ${JSON.stringify(visible)}`);
+  }
+}
+function keep_traces_visibility(figure, shown_traces, trace_per_label_annotation) {
+  if (shown_traces.length !== figure.data.length) {
+    throw new Error("internal error: the figure drawn again has another number of traces");
+  }
+  shown_traces.forEach((shown_trace, trace_index) => {
+    const visible = shown_trace["visible"];
+    if (visible !== void 0) {
+      figure.data[trace_index]["visible"] = visible;
+    }
+  });
+  const annotations = figure.layout["annotations"];
+  for (const [annotation_index, trace_index] of trace_per_label_annotation) {
+    if (!is_trace_shown(figure.data[trace_index])) {
+      annotations[annotation_index]["visible"] = false;
+    }
+  }
 }
 function hover_layer(element) {
   return plotly_part(element, "g.hoverlayer");

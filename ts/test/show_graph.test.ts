@@ -14,16 +14,36 @@ import { read_graph_input, read_graph_placement, read_invalid_fixture, wire_case
 // A call of the stub Plotly: its name and its arguments.
 type PlotlyCall = readonly [string, ...unknown[]];
 
-// A stub Plotly, which records its calls.
+// A stub Plotly, which records its calls. As Plotly, it keeps the traces and the layout it shows in the element, and
+// changes them in place.
 function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
+    const show_figure = (element: HTMLElement, figure: PlotlyFigure): void => {
+        const stub_element = element as unknown as StubElement;
+        stub_element.data = figure.data;
+        stub_element.layout = figure.layout;
+    };
     return {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-        newPlot: (_element: HTMLElement, figure: PlotlyFigure) => {
+        newPlot: (element: HTMLElement, figure: PlotlyFigure) => {
             calls.push(["newPlot", figure]);
+            show_figure(element, figure);
             return Promise.resolve();
         },
-        react: (_element: HTMLElement, figure: PlotlyFigure) => {
+        react: (element: HTMLElement, figure: PlotlyFigure) => {
             calls.push(["react", figure]);
+            show_figure(element, figure);
+            return Promise.resolve();
+        },
+        relayout: (element: HTMLElement, update: PlotlyObject) => {
+            calls.push(["relayout", update]);
+            const annotations = (element as unknown as StubElement).layout["annotations"] as PlotlyObject[];
+            for (const [path, value] of Object.entries(update)) {
+                const match = /^annotations\[(\d+)\]\.visible$/.exec(path);
+                if (match === null) {
+                    throw new Error(`the stub Plotly can't relayout: ${path}`);
+                }
+                (annotations[Number(match[1])] as PlotlyObject)["visible"] = value;
+            }
             return Promise.resolve();
         },
         purge: () => {
@@ -46,10 +66,12 @@ function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
 type Handler = (event: unknown) => void;
 
 // A stub element of a page: its client size and position, the parts of the figure Plotly drew in it (each named by its
-// selector), and the handlers of Plotly's events.
+// selector), the traces and the layout Plotly shows in it, and the handlers of Plotly's events.
 class StubElement {
     client_width: number;
     client_height: number;
+    data: PlotlyObject[] = [];
+    layout: PlotlyObject = {};
     readonly handlers = new Map<string, Handler[]>();
     readonly parts = new Map<string, { readonly selector: string }>([
         ["g.hoverlayer", { selector: "g.hoverlayer" }],
@@ -262,6 +284,111 @@ describe("show_graph", () => {
         assert.throws(() => {
             shown.close();
         }, new Error("can't close a shown graph twice"));
+    });
+
+    describe("of points with labels", () => {
+        // A points graph whose legend shows a trace per category, with labels of points of both categories: "Bar" (B
+        // and H), and "Foo" (A, C, E, I and K).
+        function labeled_categories_graph(): PointsGraph {
+            const graph = fixture_graph("points.labels.categorical");
+            assert.ok(graph instanceof PointsGraph);
+            graph.configuration.points.colors.legend.show = true;
+            const label_directions = [...(graph.data.points.label_directions ?? [])];
+            label_directions[1] = "UpDirection";
+            label_directions[7] = "UpDirection";
+            graph.data.points.label_directions = label_directions;
+            return graph;
+        }
+
+        // The (0-based) index of the trace of a category in a figure.
+        function category_trace(figure: PlotlyFigure, category: string): number {
+            const trace_index = figure.data.findIndex((trace) => trace["name"] === category);
+            assert.notEqual(trace_index, -1);
+            return trace_index;
+        }
+
+        // The (0-based) indices of the annotations of some labels in a figure.
+        function labels_annotations(figure: PlotlyFigure, labels: readonly string[]): number[] {
+            const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
+            return annotations.flatMap((annotation, index) =>
+                labels.includes(annotation["text"] as string) ? [index] : [],
+            );
+        }
+
+        // Change the visibility of a trace, as a click on the legend does.
+        function restyle_trace(element: StubElement, trace_index: number, visible: unknown): void {
+            (element.data[trace_index] as PlotlyObject)["visible"] = visible;
+            element.emit("plotly_restyle", [{ visible: [visible] }, [trace_index]]);
+        }
+
+        it("shows the labels of a trace only while the trace is shown", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = labeled_categories_graph();
+            const element = new StubElement(640, 480);
+            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            const figure = graph_to_figure(graph, { size: { width: 640, height: 480 } });
+            const bar_trace = category_trace(figure, "Bar");
+            const bar_annotations = labels_annotations(figure, ["B", "H"]);
+            assert.equal(bar_annotations.length, 2);
+            const visible_update = (is_visible: boolean): PlotlyObject =>
+                Object.fromEntries(
+                    bar_annotations.map((annotation_index) => [
+                        `annotations[${String(annotation_index)}].visible`,
+                        is_visible,
+                    ]),
+                );
+
+            restyle_trace(element, bar_trace, "legendonly");
+            assert.deepEqual(calls.slice(1), [["relayout", visible_update(false)]]);
+            restyle_trace(element, bar_trace, false);
+            assert.equal(calls.length, 2);
+            restyle_trace(element, bar_trace, true);
+            assert.deepEqual(calls.slice(2), [["relayout", visible_update(true)]]);
+            restyle_trace(element, category_trace(figure, "Foo"), undefined);
+            assert.equal(calls.length, 3);
+        });
+
+        it("keeps a hidden trace and its labels hidden when the figure is drawn again", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = labeled_categories_graph();
+            const element = new StubElement(640, 480);
+            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            const figure = graph_to_figure(graph, { size: { width: 700, height: 480 } });
+            const bar_trace = category_trace(figure, "Bar");
+            restyle_trace(element, bar_trace, "legendonly");
+            element.client_width = 700;
+            the_observer().trigger();
+            run_frames();
+            (figure.data[bar_trace] as PlotlyObject)["visible"] = "legendonly";
+            const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
+            for (const annotation_index of labels_annotations(figure, ["B", "H"])) {
+                (annotations[annotation_index] as PlotlyObject)["visible"] = false;
+            }
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot", "relayout", "react"],
+            );
+            assert.deepEqual(calls[2], ["react", figure]);
+        });
+
+        it("rejects an invalid visibility of a trace", () => {
+            const element = new StubElement(640, 480);
+            show_graph(element.element, labeled_categories_graph(), { plotly: stub_plotly([]) });
+            assert.throws(() => {
+                restyle_trace(element, 0, "maybe");
+            }, new Error('invalid visible of a Plotly trace: "maybe"'));
+        });
+
+        it("stops following the legend when closed", () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            show_graph(element.element, labeled_categories_graph(), { plotly: stub_plotly(calls) }).close();
+            restyle_trace(element, 0, "legendonly");
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot", "purge"],
+            );
+        });
     });
 
     describe("of a heatmap", () => {

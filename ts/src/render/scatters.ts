@@ -705,13 +705,19 @@ function validate_selection_coordinate(
  *
  * @param graph The graph.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
+ * @param trace_per_label_annotation If given, gets the (0-based) index of the trace of the point of each label of a
+ * points graph, by the (0-based) index of the label's annotation.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function scatters_graph_to_figure(graph: ScattersGraph, free_size: Size | null): PlotlyFigure {
+export function scatters_graph_to_figure(
+    graph: ScattersGraph,
+    free_size: Size | null,
+    trace_per_label_annotation: Map<number, number> | null,
+): PlotlyFigure {
     validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
-        return points_graph_to_figure(graph, free_size);
+        return points_graph_to_figure(graph, free_size, trace_per_label_annotation);
     } else if (graph instanceof LineGraph) {
         return line_graph_to_figure(graph, free_size);
     } else {
@@ -719,8 +725,13 @@ export function scatters_graph_to_figure(graph: ScattersGraph, free_size: Size |
     }
 }
 
-// The Plotly figure of a valid points graph (see `graph_to_figure`).
-function points_graph_to_figure(graph: PointsGraph, free_size: Size | null): PlotlyFigure {
+// The Plotly figure of a valid points graph (see `graph_to_figure`). The `trace_per_label_annotation` (if any) gets the
+// (0-based) index of the trace of the point of each label, by the (0-based) index of the label's annotation.
+function points_graph_to_figure(
+    graph: PointsGraph,
+    free_size: Size | null,
+    trace_per_label_annotation: Map<number, number> | null,
+): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
@@ -820,20 +831,22 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null): Plo
             configured_points: configured_borders,
             points_hovers,
             color_per_point: null,
+            trace_per_point: null,
         });
     }
 
-    // The color of each point is needed only for its label.
-    const color_per_point =
-        (points.label_directions?.some((direction) => direction !== null) ?? false)
-            ? new Array<string | null>(scaled_points_xs.values.length).fill(null)
-            : null;
+    // The color and the trace of each point are needed only for its label.
+    const has_labels = points.label_directions?.some((direction) => direction !== null) ?? false;
+    const n_points = scaled_points_xs.values.length;
+    const color_per_point = has_labels ? new Array<string | null>(n_points).fill(null) : null;
+    const trace_per_point = has_labels ? new Array<number>(n_points).fill(-1) : null;
     push_points_traces(traces, {
         scaled_points_xs,
         scaled_points_ys,
         configured_points,
         points_hovers,
         color_per_point,
+        trace_per_point,
     });
 
     if (edges_points !== null && configured_edges !== null && configuration.edges_over_points) {
@@ -990,6 +1003,12 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null): Plo
             plot_size: final_plot_size.value as Size,
         });
         const [ax_per_label, ay_per_label] = place_point_labels(placement_inputs);
+        const first_label_annotation = layout.annotations?.length ?? 0;
+        label_indices.forEach((point_index, label_index) => {
+            // Labeled points have traces.
+            const trace_index = (trace_per_point as readonly number[])[point_index] as number;
+            trace_per_label_annotation?.set(first_label_annotation + label_index, trace_index);
+        });
         push_point_labels_annotations(layout, graph, {
             scaled_points_xs,
             scaled_points_ys,
@@ -1443,7 +1462,8 @@ function pinned_trace_color(color: string | null, position: number, is_pinned: b
 // order of their palette, or by the mean position of their points if the points have an order. The categories of
 // automatic colors are the colors data in order of appearance, which Plotly colors. Other colors are a single trace. If
 // `color_per_point` is given, it gets the color which Plotly draws for each shown point, unless the point's color is a
-// number on a color scale (see `point_label_colors`).
+// number on a color scale (see `point_label_colors`). If `trace_per_point` is given, it gets the (0-based) index of the
+// trace which draws each shown point.
 function push_points_traces(
     traces: PlotlyObject[],
     options: {
@@ -1452,6 +1472,7 @@ function push_points_traces(
         readonly configured_points: ConfiguredScatters;
         readonly points_hovers: readonly string[] | null;
         readonly color_per_point: (string | null)[] | null;
+        readonly trace_per_point: number[] | null;
     },
 ): void {
     const configured_points = options.configured_points;
@@ -1516,6 +1537,7 @@ function push_points_traces(
 // per point. The clamped points are a trace of their own, drawn as arrows pointing toward their real place. A trace
 // shown in a legend is in the legend group of the points, or of their category (if it has a `legend_group_suffix`).
 // The `color_per_point` (if any) gets the color which Plotly draws for each point of the trace, unless it is a number.
+// The `trace_per_point` (if any) gets the (0-based) index of the trace which draws each point.
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
@@ -1524,6 +1546,7 @@ function push_points_trace(
         readonly configured_points: ConfiguredScatters;
         readonly points_hovers: readonly string[] | null;
         readonly color_per_point: (string | null)[] | null;
+        readonly trace_per_point: number[] | null;
         readonly mask: readonly boolean[] | null;
         readonly name: string | null;
         readonly color: string | readonly (string | number)[] | null;
@@ -1629,14 +1652,27 @@ function push_points_trace(
         };
     };
 
+    // Push the trace of the points of the `part_mask`, which is the trace of each of these points.
+    const push_part_trace = (part_mask: readonly boolean[] | null, is_clamped: boolean): void => {
+        const trace_per_point = options.trace_per_point;
+        if (trace_per_point !== null) {
+            trace_per_point.forEach((_trace, index) => {
+                if (part_mask?.[index] ?? true) {
+                    trace_per_point[index] = traces.length;
+                }
+            });
+        }
+        traces.push(part_trace(part_mask, is_clamped));
+    };
+
     if (!has_clamped) {
-        traces.push(part_trace(mask, false));
+        push_part_trace(mask, false);
         return;
     }
 
     const unclamped_mask = is_clamped_per_point.map((is_clamped, index) => !is_clamped && (mask?.[index] ?? true));
     if (unclamped_mask.includes(true) || !is_shown_in_legend) {
-        traces.push(part_trace(unclamped_mask, false));
+        push_part_trace(unclamped_mask, false);
     } else {
         // All the points are clamped, so the legend entry is a trace of its own, with no points.
         traces.push({
@@ -1656,7 +1692,7 @@ function push_points_trace(
             mode: "markers",
         });
     }
-    traces.push(part_trace(is_clamped_per_point, true));
+    push_part_trace(is_clamped_per_point, true);
 }
 
 // The Plotly figure of a valid line graph (see `graph_to_figure`).

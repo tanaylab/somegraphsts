@@ -5501,6 +5501,14 @@ export interface PlotlyLibrary {
 	 */
 	react(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
 	/**
+	 * Change the layout of the figure in an element.
+	 *
+	 * @param element The element.
+	 * @param update The new values, by the path of their attribute (e.g. `annotations[0].visible`).
+	 * @returns When the figure is drawn.
+	 */
+	relayout(element: HTMLElement, update: PlotlyObject): Promise<unknown>;
+	/**
 	 * Remove the figure from an element, with its event handlers.
 	 *
 	 * @param element The element.
@@ -5542,7 +5550,11 @@ export interface ShownGraph {
  * than the graph needs (see the `size` of {@link GraphToFigureOptions}). A dimension which the configuration gives
  * keeps its size. The element may hold nothing else.
  *
- * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
+ * The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
+ * which a click on the legend hid stays hidden when the figure is drawn again.
+ *
+ * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
+ * label doesn't move the other labels.
  *
  * Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
  * `heatmap_cell_hover`) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell

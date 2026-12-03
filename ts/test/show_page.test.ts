@@ -29,7 +29,7 @@ class StubElement {
         this.textContent = text;
     }
 
-    // Plotly's events, which a heatmap's hovers listen to.
+    // Plotly's events, which a heatmap's hovers and the labels of points listen to.
     on(): void {
         // Nothing is emitted.
     }
@@ -46,6 +46,7 @@ const STUB_PLOTLY: PlotlyLibrary = {
         return Promise.resolve();
     },
     react: () => Promise.resolve(),
+    relayout: () => Promise.resolve(),
     purge: () => undefined,
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     Fx: { loneHover: () => undefined, loneUnhover: () => undefined },
