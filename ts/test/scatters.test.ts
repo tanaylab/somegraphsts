@@ -462,6 +462,36 @@ describe("graph_to_figure of a points graph", () => {
         assert.equal(layout.shapes, undefined);
     });
 
+    it("offsets the diagonal bands of percent scales in the data's units", () => {
+        for (const log_base of [null, "Log10Base"] as const) {
+            const line_shapes = (is_percent: boolean): Record<string, unknown>[] => {
+                const layout = changed_layout((graph) => {
+                    const xs = Array.from({ length: 11 }, (_value, index) => (index + 1) / 100);
+                    graph.data.x.vector = xs;
+                    graph.data.y.vector = xs.map((x) => x * 1.5);
+                    for (const axis of [graph.configuration.x_axis, graph.configuration.y_axis]) {
+                        axis.scale.log_base = log_base;
+                        axis.scale.percent = is_percent;
+                    }
+                    graph.configuration.diagonal_bands.middle.offset = log_base === null ? 0.02 : 2;
+                });
+                return (layout.shapes as Record<string, unknown>[]).filter((shape) => shape.x0 !== undefined);
+            };
+            const plain_shapes = line_shapes(false);
+            const percent_shapes = line_shapes(true);
+            assert.equal(plain_shapes.length, 1, String(log_base));
+            assert.equal(percent_shapes.length, 1, String(log_base));
+            // A linear percent scale shows every value, the offset included, times 100. A log scale's offset is a fold,
+            // the same line with or without percents.
+            const factor = log_base === null ? 100 : 1;
+            for (const key of ["x0", "x1", "y0", "y1"]) {
+                const plain = plain_shapes[0]?.[key] as number;
+                const percent = percent_shapes[0]?.[key] as number;
+                assert.ok(Math.abs(percent - plain * factor) <= 1e-9 * Math.abs(percent), `${String(log_base)} ${key}`);
+            }
+        }
+    });
+
     it("requires sizes which have a log along a log scale", () => {
         assert_invalid(
             (graph) => {

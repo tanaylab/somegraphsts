@@ -3131,17 +3131,17 @@ function end_diagonal_band_point(
     }
 }
 
-// The offset of a diagonal band, scaled by the `scale`: by 100 for a `percent` scale, then to its log for a log scale.
-// Unlike a value, it isn't clamped, and has no log regularization.
+// The distance of a diagonal band from the X = Y line, in scaled values, for an `offset` in the data's units. On a log
+// scale the offset is a fold, which a `percent` scale doesn't change, so it's just its log. On a linear scale it's
+// scaled by 100 for a `percent` scale, as values are. Unlike a value, it isn't clamped, and has no log regularization.
 function scale_axis_offset(scale: ScaleConfiguration, offset: number): number {
-    const factor = scale.percent ? 100 : 1;
     switch (scale.log_base) {
         case "Log10Base":
-            return Math.log10(offset * factor);
+            return Math.log10(offset);
         case "Log2Base":
-            return Math.log2(offset * factor);
+            return Math.log2(offset);
         case null:
-            return offset;
+            return scale.percent ? offset * 100 : offset;
     }
 }
 

@@ -92577,14 +92577,13 @@ function end_diagonal_band_point(x_scaled_values_range, y_scaled_values_range, s
   }
 }
 function scale_axis_offset(scale, offset) {
-  const factor = scale.percent ? 100 : 1;
   switch (scale.log_base) {
     case "Log10Base":
-      return Math.log10(offset * factor);
+      return Math.log10(offset);
     case "Log2Base":
-      return Math.log2(offset * factor);
+      return Math.log2(offset);
     case null:
-      return offset;
+      return scale.percent ? offset * 100 : offset;
   }
 }
 function is_in_bounds(x_scaled_values_range, y_scaled_values_range, point) {
