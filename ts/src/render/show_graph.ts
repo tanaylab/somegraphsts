@@ -1,10 +1,18 @@
-// Showing a graph in a page: drawing its figure with Plotly at the size of an element, drawing it again whenever the
-// element is resized, showing the hover of a heatmap's cell, hiding the labels of the points of a hidden trace, and
-// placing the labels of the points again for the ranges which a zoom or a pan shows.
+// Showing a graph in a page: loading the fonts its figure bundles, drawing its figure with Plotly at the size of an
+// element, drawing it again whenever the element is resized, showing the hover of a heatmap's cell, hiding the labels
+// of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a pan
+// shows.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
+import { load_fonts } from "./bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, Range, Size } from "./common.ts";
-import { type DrawnGraph, graph_to_labeled_figure, type GraphToFigureOptions, point_labels_offsets } from "./graphs.ts";
+import {
+    type DrawnGraph,
+    graph_to_labeled_figure,
+    type GraphToFigureOptions,
+    point_labels_offsets,
+    validate_graph,
+} from "./graphs.ts";
 import { heatmap_cell_hover } from "./heatmaps.ts";
 import { place_point_labels } from "./label_placement.ts";
 import { are_same_ranges, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
@@ -73,6 +81,11 @@ export interface ShowGraphOptions {
     placement?: HeatmapGraphPlacement;
     /** The plotly.js which draws the figure. By default, the global `Plotly`. */
     plotly?: PlotlyLibrary;
+    /**
+     * The bytes of the files of some of the fonts which the figure bundles (see `FigureConfiguration.fonts`), by their
+     * URLs. These fonts are loaded from their bytes, rather than from their URLs.
+     */
+    fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 }
 
 /** A graph which {@link show_graph} shows in an element. */
@@ -130,10 +143,16 @@ interface PlotlyElement extends HTMLElement {
 const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
 
 /**
- * Show a graph in an element of a page, with Plotly. Each dimension which the graph's configuration leaves free (it
- * gives neither its `size` nor its `data_size`) is of the element's client size (inside its borders), but never less
- * than the graph needs (see the `size` of {@link GraphToFigureOptions}). A dimension which the configuration gives
- * keeps its size. The element may hold nothing else.
+ * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
+ * bundles (see `FigureConfiguration.fonts`) are loaded into the page: from their bytes if the options give them, else
+ * from their URLs. An `https:` font is fetched, and checked against its integrity. A `file:` font is loaded from its
+ * file, without a check, since a page can't fetch a `file:` URL. Then the graph is drawn, measuring its texts in these
+ * fonts.
+ *
+ * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
+ * the element's client size (inside its borders), but never less than the graph needs (see the `size` of
+ * {@link GraphToFigureOptions}). A dimension which the configuration gives keeps its size. The element may hold
+ * nothing else.
  *
  * The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
  * which a click on the legend hid stays hidden when the figure is drawn again.
@@ -152,17 +171,24 @@ const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
  *
  * @param element The element.
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, and the plotly.js to draw with.
+ * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn.
+ * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
  */
-export function show_graph(element: HTMLElement, graph: DrawnGraph, options: ShowGraphOptions = {}): ShownGraph {
+export async function show_graph(
+    element: HTMLElement,
+    graph: DrawnGraph,
+    options: ShowGraphOptions = {},
+): Promise<ShownGraph> {
+    validate_graph(graph);
+    await load_fonts(graph.configuration.figure.fonts, options.fonts);
     return show_graph_placing_labels(element, graph, options, place_point_labels);
 }
 
 /**
- * Show a graph in an element of a page, with Plotly (see {@link show_graph}), placing the labels of its points by a
- * given function. This is internal: the tests count the placements through it.
+ * Show a graph in an element of a page, with Plotly (see {@link show_graph}), once its fonts are loaded, placing the
+ * labels of its points by a given function. This is internal: the tests count the placements through it.
  *
  * @param element The element.
  * @param graph The graph.

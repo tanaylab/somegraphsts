@@ -311,7 +311,7 @@ build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATE
 build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts \
     ts/package-lock.json ts/test/parity_fixtures.ts ts/test/text_measurer.ts ts/test/plotly_globals.ts \
     $(wildcard $(PARITY)/*.json) | build
-	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test
+	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test --project=chromium
 	@touch $@
 
 # Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the

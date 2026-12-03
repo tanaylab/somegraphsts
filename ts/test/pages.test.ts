@@ -1,12 +1,18 @@
+import "./plotly_globals.ts";
+
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import {
+    FONTS_ELEMENT_ID,
     GRAPH_MESSAGE_ID,
     graph_to_html,
+    page_fonts,
+    page_fonts_bytes,
     page_message,
     page_message_wire,
     type PageAssets,
@@ -15,9 +21,12 @@ import {
     PLACEMENT_MESSAGE_ID,
     plain_text,
 } from "../src/render/pages.ts";
-import { from_wire, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/render/validations.ts";
+import { FontSpec, from_wire, PointsGraph, to_wire } from "../src/schema/types.ts";
 import type { Wire } from "../src/wire.ts";
+import { fetch_event, font_events, install_font_stubs, LATO_BYTES, remove_font_stubs } from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, wire_case_value } from "./parity_fixtures.ts";
+import { LATO_FONT } from "./text_measurer.ts";
 
 // The sources of the page templates. The small one's URLs and integrities are tokens, which don't matter here.
 const TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "standalone_page.html"), "utf8");
@@ -33,6 +42,23 @@ const ASSETS = {
     somegraphs: "var SomeGraphs = { show_page() { return 'a $& $1 $$ replacement'; } };",
 } satisfies PageAssets;
 
+// The bytes of a font file, which are checked by their SHA-256 hash.
+const FILE_BYTES = new Uint8Array([1, 2, 3, 4, 5]);
+
+// A font of a file, with the integrity of its bytes.
+const FILE_FONT = new FontSpec({
+    family: "File Font",
+    url: "file:///fonts/file_font.ttf",
+    integrity: `sha256-${createHash("sha256").update(FILE_BYTES).digest("base64")}`,
+});
+
+// A font of another file, without an integrity.
+const UNCHECKED_FONT = new FontSpec({ family: "Unchecked Font", url: "file:///fonts/unchecked_font.ttf" });
+
+beforeEach(install_font_stubs);
+
+afterEach(remove_font_stubs);
+
 // The graph of a fixture.
 function fixture_graph(name: string): DrawnGraph {
     return wire_case_value(read_graph_input(name)) as DrawnGraph;
@@ -41,6 +67,13 @@ function fixture_graph(name: string): DrawnGraph {
 // A points graph with a figure title.
 function titled_graph(figure_title: string): PointsGraph {
     return new PointsGraph({ data: { figure_title, x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
+}
+
+// A points graph which bundles fonts.
+function fonts_graph(fonts: readonly FontSpec[]): PointsGraph {
+    const graph = fixture_graph("points") as PointsGraph;
+    graph.configuration.figure.fonts = [...fonts];
+    return graph;
 }
 
 // The text of the element of a page which has an id.
@@ -62,25 +95,32 @@ function wire_contents(wire: Wire): readonly [string, readonly number[][]] {
     return [wire.json, wire.buffers.map((buffer) => Array.from(buffer))];
 }
 
+// The bytes of the fonts which a page holds, by their URLs, as arrays.
+function held_fonts(page: string): [string, number[]][] {
+    const fonts = page_fonts_bytes(JSON.parse(element_text(page, FONTS_ELEMENT_ID)));
+    return [...fonts].map(([url, bytes]) => [url, Array.from(bytes)]);
+}
+
 describe("graph_to_html", () => {
-    it("fills each placeholder of the template once", () => {
+    it("fills each placeholder of the template once", async () => {
         for (const name of PLACEHOLDER_NAMES) {
             assert.equal(TEMPLATE.split(placeholder(name)).length, 2, name);
         }
-        const page = graph_to_html(fixture_graph("points"), ASSETS);
+        const page = await graph_to_html(fixture_graph("points"), ASSETS);
         assert.ok(!page.includes("<!--SOMEGRAPHS_"));
         assert.ok(page.startsWith("<!doctype html>\n"));
         assert.ok(page.includes(`<script>\n            ${ASSETS.plotly}\n        </script>`));
         assert.ok(page.includes(`<script>\n            ${ASSETS.somegraphs}\n        </script>`));
         assert.ok(!page.includes("@font-face"));
+        assert.equal(element_text(page, FONTS_ELEMENT_ID), "{}");
         assert.equal(page_title(page), "SomeGraphs graph");
     });
 
-    it("holds the messages of the graph and its placement", () => {
+    it("holds the messages of the graph and its placement", async () => {
         const name = "heatmap.hclust";
         const graph = fixture_graph(name);
         const placement = read_graph_placement(name);
-        const page = graph_to_html(graph, ASSETS, { placement });
+        const page = await graph_to_html(graph, ASSETS, { placement });
         const graph_wire = page_message_wire(JSON.parse(element_text(page, GRAPH_MESSAGE_ID)), "graph");
         assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, "graph")));
         const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
@@ -89,14 +129,14 @@ describe("graph_to_html", () => {
         assert.deepEqual(wire_contents(to_wire(read_graph, "graph")), wire_contents(to_wire(graph, "graph")));
     });
 
-    it("holds null for the placement of a graph without one", () => {
-        const page = graph_to_html(fixture_graph("points"), ASSETS);
+    it("holds null for the placement of a graph without one", async () => {
+        const page = await graph_to_html(fixture_graph("points"), ASSETS);
         assert.equal(element_text(page, PLACEMENT_MESSAGE_ID), "null");
     });
 
-    it("escapes the title, and each < in the messages", () => {
+    it("escapes the title, and each < in the messages", async () => {
         const graph = titled_graph("</script><!--a & b-->");
-        const page = graph_to_html(graph, ASSETS);
+        const page = await graph_to_html(graph, ASSETS);
         assert.equal(page_title(page), "&lt;/script&gt;&lt;!--a &amp; b--&gt;");
         const message = element_text(page, GRAPH_MESSAGE_ID);
         assert.ok(!message.includes("<"));
@@ -105,55 +145,122 @@ describe("graph_to_html", () => {
         assert.equal(from_wire("PointsGraph", wire.json, wire.buffers).data.figure_title, "</script><!--a & b-->");
     });
 
-    it("titles the page by the figure's title as plain text, or by the given title", () => {
+    it("titles the page by the figure's title as plain text, or by the given title", async () => {
         const graph = titled_graph("<b>Cells</b> &amp; genes<br>(UMAP)");
-        assert.equal(page_title(graph_to_html(graph, ASSETS)), "Cells &amp; genes (UMAP)");
-        assert.equal(page_title(graph_to_html(graph, ASSETS, { title: "A <title>" })), "A &lt;title&gt;");
+        assert.equal(page_title(await graph_to_html(graph, ASSETS)), "Cells &amp; genes (UMAP)");
+        assert.equal(page_title(await graph_to_html(graph, ASSETS, { title: "A <title>" })), "A &lt;title&gt;");
         graph.data.figure_title = " <br> ";
-        assert.equal(page_title(graph_to_html(graph, ASSETS)), "SomeGraphs graph");
+        assert.equal(page_title(await graph_to_html(graph, ASSETS)), "SomeGraphs graph");
     });
 
-    it("rejects a script which can't be in an inline script element", () => {
+    it("rejects a script which can't be in an inline script element", async () => {
         const graph = fixture_graph("points");
         for (const script of ["a('</script>')", "a('</SCRIPT')", "a('<!--', '<script>')", "a('<!--\n<Script/')"]) {
-            assert.throws(
-                () => graph_to_html(graph, { ...ASSETS, plotly: script }),
+            await assert.rejects(
+                graph_to_html(graph, { ...ASSETS, plotly: script }),
                 new Error("the plotly script of the assets can't be in an inline script element"),
             );
-            assert.throws(
-                () => graph_to_html(graph, { ...ASSETS, somegraphs: script }),
+            await assert.rejects(
+                graph_to_html(graph, { ...ASSETS, somegraphs: script }),
                 new Error("the somegraphs script of the assets can't be in an inline script element"),
             );
         }
         for (const script of ["a('<!--')", "a('<script>')", "a('<!--', '<scripts')", "a('<script>', '<!--')"]) {
-            graph_to_html(graph, { ...ASSETS, plotly: script });
+            await graph_to_html(graph, { ...ASSETS, plotly: script });
         }
     });
 
-    it("rejects a template without each placeholder once", () => {
+    it("rejects a template without each placeholder once", async () => {
         const graph = fixture_graph("points");
         const title = placeholder("TITLE");
-        assert.throws(
-            () => graph_to_html(graph, { ...ASSETS, template: TEMPLATE.replace(title, "") }),
+        await assert.rejects(
+            graph_to_html(graph, { ...ASSETS, template: TEMPLATE.replace(title, "") }),
             new Error("not a standalone page template: it has 0 placeholders of TITLE"),
         );
-        assert.throws(
-            () => graph_to_html(graph, { ...ASSETS, template: TEMPLATE.replace(title, title + title) }),
+        await assert.rejects(
+            graph_to_html(graph, { ...ASSETS, template: TEMPLATE.replace(title, title + title) }),
             new Error("not a standalone page template: it has 2 placeholders of TITLE"),
         );
     });
 
-    it("rejects a standalone page without one of its assets", () => {
+    it("rejects a standalone page without one of its assets", async () => {
         const graph = fixture_graph("points");
         for (const name of ["plotly", "somegraphs"]) {
-            assert.throws(
-                () => graph_to_html(graph, { ...ASSETS, [name]: undefined }),
+            await assert.rejects(
+                graph_to_html(graph, { ...ASSETS, [name]: undefined }),
                 new Error(`a standalone page needs the ${name} asset`),
             );
         }
     });
 
-    it("fills each placeholder of the small template once, with the template alone", () => {
+    it("holds the bytes of each font of a standalone page: given, or fetched once with its integrity", async () => {
+        const graph = fonts_graph([LATO_FONT, FILE_FONT, UNCHECKED_FONT, LATO_FONT]);
+        const unchecked_bytes = new Uint8Array([6, 7]);
+        const fonts = new Map([
+            [FILE_FONT.url, FILE_BYTES],
+            [UNCHECKED_FONT.url, unchecked_bytes],
+        ]);
+        const page = await graph_to_html(graph, { ...ASSETS, fonts });
+        assert.deepEqual(held_fonts(page), [
+            [LATO_FONT.url, Array.from(LATO_BYTES)],
+            [FILE_FONT.url, Array.from(FILE_BYTES)],
+            [UNCHECKED_FONT.url, Array.from(unchecked_bytes)],
+        ]);
+        assert.deepEqual(font_events, [fetch_event(LATO_FONT.url, LATO_FONT.integrity as string)]);
+
+        font_events.length = 0;
+        const given_page = await graph_to_html(fonts_graph([LATO_FONT]), {
+            ...ASSETS,
+            fonts: new Map([[LATO_FONT.url, LATO_BYTES]]),
+        });
+        assert.deepEqual(held_fonts(given_page), [[LATO_FONT.url, Array.from(LATO_BYTES)]]);
+        assert.deepEqual(font_events, []);
+    });
+
+    it("rejects a font of a standalone page whose bytes aren't of its integrity", async () => {
+        const tampered = Uint8Array.from(LATO_BYTES);
+        tampered[0] = (tampered[0] as number) ^ 1;
+        await assert.rejects(
+            graph_to_html(fonts_graph([LATO_FONT]), { ...ASSETS, fonts: new Map([[LATO_FONT.url, tampered]]) }),
+            new Error(`the font of the URL: ${LATO_FONT.url}\nisn't of the integrity: ${String(LATO_FONT.integrity)}`),
+        );
+        await assert.rejects(
+            graph_to_html(fonts_graph([FILE_FONT]), { ...ASSETS, fonts: new Map([[FILE_FONT.url, LATO_BYTES]]) }),
+            new Error(`the font of the URL: ${FILE_FONT.url}\nisn't of the integrity: ${String(FILE_FONT.integrity)}`),
+        );
+    });
+
+    it("rejects a font of a standalone page which can't be fetched", async () => {
+        const font = new FontSpec({
+            family: LATO_FONT.family,
+            url: "https://fonts.example/missing.woff2",
+            integrity: LATO_FONT.integrity,
+        });
+        await assert.rejects(
+            graph_to_html(fonts_graph([font]), ASSETS),
+            new Error(`can't fetch the font: ${font.url}\nTypeError: fetch failed`),
+        );
+        globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
+        await assert.rejects(
+            graph_to_html(fonts_graph([LATO_FONT]), ASSETS),
+            new Error(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
+        );
+    });
+
+    it("rejects a file: font of a standalone page whose bytes aren't given", async () => {
+        await assert.rejects(
+            graph_to_html(fonts_graph([UNCHECKED_FONT]), ASSETS),
+            new Error(`a standalone page needs the bytes of the font: ${UNCHECKED_FONT.url}`),
+        );
+    });
+
+    it("rejects an invalid font of a standalone page", async () => {
+        const font = new FontSpec({ family: "A", url: "http://fonts.example/a.woff2" });
+        await assert.rejects(graph_to_html(fonts_graph([LATO_FONT, font]), ASSETS), InvalidGraphError);
+        assert.deepEqual(font_events, []);
+    });
+
+    it("fills each placeholder of the small template once, with the template alone", async () => {
         for (const name of PLACEHOLDER_NAMES) {
             const count = SMALL_PLACEHOLDER_NAMES.includes(name) ? 1 : 0;
             assert.equal(SMALL_TEMPLATE.split(placeholder(name)).length, count + 1, name);
@@ -161,7 +268,7 @@ describe("graph_to_html", () => {
         const name = "heatmap.hclust";
         const graph = fixture_graph(name);
         const placement = read_graph_placement(name);
-        const page = graph_to_html(graph, { template: SMALL_TEMPLATE }, { placement, is_standalone: false });
+        const page = await graph_to_html(graph, { template: SMALL_TEMPLATE }, { placement, is_standalone: false });
         assert.ok(!page.includes("<!--SOMEGRAPHS_"));
         assert.ok(page.startsWith("<!doctype html>\n"));
         assert.equal(page_title(page), "SomeGraphs graph");
@@ -169,7 +276,7 @@ describe("graph_to_html", () => {
         assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, "graph")));
         const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
         assert.deepEqual(wire_contents(placement_wire), wire_contents(to_wire(placement, "placement")));
-        const with_assets = graph_to_html(
+        const with_assets = await graph_to_html(
             graph,
             { ...ASSETS, template: SMALL_TEMPLATE },
             { placement, is_standalone: false },
@@ -177,22 +284,35 @@ describe("graph_to_html", () => {
         assert.equal(with_assets, page);
     });
 
-    it("escapes the title of a small page, and each < in its messages", () => {
+    it("holds no fonts in a small page, and fetches none", async () => {
+        const page = await graph_to_html(
+            fonts_graph([LATO_FONT, UNCHECKED_FONT]),
+            { template: SMALL_TEMPLATE },
+            { is_standalone: false },
+        );
+        assert.throws(
+            () => element_text(page, FONTS_ELEMENT_ID),
+            new Error(`no element #${FONTS_ELEMENT_ID} in the page`),
+        );
+        assert.deepEqual(font_events, []);
+    });
+
+    it("escapes the title of a small page, and each < in its messages", async () => {
         const graph = titled_graph("</script><!--a & b-->");
-        const page = graph_to_html(graph, { template: SMALL_TEMPLATE }, { is_standalone: false });
+        const page = await graph_to_html(graph, { template: SMALL_TEMPLATE }, { is_standalone: false });
         assert.equal(page_title(page), "&lt;/script&gt;&lt;!--a &amp; b--&gt;");
         assert.equal(element_text(page, PLACEMENT_MESSAGE_ID), "null");
         assert.ok(!element_text(page, GRAPH_MESSAGE_ID).includes("<"));
     });
 
-    it("rejects a template of the other kind", () => {
+    it("rejects a template of the other kind", async () => {
         const graph = fixture_graph("points");
-        assert.throws(
-            () => graph_to_html(graph, { ...ASSETS, template: SMALL_TEMPLATE }),
+        await assert.rejects(
+            graph_to_html(graph, { ...ASSETS, template: SMALL_TEMPLATE }),
             new Error("not a standalone page template: it has 0 placeholders of PLOTLY"),
         );
-        assert.throws(
-            () => graph_to_html(graph, { template: TEMPLATE }, { is_standalone: false }),
+        await assert.rejects(
+            graph_to_html(graph, { template: TEMPLATE }, { is_standalone: false }),
             new Error("not a small page template: it has 1 placeholders of PLOTLY"),
         );
     });
@@ -214,6 +334,33 @@ describe("page_message", () => {
             assert.throws(
                 () => page_message_wire(message, "graph"),
                 new Error('the graph of the page isn\'t {"message": ..., "buffers": [<base64>, ...]}'),
+            );
+        }
+    });
+});
+
+describe("page_fonts", () => {
+    it("holds the bytes of each font in base64 by its URL, with each < escaped", () => {
+        const fonts = new Map([
+            ["file:///a<b>.ttf", new Uint8Array([1, 2, 3])],
+            ["https://fonts.example/c.woff2", new Uint8Array([])],
+        ]);
+        const text = page_fonts(fonts);
+        assert.equal(text, '{"file:///a\\u003cb>.ttf":"AQID","https://fonts.example/c.woff2":""}');
+        assert.deepEqual(
+            [...page_fonts_bytes(JSON.parse(text))].map(([url, bytes]) => [url, Array.from(bytes)]),
+            [
+                ["file:///a<b>.ttf", [1, 2, 3]],
+                ["https://fonts.example/c.woff2", []],
+            ],
+        );
+    });
+
+    it("rejects fonts of another shape", () => {
+        for (const fonts of [null, 1, "a", [], ["AQID"], { a: 1 }, { a: "AQID", b: null }]) {
+            assert.throws(
+                () => page_fonts_bytes(fonts),
+                new Error('the fonts of the page aren\'t {"<url>": "<base64>", ...}'),
             );
         }
     });

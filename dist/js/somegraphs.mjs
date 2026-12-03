@@ -80908,6 +80908,9 @@ var text_measurer = null;
 var cached_widths = /* @__PURE__ */ new Map();
 function set_text_measurer(measurer) {
   text_measurer = measurer;
+  forget_text_widths();
+}
+function forget_text_widths() {
   cached_widths.clear();
 }
 function text_width(text, font_size, font_family) {
@@ -90240,6 +90243,19 @@ function push_point_labels_annotations(layout, graph, options) {
 }
 
 // src/render/graphs.ts
+function validate_graph(graph) {
+  if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
+    validate_scatters_graph(graph);
+  } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
+    validate_any_bars_graph(graph);
+  } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
+    validate_any_distribution_graph(graph);
+  } else if (graph instanceof HeatmapGraph) {
+    validate_heatmap_graph(graph);
+  } else {
+    throw not_drawn_graph_error();
+  }
+}
 function not_drawn_graph_error() {
   return new Error(
     "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph or HeatmapGraph"
@@ -90297,11 +90313,56 @@ function validate_free_size(free_size) {
   }
 }
 
+// src/render/bundled_fonts.ts
+async function fetched_font(font) {
+  let response;
+  try {
+    response = await fetch(font.url, { integrity: font.integrity ?? "", mode: "cors" });
+  } catch (error) {
+    throw new Error(`can't fetch the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  if (!response.ok) {
+    throw new Error(`can't fetch the font: ${font.url}
+its status is ${String(response.status)}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+async function load_fonts(fonts, given_bytes) {
+  if (fonts.length === 0) {
+    return;
+  }
+  const faces = await Promise.all(fonts.map(async (font) => loaded_face(font, given_bytes?.get(font.url))));
+  for (const face of faces) {
+    document.fonts.add(face);
+  }
+  forget_text_widths();
+}
+async function loaded_face(font, bytes) {
+  let source;
+  if (bytes !== void 0) {
+    source = bytes;
+  } else if (font.url.startsWith("file:")) {
+    source = `url("${new URL(font.url).href}")`;
+  } else {
+    source = await fetched_font(font);
+  }
+  const face = new FontFace(font.family, source);
+  try {
+    await face.load();
+  } catch (error) {
+    throw new Error(`can't load the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  return face;
+}
+
 // src/render/pages.ts
 var GRAPH_ELEMENT_ID = "somegraphs-graph";
 var GRAPH_MESSAGE_ID = "somegraphs-graph-message";
 var PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
-var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "GRAPH", "PLACEMENT"];
+var FONTS_ELEMENT_ID = "somegraphs-fonts";
+var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "GRAPH", "PLACEMENT"];
 var DEFAULT_TITLE = "SomeGraphs graph";
 var BASE64_CHUNK_SIZE = 8192;
 var PLOTLY_TAGS = /* @__PURE__ */ new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
@@ -90321,7 +90382,7 @@ var NAMED_ENTITIES = /* @__PURE__ */ new Map([
 var LINE_BREAK = /\r\n?|\n/g;
 var SCRIPT_END = /<\/script/i;
 var SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
-function graph_to_html(graph, assets, options = {}) {
+async function graph_to_html(graph, assets, options = {}) {
   const placement = options.placement;
   const is_standalone = options.is_standalone ?? true;
   const values = {
@@ -90332,6 +90393,7 @@ function graph_to_html(graph, assets, options = {}) {
   if (is_standalone) {
     values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
     values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
+    values.FONTS = page_fonts(await checked_fonts(graph.configuration.figure.fonts, assets.fonts));
   }
   const kind = is_standalone ? "standalone" : "small";
   let page = assets.template;
@@ -90362,6 +90424,35 @@ function inline_script(name, script) {
   }
   return script;
 }
+async function checked_fonts(fonts, given_bytes) {
+  fonts.forEach((font, index) => {
+    validate_font_spec(["configuration", "figure", "fonts", index], font);
+  });
+  const checked = /* @__PURE__ */ new Map();
+  for (const font of fonts) {
+    let bytes = given_bytes?.get(font.url) ?? checked.get(font.url);
+    if (bytes === void 0) {
+      if (font.url.startsWith("file:")) {
+        throw new Error(`a standalone page needs the bytes of the font: ${font.url}`);
+      }
+      bytes = await fetched_font(font);
+    }
+    await check_integrity(font, bytes);
+    checked.set(font.url, bytes);
+  }
+  return checked;
+}
+async function check_integrity(font, bytes) {
+  if (font.integrity === null) {
+    return;
+  }
+  const [algorithm = "", digest = ""] = font.integrity.split("-");
+  const actual = base64(new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes)));
+  if (actual !== digest) {
+    throw new Error(`the font of the URL: ${font.url}
+isn't of the integrity: ${font.integrity}`);
+  }
+}
 function page_message(wire) {
   const buffers = wire.buffers.map((buffer) => `"${base64(buffer)}"`);
   return `{"message":${wire.json},"buffers":[${buffers.join(",")}]}`.replaceAll("<", "\\u003c");
@@ -90372,8 +90463,18 @@ function page_message_wire(message, name) {
   }
   return {
     json: JSON.stringify(message.message),
-    buffers: message.buffers.map((buffer) => Uint8Array.from(atob(buffer), char_code))
+    buffers: message.buffers.map(base64_bytes)
   };
+}
+function page_fonts(fonts) {
+  const entries = [...fonts].map(([url, bytes]) => [url, base64(bytes)]);
+  return JSON.stringify(Object.fromEntries(entries)).replaceAll("<", "\\u003c");
+}
+function page_fonts_bytes(fonts) {
+  if (typeof fonts !== "object" || fonts === null || Array.isArray(fonts) || !Object.values(fonts).every((text) => typeof text === "string")) {
+    throw new Error(`the fonts of the page aren't {"<url>": "<base64>", ...}`);
+  }
+  return new Map(Object.entries(fonts).map(([url, text]) => [url, base64_bytes(text)]));
 }
 function is_page_message(message) {
   if (typeof message !== "object" || message === null || !("message" in message) || !("buffers" in message)) {
@@ -90384,6 +90485,9 @@ function is_page_message(message) {
 }
 function char_code(character) {
   return character.charCodeAt(0);
+}
+function base64_bytes(text) {
+  return Uint8Array.from(atob(text), char_code);
 }
 function base64(bytes) {
   let binary = "";
@@ -90426,7 +90530,9 @@ function decoded_entity(entity, name) {
 
 // src/render/show_graph.ts
 var AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
-function show_graph(element, graph, options = {}) {
+async function show_graph(element, graph, options = {}) {
+  validate_graph(graph);
+  await load_fonts(graph.configuration.figure.fonts, options.fonts);
   return show_graph_placing_labels(element, graph, options, place_point_labels);
 }
 function show_graph_placing_labels(element, graph, options, place) {
@@ -90650,7 +90756,7 @@ function show_hover_label(plotly, element, point, text) {
 }
 
 // src/render/show_page.ts
-function show_page() {
+async function show_page() {
   const element = page_element(GRAPH_ELEMENT_ID);
   try {
     const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
@@ -90659,8 +90765,20 @@ function show_page() {
     }
     const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
     const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
-    const placement = placement_wire === null ? null : from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, "placement");
-    return show_graph(element, graph, placement === null ? {} : { placement });
+    const options = {};
+    if (placement_wire !== null) {
+      options.placement = from_wire(
+        "HeatmapGraphPlacement",
+        placement_wire.json,
+        placement_wire.buffers,
+        "placement"
+      );
+    }
+    const fonts = held_fonts(graph.configuration.figure.fonts);
+    if (fonts !== null) {
+      options.fonts = fonts;
+    }
+    return await show_graph(element, graph, options);
   } catch (error) {
     element.style.whiteSpace = "pre-wrap";
     element.textContent = String(error);
@@ -90677,6 +90795,19 @@ function page_element(id) {
 function element_wire(id, name) {
   const message = JSON.parse(page_element(id).textContent);
   return message === null ? null : page_message_wire(message, name);
+}
+function held_fonts(fonts) {
+  const element = document.getElementById(FONTS_ELEMENT_ID);
+  if (element === null) {
+    return null;
+  }
+  const bytes = page_fonts_bytes(JSON.parse(element.textContent));
+  for (const font of fonts) {
+    if (!bytes.has(font.url)) {
+      throw new Error(`the page has no bytes of the font: ${font.url}`);
+    }
+  }
+  return bytes;
 }
 
 // src/index.ts

@@ -1,3 +1,5 @@
+import "../test/plotly_globals.ts";
+
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,12 +17,15 @@ import {
 } from "../src/render/pages.ts";
 import { PointsGraph } from "../src/schema/types.ts";
 import { read_graph_placement, read_invalid_fixture, wire_case_value } from "../test/parity_fixtures.ts";
+import { LATO_FONT, LATO_WOFF2_PATH } from "../test/text_measurer.ts";
 import {
     drawn_size,
+    expect_drawn_in_lato,
     fixture_graph,
     font_faces,
     graph_element_text,
     KIND_FIXTURES,
+    lato_graph,
     ROOT,
     window_size,
 } from "./page_tools.ts";
@@ -44,9 +49,14 @@ test.afterAll(() => {
 });
 
 // Write the standalone page of a graph. Return its URL.
-function write_page(name: string, graph: DrawnGraph, options: GraphToHtmlOptions = {}): string {
+async function write_page(
+    name: string,
+    graph: DrawnGraph,
+    options: GraphToHtmlOptions = {},
+    assets: PageAssets = ASSETS,
+): Promise<string> {
     const path = join(pages_directory, `${name}.html`);
-    writeFileSync(path, graph_to_html(graph, ASSETS, options));
+    writeFileSync(path, await graph_to_html(graph, assets, options));
     return pathToFileURL(path).href;
 }
 
@@ -85,7 +95,7 @@ for (const [kind, name] of KIND_FIXTURES) {
             graph.configuration.figure.size = { width: null, height: null };
         }
         const options = name.startsWith("heatmap") ? { placement: read_graph_placement(name) } : {};
-        const { requests, errors } = await open_offline(page, write_page(name, graph, options));
+        const { requests, errors } = await open_offline(page, await write_page(name, graph, options));
         await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
         expect(await font_faces(page)).toEqual([]);
 
@@ -98,11 +108,24 @@ for (const [kind, name] of KIND_FIXTURES) {
 
 test("a standalone page shows the error of an invalid graph", async ({ page }) => {
     const graph = wire_case_value(read_invalid_fixture("points.invalid.continuous.explicit")) as DrawnGraph;
-    const { requests, errors } = await open_offline(page, write_page("invalid", graph));
+    const { requests, errors } = await open_offline(page, await write_page("invalid", graph));
     await expect.poll(() => errors.length).toBe(1);
     const error = errors[0] as Error;
     expect(error.message).not.toBe("");
     expect(await graph_element_text(page)).toBe(`InvalidGraphError: ${error.message}`);
     expect(await drawn_size(page)).toBeNull();
     expect(requests).toEqual([]);
+});
+
+test("a standalone page with a bundled font draws its texts in it, offline", async ({
+    page,
+    browserName: browser_name,
+}) => {
+    const fonts = new Map([[LATO_FONT.url, new Uint8Array(readFileSync(LATO_WOFF2_PATH))]]);
+    const url = await write_page("bundled_font", lato_graph(LATO_FONT), {}, { ...ASSETS, fonts });
+    const { requests, errors } = await open_offline(page, url);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    await expect_drawn_in_lato(page, browser_name);
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
 });

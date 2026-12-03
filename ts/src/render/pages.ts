@@ -1,8 +1,11 @@
 // Writing a graph as an HTML page (standalone or small), which shows it through `show_page`: the page templates'
-// placeholders, the messages which hold the graph and its placement, and the page's title.
+// placeholders, the messages which hold the graph and its placement, the bytes of the fonts which its figure bundles,
+// and the page's title.
 
-import { type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
+import { type FontSpec, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
+import { fetched_font } from "./bundled_fonts.ts";
+import { validate_font_spec } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 
 /** The id of the element of a page which shows its graph. */
@@ -15,10 +18,16 @@ export const GRAPH_MESSAGE_ID = "somegraphs-graph-message";
 export const PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
 
 /**
+ * The id of the element of a standalone page which holds the bytes of the fonts which its graph's figure bundles (see
+ * {@link page_fonts}). A small page has no such element.
+ */
+export const FONTS_ELEMENT_ID = "somegraphs-fonts";
+
+/**
  * The names of the placeholders of the page templates, each in a comment `<!--SOMEGRAPHS_<name>-->`. The standalone
  * template holds them all. The small template holds only `TITLE`, `GRAPH` and `PLACEMENT`.
  */
-export const PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "GRAPH", "PLACEMENT"] as const;
+export const PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "GRAPH", "PLACEMENT"] as const;
 
 // The name of a placeholder of the page templates.
 type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number];
@@ -77,6 +86,12 @@ export interface PageAssets {
      * page requires it.
      */
     readonly somegraphs?: string;
+    /**
+     * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
+     * by their URLs. A standalone page requires those of its `file:` fonts, since this can't read files. It fetches
+     * those of its `https:` fonts which aren't given.
+     */
+    readonly fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 }
 
 /** The options of {@link graph_to_html}. */
@@ -100,22 +115,36 @@ export interface GraphToHtmlOptions {
  * which shows the graph through {@link show_graph}, and shows any error (e.g. an {@link InvalidGraphError}) in the
  * page.
  *
- * A standalone page holds all its assets, so it works offline. A small page loads plotly.js and the bundle from
- * jsDelivr, each at the exact version which this package's build pinned, and checks each by its subresource integrity.
- * Without them (e.g. offline), it shows a message which asks for the standalone page instead. Neither page holds a
- * font: the browser draws the texts with its own fonts, and the layout measures them in the same fonts.
+ * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
+ * bundles (see `FigureConfiguration.fonts`). The bytes of a `file:` font must be given. Those of an `https:` font are
+ * fetched, unless they are given. The bytes of each font with an integrity are checked against it.
+ *
+ * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
+ * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows a message which asks
+ * for the standalone page instead. It holds no font: it loads the figure's fonts from their URLs when it shows the
+ * graph (see {@link show_graph}).
+ *
+ * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
+ * fonts.
  *
  * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
- * and its placement are checked as {@link to_wire} checks them. The page validates the graph when it shows it.
+ * and its placement are checked as {@link to_wire} checks them, and the fonts of a standalone page as
+ * {@link show_graph} checks them. The page validates the graph when it shows it.
  *
  * @param graph The graph.
  * @param assets The files of the page. A small page needs only the template.
  * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
- * @throws {Error} If a standalone page lacks an asset, a script of the assets can't be in an inline script, or the
- * template doesn't hold each placeholder of its kind once (and none of the other kind).
+ * @throws {InvalidGraphError} If a font of a standalone page is invalid.
+ * @throws {Error} If a standalone page lacks an asset (a script, or the bytes of a `file:` font), a script of the
+ * assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
+ * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity.
  */
-export function graph_to_html(graph: DrawnGraph, assets: PageAssets, options: GraphToHtmlOptions = {}): string {
+export async function graph_to_html(
+    graph: DrawnGraph,
+    assets: PageAssets,
+    options: GraphToHtmlOptions = {},
+): Promise<string> {
     const placement = options.placement;
     const is_standalone = options.is_standalone ?? true;
     const values: Partial<Record<PlaceholderName, string>> = {
@@ -126,6 +155,7 @@ export function graph_to_html(graph: DrawnGraph, assets: PageAssets, options: Gr
     if (is_standalone) {
         values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
         values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
+        values.FONTS = page_fonts(await checked_fonts(graph.configuration.figure.fonts, assets.fonts));
     }
     const kind = is_standalone ? "standalone" : "small";
     let page = assets.template;
@@ -169,6 +199,43 @@ function inline_script(name: string, script: string): string {
     return script;
 }
 
+// The bytes of the fonts of a standalone page, by their URLs: given, or fetched from an `https:` URL. Fail if a font
+// is invalid, the bytes of a `file:` font aren't given, or the bytes of a font aren't of its integrity.
+async function checked_fonts(
+    fonts: readonly FontSpec[],
+    given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
+): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+    fonts.forEach((font, index) => {
+        validate_font_spec(["configuration", "figure", "fonts", index], font);
+    });
+    const checked = new Map<string, Uint8Array<ArrayBuffer>>();
+    for (const font of fonts) {
+        let bytes = given_bytes?.get(font.url) ?? checked.get(font.url);
+        if (bytes === undefined) {
+            if (font.url.startsWith("file:")) {
+                throw new Error(`a standalone page needs the bytes of the font: ${font.url}`);
+            }
+            bytes = await fetched_font(font);
+        }
+        await check_integrity(font, bytes);
+        checked.set(font.url, bytes);
+    }
+    return checked;
+}
+
+// Check that the bytes of a font are of its integrity, if it has one.
+async function check_integrity(font: FontSpec, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
+    if (font.integrity === null) {
+        return;
+    }
+    // A valid integrity is `sha<bits>-<base64 digest>`, and WebCrypto names its algorithm `SHA-<bits>`.
+    const [algorithm = "", digest = ""] = font.integrity.split("-");
+    const actual = base64(new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes)));
+    if (actual !== digest) {
+        throw new Error(`the font of the URL: ${font.url}\nisn't of the integrity: ${font.integrity}`);
+    }
+}
+
 /**
  * The text of a message of a page: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`, holding the JSON of a
  * value's wire form as is, and its binary buffers in base64. Each `<` is written as its JSON escape (a backslash, then
@@ -195,8 +262,38 @@ export function page_message_wire(message: unknown, name: string): Wire {
     }
     return {
         json: JSON.stringify(message.message),
-        buffers: message.buffers.map((buffer) => Uint8Array.from(atob(buffer), char_code)),
+        buffers: message.buffers.map(base64_bytes),
     };
+}
+
+/**
+ * The text of the fonts of a standalone page: `{"<url>": "<base64>", ...}`, holding the bytes of each font in base64,
+ * by its URL. Each `<` is written as its JSON escape, as in {@link page_message}.
+ *
+ * @param fonts The bytes of the fonts, by their URLs.
+ * @returns The text.
+ */
+export function page_fonts(fonts: ReadonlyMap<string, Uint8Array>): string {
+    const entries = [...fonts].map(([url, bytes]) => [url, base64(bytes)] as const);
+    return JSON.stringify(Object.fromEntries(entries)).replaceAll("<", "\\u003c");
+}
+
+/**
+ * The bytes of the fonts of a standalone page, by their URLs, from their parsed text (see {@link page_fonts}).
+ *
+ * @param fonts The parsed text.
+ * @returns The bytes of the fonts, by their URLs.
+ */
+export function page_fonts_bytes(fonts: unknown): Map<string, Uint8Array<ArrayBuffer>> {
+    if (
+        typeof fonts !== "object" ||
+        fonts === null ||
+        Array.isArray(fonts) ||
+        !Object.values(fonts).every((text) => typeof text === "string")
+    ) {
+        throw new Error('the fonts of the page aren\'t {"<url>": "<base64>", ...}');
+    }
+    return new Map(Object.entries(fonts as Record<string, string>).map(([url, text]) => [url, base64_bytes(text)]));
 }
 
 // Whether a parsed JSON value has the shape of a message of a page.
@@ -211,6 +308,11 @@ function is_page_message(message: unknown): message is { readonly message: unkno
 // The code of the first (only) character of a string.
 function char_code(character: string): number {
     return character.charCodeAt(0);
+}
+
+// The bytes of a base64 text.
+function base64_bytes(text: string): Uint8Array<ArrayBuffer> {
+    return Uint8Array.from(atob(text), char_code);
 }
 
 // The base64 of some bytes.

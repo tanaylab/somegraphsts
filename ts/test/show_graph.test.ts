@@ -14,9 +14,20 @@ import {
 import { place_point_labels } from "../src/render/label_placement.ts";
 import type { PointLabelsPlacer } from "../src/render/scatters.ts";
 import { type PlotlyLibrary, show_graph, show_graph_placing_labels } from "../src/render/show_graph.ts";
+import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import { FontSpec, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import {
+    BROKEN_FAMILY,
+    fetch_event,
+    font_events,
+    install_font_stubs,
+    LATO_BYTES,
+    remove_font_stubs,
+    STUB_FONT_SET,
+} from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, read_invalid_fixture, wire_case_value } from "./parity_fixtures.ts";
+import { harfbuzz_text_width, LATO_FONT } from "./text_measurer.ts";
 
 // A call of the stub Plotly: its name and its arguments.
 type PlotlyCall = readonly [string, ...unknown[]];
@@ -196,13 +207,16 @@ beforeEach(() => {
     page_globals["cancelAnimationFrame"] = (request: number) => {
         frames.delete(request);
     };
+    page_globals["document"] = { fonts: STUB_FONT_SET };
+    install_font_stubs();
 });
 
 afterEach(() => {
-    for (const name of ["ResizeObserver", "requestAnimationFrame", "cancelAnimationFrame", "Plotly"]) {
+    for (const name of ["ResizeObserver", "requestAnimationFrame", "cancelAnimationFrame", "Plotly", "document"]) {
         // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the globals of a page.
         delete page_globals[name];
     }
+    remove_font_stubs();
 });
 
 // The graph of a fixture.
@@ -217,47 +231,49 @@ function the_observer(): StubResizeObserver {
 }
 
 describe("show_graph", () => {
-    it("draws the figure at the element's client size", () => {
+    it("draws the figure at the element's client size", async () => {
         const calls: PlotlyCall[] = [];
         const graph = fixture_graph("points");
         const element = new StubElement(640, 480);
-        show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+        await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
         assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
         assert.equal(the_observer().observed, element);
     });
 
-    it("draws with the global Plotly by default, and fails without it", () => {
+    it("draws with the global Plotly by default, and fails without it", async () => {
         const graph = fixture_graph("points");
         const element = new StubElement(640, 480);
-        assert.throws(
-            () => show_graph(element.element, graph),
+        await assert.rejects(
+            show_graph(element.element, graph),
             new Error("can't show a graph without plotly.js: no plotly option, and no global Plotly"),
         );
         const calls: PlotlyCall[] = [];
         page_globals["Plotly"] = stub_plotly(calls);
-        show_graph(element.element, graph);
+        await show_graph(element.element, graph);
         assert.deepEqual(
             calls.map(([name]) => name),
             ["newPlot"],
         );
     });
 
-    it("propagates an invalid graph's error", () => {
+    it("propagates an invalid graph's error, before loading its fonts", async () => {
         const calls: PlotlyCall[] = [];
         const graph = wire_case_value(read_invalid_fixture("points.invalid.continuous.explicit"));
         assert.ok(graph instanceof PointsGraph);
-        assert.throws(
-            () => show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly(calls) }),
+        graph.configuration.figure.fonts = [LATO_FONT];
+        await assert.rejects(
+            show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly(calls) }),
             InvalidGraphError,
         );
         assert.deepEqual(calls, []);
+        assert.deepEqual(font_events, []);
     });
 
-    it("draws the figure again at most once per animation frame, when the client size changes", () => {
+    it("draws the figure again at most once per animation frame, when the client size changes", async () => {
         const calls: PlotlyCall[] = [];
         const graph = fixture_graph("points.continuous.log2.legend.width");
         const element = new StubElement(640, 480);
-        show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+        await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
         const observer = the_observer();
         observer.trigger();
         run_frames();
@@ -273,10 +289,10 @@ describe("show_graph", () => {
         assert.deepEqual([figure.layout["width"], figure.layout["height"]], [900, 520]);
     });
 
-    it("stops when closed", () => {
+    it("stops when closed", async () => {
         const calls: PlotlyCall[] = [];
         const element = new StubElement(640, 480);
-        const shown = show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly(calls) });
+        const shown = await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly(calls) });
         const observer = the_observer();
         element.client_width = 700;
         observer.trigger();
@@ -291,6 +307,127 @@ describe("show_graph", () => {
         assert.throws(() => {
             shown.close();
         }, new Error("can't close a shown graph twice"));
+    });
+
+    describe("of a graph which bundles fonts", () => {
+        // A font of a file, whose URL holds a space and quotes.
+        const FILE_FONT = new FontSpec({ family: "File Font", url: 'file:///fonts/a "b".ttf' });
+
+        // A font of an https: URL, whose bytes the tests give.
+        const GIVEN_FONT = new FontSpec({
+            family: "Given Font",
+            url: "https://fonts.example/given.woff2",
+            integrity: LATO_FONT.integrity,
+        });
+
+        // A points graph which bundles fonts.
+        function fonts_graph(fonts: readonly FontSpec[]): PointsGraph {
+            const graph = fixture_graph("points");
+            assert.ok(graph instanceof PointsGraph);
+            graph.configuration.figure.fonts = [...fonts];
+            return graph;
+        }
+
+        // A stub Plotly which records its calls, and also records drawing a figure as a font event.
+        function recording_plotly(calls: PlotlyCall[]): PlotlyLibrary {
+            const plotly = stub_plotly(calls);
+            return {
+                ...plotly,
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                newPlot: (element, figure) => {
+                    font_events.push("newPlot");
+                    return plotly.newPlot(element, figure);
+                },
+            };
+        }
+
+        // Expect showing a graph which bundles a font to fail with an error, drawing nothing and adding no font.
+        async function expect_font_error(
+            font: FontSpec,
+            error: Error,
+            fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+        ): Promise<void> {
+            const calls: PlotlyCall[] = [];
+            const options = { plotly: stub_plotly(calls), ...(fonts === undefined ? {} : { fonts }) };
+            await assert.rejects(show_graph(new StubElement(640, 480).element, fonts_graph([font]), options), error);
+            assert.deepEqual(calls, []);
+            assert.ok(!font_events.some((event) => event.startsWith("add ")));
+        }
+
+        it("loads the fonts into the page before drawing: from given bytes, fetched, or from a file", async () => {
+            const calls: PlotlyCall[] = [];
+            const graph = fonts_graph([LATO_FONT, FILE_FONT, GIVEN_FONT]);
+            await show_graph(new StubElement(640, 480).element, graph, {
+                plotly: recording_plotly(calls),
+                fonts: new Map([[GIVEN_FONT.url, new Uint8Array([1, 2, 3])]]),
+            });
+            const is_ordered = (event: string): boolean => event.startsWith("add ") || event === "newPlot";
+            assert.deepEqual(
+                font_events.filter((event) => !is_ordered(event)).sort(),
+                [
+                    fetch_event(LATO_FONT.url, LATO_FONT.integrity as string),
+                    `face Lato of ${String(LATO_BYTES.length)} bytes`,
+                    'face File Font url("file:///fonts/a%20%22b%22.ttf")',
+                    "face Given Font of 3 bytes",
+                    "load Lato",
+                    "load File Font",
+                    "load Given Font",
+                ].sort(),
+            );
+            assert.deepEqual(font_events.filter(is_ordered), [
+                "add Lato",
+                "add File Font",
+                "add Given Font",
+                "newPlot",
+            ]);
+            assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+        });
+
+        it("fails, drawing nothing, if a font can't be fetched or loaded", async () => {
+            const missing_font = new FontSpec({
+                family: "Missing Font",
+                url: "https://fonts.example/missing.woff2",
+                integrity: LATO_FONT.integrity,
+            });
+            await expect_font_error(
+                missing_font,
+                new Error(`can't fetch the font: ${missing_font.url}\nTypeError: fetch failed`),
+            );
+            const broken_font = new FontSpec({
+                family: BROKEN_FAMILY,
+                url: GIVEN_FONT.url,
+                integrity: GIVEN_FONT.integrity,
+            });
+            await expect_font_error(
+                broken_font,
+                new Error(`can't load the font: ${broken_font.url}\nSyntaxError: not a font`),
+                new Map([[broken_font.url, new Uint8Array([1])]]),
+            );
+            globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
+            await expect_font_error(LATO_FONT, new Error(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`));
+        });
+
+        it("forgets the widths measured so far when it loads fonts, and only then", async () => {
+            let n_measured = 0;
+            set_text_measurer((text, font_size, font_family) => {
+                n_measured += 1;
+                return harfbuzz_text_width(text, font_size, font_family);
+            });
+            try {
+                // Measure a probe, and count its measurements after showing a graph.
+                const probe_measurements = async (graph: PointsGraph): Promise<number> => {
+                    text_width("probe", 12, "sans-serif");
+                    await show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) });
+                    const n_measured_before = n_measured;
+                    text_width("probe", 12, "sans-serif");
+                    return n_measured - n_measured_before;
+                };
+                assert.equal(await probe_measurements(fonts_graph([])), 0);
+                assert.equal(await probe_measurements(fonts_graph([LATO_FONT])), 1);
+            } finally {
+                set_text_measurer(harfbuzz_text_width);
+            }
+        });
     });
 
     describe("of points with labels", () => {
@@ -328,11 +465,11 @@ describe("show_graph", () => {
             element.emit("plotly_restyle", [{ visible: [visible] }, [trace_index]]);
         }
 
-        it("shows the labels of a trace only while the trace is shown", () => {
+        it("shows the labels of a trace only while the trace is shown", async () => {
             const calls: PlotlyCall[] = [];
             const graph = labeled_categories_graph();
             const element = new StubElement(640, 480);
-            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const figure = graph_to_figure(graph, { size: { width: 640, height: 480 } });
             const bar_trace = category_trace(figure, "Bar");
             const bar_annotations = labels_annotations(figure, ["B", "H"]);
@@ -355,11 +492,11 @@ describe("show_graph", () => {
             assert.equal(calls.length, 3);
         });
 
-        it("keeps a hidden trace and its labels hidden when the figure is drawn again", () => {
+        it("keeps a hidden trace and its labels hidden when the figure is drawn again", async () => {
             const calls: PlotlyCall[] = [];
             const graph = labeled_categories_graph();
             const element = new StubElement(640, 480);
-            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const figure = graph_to_figure(graph, { size: { width: 700, height: 480 } });
             const bar_trace = category_trace(figure, "Bar");
             restyle_trace(element, bar_trace, "legendonly");
@@ -378,18 +515,18 @@ describe("show_graph", () => {
             assert.deepEqual(calls[2], ["react", figure]);
         });
 
-        it("rejects an invalid visibility of a trace", () => {
+        it("rejects an invalid visibility of a trace", async () => {
             const element = new StubElement(640, 480);
-            show_graph(element.element, labeled_categories_graph(), { plotly: stub_plotly([]) });
+            await show_graph(element.element, labeled_categories_graph(), { plotly: stub_plotly([]) });
             assert.throws(() => {
                 restyle_trace(element, 0, "maybe");
             }, new Error('invalid visible of a Plotly trace: "maybe"'));
         });
 
-        it("stops following the legend and the axes' ranges when closed", () => {
+        it("stops following the legend and the axes' ranges when closed", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            show_graph(element.element, labeled_categories_graph(), { plotly: stub_plotly(calls) }).close();
+            (await show_graph(element.element, labeled_categories_graph(), { plotly: stub_plotly(calls) })).close();
             restyle_trace(element, 0, "legendonly");
             (element.layout["xaxis"] as PlotlyObject)["range"] = [1, 2];
             element.emit("plotly_relayout", { "xaxis.range": [1, 2] });
@@ -564,11 +701,11 @@ describe("show_graph", () => {
             );
         });
 
-        it("places the labels for the full ranges on a reset", () => {
+        it("places the labels for the full ranges on a reset", async () => {
             const calls: PlotlyCall[] = [];
             const graph = points_graph("points.labels");
             const element = new StubElement(size.width, size.height);
-            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const figure = graph_to_figure(graph, { size });
             zoom_middle(element, figure);
             relayout_ranges(
@@ -635,11 +772,11 @@ describe("show_graph", () => {
             ]);
         });
 
-        it("keeps the ranges which the axes of a graph without labels show", () => {
+        it("keeps the ranges which the axes of a graph without labels show", async () => {
             const calls: PlotlyCall[] = [];
             const graph = points_graph("points");
             const element = new StubElement(size.width, size.height);
-            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const ys = middle_half(figure_range(graph_to_figure(graph, { size }), "yaxis"));
             relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
             element.client_width = other_size.width;
@@ -650,10 +787,10 @@ describe("show_graph", () => {
             assert.deepEqual(calls.slice(1), [["react", resized_figure]]);
         });
 
-        it("rejects an invalid range of an axis", () => {
+        it("rejects an invalid range of an axis", async () => {
             const graph = points_graph("points.labels");
             const element = new StubElement(size.width, size.height);
-            show_graph(element.element, graph, { plotly: stub_plotly([]) });
+            await show_graph(element.element, graph, { plotly: stub_plotly([]) });
             assert.throws(() => {
                 relayout_ranges(element, { xaxis: [5, 1] }, { "xaxis.range": [5, 1] });
             }, new Error("can't place the labels of the points for an empty or reversed range of the Plotly xaxis"));
@@ -696,10 +833,10 @@ describe("show_graph", () => {
             };
         }
 
-        it("shows the hover of a cell in a label which Plotly draws", () => {
+        it("shows the hover of a cell in a label which Plotly draws", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            shown_heatmap(calls, element);
+            await shown_heatmap(calls, element);
             element.emit("plotly_hover", cell_hover_event(0, 0));
             const hover_layer = element.parts.get("g.hoverlayer");
             assert.deepEqual(calls.slice(1), [
@@ -728,10 +865,10 @@ describe("show_graph", () => {
             ]);
         });
 
-        it("shows no label for a cell without a hover", () => {
+        it("shows no label for a cell without a hover", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            shown_heatmap(calls, element);
+            await shown_heatmap(calls, element);
             element.emit("plotly_hover", cell_hover_event(1, 0));
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
@@ -739,10 +876,10 @@ describe("show_graph", () => {
             );
         });
 
-        it("hides the label when the cell is no longer hovered, or the figure is drawn again", () => {
+        it("hides the label when the cell is no longer hovered, or the figure is drawn again", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            shown_heatmap(calls, element);
+            await shown_heatmap(calls, element);
             element.emit("plotly_unhover", {});
             element.client_width = 700;
             the_observer().trigger();
@@ -753,9 +890,9 @@ describe("show_graph", () => {
             );
         });
 
-        it("rejects a hover which isn't of one cell", () => {
+        it("rejects a hover which isn't of one cell", async () => {
             const element = new StubElement(640, 480);
-            shown_heatmap([], element);
+            await shown_heatmap([], element);
             for (const event of [
                 { points: [] },
                 { points: [{ pointNumber: 3 }] },
@@ -767,19 +904,19 @@ describe("show_graph", () => {
             }
         });
 
-        it("requires the hover layer of Plotly's figure", () => {
+        it("requires the hover layer of Plotly's figure", async () => {
             const element = new StubElement(640, 480);
-            shown_heatmap([], element);
+            await shown_heatmap([], element);
             element.parts.delete("g.hoverlayer");
             assert.throws(() => {
                 element.emit("plotly_unhover", {});
             }, new Error("no g.hoverlayer in the figure Plotly drew"));
         });
 
-        it("stops showing the hovers when closed", () => {
+        it("stops showing the hovers when closed", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            shown_heatmap(calls, element).close();
+            (await shown_heatmap(calls, element)).close();
             element.emit("plotly_hover", cell_hover_event(0, 0));
             element.emit("plotly_unhover", {});
             assert.deepEqual(

@@ -1,22 +1,31 @@
-// Showing the graph of a page which `graph_to_html` wrote: reading its messages, and showing the graph in the element
-// which fills the window.
+// Showing the graph of a page which `graph_to_html` wrote: reading its messages and its fonts, and showing the graph in
+// the element which fills the window.
 
-import { from_wire } from "../schema/types.ts";
+import { type FontSpec, from_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
-import { GRAPH_ELEMENT_ID, GRAPH_MESSAGE_ID, page_message_wire, PLACEMENT_MESSAGE_ID } from "./pages.ts";
-import { show_graph, type ShownGraph } from "./show_graph.ts";
+import {
+    FONTS_ELEMENT_ID,
+    GRAPH_ELEMENT_ID,
+    GRAPH_MESSAGE_ID,
+    page_fonts_bytes,
+    page_message_wire,
+    PLACEMENT_MESSAGE_ID,
+} from "./pages.ts";
+import { show_graph, type ShowGraphOptions, type ShownGraph } from "./show_graph.ts";
 
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph and its placement from the page, then shows the graph through
- * {@link show_graph}.
+ * {@link show_graph}. A standalone page holds the bytes of each font which the figure bundles, so the fonts are loaded
+ * from these bytes. A small page holds none, so the fonts are loaded from their URLs.
  *
- * Any error (e.g. an {@link InvalidGraphError}) is shown in the element, as plain text, and thrown.
+ * Any error (e.g. an {@link InvalidGraphError}, or a font which can't be loaded) is shown in the element, as plain
+ * text, and thrown.
  *
  * @returns The shown graph.
  * @throws {Error} If the page can't show its graph.
  */
-export function show_page(): ShownGraph {
+export async function show_page(): Promise<ShownGraph> {
     const element = page_element(GRAPH_ELEMENT_ID);
     try {
         const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
@@ -25,11 +34,20 @@ export function show_page(): ShownGraph {
         }
         const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
         const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
-        const placement =
-            placement_wire === null
-                ? null
-                : from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, "placement");
-        return show_graph(element, graph, placement === null ? {} : { placement });
+        const options: ShowGraphOptions = {};
+        if (placement_wire !== null) {
+            options.placement = from_wire(
+                "HeatmapGraphPlacement",
+                placement_wire.json,
+                placement_wire.buffers,
+                "placement",
+            );
+        }
+        const fonts = held_fonts(graph.configuration.figure.fonts);
+        if (fonts !== null) {
+            options.fonts = fonts;
+        }
+        return await show_graph(element, graph, options);
     } catch (error) {
         element.style.whiteSpace = "pre-wrap";
         element.textContent = String(error);
@@ -50,4 +68,20 @@ function page_element(id: string): HTMLElement {
 function element_wire(id: string, name: string): Wire | null {
     const message: unknown = JSON.parse(page_element(id).textContent);
     return message === null ? null : page_message_wire(message, name);
+}
+
+// The bytes of the fonts which a standalone page holds, by their URLs, or null for a small page. Fail if the page
+// lacks the bytes of one of the figure's fonts.
+function held_fonts(fonts: readonly FontSpec[]): ReadonlyMap<string, Uint8Array<ArrayBuffer>> | null {
+    const element = document.getElementById(FONTS_ELEMENT_ID);
+    if (element === null) {
+        return null;
+    }
+    const bytes = page_fonts_bytes(JSON.parse(element.textContent));
+    for (const font of fonts) {
+        if (!bytes.has(font.url)) {
+            throw new Error(`the page has no bytes of the font: ${font.url}`);
+        }
+    }
+    return bytes;
 }

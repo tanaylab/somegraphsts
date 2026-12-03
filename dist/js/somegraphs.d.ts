@@ -5442,6 +5442,12 @@ export interface PageAssets {
 	 * page requires it.
 	 */
 	readonly somegraphs?: string;
+	/**
+	 * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
+	 * by their URLs. A standalone page requires those of its `file:` fonts, since this can't read files. It fetches
+	 * those of its `https:` fonts which aren't given.
+	 */
+	readonly fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 }
 /** The options of {@link graph_to_html}. */
 export interface GraphToHtmlOptions {
@@ -5463,22 +5469,32 @@ export interface GraphToHtmlOptions {
  * which shows the graph through {@link show_graph}, and shows any error (e.g. an {@link InvalidGraphError}) in the
  * page.
  *
- * A standalone page holds all its assets, so it works offline. A small page loads plotly.js and the bundle from
- * jsDelivr, each at the exact version which this package's build pinned, and checks each by its subresource integrity.
- * Without them (e.g. offline), it shows a message which asks for the standalone page instead. Neither page holds a
- * font: the browser draws the texts with its own fonts, and the layout measures them in the same fonts.
+ * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
+ * bundles (see `FigureConfiguration.fonts`). The bytes of a `file:` font must be given. Those of an `https:` font are
+ * fetched, unless they are given. The bytes of each font with an integrity are checked against it.
+ *
+ * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
+ * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows a message which asks
+ * for the standalone page instead. It holds no font: it loads the figure's fonts from their URLs when it shows the
+ * graph (see {@link show_graph}).
+ *
+ * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
+ * fonts.
  *
  * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
- * and its placement are checked as {@link to_wire} checks them. The page validates the graph when it shows it.
+ * and its placement are checked as {@link to_wire} checks them, and the fonts of a standalone page as
+ * {@link show_graph} checks them. The page validates the graph when it shows it.
  *
  * @param graph The graph.
  * @param assets The files of the page. A small page needs only the template.
  * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
- * @throws {Error} If a standalone page lacks an asset, a script of the assets can't be in an inline script, or the
- * template doesn't hold each placeholder of its kind once (and none of the other kind).
+ * @throws {InvalidGraphError} If a font of a standalone page is invalid.
+ * @throws {Error} If a standalone page lacks an asset (a script, or the bytes of a `file:` font), a script of the
+ * assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
+ * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity.
  */
-export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): string;
+export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): Promise<string>;
 /**
  * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
  * `plotly.js-dist-min`), which defines the global `Plotly`.
@@ -5538,6 +5554,11 @@ export interface ShowGraphOptions {
 	placement?: HeatmapGraphPlacement;
 	/** The plotly.js which draws the figure. By default, the global `Plotly`. */
 	plotly?: PlotlyLibrary;
+	/**
+	 * The bytes of the files of some of the fonts which the figure bundles (see `FigureConfiguration.fonts`), by their
+	 * URLs. These fonts are loaded from their bytes, rather than from their URLs.
+	 */
+	fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 }
 /** A graph which {@link show_graph} shows in an element. */
 export interface ShownGraph {
@@ -5545,10 +5566,16 @@ export interface ShownGraph {
 	close(): void;
 }
 /**
- * Show a graph in an element of a page, with Plotly. Each dimension which the graph's configuration leaves free (it
- * gives neither its `size` nor its `data_size`) is of the element's client size (inside its borders), but never less
- * than the graph needs (see the `size` of {@link GraphToFigureOptions}). A dimension which the configuration gives
- * keeps its size. The element may hold nothing else.
+ * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
+ * bundles (see `FigureConfiguration.fonts`) are loaded into the page: from their bytes if the options give them, else
+ * from their URLs. An `https:` font is fetched, and checked against its integrity. A `file:` font is loaded from its
+ * file, without a check, since a page can't fetch a `file:` URL. Then the graph is drawn, measuring its texts in these
+ * fonts.
+ *
+ * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
+ * the element's client size (inside its borders), but never less than the graph needs (see the `size` of
+ * {@link GraphToFigureOptions}). A dimension which the configuration gives keeps its size. The element may hold
+ * nothing else.
  *
  * The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
  * which a click on the legend hid stays hidden when the figure is drawn again.
@@ -5567,22 +5594,25 @@ export interface ShownGraph {
  *
  * @param element The element.
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, and the plotly.js to draw with.
+ * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn.
+ * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
  */
-export declare function show_graph(element: HTMLElement, graph: DrawnGraph, options?: ShowGraphOptions): ShownGraph;
+export declare function show_graph(element: HTMLElement, graph: DrawnGraph, options?: ShowGraphOptions): Promise<ShownGraph>;
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph and its placement from the page, then shows the graph through
- * {@link show_graph}.
+ * {@link show_graph}. A standalone page holds the bytes of each font which the figure bundles, so the fonts are loaded
+ * from these bytes. A small page holds none, so the fonts are loaded from their URLs.
  *
- * Any error (e.g. an {@link InvalidGraphError}) is shown in the element, as plain text, and thrown.
+ * Any error (e.g. an {@link InvalidGraphError}, or a font which can't be loaded) is shown in the element, as plain
+ * text, and thrown.
  *
  * @returns The shown graph.
  * @throws {Error} If the page can't show its graph.
  */
-export declare function show_page(): ShownGraph;
+export declare function show_page(): Promise<ShownGraph>;
 /**
  * A function which measures the width in pixels of a text, at a font size in pixels, in a font family (a CSS
  * font-family list, as the `font_family` of a figure's configuration).

@@ -51,9 +51,9 @@ size in a font family (a CSS font-family list), and must pick the font of the fa
 </code><button type="button">Copy</button></pre>
 
 <h2 id="pages" class="tsd-anchor-link">Pages<a href="#pages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p><a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> writes a graph as an HTML page. When the page loads, it calls <a href="../functions/show_page.html" class="tsd-kind-function"> show_page</a>. This shows the
-graph filling the window, and draws it again when the window is resized. Any error (e.g. an invalid graph) is shown in
-the page. A page is standalone (the default) or small:</p>
+<p><a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> writes a graph as an HTML page. It is asynchronous, since it may fetch fonts. When the page
+loads, it calls <a href="../functions/show_page.html" class="tsd-kind-function"> show_page</a>. This shows the graph filling the window, and draws it again when the window is
+resized. Any error (e.g. an invalid graph) is shown in the page. A page is standalone (the default) or small:</p>
 <ul>
 <li>A standalone page holds plotly.js, the classic-script bundle <code>somegraphs.iife.js</code> (which defines the global
 <code>SomeGraphs</code>) and the graph. So it works offline, e.g. from a <code>file://</code> URL.</li>
@@ -62,8 +62,15 @@ jsDelivr, each at an exact version. The browser checks each file by its subresou
 (e.g. offline, or if a file was changed), the page shows &quot;This graph needs an internet connection; use the
 standalone HTML export instead.&quot; The page logs the errors in the browser's console.</li>
 </ul>
-<p>Neither page holds a font. The browser draws the texts with the machine's fonts, and the layout measures them in the
-same fonts.</p>
+<p>A figure may bundle fonts: the <code>fonts</code> of its configuration (see <a href="../classes/FontSpec.html" class="tsd-kind-class"> FontSpec</a>). Each is a family and the URL of its
+file. The URL is <code>https:</code> with the file's subresource integrity, or <code>file:</code> with an optional integrity. Before
+<a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> draws a graph, it loads the figure's fonts into the page. So the texts are drawn and measured in
+them. An <code>https:</code> font is fetched, and the browser checks it by its integrity. A <code>file:</code> font is loaded from its file,
+without a check, since a page can't fetch a <code>file:</code> URL. So it loads only on a machine which has the file. A font which
+doesn't load (e.g. offline, or if its file was changed) is an error, which the page shows.</p>
+<p>A standalone page holds the bytes of each of its figure's fonts, so it loads them without a request. A small page holds
+none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's fonts,
+and the layout measures them in the same fonts.</p>
 <p>The templates are <code>somegraphs.standalone.html</code> and <code>somegraphs.small.html</code>, beside the bundles. Every language writes a
 page the same way: it replaces each placeholder of the template by its value, as plain text. Each placeholder is an
 HTML comment, which the template holds once. No value can hold a placeholder, so the replacements may be done in any
@@ -92,6 +99,10 @@ instead.)</p>
 <td>The text of <code>somegraphs.iife.js</code>, as is.</td>
 </tr>
 <tr>
+<td><code>&lt;!--SOMEGRAPHS_FONTS--&gt;</code></td>
+<td>The fonts text of the figure's bundled fonts.</td>
+</tr>
+<tr>
 <td><code>&lt;!--SOMEGRAPHS_GRAPH--&gt;</code></td>
 <td>The page message of the graph.</td>
 </tr>
@@ -111,6 +122,14 @@ value's wire form (see <a href="../functions/to_wire.html" class="tsd-kind-funct
 base64. Then every <code>&lt;</code> in the message's text is written as its JSON escape: a backslash, then <code>u003c</code>. A <code>&lt;</code> can
 only be inside a JSON string, so this keeps the same JSON. The page reads the graph with <code>from_wire(&quot;Graph&quot;, ...)</code>,
 and the placement with <code>from_wire(&quot;HeatmapGraphPlacement&quot;, ...)</code>.</p>
+<p>The fonts text is <code>{&quot;&lt;url&gt;&quot;: &quot;&lt;base64&gt;&quot;, ...}</code>. It holds the bytes of the file of each font which the figure bundles,
+in base64, by the font's URL as the figure gives it. A figure without fonts gives <code>{}</code>. Then every <code>&lt;</code> in the text is
+written as its JSON escape, as in a page message. To get the bytes, a host fetches each <code>https:</code> font, and reads each
+<code>file:</code> font from its file. It checks the bytes of each font which has an <code>integrity</code> against it. The integrity is
+<code>sha256-</code>, <code>sha384-</code> or <code>sha512-</code>, then the base64 of that hash of the bytes. A host fails if it can't get the bytes of
+a font, or if they aren't of the font's integrity. <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> fetches the <code>https:</code> fonts itself, unless the
+assets give their bytes. It can't read files, so the assets must give the bytes of each <code>file:</code> font (their <code>fonts</code>, by
+URL).</p>
 <p>A script is in a standalone page as is, inside a <code>&lt;script&gt;</code> element. So it must not hold <code>&lt;/script</code> (in any case), nor
 <code>&lt;!--</code> followed by <code>&lt;script</code>. The 2 bundles hold neither, and <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> checks this. A page is written as
 UTF-8.</p>

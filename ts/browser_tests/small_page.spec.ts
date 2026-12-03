@@ -1,4 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import "../test/plotly_globals.ts";
+
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,8 +10,19 @@ import { expect, type Page, test } from "@playwright/test";
 import { cdn_file } from "../../scripts/small_page.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
+import { FontSpec } from "../src/schema/types.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
-import { drawn_size, fixture_graph, font_faces, graph_element_text, ROOT, window_size } from "./page_tools.ts";
+import { LATO_FONT, LATO_WOFF2_PATH } from "../test/text_measurer.ts";
+import {
+    drawn_size,
+    expect_drawn_in_lato,
+    fixture_graph,
+    font_faces,
+    graph_element_text,
+    lato_graph,
+    ROOT,
+    window_size,
+} from "./page_tools.ts";
 
 // The template of the pages, as published.
 const TEMPLATE = readFileSync(join(ROOT, "dist", "js", "somegraphs.small.html"), "utf8");
@@ -49,6 +62,9 @@ const CDN_FILES: ReadonlyMap<string, ServedFile> = new Map([
     ["somegraphs", served_file(join(ROOT, "dist", "js"), "somegraphs.iife.js", SCRIPT_TYPE)],
 ]);
 
+// The WOFF2 of Lato 2.015, served at its jsDelivr URL.
+const LATO_FILE: ServedFile = { url: LATO_FONT.url, body: readFileSync(LATO_WOFF2_PATH), content_type: "font/woff2" };
+
 /** What a page did after it was opened, as it does it. */
 interface OpenedPage {
     /** The URLs which the page requested, but its own. */
@@ -71,15 +87,20 @@ test.afterAll(() => {
 });
 
 // Write the small page of a graph. Return its URL.
-function write_page(name: string, graph: DrawnGraph, options: GraphToHtmlOptions = {}): string {
+async function write_page(name: string, graph: DrawnGraph, options: GraphToHtmlOptions = {}): Promise<string> {
     const path = join(pages_directory, `${name}.html`);
-    writeFileSync(path, graph_to_html(graph, { template: TEMPLATE }, { ...options, is_standalone: false }));
+    writeFileSync(path, await graph_to_html(graph, { template: TEMPLATE }, { ...options, is_standalone: false }));
     return pathToFileURL(path).href;
 }
 
 // Open a page from its URL. Serve the files of the CDN which are given, with the CORS header of jsDelivr, which makes
-// the browser check their integrity. Abort any other request.
-async function open_page(page: Page, url: string, files: readonly ServedFile[]): Promise<OpenedPage> {
+// the browser check their integrity. Let the requests of the given local URLs through. Abort any other request.
+async function open_page(
+    page: Page,
+    url: string,
+    files: readonly ServedFile[],
+    local_urls: readonly string[] = [],
+): Promise<OpenedPage> {
     const opened: OpenedPage = { requests: [], errors: [], logged_errors: [] };
     page.on("request", (request) => {
         if (request.url() !== url) {
@@ -96,7 +117,7 @@ async function open_page(page: Page, url: string, files: readonly ServedFile[]):
     });
     await page.route("**/*", (route) => {
         const request_url = route.request().url();
-        if (request_url === url) {
+        if (request_url === url || local_urls.includes(request_url)) {
             return route.continue();
         }
         const file = files.find((served) => served.url === request_url);
@@ -142,7 +163,8 @@ for (const [kind, name] of KIND_FIXTURES) {
         page,
     }) => {
         const options = name.startsWith("heatmap") ? { placement: read_graph_placement(name) } : {};
-        const opened = await open_page(page, write_page(name, fixture_graph(name), options), [...CDN_FILES.values()]);
+        const url = await write_page(name, fixture_graph(name), options);
+        const opened = await open_page(page, url, [...CDN_FILES.values()]);
         await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
         expect(await font_faces(page)).toEqual([]);
 
@@ -162,7 +184,7 @@ for (const name of CDN_FILES.keys()) {
         page,
     }) => {
         const files = [...CDN_FILES].map(([file_name, file]) => (file_name === name ? tampered_file(file) : file));
-        const opened = await open_page(page, write_page(`tampered_${name}`, fixture_graph("points")), files);
+        const opened = await open_page(page, await write_page(`tampered_${name}`, fixture_graph("points")), files);
         await expect_offline(page, opened, logged);
     });
 
@@ -170,7 +192,48 @@ for (const name of CDN_FILES.keys()) {
         page,
     }) => {
         const files = [...CDN_FILES].filter(([file_name]) => file_name !== name).map(([, file]) => file);
-        const opened = await open_page(page, write_page(`aborted_${name}`, fixture_graph("points")), files);
+        const opened = await open_page(page, await write_page(`aborted_${name}`, fixture_graph("points")), files);
         await expect_offline(page, opened, logged);
     });
 }
+
+test("a small page fetches its bundled font, checking its integrity, and draws its texts in it", async ({
+    page,
+    browserName: browser_name,
+}) => {
+    const url = await write_page("bundled_font", lato_graph(LATO_FONT));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), LATO_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    await expect_drawn_in_lato(page, browser_name);
+    expect([...opened.requests].sort()).toEqual([...CDN_FILES.values(), LATO_FILE].map((file) => file.url).sort());
+    expect(opened.errors).toEqual([]);
+    expect(opened.logged_errors).toEqual([]);
+});
+
+test("a small page whose bundled font is tampered with shows the error, and draws nothing", async ({ page }) => {
+    const url = await write_page("tampered_font", lato_graph(LATO_FONT));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), tampered_file(LATO_FILE)]);
+    const prefix = `Error: can't fetch the font: ${LATO_FONT.url}\n`;
+    await expect.poll(async () => (await graph_element_text(page))?.startsWith(prefix)).toBe(true);
+    // The page throws the error it shows. WebKit also reports the failed fetch as an error of the page, and it
+    // prefixes the message of the thrown error with its name.
+    const message = (await graph_element_text(page))?.slice("Error: ".length) ?? "";
+    await expect.poll(() => opened.errors.some((error) => error.message.endsWith(message))).toBe(true);
+    expect(await drawn_size(page)).toBeNull();
+    expect(await font_faces(page)).toEqual([]);
+});
+
+test("a small page loads its bundled font of a file: URL from the file, and draws its texts in it", async ({
+    page,
+    browserName: browser_name,
+}) => {
+    // WebKit refuses to load the font from where the package installed it, but not from beside the page.
+    const font_path = join(pages_directory, "Lato-Regular.woff2");
+    copyFileSync(LATO_WOFF2_PATH, font_path);
+    const font_url = pathToFileURL(font_path).href;
+    const url = await write_page("file_font", lato_graph(new FontSpec({ family: "Lato", url: font_url })));
+    const opened = await open_page(page, url, [...CDN_FILES.values()], [font_url]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    await expect_drawn_in_lato(page, browser_name);
+    expect(opened.errors).toEqual([]);
+});

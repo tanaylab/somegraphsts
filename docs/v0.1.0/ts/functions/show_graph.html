@@ -13,12 +13,17 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="show_graph"><span class="tsd-kind-call-signature">show_graph</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">element</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElement</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../types/DrawnGraph.html" class="tsd-signature-type tsd-kind-type-alias">DrawnGraph</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/ShowGraphOptions.html" class="tsd-signature-type tsd-kind-interface">ShowGraphOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><a href="#show_graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="show_graph"><span class="tsd-kind-call-signature">show_graph</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">element</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElement</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../types/DrawnGraph.html" class="tsd-signature-type tsd-kind-type-alias">DrawnGraph</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/ShowGraphOptions.html" class="tsd-signature-type tsd-kind-interface">ShowGraphOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span><a href="#show_graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Show a graph in an element of a page, with Plotly. Each dimension which the graph's configuration leaves free (it
-gives neither its <code>size</code> nor its <code>data_size</code>) is of the element's client size (inside its borders), but never less
-than the graph needs (see the <code>size</code> of <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives
-keeps its size. The element may hold nothing else.</p>
+<div class="tsd-comment tsd-typography"><p>Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
+bundles (see <code>FigureConfiguration.fonts</code>) are loaded into the page: from their bytes if the options give them, else
+from their URLs. An <code>https:</code> font is fetched, and checked against its integrity. A <code>file:</code> font is loaded from its
+file, without a check, since a page can't fetch a <code>file:</code> URL. Then the graph is drawn, measuring its texts in these
+fonts.</p>
+<p>Each dimension which the graph's configuration leaves free (it gives neither its <code>size</code> nor its <code>data_size</code>) is of
+the element's client size (inside its borders), but never less than the graph needs (see the <code>size</code> of
+<a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives keeps its size. The element may hold
+nothing else.</p>
 <p>The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
 which a click on the legend hid stays hidden when the figure is drawn again.</p>
 <p>The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
@@ -41,13 +46,16 @@ without a hover shows no label.</p>
 <div class="tsd-comment tsd-typography"><p>The graph.</p>
 </div></li>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/ShowGraphOptions.html" class="tsd-signature-type tsd-kind-interface">ShowGraphOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
-<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, and the plotly.js to draw with.</p>
+<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.</p>
 </div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a></h4><p>The shown graph, to close when it is no longer shown.</p>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span></h4><p>The shown graph, to close when it is no longer shown.</p>
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
 <h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the graph can't be drawn.</p>
+</div>
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

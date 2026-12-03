@@ -1,9 +1,10 @@
 // The code which the tests of the standalone and the small pages share: their fixtures, and what a page drew.
 import { join } from "node:path";
 
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
+import type { FontSpec } from "../src/schema/types.ts";
 import { read_graph_input, wire_case_value } from "../test/parity_fixtures.ts";
 
 /** The root of the repository. */
@@ -30,6 +31,19 @@ export const KIND_FIXTURES: readonly (readonly [string, string])[] = [
  */
 export function fixture_graph(name: string): DrawnGraph {
     return wire_case_value(read_graph_input(name)) as DrawnGraph;
+}
+
+/**
+ * A points graph which bundles a font of Lato, and draws all its texts in it.
+ *
+ * @param font The font.
+ * @returns The graph.
+ */
+export function lato_graph(font: FontSpec): DrawnGraph {
+    const graph = fixture_graph("points");
+    graph.configuration.figure.font_family = "Lato, sans-serif";
+    graph.configuration.figure.fonts = [font];
+    return graph;
 }
 
 /**
@@ -67,6 +81,44 @@ export async function font_faces(page: Page): Promise<string[][]> {
         document.fonts.forEach((face) => faces.push([face.family, face.status]));
         return faces;
     });
+}
+
+// The fonts which Chromium drew the figure's texts with, each as its family and whether it is a web font. This uses
+// Chromium's DevTools protocol.
+async function drawn_fonts(page: Page): Promise<string[]> {
+    const session = await page.context().newCDPSession(page);
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
+    const document_node = await session.send("DOM.getDocument", { depth: -1 });
+    const texts = await session.send("DOM.querySelectorAll", {
+        nodeId: document_node.root.nodeId,
+        selector: "#somegraphs-graph svg text",
+    });
+    const fonts = new Set<string>();
+    for (const node_id of texts.nodeIds) {
+        for (const font of (await session.send("CSS.getPlatformFontsForNode", { nodeId: node_id })).fonts) {
+            fonts.add(`${font.familyName}${font.isCustomFont ? " (web font)" : ""}`);
+        }
+    }
+    await session.detach();
+    return [...fonts];
+}
+
+/**
+ * Expect the page to have loaded Lato as its only font face, and to draw the figure's texts in it. Only Chromium tells
+ * which fonts drew the texts (through its DevTools protocol). In another engine, the page must have the font of
+ * "12px Lato" without loading anything.
+ *
+ * @param page The page.
+ * @param browser_name The name of the page's browser engine.
+ */
+export async function expect_drawn_in_lato(page: Page, browser_name: string): Promise<void> {
+    expect(await font_faces(page)).toEqual([["Lato", "loaded"]]);
+    if (browser_name === "chromium") {
+        expect(await drawn_fonts(page)).toEqual(["Lato (web font)"]);
+    } else {
+        expect(await page.evaluate(() => document.fonts.check("12px Lato"))).toBe(true);
+    }
 }
 
 /**

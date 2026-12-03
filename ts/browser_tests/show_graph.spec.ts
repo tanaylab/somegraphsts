@@ -120,7 +120,7 @@ async function show_fixture(
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     await page.evaluate(
-        ({ graph_message, placement_message, size, length_width }) => {
+        async ({ graph_message, placement_message, size, length_width }) => {
             const test_window = window as unknown as TestWindow;
             const { somegraphs, Plotly: plotly } = test_window;
             if (length_width !== null) {
@@ -163,7 +163,7 @@ async function show_fixture(
                 Fx: plotly.Fx,
             };
             const options = placement === undefined ? {} : { placement };
-            const shown = somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
+            const shown = await somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
             test_window.test_state = { element, graph, placement, calls, shown };
         },
         { graph_message, placement_message, size, length_width },

@@ -26,6 +26,14 @@ const cached_widths = new Map<string, number>();
  */
 export function set_text_measurer(measurer: TextMeasurer | null): void {
     text_measurer = measurer;
+    forget_text_widths();
+}
+
+/**
+ * Forget the widths measured so far, so each text is measured again. A page does this when it gains a font, which may
+ * change the widths of its family.
+ */
+export function forget_text_widths(): void {
     cached_widths.clear();
 }
 
