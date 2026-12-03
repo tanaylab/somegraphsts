@@ -21,10 +21,15 @@ NODE = node
 C_SOURCES = $(wildcard c/src/*.c)
 C_HEADERS = $(wildcard c/src/*.h)
 C_TESTS = $(wildcard c/test/*.c)
+# Each C test is a program of its own, built from its source and all the C sources.
+C_TEST_NAMES = $(basename $(notdir $(C_TESTS)))
 C_TEST_HEADERS = $(wildcard c/test/*.h)
 C_ALL = $(C_SOURCES) $(C_HEADERS) $(C_TESTS) $(C_TEST_HEADERS)
 C_WARNINGS = -Wall -Wextra -Werror -Wdocumentation
-C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS)
+# No floating point operations are fused (e.g. into a multiply-add), so the native and the WebAssembly builds round
+# alike.
+C_FLOATS = -ffp-contract=off
+C_NATIVE = -I$(CONDA_ENV)/include $(C_WARNINGS) $(C_FLOATS)
 TS_LIBRARY = $(wildcard ts/src/*.ts) $(wildcard ts/src/render/*.ts)
 TS_SOURCES = $(TS_LIBRARY) $(wildcard ts/test/*.ts) $(wildcard ts/browser_tests/*.ts)
 # The consumer of the packed package, whose examples the usage page shows.
@@ -196,7 +201,7 @@ build/.did.typecheck-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 analyze: build/.did.analyze
 
 build/.did.analyze: $(C_ALL) | build
-	clang --analyze -Xclang -analyzer-werror $(C_NATIVE) $(C_SOURCES) -o /dev/null
+	for source in $(C_SOURCES); do clang --analyze -Xclang -analyzer-werror $(C_NATIVE) $$source -o /dev/null; done
 	@touch $@
 
 # Building the published outputs.
@@ -204,7 +209,8 @@ build/.did.analyze: $(C_ALL) | build
 outputs: $(DIST)
 
 $(WASM): $(C_SOURCES) $(C_HEADERS)
-	clang --target=wasm32 -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--strip-all $(C_WARNINGS) -o $@ $(C_SOURCES)
+	clang --target=wasm32 -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--strip-all $(C_WARNINGS) $(C_FLOATS) -o $@ \
+	    $(C_SOURCES)
 
 $(WASM_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
 	@mkdir -p $(dir $@)
@@ -274,27 +280,32 @@ test: build/.did.test-c build/.did.test-c-sanitizers build/.did.determinism buil
     build/.did.test-scripts build/.did.julia-package build/.did.julia-golden build/.did.julia-golden-json-021 \
     build/.did.test-python build/.did.test-python-pandas-2 build/.did.test-r build/.did.reference
 
-build/native/test_sum: $(C_ALL) | build
+build/native/%: c/test/%.c $(C_ALL) | build
 	@mkdir -p $(dir $@)
-	clang -O2 $(C_NATIVE) $(C_SOURCES) c/test/test_sum.c -lm -o $@
+	clang -O2 $(C_NATIVE) $(C_SOURCES) $< -lm -o $@
 
-build/native/test_sum_sanitizers: $(C_ALL) | build
+build/native/%_sanitizers: c/test/%.c $(C_ALL) | build
 	@mkdir -p $(dir $@)
 	clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(C_NATIVE) \
-	    $(C_SOURCES) c/test/test_sum.c -lm -o $@
+	    $(C_SOURCES) $< -lm -o $@
 
-build/.did.test-c: build/native/test_sum
-	build/native/test_sum
+build/.did.test-c: $(C_TEST_NAMES:%=build/native/%)
+	for name in $(C_TEST_NAMES); do build/native/$$name; done
 	@touch $@
 
-build/.did.test-c-sanitizers: build/native/test_sum_sanitizers
-	build/native/test_sum_sanitizers
+build/.did.test-c-sanitizers: $(C_TEST_NAMES:%=build/native/%_sanitizers)
+	for name in $(C_TEST_NAMES); do build/native/$${name}_sanitizers; done
 	@touch $@
 
-build/.did.determinism: build/native/test_sum $(GENERATED_TS) ts/test/determinism.ts
-	build/native/test_sum --print > build/determinism.native.txt
-	$(NODE) ts/test/determinism.ts > build/determinism.wasm.txt
-	diff build/determinism.native.txt build/determinism.wasm.txt
+# With --print, each C test prints the bits of what its function gives for fixed inputs. Given the test's name,
+# ts/test/determinism.ts prints the same from the WebAssembly build.
+build/.did.determinism: $(C_TEST_NAMES:%=build/native/%) $(GENERATED_TS) ts/test/determinism.ts
+	@mkdir -p build/determinism
+	for name in $(C_TEST_NAMES); do \
+	    build/native/$$name --print > build/determinism/$$name.native.txt; \
+	    $(NODE) ts/test/determinism.ts $$name > build/determinism/$$name.wasm.txt; \
+	    diff build/determinism/$$name.native.txt build/determinism/$$name.wasm.txt; \
+	done
 	@touch $@
 
 # The renderer's tests load the generated code of the schema, which isn't covered here (the scripts' round trips test
@@ -446,16 +457,20 @@ label_placement_fixture:
 
 coverage: build/.did.coverage
 
-build/native/test_sum_coverage: $(C_ALL) | build
+build/native/%_coverage: c/test/%.c $(C_ALL) | build
 	@mkdir -p $(dir $@)
-	clang -O0 -fprofile-instr-generate -fcoverage-mapping $(C_NATIVE) $(C_SOURCES) c/test/test_sum.c -lm -o $@
+	clang -O0 -fprofile-instr-generate -fcoverage-mapping $(C_NATIVE) $(C_SOURCES) $< -lm -o $@
 
-build/coverage/c.lcov: build/native/test_sum_coverage
+# The coverage of the C sources by all the C tests together.
+C_COVERAGE_TESTS = $(C_TEST_NAMES:%=build/native/%_coverage)
+build/coverage/c.lcov: $(C_COVERAGE_TESTS)
 	@mkdir -p $(dir $@)
-	LLVM_PROFILE_FILE=build/coverage/test_sum.profraw build/native/test_sum_coverage --print > /dev/null
-	llvm-profdata merge -o build/coverage/test_sum.profdata build/coverage/test_sum.profraw
-	llvm-cov export -format=lcov -instr-profile=build/coverage/test_sum.profdata build/native/test_sum_coverage \
-	    $(C_SOURCES) > $@
+	for name in $(C_TEST_NAMES); do \
+	    LLVM_PROFILE_FILE=build/coverage/$$name.profraw build/native/$${name}_coverage --print > /dev/null; \
+	done
+	llvm-profdata merge -o build/coverage/c.profdata $(C_TEST_NAMES:%=build/coverage/%.profraw)
+	llvm-cov export -format=lcov -instr-profile=build/coverage/c.profdata $(firstword $(C_COVERAGE_TESTS)) \
+	    $(addprefix -object=,$(wordlist 2,$(words $(C_COVERAGE_TESTS)),$(C_COVERAGE_TESTS))) $(C_SOURCES) > $@
 
 # Each lcov file names its sources relative to where its tests ran: ts/ for the TypeScript sources, the root for the C
 # sources, the scripts and the golden Python and R modules.

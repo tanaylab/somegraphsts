@@ -1,12 +1,3 @@
-/**
- * Sum Float32 values in the SomeGraphs WebAssembly module.
- *
- * The sum is accumulated in Float64, in a fixed order, so it is the same in every browser and on every server.
- *
- * @param values The values to sum.
- * @returns The sum of the values.
- */
-export declare function sum_float32(values: Float32Array): Promise<number>;
 /** The typed arrays which a number field holds as they are, without a copy. */
 export type NumberArray = Float32Array | Float64Array | Int8Array | Int16Array | Int32Array | Uint8Array | Uint16Array | Uint32Array;
 /**
@@ -5274,6 +5265,15 @@ export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], name?: st
  * names the path of a value of the wrong kind or out of its range.
  */
 export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Name, json: string, buffers: readonly ArrayBufferView[], name?: string): SchemaTypes[Name];
+/**
+ * Sum Float32 values in the SomeGraphs WebAssembly module.
+ *
+ * The sum is accumulated in Float64, in a fixed order, so it is the same in every browser and on every server.
+ *
+ * @param values The values to sum.
+ * @returns The sum of the values.
+ */
+export declare function sum_float32(values: Float32Array): Promise<number>;
 /** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
 export type Where = readonly (string | number)[];
 /**

@@ -117,15 +117,113 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('somegraphs_8h.
 
 <p><a href="somegraphs_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
+Enumerations</h2></td></tr>
+<tr class="memitem:a9163c464af338d6de1eca7eca17236ad" id="r_a9163c464af338d6de1eca7eca17236ad"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> { <a class="el" href="#a9163c464af338d6de1eca7eca17236adab8a1b4e4a2439dc2942624b7e192feab">SOMEGRAPHS_EUCLIDEAN_METRIC</a> = 0
+, <a class="el" href="#a9163c464af338d6de1eca7eca17236ada02fc19dc367c2fc5f806ce16bc6a0430">SOMEGRAPHS_CORRELATION_METRIC</a> = 1
+, <a class="el" href="#a9163c464af338d6de1eca7eca17236ada1d62be310f1fa9700400f669a4a5f592">SOMEGRAPHS_COSINE_METRIC</a> = 2
+, <a class="el" href="#a9163c464af338d6de1eca7eca17236ada21e420fad1cc348e18f9b45b384c63a8">SOMEGRAPHS_MANHATTAN_METRIC</a> = 3
+ }</td></tr>
+<tr class="memdesc:a9163c464af338d6de1eca7eca17236ad"><td class="mdescLeft">&#160;</td><td class="mdescRight">The metrics of the distances between the entries of a heatmap side.  <a href="#a9163c464af338d6de1eca7eca17236ad">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a1bdade8a91f6b4aa2f936f09766d4673" id="r_a1bdade8a91f6b4aa2f936f09766d4673"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a1bdade8a91f6b4aa2f936f09766d4673">somegraphs_sum_f32</a> (const float *values, unsigned n_values)</td></tr>
 <tr class="memdesc:a1bdade8a91f6b4aa2f936f09766d4673"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sum Float32 values.  <br /></td></tr>
+<tr class="memitem:a6967b98129b02ad519af853874f3f667" id="r_a6967b98129b02ad519af853874f3f667"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a6967b98129b02ad519af853874f3f667">somegraphs_pairwise_distances_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, double *workspace, float *distances)</td></tr>
+<tr class="memdesc:a6967b98129b02ad519af853874f3f667"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute the distance between each pair of entries.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
 <p>All functions are single-threaded and allocate no memory. The caller owns every buffer. Under WebAssembly, pointers are byte offsets into the module's linear memory. </p>
-</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+</div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="a9163c464af338d6de1eca7eca17236ad" name="a9163c464af338d6de1eca7eca17236ad"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9163c464af338d6de1eca7eca17236ad">&#9670;&#160;</a></span>somegraphs_metric</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The metrics of the distances between the entries of a heatmap side. </p>
+<p>These are the values of the schema's <span class="tt">HeatmapMetric</span>. Each is the same metric as one of Distances.jl's. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a9163c464af338d6de1eca7eca17236adab8a1b4e4a2439dc2942624b7e192feab" name="a9163c464af338d6de1eca7eca17236adab8a1b4e4a2439dc2942624b7e192feab"></a>SOMEGRAPHS_EUCLIDEAN_METRIC&#160;</td><td class="fielddoc"><p>The square root of the sum of the squared differences (Distances.jl's <span class="tt">Euclidean</span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a9163c464af338d6de1eca7eca17236ada02fc19dc367c2fc5f806ce16bc6a0430" name="a9163c464af338d6de1eca7eca17236ada02fc19dc367c2fc5f806ce16bc6a0430"></a>SOMEGRAPHS_CORRELATION_METRIC&#160;</td><td class="fielddoc"><p>1 minus the Pearson correlation, at least 0 (Distances.jl's <span class="tt">CorrDist</span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a9163c464af338d6de1eca7eca17236ada1d62be310f1fa9700400f669a4a5f592" name="a9163c464af338d6de1eca7eca17236ada1d62be310f1fa9700400f669a4a5f592"></a>SOMEGRAPHS_COSINE_METRIC&#160;</td><td class="fielddoc"><p>1 minus the cosine similarity, at least 0 (Distances.jl's <span class="tt">CosineDist</span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a9163c464af338d6de1eca7eca17236ada21e420fad1cc348e18f9b45b384c63a8" name="a9163c464af338d6de1eca7eca17236ada21e420fad1cc348e18f9b45b384c63a8"></a>SOMEGRAPHS_MANHATTAN_METRIC&#160;</td><td class="fielddoc"><p>The sum of the absolute differences (Distances.jl's <span class="tt">Cityblock</span>). </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a6967b98129b02ad519af853874f3f667" name="a6967b98129b02ad519af853874f3f667"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6967b98129b02ad519af853874f3f667">&#9670;&#160;</a></span>somegraphs_pairwise_distances_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int somegraphs_pairwise_distances_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>values</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_features</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a></td>          <td class="paramname"><span class="paramname"><em>metric</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>distances</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Compute the distance between each pair of entries. </p>
+<p>The values are a row-major matrix of entries by features, so the features of each entry are contiguous. The columns of a column-major matrix are such entries. A caller whose entries are laid out otherwise transposes them first.</p>
+<p>The distances are the full symmetric matrix of entries by entries, with a zero diagonal. Each distance is computed directly from the features of its 2 entries. It never uses the form |a|^2 + |b|^2 - 2 a.b, which loses precision for near entries. The order of the additions is fixed, so the result is the same on every platform.</p>
+<p>The Euclidean and Manhattan distances sum non-negative terms, so nothing cancels. Their terms are Float32, summed in Float32 within blocks of up to 32 features, and the blocks' sums are summed in Float64. The correlation and cosine distances may cancel, so their products and sums are all in Float64. Only the distances are rounded to Float32.</p>
+<p>The correlation centres each entry on its mean, then takes the cosine distance of the centred entries. A constant entry has no correlation, and an all-zero entry has no cosine similarity. Such an entry is a bad entry for its metric. If there is one, nothing is written to the distances, and the result is the index of the first bad entry. The caller must check the result.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">values</td><td>The entries by features matrix of the values, which must be finite. </td></tr>
+    <tr><td class="paramname">n_entries</td><td>The number of entries. </td></tr>
+    <tr><td class="paramname">n_features</td><td>The number of features of each entry. </td></tr>
+    <tr><td class="paramname">metric</td><td>The metric of the distances. Any other value traps (in WebAssembly, an <span class="tt">unreachable</span>). </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">n_entries * (n_features + 1)</span> Float64 values: the norm of each entry, and the entries centred in Float64. Only the correlation and cosine metrics use it. </td></tr>
+    <tr><td class="paramname">distances</td><td>The entries by entries matrix to fill with the distances. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>-1 if the distances were computed, otherwise the index of the first bad entry. </dd></dl>
+
+</div>
+</div>
 <a id="a1bdade8a91f6b4aa2f936f09766d4673" name="a1bdade8a91f6b4aa2f936f09766d4673"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1bdade8a91f6b4aa2f936f09766d4673">&#9670;&#160;</a></span>somegraphs_sum_f32()</h2>
 
