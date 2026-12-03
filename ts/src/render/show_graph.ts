@@ -1,10 +1,13 @@
 // Showing a graph in a page: drawing its figure with Plotly at the size of an element, drawing it again whenever the
-// element is resized, showing the hover of a heatmap's cell, and hiding the labels of the points of a hidden trace.
+// element is resized, showing the hover of a heatmap's cell, hiding the labels of the points of a hidden trace, and
+// placing the labels of the points again for the ranges which a zoom or a pan shows.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
-import type { PlotlyFigure, PlotlyObject, Size } from "./common.ts";
-import { type DrawnGraph, graph_to_labeled_figure, type GraphToFigureOptions } from "./graphs.ts";
+import type { PlotlyFigure, PlotlyObject, Range, Size } from "./common.ts";
+import { type DrawnGraph, graph_to_labeled_figure, type GraphToFigureOptions, point_labels_offsets } from "./graphs.ts";
 import { heatmap_cell_hover } from "./heatmaps.ts";
+import { place_point_labels } from "./label_placement.ts";
+import { are_same_ranges, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 
 /**
  * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
@@ -109,15 +112,22 @@ interface PlotlyHoverEvent {
     readonly points: readonly PlotlyHoverPoint[];
 }
 
+// The handler of a Plotly event, whose argument depends on the event.
+type PlotlyEventHandler = (event: never) => void;
+
 // An element which Plotly drew a figure in: Plotly makes it an emitter of its events, and keeps in it the traces and
-// the layout it shows, as changed since (e.g. by a click on the legend).
+// the layout it shows, as changed since (e.g. by a click on the legend, or a zoom).
 interface PlotlyElement extends HTMLElement {
     readonly data: readonly PlotlyObject[];
     readonly layout: PlotlyObject;
-    on(event_name: string, handler: (event: PlotlyHoverEvent) => void): void;
+    on(event_name: string, handler: PlotlyEventHandler): void;
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    removeListener(event_name: string, handler: (event: PlotlyHoverEvent) => void): void;
+    removeListener(event_name: string, handler: PlotlyEventHandler): void;
 }
+
+// The path of an attribute of Plotly's layout which sets the range of an axis (e.g. `xaxis.range[0]`, `yaxis2.range`
+// or `xaxis.autorange`), with the name of the axis.
+const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
 
 /**
  * Show a graph in an element of a page, with Plotly. Each dimension which the graph's configuration leaves free (it
@@ -131,6 +141,11 @@ interface PlotlyElement extends HTMLElement {
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
  *
+ * A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
+ * points move: they are placed again for the ranges which the axes show. When the figure is drawn again, each axis
+ * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
+ * placed again only when the size of the data area or the ranges differ from those of their last placement.
+ *
  * Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
  * `heatmap_cell_hover`) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
  * without a hover shows no label.
@@ -142,15 +157,42 @@ interface PlotlyElement extends HTMLElement {
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function show_graph(element: HTMLElement, graph: DrawnGraph, options: ShowGraphOptions = {}): ShownGraph {
+    return show_graph_placing_labels(element, graph, options, place_point_labels);
+}
+
+/**
+ * Show a graph in an element of a page, with Plotly (see {@link show_graph}), placing the labels of its points by a
+ * given function. This is internal: the tests count the placements through it.
+ *
+ * @param element The element.
+ * @param graph The graph.
+ * @param options The options: the placement of a heatmap graph, and the plotly.js to draw with.
+ * @param place The function which places the labels of the points.
+ * @returns The shown graph, to close when it is no longer shown.
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ */
+export function show_graph_placing_labels(
+    element: HTMLElement,
+    graph: DrawnGraph,
+    options: ShowGraphOptions,
+    place: PointLabelsPlacer,
+): ShownGraph {
     const plotly = options.plotly ?? global_plotly();
     const placement = options.placement;
     const figure_options: GraphToFigureOptions = placement === undefined ? {} : { placement };
     let shown_size = client_size(element);
-    // The (0-based) index of the trace of each label of a point in the shown figure, by the index of its annotation.
-    let trace_per_label_annotation = new Map<number, number>();
+    // The labels of the points of a points graph: the function which places them, the ranges they are placed for,
+    // their last placement, and the (0-based) index of the trace of each in the shown figure, by the index of its
+    // annotation.
+    const labels: PointLabels = {
+        place,
+        shown_ranges: [null, null],
+        placed: null,
+        trace_per_label_annotation: new Map(),
+    };
     const sized_figure = (size: Size): PlotlyFigure => {
-        trace_per_label_annotation = new Map();
-        return graph_to_labeled_figure(graph, { ...figure_options, size }, trace_per_label_annotation);
+        labels.trace_per_label_annotation.clear();
+        return graph_to_labeled_figure(graph, { ...figure_options, size }, labels);
     };
     void plotly.newPlot(element, sized_figure(shown_size));
     const plotly_element = element as PlotlyElement;
@@ -161,7 +203,7 @@ export function show_graph(element: HTMLElement, graph: DrawnGraph, options: Sho
             plotly.Fx.loneUnhover(hover_layer(element));
         }
     };
-    const handlers: (readonly [string, (event: PlotlyHoverEvent) => void])[] = [];
+    const handlers: (readonly [string, PlotlyEventHandler])[] = [];
     if (graph instanceof HeatmapGraph) {
         // Drawing the figure required the placement.
         const heatmap_placement = placement as HeatmapGraphPlacement;
@@ -185,7 +227,7 @@ export function show_graph(element: HTMLElement, graph: DrawnGraph, options: Sho
     const show_labels_of_shown_traces = (): void => {
         const annotations = plotly_element.layout["annotations"] as readonly PlotlyObject[];
         const update: PlotlyObject = {};
-        for (const [annotation_index, trace_index] of trace_per_label_annotation) {
+        for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
             const is_shown = is_trace_shown(plotly_element.data[trace_index] as PlotlyObject);
             if (((annotations[annotation_index] as PlotlyObject)["visible"] ?? true) !== is_shown) {
                 update[`annotations[${String(annotation_index)}].visible`] = is_shown;
@@ -196,6 +238,35 @@ export function show_graph(element: HTMLElement, graph: DrawnGraph, options: Sho
         }
     };
     handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
+    // The axes whose range the user changed by a zoom, a pan or a reset. A resize keeps their ranges.
+    const changed_axes = new Set<string>();
+    // The range to place the labels for along an axis. It is the range the axis shows if the user changed it, and else
+    // `null` (the figure's range).
+    const kept_axis_range = (axis: string): Range | null =>
+        changed_axes.has(axis) ? labels_range(plotly_element.layout, axis) : null;
+    // Place the labels of the points again when a relayout changes the ranges which the axes show. Moving, showing or
+    // hiding the labels changes no range.
+    const follow_axes_ranges = (event: PlotlyObject): void => {
+        let has_ranges = false;
+        for (const path of Object.keys(event)) {
+            const axis = AXIS_RANGE_PATH.exec(path)?.[1];
+            if (axis !== undefined) {
+                changed_axes.add(axis);
+                has_ranges = true;
+            }
+        }
+        const placed = labels.placed;
+        if (!has_ranges || placed === null) {
+            return;
+        }
+        const xs_range = labels_range(plotly_element.layout, "xaxis");
+        const ys_range = labels_range(plotly_element.layout, "yaxis");
+        if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
+            labels.shown_ranges = [xs_range, ys_range];
+            void plotly.relayout(element, point_labels_offsets(graph, { ...figure_options, size: shown_size }, labels));
+        }
+    };
+    handlers.push(["plotly_relayout", follow_axes_ranges]);
     for (const [event_name, handler] of handlers) {
         plotly_element.on(event_name, handler);
     }
@@ -208,8 +279,12 @@ export function show_graph(element: HTMLElement, graph: DrawnGraph, options: Sho
         if (size.width !== shown_size.width || size.height !== shown_size.height) {
             shown_size = size;
             hide_cell_hover();
+            if (labels.placed !== null) {
+                labels.shown_ranges = [kept_axis_range("xaxis"), kept_axis_range("yaxis")];
+            }
             const figure = sized_figure(size);
-            keep_traces_visibility(figure, plotly_element.data, trace_per_label_annotation);
+            keep_traces_visibility(figure, plotly_element.data, labels.trace_per_label_annotation);
+            keep_axes_ranges(figure, plotly_element.layout, changed_axes);
             void plotly.react(element, figure);
         }
     };
@@ -289,6 +364,38 @@ function keep_traces_visibility(
         if (!is_trace_shown(figure.data[trace_index] as PlotlyObject)) {
             (annotations[annotation_index] as PlotlyObject)["visible"] = false;
         }
+    }
+}
+
+// The range which an axis shows in Plotly's `layout`. Plotly keeps it there, also when it computes it (autorange).
+function layout_axis_range(layout: PlotlyObject, axis: string): readonly [number, number] {
+    const range = (layout[axis] as PlotlyObject | undefined)?.["range"];
+    if (!Array.isArray(range) || range.length !== 2 || typeof range[0] !== "number" || typeof range[1] !== "number") {
+        throw new Error(`invalid range of the Plotly ${axis}: ${JSON.stringify(range)}`);
+    }
+    return [range[0], range[1]];
+}
+
+// The (scaled) range which an axis of a points graph shows in Plotly's `layout`, to place the labels of the points for.
+// The axes of a points graph aren't reversed.
+function labels_range(layout: PlotlyObject, axis: string): Range {
+    const [minimum, maximum] = layout_axis_range(layout, axis);
+    if (!(minimum < maximum)) {
+        throw new Error(`can't place the labels of the points for an empty or reversed range of the Plotly ${axis}`);
+    }
+    return { minimum, maximum };
+}
+
+// Give each of the `changed_axes` of a `figure` (which the user zoomed, panned or reset) the range which it shows in
+// Plotly's `shown_layout`.
+function keep_axes_ranges(figure: PlotlyFigure, shown_layout: PlotlyObject, changed_axes: ReadonlySet<string>): void {
+    for (const axis of changed_axes) {
+        const figure_axis = figure.layout[axis] as PlotlyObject | undefined;
+        if (figure_axis === undefined) {
+            throw new Error(`internal error: the figure drawn again has no ${axis}`); // UNTESTED
+        }
+        figure_axis["range"] = [...layout_axis_range(shown_layout, axis)];
+        figure_axis["autorange"] = false;
     }
 }
 

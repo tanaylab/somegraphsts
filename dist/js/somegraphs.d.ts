@@ -5556,6 +5556,11 @@ export interface ShownGraph {
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
  *
+ * A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
+ * points move: they are placed again for the ranges which the axes show. When the figure is drawn again, each axis
+ * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
+ * placed again only when the size of the data area or the ranges differ from those of their last placement.
+ *
  * Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
  * `heatmap_cell_hover`) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
  * without a hover shows no label.

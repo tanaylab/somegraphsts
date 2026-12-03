@@ -82756,7 +82756,7 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
   const ticks_values = options.ticks_values ?? null;
   const ticks_labels = options.ticks_labels ?? null;
   const is_far_side = options.is_far_side ?? false;
-  const labels_range = options.labels_range ?? (range === null || range.minimum === null || range.maximum === null ? null : { minimum: range.minimum, maximum: range.maximum });
+  const labels_range2 = options.labels_range ?? (range === null || range.minimum === null || range.maximum === null ? null : { minimum: range.minimum, maximum: range.maximum });
   const domain = options.domain ?? null;
   const is_reversed = options.is_reversed ?? false;
   const show_ticks = (options.is_tick_axis ?? true) && axis_configuration.show_ticks;
@@ -82770,16 +82770,16 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
     positions: []
   };
   if (show_ticks) {
-    if (labels_range === null) {
+    if (labels_range2 === null) {
       throw new Error(`internal error: the tick labels of ${axis} without a range`);
     }
     if (ticks_labels === null) {
-      labels = axis_ticks_candidates(scale, labels_range, font_size, font_family);
+      labels = axis_ticks_candidates(scale, labels_range2, font_size, font_family);
     } else {
       if (ticks_values === null) {
         throw new Error(`internal error: the tick labels of ${axis} without their values`);
       }
-      const { minimum, maximum } = labels_range;
+      const { minimum, maximum } = labels_range2;
       labels = {
         widths: ticks_labels.map((label) => text_width(label, font_size, font_family)),
         positions: ticks_values.map((value) => (value - minimum) / (maximum - minimum))
@@ -86328,10 +86328,10 @@ function cumulative_density_range(configuration, n_values) {
   return { minimum: density_range.minimum ?? 0, maximum: density_range.maximum ?? cumulative_maximum };
 }
 function histogram_density_axis_labels_range(configuration, density_range, n_values) {
-  const labels_range = histogram_density_labels_range(configuration, n_values);
+  const labels_range2 = histogram_density_labels_range(configuration, n_values);
   return {
-    minimum: density_range.minimum ?? labels_range.minimum,
-    maximum: density_range.maximum ?? labels_range.maximum
+    minimum: density_range.minimum ?? labels_range2.minimum,
+    maximum: density_range.maximum ?? labels_range2.maximum
   };
 }
 function set_layout_distribution_density_axis(layout, graph, options) {
@@ -88812,17 +88812,20 @@ function validate_selection_coordinate(where, value, axis_where, scale) {
     validate_has_log(where, value, [...axis_where, "scale"], scale.log_regularization, "float32");
   }
 }
-function scatters_graph_to_figure(graph, free_size, trace_per_label_annotation) {
+function are_same_ranges(range, other_range) {
+  return range.minimum === other_range.minimum && range.maximum === other_range.maximum;
+}
+function scatters_graph_to_figure(graph, free_size, labels) {
   validate_scatters_graph(graph);
   if (graph instanceof PointsGraph) {
-    return points_graph_to_figure(graph, free_size, trace_per_label_annotation);
+    return points_graph_to_figure(graph, free_size, labels);
   } else if (graph instanceof LineGraph) {
     return line_graph_to_figure(graph, free_size);
   } else {
     return lines_graph_to_figure(graph, free_size);
   }
 }
-function points_graph_to_figure(graph, free_size, trace_per_label_annotation) {
+function points_graph_to_figure(graph, free_size, labels) {
   const data = graph.data;
   const configuration = graph.configuration;
   const points = data.points;
@@ -89037,11 +89040,13 @@ function points_graph_to_figure(graph, free_size, trace_per_label_annotation) {
     return layout2;
   });
   if (color_per_point !== null) {
-    const [shown_xs_range, shown_ys_range] = shown_ranges(
+    const [figure_xs_range, figure_ys_range] = shown_ranges(
       configuration,
       scaled_points_xs.range,
       scaled_points_ys.range
     );
+    const shown_xs_range = labels?.shown_ranges[0] ?? figure_xs_range;
+    const shown_ys_range = labels?.shown_ranges[1] ?? figure_ys_range;
     const [label_indices, placement_inputs] = point_labels_inputs(graph, {
       scaled_points_xs,
       scaled_points_ys,
@@ -89054,12 +89059,21 @@ function points_graph_to_figure(graph, free_size, trace_per_label_annotation) {
       // The layout is built at least once.
       plot_size: final_plot_size.value
     });
-    const [ax_per_label, ay_per_label] = place_point_labels(placement_inputs);
-    const first_label_annotation = layout.annotations?.length ?? 0;
-    label_indices.forEach((point_index, label_index) => {
-      const trace_index = trace_per_point[point_index];
-      trace_per_label_annotation?.set(first_label_annotation + label_index, trace_index);
+    const placed = placed_point_labels(placement_inputs, {
+      xs_range: shown_xs_range,
+      ys_range: shown_ys_range,
+      last_placed: labels?.placed ?? null,
+      place: labels?.place ?? place_point_labels
     });
+    const { ax_per_label, ay_per_label } = placed;
+    const first_label_annotation = layout.annotations?.length ?? 0;
+    if (labels !== null) {
+      labels.placed = placed;
+      label_indices.forEach((point_index, label_index) => {
+        const trace_index = trace_per_point[point_index];
+        labels.trace_per_label_annotation.set(first_label_annotation + label_index, trace_index);
+      });
+    }
     push_point_labels_annotations(layout, graph, {
       scaled_points_xs,
       scaled_points_ys,
@@ -90150,6 +90164,15 @@ function point_labels_inputs(graph, options) {
     }
   ];
 }
+function placed_point_labels(inputs, options) {
+  const { xs_range, ys_range, last_placed, place } = options;
+  const { plot_width, plot_height } = inputs;
+  if (last_placed !== null && last_placed.plot_width === plot_width && last_placed.plot_height === plot_height && are_same_ranges(last_placed.xs_range, xs_range) && are_same_ranges(last_placed.ys_range, ys_range)) {
+    return last_placed;
+  }
+  const [ax_per_label, ay_per_label] = place(inputs);
+  return { plot_width, plot_height, xs_range, ys_range, ax_per_label, ay_per_label };
+}
 function point_label_colors(configured_points, color_per_point, label_indices) {
   const colors = configured_points.colors;
   let palette = null;
@@ -90225,7 +90248,7 @@ function not_drawn_graph_error() {
 function graph_to_figure(graph, options = {}) {
   return graph_to_labeled_figure(graph, options, null);
 }
-function graph_to_labeled_figure(graph, options, trace_per_label_annotation) {
+function graph_to_labeled_figure(graph, options, labels) {
   const placement = options.placement;
   const free_size = options.size ?? null;
   if (free_size !== null) {
@@ -90241,13 +90264,29 @@ function graph_to_labeled_figure(graph, options, trace_per_label_annotation) {
     throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
   }
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-    return scatters_graph_to_figure(graph, free_size, trace_per_label_annotation);
+    return scatters_graph_to_figure(graph, free_size, labels);
   } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
     return any_bars_graph_to_figure(graph, free_size);
   } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
     return any_distribution_graph_to_figure(graph, free_size);
   }
   throw not_drawn_graph_error();
+}
+function point_labels_offsets(graph, options, labels) {
+  const layout = graph_to_labeled_figure(graph, options, labels).layout;
+  if (labels.trace_per_label_annotation.size === 0) {
+    throw new Error("internal error: the offsets of the labels of a graph without labels of points");
+  }
+  const annotations = layout["annotations"];
+  const update = {};
+  for (const annotation_index of labels.trace_per_label_annotation.keys()) {
+    const annotation = annotations[annotation_index];
+    const fields = annotation["showarrow"] === true ? ["ax", "ay"] : ["xshift", "yshift"];
+    for (const field of fields) {
+      update[`annotations[${String(annotation_index)}].${field}`] = annotation[field];
+    }
+  }
+  return update;
 }
 function validate_free_size(free_size) {
   for (const field of ["width", "height"]) {
@@ -90386,15 +90425,24 @@ function decoded_entity(entity, name) {
 }
 
 // src/render/show_graph.ts
+var AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
 function show_graph(element, graph, options = {}) {
+  return show_graph_placing_labels(element, graph, options, place_point_labels);
+}
+function show_graph_placing_labels(element, graph, options, place) {
   const plotly = options.plotly ?? global_plotly();
   const placement = options.placement;
   const figure_options = placement === void 0 ? {} : { placement };
   let shown_size = client_size(element);
-  let trace_per_label_annotation = /* @__PURE__ */ new Map();
+  const labels = {
+    place,
+    shown_ranges: [null, null],
+    placed: null,
+    trace_per_label_annotation: /* @__PURE__ */ new Map()
+  };
   const sized_figure = (size) => {
-    trace_per_label_annotation = /* @__PURE__ */ new Map();
-    return graph_to_labeled_figure(graph, { ...figure_options, size }, trace_per_label_annotation);
+    labels.trace_per_label_annotation.clear();
+    return graph_to_labeled_figure(graph, { ...figure_options, size }, labels);
   };
   void plotly.newPlot(element, sized_figure(shown_size));
   const plotly_element = element;
@@ -90425,7 +90473,7 @@ function show_graph(element, graph, options = {}) {
   const show_labels_of_shown_traces = () => {
     const annotations = plotly_element.layout["annotations"];
     const update = {};
-    for (const [annotation_index, trace_index] of trace_per_label_annotation) {
+    for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
       const is_shown = is_trace_shown(plotly_element.data[trace_index]);
       if ((annotations[annotation_index]["visible"] ?? true) !== is_shown) {
         update[`annotations[${String(annotation_index)}].visible`] = is_shown;
@@ -90436,6 +90484,29 @@ function show_graph(element, graph, options = {}) {
     }
   };
   handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
+  const changed_axes = /* @__PURE__ */ new Set();
+  const kept_axis_range = (axis) => changed_axes.has(axis) ? labels_range(plotly_element.layout, axis) : null;
+  const follow_axes_ranges = (event) => {
+    let has_ranges = false;
+    for (const path of Object.keys(event)) {
+      const axis = AXIS_RANGE_PATH.exec(path)?.[1];
+      if (axis !== void 0) {
+        changed_axes.add(axis);
+        has_ranges = true;
+      }
+    }
+    const placed = labels.placed;
+    if (!has_ranges || placed === null) {
+      return;
+    }
+    const xs_range = labels_range(plotly_element.layout, "xaxis");
+    const ys_range = labels_range(plotly_element.layout, "yaxis");
+    if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
+      labels.shown_ranges = [xs_range, ys_range];
+      void plotly.relayout(element, point_labels_offsets(graph, { ...figure_options, size: shown_size }, labels));
+    }
+  };
+  handlers.push(["plotly_relayout", follow_axes_ranges]);
   for (const [event_name, handler] of handlers) {
     plotly_element.on(event_name, handler);
   }
@@ -90446,8 +90517,12 @@ function show_graph(element, graph, options = {}) {
     if (size.width !== shown_size.width || size.height !== shown_size.height) {
       shown_size = size;
       hide_cell_hover();
+      if (labels.placed !== null) {
+        labels.shown_ranges = [kept_axis_range("xaxis"), kept_axis_range("yaxis")];
+      }
       const figure = sized_figure(size);
-      keep_traces_visibility(figure, plotly_element.data, trace_per_label_annotation);
+      keep_traces_visibility(figure, plotly_element.data, labels.trace_per_label_annotation);
+      keep_axes_ranges(figure, plotly_element.layout, changed_axes);
       void plotly.react(element, figure);
     }
   };
@@ -90512,6 +90587,30 @@ function keep_traces_visibility(figure, shown_traces, trace_per_label_annotation
     if (!is_trace_shown(figure.data[trace_index])) {
       annotations[annotation_index]["visible"] = false;
     }
+  }
+}
+function layout_axis_range(layout, axis) {
+  const range = layout[axis]?.["range"];
+  if (!Array.isArray(range) || range.length !== 2 || typeof range[0] !== "number" || typeof range[1] !== "number") {
+    throw new Error(`invalid range of the Plotly ${axis}: ${JSON.stringify(range)}`);
+  }
+  return [range[0], range[1]];
+}
+function labels_range(layout, axis) {
+  const [minimum, maximum] = layout_axis_range(layout, axis);
+  if (!(minimum < maximum)) {
+    throw new Error(`can't place the labels of the points for an empty or reversed range of the Plotly ${axis}`);
+  }
+  return { minimum, maximum };
+}
+function keep_axes_ranges(figure, shown_layout, changed_axes) {
+  for (const axis of changed_axes) {
+    const figure_axis = figure.layout[axis];
+    if (figure_axis === void 0) {
+      throw new Error(`internal error: the figure drawn again has no ${axis}`);
+    }
+    figure_axis["range"] = [...layout_axis_range(shown_layout, axis)];
+    figure_axis["autorange"] = false;
   }
 }
 function hover_layer(element) {

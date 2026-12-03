@@ -12,10 +12,10 @@ import {
     SeriesBarsGraph,
 } from "../schema/types.ts";
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
-import type { PlotlyFigure, Size } from "./common.ts";
+import type { PlotlyFigure, PlotlyObject, Size } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
-import { scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
+import { type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
 
 /** A graph of a kind which is drawn. */
 export type DrawnGraph =
@@ -171,20 +171,21 @@ export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions
 }
 
 /**
- * The Plotly figure of a graph, after validating it (see {@link graph_to_figure}). It also gives the trace of the point
- * of each label.
+ * The Plotly figure of a graph, after validating it (see {@link graph_to_figure}), with the labels of its points placed
+ * for the ranges which its axes show. It also gives the placement and the trace of the point of each label.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
- * @param trace_per_label_annotation If given, gets the (0-based) index of the trace of the point of each label of a
- * points graph, by the (0-based) index of the label's annotation. Other graphs have no labels of points.
+ * @param labels If given, the labels of the points of a points graph: the ranges to place them for, and their last
+ * placement, which the figure reuses if it is for the same data area. It gets their placement, and the trace of each.
+ * Other graphs have no labels of points.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function graph_to_labeled_figure(
     graph: DrawnGraph,
     options: GraphToFigureOptions,
-    trace_per_label_annotation: Map<number, number> | null,
+    labels: PointLabels | null,
 ): PlotlyFigure {
     const placement = options.placement;
     const free_size = options.size ?? null;
@@ -201,13 +202,45 @@ export function graph_to_labeled_figure(
         throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
     }
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-        return scatters_graph_to_figure(graph, free_size, trace_per_label_annotation);
+        return scatters_graph_to_figure(graph, free_size, labels);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
         return any_bars_graph_to_figure(graph, free_size);
     } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
         return any_distribution_graph_to_figure(graph, free_size);
     }
     throw not_drawn_graph_error();
+}
+
+/**
+ * The offsets of the labels of the points of a points graph, placed for the ranges which its axes show (see
+ * {@link graph_to_labeled_figure}), as an update of the layout of its figure: the `ax` and `ay` of each label with a
+ * line, or the `xshift` and `yshift` of each label without one.
+ *
+ * @param graph The graph, a points graph with labels.
+ * @param options The options: the size of the figure's free dimensions.
+ * @param labels The labels: the ranges to place them for, and their last placement. It gets their placement.
+ * @returns The update, by the path of each attribute (e.g. `annotations[3].ax`).
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ */
+export function point_labels_offsets(
+    graph: DrawnGraph,
+    options: GraphToFigureOptions,
+    labels: PointLabels,
+): PlotlyObject {
+    const layout = graph_to_labeled_figure(graph, options, labels).layout;
+    if (labels.trace_per_label_annotation.size === 0) {
+        throw new Error("internal error: the offsets of the labels of a graph without labels of points"); // UNTESTED
+    }
+    const annotations = layout["annotations"] as readonly PlotlyObject[];
+    const update: PlotlyObject = {};
+    for (const annotation_index of labels.trace_per_label_annotation.keys()) {
+        const annotation = annotations[annotation_index] as PlotlyObject;
+        const fields = annotation["showarrow"] === true ? (["ax", "ay"] as const) : (["xshift", "yshift"] as const);
+        for (const field of fields) {
+            update[`annotations[${String(annotation_index)}].${field}`] = annotation[field];
+        }
+    }
+    return update;
 }
 
 // Validate the size of the free dimensions of a figure: each is a finite number of pixels, at least 0.

@@ -1,10 +1,17 @@
+import "../test/plotly_globals.ts";
+
 import { expect, type Page, test } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
+import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
+import { point_labels_offsets } from "../src/render/graphs.ts";
+import { set_text_measurer } from "../src/render/text_widths.ts";
+import { PointsGraph } from "../src/schema/types.ts";
 import {
     read_graph_input,
     read_placement_input,
     wire_case_message,
+    wire_case_value,
     type WireMessage,
 } from "../test/parity_fixtures.ts";
 
@@ -72,6 +79,15 @@ interface HoverLabel {
 // The heatmap fixture of the hover tests, whose rows and columns have groups with gaps between them, and hovers.
 const HEATMAP = "heatmap.hovers.both.gaps";
 
+// The width of each character of a text which is measured by its length, in units of the font size.
+const LENGTH_WIDTH = 0.6;
+
+// The width of a text, measured by its length. A page and the tests in Node both measure with it, so the renderer lays
+// out the same figure in both.
+function length_text_width(text: string, font_size: number): number {
+    return text.length * font_size * LENGTH_WIDTH;
+}
+
 // The page's message of the value of a wire case.
 function page_message(wire_case: Parameters<typeof wire_case_message>[0]): PageMessage {
     const message: WireMessage = wire_case_message(wire_case);
@@ -85,23 +101,31 @@ function page_message(wire_case: Parameters<typeof wire_case_message>[0]): PageM
 }
 
 // Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls. The `edit_input`
-// (if any) changes the wire case of the graph first.
+// (if any) changes the wire case of the graph first. If the page `is_measured_by_length`, it measures the width of each
+// text by its length (see `length_text_width`), as the tests can in Node.
 async function show_fixture(
     page: Page,
     name: string,
     size: { width: number; height: number },
-    edit_input?: (input: ReturnType<typeof read_graph_input>) => void,
+    options: {
+        readonly edit_input?: (input: ReturnType<typeof read_graph_input>) => void;
+        readonly is_measured_by_length?: boolean;
+    } = {},
 ): Promise<void> {
     const graph_input = read_graph_input(name);
-    edit_input?.(graph_input);
+    options.edit_input?.(graph_input);
     const graph_message = page_message(graph_input);
     const placement_message = name.startsWith("heatmap") ? page_message(read_placement_input(name)) : null;
+    const length_width = (options.is_measured_by_length ?? false) ? LENGTH_WIDTH : null;
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     await page.evaluate(
-        ({ graph_message, placement_message, size }) => {
+        ({ graph_message, placement_message, size, length_width }) => {
             const test_window = window as unknown as TestWindow;
             const { somegraphs, Plotly: plotly } = test_window;
+            if (length_width !== null) {
+                somegraphs.set_text_measurer((text, font_size) => text.length * font_size * length_width);
+            }
             const value_of = (message: PageMessage) =>
                 somegraphs.from_wire(
                     message.type,
@@ -142,7 +166,7 @@ async function show_fixture(
             const shown = somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
             test_window.test_state = { element, graph, placement, calls, shown };
         },
-        { graph_message, placement_message, size },
+        { graph_message, placement_message, size, length_width },
     );
     await page.waitForFunction(() => {
         const element = (window as unknown as TestWindow).test_state.element;
@@ -311,6 +335,132 @@ async function click_legend_entry(page: Page, name: string): Promise<void> {
     await page.locator("g.traces", { hasText: name }).click();
 }
 
+// Edit the wire case of a fixture: the size of its figure is free.
+function edit_free_size(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as {
+        readonly configuration: { readonly figure: { readonly size: { width: number | null; height: number | null } } };
+    };
+    value.configuration.figure.size.width = null;
+    value.configuration.figure.size.height = null;
+}
+
+// The points graph of a fixture, whose figure's size is free, as the tests in Node read it.
+function free_points_graph(name: string): PointsGraph {
+    const input = read_graph_input(name);
+    edit_free_size(input);
+    const graph = wire_case_value(input);
+    if (!(graph instanceof PointsGraph)) {
+        throw new Error(`not a points graph: ${name}`);
+    }
+    return graph;
+}
+
+// What the page shows of the labels of the points: the element's client size, the ranges which the axes show, and the
+// offsets of the annotations.
+interface ShownLabels {
+    readonly size: Size;
+    readonly xs_range: readonly [number, number];
+    readonly ys_range: readonly [number, number];
+    readonly annotations: readonly PlotlyObject[];
+}
+
+// What the page shows of the labels of the points now.
+async function shown_labels(page: Page): Promise<ShownLabels> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const layout = (element as unknown as { readonly layout: unknown }).layout as {
+            readonly xaxis: { readonly range: readonly [number, number] };
+            readonly yaxis: { readonly range: readonly [number, number] };
+            readonly annotations: readonly Record<string, unknown>[];
+        };
+        return {
+            size: { width: element.clientWidth, height: element.clientHeight },
+            xs_range: [layout.xaxis.range[0], layout.xaxis.range[1]] as const,
+            ys_range: [layout.yaxis.range[0], layout.yaxis.range[1]] as const,
+            annotations: layout.annotations.map(({ ax, ay, xshift, yshift }) => ({ ax, ay, xshift, yshift })),
+        };
+    });
+}
+
+// The middle half of a range.
+function middle_half([low, high]: readonly [number, number]): readonly [number, number] {
+    const quarter = (high - low) / 4;
+    return [low + quarter, high - quarter];
+}
+
+// Change the layout of the shown figure with plotly.js itself, as an action of the user does.
+async function relayout_shown(page: Page, update: Record<string, unknown>): Promise<void> {
+    await page.evaluate(async (layout_update) => {
+        const { Plotly: plotly, test_state } = window as unknown as TestWindow;
+        await plotly.relayout(test_state.element, layout_update);
+    }, update);
+}
+
+// Drag the mouse over the plot area, which zooms or pans it, from a fraction of its width and its height to another.
+async function drag_plot(page: Page, from: readonly [number, number], to: readonly [number, number]): Promise<void> {
+    const box = await plot_area_box(page);
+    await page.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
+    await page.mouse.down();
+    await page.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 10 });
+    await page.mouse.up();
+}
+
+// The time to wait before a double click, in milliseconds. Plotly counts clicks across a drag or a double click which
+// came shortly before (its `doubleClickDelay` is 300). With double clicks about 420 milliseconds apart, it emitted no
+// double click, or two, for the later one. With double clicks a second apart, it emitted one each time.
+const DOUBLE_CLICK_WAIT = 1000;
+
+// Double-click the middle of the plot area, after waiting long enough for Plotly to count only its two clicks.
+async function double_click_plot(page: Page): Promise<void> {
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const box = await plot_area_box(page);
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+// The box of the plot area, which Plotly covers with the element of its drags.
+async function plot_area_box(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
+    const box = await page.locator(".draglayer .nsewdrag").boundingBox();
+    if (box === null) {
+        throw new Error("no plot area");
+    }
+    return box;
+}
+
+// Wait until plotly.js was called some times, and expect the labels of the points which the page shows to be placed
+// for the size of the element and the ranges which the axes show. The fresh placement is made by the renderer in Node,
+// which measures texts as the page does (see `show_fixture`). Returns the offsets of the labels, as an update of the
+// figure's layout.
+async function expect_placed_labels(page: Page, graph: PointsGraph, n_calls: number): Promise<PlotlyObject> {
+    await wait_calls(page, n_calls);
+    const shown = await shown_labels(page);
+    set_text_measurer(length_text_width);
+    const placed_offsets = point_labels_offsets(
+        graph,
+        { size: shown.size },
+        {
+            shown_ranges: [scaled_range(shown.xs_range), scaled_range(shown.ys_range)],
+            placed: null,
+            trace_per_label_annotation: new Map(),
+        },
+    );
+    const shown_offsets = Object.fromEntries(
+        Object.keys(placed_offsets).map((path) => {
+            const match = /^annotations\[(\d+)\]\.(\w+)$/.exec(path);
+            if (match === null) {
+                throw new Error(`not an attribute of an annotation: ${path}`);
+            }
+            return [path, (shown.annotations[Number(match[1])] as PlotlyObject)[match[2] as string]];
+        }),
+    );
+    expect(shown_offsets).toEqual(placed_offsets);
+    return placed_offsets;
+}
+
+// The (scaled) range of a range of a Plotly axis.
+function scaled_range([minimum, maximum]: readonly [number, number]): Range {
+    return { minimum, maximum };
+}
+
 test("show_graph draws the figure at the element's size", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await wait_frames(page, 3);
@@ -413,7 +563,14 @@ test("show_graph shows no label for a gap between a heatmap's groups", async ({ 
 });
 
 test("show_graph shows the labels of a trace only while the legend shows the trace", async ({ page }) => {
-    await show_fixture(page, "points.labels.categorical", { width: 640, height: 480 }, edit_labeled_categories);
+    await show_fixture(
+        page,
+        "points.labels.categorical",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_labeled_categories,
+        },
+    );
     const all_annotations = await drawn_annotations(page);
     expect(Object.keys(all_annotations).sort()).toEqual(["A", "B", "C", "E", "H", "I", "K"]);
     const foo_annotations = Object.fromEntries(
@@ -429,7 +586,14 @@ test("show_graph shows the labels of a trace only while the legend shows the tra
 });
 
 test("show_graph keeps a hidden trace and its labels hidden when the figure is drawn again", async ({ page }) => {
-    await show_fixture(page, "points.labels.categorical", { width: 640, height: 480 }, edit_labeled_categories);
+    await show_fixture(
+        page,
+        "points.labels.categorical",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_labeled_categories,
+        },
+    );
     await click_legend_entry(page, "Bar");
     await wait_calls(page, 2);
     const hidden_visibility = await traces_visibility(page);
@@ -439,6 +603,80 @@ test("show_graph keeps a hidden trace and its labels hidden when the figure is d
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "react"]);
     expect(await traces_visibility(page)).toEqual(hidden_visibility);
     expect(Object.keys(await drawn_annotations(page)).sort()).toEqual(["A", "C", "E", "I", "K"]);
+});
+
+test("show_graph places the labels again for the ranges which a zoom, a pan or a reset shows", async ({ page }) => {
+    const graph = free_points_graph("points.labels");
+    await show_fixture(
+        page,
+        "points.labels",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_free_size,
+            is_measured_by_length: true,
+        },
+    );
+    const full_offsets = await expect_placed_labels(page, graph, 1);
+    const full = await shown_labels(page);
+
+    await relayout_shown(page, {
+        "xaxis.range": middle_half(full.xs_range),
+        "yaxis.range": middle_half(full.ys_range),
+    });
+    expect(await expect_placed_labels(page, graph, 2)).not.toEqual(full_offsets);
+
+    await drag_plot(page, [0.3, 0.3], [0.7, 0.6]);
+    await expect_placed_labels(page, graph, 3);
+
+    await relayout_shown(page, { dragmode: "pan" });
+    await drag_plot(page, [0.5, 0.5], [0.3, 0.4]);
+    await expect_placed_labels(page, graph, 4);
+
+    // The first double click resets the axes to the figure's ranges, and the next one autoranges them.
+    await double_click_plot(page);
+    expect(await expect_placed_labels(page, graph, 5)).toEqual(full_offsets);
+    const reset = await shown_labels(page);
+    expect([reset.xs_range, reset.ys_range]).toEqual([full.xs_range, full.ys_range]);
+    await double_click_plot(page);
+    await expect_placed_labels(page, graph, 6);
+    const autoranged = await shown_labels(page);
+    expect(autoranged.xs_range).not.toEqual(full.xs_range);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual([
+        "newPlot",
+        "relayout",
+        "relayout",
+        "relayout",
+        "relayout",
+        "relayout",
+    ]);
+});
+
+test("show_graph keeps the ranges which the axes show, and places the labels for them, on a resize", async ({
+    page,
+}) => {
+    const graph = free_points_graph("points.labels");
+    await show_fixture(
+        page,
+        "points.labels",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_free_size,
+            is_measured_by_length: true,
+        },
+    );
+    const full = await shown_labels(page);
+    await relayout_shown(page, {
+        "xaxis.range": middle_half(full.xs_range),
+        "yaxis.range": middle_half(full.ys_range),
+    });
+    await wait_calls(page, 2);
+    const zoomed = await shown_labels(page);
+    await resize_element(page, { width: 800, height: 500 });
+    await expect_placed_labels(page, graph, 3);
+    const resized = await shown_labels(page);
+    expect(resized.size).toEqual({ width: 800, height: 500 });
+    expect([resized.xs_range, resized.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "react"]);
 });
 
 test("show_graph stops when closed", async ({ page }) => {

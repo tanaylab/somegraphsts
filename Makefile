@@ -309,7 +309,8 @@ build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATE
 # and in small pages whose requests to jsDelivr are served from the local files. They compare the widths of texts which
 # the Node tests measure with Chromium's.
 build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts \
-    ts/package-lock.json ts/test/parity_fixtures.ts ts/test/text_measurer.ts $(wildcard $(PARITY)/*.json) | build
+    ts/package-lock.json ts/test/parity_fixtures.ts ts/test/text_measurer.ts ts/test/plotly_globals.ts \
+    $(wildcard $(PARITY)/*.json) | build
 	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test
 	@touch $@
 

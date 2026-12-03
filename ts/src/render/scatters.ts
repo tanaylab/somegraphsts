@@ -701,23 +701,74 @@ function validate_selection_coordinate(
 }
 
 /**
+ * A placement of the labels of the points of a points graph (see `place_point_labels`), for the size in pixels of the
+ * data area and the (scaled) ranges which its axes show.
+ */
+export interface PlacedPointLabels {
+    /** The width of the data area, in pixels. */
+    readonly plot_width: number;
+    /** The height of the data area, in pixels. */
+    readonly plot_height: number;
+    /** The (scaled) range which the x axis shows. */
+    readonly xs_range: Range;
+    /** The (scaled) range which the y axis shows. */
+    readonly ys_range: Range;
+    /** The horizontal offset in pixels of each label's center from its point. */
+    readonly ax_per_label: readonly number[];
+    /** The vertical offset in pixels (down) of each label's center from its point. */
+    readonly ay_per_label: readonly number[];
+}
+
+/** A function which places the labels of points (as `place_point_labels` does). */
+export type PointLabelsPlacer = (inputs: PointLabelsPlacementInputs) => readonly [number[], number[]];
+
+/** The labels of the points of a points graph, when its axes may show other ranges than those of its figure. */
+export interface PointLabels {
+    /** The function which places the labels. By default, `place_point_labels`. The tests count its calls. */
+    readonly place?: PointLabelsPlacer;
+    /**
+     * The (scaled) ranges which the x and the y axes show, to place the labels for. A `null` one is the range of the
+     * figure's axis.
+     */
+    shown_ranges: readonly [Range | null, Range | null];
+    /**
+     * The last placement of the labels. The figure reuses it if it is for the same size of the data area and the same
+     * ranges, and else places the labels again and sets it.
+     */
+    placed: PlacedPointLabels | null;
+    /** Gets the (0-based) index of the trace of each label's point, by the (0-based) index of its annotation. */
+    readonly trace_per_label_annotation: Map<number, number>;
+}
+
+/**
+ * Whether two (scaled) ranges are the same.
+ *
+ * @param range One range.
+ * @param other_range The other range.
+ * @returns Whether they are the same.
+ */
+export function are_same_ranges(range: Range, other_range: Range): boolean {
+    return range.minimum === other_range.minimum && range.maximum === other_range.maximum;
+}
+
+/**
  * The Plotly figure of a scatter graph, after validating it (see `graph_to_figure`).
  *
  * @param graph The graph.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
- * @param trace_per_label_annotation If given, gets the (0-based) index of the trace of the point of each label of a
- * points graph, by the (0-based) index of the label's annotation.
+ * @param labels If given, the labels of the points of a points graph: the ranges to place them for, their last
+ * placement, and the trace of each.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function scatters_graph_to_figure(
     graph: ScattersGraph,
     free_size: Size | null,
-    trace_per_label_annotation: Map<number, number> | null,
+    labels: PointLabels | null,
 ): PlotlyFigure {
     validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
-        return points_graph_to_figure(graph, free_size, trace_per_label_annotation);
+        return points_graph_to_figure(graph, free_size, labels);
     } else if (graph instanceof LineGraph) {
         return line_graph_to_figure(graph, free_size);
     } else {
@@ -725,13 +776,9 @@ export function scatters_graph_to_figure(
     }
 }
 
-// The Plotly figure of a valid points graph (see `graph_to_figure`). The `trace_per_label_annotation` (if any) gets the
-// (0-based) index of the trace of the point of each label, by the (0-based) index of the label's annotation.
-function points_graph_to_figure(
-    graph: PointsGraph,
-    free_size: Size | null,
-    trace_per_label_annotation: Map<number, number> | null,
-): PlotlyFigure {
+// The Plotly figure of a valid points graph (see `graph_to_figure`). The `labels` (if any) give the ranges to place the
+// labels of the points for, and their last placement, and get their placement and the trace of each.
+function points_graph_to_figure(graph: PointsGraph, free_size: Size | null, labels: PointLabels | null): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
@@ -985,11 +1032,13 @@ function points_graph_to_figure(
 
     // The labels don't affect the margins, so they are placed once, in the final plot area.
     if (color_per_point !== null) {
-        const [shown_xs_range, shown_ys_range] = shown_ranges(
+        const [figure_xs_range, figure_ys_range] = shown_ranges(
             configuration,
             scaled_points_xs.range,
             scaled_points_ys.range,
         );
+        const shown_xs_range = labels?.shown_ranges[0] ?? figure_xs_range;
+        const shown_ys_range = labels?.shown_ranges[1] ?? figure_ys_range;
         const [label_indices, placement_inputs] = point_labels_inputs(graph, {
             scaled_points_xs,
             scaled_points_ys,
@@ -1002,13 +1051,22 @@ function points_graph_to_figure(
             // The layout is built at least once.
             plot_size: final_plot_size.value as Size,
         });
-        const [ax_per_label, ay_per_label] = place_point_labels(placement_inputs);
-        const first_label_annotation = layout.annotations?.length ?? 0;
-        label_indices.forEach((point_index, label_index) => {
-            // Labeled points have traces.
-            const trace_index = (trace_per_point as readonly number[])[point_index] as number;
-            trace_per_label_annotation?.set(first_label_annotation + label_index, trace_index);
+        const placed = placed_point_labels(placement_inputs, {
+            xs_range: shown_xs_range,
+            ys_range: shown_ys_range,
+            last_placed: labels?.placed ?? null,
+            place: labels?.place ?? place_point_labels,
         });
+        const { ax_per_label, ay_per_label } = placed;
+        const first_label_annotation = layout.annotations?.length ?? 0;
+        if (labels !== null) {
+            labels.placed = placed;
+            label_indices.forEach((point_index, label_index) => {
+                // Labeled points have traces.
+                const trace_index = (trace_per_point as readonly number[])[point_index] as number;
+                labels.trace_per_label_annotation.set(first_label_annotation + label_index, trace_index);
+            });
+        }
         push_point_labels_annotations(layout, graph, {
             scaled_points_xs,
             scaled_points_ys,
@@ -2562,6 +2620,33 @@ function point_labels_inputs(
             plot_height,
         },
     ];
+}
+
+// The placement of the labels of a points graph by the `inputs` (see `point_labels_inputs`), for the axes' (scaled)
+// `xs_range` and `ys_range`. This is the `last_placed` (if any) if it is for the same size of the data area and the
+// same ranges. Otherwise the labels are placed again, by the `place` function.
+function placed_point_labels(
+    inputs: PointLabelsPlacementInputs,
+    options: {
+        readonly xs_range: Range;
+        readonly ys_range: Range;
+        readonly last_placed: PlacedPointLabels | null;
+        readonly place: PointLabelsPlacer;
+    },
+): PlacedPointLabels {
+    const { xs_range, ys_range, last_placed, place } = options;
+    const { plot_width, plot_height } = inputs;
+    if (
+        last_placed !== null &&
+        last_placed.plot_width === plot_width &&
+        last_placed.plot_height === plot_height &&
+        are_same_ranges(last_placed.xs_range, xs_range) &&
+        are_same_ranges(last_placed.ys_range, ys_range)
+    ) {
+        return last_placed;
+    }
+    const [ax_per_label, ay_per_label] = place(inputs);
+    return { plot_width, plot_height, xs_range, ys_range, ax_per_label, ay_per_label };
 }
 
 // The color of the label of each of the `label_indices` points, which is the color Plotly draws the point in. The

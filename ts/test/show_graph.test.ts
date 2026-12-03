@@ -4,9 +4,16 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import type { PlotlyFigure, PlotlyObject } from "../src/render/common.ts";
-import { type DrawnGraph, graph_to_figure } from "../src/render/graphs.ts";
-import { type PlotlyLibrary, show_graph } from "../src/render/show_graph.ts";
+import type { PlotlyFigure, PlotlyObject, Range, Size } from "../src/render/common.ts";
+import {
+    type DrawnGraph,
+    graph_to_figure,
+    graph_to_labeled_figure,
+    point_labels_offsets,
+} from "../src/render/graphs.ts";
+import { place_point_labels } from "../src/render/label_placement.ts";
+import type { PointLabelsPlacer } from "../src/render/scatters.ts";
+import { type PlotlyLibrary, show_graph, show_graph_placing_labels } from "../src/render/show_graph.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import { HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
 import { read_graph_input, read_graph_placement, read_invalid_fixture, wire_case_value } from "./parity_fixtures.ts";
@@ -38,11 +45,11 @@ function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
             calls.push(["relayout", update]);
             const annotations = (element as unknown as StubElement).layout["annotations"] as PlotlyObject[];
             for (const [path, value] of Object.entries(update)) {
-                const match = /^annotations\[(\d+)\]\.visible$/.exec(path);
+                const match = /^annotations\[(\d+)\]\.(visible|ax|ay|xshift|yshift)$/.exec(path);
                 if (match === null) {
                     throw new Error(`the stub Plotly can't relayout: ${path}`);
                 }
-                (annotations[Number(match[1])] as PlotlyObject)["visible"] = value;
+                (annotations[Number(match[1])] as PlotlyObject)[match[2] as string] = value;
             }
             return Promise.resolve();
         },
@@ -379,15 +386,281 @@ describe("show_graph", () => {
             }, new Error('invalid visible of a Plotly trace: "maybe"'));
         });
 
-        it("stops following the legend when closed", () => {
+        it("stops following the legend and the axes' ranges when closed", () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
             show_graph(element.element, labeled_categories_graph(), { plotly: stub_plotly(calls) }).close();
             restyle_trace(element, 0, "legendonly");
+            (element.layout["xaxis"] as PlotlyObject)["range"] = [1, 2];
+            element.emit("plotly_relayout", { "xaxis.range": [1, 2] });
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
                 ["newPlot", "purge"],
             );
+        });
+    });
+
+    describe("of points with labels, when the axes show other ranges", () => {
+        const size: Size = { width: 640, height: 480 };
+        const other_size: Size = { width: 700, height: 520 };
+
+        // The graph of a fixture of points, whose figure's size is free unless it `is_fixed_size`.
+        function points_graph(name: string, is_fixed_size = false): PointsGraph {
+            const graph = fixture_graph(name);
+            assert.ok(graph instanceof PointsGraph);
+            if (!is_fixed_size) {
+                graph.configuration.figure.size.width = null;
+                graph.configuration.figure.size.height = null;
+            }
+            return graph;
+        }
+
+        // The range of an axis of a figure.
+        function figure_range(figure: PlotlyFigure, axis: string): readonly [number, number] {
+            return (figure.layout[axis] as PlotlyObject)["range"] as readonly [number, number];
+        }
+
+        // The middle half of a range.
+        function middle_half([low, high]: readonly [number, number]): readonly [number, number] {
+            const quarter = (high - low) / 4;
+            return [low + quarter, high - quarter];
+        }
+
+        // The (scaled) range of a range of a Plotly axis.
+        function scaled_range([minimum, maximum]: readonly [number, number]): Range {
+            return { minimum, maximum };
+        }
+
+        // Show other ranges on some axes, as a zoom, a pan or a reset does: Plotly changes them in the layout which it
+        // shows in the element, and then emits the `event` of the relayout.
+        function relayout_ranges(
+            element: StubElement,
+            ranges: Readonly<Record<string, readonly [number, number]>>,
+            event: PlotlyObject,
+        ): void {
+            for (const [axis, range] of Object.entries(ranges)) {
+                (element.layout[axis] as PlotlyObject)["range"] = [...range];
+            }
+            element.emit("plotly_relayout", event);
+        }
+
+        // Zoom into the middle half of both axes, as a drag of a box does.
+        function zoom_middle(element: StubElement, figure: PlotlyFigure): readonly [Range, Range] {
+            const xs = middle_half(figure_range(figure, "xaxis"));
+            const ys = middle_half(figure_range(figure, "yaxis"));
+            relayout_ranges(
+                element,
+                { xaxis: xs, yaxis: ys },
+                { "xaxis.range[0]": xs[0], "xaxis.range[1]": xs[1], "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] },
+            );
+            return [scaled_range(xs), scaled_range(ys)];
+        }
+
+        // The offsets of the labels of a graph, placed afresh for a size of its figure and the (scaled) ranges which
+        // its axes show (`null` for those of the figure), as an update of the figure's layout.
+        function fresh_offsets(
+            graph: PointsGraph,
+            figure_size: Size,
+            shown_ranges: readonly [Range | null, Range | null],
+        ): PlotlyObject {
+            return point_labels_offsets(
+                graph,
+                { size: figure_size },
+                { shown_ranges, placed: null, trace_per_label_annotation: new Map() },
+            );
+        }
+
+        // The number of placements of labels which `counting_place` made so far.
+        let n_counted_placements = 0;
+
+        // Place labels as `place_point_labels` does, and count the placement.
+        const counting_place: PointLabelsPlacer = (inputs) => {
+            n_counted_placements += 1;
+            return place_point_labels(inputs);
+        };
+
+        // Show a graph in an element, with the stub Plotly, placing its labels by `counting_place`.
+        function show_counted(element: StubElement, graph: PointsGraph, calls: PlotlyCall[]): void {
+            show_graph_placing_labels(element.element, graph, { plotly: stub_plotly(calls) }, counting_place);
+        }
+
+        // The result of an action, and the number of placements of labels it made.
+        function counting_placements<Result>(action: () => Result): readonly [Result, number] {
+            const n_placements_before = n_counted_placements;
+            const result = action();
+            return [result, n_counted_placements - n_placements_before];
+        }
+
+        // The values in a figure of the attributes which an update of its layout sets.
+        function figure_values(figure: PlotlyFigure, update: PlotlyObject): PlotlyObject {
+            const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
+            return Object.fromEntries(
+                Object.keys(update).map((path) => {
+                    const match = /^annotations\[(\d+)\]\.(\w+)$/.exec(path);
+                    assert.notEqual(match, null);
+                    const [, annotation_index, field] = match as unknown as readonly [string, string, string];
+                    return [path, (annotations[Number(annotation_index)] as PlotlyObject)[field]];
+                }),
+            );
+        }
+
+        it("places the labels again for the ranges which a zoom or a pan shows", () => {
+            for (const [name, fields] of [
+                ["points.labels", ["ax", "ay"]],
+                ["points.labels.!line", ["xshift", "yshift"]],
+            ] as const) {
+                const calls: PlotlyCall[] = [];
+                const graph = points_graph(name);
+                const element = new StubElement(size.width, size.height);
+                const [, n_shown_placements] = counting_placements(() => {
+                    show_counted(element, graph, calls);
+                });
+                assert.equal(n_shown_placements, 1);
+                const figure = graph_to_figure(graph, { size });
+
+                const [[xs_range, ys_range], n_zoomed_placements] = counting_placements(() =>
+                    zoom_middle(element, figure),
+                );
+                assert.equal(n_zoomed_placements, 1);
+                const zoomed_offsets = fresh_offsets(graph, size, [xs_range, ys_range]);
+                assert.deepEqual(calls.slice(1), [["relayout", zoomed_offsets]]);
+                const paths = Object.keys(zoomed_offsets);
+                for (const field of fields) {
+                    assert.ok(paths.some((path) => path.endsWith(`].${field}`)));
+                }
+                assert.ok(paths.every((path) => fields.some((field) => path.endsWith(`].${field}`))));
+                assert.notDeepEqual(figure_values(figure, zoomed_offsets), zoomed_offsets);
+
+                const span = xs_range.maximum - xs_range.minimum;
+                const panned_xs = [xs_range.minimum + span / 2, xs_range.maximum + span / 2] as const;
+                const [, n_panned_placements] = counting_placements(() => {
+                    relayout_ranges(element, { xaxis: panned_xs }, { "xaxis.range": [...panned_xs] });
+                });
+                assert.equal(n_panned_placements, 1);
+                assert.deepEqual(calls.slice(2), [
+                    ["relayout", fresh_offsets(graph, size, [scaled_range(panned_xs), ys_range])],
+                ]);
+            }
+        });
+
+        it("places no labels for a relayout which changes no range", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            show_counted(element, graph, calls);
+            const figure = graph_to_figure(graph, { size });
+            zoom_middle(element, figure);
+            const [, offsets_update] = calls[1] as readonly [string, PlotlyObject];
+            const [, n_placements] = counting_placements(() => {
+                element.emit("plotly_relayout", offsets_update);
+                element.emit("plotly_relayout", { "annotations[0].visible": false });
+                element.emit("plotly_relayout", { dragmode: "pan" });
+                element.emit("plotly_relayout", { "xaxis.range": (element.layout["xaxis"] as PlotlyObject)["range"] });
+            });
+            assert.equal(n_placements, 0);
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot", "relayout"],
+            );
+        });
+
+        it("places the labels for the full ranges on a reset", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            const figure = graph_to_figure(graph, { size });
+            zoom_middle(element, figure);
+            relayout_ranges(
+                element,
+                { xaxis: figure_range(figure, "xaxis"), yaxis: figure_range(figure, "yaxis") },
+                { "xaxis.autorange": true, "yaxis.autorange": true },
+            );
+            const full_offsets = fresh_offsets(graph, size, [null, null]);
+            assert.deepEqual(calls.slice(2), [["relayout", full_offsets]]);
+            assert.deepEqual(figure_values(figure, full_offsets), full_offsets);
+        });
+
+        it("places no labels when a resize keeps the data area", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels", true);
+            const element = new StubElement(size.width, size.height);
+            show_counted(element, graph, calls);
+            element.client_width = other_size.width;
+            element.client_height = other_size.height;
+            the_observer().trigger();
+            const [, n_placements] = counting_placements(run_frames);
+            assert.equal(n_placements, 0);
+            assert.deepEqual(calls.slice(1), [["react", graph_to_figure(graph, { size: other_size })]]);
+        });
+
+        it("places the labels again when a resize changes the data area", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            show_counted(element, graph, calls);
+            element.client_width = other_size.width;
+            the_observer().trigger();
+            const [, n_placements] = counting_placements(run_frames);
+            assert.equal(n_placements, 1);
+            const resized_size = { width: other_size.width, height: size.height };
+            assert.deepEqual(calls.slice(1), [["react", graph_to_figure(graph, { size: resized_size })]]);
+        });
+
+        it("keeps the ranges which the axes show when a resize draws the figure again", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            show_counted(element, graph, calls);
+            const figure = graph_to_figure(graph, { size });
+            const xs = middle_half(figure_range(figure, "xaxis"));
+            relayout_ranges(element, { xaxis: xs }, { "xaxis.range": [...xs] });
+            element.client_width = other_size.width;
+            element.client_height = other_size.height;
+            the_observer().trigger();
+            const [, n_placements] = counting_placements(run_frames);
+            assert.equal(n_placements, 1);
+            const resized_figure = graph_to_labeled_figure(
+                graph,
+                { size: other_size },
+                { shown_ranges: [scaled_range(xs), null], placed: null, trace_per_label_annotation: new Map() },
+            );
+            Object.assign(resized_figure.layout["xaxis"] as PlotlyObject, { range: [...xs], autorange: false });
+            assert.deepEqual(calls.slice(2), [["react", resized_figure]]);
+
+            const ys = middle_half(figure_range(resized_figure, "yaxis"));
+            relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
+            assert.deepEqual(calls.slice(3), [
+                ["relayout", fresh_offsets(graph, other_size, [scaled_range(xs), scaled_range(ys)])],
+            ]);
+        });
+
+        it("keeps the ranges which the axes of a graph without labels show", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points");
+            const element = new StubElement(size.width, size.height);
+            show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            const ys = middle_half(figure_range(graph_to_figure(graph, { size }), "yaxis"));
+            relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
+            element.client_width = other_size.width;
+            the_observer().trigger();
+            run_frames();
+            const resized_figure = graph_to_figure(graph, { size: { width: other_size.width, height: size.height } });
+            Object.assign(resized_figure.layout["yaxis"] as PlotlyObject, { range: [...ys], autorange: false });
+            assert.deepEqual(calls.slice(1), [["react", resized_figure]]);
+        });
+
+        it("rejects an invalid range of an axis", () => {
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            show_graph(element.element, graph, { plotly: stub_plotly([]) });
+            assert.throws(() => {
+                relayout_ranges(element, { xaxis: [5, 1] }, { "xaxis.range": [5, 1] });
+            }, new Error("can't place the labels of the points for an empty or reversed range of the Plotly xaxis"));
+            (element.layout["xaxis"] as PlotlyObject)["range"] = ["a", 1];
+            assert.throws(() => {
+                element.emit("plotly_relayout", { "xaxis.autorange": true });
+            }, new Error('invalid range of the Plotly xaxis: ["a",1]'));
         });
     });
 
