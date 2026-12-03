@@ -68,14 +68,23 @@ export function read_graph_input(name: string): WireCase {
 }
 
 /**
+ * Read the wire case of the placement of the fixture of a heatmap graph.
+ *
+ * @param name The name of the fixture.
+ * @returns The wire case of the placement.
+ */
+export function read_placement_input(name: string): WireCase {
+    return JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.placement.json`), "utf8")) as WireCase;
+}
+
+/**
  * Read the placement of the fixture of a heatmap graph, as SomeGraphs.jl computed it.
  *
  * @param name The name of the fixture.
  * @returns The placement of the rows and the columns.
  */
 export function read_graph_placement(name: string): HeatmapGraphPlacement {
-    const wire_case = JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.placement.json`), "utf8")) as WireCase;
-    const placement = wire_case_value(wire_case);
+    const placement = wire_case_value(read_placement_input(name));
     if (!(placement instanceof HeatmapGraphPlacement)) {
         throw new Error(`the placement of the fixture ${name} isn't a HeatmapGraphPlacement`);
     }
@@ -154,6 +163,28 @@ export function read_invalid_fixture(name: string): InvalidFixture {
     return JSON.parse(readFileSync(join(INVALID_FIXTURES, `${name}.json`), "utf8")) as InvalidFixture;
 }
 
+/** A message of a value, which `from_wire` reads: its JSON text and its buffers. */
+export interface WireMessage {
+    /** The JSON text. */
+    readonly json: string;
+    /** The buffers. */
+    readonly buffers: readonly ArrayBufferView[];
+}
+
+/**
+ * The message of a wire case.
+ *
+ * @param wire_case The wire case.
+ * @returns The message.
+ */
+export function wire_case_message(wire_case: WireCase): WireMessage {
+    const descriptions = wire_case.buffers.map(({ dtype, values, rows, columns, layout }) =>
+        layout === undefined ? { dtype, length: values.length } : { dtype, rows, columns, layout },
+    );
+    const message = { version: SCHEMA_VERSION, buffers: descriptions, value: wire_case.value };
+    return { json: JSON.stringify(message), buffers: wire_case.buffers.map(encoded_buffer) };
+}
+
 /**
  * The value of a wire case, read with `from_wire`.
  *
@@ -161,11 +192,8 @@ export function read_invalid_fixture(name: string): InvalidFixture {
  * @returns The value.
  */
 export function wire_case_value(wire_case: WireCase): SchemaTypes[keyof SchemaTypes] {
-    const descriptions = wire_case.buffers.map(({ dtype, values, rows, columns, layout }) =>
-        layout === undefined ? { dtype, length: values.length } : { dtype, rows, columns, layout },
-    );
-    const message = { version: SCHEMA_VERSION, buffers: descriptions, value: wire_case.value };
-    return from_wire(wire_case.type, JSON.stringify(message), wire_case.buffers.map(encoded_buffer));
+    const { json, buffers } = wire_case_message(wire_case);
+    return from_wire(wire_case.type, json, buffers);
 }
 
 // The typed array of each numeric dtype.

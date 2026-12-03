@@ -1793,7 +1793,7 @@ describe("finalize_layout", () => {
     it("lays out Plotly's default size, grown to fit the least plot", () => {
         const figure = new FigureConfiguration({ minimal_net_data_size: { width: 800, height: 100 } });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, default_data_sizing(figure), (size, plot_size) => {
+        finalize_layout(figure, default_data_sizing(figure), null, (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -1803,12 +1803,38 @@ describe("finalize_layout", () => {
         ]);
     });
 
+    it("lays out the free size, grown to fit the least plot, and states it", () => {
+        const figure = new FigureConfiguration({ minimal_net_data_size: { width: 800, height: 100 } });
+        const passes: (number | null)[][] = [];
+        finalize_layout(figure, default_data_sizing(figure), { width: 600, height: 300 }, (size, plot_size) => {
+            passes.push([size.width, size.height, plot_size.width, plot_size.height]);
+            return layout_of(20);
+        });
+        assert.deepEqual(passes, [
+            [null, null, 800, 280],
+            [830, 300, 800, 280],
+        ]);
+    });
+
+    it("keeps a configured size, whatever the free size", () => {
+        const figure = new FigureConfiguration({ size: { height: 200 } });
+        const passes: (number | null)[][] = [];
+        finalize_layout(figure, default_data_sizing(figure), { width: 500, height: 999 }, (size, plot_size) => {
+            passes.push([size.width, size.height, plot_size.width, plot_size.height]);
+            return layout_of(20);
+        });
+        assert.deepEqual(passes, [
+            [null, 200, 480, 180],
+            [500, 200, 470, 180],
+        ]);
+    });
+
     it("grows the least plot by the overheads and the gaps", () => {
         const figure = new FigureConfiguration({ minimal_net_data_size: { width: 800, height: 500 } });
         const sizing = annotated_sizing(figure);
         assert.deepEqual(least_plot_pixel_size(sizing), { width: 808, height: 536 });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, sizing, (size, plot_size) => {
+        finalize_layout(figure, sizing, null, (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -1821,7 +1847,7 @@ describe("finalize_layout", () => {
     it("sizes a figure to hold its data size", () => {
         const figure = new FigureConfiguration({ data_size: { width: 300 }, size: { height: 200 } });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, default_data_sizing(figure), (size, plot_size) => {
+        finalize_layout(figure, default_data_sizing(figure), null, (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -1834,7 +1860,7 @@ describe("finalize_layout", () => {
     it("sizes a figure to hold its data size beside the overheads", () => {
         const figure = new FigureConfiguration({ data_size: { width: 300, height: 200 } });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, annotated_sizing(figure), (size, plot_size) => {
+        finalize_layout(figure, annotated_sizing(figure), null, (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -1851,7 +1877,7 @@ describe("finalize_layout", () => {
         ] as const) {
             let n_layouts = 0;
             const figure = new FigureConfiguration();
-            finalize_layout(figure, default_data_sizing(figure), () => {
+            finalize_layout(figure, default_data_sizing(figure), null, () => {
                 n_layouts += 1;
                 return layout_of(lefts[n_layouts - 1] as number);
             });
@@ -1876,7 +1902,7 @@ describe("finalize_layout", () => {
         ] as const) {
             const figure = new FigureConfiguration(options);
             assert_invalid(
-                () => finalize_layout(figure, default_data_sizing(figure), () => layout_of(10)),
+                () => finalize_layout(figure, default_data_sizing(figure), null, () => layout_of(10)),
                 path,
                 message,
             );
@@ -1905,7 +1931,11 @@ describe("finalize_layout", () => {
             ],
         ] as const) {
             const figure = new FigureConfiguration(options);
-            assert_invalid(() => finalize_layout(figure, annotated_sizing(figure), () => layout_of(10)), path, message);
+            assert_invalid(
+                () => finalize_layout(figure, annotated_sizing(figure), null, () => layout_of(10)),
+                path,
+                message,
+            );
         }
     });
 });

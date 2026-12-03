@@ -5,7 +5,8 @@ title: Usage
 # Usage
 
 The package is `somegraphs`. Its entry is an ES module with its TypeScript declarations. A minified bundle,
-`somegraphs.js`, is beside it, for direct use in a page.
+`somegraphs.js`, is beside it, for direct use in a page. The declarations use the page's types (e.g. `HTMLElement`),
+so a TypeScript project which uses them includes the `DOM` library.
 
 {@includeCode test/consumer/consumer.ts#import}
 

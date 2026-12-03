@@ -91764,12 +91764,16 @@ function set_layout_margins(layout, figure, sides_content) {
   layout.margin.t = margins.top + Math.ceil(top);
   layout.margin.b = margins.bottom + Math.ceil(sides_content.bottom);
 }
-function configured_plot_pixel_size(figure) {
+function configured_plot_pixel_size(figure, free_size) {
   const margins = figure.margins;
+  const default_size = free_figure_size(free_size);
   return {
-    width: (figure.size.width ?? PLOTLY_DEFAULT_WIDTH) - margins.left - margins.right,
-    height: (figure.size.height ?? PLOTLY_DEFAULT_HEIGHT) - margins.top - margins.bottom
+    width: (figure.size.width ?? default_size.width) - margins.left - margins.right,
+    height: (figure.size.height ?? default_size.height) - margins.top - margins.bottom
   };
+}
+function free_figure_size(free_size) {
+  return free_size ?? { width: PLOTLY_DEFAULT_WIDTH, height: PLOTLY_DEFAULT_HEIGHT };
 }
 function default_data_sizing(figure) {
   return {
@@ -91807,10 +91811,10 @@ function validate_data_size(figure, sizing) {
     }
   }
 }
-function finalize_layout(figure, sizing, build_layout) {
+function finalize_layout(figure, sizing, free_size, build_layout) {
   validate_data_size(figure, sizing);
   const least_plot_size = least_plot_pixel_size(sizing);
-  const configured_plot_size = configured_plot_pixel_size(figure);
+  const configured_plot_size = configured_plot_pixel_size(figure, free_size);
   const data_width = figure.data_size.width;
   const data_height = figure.data_size.height;
   const first_plot_size = {
@@ -91818,25 +91822,22 @@ function finalize_layout(figure, sizing, build_layout) {
     height: data_height === null ? Math.max(configured_plot_size.height, least_plot_size.height) : spent_pixels(sizing.overheads.height) + data_height
   };
   let margins = layout_margins(build_layout(figure.size, first_plot_size));
-  let layout = build_fitting_layout(figure, sizing, margins, build_layout);
+  let layout = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
   for (let pass = 3; pass <= MAX_LAYOUT_PASSES; pass += 1) {
     const final_margins = layout_margins(layout);
     if (final_margins.every((margin, index) => margin === margins[index])) {
       break;
     }
     margins = final_margins;
-    layout = build_fitting_layout(figure, sizing, margins, build_layout);
+    layout = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
   }
   return layout;
 }
-function build_fitting_layout(figure, sizing, margins, build_layout) {
+function build_fitting_layout(figure, sizing, free_size, margins, build_layout) {
   const [left, right, top, bottom] = margins;
-  const figure_size = fitting_figure_size(figure, sizing, margins);
-  const data_size = figure.data_size;
-  const size = data_size.width === null && data_size.height === null ? figure.size : new MaybePixelSize({
-    width: data_size.width === null ? figure.size.width : figure_size.width,
-    height: data_size.height === null ? figure.size.height : figure_size.height
-  });
+  const figure_size = fitting_figure_size(figure, sizing, free_size, margins);
+  const stated_length = (field) => free_size === null && figure.data_size[field] === null ? figure.size[field] : figure_size[field];
+  const size = new MaybePixelSize({ width: stated_length("width"), height: stated_length("height") });
   return build_layout(size, {
     width: figure_size.width - left - right,
     height: figure_size.height - top - bottom
@@ -91845,14 +91846,15 @@ function build_fitting_layout(figure, sizing, margins, build_layout) {
 function layout_margins(layout) {
   return [layout.margin.l, layout.margin.r, layout.margin.t, layout.margin.b];
 }
-function fitting_figure_size(figure, sizing, margins) {
+function fitting_figure_size(figure, sizing, free_size, margins) {
   const [left, right, top, bottom] = margins;
   const { overheads, gaps, least_net_size } = sizing;
+  const default_size = free_figure_size(free_size);
   return {
     width: fitting_figure_length({
       length: figure.size.width,
       data_length: figure.data_size.width,
-      default_length: PLOTLY_DEFAULT_WIDTH,
+      default_length: default_size.width,
       margins: left + right,
       overheads: overheads.width,
       gaps: gaps.width,
@@ -91862,7 +91864,7 @@ function fitting_figure_size(figure, sizing, margins) {
     height: fitting_figure_length({
       length: figure.size.height,
       data_length: figure.data_size.height,
-      default_length: PLOTLY_DEFAULT_HEIGHT,
+      default_length: default_size.height,
       margins: top + bottom,
       overheads: overheads.height,
       gaps: gaps.height,
@@ -92894,9 +92896,9 @@ function validate_any_bars_graph(graph) {
     validate_series_bars_graph(graph);
   }
 }
-function any_bars_graph_to_figure(graph) {
+function any_bars_graph_to_figure(graph, free_size) {
   validate_any_bars_graph(graph);
-  return graph instanceof BarsGraph ? bars_graph_to_figure(graph) : series_bars_graph_to_figure(graph);
+  return graph instanceof BarsGraph ? bars_graph_to_figure(graph, free_size) : series_bars_graph_to_figure(graph, free_size);
 }
 function validate_bars_configuration(where, bars) {
   validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
@@ -93011,7 +93013,7 @@ function bars_gaps(graph) {
   }
   return [[`${String(n_positions)} gaps between bars of ${String(gap)}`, n_positions * gap]];
 }
-function bars_graph_to_figure(graph) {
+function bars_graph_to_figure(graph, free_size) {
   const data = graph.data;
   const configuration = graph.configuration;
   const value_scale = configuration.value_axis.scale;
@@ -93069,7 +93071,7 @@ function bars_graph_to_figure(graph) {
       order
     )
   });
-  return bars_figure(graph, traces, {
+  return bars_figure(graph, free_size, traces, {
     has_hovers: hovers !== null,
     series_legend_labels: [],
     implicit_values_range,
@@ -93080,11 +93082,12 @@ function bars_graph_to_figure(graph) {
     has_legend_only_traces: has_legend_only_traces.value
   });
 }
-function bars_figure(graph, traces, options) {
+function bars_figure(graph, free_size, traces, options) {
   const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
   const layout = finalize_layout(
     graph.configuration.figure,
     sizing,
+    free_size,
     (size, plot_size) => bars_layout(graph, {
       ...options,
       size,
@@ -93368,7 +93371,7 @@ function value_axes_gap(configuration) {
   const gap = sub_graphs_gap(configuration.sub_graphs);
   return configuration.mirrored ? gap ?? 0 : gap;
 }
-function series_bars_graph_to_figure(graph) {
+function series_bars_graph_to_figure(graph, free_size) {
   const data = graph.data;
   const configuration = graph.configuration;
   const value_scale = configuration.value_axis.scale;
@@ -93513,7 +93516,7 @@ function series_bars_graph_to_figure(graph) {
     const name = data.series[series_index].name;
     return name === null ? [] : [name];
   }) : [];
-  return bars_figure(graph, traces, {
+  return bars_figure(graph, free_size, traces, {
     has_hovers,
     series_legend_labels,
     implicit_values_range,
@@ -93931,9 +93934,9 @@ function validate_any_distribution_graph(graph) {
     validate_distributions_graph(graph);
   }
 }
-function any_distribution_graph_to_figure(graph) {
+function any_distribution_graph_to_figure(graph, free_size) {
   validate_any_distribution_graph(graph);
-  return graph instanceof DistributionGraph ? distribution_graph_to_figure(graph) : distributions_graph_to_figure(graph);
+  return graph instanceof DistributionGraph ? distribution_graph_to_figure(graph, free_size) : distributions_graph_to_figure(graph, free_size);
 }
 var BOX_STYLES = /* @__PURE__ */ new Set(["BoxDistribution", "BoxOutliersDistribution"]);
 var BOXED_STYLES = /* @__PURE__ */ new Set([
@@ -94234,7 +94237,7 @@ function collect_hidden_values_range(implicit_values_range, value_axis, distribu
 function axes_letters(distribution) {
   return distribution.values_orientation === "VerticalValues" ? ["y", "x"] : ["x", "y"];
 }
-function distribution_graph_to_figure(graph) {
+function distribution_graph_to_figure(graph, free_size) {
   const configuration = graph.configuration;
   const distribution = graph.data.distribution;
   const implicit_values_range = { minimum: null, maximum: null };
@@ -94258,14 +94261,14 @@ function distribution_graph_to_figure(graph) {
     })
   ];
   collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
-  return distribution_figure(graph, traces, {
+  return distribution_figure(graph, free_size, traces, {
     implicit_values_range,
     values_title: distribution.values.title,
     legend_labels: [],
     has_hovers: hovers !== null
   });
 }
-function distributions_graph_to_figure(graph) {
+function distributions_graph_to_figure(graph, free_size) {
   const data = graph.data;
   const configuration = graph.configuration;
   const is_separate = configuration.sub_graphs.separate;
@@ -94300,7 +94303,7 @@ function distributions_graph_to_figure(graph) {
     collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
     return trace;
   });
-  return distribution_figure(graph, traces, {
+  return distribution_figure(graph, free_size, traces, {
     implicit_values_range,
     values_title: distributions_value_axis_title(data),
     legend_labels,
@@ -94341,7 +94344,7 @@ function distributions_data_sizing(graph) {
     least_net_size: is_vertical ? { width: Math.max(width, least_density_length), height } : { width, height: Math.max(height, least_density_length) }
   };
 }
-function distribution_figure(graph, traces, options) {
+function distribution_figure(graph, free_size, traces, options) {
   const configuration = graph.configuration;
   if (configuration.value_axis.scale.log_base === "Log10Base") {
     const [value_axis_letter] = axes_letters(configuration.distribution);
@@ -94355,6 +94358,7 @@ function distribution_figure(graph, traces, options) {
   const layout = finalize_layout(
     configuration.figure,
     sizing,
+    free_size,
     (size, plot_size) => distribution_layout(graph, {
       ...options,
       size,
@@ -94797,7 +94801,7 @@ function validate_heatmap_graph(graph) {
   validate_heatmap_graph_configuration(["configuration"], graph.configuration);
   validate_heatmap_combination(graph);
 }
-function heatmap_graph_to_figure(graph, placement) {
+function heatmap_graph_to_figure(graph, placement, free_size) {
   validate_heatmap_graph(graph);
   check_placement(graph, placement);
   const next_colors_scale_index = { value: 1 };
@@ -94821,7 +94825,7 @@ function heatmap_graph_to_figure(graph, placement) {
   const final_pass = {
     value: null
   };
-  const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size2) => {
+  const layout = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size2) => {
     const sides_traces2 = heatmap_sides_traces(graph, drawings, dendrograms, {
       plot_size: plot_size2,
       next_colors_scale_index: next_colors_scale_index.value
@@ -95741,6 +95745,40 @@ function binary_cells(cells) {
     bdata: btoa(bytes_text),
     shape: `${String(cells.length)},${String(cells[0].length)}`
   };
+}
+function heatmap_cell_hover(graph, placement, row, column) {
+  check_placement(graph, placement);
+  const row_index = padded_entry_index(side_drawing(graph, placement, "rows"), row);
+  const column_index = padded_entry_index(side_drawing(graph, placement, "columns"), column);
+  if (row_index === null || column_index === null) {
+    return "";
+  }
+  const lines_hover = graph.data.cells.hover_lines.reduce(
+    (hover, line) => joined_hover(hover, cell_line_text(line, row_index, column_index)),
+    ""
+  );
+  return [lines_hover, entry_hover(graph, "rows", row_index), entry_hover(graph, "columns", column_index)].filter((part) => part !== "").join("<br>");
+}
+function padded_entry_index(drawing, position) {
+  const entry_index = drawing.padded_order[position];
+  if (entry_index === void 0) {
+    throw new Error(
+      `no position ${String(position)} in the ${String(drawing.padded_order.length)} ${drawing.side} of the heatmap trace`
+    );
+  }
+  return entry_index;
+}
+function cell_line_text(line, row_index, column_index) {
+  if (line.kind === "MatrixHoverTexts") {
+    return matrix_entry(line.texts, row_index, column_index);
+  }
+  const { values, rows, columns, layout } = line.values;
+  const index = layout === "row_major" ? row_index * columns + column_index : column_index * rows + row_index;
+  return hover_values_texts(values.slice(index, index + 1), line.title, line.hover_format)[0];
+}
+function entry_hover(graph, side, entry_index) {
+  const hovers = entities_hovers(graph.data[side].entities, graph.configuration[side].title);
+  return hovers === null ? "" : hovers[entry_index];
 }
 function heatmap_data_sizing(graph, placement) {
   const rows = side_sizing(graph, placement, "rows");
@@ -96701,17 +96739,17 @@ function validate_selection_coordinate(where, value, axis_where, scale) {
     validate_has_log(where, value, [...axis_where, "scale"], scale.log_regularization, "float32");
   }
 }
-function scatters_graph_to_figure(graph) {
+function scatters_graph_to_figure(graph, free_size) {
   validate_scatters_graph(graph);
   if (graph instanceof PointsGraph) {
-    return points_graph_to_figure(graph);
+    return points_graph_to_figure(graph, free_size);
   } else if (graph instanceof LineGraph) {
-    return line_graph_to_figure(graph);
+    return line_graph_to_figure(graph, free_size);
   } else {
-    return lines_graph_to_figure(graph);
+    return lines_graph_to_figure(graph, free_size);
   }
 }
-function points_graph_to_figure(graph) {
+function points_graph_to_figure(graph, free_size) {
   const data = graph.data;
   const configuration = graph.configuration;
   const points = data.points;
@@ -96833,7 +96871,7 @@ function points_graph_to_figure(graph) {
   const sizes_legends_traces = [];
   const final_plot_size = { value: null };
   const sizing = default_data_sizing(configuration.figure);
-  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+  const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
     final_plot_size.value = plot_size;
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
@@ -97357,7 +97395,7 @@ function push_points_trace(traces, options) {
   }
   traces.push(part_trace(is_clamped_per_point, true));
 }
-function line_graph_to_figure(graph) {
+function line_graph_to_figure(graph, free_size) {
   const data = graph.data;
   const configuration = graph.configuration;
   const mask = data.points.mask;
@@ -97423,7 +97461,7 @@ function line_graph_to_figure(graph) {
     is_stacked: false
   }) : null;
   const sizing = default_data_sizing(configuration.figure);
-  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+  const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
       size,
@@ -97442,7 +97480,7 @@ function line_graph_to_figure(graph) {
   return plotly_figure(traces, layout);
 }
 var STACK_GROUP = "stacked";
-function lines_graph_to_figure(graph) {
+function lines_graph_to_figure(graph, free_size) {
   const data = graph.data;
   const configuration = graph.configuration;
   const x_scale = configuration.x_axis.scale;
@@ -97597,7 +97635,7 @@ function lines_graph_to_figure(graph) {
   } : null;
   const legend_labels = lines.flatMap((line) => line.is_shown && line.name !== null ? [line.name] : []);
   const sizing = default_data_sizing(configuration.figure);
-  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+  const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
       size,
@@ -98085,23 +98123,149 @@ function not_drawn_graph_error() {
 }
 function graph_to_figure(graph, options = {}) {
   const placement = options.placement;
+  const free_size = options.size ?? null;
+  if (free_size !== null) {
+    validate_free_size(free_size);
+  }
   if (graph instanceof HeatmapGraph) {
     if (placement === void 0) {
       throw new Error("can't draw a HeatmapGraph without its placement");
     }
-    return heatmap_graph_to_figure(graph, placement);
+    return heatmap_graph_to_figure(graph, placement, free_size);
   }
   if (placement !== void 0) {
     throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
   }
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-    return scatters_graph_to_figure(graph);
+    return scatters_graph_to_figure(graph, free_size);
   } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
-    return any_bars_graph_to_figure(graph);
+    return any_bars_graph_to_figure(graph, free_size);
   } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
-    return any_distribution_graph_to_figure(graph);
+    return any_distribution_graph_to_figure(graph, free_size);
   }
   throw not_drawn_graph_error();
+}
+function validate_free_size(free_size) {
+  for (const field of ["width", "height"]) {
+    const length = free_size[field];
+    if (!Number.isFinite(length) || length < 0) {
+      throw new Error(`invalid ${field} of the size of a figure: ${String(length)}`);
+    }
+  }
+}
+
+// src/render/show_graph.ts
+function show_graph(element, graph, options = {}) {
+  const plotly = options.plotly ?? global_plotly();
+  const placement = options.placement;
+  const figure_options = placement === void 0 ? {} : { placement };
+  let shown_size = client_size(element);
+  void plotly.newPlot(element, graph_to_figure(graph, { ...figure_options, size: shown_size }));
+  const plotly_element = element;
+  const is_heatmap = graph instanceof HeatmapGraph;
+  const hide_cell_hover = () => {
+    if (is_heatmap) {
+      plotly.Fx.loneUnhover(hover_layer(element));
+    }
+  };
+  const handlers = [];
+  if (graph instanceof HeatmapGraph) {
+    const heatmap_placement = placement;
+    const show_cell_hover = (event) => {
+      hide_cell_hover();
+      const point = event.points[0];
+      const position = point?.pointNumber;
+      if (point === void 0 || !Array.isArray(position) || position.length !== 2) {
+        throw new Error("a hover of a heatmap graph which isn't of one cell");
+      }
+      const [row_index, column_index] = position;
+      const text = heatmap_cell_hover(graph, heatmap_placement, row_index, column_index);
+      if (text !== "") {
+        show_hover_label(plotly, plotly_element, point, text);
+      }
+    };
+    handlers.push(["plotly_hover", show_cell_hover], ["plotly_unhover", hide_cell_hover]);
+  }
+  for (const [event_name, handler] of handlers) {
+    plotly_element.on(event_name, handler);
+  }
+  let frame_request = null;
+  const draw_resized = () => {
+    frame_request = null;
+    const size = client_size(element);
+    if (size.width !== shown_size.width || size.height !== shown_size.height) {
+      shown_size = size;
+      hide_cell_hover();
+      void plotly.react(element, graph_to_figure(graph, { ...figure_options, size }));
+    }
+  };
+  const observer = new ResizeObserver(() => {
+    frame_request ??= requestAnimationFrame(draw_resized);
+  });
+  observer.observe(element);
+  let is_closed = false;
+  return {
+    close() {
+      if (is_closed) {
+        throw new Error("can't close a shown graph twice");
+      }
+      is_closed = true;
+      observer.disconnect();
+      if (frame_request !== null) {
+        cancelAnimationFrame(frame_request);
+        frame_request = null;
+      }
+      for (const [event_name, handler] of handlers) {
+        plotly_element.removeListener(event_name, handler);
+      }
+      plotly.purge(element);
+    }
+  };
+}
+function global_plotly() {
+  const plotly = globalThis.Plotly;
+  if (plotly === void 0) {
+    throw new Error("can't show a graph without plotly.js: no plotly option, and no global Plotly");
+  }
+  return plotly;
+}
+function client_size(element) {
+  return { width: element.clientWidth, height: element.clientHeight };
+}
+function hover_layer(element) {
+  return plotly_part(element, "g.hoverlayer");
+}
+function plotly_part(element, selector) {
+  const part = element.querySelector(selector);
+  if (part === null) {
+    throw new Error(`no ${selector} in the figure Plotly drew`);
+  }
+  return part;
+}
+function show_hover_label(plotly, element, point, text) {
+  const left = element.offsetLeft + element.clientLeft;
+  const top = element.offsetTop + element.clientTop;
+  const label = point.fullData.hoverlabel;
+  plotly.Fx.loneHover(
+    {
+      x0: point.bbox.x0 - left,
+      x1: point.bbox.x1 - left,
+      y0: point.bbox.y0 - top,
+      y1: point.bbox.y1 - top,
+      text,
+      color: label.bgcolor,
+      borderColor: label.bordercolor,
+      fontFamily: label.font.family,
+      fontSize: label.font.size,
+      fontColor: label.font.color,
+      fontWeight: label.font.weight,
+      fontStyle: label.font.style,
+      fontVariant: label.font.variant,
+      nameLength: label.namelength,
+      textAlign: label.align
+    },
+    { container: hover_layer(element), outerContainer: plotly_part(element, "svg.main-svg"), gd: element }
+  );
 }
 
 // src/index.ts
@@ -98192,6 +98356,7 @@ export {
   VectorValuesData,
   from_wire,
   graph_to_figure,
+  show_graph,
   sum_float32,
   to_wire
 };

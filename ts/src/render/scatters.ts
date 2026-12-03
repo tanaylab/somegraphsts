@@ -704,22 +704,23 @@ function validate_selection_coordinate(
  * The Plotly figure of a scatter graph, after validating it (see `graph_to_figure`).
  *
  * @param graph The graph.
+ * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function scatters_graph_to_figure(graph: ScattersGraph): PlotlyFigure {
+export function scatters_graph_to_figure(graph: ScattersGraph, free_size: Size | null): PlotlyFigure {
     validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
-        return points_graph_to_figure(graph);
+        return points_graph_to_figure(graph, free_size);
     } else if (graph instanceof LineGraph) {
-        return line_graph_to_figure(graph);
+        return line_graph_to_figure(graph, free_size);
     } else {
-        return lines_graph_to_figure(graph);
+        return lines_graph_to_figure(graph, free_size);
     }
 }
 
 // The Plotly figure of a valid points graph (see `graph_to_figure`).
-function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
+function points_graph_to_figure(graph: PointsGraph, free_size: Size | null): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
@@ -874,7 +875,7 @@ function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
     // The plot's size in the last pass of the layout, which is the final one.
     const final_plot_size: { value: Size | null } = { value: null };
     const sizing = default_data_sizing(configuration.figure);
-    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         final_plot_size.value = plot_size;
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
@@ -1656,7 +1657,7 @@ function push_points_trace(
 }
 
 // The Plotly figure of a valid line graph (see `graph_to_figure`).
-function line_graph_to_figure(graph: LineGraph): PlotlyFigure {
+function line_graph_to_figure(graph: LineGraph, free_size: Size | null): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const mask = data.points.mask;
@@ -1734,7 +1735,7 @@ function line_graph_to_figure(graph: LineGraph): PlotlyFigure {
           })
         : null;
     const sizing = default_data_sizing(configuration.figure);
-    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,
@@ -1758,7 +1759,7 @@ function line_graph_to_figure(graph: LineGraph): PlotlyFigure {
 const STACK_GROUP = "stacked";
 
 // The Plotly figure of a valid lines graph (see `graph_to_figure`).
-function lines_graph_to_figure(graph: LinesGraph): PlotlyFigure {
+function lines_graph_to_figure(graph: LinesGraph, free_size: Size | null): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const x_scale = configuration.x_axis.scale;
@@ -1932,7 +1933,7 @@ function lines_graph_to_figure(graph: LinesGraph): PlotlyFigure {
     // The legend shows the names of the shown lines, in the order of the data.
     const legend_labels = lines.flatMap((line) => (line.is_shown && line.name !== null ? [line.name] : []));
     const sizing = default_data_sizing(configuration.figure);
-    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
+    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,

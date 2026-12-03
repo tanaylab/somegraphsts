@@ -126,14 +126,15 @@ export function validate_any_distribution_graph(graph: AnyDistributionGraph): vo
  * The Plotly figure of a distribution graph, after validating it (see `graph_to_figure`).
  *
  * @param graph The graph.
+ * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function any_distribution_graph_to_figure(graph: AnyDistributionGraph): PlotlyFigure {
+export function any_distribution_graph_to_figure(graph: AnyDistributionGraph, free_size: Size | null): PlotlyFigure {
     validate_any_distribution_graph(graph);
     return graph instanceof DistributionGraph
-        ? distribution_graph_to_figure(graph)
-        : distributions_graph_to_figure(graph);
+        ? distribution_graph_to_figure(graph, free_size)
+        : distributions_graph_to_figure(graph, free_size);
 }
 
 // The styles which are drawn as a Plotly box.
@@ -538,7 +539,7 @@ function axes_letters(distribution: DistributionConfiguration): readonly ["x" | 
 }
 
 // The Plotly figure of a valid distribution graph (see `graph_to_figure`).
-function distribution_graph_to_figure(graph: DistributionGraph): PlotlyFigure {
+function distribution_graph_to_figure(graph: DistributionGraph, free_size: Size | null): PlotlyFigure {
     const configuration = graph.configuration;
     const distribution = graph.data.distribution;
     const implicit_values_range: MaybeRange = { minimum: null, maximum: null };
@@ -564,7 +565,7 @@ function distribution_graph_to_figure(graph: DistributionGraph): PlotlyFigure {
     ];
     collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
 
-    return distribution_figure(graph, traces, {
+    return distribution_figure(graph, free_size, traces, {
         implicit_values_range,
         values_title: distribution.values.title,
         legend_labels: [],
@@ -573,7 +574,7 @@ function distribution_graph_to_figure(graph: DistributionGraph): PlotlyFigure {
 }
 
 // The Plotly figure of a valid distributions graph (see `graph_to_figure`).
-function distributions_graph_to_figure(graph: DistributionsGraph): PlotlyFigure {
+function distributions_graph_to_figure(graph: DistributionsGraph, free_size: Size | null): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const is_separate = configuration.sub_graphs.separate;
@@ -614,7 +615,7 @@ function distributions_graph_to_figure(graph: DistributionsGraph): PlotlyFigure 
         return trace;
     });
 
-    return distribution_figure(graph, traces, {
+    return distribution_figure(graph, free_size, traces, {
         implicit_values_range,
         values_title: distributions_value_axis_title(data),
         legend_labels,
@@ -672,9 +673,11 @@ function distributions_data_sizing(graph: DistributionsGraph): DataSizing {
 }
 
 // The Plotly figure of the `traces` of a distribution graph, with its layout (see `distribution_layout`) for the final
-// size of the figure. A `Log10Base` value axis adds the traces of its twin log axis.
+// size of the figure (see `finalize_layout` for the `free_size`). A `Log10Base` value axis adds the traces of its twin
+// log axis.
 function distribution_figure(
     graph: AnyDistributionGraph,
+    free_size: Size | null,
     traces: PlotlyObject[],
     options: Omit<DistributionLayoutOptions, "size" | "plot_size" | "sides_content">,
 ): PlotlyFigure {
@@ -692,7 +695,7 @@ function distribution_figure(
         graph instanceof DistributionGraph
             ? default_data_sizing(configuration.figure)
             : distributions_data_sizing(graph);
-    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) =>
+    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) =>
         distribution_layout(graph, {
             ...options,
             size,

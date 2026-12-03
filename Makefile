@@ -275,7 +275,9 @@ build/.did.test-ts: $(TS_SOURCES) $(SCRIPTS) $(GENERATED_TS) | build
 	    node --test 'test/*.test.ts'
 	@touch $@
 
-build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts | build
+# The browser tests draw with the pinned plotly.js, and show graphs of the parity fixtures.
+build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts \
+    ts/package-lock.json ts/test/parity_fixtures.ts $(wildcard $(PARITY)/*.json) | build
 	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test
 	@touch $@
 

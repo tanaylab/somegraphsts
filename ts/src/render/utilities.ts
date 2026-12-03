@@ -1962,14 +1962,21 @@ export function set_layout_margins(
     layout.margin.b = margins.bottom + Math.ceil(sides_content.bottom);
 }
 
-// The size of the plot's area in pixels which the configured margins leave in the figure (or in Plotly's default size),
-// before the margins grow to hold the content of their sides.
-function configured_plot_pixel_size(figure: FigureConfiguration): Size {
+// The size of the plot's area in pixels which the configured margins leave in the figure (or in its free size, see
+// `free_figure_size`), before the margins grow to hold the content of their sides.
+function configured_plot_pixel_size(figure: FigureConfiguration, free_size: Size | null): Size {
     const margins = figure.margins;
+    const default_size = free_figure_size(free_size);
     return {
-        width: (figure.size.width ?? PLOTLY_DEFAULT_WIDTH) - margins.left - margins.right,
-        height: (figure.size.height ?? PLOTLY_DEFAULT_HEIGHT) - margins.top - margins.bottom,
+        width: (figure.size.width ?? default_size.width) - margins.left - margins.right,
+        height: (figure.size.height ?? default_size.height) - margins.top - margins.bottom,
     };
+}
+
+// The size of a figure along the dimensions which its configuration leaves free: the given `free_size`, if any, or
+// else Plotly's default size.
+function free_figure_size(free_size: Size | null): Size {
+    return free_size ?? { width: PLOTLY_DEFAULT_WIDTH, height: PLOTLY_DEFAULT_HEIGHT };
 }
 
 /** Pixels which a graph spends along one screen axis, each with what it is (for an error message). */
@@ -2062,11 +2069,13 @@ export function validate_data_size(figure: FigureConfiguration, sizing: DataSizi
  * these margins leave in the figure, which is the layout to use. The `build_layout` takes the size of the figure (as
  * the layout states it, either dimension may be `null`) and the plot's size in pixels. The figure's size is its
  * configured `size`, or the size which holds its configured `data_size` beside the overheads of its data area, or else
- * Plotly's default size, grown if needed to fit the least plot's size. A configured size or data size which doesn't
- * fit it is an error.
+ * the `free_size` (or Plotly's default size), grown if needed to fit the least plot's size. A configured size or data
+ * size which doesn't fit it is an error. The final layout states every dimension, except one which is of Plotly's
+ * default size.
  *
  * @param figure The configuration of the figure.
  * @param sizing The sizing of the graph's data area.
+ * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @param build_layout Build the layout of the graph for a size of the figure and of the plot.
  * @returns The final layout.
  * @throws {InvalidGraphError} If a configured size or data size is too small.
@@ -2074,13 +2083,14 @@ export function validate_data_size(figure: FigureConfiguration, sizing: DataSizi
 export function finalize_layout(
     figure: FigureConfiguration,
     sizing: DataSizing,
+    free_size: Size | null,
     build_layout: (size: MaybePixelSize, plot_size: Size) => PlotlyLayout,
 ): PlotlyLayout {
     validate_data_size(figure, sizing);
 
     // The first pass only finds the margins, so its plot is at least the least plot.
     const least_plot_size = least_plot_pixel_size(sizing);
-    const configured_plot_size = configured_plot_pixel_size(figure);
+    const configured_plot_size = configured_plot_pixel_size(figure, free_size);
     const data_width = figure.data_size.width;
     const data_height = figure.data_size.height;
     const first_plot_size = {
@@ -2097,36 +2107,32 @@ export function finalize_layout(
 
     // The margins depend a little on the figure's size, which depends on the margins, so the passes repeat until the
     // margins settle (they do at once in practice).
-    let layout = build_fitting_layout(figure, sizing, margins, build_layout);
+    let layout = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
     for (let pass = 3; pass <= MAX_LAYOUT_PASSES; pass += 1) {
         const final_margins = layout_margins(layout);
         if (final_margins.every((margin, index) => margin === margins[index])) {
             break;
         }
         margins = final_margins;
-        layout = build_fitting_layout(figure, sizing, margins, build_layout);
+        layout = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
     }
     return layout;
 }
 
 // Build the layout of a graph for the size of the figure which fits the `margins`. The figure's size in the layout
-// holds the dimensions which are given by the configured `data_size`.
+// holds the configured `size`, and the dimensions which are given by the configured `data_size` or by the `free_size`.
 function build_fitting_layout(
     figure: FigureConfiguration,
     sizing: DataSizing,
+    free_size: Size | null,
     margins: Margins,
     build_layout: (size: MaybePixelSize, plot_size: Size) => PlotlyLayout,
 ): PlotlyLayout {
     const [left, right, top, bottom] = margins;
-    const figure_size = fitting_figure_size(figure, sizing, margins);
-    const data_size = figure.data_size;
-    const size =
-        data_size.width === null && data_size.height === null
-            ? figure.size
-            : new MaybePixelSize({
-                  width: data_size.width === null ? figure.size.width : figure_size.width,
-                  height: data_size.height === null ? figure.size.height : figure_size.height,
-              });
+    const figure_size = fitting_figure_size(figure, sizing, free_size, margins);
+    const stated_length = (field: "width" | "height") =>
+        free_size === null && figure.data_size[field] === null ? figure.size[field] : figure_size[field];
+    const size = new MaybePixelSize({ width: stated_length("width"), height: stated_length("height") });
     return build_layout(size, {
         width: figure_size.width - left - right,
         height: figure_size.height - top - bottom,
@@ -2139,16 +2145,22 @@ function layout_margins(layout: PlotlyLayout): Margins {
 }
 
 // The size of the figure with the margins: the configured one, or the one which holds the configured data size beside
-// the margins and the overheads, or Plotly's default one grown if needed to fit the least plot's size. A configured
-// size which doesn't fit it is an error.
-function fitting_figure_size(figure: FigureConfiguration, sizing: DataSizing, margins: Margins): Size {
+// the margins and the overheads, or the free one (see `free_figure_size`) grown if needed to fit the least plot's size.
+// A configured size which doesn't fit it is an error.
+function fitting_figure_size(
+    figure: FigureConfiguration,
+    sizing: DataSizing,
+    free_size: Size | null,
+    margins: Margins,
+): Size {
     const [left, right, top, bottom] = margins;
     const { overheads, gaps, least_net_size } = sizing;
+    const default_size = free_figure_size(free_size);
     return {
         width: fitting_figure_length({
             length: figure.size.width,
             data_length: figure.data_size.width,
-            default_length: PLOTLY_DEFAULT_WIDTH,
+            default_length: default_size.width,
             margins: left + right,
             overheads: overheads.width,
             gaps: gaps.width,
@@ -2158,7 +2170,7 @@ function fitting_figure_size(figure: FigureConfiguration, sizing: DataSizing, ma
         height: fitting_figure_length({
             length: figure.size.height,
             data_length: figure.data_size.height,
-            default_length: PLOTLY_DEFAULT_HEIGHT,
+            default_length: default_size.height,
             margins: top + bottom,
             overheads: overheads.height,
             gaps: gaps.height,

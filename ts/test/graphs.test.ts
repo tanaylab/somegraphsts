@@ -363,6 +363,52 @@ describe("the placement of a heatmap", () => {
     });
 });
 
+describe("the size of the free dimensions of a figure", () => {
+    it("is the size of the figure of each kind of graph", () => {
+        for (const [name, graph_class] of [
+            ["points", PointsGraph],
+            ["line", LineGraph],
+            ["lines", LinesGraph],
+            ["bars.vertical", BarsGraph],
+            ["series_bars.vertical", SeriesBarsGraph],
+            ["distribution.name", DistributionGraph],
+            ["distributions.mask", DistributionsGraph],
+            ["heatmap", HeatmapGraph],
+        ] as const) {
+            const graph = fixture_graph<DrawnGraph>(name, graph_class);
+            const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
+            const layout = graph_to_figure(graph, { ...placement, size: { width: 1000, height: 800 } }).layout;
+            assert.deepEqual([layout["width"], layout["height"]], [1000, 800], name);
+        }
+    });
+
+    it("leaves a configured dimension as configured", () => {
+        const graph = fixture_graph("points.continuous.log2.legend.width", PointsGraph);
+        const layout = graph_to_figure(graph, { size: { width: 500, height: 400 } }).layout;
+        assert.deepEqual([layout["width"], layout["height"]], [900, 400]);
+    });
+
+    it("grows to fit the graph", () => {
+        const graph = fixture_graph("points", PointsGraph);
+        const layout = graph_to_figure(graph, { size: { width: 0, height: 0 } }).layout;
+        const margin = layout["margin"] as { l: number; r: number; t: number; b: number };
+        const least_net_size = graph.configuration.figure.minimal_net_data_size;
+        assert.equal(layout["width"], margin.l + margin.r + least_net_size.width);
+        assert.equal(layout["height"], margin.t + margin.b + least_net_size.height);
+    });
+
+    it("is a finite number of pixels, at least 0", () => {
+        const graph = fixture_graph("points", PointsGraph);
+        for (const [size, message] of [
+            [{ width: -1, height: 0 }, "invalid width of the size of a figure: -1"],
+            [{ width: 0, height: Number.NaN }, "invalid height of the size of a figure: NaN"],
+            [{ width: Number.POSITIVE_INFINITY, height: 0 }, "invalid width of the size of a figure: Infinity"],
+        ] as const) {
+            assert.throws(() => graph_to_figure(graph, { size }), new Error(message));
+        }
+    });
+});
+
 describe("the graphs which aren't drawn", () => {
     it("are anything but a graph of a kind which is drawn", () => {
         const not_a_graph = {} as unknown as DrawnGraph;

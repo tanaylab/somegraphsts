@@ -136,12 +136,15 @@ export function validate_any_bars_graph(graph: AnyBarsGraph): void {
  * The Plotly figure of a bar graph, after validating it (see `graph_to_figure`).
  *
  * @param graph The graph.
+ * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function any_bars_graph_to_figure(graph: AnyBarsGraph): PlotlyFigure {
+export function any_bars_graph_to_figure(graph: AnyBarsGraph, free_size: Size | null): PlotlyFigure {
     validate_any_bars_graph(graph);
-    return graph instanceof BarsGraph ? bars_graph_to_figure(graph) : series_bars_graph_to_figure(graph);
+    return graph instanceof BarsGraph
+        ? bars_graph_to_figure(graph, free_size)
+        : series_bars_graph_to_figure(graph, free_size);
 }
 
 // Validate the configuration of the bars: the gap between them is at least 0.
@@ -288,7 +291,7 @@ function bars_gaps(graph: AnyBarsGraph): PixelsSpent {
 }
 
 // The Plotly figure of a valid bars graph (see `graph_to_figure`).
-function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
+function bars_graph_to_figure(graph: BarsGraph, free_size: Size | null): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;
@@ -357,7 +360,7 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
         ),
     });
 
-    return bars_figure(graph, traces, {
+    return bars_figure(graph, free_size, traces, {
         has_hovers: hovers !== null,
         series_legend_labels: [],
         implicit_values_range,
@@ -370,14 +373,15 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
 }
 
 // The Plotly figure of the `traces` of a bar graph, with its layout (see `bars_layout`) for the final size of the
-// figure.
+// figure (see `finalize_layout` for the `free_size`).
 function bars_figure(
     graph: AnyBarsGraph,
+    free_size: Size | null,
     traces: readonly PlotlyObject[],
     options: Omit<BarsLayoutOptions, "size" | "plot_size" | "sides_content" | "has_tick_names">,
 ): PlotlyFigure {
     const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
-    const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) =>
+    const layout = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size) =>
         bars_layout(graph, {
             ...options,
             size,
@@ -766,7 +770,7 @@ function value_axes_gap(configuration: SeriesBarsGraphConfiguration): number | n
 }
 
 // The Plotly figure of a valid series bars graph (see `graph_to_figure`).
-function series_bars_graph_to_figure(graph: SeriesBarsGraph): PlotlyFigure {
+function series_bars_graph_to_figure(graph: SeriesBarsGraph, free_size: Size | null): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;
@@ -943,7 +947,7 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph): PlotlyFigure {
           })
         : [];
 
-    return bars_figure(graph, traces, {
+    return bars_figure(graph, free_size, traces, {
         has_hovers,
         series_legend_labels,
         implicit_values_range,

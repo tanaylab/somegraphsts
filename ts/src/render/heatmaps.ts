@@ -121,10 +121,15 @@ export function validate_heatmap_graph(graph: HeatmapGraph): void {
  *
  * @param graph The graph.
  * @param placement The placement of the rows and the columns.
+ * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function heatmap_graph_to_figure(graph: HeatmapGraph, placement: HeatmapGraphPlacement): PlotlyFigure {
+export function heatmap_graph_to_figure(
+    graph: HeatmapGraph,
+    placement: HeatmapGraphPlacement,
+    free_size: Size | null,
+): PlotlyFigure {
     validate_heatmap_graph(graph);
     check_placement(graph, placement);
 
@@ -152,7 +157,7 @@ export function heatmap_graph_to_figure(graph: HeatmapGraph, placement: HeatmapG
     const final_pass: { value: { readonly plot_size: Size; readonly sides_traces: SidesTraces } | null } = {
         value: null,
     };
-    const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) => {
+    const layout = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_traces = heatmap_sides_traces(graph, drawings, dendrograms, {
             plot_size,
             next_colors_scale_index: next_colors_scale_index.value,

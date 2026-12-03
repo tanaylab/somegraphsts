@@ -5241,6 +5241,13 @@ export interface PlotlyFigure {
 	/** The frames of an animation (none). */
 	readonly frames: PlotlyObject[];
 }
+/** A size in pixels, which may be fractional. */
+export interface Size {
+	/** The width. */
+	readonly width: number;
+	/** The height. */
+	readonly height: number;
+}
 /** A graph of a kind which is drawn. */
 export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
 /** The options of {@link graph_to_figure}. */
@@ -5250,6 +5257,12 @@ export interface GraphToFigureOptions {
 	 * were placed by (if any). A heatmap graph requires it, and any other graph rejects it.
 	 */
 	placement?: HeatmapGraphPlacement;
+	/**
+	 * The size in pixels of the figure along each dimension which the graph's configuration leaves free (it gives
+	 * neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the figure
+	 * is grown if needed to fit the graph. The figure's layout then states its width and its height.
+	 */
+	size?: Size;
 }
 /**
  * The Plotly figure of a graph, after validating it.
@@ -5339,14 +5352,90 @@ export interface GraphToFigureOptions {
  * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
  * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
  * at its range, and which a color bar may show. Plotly draws no hover label for a cell (its `hoverinfo` is `none`),
- * since the page shows the cell's hover.
+ * since {@link show_graph} shows the cell's hover.
  *
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph.
+ * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): PlotlyFigure;
+/**
+ * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
+ * `plotly.js-dist-min`), which defines the global `Plotly`.
+ */
+export interface PlotlyLibrary {
+	/**
+	 * Draw a figure in an element.
+	 *
+	 * @param element The element.
+	 * @param figure The figure.
+	 * @returns When the figure is drawn.
+	 */
+	newPlot(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
+	/**
+	 * Draw a figure in an element which shows a figure already, changing only what differs.
+	 *
+	 * @param element The element.
+	 * @param figure The figure.
+	 * @returns When the figure is drawn.
+	 */
+	react(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
+	/**
+	 * Remove the figure from an element, with its event handlers.
+	 *
+	 * @param element The element.
+	 */
+	purge(element: HTMLElement): void;
+	/** Plotly's hover labels. */
+	readonly Fx: {
+		/**
+		 * Draw a hover label of Plotly, given its text and its place.
+		 *
+		 * @param item The text, the place and the style of the label.
+		 * @param options Where to draw the label.
+		 * @returns The label.
+		 */
+		loneHover(item: PlotlyObject, options: PlotlyObject): unknown;
+		/**
+		 * Remove the hover labels which `loneHover` drew in a container.
+		 *
+		 * @param container The container.
+		 */
+		loneUnhover(container: Element): void;
+	};
+}
+/** The options of {@link show_graph}. */
+export interface ShowGraphOptions {
+	/** The placement of the rows and the columns of a heatmap graph (see {@link GraphToFigureOptions}). */
+	placement?: HeatmapGraphPlacement;
+	/** The plotly.js which draws the figure. By default, the global `Plotly`. */
+	plotly?: PlotlyLibrary;
+}
+/** A graph which {@link show_graph} shows in an element. */
+export interface ShownGraph {
+	/** Stop showing the graph: stop watching the element's size and the hovers, and remove the figure. */
+	close(): void;
+}
+/**
+ * Show a graph in an element of a page, with Plotly. Each dimension which the graph's configuration leaves free (it
+ * gives neither its `size` nor its `data_size`) is of the element's client size (inside its borders), but never less
+ * than the graph needs (see the `size` of {@link GraphToFigureOptions}). A dimension which the configuration gives
+ * keeps its size. The element may hold nothing else.
+ *
+ * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
+ *
+ * Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
+ * `heatmap_cell_hover`) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
+ * without a hover shows no label.
+ *
+ * @param element The element.
+ * @param graph The graph.
+ * @param options The options: the placement of a heatmap graph, and the plotly.js to draw with.
+ * @returns The shown graph, to close when it is no longer shown.
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ */
+export declare function show_graph(element: HTMLElement, graph: DrawnGraph, options?: ShowGraphOptions): ShownGraph;
 /** The version of the SomeGraphs.js package. */
 export declare const VERSION = "0.1.0";
 

@@ -1,0 +1,352 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import type * as somegraphs_module from "../src/index.ts";
+import {
+    read_graph_input,
+    read_placement_input,
+    wire_case_message,
+    type WireMessage,
+} from "../test/parity_fixtures.ts";
+
+// A message of a value which the page reads with `from_wire`: the name of its type, its JSON text, and the bytes of
+// its buffers.
+interface PageMessage {
+    readonly type: keyof somegraphs_module.SchemaTypes;
+    readonly json: string;
+    readonly buffers: readonly (readonly number[])[];
+}
+
+// A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure (if any).
+type PlotlyCall = readonly [string, string];
+
+// What a test keeps in the page: the element which shows the graph, the graph and its placement, the calls of
+// plotly.js, and the shown graph.
+interface TestState {
+    readonly element: HTMLElement;
+    readonly graph: somegraphs_module.DrawnGraph;
+    readonly placement: somegraphs_module.HeatmapGraphPlacement | undefined;
+    readonly calls: PlotlyCall[];
+    readonly shown: somegraphs_module.ShownGraph;
+}
+
+// The page's window, with the bundle, plotly.js and the state of the test.
+interface TestWindow {
+    readonly somegraphs: typeof somegraphs_module;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly Plotly: somegraphs_module.PlotlyLibrary;
+    test_state: TestState;
+}
+
+// An element which Plotly drew a figure in, with the internals of Plotly which place the cells of a heatmap.
+interface PlotlyInternals {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullData: readonly {
+        readonly type: string;
+        readonly hoverinfo: string;
+        readonly x: readonly number[];
+        readonly y: readonly number[];
+        readonly xaxis: string;
+        readonly yaxis: string;
+    }[];
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout: Readonly<
+        Record<string, { readonly _offset: number; readonly l2p: (value: number) => number } | undefined>
+    >;
+}
+
+// A part of a hover label: its tag, its class, its inline style and the computed styles which show it.
+interface LabelPart {
+    readonly tag: string;
+    readonly class: string | null;
+    readonly style: string | null;
+    readonly computed: readonly string[];
+}
+
+// A hover label: its HTML and its parts.
+interface HoverLabel {
+    readonly html: string;
+    readonly parts: readonly LabelPart[];
+}
+
+// The heatmap fixture of the hover tests, whose rows and columns have groups with gaps between them, and hovers.
+const HEATMAP = "heatmap.hovers.both.gaps";
+
+// The page's message of the value of a wire case.
+function page_message(wire_case: Parameters<typeof wire_case_message>[0]): PageMessage {
+    const message: WireMessage = wire_case_message(wire_case);
+    return {
+        type: wire_case.type,
+        json: message.json,
+        buffers: message.buffers.map((buffer) =>
+            Array.from(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)),
+        ),
+    };
+}
+
+// Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls.
+async function show_fixture(page: Page, name: string, size: { width: number; height: number }): Promise<void> {
+    const graph_message = page_message(read_graph_input(name));
+    const placement_message = name.startsWith("heatmap") ? page_message(read_placement_input(name)) : null;
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    await page.evaluate(
+        ({ graph_message, placement_message, size }) => {
+            const test_window = window as unknown as TestWindow;
+            const { somegraphs, Plotly: plotly } = test_window;
+            const value_of = (message: PageMessage) =>
+                somegraphs.from_wire(
+                    message.type,
+                    message.json,
+                    message.buffers.map((bytes) => Uint8Array.from(bytes)),
+                );
+            const graph = value_of(graph_message) as somegraphs_module.DrawnGraph;
+            const placement =
+                placement_message === null
+                    ? undefined
+                    : (value_of(placement_message) as somegraphs_module.HeatmapGraphPlacement);
+            const element = document.createElement("div");
+            element.style.width = `${String(size.width)}px`;
+            element.style.height = `${String(size.height)}px`;
+            document.body.append(element);
+            const calls: PlotlyCall[] = [];
+            const recording_plotly: somegraphs_module.PlotlyLibrary = {
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                newPlot: (plot_element, figure) => {
+                    calls.push(["newPlot", JSON.stringify(figure)]);
+                    return plotly.newPlot(plot_element, figure);
+                },
+                react: (plot_element, figure) => {
+                    calls.push(["react", JSON.stringify(figure)]);
+                    return plotly.react(plot_element, figure);
+                },
+                purge: (plot_element) => {
+                    calls.push(["purge", ""]);
+                    plotly.purge(plot_element);
+                },
+                Fx: plotly.Fx,
+            };
+            const options = placement === undefined ? {} : { placement };
+            const shown = somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
+            test_window.test_state = { element, graph, placement, calls, shown };
+        },
+        { graph_message, placement_message, size },
+    );
+    await page.waitForFunction(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return element.querySelector("svg.main-svg") !== null;
+    });
+}
+
+// Wait for some animation frames of the page.
+async function wait_frames(page: Page, n_frames: number): Promise<void> {
+    await page.evaluate(async (n_frames_left) => {
+        for (let frame = 0; frame < n_frames_left; frame += 1) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+    }, n_frames);
+}
+
+// Resize the element which shows the graph.
+async function resize_element(page: Page, size: { width: number; height: number }): Promise<void> {
+    await page.evaluate((new_size) => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        element.style.width = `${String(new_size.width)}px`;
+        element.style.height = `${String(new_size.height)}px`;
+    }, size);
+}
+
+// The calls of plotly.js so far.
+async function plotly_calls(page: Page): Promise<readonly PlotlyCall[]> {
+    return page.evaluate(() => (window as unknown as TestWindow).test_state.calls);
+}
+
+// Wait until plotly.js was called some times.
+async function wait_calls(page: Page, n_calls: number): Promise<void> {
+    await page.waitForFunction(
+        (n_calls_so_far) => (window as unknown as TestWindow).test_state.calls.length === n_calls_so_far,
+        n_calls,
+    );
+}
+
+// The JSON of the figure of the graph for the size of its free dimensions.
+async function expected_figure(page: Page, size: { width: number; height: number }): Promise<string> {
+    return page.evaluate((free_size) => {
+        const { somegraphs, test_state } = window as unknown as TestWindow;
+        const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
+        return JSON.stringify(somegraphs.graph_to_figure(test_state.graph, { ...options, size: free_size }));
+    }, size);
+}
+
+// The size of the figure which Plotly drew, from its SVG.
+async function drawn_size(page: Page): Promise<readonly [number, number]> {
+    return page.evaluate(() => {
+        const svg = (window as unknown as TestWindow).test_state.element.querySelector("svg.main-svg");
+        return [Number(svg?.getAttribute("width")), Number(svg?.getAttribute("height"))] as const;
+    });
+}
+
+// Move the mouse to the center of the cell of a (0-based) row and column of the heatmap's cells trace. This uses
+// Plotly's internals, which place the cells.
+async function hover_cell(page: Page, row_index: number, column_index: number): Promise<void> {
+    const place = await page.evaluate(
+        ([row, column]) => {
+            const element = (window as unknown as TestWindow).test_state.element;
+            const internals = element as unknown as PlotlyInternals;
+            // The other heatmaps (the annotations) are skipped by the hovers.
+            const trace = internals._fullData.find((data) => data.type === "heatmap" && data.hoverinfo !== "skip");
+            if (trace === undefined) {
+                throw new Error("no cells trace");
+            }
+            const x_axis = internals._fullLayout[`xaxis${trace.xaxis.slice(1)}`];
+            const y_axis = internals._fullLayout[`yaxis${trace.yaxis.slice(1)}`];
+            if (x_axis === undefined || y_axis === undefined) {
+                throw new Error("no axes of the cells trace");
+            }
+            const x = ((trace.x[column] as number) + (trace.x[column + 1] as number)) / 2;
+            const y = ((trace.y[row] as number) + (trace.y[row + 1] as number)) / 2;
+            const box = element.getBoundingClientRect();
+            return {
+                x: box.left + element.clientLeft + x_axis._offset + x_axis.l2p(x),
+                y: box.top + element.clientTop + y_axis._offset + y_axis.l2p(y),
+            };
+        },
+        [row_index, column_index] as const,
+    );
+    await page.mouse.move(place.x, place.y);
+}
+
+// Wait until the figure shows a hover label, or none.
+async function wait_label(page: Page, is_shown: boolean): Promise<void> {
+    await page.waitForFunction((is_label_shown) => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return (element.querySelector("g.hoverlayer g.hovertext") !== null) === is_label_shown;
+    }, is_shown);
+}
+
+// The hover label which the figure shows.
+async function shown_label(page: Page): Promise<HoverLabel> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const label = element.querySelector("g.hoverlayer g.hovertext");
+        if (label === null) {
+            throw new Error("no hover label");
+        }
+        const properties = [
+            "fill",
+            "fill-opacity",
+            "stroke",
+            "stroke-width",
+            "font-family",
+            "font-size",
+            "font-weight",
+            "font-style",
+            "opacity",
+            "white-space",
+        ];
+        return {
+            html: label.outerHTML,
+            parts: [label, ...label.querySelectorAll("*")].map((part) => {
+                const style = getComputedStyle(part);
+                return {
+                    tag: part.tagName,
+                    class: part.getAttribute("class"),
+                    style: part.getAttribute("style"),
+                    computed: properties.map((property) => `${property}: ${style.getPropertyValue(property)}`),
+                };
+            }),
+        };
+    });
+}
+
+test("show_graph draws the figure at the element's size", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    await wait_frames(page, 3);
+    expect(await plotly_calls(page)).toEqual([["newPlot", await expected_figure(page, { width: 640, height: 480 })]]);
+    expect(await drawn_size(page)).toEqual([640, 480]);
+});
+
+test("show_graph draws the figure again at the element's new size", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    await resize_element(page, { width: 800, height: 500 });
+    await wait_calls(page, 2);
+    expect((await plotly_calls(page))[1]).toEqual(["react", await expected_figure(page, { width: 800, height: 500 })]);
+    expect(await drawn_size(page)).toEqual([800, 500]);
+});
+
+test("show_graph keeps a dimension which the graph fixes", async ({ page }) => {
+    await show_fixture(page, "points.continuous.log2.legend.width", { width: 640, height: 480 });
+    expect(await drawn_size(page)).toEqual([900, 480]);
+    await resize_element(page, { width: 700, height: 520 });
+    await wait_calls(page, 2);
+    expect((await plotly_calls(page))[1]).toEqual(["react", await expected_figure(page, { width: 700, height: 520 })]);
+    expect(await drawn_size(page)).toEqual([900, 520]);
+});
+
+test("show_graph draws several resizes within an animation frame once", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    await page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        for (const width of [700, 710, 720]) {
+            element.style.width = `${String(width)}px`;
+            // Measuring the element lays out the page at once.
+            element.getBoundingClientRect();
+        }
+    });
+    await wait_frames(page, 3);
+    const calls = await plotly_calls(page);
+    expect(calls.map(([name]) => name)).toEqual(["newPlot", "react"]);
+    expect(calls[1]).toEqual(["react", await expected_figure(page, { width: 720, height: 480 })]);
+});
+
+test("show_graph shows the hover of a heatmap's cell in a label like Plotly's own", async ({ page }) => {
+    await show_fixture(page, HEATMAP, { width: 640, height: 480 });
+    await hover_cell(page, 2, 3);
+    await wait_label(page, true);
+    const our_label = await shown_label(page);
+    expect(our_label.html).toContain('data-unformatted="YC&lt;br&gt;Y&lt;br&gt;R:Y&lt;br&gt;C&lt;br&gt;C:C"');
+
+    // Plotly's own label, for the same figure whose cells have this text as their hover.
+    await page.mouse.move(0, 0);
+    await page.evaluate(async () => {
+        const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
+        test_state.shown.close();
+        const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
+        const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size: { width: 640, height: 480 } });
+        const cells_trace = figure.data.find((trace) => trace["type"] === "heatmap" && trace["hoverinfo"] === "none");
+        if (cells_trace === undefined) {
+            throw new Error("no cells trace");
+        }
+        const text = "YC<br>Y<br>R:Y<br>C<br>C:C";
+        delete cells_trace["hoverinfo"];
+        cells_trace["text"] = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => text));
+        cells_trace["hovertemplate"] = "%{text}<extra></extra>";
+        await plotly.newPlot(test_state.element, figure);
+    });
+    await hover_cell(page, 2, 3);
+    await wait_label(page, true);
+    expect(our_label).toEqual(await shown_label(page));
+});
+
+test("show_graph shows no label for a gap between a heatmap's groups", async ({ page }) => {
+    await show_fixture(page, HEATMAP, { width: 640, height: 480 });
+    await hover_cell(page, 2, 3);
+    await wait_label(page, true);
+    await hover_cell(page, 2, 2);
+    await wait_label(page, false);
+    await hover_cell(page, 1, 3);
+    await wait_frames(page, 10);
+    await wait_label(page, false);
+});
+
+test("show_graph stops when closed", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    await page.evaluate(() => {
+        (window as unknown as TestWindow).test_state.shown.close();
+    });
+    await resize_element(page, { width: 800, height: 500 });
+    await wait_frames(page, 3);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "purge"]);
+    expect(
+        await page.evaluate(() => (window as unknown as TestWindow).test_state.element.querySelector("svg") === null),
+    ).toBe(true);
+});

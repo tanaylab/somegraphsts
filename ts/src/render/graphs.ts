@@ -12,7 +12,7 @@ import {
     SeriesBarsGraph,
 } from "../schema/types.ts";
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
-import type { PlotlyFigure } from "./common.ts";
+import type { PlotlyFigure, Size } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
@@ -35,6 +35,12 @@ export interface GraphToFigureOptions {
      * were placed by (if any). A heatmap graph requires it, and any other graph rejects it.
      */
     placement?: HeatmapGraphPlacement;
+    /**
+     * The size in pixels of the figure along each dimension which the graph's configuration leaves free (it gives
+     * neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the figure
+     * is grown if needed to fit the graph. The figure's layout then states its width and its height.
+     */
+    size?: Size;
 }
 
 /**
@@ -153,30 +159,44 @@ function not_drawn_graph_error(): Error {
  * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
  * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
  * at its range, and which a color bar may show. Plotly draws no hover label for a cell (its `hoverinfo` is `none`),
- * since the page shows the cell's hover.
+ * since {@link show_graph} shows the cell's hover.
  *
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph.
+ * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): PlotlyFigure {
     const placement = options.placement;
+    const free_size = options.size ?? null;
+    if (free_size !== null) {
+        validate_free_size(free_size);
+    }
     if (graph instanceof HeatmapGraph) {
         if (placement === undefined) {
             throw new Error("can't draw a HeatmapGraph without its placement");
         }
-        return heatmap_graph_to_figure(graph, placement);
+        return heatmap_graph_to_figure(graph, placement, free_size);
     }
     if (placement !== undefined) {
         throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
     }
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-        return scatters_graph_to_figure(graph);
+        return scatters_graph_to_figure(graph, free_size);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
-        return any_bars_graph_to_figure(graph);
+        return any_bars_graph_to_figure(graph, free_size);
     } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
-        return any_distribution_graph_to_figure(graph);
+        return any_distribution_graph_to_figure(graph, free_size);
     }
     throw not_drawn_graph_error();
+}
+
+// Validate the size of the free dimensions of a figure: each is a finite number of pixels, at least 0.
+function validate_free_size(free_size: Size): void {
+    for (const field of ["width", "height"] as const) {
+        const length = free_size[field];
+        if (!Number.isFinite(length) || length < 0) {
+            throw new Error(`invalid ${field} of the size of a figure: ${String(length)}`);
+        }
+    }
 }

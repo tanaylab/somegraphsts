@@ -14,8 +14,9 @@
 /// <reference path="./render/plotly.d.ts" />
 
 export { sum_float32 } from "./numerics.ts";
-export { type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
+export { type PlotlyFigure, type PlotlyObject, type Size } from "./render/common.ts";
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "./render/graphs.ts";
+export { type PlotlyLibrary, show_graph, type ShowGraphOptions, type ShownGraph } from "./render/show_graph.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
 export * from "./schema/types.ts";
 export {
