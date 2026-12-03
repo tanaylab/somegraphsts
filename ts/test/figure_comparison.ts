@@ -97,6 +97,33 @@ function edge_label_difference(fixture: string, margin: "r" | "t", value: number
     return { fixture, path: `layout.margin.${margin}`, value, reason: EDGE_LABEL_REASON };
 }
 
+// Why the far axes of the alternating names of a heatmap have tick marks.
+const ALTERNATE_TICKS_REASON =
+    "When the labels alternate between the 2 sides of an axis, each tick is drawn only on the side of its label, " +
+    "so half the ticks are on one side and half on the other. Plotly draws tick marks by default only on the axes " +
+    "of the heatmap trace, so SomeGraphs.jl's far axes have none. Ours ask for them.";
+
+// The deliberate differences of a heatmap fixture whose rows and columns both have alternating names, on the far axis
+// of each.
+function alternate_ticks_differences(fixture: string): DeliberateDifference[] {
+    return ["xaxis3", "yaxis3"].map((axis) => ({
+        fixture,
+        path: `layout.${axis}.ticks`,
+        value: "outside",
+        reason: ALTERNATE_TICKS_REASON,
+    }));
+}
+
+// Why the right margin of a heatmap holds the names on its far side.
+const FAR_NAMES_MARGIN_REASON =
+    "The far-side names count in the right margin, as the top ones do in the top margin. SomeGraphs.jl counts them " +
+    "only beside a side panel, so without one its far-side row names are clipped.";
+
+// Why the colors of the cells of a heatmap are Float32.
+const FLOAT32_CELLS_REASON =
+    "SomeGraphs.jl writes the `z` of a heatmap in the element type of its colors, so an unscaled Float64 matrix " +
+    "gives `f8`. Ours is always `f4` (Float32), which colors need no more than.";
+
 // The deliberate differences of our figures from SomeGraphs.jl's.
 export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     { fixture: "lines.values", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
@@ -183,6 +210,21 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     ...unfilled_pair_differences("distributions.violin.vertical.line"),
     ...unfilled_pair_differences("distributions.violin_box.horizontal.line"),
     ...unfilled_pair_differences("distributions.violin_box.vertical.line"),
+    ...alternate_ticks_differences("heatmap.names.alternate"),
+    { fixture: "heatmap.names.alternate", path: "layout.margin.r", value: 23, reason: FAR_NAMES_MARGIN_REASON },
+    ...alternate_ticks_differences("heatmap.names.alternate.legend"),
+    {
+        fixture: "heatmap.subgroups.gaps",
+        path: "data[0].z",
+        value: {
+            dtype: "f4",
+            bdata:
+                "MzMDQDMzg0BmZoY/ZmYGQAAAwH8AAMB/CteDPwrXA0CF6wFAheuBQAAAwH8AAMB/XI8CQFyPgkC4HoU/uB4FQAAAwH8" +
+                "AAMB/rkeBP65HAUDXowBA16OAQAAAwH8AAMB/rkcBQK5HgUBcj4I/XI8CQAAAwH8AAMB/AACAPwAAAEAAAABAAACAQA==",
+            shape: "17,2",
+        },
+        reason: FLOAT32_CELLS_REASON,
+    },
 ];
 
 // The fields and the indices of a path (written as `first_difference` writes it).

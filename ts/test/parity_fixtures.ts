@@ -4,7 +4,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { from_wire, HeatmapGraphPlacement, SCHEMA_VERSION, type SchemaTypes } from "../src/schema/types.ts";
+import {
+    from_wire,
+    type HeatmapGraph,
+    HeatmapGraphPlacement,
+    SCHEMA_VERSION,
+    type SchemaTypes,
+} from "../src/schema/types.ts";
 
 /** The directory of the fixtures of the graphs. */
 export const GRAPH_FIXTURES = join(import.meta.dirname, "..", "..", "scripts", "test", "parity");
@@ -73,6 +79,24 @@ export function read_graph_placement(name: string): HeatmapGraphPlacement {
         throw new Error(`the placement of the fixture ${name} isn't a HeatmapGraphPlacement`);
     }
     return placement;
+}
+
+/**
+ * The placement of a heatmap graph with each side in the order of its entries, without a tree.
+ *
+ * @param graph The graph.
+ * @returns The placement of the rows and the columns.
+ */
+export function entries_order_placement(graph: HeatmapGraph): HeatmapGraphPlacement {
+    const matrix = graph.data.entries.matrix;
+    if (matrix === null) {
+        throw new Error("the placement of a heatmap graph without entries");
+    }
+    const entries_order = (n_entries: number) => Int32Array.from({ length: n_entries }, (_value, index) => index);
+    return new HeatmapGraphPlacement({
+        rows: { order: entries_order(matrix.rows), hclust: null },
+        columns: { order: entries_order(matrix.columns), hclust: null },
+    });
 }
 
 /**

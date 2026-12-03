@@ -20,6 +20,7 @@ import {
     type MarginsConfiguration,
     type MatrixHoverLine,
     NumberFormat,
+    type PercentFormat,
     type ScaleConfiguration,
     type SizesConfiguration,
     type SubGraphsConfiguration,
@@ -1535,6 +1536,12 @@ export const SOME_GRAPHS_AXIS_LINES_KEY = "some_graphs_axis_lines";
  */
 export const SOME_GRAPHS_LABELS_KEY = "some_graphs_labels";
 
+/**
+ * The key of a heatmap trace's `meta` which holds what the page's script builds the hovers of its cells from, so the
+ * figure needn't hold a text per cell.
+ */
+export const SOME_GRAPHS_HOVERS_KEY = "some_graphs_hovers";
+
 /** A range of values: its `minimum` and its `maximum`. */
 export interface Range {
     /** The lowest value. */
@@ -1666,8 +1673,24 @@ function hover_line_texts(line: VectorHoverLine): readonly string[] {
     if (line.kind === "VectorHoverTexts") {
         return line.texts;
     }
-    const texts = hover_strings(line.values, line.hover_format);
-    const title = line.title;
+    return hover_values_texts(line.values, line.title, line.hover_format);
+}
+
+/**
+ * The text of each value of a hover line of values: the value as text (see {@link DEFAULT_HOVER_FORMAT}), prefixed by
+ * the line's title (if any).
+ *
+ * @param values The values.
+ * @param title The title of the line, if any.
+ * @param hover_format The format of the values, if any.
+ * @returns The text of each value.
+ */
+export function hover_values_texts(
+    values: NumberArray | readonly string[],
+    title: string | null,
+    hover_format: HoverFormat | null,
+): readonly string[] {
+    const texts = hover_strings(values, hover_format);
     return title === null ? texts : texts.map((text) => `${title}: ${text}`);
 }
 
@@ -1717,6 +1740,45 @@ function hover_text(value: number, hover_format: HoverFormat): string {
             return `${text} (<sub>${String(base)}</sub>${exponent})`;
         }
     }
+}
+
+/**
+ * The Plotly hover template of a variable (e.g. `z`) by a hover format, for a browser which doesn't run the page's
+ * script. Plotly holds the scaled value: 100 times the value for a percent scale, and its exponent for a log scale. So
+ * the template of a `LogFormat` with a base is the exponent alone, with 2 digits after the decimal point. Its numbers
+ * are formatted by Plotly, so they may differ a little from the texts of the format.
+ *
+ * @param hover_format The hover format.
+ * @param variable The name of the variable of the template.
+ * @returns The template.
+ */
+export function plotly_hover_template(hover_format: HoverFormat, variable: string): string {
+    switch (hover_format.kind) {
+        case "NumberFormat":
+            return plotly_number_template(hover_format, variable);
+        case "PercentFormat":
+            return `${plotly_number_template(hover_format, variable)}%`;
+        case "ScientificFormat":
+            return `%{${variable}:.${String(hover_format.digits)}e}`;
+        case "LogFormat":
+            if (hover_format.log_base === null) {
+                return plotly_hover_template(hover_format.format, variable);
+            }
+            return `<sub>${hover_format.log_base === "Log2Base" ? "2" : "10"}</sub>%{${variable}:.2f}`;
+    }
+}
+
+// The Plotly template of a variable with a fixed number of `digits` after the decimal point, or with `sigdigits`
+// significant digits. The validation requires exactly one of them.
+function plotly_number_template(hover_format: NumberFormat | PercentFormat, variable: string): string {
+    const { digits, sigdigits } = hover_format;
+    if (digits !== null) {
+        return `%{${variable}:.${String(digits)}f}`;
+    }
+    if (sigdigits === null) {
+        throw new Error(`internal error: a ${hover_format.kind} without digits`); // UNTESTED
+    }
+    return `%{${variable}:.${String(sigdigits)}g}`;
 }
 
 /**

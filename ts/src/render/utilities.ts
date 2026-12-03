@@ -630,9 +630,11 @@ export interface AxisLinePlace {
 }
 
 /**
- * Add a Plotly `axis` (e.g. `xaxis`) to a `layout`, using the `axis_configuration`. Plotly picks its ticks. Unless
- * `is_tick_axis`, no ticks are shown at all. No zero line is drawn. If `is_reversed`, the axis runs backwards (right to
- * left, or top to bottom). The `domain` (if any) is the part of the plot's area the axis spans.
+ * Add a Plotly `axis` (e.g. `xaxis`) to a `layout`, using the `axis_configuration`. The `ticks_values` and the
+ * `ticks_labels` (if any) give explicit ticks; otherwise Plotly picks its ticks. Unless `is_tick_axis`, no ticks are
+ * shown at all. No zero line is drawn. If `is_reversed`, the axis runs backwards (right to left, or top to bottom). The
+ * `domain` (if any) is the part of the plot's area the axis spans. If `is_far_side`, the axis is on the far side of the
+ * plot: right of it for a vertical axis, above it for a horizontal one (see {@link SidesContent}).
  *
  * If `is_plotly_log`, a `Log10Base` axis is a Plotly log axis, which picks its own ticks for the real (not log) values.
  * The coordinates on such an axis must be given by {@link plotly_axis_values}. The `range` is still the scaled (log)
@@ -644,18 +646,20 @@ export interface AxisLinePlace {
  * an axis' title with its line.
  *
  * The axis' tick labels and title are added to the `sides_content`, which the margins are computed from. The labels are
- * the widest Plotly could pick for the `labels_range`, which is the `range` by default. Plotly picks whatever end of
- * the range is `null` (or the whole range, if there is none). The `labels_range` must then be the widest range Plotly
- * may pick. Plotly draws the title just beyond the labels.
+ * the `ticks_labels`, placed along the `labels_range` by their `ticks_values`, or else the widest Plotly could pick for
+ * the `labels_range`. This is the `range` by default. Plotly picks whatever end of the range is `null` (or the whole
+ * range, if there is none). The `labels_range` must then be the widest range Plotly may pick. Plotly draws the title
+ * just beyond the labels.
  *
  * @param layout The layout.
  * @param axis The name of the Plotly axis. An axis whose name starts with `y` is vertical.
  * @param axis_configuration The configuration of the axis.
  * @param options The content of the sides of the plot, the axis' title (if any), its (scaled) range (if any, either of
- * whose ends may be `null`), the (scaled) range of its tick labels (by default, its range), where its line is drawn
- * across the plot (if it is), its domain (by default, the whole plot), whether it has ticks (by default, it does),
- * whether it is reversed (by default, it isn't), and whether a `Log10Base` axis is a Plotly log axis (by default, it
- * is).
+ * whose ends may be `null`), the (scaled) range of its tick labels (by default, its range), the values and the labels
+ * of its explicit ticks (by default, none), where its line is drawn across the plot (if it is), its domain (by default,
+ * the whole plot), whether it has ticks (by default, it does), whether it is reversed (by default, it isn't), whether
+ * a `Log10Base` axis is a Plotly log axis (by default, it is), and whether it is on the far side of the plot (by
+ * default, it isn't).
  */
 export function set_layout_axis(
     layout: PlotlyLayout,
@@ -666,14 +670,20 @@ export function set_layout_axis(
         readonly title: string | null;
         readonly range: Readonly<MaybeRange> | null;
         readonly labels_range?: Range;
+        readonly ticks_values?: readonly number[] | null;
+        readonly ticks_labels?: readonly string[] | null;
         readonly line_place: AxisLinePlace | null;
         readonly domain?: readonly [number, number] | null;
         readonly is_tick_axis?: boolean;
         readonly is_reversed?: boolean;
         readonly is_plotly_log?: boolean;
+        readonly is_far_side?: boolean;
     },
 ): void {
     const { sides_content, title, range, line_place } = options;
+    const ticks_values = options.ticks_values ?? null;
+    const ticks_labels = options.ticks_labels ?? null;
+    const is_far_side = options.is_far_side ?? false;
     const labels_range =
         options.labels_range ??
         (range === null || range.minimum === null || range.maximum === null
@@ -696,7 +706,19 @@ export function set_layout_axis(
         if (labels_range === null) {
             throw new Error(`internal error: the tick labels of ${axis} without a range`); // UNTESTED
         }
-        labels = axis_ticks_candidates(scale, labels_range, font_size);
+        if (ticks_labels === null) {
+            labels = axis_ticks_candidates(scale, labels_range, font_size);
+        } else {
+            // Plotly shows the labels only at their values, and the range places these.
+            if (ticks_values === null) {
+                throw new Error(`internal error: the tick labels of ${axis} without their values`); // UNTESTED
+            }
+            const { minimum, maximum } = labels_range;
+            labels = {
+                widths: ticks_labels.map((label) => text_width(label, font_size)),
+                positions: ticks_values.map((value) => (value - minimum) / (maximum - minimum)),
+            };
+        }
     }
     const [domain_start, domain_end] = domain ?? [0, 1];
     const labels_depth = add_labels(sides_content, {
@@ -711,6 +733,7 @@ export function set_layout_axis(
         title_height: title === null ? 0 : axis_configuration.title_font_size,
         standoff: AXIS_TITLE_STANDOFF,
         line_offset: line_place === null ? 0 : line_place.least_offset,
+        is_far_side,
     });
 
     let plotly_axis_title: PlotlyObject | null = null;
@@ -747,6 +770,8 @@ export function set_layout_axis(
         exponentformat: show_ticks && is_log_axis ? "SI" : null,
         tickformat: show_ticks && !is_log_axis ? axis_ticks_format(scale) : null,
         labelalias: show_ticks && is_log_axis ? log_axis_ticks_aliases(scale) : null,
+        tickvals: show_ticks ? ticks_values : null,
+        ticktext: show_ticks ? ticks_labels : null,
         tickangle: show_ticks && screen_ticks_angle !== 0 ? screen_ticks_angle : null,
         tickfont: show_ticks ? { size: font_size } : null,
         zeroline: false,
@@ -754,6 +779,7 @@ export function set_layout_axis(
         anchor: line_place === null ? null : "free",
         position: line_place === null ? null : line_place.fraction,
         showline: line_place === null ? null : true,
+        side: is_far_side ? (is_vertical_axis ? "right" : "top") : null,
     };
 }
 
@@ -1672,12 +1698,14 @@ export function rotated_label_extent(options: {
  * `screen_angle`, `gap` pixels from the axis, followed by a title `title_height` tall (0 for none) `standoff` pixels
  * beyond them. A label near an end of the axis may reach past it, into the side next to it, by its reach along the
  * axis less its distance from that end (see {@link SidesContent}). An axis line `line_offset` pixels into the plot
- * takes that much off the labels' depth.
+ * takes that much off the labels' depth. Labels on the far side of the plot (right of a vertical axis, or above a
+ * horizontal one) grow the `right_names` or the `top_names` instead of the `left` or the `bottom`.
  *
  * @param sides_content The content of the sides of the plot.
  * @param options The width of each label, its position, the labels' height, their screen angle, whether the axis is
- * vertical, the gap from the axis, the title's height (by default 0), the standoff of the title (by default 0), and the
- * offset of the axis line (by default 0).
+ * vertical, the gap from the axis, the title's height (by default 0), the standoff of the title (by default 0), the
+ * offset of the axis line (by default 0), and whether the labels are on the far side of the plot (by default, they
+ * aren't).
  * @returns How deep the labels reach beyond the plot's edge, without the title.
  */
 export function add_labels(
@@ -1692,12 +1720,14 @@ export function add_labels(
         readonly title_height?: number;
         readonly standoff?: number;
         readonly line_offset?: number;
+        readonly is_far_side?: boolean;
     },
 ): number {
     const { widths, positions, height, screen_angle, is_vertical_axis, gap } = options;
     const title_height = options.title_height ?? 0;
     const standoff = options.standoff ?? 0;
     const line_offset = options.line_offset ?? 0;
+    const is_far_side = options.is_far_side ?? false;
     const least_plot_size = sides_content.least_plot_size;
     const least_length = is_vertical_axis ? least_plot_size.height : least_plot_size.width;
     let depth = 0;
@@ -1717,11 +1747,19 @@ export function add_labels(
     const labels_depth = Math.max(0, depth + gap - line_offset);
     const titled_depth = title_height > 0 ? labels_depth + standoff + title_height : labels_depth;
     if (is_vertical_axis) {
-        sides_content.left = Math.max(sides_content.left, titled_depth);
+        if (is_far_side) {
+            sides_content.right_names = Math.max(sides_content.right_names, titled_depth);
+        } else {
+            sides_content.left = Math.max(sides_content.left, titled_depth);
+        }
         sides_content.top = Math.max(sides_content.top, before);
         sides_content.bottom = Math.max(sides_content.bottom, after);
     } else {
-        sides_content.bottom = Math.max(sides_content.bottom, titled_depth);
+        if (is_far_side) {
+            sides_content.top_names = Math.max(sides_content.top_names, titled_depth);
+        } else {
+            sides_content.bottom = Math.max(sides_content.bottom, titled_depth);
+        }
         sides_content.left = Math.max(sides_content.left, before);
         sides_content.right = Math.max(sides_content.right, after);
     }
@@ -1976,7 +2014,8 @@ export function place_side_panel(
 
 /**
  * Set each margin of the `layout` to how far the `sides_content` reaches on that side, plus that side's margin in the
- * configuration of the figure. This must be called last, when the `sides_content` is complete.
+ * configuration of the figure. The names on the far side of the plot count in the right and the top margins, with or
+ * without a side panel beyond them. This must be called last, when the `sides_content` is complete.
  *
  * @param layout The layout.
  * @param figure The configuration of the figure.
@@ -1989,7 +2028,7 @@ export function set_layout_margins(
 ): void {
     const margins = figure.margins;
     layout.margin.l = margins.left + Math.ceil(sides_content.left);
-    layout.margin.r = margins.right + Math.ceil(sides_content.right);
+    layout.margin.r = margins.right + Math.ceil(Math.max(sides_content.right, sides_content.right_names));
     const top = Math.max(sides_content.top, sides_content.top_names + sides_content.title_band);
     layout.margin.t = margins.top + Math.ceil(top);
     layout.margin.b = margins.bottom + Math.ceil(sides_content.bottom);
@@ -2266,38 +2305,64 @@ function too_small_error(
 }
 
 /**
- * Add to the pixel patches a scalar of a name, computed from the plot's length `L` in pixels along an axis: `1 / L`.
+ * What spans some data units over its own part of an axis, less some gaps (e.g. the entries of a side of a heatmap):
+ * the number of its `entries` (each 1 data unit wide), the pixels of its gaps, and its `part` of the axis. Along a plot
+ * of length `L` in pixels, its part is `part[0] * L + part[1]` pixels.
+ */
+export interface PixelScalarEntries {
+    /** The number of the entries. */
+    readonly entries: number;
+    /** The pixels of the gaps between the entries. */
+    readonly gap_pixels: number;
+    /** The coefficients of the pixels of its part of the axis: the rate of `L`, and the base. */
+    readonly part: readonly [number, number];
+}
+
+/**
+ * Add to the pixel patches a scalar of a name, computed from the plot's length `L` in pixels along an axis. By default
+ * it is `1 / L`. With `entries`, it is `entries / (part[0] * L + part[1] - gap_pixels)`: the data units per pixel of
+ * the entries (see {@link PixelScalarEntries}).
  *
  * @param pixel_patches The pixel patches.
  * @param name The name of the scalar.
  * @param axis The axis along which the plot's length is: `x` or `y`.
+ * @param entries What spans the data units of the scalar, if any.
  */
-export function add_pixel_scalar(pixel_patches: PixelPatches, name: string, axis: "x" | "y"): void {
-    pixel_patches.scalars[name] = { axis };
+export function add_pixel_scalar(
+    pixel_patches: PixelPatches,
+    name: string,
+    axis: "x" | "y",
+    entries: PixelScalarEntries | null = null,
+): void {
+    pixel_patches.scalars[name] = entries === null ? { axis } : { axis, ...entries };
 }
 
 /**
- * Add to the pixel patches a patch which sets the field of the layout at a path to `base + rate * scalar`, element by
- * element if these are pairs (e.g. a domain).
+ * Add to the pixel patches a patch which sets a field at a path to `base + rate * scalar`, element by element if these
+ * are vectors (e.g. a domain). The field is of the trace of an index, or else of the layout.
  *
  * @param pixel_patches The pixel patches.
- * @param options The path of the field, as Plotly's `update` takes it (e.g. `xaxis2.range` or `shapes[3].x0`), the
- * name of the scalar (which was added by {@link add_pixel_scalar}), the base, and the rate.
+ * @param options The (0-based) index of the trace of the field (by default, the field is of the layout), the path of
+ * the field, as Plotly's `update` takes it (e.g. `xaxis2.range` or `shapes[3].x0`), the name of the scalar (which was
+ * added by {@link add_pixel_scalar}), the base, and the rate.
  */
 export function add_pixel_patch(
     pixel_patches: PixelPatches,
     options: {
+        readonly trace?: number;
         readonly path: string;
         readonly scalar: string;
-        readonly base: number | readonly [number, number];
-        readonly rate: number | readonly [number, number];
+        readonly base: number | readonly number[];
+        readonly rate: number | readonly number[];
     },
 ): void {
-    const { path, scalar, base, rate } = options;
+    const { trace, path, scalar, base, rate } = options;
     if (!Object.hasOwn(pixel_patches.scalars, scalar)) {
         throw new Error(`internal error: a pixel patch of an unknown scalar: ${scalar}`);
     }
-    pixel_patches.patches.push({ path, scalar, base, rate });
+    pixel_patches.patches.push(
+        trace === undefined ? { path, scalar, base, rate } : { trace, path, scalar, base, rate },
+    );
 }
 
 /**
@@ -3695,11 +3760,32 @@ function sub_graph_offsets(sub_graph: SubGraph, whole: number, pixel: number): [
     return [start_offset, start_offset + annotation_length];
 }
 
+/** The coefficients of a domain which is affine in a scalar: each end is `base + rate * scalar`. */
+export interface DomainCoefficients {
+    /** The base of the start and of the end. */
+    readonly base: readonly [number, number];
+    /** The rate of the start and of the end. */
+    readonly rate: readonly [number, number];
+}
+
+/**
+ * The coefficients of the domain of a sub-graph (see {@link plotly_sub_graph_domain}), which is affine in `1 / L`,
+ * where `L` is the plot's length along its axis. This is `null` for a sub-graph without a domain, which spans the
+ * whole plot.
+ *
+ * @param sub_graph The sub-graph.
+ * @returns The coefficients, if any.
+ */
+export function sub_graph_domain_coefficients(sub_graph: SubGraph): DomainCoefficients | null {
+    const base = sub_graph_offsets(sub_graph, 1, 0);
+    const rate = sub_graph_offsets(sub_graph, 0, 1);
+    return base === null || rate === null ? null : { base, rate };
+}
+
 /**
  * Add to the pixel patches how the page's script keeps the domain of an axis exact when the plot is drawn at another
- * size: the domain of its sub-graph (see {@link plotly_sub_graph_domain}). It is affine in the scalar `1 / L` (named
- * `width` or `height`, by the axis), where `L` is the plot's length along the axis. A sub-graph without a domain has
- * nothing to patch.
+ * size: the domain of its sub-graph (see {@link sub_graph_domain_coefficients}), in the scalar `1 / L` (named `width`
+ * or `height`, by the axis). A sub-graph without a domain has nothing to patch.
  *
  * @param pixel_patches The pixel patches.
  * @param options The name of the Plotly axis (e.g. `xaxis2`) and its sub-graph.
@@ -3709,15 +3795,19 @@ export function add_sub_graph_domain_pixel_patch(
     options: { readonly axis: string; readonly sub_graph: SubGraph },
 ): void {
     const { axis, sub_graph } = options;
-    const base = sub_graph_offsets(sub_graph, 1, 0);
-    const rate = sub_graph_offsets(sub_graph, 0, 1);
-    if (base === null || rate === null) {
+    const coefficients = sub_graph_domain_coefficients(sub_graph);
+    if (coefficients === null) {
         return;
     }
     const axis_letter = axis.startsWith("x") ? "x" : "y";
     const scalar = axis_letter === "x" ? "width" : "height";
     add_pixel_scalar(pixel_patches, scalar, axis_letter);
-    add_pixel_patch(pixel_patches, { path: `${axis}.domain`, scalar, base, rate });
+    add_pixel_patch(pixel_patches, {
+        path: `${axis}.domain`,
+        scalar,
+        base: coefficients.base,
+        rate: coefficients.rate,
+    });
 }
 
 /**
@@ -3956,10 +4046,12 @@ export const NO_COLOR = "rgba(0,0,0,0)";
  * Apply the colors configuration to the colors data. The mask (if any) marks the shown entities. The hidden ones get no
  * categorical color, and are left out of the implicit range of the color scale unless the scale `include_hidden` is
  * set. An empty categorical value gets the color of the empty value in the palette. If the palette has none, it gets
- * no color. Numeric colors take the next index of a Plotly color axis.
+ * no color. Numeric colors take the next index of a Plotly color axis. They are clamped to the explicit range of the
+ * scale, unless they are the entries of a heatmap, whose color axis caps them at its range itself.
  *
  * @param options The configuration of the colors, their title (if any), the colors data (if any), the (1-based) index
- * of the next Plotly color axis (which this advances if it takes it), and the mask of the entities (if any).
+ * of the next Plotly color axis (which this advances if it takes it), the mask of the entities (if any), and whether
+ * numeric colors are clamped (by default, they are).
  * @returns The configured colors.
  */
 export function configured_colors(options: {
@@ -3968,8 +4060,10 @@ export function configured_colors(options: {
     readonly colors_values: NumberArray | readonly string[] | null;
     readonly next_colors_scale_index: { value: number };
     readonly mask: readonly boolean[] | null;
+    readonly is_clamped?: boolean;
 }): ConfiguredColors {
     const { colors_configuration, colors_title, colors_values, next_colors_scale_index, mask } = options;
+    const is_clamped = options.is_clamped ?? true;
     const scale = colors_configuration.scale;
     const palette = colors_configuration.palette;
     let colors_scale_index: number | null = null;
@@ -4012,7 +4106,7 @@ export function configured_colors(options: {
         colors_scale_index = next_colors_scale_index.value;
         next_colors_scale_index.value += 1;
 
-        const scaled_values = scale_axis_values(scale, colors_values);
+        const scaled_values = scale_axis_values(scale, colors_values, is_clamped);
         final_colors_values = scaled_values;
         if (palette?.kind === "ContinuousPalette") {
             const scaled_palette_values = scale_axis_values(scale, palette.values);

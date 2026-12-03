@@ -10,7 +10,6 @@ import {
     DistributionGraph,
     DistributionsGraph,
     HeatmapGraph,
-    HeatmapGraphPlacement,
     LineGraph,
     LinesGraph,
     PointsGraph,
@@ -26,6 +25,7 @@ import {
 } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
 import {
+    entries_order_placement,
     graph_fixture_names,
     invalid_fixture_names,
     read_graph_figure,
@@ -66,12 +66,10 @@ const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
 };
 
 // TODOX What drawing the heatmap fixtures needs, which isn't ported yet.
-const TODOX_HEATMAP_FIGURE = "the heatmap figure: its colors, ticks, gaps, hovers and sizing";
 const TODOX_HEATMAP_PARTS = "the annotations, the dendrograms and the side pixel patches of a heatmap";
 
 // TODOX The heatmap fixtures which aren't drawn yet, by what drawing them needs. Each is validated, then throws.
 const TODOX_UNDRAWN_HEATMAP_FIXTURES: Readonly<Record<string, string>> = {
-    heatmap: TODOX_HEATMAP_FIGURE,
     "heatmap.annotations": TODOX_HEATMAP_PARTS,
     "heatmap.annotations.arrangement": TODOX_HEATMAP_PARTS,
     "heatmap.annotations.arrangement.is_shown": TODOX_HEATMAP_PARTS,
@@ -89,28 +87,8 @@ const TODOX_UNDRAWN_HEATMAP_FIXTURES: Readonly<Record<string, string>> = {
     "heatmap.annotations.ticks_angle.falling": TODOX_HEATMAP_PARTS,
     "heatmap.annotations.ticks_angle.rising": TODOX_HEATMAP_PARTS,
     "heatmap.annotations.ticks_angle.straight": TODOX_HEATMAP_PARTS,
-    "heatmap.bottom_left": TODOX_HEATMAP_FIGURE,
-    "heatmap.bottom_right": TODOX_HEATMAP_FIGURE,
     "heatmap.dendogram.gaps": TODOX_HEATMAP_PARTS,
-    "heatmap.flip": TODOX_HEATMAP_FIGURE,
-    "heatmap.flip!": TODOX_HEATMAP_FIGURE,
-    "heatmap.gaps": TODOX_HEATMAP_FIGURE,
-    "heatmap.gaps.single": TODOX_HEATMAP_FIGURE,
-    "heatmap.gaps.wide": TODOX_HEATMAP_FIGURE,
-    "heatmap.hclust": TODOX_HEATMAP_FIGURE,
     "heatmap.hclust.dendogram": TODOX_HEATMAP_PARTS,
-    "heatmap.hclust.slanted": TODOX_HEATMAP_FIGURE,
-    "heatmap.hovers.axes": TODOX_HEATMAP_FIGURE,
-    "heatmap.hovers.axes.gaps": TODOX_HEATMAP_FIGURE,
-    "heatmap.hovers.both": TODOX_HEATMAP_FIGURE,
-    "heatmap.hovers.both.gaps": TODOX_HEATMAP_FIGURE,
-    "heatmap.hovers.entries": TODOX_HEATMAP_FIGURE,
-    "heatmap.hovers.entries.gaps": TODOX_HEATMAP_FIGURE,
-    "heatmap.legend": TODOX_HEATMAP_FIGURE,
-    "heatmap.log10": TODOX_HEATMAP_FIGURE,
-    "heatmap.log10.legend": TODOX_HEATMAP_FIGURE,
-    "heatmap.log2": TODOX_HEATMAP_FIGURE,
-    "heatmap.log2.legend": TODOX_HEATMAP_FIGURE,
     "heatmap.mask.both": TODOX_HEATMAP_PARTS,
     "heatmap.mask.columns": TODOX_HEATMAP_PARTS,
     "heatmap.mask.dendogram": TODOX_HEATMAP_PARTS,
@@ -119,23 +97,13 @@ const TODOX_UNDRAWN_HEATMAP_FIXTURES: Readonly<Record<string, string>> = {
     "heatmap.mask.order": TODOX_HEATMAP_PARTS,
     "heatmap.mask.rows": TODOX_HEATMAP_PARTS,
     "heatmap.mask.rows.!hidden": TODOX_HEATMAP_PARTS,
-    "heatmap.names": TODOX_HEATMAP_FIGURE,
-    "heatmap.names.alternate": TODOX_HEATMAP_FIGURE,
     "heatmap.names.alternate.dendogram": TODOX_HEATMAP_PARTS,
-    "heatmap.names.alternate.legend": TODOX_HEATMAP_FIGURE,
-    "heatmap.names.angle": TODOX_HEATMAP_FIGURE,
-    "heatmap.names.fonts": TODOX_HEATMAP_FIGURE,
-    "heatmap.names.rows": TODOX_HEATMAP_FIGURE,
-    "heatmap.names.ticks": TODOX_HEATMAP_FIGURE,
     "heatmap.reorder.both": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.columns": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.columns=rows": TODOX_HEATMAP_FIGURE,
     "heatmap.reorder.dendogram": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.order_by": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.order_by.groups": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.rows": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.rows=columns": TODOX_HEATMAP_FIGURE,
-    "heatmap.reorder.rows=columns.!hidden": TODOX_HEATMAP_FIGURE,
     "heatmap.reorder.slanted.both": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.slanted.columns": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.slanted.columns.same": TODOX_HEATMAP_PARTS,
@@ -143,28 +111,10 @@ const TODOX_UNDRAWN_HEATMAP_FIXTURES: Readonly<Record<string, string>> = {
     "heatmap.reorder.slanted.rows": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.slanted.rows.same": TODOX_HEATMAP_PARTS,
     "heatmap.reorder.ward": TODOX_HEATMAP_PARTS,
-    "heatmap.subgroups.gaps": TODOX_HEATMAP_FIGURE,
-    "heatmap.top_left": TODOX_HEATMAP_FIGURE,
-    "heatmap.top_right": TODOX_HEATMAP_FIGURE,
-    "heatmaps.sizes.overheads": "the margins of the heatmap's layout, which its too small size error lists",
 };
 
 // TODOX The error of drawing a heatmap fixture which isn't drawn yet.
-const TODOX_UNDRAWN_ERROR = new Error("not implemented: drawing a HeatmapGraph");
-
-// The placement of the fixture of an invalid heatmap graph, which SomeGraphs.jl rejected before it placed the graph:
-// each side in the order of its entries, without a tree. Only the heatmaps rejected for their size are drawn. Their
-// columns are in the order of their entries (`EntryOrder`), and their rows have no groups, so the order of the rows
-// doesn't change their size.
-function entries_order_placement(graph: HeatmapGraph): HeatmapGraphPlacement {
-    const matrix = graph.data.entries.matrix;
-    assert.ok(matrix !== null);
-    const entries_order = (n_entries: number) => Int32Array.from({ length: n_entries }, (_value, index) => index);
-    return new HeatmapGraphPlacement({
-        rows: { order: entries_order(matrix.rows), hclust: null },
-        columns: { order: entries_order(matrix.columns), hclust: null },
-    });
-}
+const TODOX_UNDRAWN_ERROR = new Error("not implemented: the annotations and the dendrograms of a HeatmapGraph");
 
 for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {
     // The fixtures of the graphs of the kind.
@@ -230,6 +180,9 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             const fixture = read_invalid_fixture(name);
             const graph = wire_case_value(fixture);
             assert.ok(graph instanceof graph_class);
+            // SomeGraphs.jl rejected an invalid heatmap graph before it placed it. Only the heatmaps rejected for their
+            // size are drawn. Their columns are in the order of their entries (`EntryOrder`), and their rows have no
+            // groups, so the order of the rows doesn't change their size.
             const options: GraphToFigureOptions =
                 graph instanceof HeatmapGraph && fixture.thrown_by === "graph_to_figure"
                     ? { placement: entries_order_placement(graph) }
