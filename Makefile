@@ -46,10 +46,16 @@ WASM = dist/wasm/somegraphs.wasm
 BUNDLE = dist/js/somegraphs.js
 MODULE = dist/js/somegraphs.mjs
 DECLARATIONS = dist/js/somegraphs.d.ts
+# The minified bundle as a classic script, which defines the global `SomeGraphs`, for a page's inline script.
+IIFE = dist/js/somegraphs.iife.js
+# The template of a standalone page, which every language fills (see ts/usage.md).
+PAGE_TEMPLATE_SOURCE = ts/src/render/standalone_page.html
+PAGE_TEMPLATE = dist/js/somegraphs.standalone.html
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
-DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PAGE_TEMPLATE) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) \
+    $(R_SCHEMA)
 # julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
 # in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
 # runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
@@ -102,7 +108,7 @@ pc: ci staged
 
 format: build/.did.format-ts build/.did.format-c build/.did.format-python build/.did.format-julia
 
-build/.did.format-ts: $(TS_SOURCES) $(TS_DOCS) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
+build/.did.format-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCE) $(TS_DOCS) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) prettier --check .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --check scripts
 	@touch $@
@@ -144,7 +150,7 @@ reformat: $(JULIA_FORMAT_ENV)
 
 text: build/.did.text
 
-build/.did.text: $(TS_SOURCES) $(TS_DOCS) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | build
+build/.did.text: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCE) $(TS_DOCS) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | build
 	scripts/check_text.sh
 	@touch $@
 
@@ -224,14 +230,32 @@ $(R_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 # The bundles include plotly.js's color module, whose CommonJS dependencies give only a `main` field. Its d3 reads the
 # browser's `self` when it loads. In a browser `self` is `globalThis`, so the bundles use `globalThis`, which Node also
 # has.
-ESBUILD = $(NPX) esbuild src/index.ts --bundle --format=esm --platform=neutral --main-fields=module,main \
-    --define:self=globalThis
+ESBUILD = $(NPX) esbuild src/index.ts --bundle --platform=neutral --main-fields=module,main --define:self=globalThis
 
-$(BUNDLE): $(TS_LIBRARY) $(GENERATED_TS)
-	$(ESBUILD) --minify --outfile=../$@
+# Each bundle starts with the license comment of what it holds (see scripts/license_banner.ts), which esbuild keeps as
+# it is. The comment is written from esbuild's metafile of the bundle's inputs, which every bundle shares.
+BUNDLE_METAFILE = build/bundle/metafile.json
+LICENSE_BANNER = build/bundle/license_banner.js
+BANNER = --banner:js="$$(cat ../$(LICENSE_BANNER))"
 
-$(MODULE): $(TS_LIBRARY) $(GENERATED_TS)
-	$(ESBUILD) --outfile=../$@
+$(BUNDLE_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json | build
+	@mkdir -p $(dir $@)
+	$(ESBUILD) --format=esm --metafile=../$@ --outfile=../$(dir $@)bundle.js
+
+$(LICENSE_BANNER): $(BUNDLE_METAFILE) LICENSE.md scripts/license_banner.ts
+	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@
+
+$(BUNDLE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
+	$(ESBUILD) --format=esm --minify $(BANNER) --outfile=../$@
+
+$(MODULE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
+	$(ESBUILD) --format=esm $(BANNER) --outfile=../$@
+
+$(IIFE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
+	$(ESBUILD) --format=iife --global-name=SomeGraphs --minify $(BANNER) --outfile=../$@
+
+$(PAGE_TEMPLATE): $(PAGE_TEMPLATE_SOURCE)
+	cp $< $@
 
 # The declarations keep the doc comments, so editors show them. The generator also type-checks what it wrote.
 $(DECLARATIONS): $(TS_LIBRARY) $(GENERATED_TS) ts/tsconfig.json
@@ -271,15 +295,16 @@ build/.did.determinism: build/native/test_sum $(GENERATED_TS) ts/test/determinis
 
 # The renderer's tests load the generated code of the schema, which isn't covered here (the scripts' round trips test
 # it). Giving c8 an exclude replaces its defaults, so those which matter are repeated.
-build/.did.test-ts: $(TS_SOURCES) $(SCRIPTS) $(GENERATED_TS) | build
+build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCE) $(SCRIPTS) $(GENERATED_TS) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
 	    --src=src --all=false --exclude 'test/**' --exclude '**/*.d.ts' --exclude 'src/schema/**' \
 	    node --test 'test/*.test.ts'
 	@touch $@
 
-# The browser tests draw with the pinned plotly.js, and show graphs of the parity fixtures.
+# The browser tests draw with the pinned plotly.js, and show graphs of the parity fixtures, also in standalone pages
+# with the font.
 build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts \
-    ts/package-lock.json ts/test/parity_fixtures.ts $(wildcard $(PARITY)/*.json) | build
+    ts/package-lock.json ts/test/parity_fixtures.ts $(wildcard $(PARITY)/*.json) $(FONT) | build
 	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test
 	@touch $@
 
@@ -454,17 +479,18 @@ build/.did.exports: $(WASM) c/exports.txt scripts/wasm_exports.ts | build
 
 pack: build/.did.pack build/.did.pack-consumer
 
-# The npm package is dist/js: the module, its declarations, the minified bundle (each with the WebAssembly module
-# embedded) and its package.json.
+# The npm package is dist/js: the module, its declarations, the minified bundle and the classic script (each with the
+# WebAssembly module embedded), the standalone page's template, and its package.json.
 PACKED = build/pack/somegraphs.tgz
-$(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) dist/js/package.json | build
+$(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PAGE_TEMPLATE) dist/js/package.json | build
 	rm -rf $(dir $@)
 	mkdir -p $(dir $@)
 	cd dist/js && npm pack --quiet --pack-destination ../../$(dir $@) > /dev/null
 	mv $(dir $@)somegraphs-*.tgz $@
 
 build/.did.pack: $(PACKED)
-	tar -tzf $(PACKED) | sort | diff - <(printf 'package/%s\n' package.json somegraphs.d.ts somegraphs.js somegraphs.mjs)
+	tar -tzf $(PACKED) | sort | diff - <(printf 'package/%s\n' package.json somegraphs.d.ts somegraphs.iife.js \
+	    somegraphs.js somegraphs.mjs somegraphs.standalone.html)
 	@touch $@
 
 # A consumer project installs the packed package, and imports it by its name. It is type-checked with the bundler and

@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+    The template of a standalone page, which shows one graph filling the window, offline. Each placeholder is an HTML
+    comment, which `graph_to_html` (and each other host) replaces by its value (see the usage page).
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title><!--SOMEGRAPHS_TITLE--></title>
+        <!--
+            Lato: Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic with Reserved Font Name "Lato". Licensed under
+            the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+        -->
+        <style>
+            @font-face {
+                font-family: "Lato";
+                src: url("data:font/ttf;base64,<!--SOMEGRAPHS_LATO-->") format("truetype");
+            }
+            html,
+            body,
+            #somegraphs-graph {
+                height: 100%;
+                margin: 0;
+            }
+        </style>
+        <script>
+            <!--SOMEGRAPHS_PLOTLY-->
+        </script>
+        <script>
+            <!--SOMEGRAPHS_BUNDLE-->
+        </script>
+    </head>
+    <body>
+        <div id="somegraphs-graph"></div>
+        <script type="application/json" id="somegraphs-graph-message">
+            <!--SOMEGRAPHS_GRAPH-->
+        </script>
+        <script type="application/json" id="somegraphs-placement-message">
+            <!--SOMEGRAPHS_PLACEMENT-->
+        </script>
+        <script>
+            SomeGraphs.show_page();
+        </script>
+    </body>
+</html>

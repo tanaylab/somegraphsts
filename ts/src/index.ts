@@ -16,7 +16,9 @@
 export { sum_float32 } from "./numerics.ts";
 export { type PlotlyFigure, type PlotlyObject, type Size } from "./render/common.ts";
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "./render/graphs.ts";
+export { graph_to_html, type GraphToHtmlOptions, type PageAssets } from "./render/pages.ts";
 export { type PlotlyLibrary, show_graph, type ShowGraphOptions, type ShownGraph } from "./render/show_graph.ts";
+export { show_page } from "./render/show_page.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
 export * from "./schema/types.ts";
 export {

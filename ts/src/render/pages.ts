@@ -1,0 +1,239 @@
+// Writing a graph as a standalone HTML page, which shows it through `show_page`: the page template's placeholders, the
+// messages which hold the graph and its placement, and the page's title.
+
+import { type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
+import type { Wire } from "../wire.ts";
+import type { DrawnGraph } from "./graphs.ts";
+
+/** The id of the element of a page which shows its graph. */
+export const GRAPH_ELEMENT_ID = "somegraphs-graph";
+
+/** The id of the element of a page which holds the message of its graph. */
+export const GRAPH_MESSAGE_ID = "somegraphs-graph-message";
+
+/** The id of the element of a page which holds the message of its placement, or `null`. */
+export const PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
+
+/** The names of the placeholders of the page template, each in a comment `<!--SOMEGRAPHS_<name>-->`. */
+export const PLACEHOLDER_NAMES = ["TITLE", "LATO", "PLOTLY", "BUNDLE", "GRAPH", "PLACEMENT"] as const;
+
+// The title of a page whose figure has no title.
+const DEFAULT_TITLE = "SomeGraphs graph";
+
+// The number of bytes converted to a string at once, when encoding base64.
+const BASE64_CHUNK_SIZE = 0x2000;
+
+// The tags of Plotly's texts (`<br>` and its styles), which it draws as line breaks and styles, rather than as text.
+const PLOTLY_TAGS: ReadonlySet<string> = new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
+
+// Plotly's split of a text into tags and the texts between them, and its match of a tag's name.
+const TEXT_PARTS = /(<[^<>]*>)/;
+const TAG = /<(\/?)([^ >]*)(\s+(.*))?>/i;
+
+// The entities which Plotly decodes in texts: numeric ones, and some named ones, by their code points.
+const ENTITY = /&(#\d+|#x[\da-fA-F]+|[a-z]+);/g;
+const NAMED_ENTITIES: ReadonlyMap<string, number> = new Map([
+    ["mu", 0x3bc],
+    ["amp", 0x26],
+    ["lt", 0x3c],
+    ["gt", 0x3e],
+    ["nbsp", 0xa0],
+    ["times", 0xd7],
+    ["plusmn", 0xb1],
+    ["deg", 0xb0],
+]);
+
+// A line break, which Plotly draws as a space.
+const LINE_BREAK = /\r\n?|\n/g;
+
+// What an inline script mustn't hold: the end of a script element, or the start of an HTML comment followed by the
+// start of a script element, which would change where the element ends.
+const SCRIPT_END = /<\/script/i;
+const SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
+
+/**
+ * The files which a standalone page holds. A page holds them all, so it shows its graph offline, e.g. from a `file://`
+ * URL.
+ */
+export interface PageAssets {
+    /** The page template: the text of `somegraphs.standalone.html`, which is beside the bundles in the package. */
+    readonly template: string;
+    /**
+     * The text of a plotly.js 4.x bundle which defines the global `Plotly`, e.g. `plotly.min.js` of the
+     * `plotly.js-dist-min` package.
+     */
+    readonly plotly: string;
+    /** The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. */
+    readonly somegraphs: string;
+    /** The bytes of `Lato-Regular.ttf`, the font whose metrics lay out the figure's texts. */
+    readonly lato: Uint8Array;
+}
+
+/** The options of {@link graph_to_html}. */
+export interface GraphToHtmlOptions {
+    /** The placement of the rows and the columns of a heatmap graph, which it requires (see {@link show_graph}). */
+    placement?: HeatmapGraphPlacement;
+    /**
+     * The title of the page, as plain text. By default, the figure's title as plain text (without Plotly's tags, and
+     * with its entities decoded), or "SomeGraphs graph" if it has none.
+     */
+    title?: string;
+}
+
+/**
+ * Write a graph as a standalone HTML page, which shows it filling the window. The page holds all its assets, so it
+ * works offline. When it loads, it calls {@link show_page}, which shows the graph through {@link show_graph}, and shows
+ * any error (e.g. an {@link InvalidGraphError}) in the page.
+ *
+ * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
+ * and its placement are checked as {@link to_wire} checks them. The page validates the graph when it shows it.
+ *
+ * @param graph The graph.
+ * @param assets The files which the page holds.
+ * @param options The options: the placement of a heatmap graph, and the page's title.
+ * @returns The page's HTML, to be written as UTF-8.
+ * @throws {Error} If a script of the assets can't be in an inline script, or the template doesn't hold each
+ * placeholder once.
+ */
+export function graph_to_html(graph: DrawnGraph, assets: PageAssets, options: GraphToHtmlOptions = {}): string {
+    check_inline_script("plotly", assets.plotly);
+    check_inline_script("somegraphs", assets.somegraphs);
+    const placement = options.placement;
+    const values: Record<(typeof PLACEHOLDER_NAMES)[number], string> = {
+        TITLE: escaped_html(options.title ?? graph_title(graph)),
+        LATO: base64(assets.lato),
+        PLOTLY: assets.plotly,
+        BUNDLE: assets.somegraphs,
+        GRAPH: page_message(to_wire(graph, "graph")),
+        PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, "placement")),
+    };
+    let page = assets.template;
+    for (const name of PLACEHOLDER_NAMES) {
+        const parts = page.split(placeholder(name));
+        if (parts.length !== 2) {
+            throw new Error(`not a page template: it has ${String(parts.length - 1)} placeholders of ${name}`);
+        }
+        page = parts.join(values[name]);
+    }
+    return page;
+}
+
+/**
+ * The placeholder of a name in the page template. The bundle builds it from the name, so the bundle's text holds no
+ * placeholder.
+ *
+ * @param name The name.
+ * @returns The placeholder: the comment `<!--SOMEGRAPHS_<name>-->`.
+ */
+export function placeholder(name: string): string {
+    return `<!--SOMEGRAPHS_${name}-->`;
+}
+
+// Fail unless a script can be in an inline script element.
+function check_inline_script(name: string, script: string): void {
+    if (SCRIPT_END.test(script) || SCRIPT_DOUBLE_ESCAPE.test(script)) {
+        throw new Error(`the ${name} script of the assets can't be in an inline script element`);
+    }
+}
+
+/**
+ * The text of a message of a page: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`, holding the JSON of a
+ * value's wire form as is, and its binary buffers in base64. Each `<` is written as its JSON escape (a backslash, then
+ * `u003c`), so the text can be in a script element.
+ *
+ * @param wire The value's wire form.
+ * @returns The text.
+ */
+export function page_message(wire: Wire): string {
+    const buffers = wire.buffers.map((buffer) => `"${base64(buffer)}"`);
+    return `{"message":${wire.json},"buffers":[${buffers.join(",")}]}`.replaceAll("<", "\\u003c");
+}
+
+/**
+ * The wire form of a parsed message of a page (see {@link page_message}).
+ *
+ * @param message The parsed message.
+ * @param name The name of the message in errors.
+ * @returns The wire form.
+ */
+export function page_message_wire(message: unknown, name: string): Wire {
+    if (!is_page_message(message)) {
+        throw new Error(`the ${name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
+    }
+    return {
+        json: JSON.stringify(message.message),
+        buffers: message.buffers.map((buffer) => Uint8Array.from(atob(buffer), char_code)),
+    };
+}
+
+// Whether a parsed JSON value has the shape of a message of a page.
+function is_page_message(message: unknown): message is { readonly message: unknown; readonly buffers: string[] } {
+    if (typeof message !== "object" || message === null || !("message" in message) || !("buffers" in message)) {
+        return false;
+    }
+    const buffers: unknown = message.buffers;
+    return Array.isArray(buffers) && buffers.every((buffer) => typeof buffer === "string");
+}
+
+// The code of the first (only) character of a string.
+function char_code(character: string): number {
+    return character.charCodeAt(0);
+}
+
+// The base64 of some bytes.
+function base64(bytes: Uint8Array): string {
+    let binary = "";
+    for (let start = 0; start < bytes.length; start += BASE64_CHUNK_SIZE) {
+        binary += String.fromCharCode(...bytes.subarray(start, start + BASE64_CHUNK_SIZE));
+    }
+    return btoa(binary);
+}
+
+// A text in HTML: with `&`, `<` and `>` escaped.
+function escaped_html(text: string): string {
+    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+// The title of a graph's page: the plain text of its figure's title, unless it has none.
+function graph_title(graph: DrawnGraph): string {
+    const title = graph.data.figure_title;
+    const text = title === null ? "" : plain_text(title).trim();
+    return text === "" ? DEFAULT_TITLE : text;
+}
+
+/**
+ * The plain text of a text which Plotly draws. Plotly's tags are removed, except that `<br>` is a space, as is a line
+ * break. Plotly's entities are decoded. Anything else is kept, as Plotly draws it as text.
+ *
+ * @param text The text.
+ * @returns The plain text.
+ */
+export function plain_text(text: string): string {
+    return text
+        .replace(LINE_BREAK, " ")
+        .split(TEXT_PARTS)
+        .map((part) => {
+            const tag = TAG.exec(part)?.[2]?.toLowerCase();
+            if (tag === "br") {
+                return " ";
+            }
+            if (tag !== undefined && PLOTLY_TAGS.has(tag)) {
+                return "";
+            }
+            return part.replace(ENTITY, decoded_entity);
+        })
+        .join("");
+}
+
+// The character of an entity which Plotly decodes, or the entity as is.
+function decoded_entity(entity: string, name: string): string {
+    let code_point: number | undefined;
+    if (name.startsWith("#x")) {
+        code_point = Number.parseInt(name.slice(2), 16);
+    } else if (name.startsWith("#")) {
+        code_point = Number.parseInt(name.slice(1), 10);
+    } else {
+        code_point = NAMED_ENTITIES.get(name);
+    }
+    return code_point === undefined || code_point > 0x10ffff ? entity : String.fromCodePoint(code_point);
+}

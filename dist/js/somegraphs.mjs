@@ -1,3 +1,189 @@
+/*!
+SomeGraphs.js
+
+# The MIT License (MIT)
+
+Copyright © 2026 Weizmann Institute of Science
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+SomeGraphs.js holds these packages, each under its own license.
+
+--------------------------------------------------------------------------------
+
+@plotly/d3 3.8.2 (BSD-3-Clause)
+
+Copyright (c) 2010-2016, Michael Bostock
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* The name Michael Bostock may not be used to endorse or promote products
+  derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL MICHAEL BOSTOCK BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+
+base64-arraybuffer 1.0.2 (MIT)
+
+Copyright (c) 2012 Niklas von Hertzen
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+culori 4.0.2 (MIT)
+
+MIT License
+
+Copyright (c) 2018 Dan Burzo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+fast-isnumeric 1.1.4 (MIT)
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Alex Johnson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+is-string-blank 1.0.1 (MIT)
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Alex Johnson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+plotly.js 4.3.1 (MIT)
+
+MIT License
+
+Copyright (c) 2016-2024 Plotly Technologies Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -4781,34 +4967,34 @@ var init_base64_arraybuffer_es5 = __esm({
       lookup[chars.charCodeAt(i)] = i;
     }
     encode = function(arraybuffer) {
-      var bytes = new Uint8Array(arraybuffer), i2, len = bytes.length, base64 = "";
+      var bytes = new Uint8Array(arraybuffer), i2, len = bytes.length, base642 = "";
       for (i2 = 0; i2 < len; i2 += 3) {
-        base64 += chars[bytes[i2] >> 2];
-        base64 += chars[(bytes[i2] & 3) << 4 | bytes[i2 + 1] >> 4];
-        base64 += chars[(bytes[i2 + 1] & 15) << 2 | bytes[i2 + 2] >> 6];
-        base64 += chars[bytes[i2 + 2] & 63];
+        base642 += chars[bytes[i2] >> 2];
+        base642 += chars[(bytes[i2] & 3) << 4 | bytes[i2 + 1] >> 4];
+        base642 += chars[(bytes[i2 + 1] & 15) << 2 | bytes[i2 + 2] >> 6];
+        base642 += chars[bytes[i2 + 2] & 63];
       }
       if (len % 3 === 2) {
-        base64 = base64.substring(0, base64.length - 1) + "=";
+        base642 = base642.substring(0, base642.length - 1) + "=";
       } else if (len % 3 === 1) {
-        base64 = base64.substring(0, base64.length - 2) + "==";
+        base642 = base642.substring(0, base642.length - 2) + "==";
       }
-      return base64;
+      return base642;
     };
-    decode = function(base64) {
-      var bufferLength = base64.length * 0.75, len = base64.length, i2, p = 0, encoded1, encoded2, encoded3, encoded4;
-      if (base64[base64.length - 1] === "=") {
+    decode = function(base642) {
+      var bufferLength = base642.length * 0.75, len = base642.length, i2, p = 0, encoded1, encoded2, encoded3, encoded4;
+      if (base642[base642.length - 1] === "=") {
         bufferLength--;
-        if (base64[base64.length - 2] === "=") {
+        if (base642[base642.length - 2] === "=") {
           bufferLength--;
         }
       }
       var arraybuffer = new ArrayBuffer(bufferLength), bytes = new Uint8Array(arraybuffer);
       for (i2 = 0; i2 < len; i2 += 4) {
-        encoded1 = lookup[base64.charCodeAt(i2)];
-        encoded2 = lookup[base64.charCodeAt(i2 + 1)];
-        encoded3 = lookup[base64.charCodeAt(i2 + 2)];
-        encoded4 = lookup[base64.charCodeAt(i2 + 3)];
+        encoded1 = lookup[base642.charCodeAt(i2)];
+        encoded2 = lookup[base642.charCodeAt(i2 + 1)];
+        encoded3 = lookup[base642.charCodeAt(i2 + 2)];
+        encoded4 = lookup[base642.charCodeAt(i2 + 3)];
         bytes[p++] = encoded1 << 2 | encoded2 >> 4;
         bytes[p++] = (encoded2 & 15) << 4 | encoded3 >> 2;
         bytes[p++] = (encoded3 & 3) << 6 | encoded4 & 63;
@@ -6335,8 +6521,8 @@ var require_d3 = __commonJS({
       };
       function d3_selection_creator(name) {
         function create() {
-          var document = this.ownerDocument, namespace = this.namespaceURI;
-          return namespace === d3_nsXhtml && document.documentElement.namespaceURI === d3_nsXhtml ? document.createElement(name) : document.createElementNS(namespace, name);
+          var document2 = this.ownerDocument, namespace = this.namespaceURI;
+          return namespace === d3_nsXhtml && document2.documentElement.namespaceURI === d3_nsXhtml ? document2.createElement(name) : document2.createElementNS(namespace, name);
         }
         function createNS() {
           return this.ownerDocument.createElementNS(name.space, name.local);
@@ -98472,6 +98658,122 @@ function validate_free_size(free_size) {
   }
 }
 
+// src/render/pages.ts
+var GRAPH_ELEMENT_ID = "somegraphs-graph";
+var GRAPH_MESSAGE_ID = "somegraphs-graph-message";
+var PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
+var PLACEHOLDER_NAMES = ["TITLE", "LATO", "PLOTLY", "BUNDLE", "GRAPH", "PLACEMENT"];
+var DEFAULT_TITLE = "SomeGraphs graph";
+var BASE64_CHUNK_SIZE = 8192;
+var PLOTLY_TAGS = /* @__PURE__ */ new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
+var TEXT_PARTS = /(<[^<>]*>)/;
+var TAG = /<(\/?)([^ >]*)(\s+(.*))?>/i;
+var ENTITY = /&(#\d+|#x[\da-fA-F]+|[a-z]+);/g;
+var NAMED_ENTITIES = /* @__PURE__ */ new Map([
+  ["mu", 956],
+  ["amp", 38],
+  ["lt", 60],
+  ["gt", 62],
+  ["nbsp", 160],
+  ["times", 215],
+  ["plusmn", 177],
+  ["deg", 176]
+]);
+var LINE_BREAK = /\r\n?|\n/g;
+var SCRIPT_END = /<\/script/i;
+var SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
+function graph_to_html(graph, assets, options = {}) {
+  check_inline_script("plotly", assets.plotly);
+  check_inline_script("somegraphs", assets.somegraphs);
+  const placement = options.placement;
+  const values = {
+    TITLE: escaped_html(options.title ?? graph_title(graph)),
+    LATO: base64(assets.lato),
+    PLOTLY: assets.plotly,
+    BUNDLE: assets.somegraphs,
+    GRAPH: page_message(to_wire(graph, "graph")),
+    PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, "placement"))
+  };
+  let page = assets.template;
+  for (const name of PLACEHOLDER_NAMES) {
+    const parts = page.split(placeholder(name));
+    if (parts.length !== 2) {
+      throw new Error(`not a page template: it has ${String(parts.length - 1)} placeholders of ${name}`);
+    }
+    page = parts.join(values[name]);
+  }
+  return page;
+}
+function placeholder(name) {
+  return `<!--SOMEGRAPHS_${name}-->`;
+}
+function check_inline_script(name, script) {
+  if (SCRIPT_END.test(script) || SCRIPT_DOUBLE_ESCAPE.test(script)) {
+    throw new Error(`the ${name} script of the assets can't be in an inline script element`);
+  }
+}
+function page_message(wire) {
+  const buffers = wire.buffers.map((buffer) => `"${base64(buffer)}"`);
+  return `{"message":${wire.json},"buffers":[${buffers.join(",")}]}`.replaceAll("<", "\\u003c");
+}
+function page_message_wire(message, name) {
+  if (!is_page_message(message)) {
+    throw new Error(`the ${name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
+  }
+  return {
+    json: JSON.stringify(message.message),
+    buffers: message.buffers.map((buffer) => Uint8Array.from(atob(buffer), char_code))
+  };
+}
+function is_page_message(message) {
+  if (typeof message !== "object" || message === null || !("message" in message) || !("buffers" in message)) {
+    return false;
+  }
+  const buffers = message.buffers;
+  return Array.isArray(buffers) && buffers.every((buffer) => typeof buffer === "string");
+}
+function char_code(character) {
+  return character.charCodeAt(0);
+}
+function base64(bytes) {
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += BASE64_CHUNK_SIZE) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + BASE64_CHUNK_SIZE));
+  }
+  return btoa(binary);
+}
+function escaped_html(text) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+function graph_title(graph) {
+  const title = graph.data.figure_title;
+  const text = title === null ? "" : plain_text(title).trim();
+  return text === "" ? DEFAULT_TITLE : text;
+}
+function plain_text(text) {
+  return text.replace(LINE_BREAK, " ").split(TEXT_PARTS).map((part) => {
+    const tag = TAG.exec(part)?.[2]?.toLowerCase();
+    if (tag === "br") {
+      return " ";
+    }
+    if (tag !== void 0 && PLOTLY_TAGS.has(tag)) {
+      return "";
+    }
+    return part.replace(ENTITY, decoded_entity);
+  }).join("");
+}
+function decoded_entity(entity, name) {
+  let code_point;
+  if (name.startsWith("#x")) {
+    code_point = Number.parseInt(name.slice(2), 16);
+  } else if (name.startsWith("#")) {
+    code_point = Number.parseInt(name.slice(1), 10);
+  } else {
+    code_point = NAMED_ENTITIES.get(name);
+  }
+  return code_point === void 0 || code_point > 1114111 ? entity : String.fromCodePoint(code_point);
+}
+
 // src/render/show_graph.ts
 function show_graph(element, graph, options = {}) {
   const plotly = options.plotly ?? global_plotly();
@@ -98586,6 +98888,44 @@ function show_hover_label(plotly, element, point, text) {
   );
 }
 
+// src/render/show_page.ts
+var LATO_FONT = "12px Lato";
+async function show_page() {
+  const element = page_element(GRAPH_ELEMENT_ID);
+  try {
+    const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
+    if (graph_wire === null) {
+      throw new Error("the page has no graph");
+    }
+    const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
+    const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
+    const placement = placement_wire === null ? null : from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, "placement");
+    await load_lato();
+    return show_graph(element, graph, placement === null ? {} : { placement });
+  } catch (error) {
+    element.style.whiteSpace = "pre-wrap";
+    element.textContent = String(error);
+    throw error;
+  }
+}
+function page_element(id) {
+  const element = document.getElementById(id);
+  if (element === null) {
+    throw new Error(`the page has no element #${id}`);
+  }
+  return element;
+}
+function element_wire(id, name) {
+  const message = JSON.parse(page_element(id).textContent);
+  return message === null ? null : page_message_wire(message, name);
+}
+async function load_lato() {
+  const faces = await document.fonts.load(LATO_FONT);
+  if (!faces.some((face) => face.status === "loaded")) {
+    throw new Error("the page has no Lato font face");
+  }
+}
+
 // src/index.ts
 var VERSION = "0.1.0";
 export {
@@ -98674,7 +99014,9 @@ export {
   VectorValuesData,
   from_wire,
   graph_to_figure,
+  graph_to_html,
   show_graph,
+  show_page,
   sum_float32,
   to_wire
 };

@@ -11,6 +11,6 @@
             "default": "./somegraphs.mjs"
         }
     },
-    "files": ["somegraphs.mjs", "somegraphs.d.ts", "somegraphs.js"],
+    "files": ["somegraphs.mjs", "somegraphs.d.ts", "somegraphs.js", "somegraphs.iife.js", "somegraphs.standalone.html"],
     "license": "MIT"
 }

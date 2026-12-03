@@ -45,6 +45,61 @@ numbers, and to an <code>Int32Array</code> for integers and indices. Booleans ar
 <pre><code class="ts"><span class="hl-4">// The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames.</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">figure</span><span class="hl-1"> = </span><span class="hl-7">graph_to_figure</span><span class="hl-1">(</span><span class="hl-2">graph</span><span class="hl-1">);</span><br/><span class="hl-4">// An invalid graph throws an InvalidGraphError, whose path names the problem.</span><br/><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-2">data</span><span class="hl-1">.</span><span class="hl-2">y</span><span class="hl-1">.</span><span class="hl-2">vector</span><span class="hl-1"> = [</span><span class="hl-8">4</span><span class="hl-1">, </span><span class="hl-8">5</span><span class="hl-1">];</span><br/><span class="hl-5">let</span><span class="hl-1"> </span><span class="hl-2">path</span><span class="hl-1"> = </span><span class="hl-3">&quot;&quot;</span><span class="hl-1">;</span><br/><span class="hl-0">try</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-7">graph_to_figure</span><span class="hl-1">(</span><span class="hl-2">graph</span><span class="hl-1">);</span><br/><span class="hl-1">} </span><span class="hl-0">catch</span><span class="hl-1"> (</span><span class="hl-2">error</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-0">if</span><span class="hl-1"> (!(</span><span class="hl-2">error</span><span class="hl-1"> </span><span class="hl-5">instanceof</span><span class="hl-1"> </span><span class="hl-9">InvalidGraphError</span><span class="hl-1">)) {</span><br/><span class="hl-1">        </span><span class="hl-0">throw</span><span class="hl-1"> </span><span class="hl-2">error</span><span class="hl-1">;</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">    </span><span class="hl-2">path</span><span class="hl-1"> = </span><span class="hl-2">error</span><span class="hl-1">.</span><span class="hl-2">path</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
 
+<h2 id="standalone-pages" class="tsd-anchor-link">Standalone pages<a href="#standalone-pages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> writes a graph as a standalone HTML page. The page holds plotly.js, the classic-script bundle
+<code>somegraphs.iife.js</code> (which defines the global <code>SomeGraphs</code>), the Lato font and the graph. So it works offline, e.g.
+from a <code>file://</code> URL. When it loads, it calls <a href="../functions/show_page.html" class="tsd-kind-function"> show_page</a>. This shows the graph filling the window, and draws it
+again when the window is resized. Any error (e.g. an invalid graph) is shown in the page.</p>
+<p>The page's template is <code>somegraphs.standalone.html</code>, beside the bundles. Every language writes a page the same way: it
+replaces each placeholder of the template by its value, as plain text. Each placeholder is an HTML comment, which the
+template holds once. No value can hold a placeholder, so the replacements may be done in any order. (In JavaScript,
+<code>replace</code> and <code>replaceAll</code> treat <code>$</code> in a replacement string as special, so give them a function instead.)</p>
+<table>
+<thead>
+<tr>
+<th>Placeholder</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_TITLE--&gt;</code></td>
+<td>The title as plain text, with <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code> written as <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_LATO--&gt;</code></td>
+<td>The bytes of <code>Lato-Regular.ttf</code> in base64 (standard alphabet, padded, one line).</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_PLOTLY--&gt;</code></td>
+<td>The text of a plotly.js 4.x bundle which defines the global <code>Plotly</code>, as is.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_BUNDLE--&gt;</code></td>
+<td>The text of <code>somegraphs.iife.js</code>, as is.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_GRAPH--&gt;</code></td>
+<td>The page message of the graph.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_PLACEMENT--&gt;</code></td>
+<td>The page message of a heatmap graph's placement, or <code>null</code> for any other graph.</td>
+</tr>
+</tbody>
+</table>
+<p>The default title is the figure's title as plain text: Plotly's tags are removed (<code>&lt;br&gt;</code> becomes a space) and its
+entities are decoded. A figure without a title gives &quot;SomeGraphs graph&quot;. The font is the one whose metrics lay out the
+figure's texts (<code>fonts/Lato-Regular.ttf</code> of the repository). The plotly.js bundle may be <code>plotly.min.js</code> of the
+<code>plotly.js-dist-min</code> package.</p>
+<p>A page message is <code>{&quot;message&quot;: &lt;wire JSON&gt;, &quot;buffers&quot;: [&quot;&lt;base64&gt;&quot;, ...]}</code>. Its <code>message</code> is the JSON text of the
+value's wire form (see <a href="../functions/to_wire.html" class="tsd-kind-function"> to_wire</a>), as is. Its <code>buffers</code> are the wire form's binary buffers in order, each in
+base64. Then every <code>&lt;</code> in the message's text is written as its JSON escape: a backslash, then <code>u003c</code>. A <code>&lt;</code> can
+only be inside a JSON string, so this keeps the same JSON. The page reads the graph with <code>from_wire(&quot;Graph&quot;, ...)</code>,
+and the placement with <code>from_wire(&quot;HeatmapGraphPlacement&quot;, ...)</code>.</p>
+<p>A script is in the page as is, inside a <code>&lt;script&gt;</code> element. So it must not hold <code>&lt;/script</code> (in any case), nor <code>&lt;!--</code>
+followed by <code>&lt;script</code>. The 2 bundles hold neither, and <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> checks this. The page is written as
+UTF-8.</p>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">
@@ -65,7 +120,8 @@ numbers, and to an <code>Int32Array</code> for integers and indices. Booleans ar
 <li><a href="#building-a-graph"><span>Building a graph</span></a></li>
 <li><a href="#and"><span> and </span></a></li>
 <li><a href="#the-dtypes"><span>The dtypes</span></a></li>
-<li><a href="#drawing-a-graph"><span>Drawing a graph</span></a></li></ul></div></details></div>
+<li><a href="#drawing-a-graph"><span>Drawing a graph</span></a></li>
+<li><a href="#standalone-pages"><span>Standalone pages</span></a></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../index.html">SomeGraphs.js</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

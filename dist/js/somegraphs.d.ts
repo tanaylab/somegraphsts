@@ -5361,6 +5361,49 @@ export interface GraphToFigureOptions {
  */
 export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): PlotlyFigure;
 /**
+ * The files which a standalone page holds. A page holds them all, so it shows its graph offline, e.g. from a `file://`
+ * URL.
+ */
+export interface PageAssets {
+	/** The page template: the text of `somegraphs.standalone.html`, which is beside the bundles in the package. */
+	readonly template: string;
+	/**
+	 * The text of a plotly.js 4.x bundle which defines the global `Plotly`, e.g. `plotly.min.js` of the
+	 * `plotly.js-dist-min` package.
+	 */
+	readonly plotly: string;
+	/** The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. */
+	readonly somegraphs: string;
+	/** The bytes of `Lato-Regular.ttf`, the font whose metrics lay out the figure's texts. */
+	readonly lato: Uint8Array;
+}
+/** The options of {@link graph_to_html}. */
+export interface GraphToHtmlOptions {
+	/** The placement of the rows and the columns of a heatmap graph, which it requires (see {@link show_graph}). */
+	placement?: HeatmapGraphPlacement;
+	/**
+	 * The title of the page, as plain text. By default, the figure's title as plain text (without Plotly's tags, and
+	 * with its entities decoded), or "SomeGraphs graph" if it has none.
+	 */
+	title?: string;
+}
+/**
+ * Write a graph as a standalone HTML page, which shows it filling the window. The page holds all its assets, so it
+ * works offline. When it loads, it calls {@link show_page}, which shows the graph through {@link show_graph}, and shows
+ * any error (e.g. an {@link InvalidGraphError}) in the page.
+ *
+ * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
+ * and its placement are checked as {@link to_wire} checks them. The page validates the graph when it shows it.
+ *
+ * @param graph The graph.
+ * @param assets The files which the page holds.
+ * @param options The options: the placement of a heatmap graph, and the page's title.
+ * @returns The page's HTML, to be written as UTF-8.
+ * @throws {Error} If a script of the assets can't be in an inline script, or the template doesn't hold each
+ * placeholder once.
+ */
+export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): string;
+/**
  * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
  * `plotly.js-dist-min`), which defines the global `Plotly`.
  */
@@ -5436,6 +5479,17 @@ export interface ShownGraph {
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export declare function show_graph(element: HTMLElement, graph: DrawnGraph, options?: ShowGraphOptions): ShownGraph;
+/**
+ * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
+ * this when it loads. It reads the graph and its placement from the page, waits until the page's Lato font face is
+ * loaded (the figure's texts are laid out with Lato's metrics), then shows the graph through {@link show_graph}.
+ *
+ * Any error (e.g. an {@link InvalidGraphError}) is shown in the element, as plain text, and thrown.
+ *
+ * @returns The shown graph.
+ * @throws {Error} If the page can't show its graph.
+ */
+export declare function show_page(): Promise<ShownGraph>;
 /** The version of the SomeGraphs.js package. */
 export declare const VERSION = "0.1.0";
 

@@ -43,3 +43,39 @@ numbers, and to an `Int32Array` for integers and indices. Booleans are `boolean[
 {@link InvalidGraphError}. Its message says what is wrong, and its `path` names the field of the problem.
 
 {@includeCode test/consumer/consumer.ts#figure}
+
+## Standalone pages
+
+{@link graph_to_html} writes a graph as a standalone HTML page. The page holds plotly.js, the classic-script bundle
+`somegraphs.iife.js` (which defines the global `SomeGraphs`), the Lato font and the graph. So it works offline, e.g.
+from a `file://` URL. When it loads, it calls {@link show_page}. This shows the graph filling the window, and draws it
+again when the window is resized. Any error (e.g. an invalid graph) is shown in the page.
+
+The page's template is `somegraphs.standalone.html`, beside the bundles. Every language writes a page the same way: it
+replaces each placeholder of the template by its value, as plain text. Each placeholder is an HTML comment, which the
+template holds once. No value can hold a placeholder, so the replacements may be done in any order. (In JavaScript,
+`replace` and `replaceAll` treat `$` in a replacement string as special, so give them a function instead.)
+
+| Placeholder                   | Value                                                                            |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| `<!--SOMEGRAPHS_TITLE-->`     | The title as plain text, with `&`, `<`, `>` written as `&amp;`, `&lt;`, `&gt;`.  |
+| `<!--SOMEGRAPHS_LATO-->`      | The bytes of `Lato-Regular.ttf` in base64 (standard alphabet, padded, one line). |
+| `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.     |
+| `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                         |
+| `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                   |
+| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null` for any other graph.  |
+
+The default title is the figure's title as plain text: Plotly's tags are removed (`<br>` becomes a space) and its
+entities are decoded. A figure without a title gives "SomeGraphs graph". The font is the one whose metrics lay out the
+figure's texts (`fonts/Lato-Regular.ttf` of the repository). The plotly.js bundle may be `plotly.min.js` of the
+`plotly.js-dist-min` package.
+
+A page message is `{"message": <wire JSON>, "buffers": ["<base64>", ...]}`. Its `message` is the JSON text of the
+value's wire form (see {@link to_wire}), as is. Its `buffers` are the wire form's binary buffers in order, each in
+base64. Then every `<` in the message's text is written as its JSON escape: a backslash, then `u003c`. A `<` can
+only be inside a JSON string, so this keeps the same JSON. The page reads the graph with `from_wire("Graph", ...)`,
+and the placement with `from_wire("HeatmapGraphPlacement", ...)`.
+
+A script is in the page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor `<!--`
+followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. The page is written as
+UTF-8.
