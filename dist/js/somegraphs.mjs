@@ -80216,6 +80216,23 @@ function validate_tree(where, tree) {
     }
     throw error;
   }
+  const heights_where = [...where, "heights"];
+  const heights = tree.heights;
+  const type = vector_number_type(heights);
+  validate_vector_is_finite(heights_where, heights);
+  validate_is_at_least([...heights_where, 0], heights[0] ?? null, 0, type);
+  for (let merge_index = 1; merge_index < heights.length; merge_index += 1) {
+    const height = heights[merge_index];
+    const previous_height = heights[merge_index - 1];
+    if (height < previous_height) {
+      const height_where = [...heights_where, merge_index];
+      throw new InvalidGraphError(
+        height_where,
+        `too low ${location(height_where)}: ${number_text2(height, type)}
+is not at least ${location([...heights_where, merge_index - 1])}: ` + number_text2(previous_height, type)
+      );
+    }
+  }
 }
 function matrix_size_text(size) {
   return `(${String(size.rows)}, ${String(size.columns)})`;
@@ -92682,17 +92699,22 @@ function sub_graph_offsets(sub_graph, whole, pixel) {
     n_graphs = 1;
     index = Math.min(index, 1);
   }
-  if (n_graphs === 1 && n_annotations === 0) {
+  const dendogram_size = sub_graph.dendogram_size ?? 0;
+  if (n_graphs === 1 && n_annotations === 0 && dendogram_size === 0) {
     return null;
   }
   const annotation_length = (annotation_size?.size ?? 0) * pixel;
   const annotation_gap = (annotation_size?.gap ?? 0) * pixel;
   const graphs_gap = (sub_graph.graphs_gap ?? 0) * pixel;
+  const dendogram_length = dendogram_size * pixel;
   const annotations_length = (annotation_gap + annotation_length) * n_annotations;
   const is_spine = is_mirrored && n_graphs === 2 && n_annotations > 0;
+  if (index === 0) {
+    return [whole - dendogram_length, whole];
+  }
   if (index > 0) {
     let start_offset2 = n_annotations === 0 || is_spine ? 0 : annotations_length;
-    let graphs_total_length = whole - start_offset2 - n_sub_graph_gaps(n_graphs, is_mirrored) * graphs_gap;
+    let graphs_total_length = whole - start_offset2 - n_sub_graph_gaps(n_graphs, is_mirrored) * graphs_gap - dendogram_length;
     if (is_spine) {
       graphs_total_length -= annotations_length;
     }
@@ -92741,6 +92763,9 @@ function plotly_sub_graph_axis(sub_graph) {
   const { index, n_annotations } = sub_graph;
   if (index < 0) {
     return [-index, null];
+  }
+  if (index === 0) {
+    return [n_annotations + sub_graph.n_graphs + 1, null];
   }
   const is_drawn_apart = sub_graph.graphs_gap !== null && sub_graph.n_graphs > 1;
   return [n_annotations + (sub_graph.graphs_gap === null ? 1 : index), is_drawn_apart ? 0 : null];
@@ -93614,7 +93639,9 @@ function collect_zero_range(scaled_range, value_axis, bar_axis) {
 }
 var FAR_BARS_BASE = -1e6;
 function push_bar_trace(traces, options) {
-  const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers, names } = options;
+  const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers } = options;
+  const positions = options.positions ?? null;
+  const bar_positions = positions ?? options.names ?? Array.from({ length: values.length }, (_value, index) => String(index + 1));
   const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
     basis_sub_graph,
     values_sub_graph: sub_graph,
@@ -93631,14 +93658,16 @@ function push_bar_trace(traces, options) {
   const is_vertical = values_orientation === "VerticalValues";
   const trace = {
     type: "bar",
-    x: is_vertical ? names : plotly_values,
-    y: is_vertical ? plotly_values : names,
+    x: is_vertical ? bar_positions : plotly_values,
+    y: is_vertical ? plotly_values : bar_positions,
     x0,
     y0,
     base,
     xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
     yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
     name: options.name,
+    // Plotly would widen bars which have gaps between them.
+    width: positions === null ? null : 1,
     orientation: is_vertical ? "v" : "h",
     marker: { color: options.color, coloraxis: plotly_axis("color", options.colors_scale_index) },
     customdata: hovers,
@@ -93680,15 +93709,17 @@ function push_annotation_traces(traces, options) {
     }
   }
   const final_colors_values = colors.final_colors_values;
+  const names = options.names;
   push_bar_trace(traces, {
     sub_graph: bars_sub_graph(-options.annotation_index, options.sub_graphs),
-    basis_sub_graph: null,
+    basis_sub_graph: options.basis_sub_graph ?? null,
     values: order.map(() => 1),
     value_scale: new ScaleConfiguration({ minimum: 0, maximum: 1 }),
     values_orientation: options.values_orientation,
     color: order.map((index) => final_colors_values[index]),
     hovers: entries_hovers === null ? null : order.map((index) => entries_hovers[index]),
-    names: order.map((index) => options.names[index]),
+    names: names === null ? null : order.map((index) => names[index]),
+    positions: options.positions ?? null,
     name: annotation_title,
     is_shown_in_legend: false,
     implicit_values_range: { minimum: null, maximum: null },
@@ -93752,16 +93783,7 @@ function bars_layout(graph, options) {
   if (options.series_legend_labels.length > 0) {
     legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null });
   }
-  annotations_data.forEach((annotation_data, annotation_index) => {
-    const annotation_colors = annotations_colors[annotation_index];
-    if (annotation_colors.is_shown_in_legend && annotation_colors.final_categorical_palette !== null) {
-      legends.push({
-        title: annotation_colors.colors_title,
-        labels: categorical_legend_labels(annotation_colors),
-        legend_configuration: annotation_data.colors.legend
-      });
-    }
-  });
+  legends.push(...annotations_legends(annotations_data, annotations_colors));
   const layout = plotly_layout(figure, {
     size: options.size,
     sides_content,
@@ -93857,19 +93879,59 @@ function bars_layout(graph, options) {
     standoff: AXIS_TITLE_STANDOFF
   });
   layout.annotations = [];
-  annotations_data.forEach((annotation_data, annotation_index) => {
-    const annotation_axis_name = plotly_axis(value_axis_letter, annotation_index + 1);
-    const sub_graph = bars_sub_graph(-(annotation_index + 1), sub_graphs);
+  set_layout_annotations(layout, {
+    annotations_data,
+    sub_graphs,
+    values_orientation: configuration.values_orientation,
+    axis_configuration: value_axis,
+    sides_content,
+    pixel_length,
+    pixel_patches
+  });
+  const side_panel_items = [];
+  set_layout_legends(layout, legends, { side_panel_items, sides_content });
+  set_layout_colors_scales(layout, [...colors === null ? [] : [colors], ...annotations_colors], {
+    side_panel_items,
+    sides_content
+  });
+  if (options.has_legend_only_traces) {
+    set_layout_legend_only_axes(layout);
+  }
+  place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
+  set_layout_margins(layout, figure, sides_content);
+  return layout;
+}
+function annotations_legends(annotations_data, annotations_colors) {
+  return annotations_data.flatMap((annotation_data, annotation_index) => {
+    const annotation_colors = annotations_colors[annotation_index];
+    if (!annotation_colors.is_shown_in_legend || annotation_colors.final_categorical_palette === null) {
+      return [];
+    }
+    return [
+      {
+        title: annotation_colors.colors_title,
+        labels: categorical_legend_labels(annotation_colors),
+        legend_configuration: annotation_data.colors.legend
+      }
+    ];
+  });
+}
+function set_layout_annotations(layout, options) {
+  const { values_orientation, axis_configuration, sides_content, pixel_length, pixel_patches } = options;
+  const values_letter = values_orientation === "VerticalValues" ? "y" : "x";
+  options.annotations_data.forEach((annotation_data, annotation_index) => {
+    const annotation_axis_name = plotly_axis(values_letter, annotation_index + 1);
+    const sub_graph = bars_sub_graph(-(annotation_index + 1), options.sub_graphs);
     push_plotly_annotation(layout.annotations, {
       values_sub_graph: sub_graph,
-      values_orientation: configuration.values_orientation,
+      values_orientation,
       title: annotation_data.values.title ?? annotation_data.colors.title,
-      ticks_angle: value_axis.ticks_angle,
-      font_size: value_axis.ticks_font_size,
+      ticks_angle: axis_configuration.ticks_angle,
+      font_size: axis_configuration.ticks_font_size,
       sides_content,
       pixel_length
     });
-    set_layout_axis(layout, annotation_axis_name, value_axis, {
+    set_layout_axis(layout, annotation_axis_name, axis_configuration, {
       sides_content,
       title: null,
       range: { minimum: 0, maximum: 1 },
@@ -93880,7 +93942,9 @@ function bars_layout(graph, options) {
     });
     add_sub_graph_domain_pixel_patch(pixel_patches, { axis: annotation_axis_name, sub_graph });
   });
-  const side_panel_items = [];
+}
+function set_layout_legends(layout, legends, options) {
+  const { side_panel_items, sides_content } = options;
   legends.forEach(({ title, labels, legend_configuration }, legend_index) => {
     set_layout_legend(layout, legend_index + 1, title);
     side_panel_items.push(
@@ -93894,7 +93958,9 @@ function bars_layout(graph, options) {
       })
     );
   });
-  for (const configured of [...colors === null ? [] : [colors], ...annotations_colors]) {
+}
+function set_layout_colors_scales(layout, configured_colors_list, options) {
+  for (const configured of configured_colors_list) {
     if (configured.colors_scale_index !== null) {
       set_layout_colorscale({
         layout,
@@ -93905,18 +93971,15 @@ function bars_layout(graph, options) {
         range: configured.final_colors_range,
         title: configured.colors_title,
         is_scale_shown: configured.is_scale_shown,
-        side_panel_items,
-        sides_content
+        side_panel_items: options.side_panel_items,
+        sides_content: options.sides_content
       });
     }
   }
-  if (options.has_legend_only_traces) {
-    layout.xaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
-    layout.yaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
-  }
-  place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
-  set_layout_margins(layout, figure, sides_content);
-  return layout;
+}
+function set_layout_legend_only_axes(layout) {
+  layout.xaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
+  layout.yaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
 }
 function push_plotly_annotation(plotly_annotations, options) {
   const { values_sub_graph, values_orientation, title, ticks_angle, font_size } = options;
@@ -94857,11 +94920,12 @@ function validate_heatmap_graph(graph) {
 function heatmap_graph_to_figure(graph, placement) {
   validate_heatmap_graph(graph);
   check_placement(graph, placement);
+  const next_colors_scale_index = { value: 1 };
   const colors = configured_colors({
     colors_configuration: graph.configuration.entries.colors,
     colors_title: graph.data.entries.title ?? graph.configuration.entries.colors.title,
     colors_values: row_major_entries(entries_matrix(graph)),
-    next_colors_scale_index: { value: 1 },
+    next_colors_scale_index,
     mask: shown_cells_mask(graph),
     is_clamped: false
   });
@@ -94869,37 +94933,44 @@ function heatmap_graph_to_figure(graph, placement) {
     rows: side_drawing(graph, placement, "rows"),
     columns: side_drawing(graph, placement, "columns")
   };
-  const sizing = heatmap_data_sizing(graph, placement);
-  const final_pass = {
-    value: null
+  const dendrograms = {
+    rows: side_dendrogram(graph, placement, drawings.rows),
+    columns: side_dendrogram(graph, placement, drawings.columns)
   };
+  const sizing = heatmap_data_sizing(graph, placement);
+  const final_pass = { value: null };
   const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size2) => {
     const pixel_patches2 = { scalars: {}, patches: [] };
-    final_pass.value = { plot_size: plot_size2, pixel_patches: pixel_patches2 };
+    const sides_traces2 = heatmap_sides_traces(graph, drawings, dendrograms, {
+      plot_size: plot_size2,
+      next_colors_scale_index: next_colors_scale_index.value
+    });
+    final_pass.value = { plot_size: plot_size2, pixel_patches: pixel_patches2, sides_traces: sides_traces2 };
     return heatmap_layout(graph, drawings, colors, {
       size,
       plot_size: plot_size2,
       sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size2),
-      pixel_patches: pixel_patches2
+      pixel_patches: pixel_patches2,
+      sides_traces: sides_traces2,
+      dendrograms
     });
   });
   if (final_pass.value === null) {
     throw new Error("internal error: no pass of the layout of a heatmap");
   }
-  const { plot_size, pixel_patches } = final_pass.value;
-  if (HEATMAP_SIDES.some(
-    (side) => graph.data[side].annotations.length > 0 || graph.configuration[side].dendogram_size > 0
-  )) {
-    throw new Error("not implemented: the annotations and the dendrograms of a HeatmapGraph");
-  }
-  const traces = [heatmap_trace(graph, drawings, colors, plot_size)];
+  const { plot_size, pixel_patches, sides_traces } = final_pass.value;
+  const traces = [heatmap_trace(graph, drawings, colors, plot_size), ...sides_traces.traces];
   for (const side of HEATMAP_SIDES) {
     push_far_names_trace(traces, graph, drawings[side]);
   }
   add_pixel_scalar(pixel_patches, "width", "x");
   add_pixel_scalar(pixel_patches, "height", "y");
   for (const side of HEATMAP_SIDES) {
-    add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, { side, plot_size });
+    add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, {
+      side,
+      plot_size,
+      positions_traces: sides_traces.positions_traces[side]
+    });
   }
   set_layout_pixel_patches(layout, pixel_patches);
   return plotly_figure(traces, layout);
@@ -94912,6 +94983,10 @@ function check_placement(graph, placement) {
       throw new Error(
         `the order of the ${side} of the placement isn't a permutation of the ${String(matrix[side])} ${side}`
       );
+    }
+    const tree = placement[side].hclust;
+    if (graph.configuration[side].dendogram_size > 0 && (tree === null || tree.order.length !== matrix[side])) {
+      throw new Error(`the placement has no tree of the ${String(matrix[side])} ${side} for their dendrogram`);
     }
   }
 }
@@ -95320,7 +95395,11 @@ var REVERSED_ORIGINS = {
   rows: /* @__PURE__ */ new Set(["HeatmapTopLeft", "HeatmapTopRight"]),
   columns: /* @__PURE__ */ new Set(["HeatmapBottomRight", "HeatmapTopRight"])
 };
-var GAPS_SHAPES_SIDES = ["columns", "rows"];
+var COLUMNS_FIRST_SIDES = ["columns", "rows"];
+var SIDE_VALUES_ORIENTATIONS = {
+  rows: "HorizontalValues",
+  columns: "VerticalValues"
+};
 function side_places(order, gap_pixels_per_entry) {
   const padded_order = [];
   const centers = { base: [], rate: [] };
@@ -95345,7 +95424,10 @@ function side_places(order, gap_pixels_per_entry) {
   return { padded_order, centers, boundaries };
 }
 function affine_values_at(values, scalar) {
-  return values.base.map((base, index) => base + values.rate[index] * scalar);
+  return values.base.map((base, index) => {
+    const rate = values.rate[index];
+    return base === null || rate === null ? null : base + rate * scalar;
+  });
 }
 function side_drawing(graph, placement, side) {
   const side_data = graph.data[side];
@@ -95371,16 +95453,19 @@ function side_drawing(graph, placement, side) {
     ...side_places(order, gap_pixels_per_entry)
   };
 }
-function heatmap_sub_graph(graph, side, index) {
-  const annotations_side = other_side(side);
+function side_sub_graphs(graph, side) {
+  const across_side = other_side(side);
   return {
-    index,
     n_graphs: 1,
     graphs_gap: null,
     is_mirrored: false,
-    n_annotations: side_annotations(graph.data[annotations_side]).length,
-    annotation_size: graph.configuration[annotations_side].annotations
+    n_annotations: side_annotations(graph.data[across_side]).length,
+    annotation_size: graph.configuration[across_side].annotations,
+    dendogram_size: graph.configuration[across_side].dendogram_size
   };
+}
+function heatmap_sub_graph(graph, side, index) {
+  return { index, ...side_sub_graphs(graph, side) };
 }
 function side_part(graph, side) {
   const coefficients = sub_graph_domain_coefficients(heatmap_sub_graph(graph, side, 1));
@@ -95401,6 +95486,123 @@ function side_units_per_pixel(graph, drawing, plot_size) {
     throw new Error(`internal error: the ${drawing.side} have no pixels between their gaps`);
   }
   return drawing.order.length / entries_pixels;
+}
+function side_dendrogram(graph, placement, drawing) {
+  const side = drawing.side;
+  if (graph.configuration[side].dendogram_size === 0) {
+    return null;
+  }
+  const tree = placement[side].hclust;
+  if (tree === null) {
+    throw new Error(`internal error: no tree of the ${side} for their dendrogram`);
+  }
+  const lines_at = (centers) => dendogram_lines(
+    tree,
+    new Map(drawing.order.map((entry_index, position) => [entry_index, centers[position]]))
+  );
+  const base_lines = lines_at(drawing.centers.base);
+  const rate_lines = lines_at(drawing.centers.rate);
+  return {
+    values: { base: base_lines.values, rate: rate_lines.values },
+    heights: base_lines.heights,
+    max_height: base_lines.heights.reduce((highest, height) => Math.max(highest, height ?? 0), 0)
+  };
+}
+function dendogram_lines(tree, value_per_shown_leaf) {
+  const n_leaves = tree.order.length;
+  const merged_nodes = [];
+  const node_at = (node_index) => {
+    if (node_index >= n_leaves) {
+      return merged_nodes[node_index - n_leaves];
+    }
+    const value = value_per_shown_leaf.get(node_index);
+    return value === void 0 ? null : { value, height: 0 };
+  };
+  const lines = { values: [], heights: [] };
+  tree.heights.forEach((height, merge_index) => {
+    const left = node_at(tree.lefts[merge_index]);
+    const right = node_at(tree.rights[merge_index]);
+    if (left === null || right === null) {
+      merged_nodes.push(left ?? right);
+      return;
+    }
+    lines.values.push(left.value, left.value, right.value, right.value, null);
+    lines.heights.push(left.height, height, height, right.height, null);
+    merged_nodes.push({ value: (left.value + right.value) / 2, height });
+  });
+  return lines;
+}
+function dendogram_trace(graph, side, dendrogram, units_per_pixel) {
+  const values_orientation = SIDE_VALUES_ORIENTATIONS[side];
+  const [x_axis_index, , y_axis_index] = plotly_sub_graph_axes({
+    basis_sub_graph: heatmap_sub_graph(graph, side, 1),
+    values_sub_graph: heatmap_sub_graph(graph, other_side(side), 0),
+    values_orientation
+  });
+  const values = affine_values_at(dendrogram.values, units_per_pixel);
+  const is_vertical = values_orientation === "VerticalValues";
+  const { width, style, color } = graph.configuration[side].dendogram_line;
+  return {
+    type: "scatter",
+    x: is_vertical ? values : dendrogram.heights,
+    y: is_vertical ? dendrogram.heights : values,
+    xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
+    yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
+    mode: "lines",
+    name: "",
+    // A line without a style isn't drawn, so it has no width.
+    line: {
+      width: style === null ? 0 : width,
+      color: color ?? "black",
+      dash: style === null ? null : plotly_line_dash(style)
+    },
+    showlegend: false,
+    hoverinfo: "skip"
+  };
+}
+function heatmap_sides_traces(graph, drawings, dendrograms, options) {
+  const { plot_size } = options;
+  const traces = [];
+  const next_colors_scale_index = { value: options.next_colors_scale_index };
+  const next_legend_index = { value: 0 };
+  const has_legend_only_traces = { value: false };
+  const annotations_colors = { rows: [], columns: [] };
+  const positions_traces = { rows: [], columns: [] };
+  for (const side of COLUMNS_FIRST_SIDES) {
+    const drawing = drawings[side];
+    const entities = graph.data[side].entities;
+    const positions = drawing.gap_pixels_per_entry === null ? null : affine_values_at(drawing.centers, side_units_per_pixel(graph, drawing, plot_size));
+    side_annotations(graph.data[side]).forEach((annotation_data, annotation_index) => {
+      annotations_colors[side].push(
+        push_annotation_traces(traces, {
+          names: null,
+          is_grid_shown: true,
+          values_orientation: SIDE_VALUES_ORIENTATIONS[side],
+          annotation_index: annotation_index + 1,
+          annotation_data,
+          sub_graphs: side_sub_graphs(graph, other_side(side)),
+          basis_sub_graph: heatmap_sub_graph(graph, side, 1),
+          entries_hovers: entities_hovers(entities, graph.configuration[side].title),
+          next_colors_scale_index,
+          has_legend_only_traces,
+          next_legend_index,
+          mask: entities.mask,
+          order: drawing.order,
+          positions
+        })
+      );
+      positions_traces[side].push({ index: traces.length, values: drawing.centers });
+    });
+  }
+  for (const side of HEATMAP_SIDES) {
+    const dendrogram = dendrograms[side];
+    if (dendrogram !== null) {
+      const units_per_pixel = side_units_per_pixel(graph, drawings[side], plot_size);
+      traces.push(dendogram_trace(graph, side, dendrogram, units_per_pixel));
+      positions_traces[side].push({ index: traces.length, values: dendrogram.values });
+    }
+  }
+  return { traces, annotations_colors, positions_traces, has_legend_only_traces: has_legend_only_traces.value };
 }
 function row_major_entries(matrix) {
   const values = new Float64Array(matrix.rows * matrix.columns);
@@ -95424,39 +95626,84 @@ function shown_cells_mask(graph) {
   );
 }
 function heatmap_layout(graph, drawings, colors, options) {
-  const { size, plot_size, sides_content, pixel_patches } = options;
+  const { size, plot_size, sides_content, pixel_patches, sides_traces } = options;
+  const { annotations_colors } = sides_traces;
   const figure = graph.configuration.figure;
   const has_hovers = graph.data.cells.hover_lines.length > 0 || HEATMAP_SIDES.some((side) => entities_hovers(graph.data[side].entities, null) !== null);
+  const legends = COLUMNS_FIRST_SIDES.flatMap(
+    (side) => annotations_legends(side_annotations(graph.data[side]), annotations_colors[side])
+  );
   const layout = plotly_layout(figure, {
     size,
     sides_content,
     title: graph.data.figure_title,
-    has_legend: false,
+    has_legend: legends.length > 0,
     has_hovers,
-    shapes: GAPS_SHAPES_SIDES.flatMap((side) => gaps_shapes(graph, drawings[side], plot_size))
+    shapes: COLUMNS_FIRST_SIDES.flatMap((side) => gaps_shapes(graph, drawings[side], plot_size))
   });
   for (const side of HEATMAP_SIDES) {
     set_layout_side_axes(layout, graph, drawings[side], { plot_size, sides_content, pixel_patches });
   }
-  const side_panel_items = [];
-  const { colors_scale_index, final_colors_range } = colors;
-  if (colors_scale_index === null || final_colors_range === null) {
-    throw new Error("internal error: the entries of a heatmap have no color axis");
+  layout.annotations = [];
+  for (const side of COLUMNS_FIRST_SIDES) {
+    set_layout_side_strips(layout, graph, {
+      side,
+      plot_size,
+      sides_content,
+      pixel_patches,
+      dendrogram: options.dendrograms[side]
+    });
   }
-  set_layout_colorscale({
-    layout,
-    colors_scale_index,
-    colors_configuration: colors.colors_configuration,
-    scaled_colors_palette: colors.scaled_colors_palette,
-    range: final_colors_range,
-    title: colors.colors_title,
-    is_scale_shown: colors.is_scale_shown,
+  if (HEATMAP_SIDES.some((side) => annotations_colors[side].length > 0)) {
+    layout.bargap = 0;
+  }
+  const side_panel_items = [];
+  set_layout_legends(layout, legends, { side_panel_items, sides_content });
+  set_layout_colors_scales(layout, [colors, ...COLUMNS_FIRST_SIDES.flatMap((side) => annotations_colors[side])], {
     side_panel_items,
     sides_content
   });
+  if (sides_traces.has_legend_only_traces) {
+    set_layout_legend_only_axes(layout);
+  }
   place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
   set_layout_margins(layout, figure, sides_content);
   return layout;
+}
+function set_layout_side_strips(layout, graph, options) {
+  const { side, sides_content, pixel_patches, dendrogram } = options;
+  const across_side = other_side(side);
+  const across_configuration = graph.configuration[across_side];
+  const annotations_data = side_annotations(graph.data[side]);
+  const pixel_length = options.plot_size[SIDE_DIMENSIONS[across_side]];
+  set_layout_annotations(layout, {
+    annotations_data,
+    sub_graphs: side_sub_graphs(graph, across_side),
+    values_orientation: SIDE_VALUES_ORIENTATIONS[side],
+    axis_configuration: new AxisConfiguration({
+      show_grid: false,
+      show_ticks: false,
+      ticks_angle: across_configuration.ticks_angle,
+      ticks_font_size: across_configuration.ticks_font_size
+    }),
+    sides_content,
+    pixel_length,
+    pixel_patches
+  });
+  if (dendrogram === null) {
+    return;
+  }
+  const axis = plotly_axis(SIDE_LETTERS[across_side], annotations_data.length + 2);
+  const sub_graph = heatmap_sub_graph(graph, across_side, 0);
+  set_layout_axis(layout, axis, new AxisConfiguration({ show_grid: false, show_ticks: false }), {
+    sides_content,
+    title: null,
+    range: { minimum: 0, maximum: dendrogram.max_height > 0 ? dendrogram.max_height : 1 },
+    line_place: null,
+    domain: plotly_sub_graph_domain(sub_graph, pixel_length),
+    is_tick_axis: false
+  });
+  add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
 }
 function axis_entries(entries, is_alternate, is_far) {
   return entries.filter((_entry, position) => !is_alternate || position % 2 === (is_far ? 1 : 0));
@@ -95792,6 +96039,15 @@ function add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, options)
     base: boundaries.base,
     rate: boundaries.rate
   });
+  for (const { index, values } of options.positions_traces) {
+    add_pixel_patch(pixel_patches, {
+      trace: index,
+      path: letter,
+      scalar: side,
+      base: values.base,
+      rate: values.rate
+    });
+  }
   const axis = plotly_axis(letter, drawing.axis_index);
   const { alternate_names } = side_configuration;
   if (names !== null && side_configuration.show_ticks) {
@@ -95820,7 +96076,7 @@ function add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, options)
   const across_scalar = SIDE_DIMENSIONS[other_side(side)];
   const across = gaps_across_coefficients(graph, side, plot_size);
   let shape_index = 0;
-  for (const shapes_side of GAPS_SHAPES_SIDES) {
+  for (const shapes_side of COLUMNS_FIRST_SIDES) {
     if (shapes_side === side) {
       break;
     }

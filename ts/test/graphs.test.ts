@@ -28,6 +28,7 @@ import {
     entries_order_placement,
     graph_fixture_names,
     invalid_fixture_names,
+    ladder_tree,
     read_graph_figure,
     read_graph_input,
     read_graph_placement,
@@ -65,57 +66,6 @@ const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
     "series_bars.vertical.gap.minimal_size": DRAWN_SIZE_REASON,
 };
 
-// TODOX What drawing the heatmap fixtures needs, which isn't ported yet.
-const TODOX_HEATMAP_PARTS = "the annotations, the dendrograms and the side pixel patches of a heatmap";
-
-// TODOX The heatmap fixtures which aren't drawn yet, by what drawing them needs. Each is validated, then throws.
-const TODOX_UNDRAWN_HEATMAP_FIXTURES: Readonly<Record<string, string>> = {
-    "heatmap.annotations": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.arrangement": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.arrangement.is_shown": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.arrangement.order": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.automatic": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.dendogram": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.dendogram.gaps": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.empty": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.empty.no_color": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.gaps": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.legend": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.log10": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.log2": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.range": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.ticks_angle.falling": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.ticks_angle.rising": TODOX_HEATMAP_PARTS,
-    "heatmap.annotations.ticks_angle.straight": TODOX_HEATMAP_PARTS,
-    "heatmap.dendogram.gaps": TODOX_HEATMAP_PARTS,
-    "heatmap.hclust.dendogram": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.both": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.columns": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.dendogram": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.dendogram.!hidden": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.dendogram.first": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.order": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.rows": TODOX_HEATMAP_PARTS,
-    "heatmap.mask.rows.!hidden": TODOX_HEATMAP_PARTS,
-    "heatmap.names.alternate.dendogram": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.both": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.columns": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.dendogram": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.order_by": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.order_by.groups": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.rows": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.slanted.both": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.slanted.columns": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.slanted.columns.same": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.slanted.hclust": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.slanted.rows": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.slanted.rows.same": TODOX_HEATMAP_PARTS,
-    "heatmap.reorder.ward": TODOX_HEATMAP_PARTS,
-};
-
-// TODOX The error of drawing a heatmap fixture which isn't drawn yet.
-const TODOX_UNDRAWN_ERROR = new Error("not implemented: the annotations and the dendrograms of a HeatmapGraph");
-
 for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {
     // The fixtures of the graphs of the kind.
     const graph_fixtures = graph_fixture_names().filter((name) => read_graph_input(name).type === graph_class.name);
@@ -133,12 +83,6 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             assert.ok(graph instanceof graph_class);
             const options: GraphToFigureOptions =
                 graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
-            if (name in TODOX_UNDRAWN_HEATMAP_FIXTURES) {
-                it(`validate ${name}, which isn't drawn yet`, () => {
-                    assert.throws(() => graph_to_figure(graph, options), TODOX_UNDRAWN_ERROR);
-                });
-                continue;
-            }
             it(`draw ${name}`, () => {
                 const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph, options)));
                 const expected = expected_figure(name, read_graph_figure(name), used_figure_differences);
@@ -187,12 +131,6 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
                 graph instanceof HeatmapGraph && fixture.thrown_by === "graph_to_figure"
                     ? { placement: entries_order_placement(graph) }
                     : {};
-            if (name in TODOX_UNDRAWN_HEATMAP_FIXTURES) {
-                it(`validate ${name}, which isn't drawn yet`, () => {
-                    assert.throws(() => graph_to_figure(graph, options), TODOX_UNDRAWN_ERROR);
-                });
-                continue;
-            }
             it(`reject ${name}`, () => {
                 const difference = MESSAGE_DIFFERENCES[name];
                 if (difference !== undefined) {
@@ -364,6 +302,23 @@ describe("the trees of the sides of a heatmap", () => {
             ),
         );
     });
+
+    it("have heights which never decrease", () => {
+        const graph = fixture_graph("heatmap.hclust", HeatmapGraph);
+        const hclust = graph.data.columns.arrangement.hclust;
+        assert.ok(hclust !== null);
+        hclust.heights = [2, 3, 1];
+        assert.throws(
+            () => {
+                validate_graph(graph);
+            },
+            new InvalidGraphError(
+                ["data", "columns", "arrangement", "hclust", "heights", 2],
+                "too low graph.data.columns.arrangement.hclust.heights[2]: 1.0\n" +
+                    "is not at least graph.data.columns.arrangement.hclust.heights[1]: 3.0",
+            ),
+        );
+    });
 });
 
 describe("the placement of a heatmap", () => {
@@ -391,6 +346,18 @@ describe("the placement of a heatmap", () => {
             assert.throws(
                 () => graph_to_figure(graph, { placement }),
                 new Error("the order of the columns of the placement isn't a permutation of the 4 columns"),
+            );
+        }
+    });
+
+    it("has a tree of all the entries of each side which shows a dendrogram", () => {
+        const graph = fixture_graph("heatmap.hclust.dendogram", HeatmapGraph);
+        for (const columns_hclust of [null, ladder_tree(3)]) {
+            const placement = read_graph_placement("heatmap.hclust.dendogram");
+            placement.columns.hclust = columns_hclust;
+            assert.throws(
+                () => graph_to_figure(graph, { placement }),
+                new Error("the placement has no tree of the 4 columns for their dendrogram"),
             );
         }
     });

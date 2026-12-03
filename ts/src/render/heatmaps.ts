@@ -20,9 +20,18 @@ import {
     type ScaleConfiguration,
     to_wire,
     type TreeSource,
+    type ValuesOrientation,
     type VectorValuesData,
 } from "../schema/types.ts";
-import { Matrix, matrix_entry, type NumberArray } from "../schema_support.ts";
+import { Matrix, matrix_entry, type NumberArray, type TreeArrays } from "../schema_support.ts";
+import {
+    annotations_legends,
+    push_annotation_traces,
+    set_layout_annotations,
+    set_layout_colors_scales,
+    set_layout_legend_only_axes,
+    set_layout_legends,
+} from "./bars.ts";
 import {
     DEFAULT_HOVER_FORMAT,
     hover_values_texts,
@@ -60,10 +69,11 @@ import {
     plotly_axis,
     plotly_figure,
     plotly_layout,
+    plotly_line_dash,
+    plotly_sub_graph_axes,
     plotly_sub_graph_domain,
     type PlotlyLayout,
     set_layout_axis,
-    set_layout_colorscale,
     set_layout_margins,
     set_layout_pixel_patches,
     type SidePanelItem,
@@ -71,6 +81,7 @@ import {
     sub_graph_domain_coefficients,
     sub_graphs_overheads,
     type SubGraph,
+    type SubGraphs,
     validate_matrix_colors,
     validate_numeric_values,
 } from "./utilities.ts";
@@ -116,7 +127,8 @@ export function validate_heatmap_graph(graph: HeatmapGraph): void {
 
 /**
  * The Plotly figure of a heatmap graph, after validating it (see `graph_to_figure`). The placement must fit the graph:
- * the order of each side lists each of its entries exactly once.
+ * the order of each side lists each of its entries exactly once, and a side which shows a dendrogram has a tree of all
+ * its entries.
  *
  * @param graph The graph.
  * @param placement The placement of the rows and the columns.
@@ -127,11 +139,12 @@ export function heatmap_graph_to_figure(graph: HeatmapGraph, placement: HeatmapG
     validate_heatmap_graph(graph);
     check_placement(graph, placement);
 
+    const next_colors_scale_index = { value: 1 };
     const colors = configured_colors({
         colors_configuration: graph.configuration.entries.colors,
         colors_title: graph.data.entries.title ?? graph.configuration.entries.colors.title,
         colors_values: row_major_entries(entries_matrix(graph)),
-        next_colors_scale_index: { value: 1 },
+        next_colors_scale_index,
         mask: shown_cells_mask(graph),
         is_clamped: false,
     });
@@ -139,39 +152,43 @@ export function heatmap_graph_to_figure(graph: HeatmapGraph, placement: HeatmapG
         rows: side_drawing(graph, placement, "rows"),
         columns: side_drawing(graph, placement, "columns"),
     };
+    const dendrograms: SidesDendrograms = {
+        rows: side_dendrogram(graph, placement, drawings.rows),
+        columns: side_dendrogram(graph, placement, drawings.columns),
+    };
 
     const sizing = heatmap_data_sizing(graph, placement);
-    // Each pass of the layout is for its own size of the plot, and records its own pixel patches; the last pass is the
-    // final one.
-    const final_pass: { value: { readonly plot_size: Size; readonly pixel_patches: PixelPatches } | null } = {
-        value: null,
-    };
+    // Each pass of the layout is for its own size of the plot. It places the entries for it, so it has its own traces
+    // of the annotations and the dendrograms, and it records its own pixel patches. The last pass is the final one.
+    const final_pass: {
+        value: {
+            readonly plot_size: Size;
+            readonly pixel_patches: PixelPatches;
+            readonly sides_traces: SidesTraces;
+        } | null;
+    } = { value: null };
     const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) => {
         const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
-        final_pass.value = { plot_size, pixel_patches };
+        const sides_traces = heatmap_sides_traces(graph, drawings, dendrograms, {
+            plot_size,
+            next_colors_scale_index: next_colors_scale_index.value,
+        });
+        final_pass.value = { plot_size, pixel_patches, sides_traces };
         return heatmap_layout(graph, drawings, colors, {
             size,
             plot_size,
             sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
             pixel_patches,
+            sides_traces,
+            dendrograms,
         });
     });
     if (final_pass.value === null) {
         throw new Error("internal error: no pass of the layout of a heatmap"); // UNTESTED
     }
-    const { plot_size, pixel_patches } = final_pass.value;
+    const { plot_size, pixel_patches, sides_traces } = final_pass.value;
 
-    // TODOX The annotations and the dendrograms aren't drawn yet. The layout is built first, so the figure's size is
-    // checked, as it is for any heatmap.
-    if (
-        HEATMAP_SIDES.some(
-            (side) => graph.data[side].annotations.length > 0 || graph.configuration[side].dendogram_size > 0,
-        )
-    ) {
-        throw new Error("not implemented: the annotations and the dendrograms of a HeatmapGraph"); // TODOX
-    }
-
-    const traces = [heatmap_trace(graph, drawings, colors, plot_size)];
+    const traces = [heatmap_trace(graph, drawings, colors, plot_size), ...sides_traces.traces];
     for (const side of HEATMAP_SIDES) {
         push_far_names_trace(traces, graph, drawings[side]);
     }
@@ -179,14 +196,19 @@ export function heatmap_graph_to_figure(graph: HeatmapGraph, placement: HeatmapG
     add_pixel_scalar(pixel_patches, "width", "x");
     add_pixel_scalar(pixel_patches, "height", "y");
     for (const side of HEATMAP_SIDES) {
-        add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, { side, plot_size });
+        add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, {
+            side,
+            plot_size,
+            positions_traces: sides_traces.positions_traces[side],
+        });
     }
     set_layout_pixel_patches(layout, pixel_patches);
 
     return plotly_figure(traces, layout);
 }
 
-// Fail unless the placement fits a valid heatmap graph: the order of each side lists each of its entries exactly once.
+// Fail unless the placement fits a valid heatmap graph: the order of each side lists each of its entries exactly once,
+// and a side which shows a dendrogram has a tree of all its entries.
 function check_placement(graph: HeatmapGraph, placement: HeatmapGraphPlacement): void {
     const matrix = entries_matrix(graph);
     for (const side of HEATMAP_SIDES) {
@@ -195,6 +217,10 @@ function check_placement(graph: HeatmapGraph, placement: HeatmapGraphPlacement):
             throw new Error(
                 `the order of the ${side} of the placement isn't a permutation of the ${String(matrix[side])} ${side}`,
             );
+        }
+        const tree = placement[side].hclust;
+        if (graph.configuration[side].dendogram_size > 0 && (tree === null || tree.order.length !== matrix[side])) {
+            throw new Error(`the placement has no tree of the ${String(matrix[side])} ${side} for their dendrogram`);
         }
     }
 }
@@ -762,15 +788,27 @@ const REVERSED_ORIGINS: Readonly<Record<HeatmapSide, ReadonlySet<HeatmapOrigin>>
     columns: new Set(["HeatmapBottomRight", "HeatmapTopRight"]),
 };
 
-// The sides whose gaps are covered by shapes, in the order of the shapes in the layout.
-const GAPS_SHAPES_SIDES: readonly HeatmapSide[] = ["columns", "rows"];
+// The sides, columns first. This is the order of the shapes over their gaps, and of their annotations, both in the
+// layout and in the traces.
+const COLUMNS_FIRST_SIDES: readonly HeatmapSide[] = ["columns", "rows"];
 
-/** Values which are affine in a scalar: each is `base + rate * scalar`. */
-export interface AffineValues {
+// The orientation of the values of the annotations and of the dendrogram of a side, which are across its axis. The
+// strips of the annotations of the rows are side by side along the horizontal axis, and those of the columns along the
+// vertical one.
+const SIDE_VALUES_ORIENTATIONS: Readonly<Record<HeatmapSide, ValuesOrientation>> = {
+    rows: "HorizontalValues",
+    columns: "VerticalValues",
+};
+
+/**
+ * Values which are affine in a scalar: each is `base + rate * scalar`. A value may be `null` (in both), if the values
+ * may have breaks (e.g. between the segments of a line).
+ */
+export interface AffineValues<Value extends number | null = number> {
     /** The base of each value. */
-    readonly base: readonly number[];
+    readonly base: readonly Value[];
     /** The rate of each value. */
-    readonly rate: readonly number[];
+    readonly rate: readonly Value[];
 }
 
 /**
@@ -823,10 +861,13 @@ export function side_places(order: readonly number[], gap_pixels_per_entry: read
  *
  * @param values The affine values.
  * @param scalar The scalar.
- * @returns The values.
+ * @returns The values, with a `null` wherever the affine values have one.
  */
-export function affine_values_at(values: AffineValues, scalar: number): number[] {
-    return values.base.map((base, index) => base + (values.rate[index] as number) * scalar);
+export function affine_values_at<Value extends number | null>(values: AffineValues<Value>, scalar: number): Value[] {
+    return values.base.map((base, index) => {
+        const rate = values.rate[index] as Value;
+        return (base === null || rate === null ? null : base + rate * scalar) as Value;
+    });
 }
 
 // A side of a heatmap as it is drawn, whatever the plot's size. Its shown entries are in the `order` they are shown in
@@ -871,22 +912,28 @@ function side_drawing(graph: HeatmapGraph, placement: HeatmapGraphPlacement, sid
     };
 }
 
-// The sub-graph along the axis of a side of a heatmap of an index (see `SubGraph`): 1 for the heatmap itself, or the
-// negated (1-based) index of an annotation. The annotations along the axis of a side are those of the other side.
-function heatmap_sub_graph(graph: HeatmapGraph, side: HeatmapSide, index: number): SubGraph {
-    const annotations_side = other_side(side);
+// The sub-graphs along the axis of a side of a heatmap (see `SubGraphs`): the heatmap itself, and the annotations and
+// the dendrogram of the other side, which are along this axis.
+function side_sub_graphs(graph: HeatmapGraph, side: HeatmapSide): SubGraphs {
+    const across_side = other_side(side);
     return {
-        index,
         n_graphs: 1,
         graphs_gap: null,
         is_mirrored: false,
-        n_annotations: side_annotations(graph.data[annotations_side]).length,
-        annotation_size: graph.configuration[annotations_side].annotations,
+        n_annotations: side_annotations(graph.data[across_side]).length,
+        annotation_size: graph.configuration[across_side].annotations,
+        dendogram_size: graph.configuration[across_side].dendogram_size,
     };
 }
 
+// The sub-graph along the axis of a side of a heatmap of an index (see `SubGraph`): 1 for the heatmap itself, the
+// negated (1-based) index of an annotation of the other side, or 0 for the dendrogram of the other side.
+function heatmap_sub_graph(graph: HeatmapGraph, side: HeatmapSide, index: number): SubGraph {
+    return { index, ...side_sub_graphs(graph, side) };
+}
+
 // The coefficients of the pixels of the heatmap's own part of the axis of a side: `part[0] * L + part[1]`, where `L`
-// is the plot's length along the axis. The rest of the axis holds the other side's annotations.
+// is the plot's length along the axis. The rest of the axis holds the other side's annotations and dendrogram.
 function side_part(graph: HeatmapGraph, side: HeatmapSide): readonly [number, number] {
     const coefficients = sub_graph_domain_coefficients(heatmap_sub_graph(graph, side, 1));
     if (coefficients === null) {
@@ -912,6 +959,208 @@ function side_units_per_pixel(graph: HeatmapGraph, drawing: SideDrawing, plot_si
         throw new Error(`internal error: the ${drawing.side} have no pixels between their gaps`); // UNTESTED
     }
     return drawing.order.length / entries_pixels;
+}
+
+// The dendrogram of a side of a heatmap: the lines of the tree of its shown entries. Each point of the lines has a
+// value along the side, which is affine in the side's data units per pixel (see `SidePlaces`), and a height. A `null`
+// point breaks the lines between merges. The `max_height` is that of the highest point (0 if there are none).
+interface SideDendrogram {
+    readonly values: AffineValues<number | null>;
+    readonly heights: readonly (number | null)[];
+    readonly max_height: number;
+}
+
+// The dendrograms of the rows and of the columns of a heatmap, `null` for a side which doesn't show one.
+type SidesDendrograms = Readonly<Record<HeatmapSide, SideDendrogram | null>>;
+
+// The dendrogram of a side of a valid heatmap graph (if it shows one), laid out by its placement, as it is drawn. Each
+// shown entry is a leaf at its center (see `SidePlaces`), so the dendrogram follows the order the entries are shown
+// in, whatever the origin.
+function side_dendrogram(
+    graph: HeatmapGraph,
+    placement: HeatmapGraphPlacement,
+    drawing: SideDrawing,
+): SideDendrogram | null {
+    const side = drawing.side;
+    if (graph.configuration[side].dendogram_size === 0) {
+        return null;
+    }
+    const tree = placement[side].hclust;
+    if (tree === null) {
+        throw new Error(`internal error: no tree of the ${side} for their dendrogram`); // UNTESTED
+    }
+    const lines_at = (centers: readonly number[]): DendogramLines =>
+        dendogram_lines(
+            tree,
+            new Map(drawing.order.map((entry_index, position) => [entry_index, centers[position] as number])),
+        );
+    const base_lines = lines_at(drawing.centers.base);
+    const rate_lines = lines_at(drawing.centers.rate);
+    return {
+        values: { base: base_lines.values, rate: rate_lines.values },
+        heights: base_lines.heights,
+        max_height: base_lines.heights.reduce<number>((highest, height) => Math.max(highest, height ?? 0), 0),
+    };
+}
+
+// The value and the height of each point of the lines of a dendrogram, `null` for a break between them.
+interface DendogramLines {
+    readonly values: (number | null)[];
+    readonly heights: (number | null)[];
+}
+
+// A node of a dendrogram: its value along the side, and its height.
+interface DendogramNode {
+    readonly value: number;
+    readonly height: number;
+}
+
+// The lines of the dendrogram of a tree (in SciPy's linkage layout), between its shown leaves, whose value is given by
+// their index. Each merge of two nodes is 3 segments: up from its left node to its height, across to its right node,
+// and down to it. A `null` point then breaks the line. The merged node is at the middle of its two nodes, at the
+// merge's height. A leaf is at height 0. A node whose leaves are all hidden has no lines. A merge of such a node with
+// another node is that other node.
+function dendogram_lines(tree: TreeArrays, value_per_shown_leaf: ReadonlyMap<number, number>): DendogramLines {
+    const n_leaves = tree.order.length;
+    // Each merged node, or `null` if all its leaves are hidden.
+    const merged_nodes: (DendogramNode | null)[] = [];
+    const node_at = (node_index: number): DendogramNode | null => {
+        if (node_index >= n_leaves) {
+            return merged_nodes[node_index - n_leaves] as DendogramNode | null;
+        }
+        const value = value_per_shown_leaf.get(node_index);
+        return value === undefined ? null : { value, height: 0 };
+    };
+
+    const lines: DendogramLines = { values: [], heights: [] };
+    tree.heights.forEach((height, merge_index) => {
+        const left = node_at(tree.lefts[merge_index] as number);
+        const right = node_at(tree.rights[merge_index] as number);
+        if (left === null || right === null) {
+            merged_nodes.push(left ?? right);
+            return;
+        }
+        lines.values.push(left.value, left.value, right.value, right.value, null);
+        lines.heights.push(left.height, height, height, right.height, null);
+        merged_nodes.push({ value: (left.value + right.value) / 2, height });
+    });
+    return lines;
+}
+
+// The Plotly trace of the dendrogram of a side of a heatmap, for the side's data units per pixel (see `SidePlaces`).
+// Its values are along the side's axis, and its heights are along the axis of the dendrogram (see `SubGraph`).
+function dendogram_trace(
+    graph: HeatmapGraph,
+    side: HeatmapSide,
+    dendrogram: SideDendrogram,
+    units_per_pixel: number,
+): PlotlyObject {
+    const values_orientation = SIDE_VALUES_ORIENTATIONS[side];
+    const [x_axis_index, , y_axis_index] = plotly_sub_graph_axes({
+        basis_sub_graph: heatmap_sub_graph(graph, side, 1),
+        values_sub_graph: heatmap_sub_graph(graph, other_side(side), 0),
+        values_orientation,
+    });
+    const values = affine_values_at(dendrogram.values, units_per_pixel);
+    const is_vertical = values_orientation === "VerticalValues";
+    const { width, style, color } = graph.configuration[side].dendogram_line;
+    return {
+        type: "scatter",
+        x: is_vertical ? values : dendrogram.heights,
+        y: is_vertical ? dendrogram.heights : values,
+        xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
+        yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
+        mode: "lines",
+        name: "",
+        // A line without a style isn't drawn, so it has no width.
+        line: {
+            width: style === null ? 0 : width,
+            color: color ?? "black",
+            dash: style === null ? null : plotly_line_dash(style),
+        },
+        showlegend: false,
+        hoverinfo: "skip",
+    };
+}
+
+// A trace which places the entries of a side of a heatmap along the side's axis, in its field of the side's letter:
+// its (0-based) index in the figure, and the values of this field, which are affine in the side's data units per pixel
+// (see `SidePlaces`).
+interface PositionsTrace {
+    readonly index: number;
+    readonly values: AffineValues<number | null>;
+}
+
+// The traces of the annotations and of the dendrograms of a heatmap, for a plot of a size. They follow the heatmap's
+// own trace in the figure: the annotations of each side (see `COLUMNS_FIRST_SIDES`), then the dendrogram of each side
+// (see `HEATMAP_SIDES`). With them are the configured colors of each annotation of each side, the traces which place
+// the entries of each side, and whether some trace is only an entry of a legend.
+interface SidesTraces {
+    readonly traces: readonly PlotlyObject[];
+    readonly annotations_colors: Readonly<Record<HeatmapSide, readonly ConfiguredColors[]>>;
+    readonly positions_traces: Readonly<Record<HeatmapSide, readonly PositionsTrace[]>>;
+    readonly has_legend_only_traces: boolean;
+}
+
+// The traces of the annotations and of the dendrograms of a valid heatmap graph, for a plot of a size (see
+// `SidesTraces`). The Plotly color axes of the annotations are from the `next_colors_scale_index` on. Each annotation
+// is a strip of bars across its side, one per shown entry, at the entry's center.
+function heatmap_sides_traces(
+    graph: HeatmapGraph,
+    drawings: SidesDrawings,
+    dendrograms: SidesDendrograms,
+    options: { readonly plot_size: Size; readonly next_colors_scale_index: number },
+): SidesTraces {
+    const { plot_size } = options;
+    const traces: PlotlyObject[] = [];
+    const next_colors_scale_index = { value: options.next_colors_scale_index };
+    const next_legend_index = { value: 0 };
+    const has_legend_only_traces = { value: false };
+    const annotations_colors: Record<HeatmapSide, ConfiguredColors[]> = { rows: [], columns: [] };
+    const positions_traces: Record<HeatmapSide, PositionsTrace[]> = { rows: [], columns: [] };
+
+    // The heatmap's own trace is the first of the figure, so the index of the last trace pushed is the number of them.
+    for (const side of COLUMNS_FIRST_SIDES) {
+        const drawing = drawings[side];
+        const entities = graph.data[side].entities;
+        const positions =
+            drawing.gap_pixels_per_entry === null
+                ? null
+                : affine_values_at(drawing.centers, side_units_per_pixel(graph, drawing, plot_size));
+        side_annotations(graph.data[side]).forEach((annotation_data, annotation_index) => {
+            annotations_colors[side].push(
+                push_annotation_traces(traces, {
+                    names: null,
+                    is_grid_shown: true,
+                    values_orientation: SIDE_VALUES_ORIENTATIONS[side],
+                    annotation_index: annotation_index + 1,
+                    annotation_data,
+                    sub_graphs: side_sub_graphs(graph, other_side(side)),
+                    basis_sub_graph: heatmap_sub_graph(graph, side, 1),
+                    entries_hovers: entities_hovers(entities, graph.configuration[side].title),
+                    next_colors_scale_index,
+                    has_legend_only_traces,
+                    next_legend_index,
+                    mask: entities.mask,
+                    order: drawing.order,
+                    positions,
+                }),
+            );
+            // The bars of an annotation are its last trace.
+            positions_traces[side].push({ index: traces.length, values: drawing.centers });
+        });
+    }
+
+    for (const side of HEATMAP_SIDES) {
+        const dendrogram = dendrograms[side];
+        if (dendrogram !== null) {
+            const units_per_pixel = side_units_per_pixel(graph, drawings[side], plot_size);
+            traces.push(dendogram_trace(graph, side, dendrogram, units_per_pixel));
+            positions_traces[side].push({ index: traces.length, values: dendrogram.values });
+        }
+    }
+
+    return { traces, annotations_colors, positions_traces, has_legend_only_traces: has_legend_only_traces.value };
 }
 
 // The values of the entries of a matrix, row by row.
@@ -943,61 +1192,129 @@ function shown_cells_mask(graph: HeatmapGraph): boolean[] | null {
 }
 
 // The options of a pass of the layout of a heatmap graph: the figure's size (as the layout states it, either dimension
-// may be `null`), the plot's size in pixels, the content of the sides of the plot, and the pixel patches.
+// may be `null`), the plot's size in pixels, the content of the sides of the plot, the pixel patches, the traces of
+// the annotations and of the dendrograms for this plot's size, and the dendrograms.
 interface HeatmapLayoutOptions {
     readonly size: MaybePixelSize;
     readonly plot_size: Size;
     readonly sides_content: SidesContent;
     readonly pixel_patches: PixelPatches;
+    readonly sides_traces: SidesTraces;
+    readonly dendrograms: SidesDendrograms;
 }
 
 // The layout of a heatmap graph, for a pass of its layout: the figure, the shapes over the gaps of each side, the axes
-// of each side with the names of its entries, and the color bar in the side panel. The content of the sides is added
-// to the `sides_content`.
+// of each side with the names of its entries, the strips of the annotations and the axis of the dendrogram of each
+// side, and the side panel. The side panel holds one legend per categorical annotation (in the order of their traces),
+// then the color bars of the entries and of the annotations. The content of the sides is added to the `sides_content`.
 function heatmap_layout(
     graph: HeatmapGraph,
     drawings: SidesDrawings,
     colors: ConfiguredColors,
     options: HeatmapLayoutOptions,
 ): PlotlyLayout {
-    const { size, plot_size, sides_content, pixel_patches } = options;
+    const { size, plot_size, sides_content, pixel_patches, sides_traces } = options;
+    const { annotations_colors } = sides_traces;
     const figure = graph.configuration.figure;
     const has_hovers =
         graph.data.cells.hover_lines.length > 0 ||
         HEATMAP_SIDES.some((side) => entities_hovers(graph.data[side].entities, null) !== null);
+    const legends = COLUMNS_FIRST_SIDES.flatMap((side) =>
+        annotations_legends(side_annotations(graph.data[side]), annotations_colors[side]),
+    );
     const layout = plotly_layout(figure, {
         size,
         sides_content,
         title: graph.data.figure_title,
-        has_legend: false,
+        has_legend: legends.length > 0,
         has_hovers,
-        shapes: GAPS_SHAPES_SIDES.flatMap((side) => gaps_shapes(graph, drawings[side], plot_size)),
+        shapes: COLUMNS_FIRST_SIDES.flatMap((side) => gaps_shapes(graph, drawings[side], plot_size)),
     });
 
     for (const side of HEATMAP_SIDES) {
         set_layout_side_axes(layout, graph, drawings[side], { plot_size, sides_content, pixel_patches });
     }
 
-    const side_panel_items: SidePanelItem[] = [];
-    const { colors_scale_index, final_colors_range } = colors;
-    if (colors_scale_index === null || final_colors_range === null) {
-        throw new Error("internal error: the entries of a heatmap have no color axis"); // UNTESTED
+    layout.annotations = [];
+    for (const side of COLUMNS_FIRST_SIDES) {
+        set_layout_side_strips(layout, graph, {
+            side,
+            plot_size,
+            sides_content,
+            pixel_patches,
+            dendrogram: options.dendrograms[side],
+        });
     }
-    set_layout_colorscale({
-        layout,
-        colors_scale_index,
-        colors_configuration: colors.colors_configuration,
-        scaled_colors_palette: colors.scaled_colors_palette,
-        range: final_colors_range,
-        title: colors.colors_title,
-        is_scale_shown: colors.is_scale_shown,
+    if (HEATMAP_SIDES.some((side) => annotations_colors[side].length > 0)) {
+        layout.bargap = 0;
+    }
+
+    const side_panel_items: SidePanelItem[] = [];
+    set_layout_legends(layout, legends, { side_panel_items, sides_content });
+    set_layout_colors_scales(layout, [colors, ...COLUMNS_FIRST_SIDES.flatMap((side) => annotations_colors[side])], {
         side_panel_items,
         sides_content,
     });
+    if (sides_traces.has_legend_only_traces) {
+        set_layout_legend_only_axes(layout);
+    }
 
     place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
     set_layout_margins(layout, figure, sides_content);
     return layout;
+}
+
+// Add to the layout what is across the axis of a side of a heatmap, for a plot of a size: the strips of its
+// annotations, each with its title (see `set_layout_annotations`), and the axis of its dendrogram (if any), whose range
+// is from 0 to the dendrogram's highest point. Their titles line up with the tick labels of the other side. A
+// dendrogram whose points are all at 0 (or which has none) has a range from 0 to 1, since Plotly would widen a range of
+// no length around 0, which would lift the lines off the dendrogram's base.
+function set_layout_side_strips(
+    layout: PlotlyLayout,
+    graph: HeatmapGraph,
+    options: {
+        readonly side: HeatmapSide;
+        readonly plot_size: Size;
+        readonly sides_content: SidesContent;
+        readonly pixel_patches: PixelPatches;
+        readonly dendrogram: SideDendrogram | null;
+    },
+): void {
+    const { side, sides_content, pixel_patches, dendrogram } = options;
+    const across_side = other_side(side);
+    const across_configuration = graph.configuration[across_side];
+    const annotations_data = side_annotations(graph.data[side]);
+    const pixel_length = options.plot_size[SIDE_DIMENSIONS[across_side]];
+    set_layout_annotations(layout, {
+        annotations_data,
+        sub_graphs: side_sub_graphs(graph, across_side),
+        values_orientation: SIDE_VALUES_ORIENTATIONS[side],
+        axis_configuration: new AxisConfiguration({
+            show_grid: false,
+            show_ticks: false,
+            ticks_angle: across_configuration.ticks_angle,
+            ticks_font_size: across_configuration.ticks_font_size,
+        }),
+        sides_content,
+        pixel_length,
+        pixel_patches,
+    });
+
+    if (dendrogram === null) {
+        return;
+    }
+    // The axis of the dendrogram is after the axes of the annotations and the heatmap's axis.
+    const axis = plotly_axis(SIDE_LETTERS[across_side], annotations_data.length + 2) as string;
+    const sub_graph = heatmap_sub_graph(graph, across_side, 0);
+    set_layout_axis(layout, axis, new AxisConfiguration({ show_grid: false, show_ticks: false }), {
+        sides_content,
+        title: null,
+        range: { minimum: 0, maximum: dendrogram.max_height > 0 ? dendrogram.max_height : 1 },
+        line_place: null,
+        domain: plotly_sub_graph_domain(sub_graph, pixel_length),
+        is_tick_axis: false,
+    });
+    add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
 }
 
 // The entries of a side (e.g. its names, or their positions, in the shown order) which are labelled on its main axis,
@@ -1440,15 +1757,19 @@ function scaled_value_template(line: MatrixHoverValues, scale: ScaleConfiguratio
 
 // Add to the pixel patches how the page's script moves the entries of a side of a heatmap with gaps when the plot is
 // drawn at another size. The side's scalar is its data units per pixel (see `side_units_per_pixel`). Every field which
-// places something along the side is affine in it: the boundaries of the heatmap trace, the ticks of each of the
-// side's axes (each its own), the range of its main axis (which its far axis matches), and the shapes over its gaps.
-// Across the plot, the shapes span fractions of it, which are affine in `1 / L`, where `L` is the plot's length across
-// the side.
+// places something along the side is affine in it: the boundaries of the heatmap trace, the positions in the traces
+// of its annotations and its dendrogram, the ticks of each of the side's axes (each its own), the range of its main
+// axis (which its far axis matches), and the shapes over its gaps. Across the plot, the shapes span fractions of it,
+// which are affine in `1 / L`, where `L` is the plot's length across the side.
 function add_heatmap_side_pixel_patches(
     pixel_patches: PixelPatches,
     graph: HeatmapGraph,
     drawings: SidesDrawings,
-    options: { readonly side: HeatmapSide; readonly plot_size: Size },
+    options: {
+        readonly side: HeatmapSide;
+        readonly plot_size: Size;
+        readonly positions_traces: readonly PositionsTrace[];
+    },
 ): void {
     const { side, plot_size } = options;
     const drawing = drawings[side];
@@ -1470,6 +1791,15 @@ function add_heatmap_side_pixel_patches(
         base: boundaries.base,
         rate: boundaries.rate,
     });
+    for (const { index, values } of options.positions_traces) {
+        add_pixel_patch(pixel_patches, {
+            trace: index,
+            path: letter,
+            scalar: side,
+            base: values.base,
+            rate: values.rate,
+        });
+    }
 
     const axis = plotly_axis(letter, drawing.axis_index) as string;
     const { alternate_names } = side_configuration;
@@ -1500,7 +1830,7 @@ function add_heatmap_side_pixel_patches(
     const across_scalar = SIDE_DIMENSIONS[other_side(side)];
     const across = gaps_across_coefficients(graph, side, plot_size);
     let shape_index = 0;
-    for (const shapes_side of GAPS_SHAPES_SIDES) {
+    for (const shapes_side of COLUMNS_FIRST_SIDES) {
         if (shapes_side === side) {
             break;
         }

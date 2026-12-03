@@ -11,6 +11,7 @@ import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AnnotationData,
     HeatmapGraph,
+    type HeatmapGraphPlacement,
     MatrixHoverTexts,
     MatrixHoverValues,
     NumberFormat,
@@ -400,11 +401,12 @@ describe("the cells of a heatmap", () => {
     });
 });
 
-// The figure of a heatmap graph, laid out with each side in the order of its entries.
-function heatmap_figure(graph: HeatmapGraph): PlotlyFigure {
-    return JSON.parse(
-        JSON.stringify(graph_to_figure(graph, { placement: entries_order_placement(graph) })),
-    ) as PlotlyFigure;
+// The figure of a heatmap graph, laid out by a placement (by default, with each side in the order of its entries).
+function heatmap_figure(
+    graph: HeatmapGraph,
+    placement: HeatmapGraphPlacement = entries_order_placement(graph),
+): PlotlyFigure {
+    return JSON.parse(JSON.stringify(graph_to_figure(graph, { placement }))) as PlotlyFigure;
 }
 
 // The heatmap trace of the figure of a heatmap graph.
@@ -607,6 +609,69 @@ describe("graph_to_figure of a heatmap graph", () => {
             base: [2, 4],
             rate: [0, 5],
         });
+    });
+
+    it("draws the dendrogram of a side in the order its entries are shown, whatever the origin", () => {
+        // The placement's tree of the columns merges the first 2, then each next column joins them.
+        const graph = heatmap_graph();
+        graph.configuration.columns.dendogram_size = 30;
+        const heights = [0, 1, 1, 0, null, 1, 2, 2, 0, null, 2, 3, 3, 0, null];
+        const figure = heatmap_figure(graph);
+        assert.deepEqual(figure.data[1], {
+            type: "scatter",
+            x: [1, 1, 2, 2, null, 1.5, 1.5, 3, 3, null, 2.25, 2.25, 4, 4, null],
+            y: heights,
+            yaxis: "y2",
+            mode: "lines",
+            name: "",
+            line: { color: "black" },
+            showlegend: false,
+            hoverinfo: "skip",
+        });
+        assert.deepEqual(layout_object(figure, "yaxis2").range, [0, 3]);
+
+        graph.configuration.origin = "HeatmapBottomRight";
+        const reversed_trace = heatmap_figure(graph).data[1] as PlotlyObject;
+        assert.deepEqual(reversed_trace.x, [4, 4, 3, 3, null, 3.5, 3.5, 2, 2, null, 2.75, 2.75, 1, 1, null]);
+        assert.deepEqual(reversed_trace.y, heights);
+    });
+
+    it("draws the dendrogram of the shown entries, of a single one too", () => {
+        const graph = heatmap_graph();
+        graph.configuration.columns.dendogram_size = 30;
+        graph.data.columns.entities.mask = [true, false, true, true];
+        assert.deepEqual((heatmap_figure(graph).data[1] as PlotlyObject).x, [1, 1, 2, 2, null, 1.5, 1.5, 3, 3, null]);
+
+        graph.data.columns.entities.mask = [false, true, false, false];
+        const figure = heatmap_figure(graph);
+        const trace = figure.data[1] as PlotlyObject;
+        assert.equal(trace.x, undefined);
+        assert.equal(trace.y, undefined);
+        assert.deepEqual(layout_object(figure, "yaxis2").range, [0, 1]);
+    });
+
+    it("ranges a flat dendrogram from its base", () => {
+        const graph = heatmap_graph();
+        graph.configuration.columns.dendogram_size = 30;
+        const placement = entries_order_placement(graph);
+        const tree = placement.columns.hclust;
+        assert.ok(tree !== null);
+        tree.heights = [0, 0, 0];
+        assert.deepEqual(layout_object(heatmap_figure(graph, placement), "yaxis2").range, [0, 1]);
+    });
+
+    it("draws no line for a dendrogram without a style", () => {
+        const graph = heatmap_graph();
+        graph.configuration.rows.dendogram_size = 30;
+        graph.configuration.rows.dendogram_line.style = "DashLine";
+        graph.configuration.rows.dendogram_line.width = 2;
+        assert.deepEqual((heatmap_figure(graph).data[1] as PlotlyObject).line, {
+            width: 2,
+            color: "black",
+            dash: "dash",
+        });
+        graph.configuration.rows.dendogram_line.style = null;
+        assert.deepEqual((heatmap_figure(graph).data[1] as PlotlyObject).line, { width: 0, color: "black" });
     });
 
     it("ranges the colors over the shown cells, unless the scale includes the hidden ones", () => {

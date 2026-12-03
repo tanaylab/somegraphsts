@@ -2339,7 +2339,8 @@ export function add_pixel_scalar(
 
 /**
  * Add to the pixel patches a patch which sets a field at a path to `base + rate * scalar`, element by element if these
- * are vectors (e.g. a domain). The field is of the trace of an index, or else of the layout.
+ * are vectors (e.g. a domain). An element which is `null` in both stays `null` (e.g. a break between the segments of a
+ * line). The field is of the trace of an index, or else of the layout.
  *
  * @param pixel_patches The pixel patches.
  * @param options The (0-based) index of the trace of the field (by default, the field is of the layout), the path of
@@ -2352,8 +2353,8 @@ export function add_pixel_patch(
         readonly trace?: number;
         readonly path: string;
         readonly scalar: string;
-        readonly base: number | readonly number[];
-        readonly rate: number | readonly number[];
+        readonly base: number | readonly (number | null)[];
+        readonly rate: number | readonly (number | null)[];
     },
 ): void {
     const { trace, path, scalar, base, rate } = options;
@@ -3617,9 +3618,12 @@ export function collect_hidden_range(
  *
  * The `n_annotations` (of the other axis) are each `annotation_size` along this axis. A negative `index` is the negated
  * (1-based) index of an annotation, rather than of a sub-graph.
+ *
+ * The `dendogram_size` (of the other axis, if any) is along this axis, at the far end of it. An `index` of 0 is the
+ * dendrogram, rather than a sub-graph.
  */
 export interface SubGraph {
-    /** The (1-based) index of the sub-graph, or the negated (1-based) index of an annotation. */
+    /** The (1-based) index of the sub-graph, the negated (1-based) index of an annotation, or 0 for the dendrogram. */
     readonly index: number;
     /** The number of sub-graphs. */
     readonly n_graphs: number;
@@ -3631,7 +3635,12 @@ export interface SubGraph {
     readonly n_annotations: number;
     /** The size of each annotation, and the gap after it, in pixels (if there are annotations). */
     readonly annotation_size: AnnotationSize | null;
+    /** The size of the dendrogram, in pixels (by default, 0 for none). */
+    readonly dendogram_size?: number;
 }
+
+/** A set of sub-graphs along an axis, but for the index of one of them (see {@link SubGraph}). */
+export type SubGraphs = Omit<SubGraph, "index">;
 
 /**
  * The number of gaps between sub-graphs. Mirrored, the gap is only between the pairs, so there is one less gap than
@@ -3695,9 +3704,9 @@ export function sub_graphs_gaps(options: {
 
 /**
  * The Plotly domain of a sub-graph: the part of the plot's area its axis spans, as fractions of it, or `null` for the
- * whole of it. The sub-graphs share what the annotations leave of the plot's area. The annotations are at its start.
- * A mirrored pair of sub-graphs meets in the middle. When they are the only two, the annotations are in that middle
- * (the spine of the butterfly) instead.
+ * whole of it. The sub-graphs share what the annotations and the dendrogram leave of the plot's area. The annotations
+ * are at its start, and the dendrogram at its end. A mirrored pair of sub-graphs meets in the middle. When they are the
+ * only two, the annotations are in that middle (the spine of the butterfly) instead.
  *
  * @param sub_graph The sub-graph.
  * @param pixel_length The length of the plot's area along the axis, in pixels.
@@ -3727,19 +3736,26 @@ function sub_graph_offsets(sub_graph: SubGraph, whole: number, pixel: number): [
         index = Math.min(index, 1);
     }
 
-    if (n_graphs === 1 && n_annotations === 0) {
+    const dendogram_size = sub_graph.dendogram_size ?? 0;
+    if (n_graphs === 1 && n_annotations === 0 && dendogram_size === 0) {
         return null;
     }
 
     const annotation_length = (annotation_size?.size ?? 0) * pixel;
     const annotation_gap = (annotation_size?.gap ?? 0) * pixel;
     const graphs_gap = (sub_graph.graphs_gap ?? 0) * pixel;
+    const dendogram_length = dendogram_size * pixel;
     const annotations_length = (annotation_gap + annotation_length) * n_annotations;
     const is_spine = is_mirrored && n_graphs === 2 && n_annotations > 0;
 
+    if (index === 0) {
+        return [whole - dendogram_length, whole];
+    }
+
     if (index > 0) {
         let start_offset = n_annotations === 0 || is_spine ? 0 : annotations_length;
-        let graphs_total_length = whole - start_offset - n_sub_graph_gaps(n_graphs, is_mirrored) * graphs_gap;
+        let graphs_total_length =
+            whole - start_offset - n_sub_graph_gaps(n_graphs, is_mirrored) * graphs_gap - dendogram_length;
         if (is_spine) {
             graphs_total_length -= annotations_length;
         }
@@ -3831,7 +3847,7 @@ export function plotly_sub_graph_axes(options: {
 }
 
 // The (1-based) index of the Plotly axis of a sub-graph (if any), and its zero (if any). The annotations' axes come
-// first, then the sub-graphs' axes. Sub-graphs side by side have a zero of their own.
+// first, then the sub-graphs' axes, then the dendrogram's axis. Sub-graphs side by side have a zero of their own.
 function plotly_sub_graph_axis(sub_graph: SubGraph | null): readonly [number | null, number | null] {
     if (sub_graph === null) {
         return [null, null];
@@ -3839,6 +3855,9 @@ function plotly_sub_graph_axis(sub_graph: SubGraph | null): readonly [number | n
     const { index, n_annotations } = sub_graph;
     if (index < 0) {
         return [-index, null];
+    }
+    if (index === 0) {
+        return [n_annotations + sub_graph.n_graphs + 1, null];
     }
     const is_drawn_apart = sub_graph.graphs_gap !== null && sub_graph.n_graphs > 1;
     return [n_annotations + (sub_graph.graphs_gap === null ? 1 : index), is_drawn_apart ? 0 : null];

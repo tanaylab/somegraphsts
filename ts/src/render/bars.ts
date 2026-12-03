@@ -93,6 +93,7 @@ import {
     sub_graphs_gaps,
     sub_graphs_overheads,
     type SubGraph,
+    type SubGraphs,
     tick_labels_gap,
     validate_colors,
     validate_graph_bands,
@@ -400,12 +401,9 @@ function bars_figure(
     return plotly_figure(traces, layout);
 }
 
-// The sub-graphs of a bar graph along its value axis, but for the index of one of them (see `SubGraph`).
-type BarsSubGraphs = Omit<SubGraph, "index">;
-
 // The sub-graphs of a bar graph along its value axis, with `n_annotations`. A bars graph has a single graph. A series
 // bars graph has a value axis per series or per side of a pair (see `series_arrangement`).
-function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): BarsSubGraphs {
+function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): SubGraphs {
     const annotation_size = graph.configuration.annotations;
     if (graph instanceof BarsGraph) {
         return { n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size };
@@ -422,7 +420,7 @@ function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): BarsSubGra
 
 // The sub-graph of a value axis (of a 1-based `index`) or of an annotation (the negated 1-based `index` of the
 // annotation), among the `sub_graphs` of a bar graph.
-function bars_sub_graph(index: number, sub_graphs: BarsSubGraphs): SubGraph {
+function bars_sub_graph(index: number, sub_graphs: SubGraphs): SubGraph {
     return { index, ...sub_graphs };
 }
 
@@ -987,11 +985,12 @@ function collect_zero_range(
 const FAR_BARS_BASE = -1.0e6;
 
 // Push the Plotly trace of bars of `values` along the value axis (whose scale is the `value_scale`), whose scaled
-// values are collected into the `implicit_values_range`. The bars are placed by their `names` along the other axis.
-// They are drawn in the axes of the `sub_graph` (along the values axis) and of the `basis_sub_graph` (if any, along the
-// other axis). The bars have a `color` (if any): a single color, a color per bar, or a value per bar on the Plotly
-// color axis of the `colors_scale_index`. A bar's hover (if any) is its entry of the `hovers`. The trace's `name` (if
-// any) names it in Plotly's hover, and in the legend if it `is_shown_in_legend`.
+// values are collected into the `implicit_values_range`. The bars are placed along the other axis at their numeric
+// `positions` (if any, e.g. the entries of a heatmap with gaps), each 1 unit wide, else by their `names` (if any), else
+// by their (1-based) indices. They are drawn in the axes of the `sub_graph` (along the values axis) and of the
+// `basis_sub_graph` (if any, along the other axis). The bars have a `color` (if any): a single color, a color per bar,
+// or a value per bar on the Plotly color axis of the `colors_scale_index`. A bar's hover (if any) is its entry of the
+// `hovers`. The trace's `name` (if any) names it in Plotly's hover, and in the legend if it `is_shown_in_legend`.
 function push_bar_trace(
     traces: PlotlyObject[],
     options: {
@@ -1002,14 +1001,18 @@ function push_bar_trace(
         readonly values_orientation: ValuesOrientation;
         readonly color: string | readonly (string | number)[] | null;
         readonly hovers: readonly string[] | null;
-        readonly names: readonly string[];
+        readonly names: readonly string[] | null;
+        readonly positions?: readonly number[] | null;
         readonly name: string | null;
         readonly is_shown_in_legend: boolean;
         readonly implicit_values_range: MaybeRange;
         readonly colors_scale_index: number | null;
     },
 ): BarTrace {
-    const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers, names } = options;
+    const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers } = options;
+    const positions = options.positions ?? null;
+    const bar_positions =
+        positions ?? options.names ?? Array.from({ length: values.length }, (_value, index) => String(index + 1));
     const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
         basis_sub_graph,
         values_sub_graph: sub_graph,
@@ -1029,14 +1032,16 @@ function push_bar_trace(
     const is_vertical = values_orientation === "VerticalValues";
     const trace = {
         type: "bar",
-        x: is_vertical ? names : plotly_values,
-        y: is_vertical ? plotly_values : names,
+        x: is_vertical ? bar_positions : plotly_values,
+        y: is_vertical ? plotly_values : bar_positions,
         x0,
         y0,
         base,
         xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
         yaxis: plotly_axis("y", y_axis_index, { is_short: true }),
         name: options.name,
+        // Plotly would widen bars which have gaps between them.
+        width: positions === null ? null : 1,
         orientation: is_vertical ? "v" : "h",
         marker: { color: options.color, coloraxis: plotly_axis("color", options.colors_scale_index) },
         customdata: hovers,
@@ -1065,7 +1070,7 @@ function push_annotations_traces(
         readonly has_legend_only_traces: { value: boolean };
         readonly next_legend_index: { value: number };
         readonly annotations_data: readonly AnnotationData[];
-        readonly sub_graphs: BarsSubGraphs;
+        readonly sub_graphs: SubGraphs;
         readonly entries_hovers: readonly string[] | null;
         readonly mask: readonly boolean[] | null;
         readonly order: readonly number[];
@@ -1081,25 +1086,39 @@ function push_annotations_traces(
     );
 }
 
-// Push the traces of one annotation (of a 1-based `annotation_index` among the `sub_graphs`): a bar of the
-// annotation's color for each shown entry, and the legend-only traces of its categorical legend (if it is shown), each
-// a Plotly legend of its own. The annotation's values, the `entries_hovers` and the `names` cover all the entries. The
-// `order` selects the shown entries, in the order they are shown in, and the `mask` (if any) marks them.
-function push_annotation_traces(
+/**
+ * Push the traces of one annotation (of a 1-based `annotation_index` among the `sub_graphs`): a bar of the annotation's
+ * color for each shown entry, and the legend-only traces of its categorical legend (if it is shown), each a Plotly
+ * legend of its own. The bars are pushed last. The annotation's values, the `entries_hovers` and the `names` (if any)
+ * cover all the entries. The `order` selects the shown entries, in the order they are shown in, and the `mask` (if any)
+ * marks them. The bars are placed along the `basis_sub_graph` (if any) by their `positions` (if any, in the order they
+ * are shown in) or else by their names (see `push_bar_trace`).
+ *
+ * @param traces The traces.
+ * @param options The names of the entries (if any), whether the grid is shown, the orientation of the values, the
+ * (1-based) index of the annotation, its data, the sub-graphs along its values axis, the sub-graph of the basis (by
+ * default, none), the hovers of the entries (if any), the next index of a Plotly color axis and of a Plotly legend,
+ * whether some trace is only an entry of a legend, the mask (if any) and the order of the shown entries, and the
+ * positions of the shown entries (by default, none).
+ * @returns The configured colors of the annotation.
+ */
+export function push_annotation_traces(
     traces: PlotlyObject[],
     options: {
-        readonly names: readonly string[];
+        readonly names: readonly string[] | null;
         readonly is_grid_shown: boolean;
         readonly values_orientation: ValuesOrientation;
         readonly annotation_index: number;
         readonly annotation_data: AnnotationData;
-        readonly sub_graphs: BarsSubGraphs;
+        readonly sub_graphs: SubGraphs;
+        readonly basis_sub_graph?: SubGraph | null;
         readonly entries_hovers: readonly string[] | null;
         readonly next_colors_scale_index: { value: number };
         readonly has_legend_only_traces: { value: boolean };
         readonly next_legend_index: { value: number };
         readonly mask: readonly boolean[] | null;
         readonly order: readonly number[];
+        readonly positions?: readonly number[] | null;
     },
 ): ConfiguredColors {
     const { annotation_data, order, entries_hovers, next_legend_index } = options;
@@ -1127,15 +1146,17 @@ function push_annotation_traces(
 
     // The annotation has values, so it has a color per entry.
     const final_colors_values = colors.final_colors_values as readonly (string | number)[];
+    const names = options.names;
     push_bar_trace(traces, {
         sub_graph: bars_sub_graph(-options.annotation_index, options.sub_graphs),
-        basis_sub_graph: null,
+        basis_sub_graph: options.basis_sub_graph ?? null,
         values: order.map(() => 1),
         value_scale: new ScaleConfiguration({ minimum: 0, maximum: 1 }),
         values_orientation: options.values_orientation,
         color: order.map((index) => final_colors_values[index] as string | number),
         hovers: entries_hovers === null ? null : order.map((index) => entries_hovers[index] as string),
-        names: order.map((index) => options.names[index] as string),
+        names: names === null ? null : order.map((index) => names[index] as string),
+        positions: options.positions ?? null,
         name: annotation_title,
         is_shown_in_legend: false,
         implicit_values_range: { minimum: null, maximum: null },
@@ -1235,24 +1256,11 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     }
 
     // The series have a legend of their own, and so does each categorical annotation shown in a legend.
-    const legends: {
-        readonly title: string | null;
-        readonly labels: readonly string[];
-        readonly legend_configuration: LegendConfiguration | null;
-    }[] = [];
+    const legends: SidePanelLegend[] = [];
     if (options.series_legend_labels.length > 0) {
         legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null });
     }
-    annotations_data.forEach((annotation_data, annotation_index) => {
-        const annotation_colors = annotations_colors[annotation_index] as ConfiguredColors;
-        if (annotation_colors.is_shown_in_legend && annotation_colors.final_categorical_palette !== null) {
-            legends.push({
-                title: annotation_colors.colors_title,
-                labels: categorical_legend_labels(annotation_colors),
-                legend_configuration: annotation_data.colors.legend,
-            });
-        }
-    });
+    legends.push(...annotations_legends(annotations_data, annotations_colors));
 
     const layout = plotly_layout(figure, {
         size: options.size,
@@ -1374,19 +1382,104 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     });
 
     layout.annotations = [];
-    annotations_data.forEach((annotation_data, annotation_index) => {
-        const annotation_axis_name = plotly_axis(value_axis_letter, annotation_index + 1) as string;
-        const sub_graph = bars_sub_graph(-(annotation_index + 1), sub_graphs);
+    set_layout_annotations(layout, {
+        annotations_data,
+        sub_graphs,
+        values_orientation: configuration.values_orientation,
+        axis_configuration: value_axis,
+        sides_content,
+        pixel_length,
+        pixel_patches,
+    });
+
+    const side_panel_items: SidePanelItem[] = [];
+    set_layout_legends(layout, legends, { side_panel_items, sides_content });
+    set_layout_colors_scales(layout, [...(colors === null ? [] : [colors]), ...annotations_colors], {
+        side_panel_items,
+        sides_content,
+    });
+    if (options.has_legend_only_traces) {
+        set_layout_legend_only_axes(layout);
+    }
+
+    place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
+    set_layout_margins(layout, figure, sides_content);
+    return layout;
+}
+
+/** A legend in the side panel: its title (if any), its labels, and its configuration (if any). */
+export interface SidePanelLegend {
+    /** The title, if any. */
+    readonly title: string | null;
+    /** The labels. */
+    readonly labels: readonly string[];
+    /** The configuration, if any. */
+    readonly legend_configuration: LegendConfiguration | null;
+}
+
+/**
+ * The legend of each categorical annotation which is shown in a legend, in the order of the annotations.
+ *
+ * @param annotations_data The data of the annotations.
+ * @param annotations_colors The configured colors of each annotation.
+ * @returns The legends.
+ */
+export function annotations_legends(
+    annotations_data: readonly AnnotationData[],
+    annotations_colors: readonly ConfiguredColors[],
+): SidePanelLegend[] {
+    return annotations_data.flatMap((annotation_data, annotation_index) => {
+        const annotation_colors = annotations_colors[annotation_index] as ConfiguredColors;
+        if (!annotation_colors.is_shown_in_legend || annotation_colors.final_categorical_palette === null) {
+            return [];
+        }
+        return [
+            {
+                title: annotation_colors.colors_title,
+                labels: categorical_legend_labels(annotation_colors),
+                legend_configuration: annotation_data.colors.legend,
+            },
+        ];
+    });
+}
+
+/**
+ * Add to a layout the strips of annotations along the values axis: the axis of each, and its title (if any) as a
+ * Plotly annotation (see `push_plotly_annotation`). The axis of an annotation has no ticks, and spans its strip (see
+ * {@link SubGraph}). The `layout.annotations` must already be an array.
+ *
+ * @param layout The layout.
+ * @param options The data of the annotations, the sub-graphs along the values axis, the orientation of the values, the
+ * configuration of the axes of the annotations (whose ticks angle and font size are also of their titles), the content
+ * of the sides of the plot, the length of the plot along the values axis in pixels, and the pixel patches.
+ */
+export function set_layout_annotations(
+    layout: PlotlyLayout,
+    options: {
+        readonly annotations_data: readonly AnnotationData[];
+        readonly sub_graphs: SubGraphs;
+        readonly values_orientation: ValuesOrientation;
+        readonly axis_configuration: AxisConfiguration;
+        readonly sides_content: SidesContent;
+        readonly pixel_length: number;
+        readonly pixel_patches: PixelPatches;
+    },
+): void {
+    const { values_orientation, axis_configuration, sides_content, pixel_length, pixel_patches } = options;
+    const values_letter = values_orientation === "VerticalValues" ? "y" : "x";
+    options.annotations_data.forEach((annotation_data, annotation_index) => {
+        const annotation_axis_name = plotly_axis(values_letter, annotation_index + 1) as string;
+        const sub_graph = bars_sub_graph(-(annotation_index + 1), options.sub_graphs);
         push_plotly_annotation(layout.annotations as PlotlyObject[], {
             values_sub_graph: sub_graph,
-            values_orientation: configuration.values_orientation,
+            values_orientation,
             title: annotation_data.values.title ?? annotation_data.colors.title,
-            ticks_angle: value_axis.ticks_angle,
-            font_size: value_axis.ticks_font_size,
+            ticks_angle: axis_configuration.ticks_angle,
+            font_size: axis_configuration.ticks_font_size,
             sides_content,
             pixel_length,
         });
-        set_layout_axis(layout, annotation_axis_name, value_axis, {
+        set_layout_axis(layout, annotation_axis_name, axis_configuration, {
             sides_content,
             title: null,
             range: { minimum: 0, maximum: 1 },
@@ -1397,8 +1490,22 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         });
         add_sub_graph_domain_pixel_patch(pixel_patches, { axis: annotation_axis_name, sub_graph });
     });
+}
 
-    const side_panel_items: SidePanelItem[] = [];
+/**
+ * Add to a layout the legends of the side panel, in order, as the Plotly legends of their (1-based) indices. Each is
+ * pushed to the `side_panel_items` to be placed by `place_side_panel`.
+ *
+ * @param layout The layout.
+ * @param legends The legends.
+ * @param options The items of the side panel, and the content of the sides of the plot.
+ */
+export function set_layout_legends(
+    layout: PlotlyLayout,
+    legends: readonly SidePanelLegend[],
+    options: { readonly side_panel_items: SidePanelItem[]; readonly sides_content: SidesContent },
+): void {
+    const { side_panel_items, sides_content } = options;
     legends.forEach(({ title, labels, legend_configuration }, legend_index) => {
         set_layout_legend(layout, legend_index + 1, title);
         side_panel_items.push(
@@ -1412,8 +1519,22 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
             }),
         );
     });
+}
 
-    for (const configured of [...(colors === null ? [] : [colors]), ...annotations_colors]) {
+/**
+ * Add to a layout the Plotly color axis of each of some configured colors which have one, in order (see
+ * `set_layout_colorscale`).
+ *
+ * @param layout The layout.
+ * @param configured_colors_list The configured colors.
+ * @param options The items of the side panel, and the content of the sides of the plot.
+ */
+export function set_layout_colors_scales(
+    layout: PlotlyLayout,
+    configured_colors_list: readonly ConfiguredColors[],
+    options: { readonly side_panel_items: SidePanelItem[]; readonly sides_content: SidesContent },
+): void {
+    for (const configured of configured_colors_list) {
         if (configured.colors_scale_index !== null) {
             set_layout_colorscale({
                 layout,
@@ -1424,20 +1545,22 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
                 range: configured.final_colors_range as Range,
                 title: configured.colors_title,
                 is_scale_shown: configured.is_scale_shown,
-                side_panel_items,
-                sides_content,
+                side_panel_items: options.side_panel_items,
+                sides_content: options.sides_content,
             });
         }
     }
+}
 
-    if (options.has_legend_only_traces) {
-        layout.xaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false };
-        layout.yaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false };
-    }
-
-    place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
-    set_layout_margins(layout, figure, sides_content);
-    return layout;
+/**
+ * Add to a layout the axes of the traces which are only entries of a legend (see `push_annotation_legend_trace`). They
+ * are too small to see.
+ *
+ * @param layout The layout.
+ */
+export function set_layout_legend_only_axes(layout: PlotlyLayout): void {
+    layout.xaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false };
+    layout.yaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false };
 }
 
 // Push the title of an annotation (if any) as a Plotly annotation, next to its strip, whose sub-graph is the

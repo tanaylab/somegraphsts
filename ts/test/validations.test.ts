@@ -356,6 +356,37 @@ describe("the trees", () => {
             "invalid graph.data.lines[1].x.sizes: expected the size of merge 1 to be the number of leaves under it",
         );
     });
+
+    it("have finite heights", () => {
+        assert_invalid(
+            () => {
+                validate_tree(WHERE, tree_of_three({ heights: new Float32Array([1, Number.NaN]) }));
+            },
+            "graph.data.lines[1].x.heights[1]",
+            "non-finite graph.data.lines[1].x.heights[1]: NaN",
+        );
+    });
+
+    it("have heights of at least 0", () => {
+        validate_tree(WHERE, tree_of_three({ heights: new Float32Array([0, 0]) }));
+        assert_invalid(
+            () => {
+                validate_tree(WHERE, tree_of_three({ heights: new Float32Array([-1, 2]) }));
+            },
+            "graph.data.lines[1].x.heights[0]",
+            "too low graph.data.lines[1].x.heights[0]: -1.0\nis not at least: 0",
+        );
+    });
+
+    it("have heights which never decrease", () => {
+        assert_invalid(
+            () => {
+                validate_tree(WHERE, tree_of_three({ heights: new Float64Array([2, 1.5]) }));
+            },
+            "graph.data.lines[1].x.heights[1]",
+            "too low graph.data.lines[1].x.heights[1]: 1.5\nis not at least graph.data.lines[1].x.heights[0]: 2.0",
+        );
+    });
 });
 
 // Where the matrices of the tests are.

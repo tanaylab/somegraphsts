@@ -10,6 +10,7 @@ import {
     HeatmapGraphPlacement,
     SCHEMA_VERSION,
     type SchemaTypes,
+    Tree,
 } from "../src/schema/types.ts";
 
 /** The directory of the fixtures of the graphs. */
@@ -82,7 +83,9 @@ export function read_graph_placement(name: string): HeatmapGraphPlacement {
 }
 
 /**
- * The placement of a heatmap graph with each side in the order of its entries, without a tree.
+ * The placement of a heatmap graph with each side in the order of its entries. A side which shows a dendrogram has a
+ * tree in this order, in which each entry joins the merge of the entries before it (see {@link ladder_tree}). Any
+ * other side has no tree.
  *
  * @param graph The graph.
  * @returns The placement of the rows and the columns.
@@ -92,10 +95,30 @@ export function entries_order_placement(graph: HeatmapGraph): HeatmapGraphPlacem
     if (matrix === null) {
         throw new Error("the placement of a heatmap graph without entries");
     }
-    const entries_order = (n_entries: number) => Int32Array.from({ length: n_entries }, (_value, index) => index);
-    return new HeatmapGraphPlacement({
-        rows: { order: entries_order(matrix.rows), hclust: null },
-        columns: { order: entries_order(matrix.columns), hclust: null },
+    const side_placement = (side: "rows" | "columns") => ({
+        order: Int32Array.from({ length: matrix[side] }, (_value, index) => index),
+        hclust: graph.configuration[side].dendogram_size > 0 ? ladder_tree(matrix[side]) : null,
+    });
+    return new HeatmapGraphPlacement({ rows: side_placement("rows"), columns: side_placement("columns") });
+}
+
+/**
+ * The tree of some leaves in their order, in which each leaf joins the merge of the leaves before it. The first merge
+ * joins the first 2 leaves. The height of each merge is its (1-based) index.
+ *
+ * @param n_leaves The number of leaves.
+ * @returns The tree.
+ */
+export function ladder_tree(n_leaves: number): Tree {
+    const n_merges = Math.max(n_leaves - 1, 0);
+    const merges = Array.from({ length: n_merges }, (_value, index) => index);
+    return new Tree({
+        lefts: merges.map((index) => (index === 0 ? 0 : n_leaves + index - 1)),
+        rights: merges.map((index) => index + 1),
+        heights: merges.map((index) => index + 1),
+        sizes: merges.map((index) => index + 2),
+        order: Array.from({ length: n_leaves }, (_value, index) => index),
+        linkage: "ward",
     });
 }
 

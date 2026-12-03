@@ -5336,8 +5336,11 @@ export interface GraphToFigureOptions {
  * A heatmap graph draws a rectangle of color per cell of its matrix. Its rows are along the vertical axis, and its
  * columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says
  * at which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put
- * every other label on the far side of the plot, and each label has its tick mark on its own side. A gap between the
- * groups (or the subgroups) of a side is a blank strip. Its pixels stay the same when the page's script draws the
+ * every other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a
+ * side is a strip of colors beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
+ * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
+ * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
+ * strip across the heatmap and the side's annotations. Its pixels stay the same when the page's script draws the
  * figure at another size. The colors are Float32 values on a color axis, which caps them at its range, and which a
  * color bar may show. The figure holds what the page's script builds the hovers of the cells from: the hovers of the
  * rows and of the columns, and the text of each cell of each hover line. Until the script runs, a hover line of the

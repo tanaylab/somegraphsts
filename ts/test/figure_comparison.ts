@@ -119,6 +119,16 @@ const FAR_NAMES_MARGIN_REASON =
     "The far-side names count in the right margin, as the top ones do in the top margin. SomeGraphs.jl counts them " +
     "only beside a side panel, so without one its far-side row names are clipped.";
 
+// Why the horizontal axes of a heatmap with far-side row names have other domains.
+const FAR_NAMES_DOMAINS_REASON =
+    "The far-side names of the rows count in the right margin, so the plot is narrower. The domains of the " +
+    "horizontal axes are fractions of the plot's width, so they move with it.";
+
+// Why the hovers of integer values have decimals.
+const INTEGER_HOVERS_REASON =
+    "SomeGraphs.jl's hover values are integers, which it shows in full. The fixture holds them as Float64 values, " +
+    "which ours show with 3 significant digits, as SomeGraphs.jl shows Float64 values.";
+
 // Why the colors of the cells of a heatmap are Float32.
 const FLOAT32_CELLS_REASON =
     "SomeGraphs.jl writes the `z` of a heatmap in the element type of its colors, so an unscaled Float64 matrix " +
@@ -213,6 +223,37 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     ...alternate_ticks_differences("heatmap.names.alternate"),
     { fixture: "heatmap.names.alternate", path: "layout.margin.r", value: 23, reason: FAR_NAMES_MARGIN_REASON },
     ...alternate_ticks_differences("heatmap.names.alternate.legend"),
+    ...alternate_ticks_differences("heatmap.names.alternate.dendogram"),
+    {
+        fixture: "heatmap.names.alternate.dendogram",
+        path: "layout.margin.r",
+        value: 23,
+        reason: FAR_NAMES_MARGIN_REASON,
+    },
+    ...(
+        [
+            ["xaxis", [0, 0.9541284403669725]],
+            ["xaxis2", [0.9541284403669725, 1]],
+            ["xaxis3", [0, 0.9541284403669725]],
+        ] as const
+    ).map(([axis, domain]) => ({
+        fixture: "heatmap.names.alternate.dendogram",
+        path: `layout.${axis}.domain`,
+        value: domain,
+        reason: FAR_NAMES_DOMAINS_REASON,
+    })),
+    {
+        fixture: "heatmap.reorder.order_by.groups",
+        path: "data[0].meta.some_graphs_hovers.columns",
+        value: ["1.00", "3.00", "", "2.00", "4.00"],
+        reason: INTEGER_HOVERS_REASON,
+    },
+    {
+        fixture: "heatmap.reorder.order_by.groups",
+        path: "data[1].customdata",
+        value: ["1.00", "3.00", "2.00", "4.00"],
+        reason: INTEGER_HOVERS_REASON,
+    },
     {
         fixture: "heatmap.subgroups.gaps",
         path: "data[0].z",
