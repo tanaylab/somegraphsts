@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import {
     box_edge_distance,
+    do_segments_cross,
     is_segment_over_circle,
     LABEL_ANY_TURN_COST,
     label_direction_angle,
@@ -10,7 +13,21 @@ import {
     label_turn_cost,
     place_point_labels,
 } from "../src/render/label_placement.ts";
-import type { LabelDirection } from "../src/schema/types.ts";
+import { LABEL_DIRECTIONS, label_placement_case_inputs, type LabelPlacementCase } from "./label_placement_cases.ts";
+
+// The random cases of the placement of labels, and the offsets of their labels. A placement which adds every cost, even
+// those which are exactly 0, gives the same offsets. The cases have crowds, lines along one line, labels of one point,
+// coordinates beyond a million pixels, and an infinitely wide label.
+interface LabelPlacementFixture {
+    readonly cases: readonly (LabelPlacementCase & {
+        readonly ax_per_label: readonly number[];
+        readonly ay_per_label: readonly number[];
+    })[];
+}
+
+const FIXTURE = JSON.parse(
+    readFileSync(join(import.meta.dirname, "label_placement.json"), "utf8"),
+) as LabelPlacementFixture;
 
 // The box of a label, as left, top, right and bottom.
 type Box = readonly [number, number, number, number];
@@ -55,33 +72,6 @@ function boxes(
         return [center_x - 10, center_y - 5, center_x + 10, center_y + 5];
     });
 }
-
-// The label directions, in the order of their type.
-const LABEL_DIRECTIONS: readonly LabelDirection[] = [
-    "AnyDirection",
-    "UpDirection",
-    "UpRightDirection",
-    "RightDirection",
-    "DownRightDirection",
-    "DownDirection",
-    "DownLeftDirection",
-    "LeftDirection",
-    "UpLeftDirection",
-    "AwayFromCenterDirection",
-    "TowardsCenterDirection",
-    "AwayFromRisingDiagonalDirection",
-    "TowardsRisingDiagonalDirection",
-    "AwayFromFallingDiagonalDirection",
-    "TowardsFallingDiagonalDirection",
-    "AwayFromTopLeftDirection",
-    "TowardsTopLeftDirection",
-    "AwayFromTopRightDirection",
-    "TowardsTopRightDirection",
-    "AwayFromBottomLeftDirection",
-    "TowardsBottomLeftDirection",
-    "AwayFromBottomRightDirection",
-    "TowardsBottomRightDirection",
-];
 
 describe("label_direction_angle", () => {
     const plot = { plot_width: 200, plot_height: 100 };
@@ -176,6 +166,33 @@ describe("is_segment_over_circle", () => {
     it("is over a circle for a segment of no length if its point is", () => {
         assert.ok(is_segment_over_circle(0, 0, 0, 0, 1, 0, 2));
         assert.ok(!is_segment_over_circle(0, 0, 0, 0, 3, 0, 2));
+    });
+});
+
+describe("do_segments_cross", () => {
+    it("is true for segments which cross", () => {
+        assert.ok(do_segments_cross(0, 0, 10, 10, 0, 10, 10, 0));
+    });
+
+    it("is false for segments which only touch", () => {
+        assert.ok(!do_segments_cross(0, 0, 10, 0, 5, 0, 5, 10));
+        assert.ok(!do_segments_cross(0, 0, 10, 10, 10, 10, 20, 0));
+    });
+
+    // The segments are nearly on one line, and far apart. The rounding of their turns sees each cross the other's line.
+    it("is false for segments far apart on nearly one line", () => {
+        assert.ok(
+            !do_segments_cross(
+                92.4809070401712,
+                177.7624858846366,
+                -0.6741354343309549,
+                92.99139723283965,
+                -508.72513207173654,
+                -369.3350097071994,
+                -418.96109090194216,
+                -287.6497322426865,
+            ),
+        );
     });
 });
 
@@ -315,6 +332,16 @@ describe("place_point_labels", () => {
             [35, 10, -47, 19, 41, -60, 6, -6, 0, 4, 1, 0, -26, -64, -4, 42, -37, -59, 23, 32, -25, -32, 33],
             [19, -94, -26, 27, 34, 7, -23, 37, 29, -51, 23, -53, 68, 36, -33, 5, -21, -6, 46, 6, 10, -5, -4],
         ]);
+    });
+
+    it("places the labels of random cases exactly as when it adds every cost", () => {
+        for (const { ax_per_label, ay_per_label, ...label_case } of FIXTURE.cases) {
+            assert.deepEqual(
+                place_point_labels(label_placement_case_inputs(label_case)),
+                [ax_per_label, ay_per_label],
+                JSON.stringify(label_case),
+            );
+        }
     });
 
     it("places no labels", () => {

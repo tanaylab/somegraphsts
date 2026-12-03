@@ -231,11 +231,23 @@ export function place_point_labels(inputs: PointLabelsPlacementInputs): readonly
     // The cheapest places of each label by its own costs, which a joint move of two labels tries.
     const n_joint_places = Math.min(LABEL_JOINT_PLACES_COUNT, n_candidates);
     const joint_places_per_label = Array.from({ length: n_labels }, (_label, label_index) =>
-        sorted_indices(candidates.cost.subarray(label_index * n_candidates, (label_index + 1) * n_candidates)).slice(
-            0,
+        smallest_indices(
+            candidates.cost.subarray(label_index * n_candidates, (label_index + 1) * n_candidates),
             n_joint_places,
         ),
     );
+    const placement: LabelsPlacement = {
+        candidates,
+        place_per_label,
+        joint_places_per_label,
+        near_labels: new Int32Array(n_labels),
+        is_scan_stale: new Uint8Array(n_labels).fill(1),
+        tried_envelopes: new_envelopes(n_labels),
+        tried_costs: new Float64Array(n_labels * (n_joint_places + 1)),
+        are_tried_costs_stale: new Uint8Array(n_labels * (n_joint_places + 1)).fill(1),
+        n_moves: 0,
+        changed_at: new Int32Array(n_labels),
+    };
 
     const n_clear_places_per_label = Array.from({ length: n_labels }, (_label, label_index) =>
         candidates.is_clear
@@ -243,47 +255,49 @@ export function place_point_labels(inputs: PointLabelsPlacementInputs): readonly
             .reduce((count, is_clear) => count + is_clear, 0),
     );
     for (const label_index of sorted_indices(n_clear_places_per_label)) {
-        place_per_label[label_index] = cheapest_label_place(candidates, place_per_label, label_index)[0];
+        // Its cheapest place by its own costs is tried first, so the other places' sums stop early.
+        const first_place_index = (joint_places_per_label[label_index] as readonly number[])[0] as number;
+        place_per_label[label_index] = cheapest_label_place(placement, label_index, first_place_index)[0];
+    }
+    for (let label_index = 0; label_index < n_labels; label_index += 1) {
+        set_tried_envelope(placement, label_index);
     }
 
+    // The number of moves before the joint moves of each label with the later labels were last tried. A pair of labels
+    // whose places and tried costs didn't change since then (see `LabelsPlacement`) doesn't move: it didn't then.
+    const joint_tried_at = new Int32Array(n_labels).fill(-1);
     for (let round = 0; round < LABEL_PLACEMENT_MAX_ROUNDS; round += 1) {
         let did_move = false;
 
+        // A label which didn't change since it was last moved alone is in its cheapest place.
         for (let label_index = 0; label_index < n_labels; label_index += 1) {
-            const current_cost = label_place_cost(
-                candidates,
-                place_per_label,
-                label_index,
-                place_per_label[label_index] as number,
-            );
-            const [place_index, place_cost] = cheapest_label_place(candidates, place_per_label, label_index);
-            if (place_cost < current_cost) {
-                place_per_label[label_index] = place_index;
-                did_move = true;
+            if (placement.is_scan_stale[label_index] === 1) {
+                placement.is_scan_stale[label_index] = 0;
+                const [place_index, place_cost, current_cost] = cheapest_label_place(
+                    placement,
+                    label_index,
+                    place_per_label[label_index] as number,
+                );
+                if (place_cost < current_cost) {
+                    move_label(placement, label_index, place_index);
+                    did_move = true;
+                }
             }
         }
 
         for (let first_label_index = 0; first_label_index < n_labels; first_label_index += 1) {
+            const tried_at = joint_tried_at[first_label_index] as number;
+            joint_tried_at[first_label_index] = placement.n_moves;
             for (
                 let second_label_index = first_label_index + 1;
                 second_label_index < n_labels;
                 second_label_index += 1
             ) {
                 if (
-                    do_labels_interact(
-                        candidates,
-                        place_per_label,
-                        joint_places_per_label,
-                        first_label_index,
-                        second_label_index,
-                    ) &&
-                    move_labels_together(
-                        candidates,
-                        place_per_label,
-                        joint_places_per_label,
-                        first_label_index,
-                        second_label_index,
-                    )
+                    ((placement.changed_at[first_label_index] as number) > tried_at ||
+                        (placement.changed_at[second_label_index] as number) > tried_at) &&
+                    do_labels_interact(placement, first_label_index, second_label_index) &&
+                    move_labels_together(placement, first_label_index, second_label_index)
                 ) {
                     did_move = true;
                 }
@@ -309,11 +323,48 @@ function sorted_indices(values: ArrayLike<number>): number[] {
     );
 }
 
+// The first `count` of the `sorted_indices` of the `values`. Unless a value isn't a number (which the sort orders in
+// its own way), these are the indices of the smallest values, in the same order, kept in a list as the values are
+// scanned.
+function smallest_indices(values: ArrayLike<number>, count: number): number[] {
+    for (let index = 0; index < values.length; index += 1) {
+        if (Number.isNaN(values[index])) {
+            return sorted_indices(values).slice(0, count);
+        }
+    }
+    const indices: number[] = [];
+    for (let index = 0; index < values.length; index += 1) {
+        const value = values[index] as number;
+        if (indices.length < count || value < (values[indices[indices.length - 1] as number] as number)) {
+            if (indices.length === count) {
+                indices.pop();
+            }
+            // After the indices of the values it ties with, which are earlier.
+            let position = indices.length;
+            while (position > 0 && (values[indices[position - 1] as number] as number) > value) {
+                position -= 1;
+            }
+            indices.splice(position, 0, index);
+        }
+    }
+    return indices;
+}
+
+// Boxes, as the left, top, right and bottom of each, in pixels from the top left of the plot area. The envelope of a
+// place of a label is the bounding box of its box and its line. Two places whose envelopes don't overlap cost each
+// other exactly 0. The placement skips such costs, since adding them changes no sum.
+interface Envelopes {
+    readonly left: Float64Array;
+    readonly top: Float64Array;
+    readonly right: Float64Array;
+    readonly bottom: Float64Array;
+}
+
 // The candidate places of the labels (see `place_point_labels`). Each array has an entry per place of each label, at
 // `label_index * n_candidates + place_index`: the offset of its box's center from its point (`ax`, `ay`), its box
 // (`left`, `top`, `right`, `bottom`), its line (from `line_start_x`, `line_start_y` to `line_end_x`, `line_end_y`), its
-// cost, and whether it is clear of the markers and inside the plot area (1 or 0). All are in pixels from the top left
-// of the plot area.
+// cost, whether it is clear of the markers and inside the plot area (1 or 0), and its envelope. All are in pixels from
+// the top left of the plot area. Each label also has the envelope of all its places (`label_envelopes`).
 interface LabelCandidates {
     readonly n_candidates: number;
     readonly ax: Int32Array;
@@ -328,6 +379,161 @@ interface LabelCandidates {
     readonly line_end_y: Float64Array;
     readonly cost: Float64Array;
     readonly is_clear: Uint8Array;
+    readonly envelopes: Envelopes;
+    readonly label_envelopes: Envelopes;
+}
+
+// The state of the placement of the labels: their candidates, the place of each label (-1 if it isn't placed yet), and
+// the cheapest places of each label which a joint move tries. The `near_labels` holds the labels which may cost
+// something to the label being moved (see `collect_near_labels`).
+//
+// A label's costs are computed again only after something they depend on changes. Whether it moves alone
+// (`is_scan_stale`) changes when it moves, or when another label moves from or to a place which may cost something to
+// any of its places. A label tries some places in a joint move: its current place, then its cheapest places. Their
+// envelope is in `tried_envelopes`. The cost of each is kept in `tried_costs`, at `label_index * (n_joint_places + 1)`
+// plus its index among them. It changes when another label moves from or to a place which may cost it something, and
+// that of the current place also when the label moves (`are_tried_costs_stale`). The moves are counted in `n_moves`. A
+// label's `changed_at` is the count when its place or any of these costs last changed.
+interface LabelsPlacement {
+    readonly candidates: LabelCandidates;
+    readonly place_per_label: number[];
+    readonly joint_places_per_label: readonly (readonly number[])[];
+    readonly near_labels: Int32Array;
+    readonly is_scan_stale: Uint8Array;
+    readonly tried_envelopes: Envelopes;
+    readonly tried_costs: Float64Array;
+    readonly are_tried_costs_stale: Uint8Array;
+    n_moves: number;
+    readonly changed_at: Int32Array;
+}
+
+// Set the envelope of the places a label tries in a joint move (see `LabelsPlacement`).
+function set_tried_envelope(placement: LabelsPlacement, label_index: number): void {
+    const { candidates, place_per_label, joint_places_per_label, tried_envelopes } = placement;
+    set_places_envelope(
+        candidates,
+        label_index,
+        [place_per_label[label_index] as number, ...(joint_places_per_label[label_index] as readonly number[])],
+        tried_envelopes,
+    );
+}
+
+// Set the envelope of some places of a label (at the label's index in the `label_envelopes`). A place whose envelope
+// isn't a number costs nothing to any other place, so it is left out.
+function set_places_envelope(
+    candidates: LabelCandidates,
+    label_index: number,
+    places: readonly number[],
+    label_envelopes: Envelopes,
+): void {
+    const { n_candidates, envelopes } = candidates;
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const place_index of places) {
+        const position = label_index * n_candidates + place_index;
+        const place_left = envelopes.left[position] as number;
+        const place_top = envelopes.top[position] as number;
+        const place_right = envelopes.right[position] as number;
+        const place_bottom = envelopes.bottom[position] as number;
+        if (place_left < left) {
+            left = place_left;
+        }
+        if (place_top < top) {
+            top = place_top;
+        }
+        if (place_right > right) {
+            right = place_right;
+        }
+        if (place_bottom > bottom) {
+            bottom = place_bottom;
+        }
+    }
+    label_envelopes.left[label_index] = left;
+    label_envelopes.top[label_index] = top;
+    label_envelopes.right[label_index] = right;
+    label_envelopes.bottom[label_index] = bottom;
+}
+
+// Move a label to a place, and note the changes this makes (see `LabelsPlacement`).
+function move_label(placement: LabelsPlacement, label_index: number, place_index: number): void {
+    const {
+        candidates,
+        place_per_label,
+        joint_places_per_label,
+        is_scan_stale,
+        tried_envelopes,
+        are_tried_costs_stale,
+        changed_at,
+    } = placement;
+    const { n_candidates, label_envelopes, envelopes } = candidates;
+    const n_tried_places = (joint_places_per_label[label_index] as readonly number[]).length + 1;
+    const old_position = label_index * n_candidates + (place_per_label[label_index] as number);
+    const new_position = label_index * n_candidates + place_index;
+    place_per_label[label_index] = place_index;
+    set_tried_envelope(placement, label_index);
+    placement.n_moves += 1;
+    is_scan_stale[label_index] = 1;
+    are_tried_costs_stale[label_index * n_tried_places] = 1;
+    changed_at[label_index] = placement.n_moves;
+
+    for (let other_label_index = 0; other_label_index < place_per_label.length; other_label_index += 1) {
+        if (other_label_index !== label_index) {
+            if (
+                do_envelopes_overlap(label_envelopes, other_label_index, envelopes, old_position) ||
+                do_envelopes_overlap(label_envelopes, other_label_index, envelopes, new_position)
+            ) {
+                is_scan_stale[other_label_index] = 1;
+            }
+            if (
+                do_envelopes_overlap(tried_envelopes, other_label_index, envelopes, old_position) ||
+                do_envelopes_overlap(tried_envelopes, other_label_index, envelopes, new_position)
+            ) {
+                const other_places = joint_places_per_label[other_label_index] as readonly number[];
+                const first_tried_index = other_label_index * n_tried_places;
+                for (let tried_index = 0; tried_index < n_tried_places; tried_index += 1) {
+                    const other_position =
+                        other_label_index * n_candidates +
+                        (tried_index === 0
+                            ? (place_per_label[other_label_index] as number)
+                            : (other_places[tried_index - 1] as number));
+                    if (
+                        may_places_cost(candidates, other_position, old_position) ||
+                        may_places_cost(candidates, other_position, new_position)
+                    ) {
+                        are_tried_costs_stale[first_tried_index + tried_index] = 1;
+                        changed_at[other_label_index] = placement.n_moves;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// New envelopes, `size` of them.
+function new_envelopes(size: number): Envelopes {
+    return {
+        left: new Float64Array(size),
+        top: new Float64Array(size),
+        right: new Float64Array(size),
+        bottom: new Float64Array(size),
+    };
+}
+
+// Whether two envelopes overlap (touching doesn't count).
+function do_envelopes_overlap(
+    first_envelopes: Envelopes,
+    first_index: number,
+    second_envelopes: Envelopes,
+    second_index: number,
+): boolean {
+    return (
+        (first_envelopes.left[first_index] as number) < (second_envelopes.right[second_index] as number) &&
+        (second_envelopes.left[second_index] as number) < (first_envelopes.right[first_index] as number) &&
+        (first_envelopes.top[first_index] as number) < (second_envelopes.bottom[second_index] as number) &&
+        (second_envelopes.top[second_index] as number) < (first_envelopes.bottom[first_index] as number)
+    );
 }
 
 // The candidate places of the labels. The cost holds only the turn and length costs, and every place is clear, until
@@ -352,6 +558,8 @@ function label_candidates(inputs: PointLabelsPlacementInputs): LabelCandidates {
         line_end_y: new Float64Array(size),
         cost: new Float64Array(size),
         is_clear: new Uint8Array(size).fill(1),
+        envelopes: new_envelopes(size),
+        label_envelopes: new_envelopes(n_labels),
     };
 
     for (let label_index = 0; label_index < n_labels; label_index += 1) {
@@ -396,27 +604,45 @@ function label_candidates(inputs: PointLabelsPlacementInputs): LabelCandidates {
                         half_height,
                     );
 
+                    const left = center_x - half_width;
+                    const top = center_y - half_height;
+                    const right = center_x + half_width;
+                    const bottom = center_y + half_height;
+                    const line_start_x = point_x + standoff * line_direction_x;
+                    const line_start_y = point_y + standoff * line_direction_y;
+                    const line_end_x = center_x - edge_distance * line_direction_x;
+                    const line_end_y = center_y - edge_distance * line_direction_y;
                     candidates.ax[position] = ax;
                     candidates.ay[position] = ay;
-                    candidates.left[position] = center_x - half_width;
-                    candidates.top[position] = center_y - half_height;
-                    candidates.right[position] = center_x + half_width;
-                    candidates.bottom[position] = center_y + half_height;
-                    candidates.line_start_x[position] = point_x + standoff * line_direction_x;
-                    candidates.line_start_y[position] = point_y + standoff * line_direction_y;
-                    candidates.line_end_x[position] = center_x - edge_distance * line_direction_x;
-                    candidates.line_end_y[position] = center_y - edge_distance * line_direction_y;
+                    candidates.left[position] = left;
+                    candidates.top[position] = top;
+                    candidates.right[position] = right;
+                    candidates.bottom[position] = bottom;
+                    candidates.line_start_x[position] = line_start_x;
+                    candidates.line_start_y[position] = line_start_y;
+                    candidates.line_end_x[position] = line_end_x;
+                    candidates.line_end_y[position] = line_end_y;
                     // The turn is of the line (towards the box's center), which a sideways box bends away from the ray.
                     const line_angle = (Math.atan2(-ay, ax) * 180) / Math.PI;
                     const turn = Math.abs(modulo(line_angle - angle + 180, 360) - 180);
                     candidates.cost[position] =
                         turn * turn_cost + (line_length - shortest_line_length) * LABEL_LENGTH_COST;
+
+                    const { envelopes } = candidates;
+                    envelopes.left[position] = Math.min(left, line_start_x, line_end_x);
+                    envelopes.top[position] = Math.min(top, line_start_y, line_end_y);
+                    envelopes.right[position] = Math.max(right, line_start_x, line_end_x);
+                    envelopes.bottom[position] = Math.max(bottom, line_start_y, line_end_y);
                     position += 1;
                 }
             }
         }
     }
 
+    const all_places = Array.from({ length: n_candidates }, (_place, place_index) => place_index);
+    for (let label_index = 0; label_index < n_labels; label_index += 1) {
+        set_places_envelope(candidates, label_index, all_places, candidates.label_envelopes);
+    }
     return candidates;
 }
 
@@ -449,6 +675,9 @@ export function box_edge_distance(
     return Math.min(half_width / Math.abs(direction_x), half_height / Math.abs(direction_y));
 }
 
+// The markers of a grid cell without markers.
+const NO_MARKERS: readonly number[] = [];
+
 // Add to the cost of each candidate place of each label the penalties which don't depend on the other labels: its box
 // over a marker or outside the plot area, and its line over a marker. A label's own marker, whose center is at its
 // point (to a thousandth of a pixel, since they may be computed apart), doesn't count.
@@ -459,17 +688,20 @@ function add_labels_static_costs(candidates: LabelCandidates, inputs: PointLabel
         throw new Error(`internal error: inputs of ${String(n_markers)} markers differ in length`);
     }
 
-    // The indices of the markers whose centers are in each grid cell.
-    const markers_per_cell = new Map<string, number[]>();
+    // The indices of the markers whose centers are in each grid cell, by the cell's column, then by its row.
+    const markers_per_cell = new Map<number, Map<number, number[]>>();
     for (let marker_index = 0; marker_index < n_markers; marker_index += 1) {
-        const cell = grid_cell_key(
-            Math.floor((x_per_marker[marker_index] as number) / LABEL_MARKERS_GRID_SIZE),
-            Math.floor((y_per_marker[marker_index] as number) / LABEL_MARKERS_GRID_SIZE),
-        );
-        let cell_markers = markers_per_cell.get(cell);
+        const cell_x = Math.floor((x_per_marker[marker_index] as number) / LABEL_MARKERS_GRID_SIZE);
+        const cell_y = Math.floor((y_per_marker[marker_index] as number) / LABEL_MARKERS_GRID_SIZE);
+        let column_markers = markers_per_cell.get(cell_x);
+        if (column_markers === undefined) {
+            column_markers = new Map<number, number[]>();
+            markers_per_cell.set(cell_x, column_markers);
+        }
+        let cell_markers = column_markers.get(cell_y);
         if (cell_markers === undefined) {
             cell_markers = [];
-            markers_per_cell.set(cell, cell_markers);
+            column_markers.set(cell_y, cell_markers);
         }
         cell_markers.push(marker_index);
     }
@@ -479,10 +711,69 @@ function add_labels_static_costs(candidates: LabelCandidates, inputs: PointLabel
     }
 
     const n_candidates = candidates.n_candidates;
+    // The range of grid cells each place of a label searches, as its first and last column and row.
+    const first_cell_x_per_place = new Float64Array(n_candidates);
+    const last_cell_x_per_place = new Float64Array(n_candidates);
+    const first_cell_y_per_place = new Float64Array(n_candidates);
+    const last_cell_y_per_place = new Float64Array(n_candidates);
     for (let label_index = 0; label_index < x_per_label.length; label_index += 1) {
         const point_x = x_per_label[label_index] as number;
         const point_y = y_per_label[label_index] as number;
-        for (let position = label_index * n_candidates; position < (label_index + 1) * n_candidates; position += 1) {
+        const first_position = label_index * n_candidates;
+
+        // The line ends at the box, so one search covers both. The searches of all the label's places are within the
+        // label's cells, whose markers are looked up once.
+        let label_first_cell_x = Infinity;
+        let label_last_cell_x = -Infinity;
+        let label_first_cell_y = Infinity;
+        let label_last_cell_y = -Infinity;
+        for (let place_index = 0; place_index < n_candidates; place_index += 1) {
+            const position = first_position + place_index;
+            const line_start_x = candidates.line_start_x[position] as number;
+            const line_start_y = candidates.line_start_y[position] as number;
+            const first_cell_x = Math.floor(
+                (Math.min(candidates.left[position] as number, line_start_x) - largest_radius) /
+                    LABEL_MARKERS_GRID_SIZE,
+            );
+            const last_cell_x = Math.floor(
+                (Math.max(candidates.right[position] as number, line_start_x) + largest_radius) /
+                    LABEL_MARKERS_GRID_SIZE,
+            );
+            const first_cell_y = Math.floor(
+                (Math.min(candidates.top[position] as number, line_start_y) - largest_radius) / LABEL_MARKERS_GRID_SIZE,
+            );
+            const last_cell_y = Math.floor(
+                (Math.max(candidates.bottom[position] as number, line_start_y) + largest_radius) /
+                    LABEL_MARKERS_GRID_SIZE,
+            );
+            first_cell_x_per_place[place_index] = first_cell_x;
+            last_cell_x_per_place[place_index] = last_cell_x;
+            first_cell_y_per_place[place_index] = first_cell_y;
+            last_cell_y_per_place[place_index] = last_cell_y;
+            // A search of no cells (or of cells which aren't numbers) finds nothing.
+            if (first_cell_x <= last_cell_x && first_cell_y <= last_cell_y) {
+                label_first_cell_x = Math.min(label_first_cell_x, first_cell_x);
+                label_last_cell_x = Math.max(label_last_cell_x, last_cell_x);
+                label_first_cell_y = Math.min(label_first_cell_y, first_cell_y);
+                label_last_cell_y = Math.max(label_last_cell_y, last_cell_y);
+            }
+        }
+        // The markers of each of the label's cells, by column then by row.
+        const n_label_rows = Math.max(label_last_cell_y - label_first_cell_y + 1, 0);
+        const n_label_columns = Math.max(label_last_cell_x - label_first_cell_x + 1, 0);
+        const markers_per_label_cell = new Array<readonly number[] | undefined>(n_label_columns * n_label_rows);
+        for (let cell_x = label_first_cell_x; cell_x <= label_last_cell_x; cell_x += 1) {
+            const column_markers = markers_per_cell.get(cell_x);
+            if (column_markers !== undefined) {
+                for (let cell_y = label_first_cell_y; cell_y <= label_last_cell_y; cell_y += 1) {
+                    markers_per_label_cell[(cell_x - label_first_cell_x) * n_label_rows + cell_y - label_first_cell_y] =
+                        column_markers.get(cell_y);
+                }
+            }
+        }
+
+        for (let place_index = 0; place_index < n_candidates; place_index += 1) {
+            const position = first_position + place_index;
             const left = candidates.left[position] as number;
             const top = candidates.top[position] as number;
             const right = candidates.right[position] as number;
@@ -497,14 +788,17 @@ function add_labels_static_costs(candidates: LabelCandidates, inputs: PointLabel
                 LABEL_OUTSIDE_PIXEL_COST *
                 (box_area - overlap_area(left, top, right, bottom, 0, 0, plot_width, plot_height));
 
-            // The line ends at the box, so one search covers both.
-            const first_cell_x = Math.floor((Math.min(left, line_start_x) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
-            const last_cell_x = Math.floor((Math.max(right, line_start_x) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
-            const first_cell_y = Math.floor((Math.min(top, line_start_y) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
-            const last_cell_y = Math.floor((Math.max(bottom, line_start_y) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
+            const first_cell_x = first_cell_x_per_place[place_index] as number;
+            const last_cell_x = last_cell_x_per_place[place_index] as number;
+            const first_cell_y = first_cell_y_per_place[place_index] as number;
+            const last_cell_y = last_cell_y_per_place[place_index] as number;
             for (let cell_x = first_cell_x; cell_x <= last_cell_x; cell_x += 1) {
                 for (let cell_y = first_cell_y; cell_y <= last_cell_y; cell_y += 1) {
-                    for (const marker_index of markers_per_cell.get(grid_cell_key(cell_x, cell_y)) ?? []) {
+                    const cell_markers =
+                        markers_per_label_cell[
+                            (cell_x - label_first_cell_x) * n_label_rows + cell_y - label_first_cell_y
+                        ] ?? NO_MARKERS;
+                    for (const marker_index of cell_markers) {
                         const marker_x = x_per_marker[marker_index] as number;
                         const marker_y = y_per_marker[marker_index] as number;
                         if (Math.abs(marker_x - point_x) < 1e-3 && Math.abs(marker_y - point_y) < 1e-3) {
@@ -547,11 +841,6 @@ function add_labels_static_costs(candidates: LabelCandidates, inputs: PointLabel
     }
 }
 
-// The key of the grid cell at the `cell_x` column and `cell_y` row.
-function grid_cell_key(cell_x: number, cell_y: number): string {
-    return `${String(cell_x)},${String(cell_y)}`;
-}
-
 /**
  * Whether a segment passes over a circle (touching doesn't count). A segment of no length is over the circle if its
  * point is.
@@ -592,75 +881,165 @@ export function is_segment_over_circle(
     );
 }
 
-// The cheapest place of a label, given the places of the other labels (ignoring those not placed yet), and its cost.
+// The cheapest place of a label, given the places of the other labels (ignoring those not placed yet), its cost, and
+// the cost of the first place it tries. Ties go to the earlier place, and only a place cheaper than infinity counts (-1
+// if there is none). The first place is any place: a cheap one makes the sums of the other places stop early.
 function cheapest_label_place(
-    candidates: LabelCandidates,
-    place_per_label: readonly number[],
+    placement: LabelsPlacement,
     label_index: number,
-): readonly [number, number] {
-    let best_place_index = -1;
-    let best_cost = Infinity;
-    for (let place_index = 0; place_index < candidates.n_candidates; place_index += 1) {
-        const cost = label_place_cost(candidates, place_per_label, label_index, place_index);
-        if (cost < best_cost) {
-            best_place_index = place_index;
-            best_cost = cost;
+    first_place_index: number,
+): readonly [number, number, number] {
+    const { label_envelopes, n_candidates } = placement.candidates;
+    const n_near_labels = collect_near_labels(
+        placement,
+        label_index,
+        label_envelopes.left[label_index] as number,
+        label_envelopes.top[label_index] as number,
+        label_envelopes.right[label_index] as number,
+        label_envelopes.bottom[label_index] as number,
+    );
+    const first_cost = label_place_cost(placement, label_index, first_place_index, n_near_labels, Infinity, Infinity);
+    let best_place_index = first_cost < Infinity ? first_place_index : -1;
+    let best_cost = first_cost < Infinity ? first_cost : Infinity;
+    for (let place_index = 0; place_index < n_candidates; place_index += 1) {
+        if (place_index !== first_place_index) {
+            const cost = label_place_cost(
+                placement,
+                label_index,
+                place_index,
+                n_near_labels,
+                best_cost,
+                best_place_index,
+            );
+            if (cost < best_cost || (cost === best_cost && place_index < best_place_index)) {
+                best_place_index = place_index;
+                best_cost = cost;
+            }
         }
     }
-    return [best_place_index, best_cost];
+    return [best_place_index, best_cost, first_cost];
 }
 
-// The cost of a label in a place, given the places of the other labels (ignoring those not placed yet).
+// The cost of a label in a place, given the places of the other labels (ignoring those not placed yet). Only the first
+// `n_near_labels` of the `near_labels` may cost it something (see `collect_near_labels`), so only they are added, in
+// order. The costs are never negative, so the sum only grows. It stops once the place can't win against the best place
+// so far (`best_place_index`, which costs `best_cost`): when the sum is above the best cost, or equal to it for a later
+// place. A best cost of infinity at an infinite place index never stops it.
 function label_place_cost(
-    candidates: LabelCandidates,
-    place_per_label: readonly number[],
+    placement: LabelsPlacement,
     label_index: number,
     place_index: number,
+    n_near_labels: number,
+    best_cost: number,
+    best_place_index: number,
 ): number {
-    let cost = candidates.cost[label_index * candidates.n_candidates + place_index] as number;
-    place_per_label.forEach((other_place_index, other_label_index) => {
-        if (other_label_index !== label_index && other_place_index >= 0) {
-            cost += labels_pair_cost(candidates, place_index, label_index, other_place_index, other_label_index);
+    const { candidates, place_per_label, near_labels } = placement;
+    const n_candidates = candidates.n_candidates;
+    const position = label_index * n_candidates + place_index;
+    const is_tie_lost = place_index > best_place_index;
+    let cost = candidates.cost[position] as number;
+    for (let near_index = 0; near_index < n_near_labels; near_index += 1) {
+        if (cost > best_cost || (is_tie_lost && cost === best_cost)) {
+            break;
         }
-    });
+        const other_label_index = near_labels[near_index] as number;
+        const other_position = other_label_index * n_candidates + (place_per_label[other_label_index] as number);
+        if (may_places_cost(candidates, position, other_position)) {
+            cost += labels_pair_cost(candidates, position, other_position);
+        }
+    }
     return cost;
 }
 
+// Collect in the `near_labels` (in order) the other placed labels which may cost something to a label in a place
+// within an envelope (`left`, `top`, `right`, `bottom`): those whose envelopes overlap it (see `Envelopes`).
+// Return how many there are.
+function collect_near_labels(
+    placement: LabelsPlacement,
+    label_index: number,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number,
+): number {
+    const { candidates, place_per_label, near_labels } = placement;
+    const { n_candidates, envelopes } = candidates;
+    let n_near_labels = 0;
+    for (let other_label_index = 0; other_label_index < place_per_label.length; other_label_index += 1) {
+        const other_place_index = place_per_label[other_label_index] as number;
+        if (other_label_index !== label_index && other_place_index >= 0) {
+            const other_position = other_label_index * n_candidates + other_place_index;
+            if (
+                (envelopes.left[other_position] as number) < right &&
+                left < (envelopes.right[other_position] as number) &&
+                (envelopes.top[other_position] as number) < bottom &&
+                top < (envelopes.bottom[other_position] as number)
+            ) {
+                near_labels[n_near_labels] = other_label_index;
+                n_near_labels += 1;
+            }
+        }
+    }
+    return n_near_labels;
+}
+
+// Whether two places of labels (at their `first_position` and `second_position` in the candidates) may cost each other
+// something (see `Envelopes`).
+function may_places_cost(candidates: LabelCandidates, first_position: number, second_position: number): boolean {
+    return do_envelopes_overlap(candidates.envelopes, first_position, candidates.envelopes, second_position);
+}
+
 // Whether two labels interact: they cost each other something in their current places, or one is in the way of one of
-// the other's cheapest places (its `joint_places_per_label`).
+// the other's cheapest places (its `joint_places_per_label`). They don't if the envelopes of the places each tries in a
+// joint move don't overlap (see `Envelopes`).
 function do_labels_interact(
-    candidates: LabelCandidates,
-    place_per_label: readonly number[],
-    joint_places_per_label: readonly (readonly number[])[],
+    placement: LabelsPlacement,
     first_label_index: number,
     second_label_index: number,
 ): boolean {
-    const first_place_index = place_per_label[first_label_index] as number;
-    const second_place_index = place_per_label[second_label_index] as number;
-    return (
-        labels_pair_cost(candidates, first_place_index, first_label_index, second_place_index, second_label_index) >
-            0 ||
-        (joint_places_per_label[first_label_index] as readonly number[]).some(
-            (place_index) =>
-                labels_pair_cost(candidates, place_index, first_label_index, second_place_index, second_label_index) >
-                0,
-        ) ||
-        (joint_places_per_label[second_label_index] as readonly number[]).some(
-            (place_index) =>
-                labels_pair_cost(candidates, first_place_index, first_label_index, place_index, second_label_index) > 0,
+    const { candidates, place_per_label, joint_places_per_label } = placement;
+    const n_candidates = candidates.n_candidates;
+    const first_position = first_label_index * n_candidates + (place_per_label[first_label_index] as number);
+    const second_position = second_label_index * n_candidates + (place_per_label[second_label_index] as number);
+    if (
+        !do_envelopes_overlap(
+            placement.tried_envelopes,
+            first_label_index,
+            placement.tried_envelopes,
+            second_label_index,
         )
+    ) {
+        return false;
+    }
+    return (
+        does_pair_cost(candidates, first_position, second_position) ||
+        (joint_places_per_label[first_label_index] as readonly number[]).some((place_index) =>
+            does_pair_cost(candidates, first_label_index * n_candidates + place_index, second_position),
+        ) ||
+        (joint_places_per_label[second_label_index] as readonly number[]).some((place_index) =>
+            does_pair_cost(candidates, first_position, second_label_index * n_candidates + place_index),
+        )
+    );
+}
+
+// Whether two places of labels (at their `first_position` and `second_position` in the candidates) cost each other
+// something.
+function does_pair_cost(candidates: LabelCandidates, first_position: number, second_position: number): boolean {
+    return (
+        may_places_cost(candidates, first_position, second_position) &&
+        labels_pair_cost(candidates, first_position, second_position) > 0
     );
 }
 
 // Move two labels together to their cheapest pair of places, if it is cheaper than their current places. Each label
 // tries its current place and its cheapest places (its `joint_places_per_label`). Return whether they moved.
 function move_labels_together(
-    candidates: LabelCandidates,
-    place_per_label: number[],
-    joint_places_per_label: readonly (readonly number[])[],
+    placement: LabelsPlacement,
     first_label_index: number,
     second_label_index: number,
 ): boolean {
+    const { candidates, place_per_label, joint_places_per_label } = placement;
+    const n_candidates = candidates.n_candidates;
     const current_first_place_index = place_per_label[first_label_index] as number;
     const current_second_place_index = place_per_label[second_label_index] as number;
     const first_places = [
@@ -673,65 +1052,108 @@ function move_labels_together(
     ];
 
     // The cost of each tried place of each of the two labels, without the cost of the pair itself.
-    const first_cost_per_place = first_places.map(
-        (place_index) =>
-            label_place_cost(candidates, place_per_label, first_label_index, place_index) -
-            labels_pair_cost(
-                candidates,
-                place_index,
-                first_label_index,
-                current_second_place_index,
-                second_label_index,
-            ),
+    const first_cost_per_place = tried_places_costs(
+        placement,
+        first_label_index,
+        first_places,
+        second_label_index * n_candidates + current_second_place_index,
     );
-    const second_cost_per_place = second_places.map(
-        (place_index) =>
-            label_place_cost(candidates, place_per_label, second_label_index, place_index) -
-            labels_pair_cost(candidates, place_index, second_label_index, current_first_place_index, first_label_index),
+    const second_cost_per_place = tried_places_costs(
+        placement,
+        second_label_index,
+        second_places,
+        first_label_index * n_candidates + current_first_place_index,
     );
 
-    // The current places come first, so they win ties.
+    // The current places come first, so they win ties. The pair's cost is never negative, so a pair of places whose
+    // own costs already reach the best can't win. Neither can any pair with a first place whose own cost and the
+    // cheapest own cost of the second label reach it.
     let best_first_place_index = current_first_place_index;
     let best_second_place_index = current_second_place_index;
     let best_cost = Infinity;
-    first_places.forEach((first_place_index, first_position) => {
-        second_places.forEach((second_place_index, second_position) => {
-            const cost =
-                (first_cost_per_place[first_position] as number) +
-                (second_cost_per_place[second_position] as number) +
-                labels_pair_cost(
-                    candidates,
-                    first_place_index,
-                    first_label_index,
-                    second_place_index,
-                    second_label_index,
-                );
+    const cheapest_second_cost = Math.min(...second_cost_per_place);
+    for (let first_offset = 0; first_offset < first_places.length; first_offset += 1) {
+        const first_cost = first_cost_per_place[first_offset] as number;
+        if (first_cost + cheapest_second_cost >= best_cost) {
+            continue;
+        }
+        const first_place_index = first_places[first_offset] as number;
+        const first_position = first_label_index * n_candidates + first_place_index;
+        for (let second_offset = 0; second_offset < second_places.length; second_offset += 1) {
+            let cost = first_cost + (second_cost_per_place[second_offset] as number);
             if (cost < best_cost) {
-                best_cost = cost;
-                best_first_place_index = first_place_index;
-                best_second_place_index = second_place_index;
+                const second_place_index = second_places[second_offset] as number;
+                const second_position = second_label_index * n_candidates + second_place_index;
+                if (may_places_cost(candidates, first_position, second_position)) {
+                    cost += labels_pair_cost(candidates, first_position, second_position);
+                }
+                if (cost < best_cost) {
+                    best_cost = cost;
+                    best_first_place_index = first_place_index;
+                    best_second_place_index = second_place_index;
+                }
             }
-        });
-    });
+        }
+    }
 
-    place_per_label[first_label_index] = best_first_place_index;
-    place_per_label[second_label_index] = best_second_place_index;
-    return (
-        best_first_place_index !== current_first_place_index || best_second_place_index !== current_second_place_index
-    );
+    const did_first_move = best_first_place_index !== current_first_place_index;
+    const did_second_move = best_second_place_index !== current_second_place_index;
+    if (did_first_move) {
+        move_label(placement, first_label_index, best_first_place_index);
+    }
+    if (did_second_move) {
+        move_label(placement, second_label_index, best_second_place_index);
+    }
+    return did_first_move || did_second_move;
 }
 
-// The cost of two labels in their places: the pixels where their boxes overlap, their lines crossing, and each line
-// crossing the other's box.
-function labels_pair_cost(
-    candidates: LabelCandidates,
-    first_place_index: number,
-    first_label_index: number,
-    second_place_index: number,
-    second_label_index: number,
-): number {
-    const first_position = first_label_index * candidates.n_candidates + first_place_index;
-    const second_position = second_label_index * candidates.n_candidates + second_place_index;
+// The cost of each of the places a label tries in a joint move (its current place, then its cheapest places), without
+// the cost of its pair with another label in its place (at its `other_position` in the candidates).
+function tried_places_costs(
+    placement: LabelsPlacement,
+    label_index: number,
+    places: readonly number[],
+    other_position: number,
+): number[] {
+    const { candidates, tried_envelopes, tried_costs, are_tried_costs_stale } = placement;
+    const n_candidates = candidates.n_candidates;
+    const first_tried_index = label_index * places.length;
+    let n_near_labels = -1;
+    places.forEach((place_index, tried_index) => {
+        if (are_tried_costs_stale[first_tried_index + tried_index] === 1) {
+            are_tried_costs_stale[first_tried_index + tried_index] = 0;
+            if (n_near_labels < 0) {
+                n_near_labels = collect_near_labels(
+                    placement,
+                    label_index,
+                    tried_envelopes.left[label_index] as number,
+                    tried_envelopes.top[label_index] as number,
+                    tried_envelopes.right[label_index] as number,
+                    tried_envelopes.bottom[label_index] as number,
+                );
+            }
+            tried_costs[first_tried_index + tried_index] = label_place_cost(
+                placement,
+                label_index,
+                place_index,
+                n_near_labels,
+                Infinity,
+                Infinity,
+            );
+        }
+    });
+    return places.map((place_index, tried_index) => {
+        const position = label_index * n_candidates + place_index;
+        const cost = tried_costs[first_tried_index + tried_index] as number;
+        return may_places_cost(candidates, position, other_position)
+            ? cost - labels_pair_cost(candidates, position, other_position)
+            : cost;
+    });
+}
+
+// The cost of two labels in their places (at their `first_position` and `second_position` in the candidates): the
+// pixels where their boxes overlap, their lines crossing, and each line crossing the other's box.
+function labels_pair_cost(candidates: LabelCandidates, first_position: number, second_position: number): number {
     let cost = overlap_area(
         candidates.left[first_position] as number,
         candidates.top[first_position] as number,
@@ -773,14 +1195,50 @@ function overlap_area(
 // Whether the lines of two labels in their places (at their `first_position` and `second_position` in the candidates)
 // cross (touching doesn't count).
 function do_lines_cross(candidates: LabelCandidates, first_position: number, second_position: number): boolean {
-    const first_start_x = candidates.line_start_x[first_position] as number;
-    const first_start_y = candidates.line_start_y[first_position] as number;
-    const first_end_x = candidates.line_end_x[first_position] as number;
-    const first_end_y = candidates.line_end_y[first_position] as number;
-    const second_start_x = candidates.line_start_x[second_position] as number;
-    const second_start_y = candidates.line_start_y[second_position] as number;
-    const second_end_x = candidates.line_end_x[second_position] as number;
-    const second_end_y = candidates.line_end_y[second_position] as number;
+    return do_segments_cross(
+        candidates.line_start_x[first_position] as number,
+        candidates.line_start_y[first_position] as number,
+        candidates.line_end_x[first_position] as number,
+        candidates.line_end_y[first_position] as number,
+        candidates.line_start_x[second_position] as number,
+        candidates.line_start_y[second_position] as number,
+        candidates.line_end_x[second_position] as number,
+        candidates.line_end_y[second_position] as number,
+    );
+}
+
+/**
+ * Whether two segments cross (touching doesn't count). Segments whose bounding boxes don't overlap don't cross, even
+ * if they are so nearly on one line that the rounding of their turns would see them cross.
+ *
+ * @param first_start_x The X of the first segment's start.
+ * @param first_start_y The Y of the first segment's start.
+ * @param first_end_x The X of the first segment's end.
+ * @param first_end_y The Y of the first segment's end.
+ * @param second_start_x The X of the second segment's start.
+ * @param second_start_y The Y of the second segment's start.
+ * @param second_end_x The X of the second segment's end.
+ * @param second_end_y The Y of the second segment's end.
+ * @returns Whether the segments cross.
+ */
+export function do_segments_cross(
+    first_start_x: number,
+    first_start_y: number,
+    first_end_x: number,
+    first_end_y: number,
+    second_start_x: number,
+    second_start_y: number,
+    second_end_x: number,
+    second_end_y: number,
+): boolean {
+    if (
+        Math.max(first_start_x, first_end_x) <= Math.min(second_start_x, second_end_x) ||
+        Math.max(second_start_x, second_end_x) <= Math.min(first_start_x, first_end_x) ||
+        Math.max(first_start_y, first_end_y) <= Math.min(second_start_y, second_end_y) ||
+        Math.max(second_start_y, second_end_y) <= Math.min(first_start_y, first_end_y)
+    ) {
+        return false;
+    }
     return (
         turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_start_x, second_start_y) *
             turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_end_x, second_end_y) <
@@ -815,15 +1273,31 @@ function does_line_cross_box(candidates: LabelCandidates, line_position: number,
     const right = candidates.right[box_position] as number;
     const bottom = candidates.bottom[box_position] as number;
 
-    // Clip the line to the box (Liang-Barsky). The part inside the box is from `low_fraction` to `high_fraction`.
+    // Clip the line to the box (Liang-Barsky), by its left, right, top and bottom edges. The part inside the box is
+    // from `low_fraction` to `high_fraction`.
     let low_fraction = 0.0;
     let high_fraction = 1.0;
-    for (const [delta, distance] of [
-        [-delta_x, start_x - left],
-        [delta_x, right - start_x],
-        [-delta_y, start_y - top],
-        [delta_y, bottom - start_y],
-    ] as const) {
+    for (let edge = 0; edge < 4; edge += 1) {
+        let delta: number;
+        let distance: number;
+        switch (edge) {
+            case 0:
+                delta = -delta_x;
+                distance = start_x - left;
+                break;
+            case 1:
+                delta = delta_x;
+                distance = right - start_x;
+                break;
+            case 2:
+                delta = -delta_y;
+                distance = start_y - top;
+                break;
+            default:
+                delta = delta_y;
+                distance = bottom - start_y;
+                break;
+        }
         if (delta === 0) {
             if (distance <= 0) {
                 return false;

@@ -95910,48 +95910,56 @@ function place_point_labels(inputs) {
   const n_joint_places = Math.min(LABEL_JOINT_PLACES_COUNT, n_candidates);
   const joint_places_per_label = Array.from(
     { length: n_labels },
-    (_label, label_index) => sorted_indices(candidates.cost.subarray(label_index * n_candidates, (label_index + 1) * n_candidates)).slice(
-      0,
+    (_label, label_index) => smallest_indices(
+      candidates.cost.subarray(label_index * n_candidates, (label_index + 1) * n_candidates),
       n_joint_places
     )
   );
+  const placement = {
+    candidates,
+    place_per_label,
+    joint_places_per_label,
+    near_labels: new Int32Array(n_labels),
+    is_scan_stale: new Uint8Array(n_labels).fill(1),
+    tried_envelopes: new_envelopes(n_labels),
+    tried_costs: new Float64Array(n_labels * (n_joint_places + 1)),
+    are_tried_costs_stale: new Uint8Array(n_labels * (n_joint_places + 1)).fill(1),
+    n_moves: 0,
+    changed_at: new Int32Array(n_labels)
+  };
   const n_clear_places_per_label = Array.from(
     { length: n_labels },
     (_label, label_index) => candidates.is_clear.subarray(label_index * n_candidates, (label_index + 1) * n_candidates).reduce((count, is_clear) => count + is_clear, 0)
   );
   for (const label_index of sorted_indices(n_clear_places_per_label)) {
-    place_per_label[label_index] = cheapest_label_place(candidates, place_per_label, label_index)[0];
+    const first_place_index = joint_places_per_label[label_index][0];
+    place_per_label[label_index] = cheapest_label_place(placement, label_index, first_place_index)[0];
   }
+  for (let label_index = 0; label_index < n_labels; label_index += 1) {
+    set_tried_envelope(placement, label_index);
+  }
+  const joint_tried_at = new Int32Array(n_labels).fill(-1);
   for (let round = 0; round < LABEL_PLACEMENT_MAX_ROUNDS; round += 1) {
     let did_move = false;
     for (let label_index = 0; label_index < n_labels; label_index += 1) {
-      const current_cost = label_place_cost(
-        candidates,
-        place_per_label,
-        label_index,
-        place_per_label[label_index]
-      );
-      const [place_index, place_cost] = cheapest_label_place(candidates, place_per_label, label_index);
-      if (place_cost < current_cost) {
-        place_per_label[label_index] = place_index;
-        did_move = true;
+      if (placement.is_scan_stale[label_index] === 1) {
+        placement.is_scan_stale[label_index] = 0;
+        const [place_index, place_cost, current_cost] = cheapest_label_place(
+          placement,
+          label_index,
+          place_per_label[label_index]
+        );
+        if (place_cost < current_cost) {
+          move_label(placement, label_index, place_index);
+          did_move = true;
+        }
       }
     }
     for (let first_label_index = 0; first_label_index < n_labels; first_label_index += 1) {
+      const tried_at = joint_tried_at[first_label_index];
+      joint_tried_at[first_label_index] = placement.n_moves;
       for (let second_label_index = first_label_index + 1; second_label_index < n_labels; second_label_index += 1) {
-        if (do_labels_interact(
-          candidates,
-          place_per_label,
-          joint_places_per_label,
-          first_label_index,
-          second_label_index
-        ) && move_labels_together(
-          candidates,
-          place_per_label,
-          joint_places_per_label,
-          first_label_index,
-          second_label_index
-        )) {
+        if ((placement.changed_at[first_label_index] > tried_at || placement.changed_at[second_label_index] > tried_at) && do_labels_interact(placement, first_label_index, second_label_index) && move_labels_together(placement, first_label_index, second_label_index)) {
           did_move = true;
         }
       }
@@ -95970,6 +95978,117 @@ function sorted_indices(values) {
   return Array.from({ length: values.length }, (_value, index) => index).sort(
     (first, second) => values[first] - values[second]
   );
+}
+function smallest_indices(values, count) {
+  for (let index = 0; index < values.length; index += 1) {
+    if (Number.isNaN(values[index])) {
+      return sorted_indices(values).slice(0, count);
+    }
+  }
+  const indices = [];
+  for (let index = 0; index < values.length; index += 1) {
+    const value = values[index];
+    if (indices.length < count || value < values[indices[indices.length - 1]]) {
+      if (indices.length === count) {
+        indices.pop();
+      }
+      let position = indices.length;
+      while (position > 0 && values[indices[position - 1]] > value) {
+        position -= 1;
+      }
+      indices.splice(position, 0, index);
+    }
+  }
+  return indices;
+}
+function set_tried_envelope(placement, label_index) {
+  const { candidates, place_per_label, joint_places_per_label, tried_envelopes } = placement;
+  set_places_envelope(
+    candidates,
+    label_index,
+    [place_per_label[label_index], ...joint_places_per_label[label_index]],
+    tried_envelopes
+  );
+}
+function set_places_envelope(candidates, label_index, places, label_envelopes) {
+  const { n_candidates, envelopes } = candidates;
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const place_index of places) {
+    const position = label_index * n_candidates + place_index;
+    const place_left = envelopes.left[position];
+    const place_top = envelopes.top[position];
+    const place_right = envelopes.right[position];
+    const place_bottom = envelopes.bottom[position];
+    if (place_left < left) {
+      left = place_left;
+    }
+    if (place_top < top) {
+      top = place_top;
+    }
+    if (place_right > right) {
+      right = place_right;
+    }
+    if (place_bottom > bottom) {
+      bottom = place_bottom;
+    }
+  }
+  label_envelopes.left[label_index] = left;
+  label_envelopes.top[label_index] = top;
+  label_envelopes.right[label_index] = right;
+  label_envelopes.bottom[label_index] = bottom;
+}
+function move_label(placement, label_index, place_index) {
+  const {
+    candidates,
+    place_per_label,
+    joint_places_per_label,
+    is_scan_stale,
+    tried_envelopes,
+    are_tried_costs_stale,
+    changed_at
+  } = placement;
+  const { n_candidates, label_envelopes, envelopes } = candidates;
+  const n_tried_places = joint_places_per_label[label_index].length + 1;
+  const old_position = label_index * n_candidates + place_per_label[label_index];
+  const new_position = label_index * n_candidates + place_index;
+  place_per_label[label_index] = place_index;
+  set_tried_envelope(placement, label_index);
+  placement.n_moves += 1;
+  is_scan_stale[label_index] = 1;
+  are_tried_costs_stale[label_index * n_tried_places] = 1;
+  changed_at[label_index] = placement.n_moves;
+  for (let other_label_index = 0; other_label_index < place_per_label.length; other_label_index += 1) {
+    if (other_label_index !== label_index) {
+      if (do_envelopes_overlap(label_envelopes, other_label_index, envelopes, old_position) || do_envelopes_overlap(label_envelopes, other_label_index, envelopes, new_position)) {
+        is_scan_stale[other_label_index] = 1;
+      }
+      if (do_envelopes_overlap(tried_envelopes, other_label_index, envelopes, old_position) || do_envelopes_overlap(tried_envelopes, other_label_index, envelopes, new_position)) {
+        const other_places = joint_places_per_label[other_label_index];
+        const first_tried_index = other_label_index * n_tried_places;
+        for (let tried_index = 0; tried_index < n_tried_places; tried_index += 1) {
+          const other_position = other_label_index * n_candidates + (tried_index === 0 ? place_per_label[other_label_index] : other_places[tried_index - 1]);
+          if (may_places_cost(candidates, other_position, old_position) || may_places_cost(candidates, other_position, new_position)) {
+            are_tried_costs_stale[first_tried_index + tried_index] = 1;
+            changed_at[other_label_index] = placement.n_moves;
+          }
+        }
+      }
+    }
+  }
+}
+function new_envelopes(size) {
+  return {
+    left: new Float64Array(size),
+    top: new Float64Array(size),
+    right: new Float64Array(size),
+    bottom: new Float64Array(size)
+  };
+}
+function do_envelopes_overlap(first_envelopes, first_index, second_envelopes, second_index) {
+  return first_envelopes.left[first_index] < second_envelopes.right[second_index] && second_envelopes.left[second_index] < first_envelopes.right[first_index] && first_envelopes.top[first_index] < second_envelopes.bottom[second_index] && second_envelopes.top[second_index] < first_envelopes.bottom[first_index];
 }
 function label_candidates(inputs) {
   const n_labels = inputs.x_per_label.length;
@@ -95990,7 +96109,9 @@ function label_candidates(inputs) {
     line_end_x: new Float64Array(size),
     line_end_y: new Float64Array(size),
     cost: new Float64Array(size),
-    is_clear: new Uint8Array(size).fill(1)
+    is_clear: new Uint8Array(size).fill(1),
+    envelopes: new_envelopes(size),
+    label_envelopes: new_envelopes(n_labels)
   };
   for (let label_index = 0; label_index < n_labels; label_index += 1) {
     const point_x = inputs.x_per_label[label_index];
@@ -96025,23 +96146,40 @@ function label_candidates(inputs) {
             half_width,
             half_height
           );
+          const left = center_x - half_width;
+          const top = center_y - half_height;
+          const right = center_x + half_width;
+          const bottom = center_y + half_height;
+          const line_start_x = point_x + standoff * line_direction_x;
+          const line_start_y = point_y + standoff * line_direction_y;
+          const line_end_x = center_x - edge_distance * line_direction_x;
+          const line_end_y = center_y - edge_distance * line_direction_y;
           candidates.ax[position] = ax;
           candidates.ay[position] = ay;
-          candidates.left[position] = center_x - half_width;
-          candidates.top[position] = center_y - half_height;
-          candidates.right[position] = center_x + half_width;
-          candidates.bottom[position] = center_y + half_height;
-          candidates.line_start_x[position] = point_x + standoff * line_direction_x;
-          candidates.line_start_y[position] = point_y + standoff * line_direction_y;
-          candidates.line_end_x[position] = center_x - edge_distance * line_direction_x;
-          candidates.line_end_y[position] = center_y - edge_distance * line_direction_y;
+          candidates.left[position] = left;
+          candidates.top[position] = top;
+          candidates.right[position] = right;
+          candidates.bottom[position] = bottom;
+          candidates.line_start_x[position] = line_start_x;
+          candidates.line_start_y[position] = line_start_y;
+          candidates.line_end_x[position] = line_end_x;
+          candidates.line_end_y[position] = line_end_y;
           const line_angle = Math.atan2(-ay, ax) * 180 / Math.PI;
           const turn = Math.abs(modulo(line_angle - angle + 180, 360) - 180);
           candidates.cost[position] = turn * turn_cost + (line_length - shortest_line_length) * LABEL_LENGTH_COST;
+          const { envelopes } = candidates;
+          envelopes.left[position] = Math.min(left, line_start_x, line_end_x);
+          envelopes.top[position] = Math.min(top, line_start_y, line_end_y);
+          envelopes.right[position] = Math.max(right, line_start_x, line_end_x);
+          envelopes.bottom[position] = Math.max(bottom, line_start_y, line_end_y);
           position += 1;
         }
       }
     }
+  }
+  const all_places = Array.from({ length: n_candidates }, (_place, place_index) => place_index);
+  for (let label_index = 0; label_index < n_labels; label_index += 1) {
+    set_places_envelope(candidates, label_index, all_places, candidates.label_envelopes);
   }
   return candidates;
 }
@@ -96057,6 +96195,7 @@ function box_edge_distance(direction_x, direction_y, half_width, half_height) {
   }
   return Math.min(half_width / Math.abs(direction_x), half_height / Math.abs(direction_y));
 }
+var NO_MARKERS = [];
 function add_labels_static_costs(candidates, inputs) {
   const { x_per_label, y_per_label, x_per_marker, y_per_marker, radius_per_marker, plot_width, plot_height } = inputs;
   const n_markers = x_per_marker.length;
@@ -96065,14 +96204,17 @@ function add_labels_static_costs(candidates, inputs) {
   }
   const markers_per_cell = /* @__PURE__ */ new Map();
   for (let marker_index = 0; marker_index < n_markers; marker_index += 1) {
-    const cell = grid_cell_key(
-      Math.floor(x_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE),
-      Math.floor(y_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE)
-    );
-    let cell_markers = markers_per_cell.get(cell);
+    const cell_x = Math.floor(x_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE);
+    const cell_y = Math.floor(y_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE);
+    let column_markers = markers_per_cell.get(cell_x);
+    if (column_markers === void 0) {
+      column_markers = /* @__PURE__ */ new Map();
+      markers_per_cell.set(cell_x, column_markers);
+    }
+    let cell_markers = column_markers.get(cell_y);
     if (cell_markers === void 0) {
       cell_markers = [];
-      markers_per_cell.set(cell, cell_markers);
+      column_markers.set(cell_y, cell_markers);
     }
     cell_markers.push(marker_index);
   }
@@ -96081,10 +96223,58 @@ function add_labels_static_costs(candidates, inputs) {
     largest_radius = Math.max(largest_radius, radius_per_marker[marker_index]);
   }
   const n_candidates = candidates.n_candidates;
+  const first_cell_x_per_place = new Float64Array(n_candidates);
+  const last_cell_x_per_place = new Float64Array(n_candidates);
+  const first_cell_y_per_place = new Float64Array(n_candidates);
+  const last_cell_y_per_place = new Float64Array(n_candidates);
   for (let label_index = 0; label_index < x_per_label.length; label_index += 1) {
     const point_x = x_per_label[label_index];
     const point_y = y_per_label[label_index];
-    for (let position = label_index * n_candidates; position < (label_index + 1) * n_candidates; position += 1) {
+    const first_position = label_index * n_candidates;
+    let label_first_cell_x = Infinity;
+    let label_last_cell_x = -Infinity;
+    let label_first_cell_y = Infinity;
+    let label_last_cell_y = -Infinity;
+    for (let place_index = 0; place_index < n_candidates; place_index += 1) {
+      const position = first_position + place_index;
+      const line_start_x = candidates.line_start_x[position];
+      const line_start_y = candidates.line_start_y[position];
+      const first_cell_x = Math.floor(
+        (Math.min(candidates.left[position], line_start_x) - largest_radius) / LABEL_MARKERS_GRID_SIZE
+      );
+      const last_cell_x = Math.floor(
+        (Math.max(candidates.right[position], line_start_x) + largest_radius) / LABEL_MARKERS_GRID_SIZE
+      );
+      const first_cell_y = Math.floor(
+        (Math.min(candidates.top[position], line_start_y) - largest_radius) / LABEL_MARKERS_GRID_SIZE
+      );
+      const last_cell_y = Math.floor(
+        (Math.max(candidates.bottom[position], line_start_y) + largest_radius) / LABEL_MARKERS_GRID_SIZE
+      );
+      first_cell_x_per_place[place_index] = first_cell_x;
+      last_cell_x_per_place[place_index] = last_cell_x;
+      first_cell_y_per_place[place_index] = first_cell_y;
+      last_cell_y_per_place[place_index] = last_cell_y;
+      if (first_cell_x <= last_cell_x && first_cell_y <= last_cell_y) {
+        label_first_cell_x = Math.min(label_first_cell_x, first_cell_x);
+        label_last_cell_x = Math.max(label_last_cell_x, last_cell_x);
+        label_first_cell_y = Math.min(label_first_cell_y, first_cell_y);
+        label_last_cell_y = Math.max(label_last_cell_y, last_cell_y);
+      }
+    }
+    const n_label_rows = Math.max(label_last_cell_y - label_first_cell_y + 1, 0);
+    const n_label_columns = Math.max(label_last_cell_x - label_first_cell_x + 1, 0);
+    const markers_per_label_cell = new Array(n_label_columns * n_label_rows);
+    for (let cell_x = label_first_cell_x; cell_x <= label_last_cell_x; cell_x += 1) {
+      const column_markers = markers_per_cell.get(cell_x);
+      if (column_markers !== void 0) {
+        for (let cell_y = label_first_cell_y; cell_y <= label_last_cell_y; cell_y += 1) {
+          markers_per_label_cell[(cell_x - label_first_cell_x) * n_label_rows + cell_y - label_first_cell_y] = column_markers.get(cell_y);
+        }
+      }
+    }
+    for (let place_index = 0; place_index < n_candidates; place_index += 1) {
+      const position = first_position + place_index;
       const left = candidates.left[position];
       const top = candidates.top[position];
       const right = candidates.right[position];
@@ -96095,13 +96285,14 @@ function add_labels_static_costs(candidates, inputs) {
       const line_end_y = candidates.line_end_y[position];
       const box_area = (right - left) * (bottom - top);
       let cost = LABEL_OUTSIDE_PIXEL_COST * (box_area - overlap_area(left, top, right, bottom, 0, 0, plot_width, plot_height));
-      const first_cell_x = Math.floor((Math.min(left, line_start_x) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
-      const last_cell_x = Math.floor((Math.max(right, line_start_x) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
-      const first_cell_y = Math.floor((Math.min(top, line_start_y) - largest_radius) / LABEL_MARKERS_GRID_SIZE);
-      const last_cell_y = Math.floor((Math.max(bottom, line_start_y) + largest_radius) / LABEL_MARKERS_GRID_SIZE);
+      const first_cell_x = first_cell_x_per_place[place_index];
+      const last_cell_x = last_cell_x_per_place[place_index];
+      const first_cell_y = first_cell_y_per_place[place_index];
+      const last_cell_y = last_cell_y_per_place[place_index];
       for (let cell_x = first_cell_x; cell_x <= last_cell_x; cell_x += 1) {
         for (let cell_y = first_cell_y; cell_y <= last_cell_y; cell_y += 1) {
-          for (const marker_index of markers_per_cell.get(grid_cell_key(cell_x, cell_y)) ?? []) {
+          const cell_markers = markers_per_label_cell[(cell_x - label_first_cell_x) * n_label_rows + cell_y - label_first_cell_y] ?? NO_MARKERS;
+          for (const marker_index of cell_markers) {
             const marker_x = x_per_marker[marker_index];
             const marker_y = y_per_marker[marker_index];
             if (Math.abs(marker_x - point_x) < 1e-3 && Math.abs(marker_y - point_y) < 1e-3) {
@@ -96137,9 +96328,6 @@ function add_labels_static_costs(candidates, inputs) {
     }
   }
 }
-function grid_cell_key(cell_x, cell_y) {
-  return `${String(cell_x)},${String(cell_y)}`;
-}
 function is_segment_over_circle(start_x, start_y, end_x, end_y, center_x, center_y, radius) {
   const delta_x = end_x - start_x;
   const delta_y = end_y - start_y;
@@ -96152,37 +96340,99 @@ function is_segment_over_circle(start_x, start_y, end_x, end_y, center_x, center
   const nearest_y = start_y + fraction * delta_y;
   return (nearest_x - center_x) * (nearest_x - center_x) + (nearest_y - center_y) * (nearest_y - center_y) < radius * radius;
 }
-function cheapest_label_place(candidates, place_per_label, label_index) {
-  let best_place_index = -1;
-  let best_cost = Infinity;
-  for (let place_index = 0; place_index < candidates.n_candidates; place_index += 1) {
-    const cost = label_place_cost(candidates, place_per_label, label_index, place_index);
-    if (cost < best_cost) {
-      best_place_index = place_index;
-      best_cost = cost;
+function cheapest_label_place(placement, label_index, first_place_index) {
+  const { label_envelopes, n_candidates } = placement.candidates;
+  const n_near_labels = collect_near_labels(
+    placement,
+    label_index,
+    label_envelopes.left[label_index],
+    label_envelopes.top[label_index],
+    label_envelopes.right[label_index],
+    label_envelopes.bottom[label_index]
+  );
+  const first_cost = label_place_cost(placement, label_index, first_place_index, n_near_labels, Infinity, Infinity);
+  let best_place_index = first_cost < Infinity ? first_place_index : -1;
+  let best_cost = first_cost < Infinity ? first_cost : Infinity;
+  for (let place_index = 0; place_index < n_candidates; place_index += 1) {
+    if (place_index !== first_place_index) {
+      const cost = label_place_cost(
+        placement,
+        label_index,
+        place_index,
+        n_near_labels,
+        best_cost,
+        best_place_index
+      );
+      if (cost < best_cost || cost === best_cost && place_index < best_place_index) {
+        best_place_index = place_index;
+        best_cost = cost;
+      }
     }
   }
-  return [best_place_index, best_cost];
+  return [best_place_index, best_cost, first_cost];
 }
-function label_place_cost(candidates, place_per_label, label_index, place_index) {
-  let cost = candidates.cost[label_index * candidates.n_candidates + place_index];
-  place_per_label.forEach((other_place_index, other_label_index) => {
-    if (other_label_index !== label_index && other_place_index >= 0) {
-      cost += labels_pair_cost(candidates, place_index, label_index, other_place_index, other_label_index);
+function label_place_cost(placement, label_index, place_index, n_near_labels, best_cost, best_place_index) {
+  const { candidates, place_per_label, near_labels } = placement;
+  const n_candidates = candidates.n_candidates;
+  const position = label_index * n_candidates + place_index;
+  const is_tie_lost = place_index > best_place_index;
+  let cost = candidates.cost[position];
+  for (let near_index = 0; near_index < n_near_labels; near_index += 1) {
+    if (cost > best_cost || is_tie_lost && cost === best_cost) {
+      break;
     }
-  });
+    const other_label_index = near_labels[near_index];
+    const other_position = other_label_index * n_candidates + place_per_label[other_label_index];
+    if (may_places_cost(candidates, position, other_position)) {
+      cost += labels_pair_cost(candidates, position, other_position);
+    }
+  }
   return cost;
 }
-function do_labels_interact(candidates, place_per_label, joint_places_per_label, first_label_index, second_label_index) {
-  const first_place_index = place_per_label[first_label_index];
-  const second_place_index = place_per_label[second_label_index];
-  return labels_pair_cost(candidates, first_place_index, first_label_index, second_place_index, second_label_index) > 0 || joint_places_per_label[first_label_index].some(
-    (place_index) => labels_pair_cost(candidates, place_index, first_label_index, second_place_index, second_label_index) > 0
+function collect_near_labels(placement, label_index, left, top, right, bottom) {
+  const { candidates, place_per_label, near_labels } = placement;
+  const { n_candidates, envelopes } = candidates;
+  let n_near_labels = 0;
+  for (let other_label_index = 0; other_label_index < place_per_label.length; other_label_index += 1) {
+    const other_place_index = place_per_label[other_label_index];
+    if (other_label_index !== label_index && other_place_index >= 0) {
+      const other_position = other_label_index * n_candidates + other_place_index;
+      if (envelopes.left[other_position] < right && left < envelopes.right[other_position] && envelopes.top[other_position] < bottom && top < envelopes.bottom[other_position]) {
+        near_labels[n_near_labels] = other_label_index;
+        n_near_labels += 1;
+      }
+    }
+  }
+  return n_near_labels;
+}
+function may_places_cost(candidates, first_position, second_position) {
+  return do_envelopes_overlap(candidates.envelopes, first_position, candidates.envelopes, second_position);
+}
+function do_labels_interact(placement, first_label_index, second_label_index) {
+  const { candidates, place_per_label, joint_places_per_label } = placement;
+  const n_candidates = candidates.n_candidates;
+  const first_position = first_label_index * n_candidates + place_per_label[first_label_index];
+  const second_position = second_label_index * n_candidates + place_per_label[second_label_index];
+  if (!do_envelopes_overlap(
+    placement.tried_envelopes,
+    first_label_index,
+    placement.tried_envelopes,
+    second_label_index
+  )) {
+    return false;
+  }
+  return does_pair_cost(candidates, first_position, second_position) || joint_places_per_label[first_label_index].some(
+    (place_index) => does_pair_cost(candidates, first_label_index * n_candidates + place_index, second_position)
   ) || joint_places_per_label[second_label_index].some(
-    (place_index) => labels_pair_cost(candidates, first_place_index, first_label_index, place_index, second_label_index) > 0
+    (place_index) => does_pair_cost(candidates, first_position, second_label_index * n_candidates + place_index)
   );
 }
-function move_labels_together(candidates, place_per_label, joint_places_per_label, first_label_index, second_label_index) {
+function does_pair_cost(candidates, first_position, second_position) {
+  return may_places_cost(candidates, first_position, second_position) && labels_pair_cost(candidates, first_position, second_position) > 0;
+}
+function move_labels_together(placement, first_label_index, second_label_index) {
+  const { candidates, place_per_label, joint_places_per_label } = placement;
+  const n_candidates = candidates.n_candidates;
   const current_first_place_index = place_per_label[first_label_index];
   const current_second_place_index = place_per_label[second_label_index];
   const first_places = [
@@ -96193,44 +96443,90 @@ function move_labels_together(candidates, place_per_label, joint_places_per_labe
     current_second_place_index,
     ...joint_places_per_label[second_label_index]
   ];
-  const first_cost_per_place = first_places.map(
-    (place_index) => label_place_cost(candidates, place_per_label, first_label_index, place_index) - labels_pair_cost(
-      candidates,
-      place_index,
-      first_label_index,
-      current_second_place_index,
-      second_label_index
-    )
+  const first_cost_per_place = tried_places_costs(
+    placement,
+    first_label_index,
+    first_places,
+    second_label_index * n_candidates + current_second_place_index
   );
-  const second_cost_per_place = second_places.map(
-    (place_index) => label_place_cost(candidates, place_per_label, second_label_index, place_index) - labels_pair_cost(candidates, place_index, second_label_index, current_first_place_index, first_label_index)
+  const second_cost_per_place = tried_places_costs(
+    placement,
+    second_label_index,
+    second_places,
+    first_label_index * n_candidates + current_first_place_index
   );
   let best_first_place_index = current_first_place_index;
   let best_second_place_index = current_second_place_index;
   let best_cost = Infinity;
-  first_places.forEach((first_place_index, first_position) => {
-    second_places.forEach((second_place_index, second_position) => {
-      const cost = first_cost_per_place[first_position] + second_cost_per_place[second_position] + labels_pair_cost(
-        candidates,
-        first_place_index,
-        first_label_index,
-        second_place_index,
-        second_label_index
-      );
+  const cheapest_second_cost = Math.min(...second_cost_per_place);
+  for (let first_offset = 0; first_offset < first_places.length; first_offset += 1) {
+    const first_cost = first_cost_per_place[first_offset];
+    if (first_cost + cheapest_second_cost >= best_cost) {
+      continue;
+    }
+    const first_place_index = first_places[first_offset];
+    const first_position = first_label_index * n_candidates + first_place_index;
+    for (let second_offset = 0; second_offset < second_places.length; second_offset += 1) {
+      let cost = first_cost + second_cost_per_place[second_offset];
       if (cost < best_cost) {
-        best_cost = cost;
-        best_first_place_index = first_place_index;
-        best_second_place_index = second_place_index;
+        const second_place_index = second_places[second_offset];
+        const second_position = second_label_index * n_candidates + second_place_index;
+        if (may_places_cost(candidates, first_position, second_position)) {
+          cost += labels_pair_cost(candidates, first_position, second_position);
+        }
+        if (cost < best_cost) {
+          best_cost = cost;
+          best_first_place_index = first_place_index;
+          best_second_place_index = second_place_index;
+        }
       }
-    });
-  });
-  place_per_label[first_label_index] = best_first_place_index;
-  place_per_label[second_label_index] = best_second_place_index;
-  return best_first_place_index !== current_first_place_index || best_second_place_index !== current_second_place_index;
+    }
+  }
+  const did_first_move = best_first_place_index !== current_first_place_index;
+  const did_second_move = best_second_place_index !== current_second_place_index;
+  if (did_first_move) {
+    move_label(placement, first_label_index, best_first_place_index);
+  }
+  if (did_second_move) {
+    move_label(placement, second_label_index, best_second_place_index);
+  }
+  return did_first_move || did_second_move;
 }
-function labels_pair_cost(candidates, first_place_index, first_label_index, second_place_index, second_label_index) {
-  const first_position = first_label_index * candidates.n_candidates + first_place_index;
-  const second_position = second_label_index * candidates.n_candidates + second_place_index;
+function tried_places_costs(placement, label_index, places, other_position) {
+  const { candidates, tried_envelopes, tried_costs, are_tried_costs_stale } = placement;
+  const n_candidates = candidates.n_candidates;
+  const first_tried_index = label_index * places.length;
+  let n_near_labels = -1;
+  places.forEach((place_index, tried_index) => {
+    if (are_tried_costs_stale[first_tried_index + tried_index] === 1) {
+      are_tried_costs_stale[first_tried_index + tried_index] = 0;
+      if (n_near_labels < 0) {
+        n_near_labels = collect_near_labels(
+          placement,
+          label_index,
+          tried_envelopes.left[label_index],
+          tried_envelopes.top[label_index],
+          tried_envelopes.right[label_index],
+          tried_envelopes.bottom[label_index]
+        );
+      }
+      tried_costs[first_tried_index + tried_index] = label_place_cost(
+        placement,
+        label_index,
+        place_index,
+        n_near_labels,
+        Infinity,
+        Infinity
+      );
+    }
+  });
+  return places.map((place_index, tried_index) => {
+    const position = label_index * n_candidates + place_index;
+    const cost = tried_costs[first_tried_index + tried_index];
+    return may_places_cost(candidates, position, other_position) ? cost - labels_pair_cost(candidates, position, other_position) : cost;
+  });
+}
+function labels_pair_cost(candidates, first_position, second_position) {
   let cost = overlap_area(
     candidates.left[first_position],
     candidates.top[first_position],
@@ -96258,14 +96554,21 @@ function overlap_area(first_left, first_top, first_right, first_bottom, second_l
   return overlap_width > 0 && overlap_height > 0 ? overlap_width * overlap_height : 0;
 }
 function do_lines_cross(candidates, first_position, second_position) {
-  const first_start_x = candidates.line_start_x[first_position];
-  const first_start_y = candidates.line_start_y[first_position];
-  const first_end_x = candidates.line_end_x[first_position];
-  const first_end_y = candidates.line_end_y[first_position];
-  const second_start_x = candidates.line_start_x[second_position];
-  const second_start_y = candidates.line_start_y[second_position];
-  const second_end_x = candidates.line_end_x[second_position];
-  const second_end_y = candidates.line_end_y[second_position];
+  return do_segments_cross(
+    candidates.line_start_x[first_position],
+    candidates.line_start_y[first_position],
+    candidates.line_end_x[first_position],
+    candidates.line_end_y[first_position],
+    candidates.line_start_x[second_position],
+    candidates.line_start_y[second_position],
+    candidates.line_end_x[second_position],
+    candidates.line_end_y[second_position]
+  );
+}
+function do_segments_cross(first_start_x, first_start_y, first_end_x, first_end_y, second_start_x, second_start_y, second_end_x, second_end_y) {
+  if (Math.max(first_start_x, first_end_x) <= Math.min(second_start_x, second_end_x) || Math.max(second_start_x, second_end_x) <= Math.min(first_start_x, first_end_x) || Math.max(first_start_y, first_end_y) <= Math.min(second_start_y, second_end_y) || Math.max(second_start_y, second_end_y) <= Math.min(first_start_y, first_end_y)) {
+    return false;
+  }
   return turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_start_x, second_start_y) * turn_sign(first_start_x, first_start_y, first_end_x, first_end_y, second_end_x, second_end_y) < 0 && turn_sign(second_start_x, second_start_y, second_end_x, second_end_y, first_start_x, first_start_y) * turn_sign(second_start_x, second_start_y, second_end_x, second_end_y, first_end_x, first_end_y) < 0;
 }
 function turn_sign(start_x, start_y, end_x, end_y, point_x, point_y) {
@@ -96282,12 +96585,27 @@ function does_line_cross_box(candidates, line_position, box_position) {
   const bottom = candidates.bottom[box_position];
   let low_fraction = 0;
   let high_fraction = 1;
-  for (const [delta, distance] of [
-    [-delta_x, start_x - left],
-    [delta_x, right - start_x],
-    [-delta_y, start_y - top],
-    [delta_y, bottom - start_y]
-  ]) {
+  for (let edge = 0; edge < 4; edge += 1) {
+    let delta;
+    let distance;
+    switch (edge) {
+      case 0:
+        delta = -delta_x;
+        distance = start_x - left;
+        break;
+      case 1:
+        delta = delta_x;
+        distance = right - start_x;
+        break;
+      case 2:
+        delta = -delta_y;
+        distance = start_y - top;
+        break;
+      default:
+        delta = delta_y;
+        distance = bottom - start_y;
+        break;
+    }
     if (delta === 0) {
       if (distance <= 0) {
         return false;

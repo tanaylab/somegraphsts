@@ -78,6 +78,8 @@ READ_PYTHON = PYTHONDONTWRITEBYTECODE=1 python scripts/reference/read_python.py
 # The parity fixtures: each graph of the tests of SomeGraphs.jl, with its figure (see `make capture`).
 PARITY = scripts/test/parity
 CAPTURE_COMMIT ?= HEAD
+# The expected offsets of the random cases of the placement of point labels (see `make label_placement_fixture`).
+LABEL_PLACEMENT_FIXTURE = ts/test/label_placement.json
 PYTHON_SCRIPTS = scripts/reference/read_python.py
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
@@ -90,7 +92,7 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
-    clean reference capture
+    clean reference capture label_placement_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -402,6 +404,12 @@ reference: $(REFERENCE_ENV)
 capture: $(JULIA_SCHEMA) $(JULIA_FORMAT_ENV)
 	scripts/parity/capture.sh $(SOMEGRAPHS_JL) $(CAPTURE_COMMIT) $(PARITY)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PARITY)
+
+# Record the offsets which the current placement of point labels gives the labels of its random cases (see
+# ts/test/label_placement_cases.ts), which its tests expect. The gate never runs this.
+label_placement_fixture:
+	$(NODE) scripts/record_label_placement.ts $(LABEL_PLACEMENT_FIXTURE)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(LABEL_PLACEMENT_FIXTURE)
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 
