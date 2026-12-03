@@ -119,16 +119,6 @@
         "hoverlabel": { "align": "left" },
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 29, "l": 54, "r": 13, "t": 11 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [
-                    { "base": 0, "path": "bargap", "rate": 22, "scalar": "height" },
-                    { "base": [0.0, 0.5], "path": "xaxis.domain", "rate": [-0.0, -0.0], "scalar": "width" },
-                    { "base": [0.5, 1.0], "path": "xaxis2.domain", "rate": [-0.0, -0.0], "scalar": "width" }
-                ],
-                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

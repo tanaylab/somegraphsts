@@ -311,20 +311,6 @@
             "yanchor": "top"
         },
         "margin": { "autoexpand": false, "b": 53, "l": 60, "r": 99, "t": 37 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [
-                    { "base": 0, "path": "legend.maxheight", "rate": 87.0, "scalar": "height" },
-                    { "base": 1.0, "path": "legend2.y", "rate": -97.0, "scalar": "height" },
-                    { "base": 0, "path": "legend2.maxheight", "rate": 87.0, "scalar": "height" },
-                    { "base": 1.0, "path": "annotations[3].y", "rate": -97.0, "scalar": "height" },
-                    { "base": 1.0, "path": "legend3.y", "rate": -194.0, "scalar": "height" },
-                    { "base": 0, "path": "legend3.maxheight", "rate": 87.0, "scalar": "height" },
-                    { "base": 1.0, "path": "annotations[4].y", "rate": -194.0, "scalar": "height" }
-                ],
-                "scalars": { "height": { "axis": "y" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": true,

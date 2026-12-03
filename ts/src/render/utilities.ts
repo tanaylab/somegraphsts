@@ -43,7 +43,6 @@ import {
     type Range,
     sind,
     type Size,
-    SOME_GRAPHS_PIXELS_KEY,
 } from "./common.ts";
 import { text_width } from "./text_widths.ts";
 import {
@@ -382,8 +381,6 @@ export interface PlotlyLayout {
     margin: PlotlyMargins;
     /** The text labels placed on the figure. */
     annotations?: PlotlyObject[];
-    /** What the page's script needs, if anything. */
-    meta?: PlotlyObject;
     [key: string]: unknown;
 }
 
@@ -893,19 +890,6 @@ export function push_twin_log_axis_traces(
 }
 
 /**
- * What the page's script needs to keep the pixel sizes of a figure exact, when it is drawn at another size than its
- * layout was built for. Each patch sets a field of the figure to `base + rate * scalar`. Each scalar is computed from
- * the plot's size as drawn (see {@link add_pixel_scalar}). They are written into the layout's `meta` (see
- * {@link set_layout_pixel_patches}).
- */
-export interface PixelPatches {
-    /** How each scalar is computed, by its name. */
-    readonly scalars: Record<string, PlotlyObject>;
-    /** The patches, in order. */
-    readonly patches: PlotlyObject[];
-}
-
-/**
  * A part of the side panel (a legend or a color bar), before it is placed (see {@link pack_side_panel_parts}).
  */
 export interface SidePanelPart {
@@ -913,11 +897,6 @@ export interface SidePanelPart {
     readonly width: number;
     /** The height, as a fraction of the plot's height. */
     readonly height: number;
-    /**
-     * The pixels of a legend whose `height` is that of its entries, which Plotly draws at this many pixels whatever the
-     * plot's height.
-     */
-    readonly pixel_height: number | null;
     /** The (1-based) column the part is pinned to, if any. */
     readonly column: number | null;
     /** The order in its column, from the top. Ties keep the order of the parts. */
@@ -1157,10 +1136,6 @@ export interface SidePanelPlace {
     readonly x_offset: number;
     /** The top of the part, as a fraction of the plot's height (from its bottom). */
     readonly y_top: number;
-    /** The number of parts above it in its column, each of which adds a vertical gap above it. */
-    readonly n_parts_above: number;
-    /** The sum of the `pixel_height`s of the parts above it in its column which have one. */
-    readonly pixels_above: number;
 }
 
 // The most parts of the side panel for which every split of them into columns is searched.
@@ -1411,8 +1386,6 @@ function side_panel_places(
 
     // The parts of each column are stacked from the top by their `order`. The sort is stable, so ties keep their order.
     const y_top_per_column = new Map<number, number>();
-    const n_parts_per_column = new Map<number, number>();
-    const pixels_per_column = new Map<number, number>();
     const places: SidePanelPlace[] = new Array<SidePanelPlace>(parts.length);
     const ordered_indices = parts
         .map((_part, index) => index)
@@ -1421,18 +1394,8 @@ function side_panel_places(
         const part = parts[part_index] as SidePanelPart;
         const column = column_per_part[part_index] as number;
         const y_top = y_top_per_column.get(column) ?? 1;
-        const n_parts_above = n_parts_per_column.get(column) ?? 0;
-        const pixels_above = pixels_per_column.get(column) ?? 0;
-        places[part_index] = {
-            column,
-            x_offset: x_offset_per_column.get(column) as number,
-            y_top,
-            n_parts_above,
-            pixels_above,
-        };
+        places[part_index] = { column, x_offset: x_offset_per_column.get(column) as number, y_top };
         y_top_per_column.set(column, y_top - part.height - vertical_gap);
-        n_parts_per_column.set(column, n_parts_above + 1);
-        pixels_per_column.set(column, pixels_above + (part.pixel_height ?? 0));
     }
 
     return { places, width: panel_width };
@@ -1850,12 +1813,10 @@ export function legend_side_panel_item(options: {
     const natural_pixel_height =
         legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
     const natural_height = natural_pixel_height / sides_content.plot_size.height;
-    const is_natural_height = legend_configuration.height === null && natural_height < 1;
     return {
         part: {
             width: legend_configuration.width ?? legend_pixel_width(labels, title, legend_configuration),
             height: legend_configuration.height ?? Math.min(natural_height, 1),
-            pixel_height: is_natural_height ? natural_pixel_height : null,
             column: legend_configuration.column,
             order: legend_configuration.order ?? default_order,
         },
@@ -1888,7 +1849,6 @@ function colors_scale_side_panel_item(options: {
         part: {
             width: legend_configuration.width ?? colors_scale_pixel_width(tick_labels, title, legend_configuration),
             height: legend_configuration.height ?? COLORS_SCALE_DEFAULT_HEIGHT,
-            pixel_height: null,
             column: legend_configuration.column,
             order: legend_configuration.order ?? COLORS_SCALE_ORDER,
         },
@@ -1909,21 +1869,18 @@ function colors_scale_side_panel_item(options: {
  * indented to its column, and a transparent background. Plotly doesn't indent the legend's title, so this is drawn as a
  * text label above the legend's (transparent) title. A color bar is placed at its column by its padding.
  *
- * The gaps between the parts of a column are pixels. The `pixel_patches` (if any) record how to keep them exact when
- * the plot is drawn at another height.
- *
  * @param layout The layout.
  * @param figure The configuration of the figure.
  * @param items The items of the side panel.
- * @param options The content of the sides of the plot, and the pixel patches (if any).
+ * @param options The content of the sides of the plot.
  */
 export function place_side_panel(
     layout: PlotlyLayout,
     figure: FigureConfiguration,
     items: readonly SidePanelItem[],
-    options: { readonly sides_content: SidesContent; readonly pixel_patches: PixelPatches | null },
+    options: { readonly sides_content: SidesContent },
 ): void {
-    const { sides_content, pixel_patches } = options;
+    const { sides_content } = options;
     if (items.length === 0) {
         return;
     }
@@ -1939,22 +1896,6 @@ export function place_side_panel(
 
     const annotations = (layout.annotations ??= []);
 
-    // The top of a part below others in its column is below their gaps, and below the legends among them which are as
-    // tall as their entries, which are all pixels. So its `y` (a fraction of the plot's height) is affine in the scalar
-    // `1 / L`, where `L` is the plot's height.
-    const add_y_top_pixel_patch = (path: string, place: SidePanelPlace): void => {
-        if (pixel_patches !== null && place.n_parts_above > 0) {
-            const pixels_above = place.pixels_above + place.n_parts_above * figure.legends_gap;
-            add_pixel_scalar(pixel_patches, "height", "y");
-            add_pixel_patch(pixel_patches, {
-                path,
-                scalar: "height",
-                base: place.y_top + pixels_above / sides_content.plot_size.height,
-                rate: -pixels_above,
-            });
-        }
-    };
-
     items.forEach((item, index) => {
         const place = places[index] as SidePanelPlace;
         if (item.legend !== null) {
@@ -1962,22 +1903,11 @@ export function place_side_panel(
             legend.x = 1;
             legend.xanchor = "left";
             legend.y = place.y_top;
-            add_y_top_pixel_patch(`${item.legend}.y`, place);
             legend.yanchor = "top";
             legend.indentation = panel_offset + place.x_offset;
             legend.bgcolor = NO_COLOR;
             legend.font = { size: item.font_size };
             legend.maxheight = item.part.height;
-            const pixel_height = item.part.pixel_height;
-            if (pixel_patches !== null && pixel_height !== null) {
-                add_pixel_scalar(pixel_patches, "height", "y");
-                add_pixel_patch(pixel_patches, {
-                    path: `${item.legend}.maxheight`,
-                    scalar: "height",
-                    base: 0,
-                    rate: pixel_height,
-                });
-            }
             if (item.title !== null) {
                 legend.title = { text: item.title, font: { color: NO_COLOR, size: item.title_font_size } };
                 annotations.push({
@@ -1993,7 +1923,6 @@ export function place_side_panel(
                     yshift: LEGEND_TITLE_Y_SHIFT,
                     font: { size: item.title_font_size },
                 });
-                add_y_top_pixel_patch(`annotations[${String(annotations.length - 1)}].y`, place);
             }
         } else {
             const color_axis = layout[item.color_axis as string] as PlotlyObject;
@@ -2002,7 +1931,6 @@ export function place_side_panel(
             colorbar.xanchor = "left";
             colorbar.xpad = panel_offset + place.x_offset;
             colorbar.y = place.y_top;
-            add_y_top_pixel_patch(`${item.color_axis as string}.colorbar.y`, place);
             colorbar.yanchor = "top";
             colorbar.ypad = 0;
             colorbar.len = item.part.height;
@@ -2302,84 +2230,6 @@ function too_small_error(
             `which is less than: ${String(least_net_length)}`,
         ].join("\n"),
     );
-}
-
-/**
- * What spans some data units over its own part of an axis, less some gaps (e.g. the entries of a side of a heatmap):
- * the number of its `entries` (each 1 data unit wide), the pixels of its gaps, and its `part` of the axis. Along a plot
- * of length `L` in pixels, its part is `part[0] * L + part[1]` pixels.
- */
-export interface PixelScalarEntries {
-    /** The number of the entries. */
-    readonly entries: number;
-    /** The pixels of the gaps between the entries. */
-    readonly gap_pixels: number;
-    /** The coefficients of the pixels of its part of the axis: the rate of `L`, and the base. */
-    readonly part: readonly [number, number];
-}
-
-/**
- * Add to the pixel patches a scalar of a name, computed from the plot's length `L` in pixels along an axis. By default
- * it is `1 / L`. With `entries`, it is `entries / (part[0] * L + part[1] - gap_pixels)`: the data units per pixel of
- * the entries (see {@link PixelScalarEntries}).
- *
- * @param pixel_patches The pixel patches.
- * @param name The name of the scalar.
- * @param axis The axis along which the plot's length is: `x` or `y`.
- * @param entries What spans the data units of the scalar, if any.
- */
-export function add_pixel_scalar(
-    pixel_patches: PixelPatches,
-    name: string,
-    axis: "x" | "y",
-    entries: PixelScalarEntries | null = null,
-): void {
-    pixel_patches.scalars[name] = entries === null ? { axis } : { axis, ...entries };
-}
-
-/**
- * Add to the pixel patches a patch which sets a field at a path to `base + rate * scalar`, element by element if these
- * are vectors (e.g. a domain). An element which is `null` in both stays `null` (e.g. a break between the segments of a
- * line). The field is of the trace of an index, or else of the layout.
- *
- * @param pixel_patches The pixel patches.
- * @param options The (0-based) index of the trace of the field (by default, the field is of the layout), the path of
- * the field, as Plotly's `update` takes it (e.g. `xaxis2.range` or `shapes[3].x0`), the name of the scalar (which was
- * added by {@link add_pixel_scalar}), the base, and the rate.
- */
-export function add_pixel_patch(
-    pixel_patches: PixelPatches,
-    options: {
-        readonly trace?: number;
-        readonly path: string;
-        readonly scalar: string;
-        readonly base: number | readonly (number | null)[];
-        readonly rate: number | readonly (number | null)[];
-    },
-): void {
-    const { trace, path, scalar, base, rate } = options;
-    if (!Object.hasOwn(pixel_patches.scalars, scalar)) {
-        throw new Error(`internal error: a pixel patch of an unknown scalar: ${scalar}`);
-    }
-    pixel_patches.patches.push(
-        trace === undefined ? { path, scalar, base, rate } : { trace, path, scalar, base, rate },
-    );
-}
-
-/**
- * Write the pixel patches (unless they are `null`, or hold no patches) into the `meta` of a layout (see
- * {@link PixelPatches}).
- *
- * @param layout The layout.
- * @param pixel_patches The pixel patches, if any.
- */
-export function set_layout_pixel_patches(layout: PlotlyLayout, pixel_patches: PixelPatches | null): void {
-    if (pixel_patches !== null && pixel_patches.patches.length > 0) {
-        (layout.meta ??= {})[SOME_GRAPHS_PIXELS_KEY] = {
-            scalars: pixel_patches.scalars,
-            patches: pixel_patches.patches,
-        };
-    }
 }
 
 // Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it.
@@ -3796,34 +3646,6 @@ export function sub_graph_domain_coefficients(sub_graph: SubGraph): DomainCoeffi
     const base = sub_graph_offsets(sub_graph, 1, 0);
     const rate = sub_graph_offsets(sub_graph, 0, 1);
     return base === null || rate === null ? null : { base, rate };
-}
-
-/**
- * Add to the pixel patches how the page's script keeps the domain of an axis exact when the plot is drawn at another
- * size: the domain of its sub-graph (see {@link sub_graph_domain_coefficients}), in the scalar `1 / L` (named `width`
- * or `height`, by the axis). A sub-graph without a domain has nothing to patch.
- *
- * @param pixel_patches The pixel patches.
- * @param options The name of the Plotly axis (e.g. `xaxis2`) and its sub-graph.
- */
-export function add_sub_graph_domain_pixel_patch(
-    pixel_patches: PixelPatches,
-    options: { readonly axis: string; readonly sub_graph: SubGraph },
-): void {
-    const { axis, sub_graph } = options;
-    const coefficients = sub_graph_domain_coefficients(sub_graph);
-    if (coefficients === null) {
-        return;
-    }
-    const axis_letter = axis.startsWith("x") ? "x" : "y";
-    const scalar = axis_letter === "x" ? "width" : "height";
-    add_pixel_scalar(pixel_patches, scalar, axis_letter);
-    add_pixel_patch(pixel_patches, {
-        path: `${axis}.domain`,
-        scalar,
-        base: coefficients.base,
-        rate: coefficients.rate,
-    });
 }
 
 /**

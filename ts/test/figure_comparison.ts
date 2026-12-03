@@ -244,12 +244,6 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     })),
     {
         fixture: "heatmap.reorder.order_by.groups",
-        path: "data[0].meta.some_graphs_hovers.columns",
-        value: ["1.00", "3.00", "", "2.00", "4.00"],
-        reason: INTEGER_HOVERS_REASON,
-    },
-    {
-        fixture: "heatmap.reorder.order_by.groups",
         path: "data[1].customdata",
         value: ["1.00", "3.00", "2.00", "4.00"],
         reason: INTEGER_HOVERS_REASON,

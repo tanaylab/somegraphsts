@@ -100,12 +100,6 @@ function changed_distributions_figure(
     return JSON.parse(JSON.stringify(graph_to_figure(graph))) as { data: PlotlyObject[]; layout: PlotlyObject };
 }
 
-// The paths of the pixel patches of a figure's layout.
-function pixel_patches_paths(layout: PlotlyObject): unknown[] {
-    const meta = layout.meta as { some_graphs_pixels: { patches: PlotlyObject[] } } | undefined;
-    return meta?.some_graphs_pixels.patches.map((patch) => patch.path) ?? [];
-}
-
 describe("validate_graph of a distribution graph", () => {
     it("accepts a valid graph", () => {
         validate_graph(distribution_graph());
@@ -484,7 +478,6 @@ describe("graph_to_figure of a distributions graph", () => {
         assert.equal(first_domain[0], 0);
         assert.ok((first_domain[1] as number) < (second_domain[0] as number));
         assert.equal(second_domain[1], 1);
-        assert.deepEqual(pixel_patches_paths(figure.layout), ["xaxis.domain", "xaxis2.domain"]);
         assert.deepEqual(
             (figure.layout.shapes as PlotlyObject[]).map((shape) => [shape.xref, shape.y0]),
             [
@@ -508,7 +501,6 @@ describe("graph_to_figure of a distributions graph", () => {
         assert.equal((figure.layout.xaxis as PlotlyObject).domain, undefined);
         assert.equal(((figure.layout.xaxis as PlotlyObject).title as PlotlyObject).text, "Density");
         assert.equal(figure.layout.xaxis2, undefined);
-        assert.deepEqual(pixel_patches_paths(figure.layout), ["legend.maxheight"]);
     });
 
     it("overlays histograms half-transparently, keeping the given end of their density range", () => {

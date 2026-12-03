@@ -43,9 +43,6 @@ import {
 import { text_width } from "./text_widths.ts";
 import {
     add_labels,
-    add_pixel_patch,
-    add_pixel_scalar,
-    add_sub_graph_domain_pixel_patch,
     axis_screen_ticks_angle,
     AXIS_TITLE_STANDOFF,
     categorical_legend_labels,
@@ -64,7 +61,6 @@ import {
     legend_side_panel_item,
     masked_values,
     numeric_values,
-    type PixelPatches,
     type PixelsSpent,
     place_side_panel,
     PLOTLY_ANNOTATION_PADDING,
@@ -86,7 +82,6 @@ import {
     set_layout_colorscale,
     set_layout_legend,
     set_layout_margins,
-    set_layout_pixel_patches,
     shared_values_title,
     type SidePanelItem,
     SidesContent,
@@ -379,25 +374,18 @@ function bars_graph_to_figure(graph: BarsGraph): PlotlyFigure {
 function bars_figure(
     graph: AnyBarsGraph,
     traces: readonly PlotlyObject[],
-    options: Omit<BarsLayoutOptions, "size" | "plot_size" | "sides_content" | "has_tick_names" | "pixel_patches">,
+    options: Omit<BarsLayoutOptions, "size" | "plot_size" | "sides_content" | "has_tick_names">,
 ): PlotlyFigure {
     const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
-    // Each pass of the layout records its own pixel patches; the last pass is the final one.
-    const final_pixel_patches: { value: PixelPatches | null } = { value: null };
-    const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) => {
-        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
-        final_pixel_patches.value = pixel_patches;
-        return bars_layout(graph, {
+    const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) =>
+        bars_layout(graph, {
             ...options,
             size,
             plot_size,
             sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
             has_tick_names: graph.data.bars.names !== null,
-            pixel_patches,
-        });
-    });
-    set_layout_pixel_patches(layout, final_pixel_patches.value);
-
+        }),
+    );
     return plotly_figure(traces, layout);
 }
 
@@ -1204,7 +1192,6 @@ interface BarsLayoutOptions {
     readonly annotations_data: readonly AnnotationData[];
     readonly annotations_colors: readonly ConfiguredColors[];
     readonly has_legend_only_traces: boolean;
-    readonly pixel_patches: PixelPatches;
 }
 
 // The title of the values given in the data of a bar graph, if any. The bar axis is titled by the configuration alone,
@@ -1218,7 +1205,7 @@ function data_value_axis_title(graph: AnyBarsGraph): string | null {
 // of the sides is added to the `sides_content`. The side panel holds the legend of the series (if any), then one legend
 // per categorical annotation (in the order of their traces), then the color bars.
 function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLayout {
-    const { plot_size, sides_content, colors, annotations_data, annotations_colors, pixel_patches } = options;
+    const { plot_size, sides_content, colors, annotations_data, annotations_colors } = options;
     const data = graph.data;
     const configuration = graph.configuration;
     const value_axis = configuration.value_axis;
@@ -1287,11 +1274,6 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     // Plotly's gap is a fraction of each position of the bars, whose number divides the bar axis.
     const bars_gap_rate = configuration.bars.gap * n_bar_positions(graph);
     layout.bargap = bars_gap_rate / (is_vertical ? plot_size.width : plot_size.height);
-    if (bars_gap_rate > 0) {
-        const scalar = is_vertical ? "width" : "height";
-        add_pixel_scalar(pixel_patches, scalar, bar_axis_letter);
-        add_pixel_patch(pixel_patches, { path: "bargap", scalar, base: 0, rate: bars_gap_rate });
-    }
 
     // Only a value axis of its own (in separate sub-graphs, even a single one) is titled by its series. When the series
     // share their axes, they are named in the legend instead.
@@ -1320,7 +1302,6 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
             // Mirrored, the 1st axis of each pair grows away from the shared bar axis, which is to its right.
             is_reversed: sub_graphs.is_mirrored && axis_position % 2 === 0,
         });
-        add_sub_graph_domain_pixel_patch(pixel_patches, { axis: value_axis_name, sub_graph });
     });
 
     // The line of a `ZeroPosition` of the bar axis is Plotly's zero line of each value axis, at the zero of every
@@ -1389,7 +1370,6 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         axis_configuration: value_axis,
         sides_content,
         pixel_length,
-        pixel_patches,
     });
 
     const side_panel_items: SidePanelItem[] = [];
@@ -1402,7 +1382,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         set_layout_legend_only_axes(layout);
     }
 
-    place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
+    place_side_panel(layout, figure, side_panel_items, { sides_content });
     set_layout_margins(layout, figure, sides_content);
     return layout;
 }
@@ -1451,7 +1431,7 @@ export function annotations_legends(
  * @param layout The layout.
  * @param options The data of the annotations, the sub-graphs along the values axis, the orientation of the values, the
  * configuration of the axes of the annotations (whose ticks angle and font size are also of their titles), the content
- * of the sides of the plot, the length of the plot along the values axis in pixels, and the pixel patches.
+ * of the sides of the plot, and the length of the plot along the values axis in pixels.
  */
 export function set_layout_annotations(
     layout: PlotlyLayout,
@@ -1462,10 +1442,9 @@ export function set_layout_annotations(
         readonly axis_configuration: AxisConfiguration;
         readonly sides_content: SidesContent;
         readonly pixel_length: number;
-        readonly pixel_patches: PixelPatches;
     },
 ): void {
-    const { values_orientation, axis_configuration, sides_content, pixel_length, pixel_patches } = options;
+    const { values_orientation, axis_configuration, sides_content, pixel_length } = options;
     const values_letter = values_orientation === "VerticalValues" ? "y" : "x";
     options.annotations_data.forEach((annotation_data, annotation_index) => {
         const annotation_axis_name = plotly_axis(values_letter, annotation_index + 1) as string;
@@ -1488,7 +1467,6 @@ export function set_layout_annotations(
             is_tick_axis: false,
             is_plotly_log: false,
         });
-        add_sub_graph_domain_pixel_patch(pixel_patches, { axis: annotation_axis_name, sub_graph });
     });
 }
 

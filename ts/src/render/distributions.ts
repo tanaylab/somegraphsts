@@ -38,7 +38,6 @@ import {
 import { text_width } from "./text_widths.ts";
 import {
     add_labels,
-    add_sub_graph_domain_pixel_patch,
     axis_screen_ticks_angle,
     AXIS_TITLE_STANDOFF,
     CATEGORICAL_LEGEND_ORDER,
@@ -55,7 +54,6 @@ import {
     masked_values,
     NO_COLOR,
     numeric_values,
-    type PixelPatches,
     place_side_panel,
     PLOTLY_ANNOTATION_PADDING,
     plotly_axis,
@@ -75,7 +73,6 @@ import {
     set_layout_axis,
     set_layout_legend,
     set_layout_margins,
-    set_layout_pixel_patches,
     set_layout_twin_log_axis,
     shared_values_title,
     shown_indices,
@@ -679,7 +676,7 @@ function distributions_data_sizing(graph: DistributionsGraph): DataSizing {
 function distribution_figure(
     graph: AnyDistributionGraph,
     traces: PlotlyObject[],
-    options: Omit<DistributionLayoutOptions, "size" | "plot_size" | "sides_content" | "pixel_patches">,
+    options: Omit<DistributionLayoutOptions, "size" | "plot_size" | "sides_content">,
 ): PlotlyFigure {
     const configuration = graph.configuration;
     if (configuration.value_axis.scale.log_base === "Log10Base") {
@@ -695,20 +692,14 @@ function distribution_figure(
         graph instanceof DistributionGraph
             ? default_data_sizing(configuration.figure)
             : distributions_data_sizing(graph);
-    // Each pass of the layout records its own pixel patches; the last pass is the final one.
-    const final_pixel_patches: { value: PixelPatches | null } = { value: null };
-    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
-        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
-        final_pixel_patches.value = pixel_patches;
-        return distribution_layout(graph, {
+    const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) =>
+        distribution_layout(graph, {
             ...options,
             size,
             plot_size,
             sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-            pixel_patches,
-        });
-    });
-    set_layout_pixel_patches(layout, final_pixel_patches.value);
+        }),
+    );
     return plotly_figure(traces, layout);
 }
 
@@ -919,14 +910,13 @@ interface DistributionLayoutOptions {
     readonly values_title: string | null;
     readonly legend_labels: readonly string[];
     readonly has_hovers: boolean;
-    readonly pixel_patches: PixelPatches;
 }
 
 // The layout of a distribution graph of a figure `size`, for a plot of `plot_size` pixels: the figure, the value bands,
 // the value axis, the density axes, the names of the separate sub-graphs of a distributions graph, and the legend of an
 // overlay. The content of the sides is added to the `sides_content`.
 function distribution_layout(graph: AnyDistributionGraph, options: DistributionLayoutOptions): PlotlyLayout {
-    const { size, plot_size, sides_content, legend_labels, pixel_patches } = options;
+    const { size, plot_size, sides_content, legend_labels } = options;
     const configuration = graph.configuration;
     const value_axis = configuration.value_axis;
     const style = configuration.distribution.style;
@@ -994,7 +984,7 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
     if (graph instanceof DistributionGraph) {
         set_layout_distribution_density_axis(layout, graph, { sides_content, shapes });
     } else {
-        set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length, pixel_patches });
+        set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length });
         if (graph.configuration.sub_graphs.separate) {
             push_series_annotations(layout, graph, { sides_content, pixel_length });
         }
@@ -1010,7 +1000,7 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
             default_order: CATEGORICAL_LEGEND_ORDER,
             sides_content,
         });
-        place_side_panel(layout, configuration.figure, [item], { sides_content, pixel_patches });
+        place_side_panel(layout, configuration.figure, [item], { sides_content });
     }
 
     set_layout_margins(layout, configuration.figure, sides_content);
@@ -1111,22 +1101,20 @@ function set_layout_distribution_density_axis(
     }
 }
 
-// Set the Plotly density axes of a distributions graph. Separate sub-graphs have one each, with its domain (which is
-// added to the `pixel_patches`) and no title, since the names of the distributions title them (see
-// `push_series_annotations`). An overlay has one, titled by the data's `density_axis_title` (if any). A histogram or a
-// cumulative curve has density ticks, and the other styles have none. The density range of a cumulative curve covers
-// the values of its distribution, or overlaid, those of the distribution with the most values. So does the widest range
-// of a histogram's labels.
+// Set the Plotly density axes of a distributions graph. Separate sub-graphs have one each, with its domain and no
+// title, since the names of the distributions title them (see `push_series_annotations`). An overlay has one, titled by
+// the data's `density_axis_title` (if any). A histogram or a cumulative curve has density ticks, and the other styles
+// have none. The density range of a cumulative curve covers the values of its distribution, or overlaid, those of the
+// distribution with the most values. So does the widest range of a histogram's labels.
 function set_layout_distributions_density_axes(
     layout: PlotlyLayout,
     graph: DistributionsGraph,
     options: {
         readonly sides_content: SidesContent;
         readonly pixel_length: number;
-        readonly pixel_patches: PixelPatches;
     },
 ): void {
-    const { sides_content, pixel_length, pixel_patches } = options;
+    const { sides_content, pixel_length } = options;
     const configuration = graph.configuration;
     const density_axis = configuration.density_axis;
     const style = configuration.distribution.style;
@@ -1146,7 +1134,6 @@ function set_layout_distributions_density_axes(
         const axis = plotly_axis(density_axis_letter, density_axis_index) as string;
         const sub_graph = distribution_sub_graph(configuration, density_axis_index, n_distributions);
         const domain = plotly_sub_graph_domain(sub_graph, pixel_length);
-        add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
         if (style === "CumulativeDistribution") {
             const n_values = is_separate
                 ? (n_values_per_distribution[density_axis_index - 1] as number)

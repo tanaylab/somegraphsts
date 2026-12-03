@@ -5,7 +5,13 @@ import { describe, it } from "node:test";
 
 import type { PlotlyFigure, PlotlyObject } from "../src/render/common.ts";
 import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
-import { affine_values_at, binary_cells, binary_dtype, padded_cells, side_places } from "../src/render/heatmaps.ts";
+import {
+    affine_values_at,
+    binary_cells,
+    heatmap_cell_hover,
+    padded_cells,
+    side_places,
+} from "../src/render/heatmaps.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
@@ -27,6 +33,11 @@ const ENTRIES_ROWS = [
     [7, 6, 5, 4],
     [8, 9, 10, 11],
 ];
+
+// A text of each entry of the heatmap graph of the tests, by its value, as rows.
+function cells_texts(text_of: (value: number) => string): string[][] {
+    return ENTRIES_ROWS.map((row) => row.map((value) => text_of(value)));
+}
 
 // A valid heatmap graph: 3 rows and 4 columns.
 function heatmap_graph(): HeatmapGraph {
@@ -307,36 +318,12 @@ describe("side_places", () => {
     });
 });
 
-// The typed array of each dtype of a Plotly binary array.
-const BINARY_ARRAY_TYPES: Readonly<Record<string, new (buffer: ArrayBuffer) => ArrayLike<number>>> = {
-    f4: Float32Array,
-    f8: Float64Array,
-    i1: Int8Array,
-    u1: Uint8Array,
-    i2: Int16Array,
-    u2: Uint16Array,
-    i4: Int32Array,
-    u4: Uint32Array,
-};
-
-// The dtype, the numbers and the shape of a Plotly binary array.
-function decoded_binary_array(binary_array: unknown): {
-    readonly dtype: string;
-    readonly values: number[];
-    readonly shape: unknown;
-} {
-    const { dtype, bdata, shape } = binary_array as { dtype: string; bdata: string; shape: unknown };
-    const array_type = BINARY_ARRAY_TYPES[dtype];
-    assert.ok(array_type !== undefined, `unknown dtype: ${dtype}`);
-    const bytes = Uint8Array.from(atob(bdata), (character) => character.charCodeAt(0));
-    return { dtype, values: Array.from(new array_type(bytes.buffer)), shape };
-}
-
 // The numbers of a Plotly binary array of `f4` values, and its shape.
 function decoded_cells(binary_array: unknown): { readonly values: number[]; readonly shape: unknown } {
-    const { dtype, values, shape } = decoded_binary_array(binary_array);
+    const { dtype, bdata, shape } = binary_array as { dtype: string; bdata: string; shape: unknown };
     assert.equal(dtype, "f4");
-    return { values, shape };
+    const bytes = Uint8Array.from(atob(bdata), (character) => character.charCodeAt(0));
+    return { values: Array.from(new Float32Array(bytes.buffer)), shape };
 }
 
 describe("the cells of a heatmap", () => {
@@ -367,38 +354,6 @@ describe("the cells of a heatmap", () => {
             shape: "3,2",
         });
     });
-
-    it("are values of the dtype of their typed array in a binary array, with 0 gaps for integers", () => {
-        for (const [values, dtype] of [
-            [new Float32Array(1), "f4"],
-            [new Float64Array(1), "f8"],
-            [new Int8Array(1), "i1"],
-            [new Uint8Array(1), "u1"],
-            [new Int16Array(1), "i2"],
-            [new Uint16Array(1), "u2"],
-            [new Int32Array(1), "i4"],
-            [new Uint32Array(1), "u4"],
-        ] as const) {
-            assert.equal(binary_dtype(values), dtype);
-        }
-        assert.deepEqual(
-            decoded_binary_array(
-                binary_cells(
-                    [
-                        [-1, Number.NaN],
-                        [2, 3],
-                    ],
-                    "i4",
-                ),
-            ),
-            { dtype: "i4", values: [-1, 0, 2, 3], shape: "2,2" },
-        );
-        assert.deepEqual(decoded_binary_array(binary_cells([[0.1, Number.NaN]], "f8")), {
-            dtype: "f8",
-            values: [0.1, Number.NaN],
-            shape: "1,2",
-        });
-    });
 });
 
 // The figure of a heatmap graph, laid out by a placement (by default, with each side in the order of its entries).
@@ -417,12 +372,6 @@ function heatmap_trace(graph: HeatmapGraph): PlotlyObject {
 // A field of the layout of a figure, as a Plotly object.
 function layout_object(figure: PlotlyFigure, field: string): PlotlyObject {
     return figure.layout[field] as PlotlyObject;
-}
-
-// The pixel patch of a path in the layout's `meta` of a figure.
-function pixel_patch(figure: PlotlyFigure, path: string): PlotlyObject | undefined {
-    const pixels = (layout_object(figure, "meta").some_graphs_pixels as { patches: PlotlyObject[] }).patches;
-    return pixels.find((patch) => patch.path === path);
 }
 
 // A heatmap graph of the tests with the names of its rows and its columns.
@@ -520,24 +469,17 @@ describe("graph_to_figure of a heatmap graph", () => {
         ]);
     });
 
-    it("keeps the gaps their pixels when the plot is drawn at another size", () => {
+    it("keeps the gaps their pixels at another size of the figure", () => {
         const graph = heatmap_graph();
         graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+        graph.configuration.figure.size.width = 1000;
         const figure = heatmap_figure(graph);
-        const pixels = layout_object(figure, "meta").some_graphs_pixels as PlotlyObject;
-        assert.deepEqual(pixels.scalars, {
-            columns: { axis: "x", entries: 4, gap_pixels: 5, part: [1, 0] },
-            width: { axis: "x" },
-            height: { axis: "y" },
-        });
-        assert.deepEqual(pixels.patches, [
-            { trace: 0, path: "x", scalar: "columns", base: [0.5, 1.5, 2.5, 2.5, 3.5, 4.5], rate: [0, 0, 0, 5, 5, 5] },
-            { path: "xaxis.range", scalar: "columns", base: [0.5, 4.5], rate: [0, 5] },
-            { path: "shapes[0].x0", scalar: "columns", base: 2.5, rate: 0 },
-            { path: "shapes[0].y0", scalar: "height", base: 0, rate: 0 },
-            { path: "shapes[0].x1", scalar: "columns", base: 2.5, rate: 5 },
-            { path: "shapes[0].y1", scalar: "height", base: 1, rate: 0 },
-        ]);
+        // The plot is 1000 - 2 * 10 pixels wide, and its 4 columns share what the gap of 5 pixels leaves of it.
+        const gap = 5 * (4 / (980 - 5));
+        assert.deepEqual((figure.data[0] as PlotlyObject).x, [0.5, 1.5, 2.5, 2.5 + gap, 3.5 + gap, 4.5 + gap]);
+        assert.deepEqual(layout_object(figure, "xaxis").range, [0.5, 4.5 + gap]);
+        const [shape] = figure.layout.shapes as PlotlyObject[];
+        assert.deepEqual([shape?.x0, shape?.x1], [2.5, 2.5 + gap]);
     });
 
     it("alternates the names between the two sides of each axis, each with its own tick marks", () => {
@@ -597,18 +539,11 @@ describe("graph_to_figure of a heatmap graph", () => {
         graph.configuration.columns.alternate_names = true;
         graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
         const figure = heatmap_figure(graph);
-        assert.deepEqual(pixel_patch(figure, "xaxis.tickvals"), {
-            path: "xaxis.tickvals",
-            scalar: "columns",
-            base: [1, 3],
-            rate: [0, 5],
-        });
-        assert.deepEqual(pixel_patch(figure, "xaxis3.tickvals"), {
-            path: "xaxis3.tickvals",
-            scalar: "columns",
-            base: [2, 4],
-            rate: [0, 5],
-        });
+        const boundaries = (figure.data[0] as PlotlyObject).x as number[];
+        const gap = (boundaries[3] as number) - (boundaries[2] as number);
+        assert.ok(gap > 0);
+        assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1, 3 + gap]);
+        assert.deepEqual(layout_object(figure, "xaxis3").tickvals, [2, 4 + gap]);
     });
 
     it("draws the dendrogram of a side in the order its entries are shown, whatever the origin", () => {
@@ -684,42 +619,53 @@ describe("graph_to_figure of a heatmap graph", () => {
         assert.deepEqual(layout_object(heatmap_figure(graph), "coloraxis"), { showscale: false, cmin: 0, cmax: 11 });
     });
 
-    it("holds the hovers of the rows, the columns and the cells, with blank gaps", () => {
+    it("draws no hover label for the cells, whose hovers the page shows", () => {
         const graph = named_heatmap_graph();
-        graph.configuration.rows.title = "R";
-        graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
-        graph.data.cells.hover_lines = [
-            new MatrixHoverTexts({ texts: ENTRIES_ROWS.map((row) => row.map((value) => `t${String(value)}`)) }),
-        ];
-        const trace = heatmap_trace(graph);
+        graph.data.cells.hover_lines = [new MatrixHoverTexts({ texts: cells_texts((value) => `t${String(value)}`) })];
+        const figure = heatmap_figure(graph);
+        const trace = figure.data[0] as PlotlyObject;
         assert.equal(trace.hoverinfo, "none");
         assert.equal(trace.hovertemplate, undefined);
-        assert.deepEqual((trace.meta as PlotlyObject).some_graphs_hovers, {
-            rows: ["R: X", "R: Y", "R: Z"],
-            columns: ["A", "B", "", "C", "D"],
-            cells: [
-                {
-                    texts: [
-                        ["t0", "t7", "t8"],
-                        ["t1", "t6", "t9"],
-                        ["", "", ""],
-                        ["t2", "t5", "t10"],
-                        ["t3", "t4", "t11"],
-                    ],
-                },
-            ],
-            z_scale: { regularization: 0, percent: false },
-        });
+        assert.equal(trace.text, undefined);
+        assert.equal(trace.meta, undefined);
+        assert.equal(figure.layout.meta, undefined);
+    });
+});
+
+describe("heatmap_cell_hover", () => {
+    // The hover of the cell of a (0-based) row and column of the heatmap trace's `z`, of a graph laid out with each
+    // side in the order of its entries.
+    function cell_hover(graph: HeatmapGraph, row: number, column: number): string {
+        return heatmap_cell_hover(graph, entries_order_placement(graph), row, column);
+    }
+
+    it("joins the cell's lines, then its row's hover, then its column's hover, each titled", () => {
+        const graph = named_heatmap_graph();
+        assert.equal(cell_hover(heatmap_graph(), 0, 0), "");
+        assert.equal(cell_hover(graph, 2, 3), "Z<br>D");
+        graph.configuration.rows.title = "R";
+        graph.configuration.columns.title = "C";
+        graph.data.cells.hover_lines = [new MatrixHoverTexts({ texts: cells_texts((value) => `t${String(value)}`) })];
+        assert.equal(cell_hover(graph, 2, 3), "t11<br>R: Z<br>C: D");
+        graph.data.rows.entities.names = null;
+        assert.equal(cell_hover(graph, 1, 0), "t7<br>C: A");
     });
 
-    it("holds the values of a line of numbers, the colors for a line of the entries, and the texts of strings", () => {
+    it("gives an empty hover in a gap, and skips the hidden entries", () => {
         const graph = named_heatmap_graph();
         graph.data.rows.entities.mask = [true, false, true];
         graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+        graph.data.cells.hover_lines = [new MatrixHoverTexts({ texts: cells_texts((value) => `t${String(value)}`) })];
+        assert.equal(cell_hover(graph, 1, 1), "t9<br>Z<br>B");
+        assert.equal(cell_hover(graph, 1, 2), "");
+        assert.equal(cell_hover(graph, 1, 3), "t10<br>Z<br>C");
+    });
+
+    it("shows a value of a line as the line's values are shown, whatever the scale of the colors", () => {
+        const graph = heatmap_graph();
         const entries = graph.data.entries.matrix;
         assert.ok(entries !== null);
         graph.data.cells.hover_lines = [
-            new MatrixHoverValues({ values: entries, title: "V" }),
             new MatrixHoverValues({
                 values: new Matrix({
                     values: new Float64Array([0, 3.5, 4, 0.5, 3, 4.5, 1, 2.5, 5, 1.5, 2, 5.5]),
@@ -733,109 +679,34 @@ describe("graph_to_figure of a heatmap graph", () => {
             new MatrixHoverValues({
                 values: new Matrix({ values: Int32Array.from(ENTRIES_ROWS.flat()), rows: 3, columns: 4 }),
             }),
-            new MatrixHoverTexts({ texts: ENTRIES_ROWS.map((row) => row.map((value) => `t${String(value)}`)) }),
-            new MatrixHoverValues({
-                values: ENTRIES_ROWS.map((row) => row.map((value) => `s${String(value)}`)),
-                title: "S",
-            }),
-            new MatrixHoverValues({ values: entries, hover_format: new NumberFormat({ digits: 2 }) }),
+            new MatrixHoverValues({ values: cells_texts((value) => `s${String(value)}`), title: "S" }),
+            new MatrixHoverValues({ values: entries, title: "V" }),
         ];
-        const trace = heatmap_trace(graph);
-        // Only the first line of the entries gives the fallback hover.
-        assert.equal(trace.hovertemplate, "V: %{z:.3g}<extra></extra>");
-        const hovers = (trace.meta as PlotlyObject).some_graphs_hovers as { cells: PlotlyObject[] };
-        assert.deepEqual(
-            hovers.cells.map((line) =>
-                line.values === undefined ? line : { ...line, values: decoded_binary_array(line.values) },
-            ),
-            [
-                { z: true, title: "V", format: { kind: "NumberFormat", sigdigits: 3, separated: true } },
-                {
-                    values: {
-                        dtype: "f8",
-                        values: [0, 4, 0.5, 4.5, Number.NaN, Number.NaN, 1, 5, 1.5, 5.5],
-                        shape: "5,2",
-                    },
-                    title: "W",
-                    format: { kind: "NumberFormat", digits: 1, separated: true },
-                },
-                { values: { dtype: "i4", values: [0, 8, 1, 9, 0, 0, 2, 10, 3, 11], shape: "5,2" } },
-                {
-                    texts: [
-                        ["t0", "t8"],
-                        ["t1", "t9"],
-                        ["", ""],
-                        ["t2", "t10"],
-                        ["t3", "t11"],
-                    ],
-                },
-                {
-                    texts: [
-                        ["S: s0", "S: s8"],
-                        ["S: s1", "S: s9"],
-                        ["", ""],
-                        ["S: s2", "S: s10"],
-                        ["S: s3", "S: s11"],
-                    ],
-                },
-                { z: true, format: { kind: "NumberFormat", digits: 2, separated: true } },
-            ],
-        );
+        const hover = "W: 2.5<br>5<br>S: s5<br>V: 5.00";
+        assert.equal(cell_hover(graph, 1, 2), hover);
+        graph.configuration.entries.colors.scale.log_base = "Log2Base";
+        graph.configuration.entries.colors.scale.log_regularization = 1;
+        graph.configuration.entries.colors.scale.percent = true;
+        assert.equal(cell_hover(graph, 1, 2), hover);
     });
 
-    it("shows the value of the colors in the fallback hover of a line of the entries", () => {
-        // The fallback hover template of a heatmap graph whose entries are a hover line of its cells, changed.
-        function fallback_template(change: (graph: HeatmapGraph, line: MatrixHoverValues) => void): unknown {
-            const graph = heatmap_graph();
-            const matrix = graph.data.entries.matrix;
-            assert.ok(matrix !== null);
-            const line = new MatrixHoverValues({ values: matrix });
-            graph.data.cells.hover_lines = [line];
-            change(graph, line);
-            return heatmap_trace(graph).hovertemplate;
-        }
-        assert.equal(
-            fallback_template(() => undefined),
-            "%{z:.3g}<extra></extra>",
-        );
-        assert.equal(
-            fallback_template((_graph, line) => {
-                line.title = "V";
-                line.hover_format = new NumberFormat({ digits: 1 });
-            }),
-            "V: %{z:.1f}<extra></extra>",
-        );
-        assert.equal(
-            fallback_template((graph) => {
-                graph.configuration.entries.colors.scale.percent = true;
-            }),
-            "%{z:.3g}%<extra></extra>",
-        );
-        for (const [log_base, template] of [
-            ["Log2Base", "<sub>2</sub>%{z:.2f}<extra></extra>"],
-            ["Log10Base", "<sub>10</sub>%{z:.2f}<extra></extra>"],
-        ] as const) {
-            assert.equal(
-                fallback_template((graph) => {
-                    graph.configuration.entries.colors.scale.log_base = log_base;
-                    graph.configuration.entries.colors.scale.log_regularization = 1;
-                }),
-                template,
-            );
-        }
-        assert.equal(
-            fallback_template((graph, line) => {
-                const matrix = new Matrix({ values: new Int32Array([1, 2, 3, 4]), rows: 2, columns: 2 });
-                graph.data.entries.matrix = matrix;
-                line.values = new Matrix({ values: matrix.values, rows: 2, columns: 2 });
-            }),
-            "%{z}<extra></extra>",
-        );
-        assert.equal(
-            fallback_template((_graph, line) => {
-                line.values = ENTRIES_ROWS;
-            }),
-            undefined,
+    it("skips a line which the hover already has, and an empty line", () => {
+        const graph = heatmap_graph();
+        graph.data.cells.hover_lines = [
+            new MatrixHoverTexts({ texts: cells_texts(() => "a") }),
+            new MatrixHoverTexts({ texts: cells_texts(() => "") }),
+            new MatrixHoverTexts({ texts: cells_texts(() => "a") }),
+            new MatrixHoverTexts({ texts: cells_texts(() => "b<br>a") }),
+        ];
+        assert.equal(cell_hover(graph, 0, 0), "a<br>b");
+    });
+
+    it("rejects a position outside the heatmap trace", () => {
+        const graph = heatmap_graph();
+        assert.throws(() => cell_hover(graph, 3, 0), new Error("no position 3 in the 3 rows of the heatmap trace"));
+        assert.throws(
+            () => cell_hover(graph, 0, -1),
+            new Error("no position -1 in the 4 columns of the heatmap trace"),
         );
     });
 });

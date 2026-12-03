@@ -5,23 +5,6 @@
             "coloraxis": "coloraxis",
             "hoverinfo": "none",
             "hoverongaps": false,
-            "meta": {
-                "some_graphs_hovers": {
-                    "cells": [
-                        {
-                            "texts": [
-                                ["ZA", "XA"],
-                                ["ZB", "XB"],
-                                ["ZC", "XC"],
-                                ["ZD", "XD"]
-                            ]
-                        }
-                    ],
-                    "columns": ["A<br>C:A", "B<br>C:B", "C<br>C:C", "D<br>C:D"],
-                    "rows": ["Z<br>R:Z", "X<br>R:X"],
-                    "z_scale": { "percent": false, "regularization": 0.0 }
-                }
-            },
             "name": "",
             "transpose": true,
             "type": "heatmap",
@@ -90,17 +73,6 @@
         "hoverlabel": { "align": "left" },
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 41, "l": 23, "r": 10, "t": 10 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [
-                    { "base": [0.0, 1.0], "path": "yaxis2.domain", "rate": [18.0, -0.0], "scalar": "height" },
-                    { "base": [0.0, 1.0], "path": "xaxis2.domain", "rate": [18.0, -0.0], "scalar": "width" },
-                    { "base": [0.0, 0.0], "path": "yaxis.domain", "rate": [-0.0, 16.0], "scalar": "height" },
-                    { "base": [0.0, 0.0], "path": "xaxis.domain", "rate": [-0.0, 16.0], "scalar": "width" }
-                ],
-                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

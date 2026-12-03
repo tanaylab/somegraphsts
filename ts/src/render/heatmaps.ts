@@ -14,11 +14,8 @@ import {
     type HeatmapSideConfiguration,
     type HeatmapSideData,
     type MatrixHoverLine,
-    type MatrixHoverValues,
     type MaybePixelSize,
     type OrderSource,
-    type ScaleConfiguration,
-    to_wire,
     type TreeSource,
     type ValuesOrientation,
     type VectorValuesData,
@@ -33,13 +30,11 @@ import {
     set_layout_legends,
 } from "./bars.ts";
 import {
-    DEFAULT_HOVER_FORMAT,
     hover_values_texts,
-    plotly_hover_template,
+    joined_hover,
     type PlotlyFigure,
     type PlotlyObject,
     type Size,
-    SOME_GRAPHS_HOVERS_KEY,
     validate_annotation_size,
     validate_annotations,
     validate_colors_configuration,
@@ -52,9 +47,6 @@ import {
     validate_ticks_angle,
 } from "./common.ts";
 import {
-    add_pixel_patch,
-    add_pixel_scalar,
-    add_sub_graph_domain_pixel_patch,
     configured_colors,
     type ConfiguredColors,
     type DataSizing,
@@ -63,7 +55,6 @@ import {
     entities_hovers,
     finalize_layout,
     least_plot_pixel_size,
-    type PixelPatches,
     type PixelsSpent,
     place_side_panel,
     plotly_axis,
@@ -75,7 +66,6 @@ import {
     type PlotlyLayout,
     set_layout_axis,
     set_layout_margins,
-    set_layout_pixel_patches,
     type SidePanelItem,
     SidesContent,
     sub_graph_domain_coefficients,
@@ -87,7 +77,6 @@ import {
 } from "./utilities.ts";
 import {
     InvalidGraphError,
-    is_string_vector,
     location,
     validate_is_above,
     validate_is_at_least,
@@ -159,26 +148,20 @@ export function heatmap_graph_to_figure(graph: HeatmapGraph, placement: HeatmapG
 
     const sizing = heatmap_data_sizing(graph, placement);
     // Each pass of the layout is for its own size of the plot. It places the entries for it, so it has its own traces
-    // of the annotations and the dendrograms, and it records its own pixel patches. The last pass is the final one.
-    const final_pass: {
-        value: {
-            readonly plot_size: Size;
-            readonly pixel_patches: PixelPatches;
-            readonly sides_traces: SidesTraces;
-        } | null;
-    } = { value: null };
+    // of the annotations and the dendrograms. The last pass is the final one.
+    const final_pass: { value: { readonly plot_size: Size; readonly sides_traces: SidesTraces } | null } = {
+        value: null,
+    };
     const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) => {
-        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
         const sides_traces = heatmap_sides_traces(graph, drawings, dendrograms, {
             plot_size,
             next_colors_scale_index: next_colors_scale_index.value,
         });
-        final_pass.value = { plot_size, pixel_patches, sides_traces };
+        final_pass.value = { plot_size, sides_traces };
         return heatmap_layout(graph, drawings, colors, {
             size,
             plot_size,
             sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-            pixel_patches,
             sides_traces,
             dendrograms,
         });
@@ -186,23 +169,12 @@ export function heatmap_graph_to_figure(graph: HeatmapGraph, placement: HeatmapG
     if (final_pass.value === null) {
         throw new Error("internal error: no pass of the layout of a heatmap"); // UNTESTED
     }
-    const { plot_size, pixel_patches, sides_traces } = final_pass.value;
+    const { plot_size, sides_traces } = final_pass.value;
 
     const traces = [heatmap_trace(graph, drawings, colors, plot_size), ...sides_traces.traces];
     for (const side of HEATMAP_SIDES) {
         push_far_names_trace(traces, graph, drawings[side]);
     }
-
-    add_pixel_scalar(pixel_patches, "width", "x");
-    add_pixel_scalar(pixel_patches, "height", "y");
-    for (const side of HEATMAP_SIDES) {
-        add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, {
-            side,
-            plot_size,
-            positions_traces: sides_traces.positions_traces[side],
-        });
-    }
-    set_layout_pixel_patches(layout, pixel_patches);
 
     return plotly_figure(traces, layout);
 }
@@ -779,7 +751,7 @@ function total_gap_pixels(gap_pixels_per_entry: readonly number[]): number {
 // horizontal one.
 const SIDE_LETTERS: Readonly<Record<HeatmapSide, "x" | "y">> = { rows: "y", columns: "x" };
 
-// The dimension of the plot along a side. It is also the name of the pixel scalar of the plot's length along the side.
+// The dimension of the plot along a side.
 const SIDE_DIMENSIONS: Readonly<Record<HeatmapSide, "width" | "height">> = { rows: "height", columns: "width" };
 
 // The origins at which the first entry of a side is at the far end of its axis: at the top, or at the right.
@@ -1083,22 +1055,13 @@ function dendogram_trace(
     };
 }
 
-// A trace which places the entries of a side of a heatmap along the side's axis, in its field of the side's letter:
-// its (0-based) index in the figure, and the values of this field, which are affine in the side's data units per pixel
-// (see `SidePlaces`).
-interface PositionsTrace {
-    readonly index: number;
-    readonly values: AffineValues<number | null>;
-}
-
 // The traces of the annotations and of the dendrograms of a heatmap, for a plot of a size. They follow the heatmap's
 // own trace in the figure: the annotations of each side (see `COLUMNS_FIRST_SIDES`), then the dendrogram of each side
-// (see `HEATMAP_SIDES`). With them are the configured colors of each annotation of each side, the traces which place
-// the entries of each side, and whether some trace is only an entry of a legend.
+// (see `HEATMAP_SIDES`). With them are the configured colors of each annotation of each side, and whether some trace
+// is only an entry of a legend.
 interface SidesTraces {
     readonly traces: readonly PlotlyObject[];
     readonly annotations_colors: Readonly<Record<HeatmapSide, readonly ConfiguredColors[]>>;
-    readonly positions_traces: Readonly<Record<HeatmapSide, readonly PositionsTrace[]>>;
     readonly has_legend_only_traces: boolean;
 }
 
@@ -1117,9 +1080,7 @@ function heatmap_sides_traces(
     const next_legend_index = { value: 0 };
     const has_legend_only_traces = { value: false };
     const annotations_colors: Record<HeatmapSide, ConfiguredColors[]> = { rows: [], columns: [] };
-    const positions_traces: Record<HeatmapSide, PositionsTrace[]> = { rows: [], columns: [] };
 
-    // The heatmap's own trace is the first of the figure, so the index of the last trace pushed is the number of them.
     for (const side of COLUMNS_FIRST_SIDES) {
         const drawing = drawings[side];
         const entities = graph.data[side].entities;
@@ -1146,8 +1107,6 @@ function heatmap_sides_traces(
                     positions,
                 }),
             );
-            // The bars of an annotation are its last trace.
-            positions_traces[side].push({ index: traces.length, values: drawing.centers });
         });
     }
 
@@ -1156,11 +1115,10 @@ function heatmap_sides_traces(
         if (dendrogram !== null) {
             const units_per_pixel = side_units_per_pixel(graph, drawings[side], plot_size);
             traces.push(dendogram_trace(graph, side, dendrogram, units_per_pixel));
-            positions_traces[side].push({ index: traces.length, values: dendrogram.values });
         }
     }
 
-    return { traces, annotations_colors, positions_traces, has_legend_only_traces: has_legend_only_traces.value };
+    return { traces, annotations_colors, has_legend_only_traces: has_legend_only_traces.value };
 }
 
 // The values of the entries of a matrix, row by row.
@@ -1192,13 +1150,12 @@ function shown_cells_mask(graph: HeatmapGraph): boolean[] | null {
 }
 
 // The options of a pass of the layout of a heatmap graph: the figure's size (as the layout states it, either dimension
-// may be `null`), the plot's size in pixels, the content of the sides of the plot, the pixel patches, the traces of
-// the annotations and of the dendrograms for this plot's size, and the dendrograms.
+// may be `null`), the plot's size in pixels, the content of the sides of the plot, the traces of the annotations and
+// of the dendrograms for this plot's size, and the dendrograms.
 interface HeatmapLayoutOptions {
     readonly size: MaybePixelSize;
     readonly plot_size: Size;
     readonly sides_content: SidesContent;
-    readonly pixel_patches: PixelPatches;
     readonly sides_traces: SidesTraces;
     readonly dendrograms: SidesDendrograms;
 }
@@ -1213,7 +1170,7 @@ function heatmap_layout(
     colors: ConfiguredColors,
     options: HeatmapLayoutOptions,
 ): PlotlyLayout {
-    const { size, plot_size, sides_content, pixel_patches, sides_traces } = options;
+    const { size, plot_size, sides_content, sides_traces } = options;
     const { annotations_colors } = sides_traces;
     const figure = graph.configuration.figure;
     const has_hovers =
@@ -1232,7 +1189,7 @@ function heatmap_layout(
     });
 
     for (const side of HEATMAP_SIDES) {
-        set_layout_side_axes(layout, graph, drawings[side], { plot_size, sides_content, pixel_patches });
+        set_layout_side_axes(layout, graph, drawings[side], { plot_size, sides_content });
     }
 
     layout.annotations = [];
@@ -1241,7 +1198,6 @@ function heatmap_layout(
             side,
             plot_size,
             sides_content,
-            pixel_patches,
             dendrogram: options.dendrograms[side],
         });
     }
@@ -1259,7 +1215,7 @@ function heatmap_layout(
         set_layout_legend_only_axes(layout);
     }
 
-    place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
+    place_side_panel(layout, figure, side_panel_items, { sides_content });
     set_layout_margins(layout, figure, sides_content);
     return layout;
 }
@@ -1276,11 +1232,10 @@ function set_layout_side_strips(
         readonly side: HeatmapSide;
         readonly plot_size: Size;
         readonly sides_content: SidesContent;
-        readonly pixel_patches: PixelPatches;
         readonly dendrogram: SideDendrogram | null;
     },
 ): void {
-    const { side, sides_content, pixel_patches, dendrogram } = options;
+    const { side, sides_content, dendrogram } = options;
     const across_side = other_side(side);
     const across_configuration = graph.configuration[across_side];
     const annotations_data = side_annotations(graph.data[side]);
@@ -1297,7 +1252,6 @@ function set_layout_side_strips(
         }),
         sides_content,
         pixel_length,
-        pixel_patches,
     });
 
     if (dendrogram === null) {
@@ -1305,16 +1259,14 @@ function set_layout_side_strips(
     }
     // The axis of the dendrogram is after the axes of the annotations and the heatmap's axis.
     const axis = plotly_axis(SIDE_LETTERS[across_side], annotations_data.length + 2) as string;
-    const sub_graph = heatmap_sub_graph(graph, across_side, 0);
     set_layout_axis(layout, axis, new AxisConfiguration({ show_grid: false, show_ticks: false }), {
         sides_content,
         title: null,
         range: { minimum: 0, maximum: dendrogram.max_height > 0 ? dendrogram.max_height : 1 },
         line_place: null,
-        domain: plotly_sub_graph_domain(sub_graph, pixel_length),
+        domain: plotly_sub_graph_domain(heatmap_sub_graph(graph, across_side, 0), pixel_length),
         is_tick_axis: false,
     });
-    add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
 }
 
 // The entries of a side (e.g. its names, or their positions, in the shown order) which are labelled on its main axis,
@@ -1352,16 +1304,15 @@ function set_layout_side_axes(
     layout: PlotlyLayout,
     graph: HeatmapGraph,
     drawing: SideDrawing,
-    options: { readonly plot_size: Size; readonly sides_content: SidesContent; readonly pixel_patches: PixelPatches },
+    options: { readonly plot_size: Size; readonly sides_content: SidesContent },
 ): void {
-    const { plot_size, sides_content, pixel_patches } = options;
+    const { plot_size, sides_content } = options;
     const { side, letter, names } = drawing;
     const side_configuration = graph.configuration[side];
     const { alternate_names, ticks_angle, ticks_font_size } = side_configuration;
     const centers = affine_values_at(drawing.centers, side_units_per_pixel(graph, drawing, plot_size));
     const range = { minimum: 0.5, maximum: (centers[centers.length - 1] as number) + 0.5 };
-    const sub_graph = heatmap_sub_graph(graph, side, 1);
-    const domain = plotly_sub_graph_domain(sub_graph, plot_size[SIDE_DIMENSIONS[side]]);
+    const domain = plotly_sub_graph_domain(heatmap_sub_graph(graph, side, 1), plot_size[SIDE_DIMENSIONS[side]]);
 
     const axis = plotly_axis(letter, drawing.axis_index) as string;
     set_layout_axis(
@@ -1384,7 +1335,6 @@ function set_layout_side_axes(
             domain,
         },
     );
-    add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
 
     if (names === null || !has_far_names(graph, drawing)) {
         return;
@@ -1401,7 +1351,6 @@ function set_layout_side_axes(
         domain,
         is_far_side: true,
     });
-    add_sub_graph_domain_pixel_patch(pixel_patches, { axis: far_axis, sub_graph });
     const plotly_far_axis = layout[far_axis] as PlotlyObject;
     const main_reference = plotly_axis(letter, drawing.axis_index, { is_short: true, is_forced: true });
     plotly_far_axis.overlaying = main_reference;
@@ -1495,8 +1444,8 @@ function gaps_shapes(graph: HeatmapGraph, drawing: SideDrawing, plot_size: Size)
 }
 
 // The Plotly heatmap trace of a heatmap graph, for a plot of a size: its cells in the padded orders of the rows and the
-// columns (see `SidePlaces`), between their boundaries, with the colors of the entries as `z`, and the hovers of the
-// cells (see `heatmap_scripted_hovers`).
+// columns (see `SidePlaces`), between their boundaries, with the colors of the entries as `z`. Plotly draws no hover
+// label for a cell, since the page shows the cell's hover (see `heatmap_cell_hover`).
 function heatmap_trace(
     graph: HeatmapGraph,
     drawings: SidesDrawings,
@@ -1506,9 +1455,6 @@ function heatmap_trace(
     const { rows, columns } = drawings;
     const n_columns = entries_matrix(graph).columns;
     const final_colors_values = colors.final_colors_values as readonly number[];
-    const scripted_hovers = heatmap_scripted_hovers(graph, drawings);
-    // The hover is built by the page's script. Until it is, the fallback template shows the value of the colors.
-    const hovertemplate = scripted_hovers?.fallback_template ?? null;
     return {
         type: "heatmap",
         name: "",
@@ -1526,12 +1472,10 @@ function heatmap_trace(
         transpose: true,
         xaxis: plotly_axis("x", columns.axis_index, { is_short: true }),
         yaxis: plotly_axis("y", rows.axis_index, { is_short: true }),
-        hovertemplate,
-        hoverinfo: hovertemplate === null ? "none" : null,
+        hoverinfo: "none",
         // The gaps between the groups have no hover.
         hoverongaps: false,
         coloraxis: plotly_axis("color", colors.colors_scale_index),
-        meta: scripted_hovers?.meta ?? null,
     };
 }
 
@@ -1558,304 +1502,96 @@ export function padded_cells<Value>(
     );
 }
 
-// The typed array of each dtype of a Plotly binary array.
-const BINARY_ARRAY_TYPES = {
-    f4: Float32Array,
-    f8: Float64Array,
-    i1: Int8Array,
-    u1: Uint8Array,
-    i2: Int16Array,
-    u2: Uint16Array,
-    i4: Int32Array,
-    u4: Uint32Array,
-} as const;
-
-/** The type of the elements of a Plotly binary array. */
-export type BinaryDtype = keyof typeof BINARY_ARRAY_TYPES;
-
 /**
- * The numbers of the cells of a heatmap (see {@link padded_cells}) as a Plotly binary array of a dtype. A binary array
- * is much smaller and faster to read than JSON numbers. Its bytes are the values column by column, so its shape is the
- * columns by the rows. The default dtype is `f4` (Float32 values), which colors need no more than. A gap cell is given
- * as `NaN`. It stays `NaN` in a floating point dtype, which Plotly draws as blank, and is `0` in an integer one.
+ * The numbers of the cells of a heatmap (see {@link padded_cells}) as a Plotly binary array of `Float32` values (dtype
+ * `f4`), which colors need no more than. A binary array is much smaller and faster to read than JSON numbers. Its bytes
+ * are the values column by column, so its shape is the columns by the rows. A gap cell is given as `NaN`, which Plotly
+ * draws as blank.
  *
  * @param cells The numbers of the cells, column by column.
- * @param dtype The type of the elements of the binary array.
  * @returns The binary array.
  */
-export function binary_cells(cells: readonly (readonly number[])[], dtype: BinaryDtype = "f4"): PlotlyObject {
-    const values = BINARY_ARRAY_TYPES[dtype].from(cells.flat());
+export function binary_cells(cells: readonly (readonly number[])[]): PlotlyObject {
+    const values = Float32Array.from(cells.flat());
     let bytes_text = "";
     for (const byte of new Uint8Array(values.buffer)) {
         bytes_text += String.fromCharCode(byte);
     }
     return {
-        dtype,
+        dtype: "f4",
         bdata: btoa(bytes_text),
         shape: `${String(cells.length)},${String((cells[0] as readonly number[]).length)}`,
     };
 }
 
 /**
- * The dtype of a Plotly binary array which holds the values of a typed array as they are.
+ * The hover of a cell of a heatmap, which the page shows when the cell is hovered. The cell is at a (0-based) row and
+ * column of the `z` of the heatmap trace: positions in the padded orders of the rows and of the columns (see
+ * {@link SidePlaces}). A cell in a blank row or column (a gap between groups) has an empty hover.
  *
- * @param values The values.
- * @returns The dtype.
+ * The hover of any other cell starts with its hover lines, joined by `<br>` in their order. An empty line isn't added,
+ * and neither is a line which the hover already has. A line of values shows the cell's value as the line's values are
+ * shown (see `hover_values_texts`), from the value itself, whatever the scale of the colors. Then come the hover of the
+ * cell's row and the hover of its column (see `entities_hovers`), unless they are empty. The names of each side are
+ * titled by its title (if any).
+ *
+ * @param graph The graph, which must be valid.
+ * @param placement The placement of the rows and the columns which the figure was drawn with.
+ * @param row The (0-based) row of the cell in the trace's `z`.
+ * @param column The (0-based) column of the cell in the trace's `z`.
+ * @returns The hover of the cell.
  */
-export function binary_dtype(values: NumberArray): BinaryDtype {
-    for (const [dtype, array_type] of Object.entries(BINARY_ARRAY_TYPES)) {
-        if (values instanceof array_type) {
-            return dtype as BinaryDtype;
-        }
-    }
-    throw new Error(`internal error: no dtype of a binary array holds a ${values.constructor.name}`); // UNTESTED
-}
-
-// What a heatmap trace holds for the page's script to build the hovers of its cells (see `SOME_GRAPHS_HOVERS_KEY`), in
-// the padded orders of the rows and the columns: the hover of each row and of each column, an entry per hover line of
-// the cells, and the colors scale. A line of the entries' values is `{ z: true, title, format }`, since `z` holds its
-// values (scaled by the colors scale). Any other line is as `padded_hover_line` gives it. The template of the fallback
-// hover shows the value of the colors, if the entries are a line of the hovers. This is `null` if the cells have no
-// hovers at all.
-function heatmap_scripted_hovers(
+export function heatmap_cell_hover(
     graph: HeatmapGraph,
-    drawings: SidesDrawings,
-): { readonly meta: PlotlyObject; readonly fallback_template: string | null } | null {
-    const hover_lines = graph.data.cells.hover_lines;
-    const rows_hovers = padded_hovers(graph, drawings.rows);
-    const columns_hovers = padded_hovers(graph, drawings.columns);
-    if (rows_hovers === null && columns_hovers === null && hover_lines.length === 0) {
-        return null;
+    placement: HeatmapGraphPlacement,
+    row: number,
+    column: number,
+): string {
+    check_placement(graph, placement);
+    const row_index = padded_entry_index(side_drawing(graph, placement, "rows"), row);
+    const column_index = padded_entry_index(side_drawing(graph, placement, "columns"), column);
+    if (row_index === null || column_index === null) {
+        return "";
     }
-
-    const scale = graph.configuration.entries.colors.scale;
-    const matrix = entries_matrix(graph);
-    let fallback_template: string | null = null;
-    const cells: PlotlyObject[] = [];
-    for (const line of hover_lines) {
-        if (line.kind === "MatrixHoverValues" && is_same_matrix(line.values, matrix)) {
-            if (fallback_template === null) {
-                const title_prefix = line.title === null ? "" : `${line.title}: `;
-                fallback_template = `${title_prefix}${scaled_value_template(line, scale)}<extra></extra>`;
-            }
-            cells.push({ z: true, title: line.title, format: hover_values_format(line) });
-        } else {
-            cells.push(padded_hover_line(line, drawings));
-        }
-    }
-
-    const log_base = scale.log_base === "Log2Base" ? 2 : scale.log_base === "Log10Base" ? 10 : null;
-    return {
-        meta: {
-            [SOME_GRAPHS_HOVERS_KEY]: {
-                rows: rows_hovers,
-                columns: columns_hovers,
-                cells,
-                z_scale: { log_base, regularization: scale.log_regularization, percent: scale.percent },
-            },
-        },
-        fallback_template,
-    };
+    const lines_hover = graph.data.cells.hover_lines.reduce(
+        (hover, line) => joined_hover(hover, cell_line_text(line, row_index, column_index)),
+        "",
+    );
+    return [lines_hover, entry_hover(graph, "rows", row_index), entry_hover(graph, "columns", column_index)]
+        .filter((part) => part !== "")
+        .join("<br>");
 }
 
-// The hover of each entry of a side of a heatmap (if any) in its padded order (see `SidePlaces`), an empty one for each
-// blank entry. Its names are titled by the side's title (if any).
-function padded_hovers(graph: HeatmapGraph, drawing: SideDrawing): string[] | null {
-    const hovers = entities_hovers(graph.data[drawing.side].entities, graph.configuration[drawing.side].title);
-    if (hovers === null) {
-        return null;
+// The (0-based) index of the entry of a side of a heatmap at a position of its padded order (see `SidePlaces`), or
+// `null` for a blank entry. Fails unless the padded order has the position.
+function padded_entry_index(drawing: SideDrawing, position: number): number | null {
+    const entry_index = drawing.padded_order[position];
+    if (entry_index === undefined) {
+        throw new Error(
+            `no position ${String(position)} in the ${String(drawing.padded_order.length)} ${drawing.side} of the ` +
+                "heatmap trace",
+        );
     }
-    return drawing.padded_order.map((entry_index) => (entry_index === null ? "" : (hovers[entry_index] as string)));
+    return entry_index;
 }
 
-// The entry of a hover line of the cells which isn't a line of the entries' values, in the padded orders of the rows
-// and the columns. A line of numbers is `{ values, title, format }`: its values as a binary array of their own dtype
-// (see `binary_cells`), with its title and its format (see `hover_values_format`). Any other line is `{ texts }`: the
-// text of each cell (see `hover_line_texts_matrix`), an empty one in a gap. So is a line of strings, which a binary
-// array can't hold.
-function padded_hover_line(line: MatrixHoverLine, drawings: SidesDrawings): PlotlyObject {
-    const { rows, columns } = drawings;
-    if (line.kind === "MatrixHoverValues") {
-        const { values, rows: n_rows, columns: n_columns, layout } = line.values;
-        if (!is_string_vector(values)) {
-            const matrix = new Matrix({ values, rows: n_rows, columns: n_columns, layout });
-            return {
-                values: binary_cells(
-                    padded_cells(rows.padded_order, columns.padded_order, Number.NaN, (row_index, column_index) =>
-                        matrix_entry(matrix, row_index, column_index),
-                    ),
-                    binary_dtype(values),
-                ),
-                title: line.title,
-                format: hover_values_format(line),
-            };
-        }
-    }
-    const texts = hover_line_texts_matrix(line);
-    return {
-        texts: padded_cells(rows.padded_order, columns.padded_order, "", (row_index, column_index) =>
-            matrix_entry(texts, row_index, column_index),
-        ),
-    };
-}
-
-// The format of the values of a hover line, as the page's script takes it: the wire JSON of the line's hover format
-// (see `to_wire`). Without one, it is the `DEFAULT_HOVER_FORMAT` for floating point values. It is `null` for any other
-// values, which are shown in full.
-function hover_values_format(line: MatrixHoverValues): PlotlyObject | null {
-    const hover_format = line.hover_format ?? (is_float_values(line.values.values) ? DEFAULT_HOVER_FORMAT : null);
-    if (hover_format === null) {
-        return null;
-    }
-    return (JSON.parse(to_wire(hover_format).json) as { readonly value: PlotlyObject }).value;
-}
-
-// Whether values are floating point numbers.
-function is_float_values(values: NumberArray | readonly string[]): boolean {
-    return values instanceof Float32Array || values instanceof Float64Array;
-}
-
-// The text of each cell of a hover line of the cells: its text, or its value as text, prefixed by the line's title (if
-// any).
-function hover_line_texts_matrix(line: MatrixHoverLine): Matrix<string[]> {
+// The text of a hover line of the cells of a heatmap for the cell of a (0-based) row and column of the entries: its
+// text, or its value as text, prefixed by the line's title (if any).
+function cell_line_text(line: MatrixHoverLine, row_index: number, column_index: number): string {
     if (line.kind === "MatrixHoverTexts") {
-        return line.texts;
+        return matrix_entry(line.texts, row_index, column_index);
     }
     const { values, rows, columns, layout } = line.values;
-    return new Matrix({
-        values: [...hover_values_texts(values, line.title, line.hover_format)],
-        rows,
-        columns,
-        layout,
-    });
+    // The value alone, in an array of the type of the line's values, so it is shown as they are.
+    const index = layout === "row_major" ? row_index * columns + column_index : column_index * rows + row_index;
+    return hover_values_texts(values.slice(index, index + 1), line.title, line.hover_format)[0] as string;
 }
 
-// Whether 2 matrices are the same: the same object, or the same values in the same layout.
-function is_same_matrix(left: Matrix, right: Matrix): boolean {
-    return left === right || (left.values === right.values && left.layout === right.layout && left.rows === right.rows);
-}
-
-// The Plotly template of the value of the colors of a cell, which `z` holds scaled by the colors `scale`, for a hover
-// line of the entries' values.
-function scaled_value_template(line: MatrixHoverValues, scale: ScaleConfiguration): string {
-    if (line.hover_format !== null) {
-        return plotly_hover_template(line.hover_format, "z");
-    }
-    switch (scale.log_base) {
-        case "Log2Base":
-            return "<sub>2</sub>%{z:.2f}";
-        case "Log10Base":
-            return "<sub>10</sub>%{z:.2f}";
-        case null:
-            break;
-    }
-    if (scale.percent) {
-        return `${plotly_hover_template(DEFAULT_HOVER_FORMAT, "z")}%`;
-    }
-    return is_float_values(line.values.values) ? plotly_hover_template(DEFAULT_HOVER_FORMAT, "z") : "%{z}";
-}
-
-// Add to the pixel patches how the page's script moves the entries of a side of a heatmap with gaps when the plot is
-// drawn at another size. The side's scalar is its data units per pixel (see `side_units_per_pixel`). Every field which
-// places something along the side is affine in it: the boundaries of the heatmap trace, the positions in the traces
-// of its annotations and its dendrogram, the ticks of each of the side's axes (each its own), the range of its main
-// axis (which its far axis matches), and the shapes over its gaps. Across the plot, the shapes span fractions of it,
-// which are affine in `1 / L`, where `L` is the plot's length across the side.
-function add_heatmap_side_pixel_patches(
-    pixel_patches: PixelPatches,
-    graph: HeatmapGraph,
-    drawings: SidesDrawings,
-    options: {
-        readonly side: HeatmapSide;
-        readonly plot_size: Size;
-        readonly positions_traces: readonly PositionsTrace[];
-    },
-): void {
-    const { side, plot_size } = options;
-    const drawing = drawings[side];
-    const { letter, names, centers, boundaries, gap_pixels_per_entry } = drawing;
-    if (gap_pixels_per_entry === null) {
-        return;
-    }
-    const side_configuration = graph.configuration[side];
-    add_pixel_scalar(pixel_patches, side, letter, {
-        entries: drawing.order.length,
-        gap_pixels: total_gap_pixels(gap_pixels_per_entry),
-        part: side_part(graph, side),
-    });
-
-    add_pixel_patch(pixel_patches, {
-        trace: 0,
-        path: letter,
-        scalar: side,
-        base: boundaries.base,
-        rate: boundaries.rate,
-    });
-    for (const { index, values } of options.positions_traces) {
-        add_pixel_patch(pixel_patches, {
-            trace: index,
-            path: letter,
-            scalar: side,
-            base: values.base,
-            rate: values.rate,
-        });
-    }
-
-    const axis = plotly_axis(letter, drawing.axis_index) as string;
-    const { alternate_names } = side_configuration;
-    if (names !== null && side_configuration.show_ticks) {
-        add_pixel_patch(pixel_patches, {
-            path: `${axis}.tickvals`,
-            scalar: side,
-            base: axis_entries(centers.base, alternate_names, false),
-            rate: axis_entries(centers.rate, alternate_names, false),
-        });
-        if (has_far_names(graph, drawing)) {
-            add_pixel_patch(pixel_patches, {
-                path: `${plotly_axis(letter, far_names_axes(graph, side).index) as string}.tickvals`,
-                scalar: side,
-                base: axis_entries(centers.base, true, true),
-                rate: axis_entries(centers.rate, true, true),
-            });
-        }
-    }
-    add_pixel_patch(pixel_patches, {
-        path: `${axis}.range`,
-        scalar: side,
-        base: [0.5, (centers.base[centers.base.length - 1] as number) + 0.5],
-        rate: [0, centers.rate[centers.rate.length - 1] as number],
-    });
-
-    const across_letter = SIDE_LETTERS[other_side(side)];
-    const across_scalar = SIDE_DIMENSIONS[other_side(side)];
-    const across = gaps_across_coefficients(graph, side, plot_size);
-    let shape_index = 0;
-    for (const shapes_side of COLUMNS_FIRST_SIDES) {
-        if (shapes_side === side) {
-            break;
-        }
-        shape_index += drawings[shapes_side].padded_order.filter((entry_index) => entry_index === null).length;
-    }
-    drawing.padded_order.forEach((entry_index, padded_position) => {
-        if (entry_index !== null) {
-            return;
-        }
-        for (const end of [0, 1] as const) {
-            add_pixel_patch(pixel_patches, {
-                path: `shapes[${String(shape_index)}].${letter}${String(end)}`,
-                scalar: side,
-                base: boundaries.base[padded_position + end] as number,
-                rate: boundaries.rate[padded_position + end] as number,
-            });
-            add_pixel_patch(pixel_patches, {
-                path: `shapes[${String(shape_index)}].${across_letter}${String(end)}`,
-                scalar: across_scalar,
-                base: across.base[end],
-                rate: across.rate[end],
-            });
-        }
-        shape_index += 1;
-    });
+// The hover of an entry of a side of a heatmap (see `entities_hovers`), its name titled by the side's title (if any),
+// or an empty one if the side's entities have no hovers.
+function entry_hover(graph: HeatmapGraph, side: HeatmapSide, entry_index: number): string {
+    const hovers = entities_hovers(graph.data[side].entities, graph.configuration[side].title);
+    return hovers === null ? "" : (hovers[entry_index] as string);
 }
 
 // The sizing of the data area of a valid heatmap graph, laid out by its placement. The entries of the rows are along

@@ -740,7 +740,6 @@ describe("graph_to_figure of a bars graph", () => {
             graph.configuration.bars.gap = 0;
         });
         assert.equal(figure.layout.bargap, 0);
-        assert.equal(figure.layout.meta, undefined);
     });
 
     it("rejects a size too small for the annotations and the gaps between the bars", () => {

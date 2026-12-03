@@ -16,7 +16,6 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 21, "t": 16 },
-        "meta": { "some_graphs_axis_lines": { "xaxis": 0.0, "yaxis": 0.0 } },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

@@ -7,8 +7,6 @@ import type { ContinuousColors, MaybeRange, PlotlyObject } from "../src/render/c
 import { text_width } from "../src/render/text_widths.ts";
 import {
     add_markers,
-    add_pixel_patch,
-    add_sub_graph_domain_pixel_patch,
     axis_line_place,
     axis_screen_ticks_angle,
     axis_ticks_prefix,
@@ -34,7 +32,6 @@ import {
     NO_COLOR,
     numeric_values,
     pack_side_panel_parts,
-    type PixelPatches,
     place_side_panel,
     plotly_axis,
     plotly_axis_values,
@@ -65,6 +62,7 @@ import {
     SidesContent,
     single_value_places,
     sizes_legend_entries,
+    sub_graph_domain_coefficients,
     sub_graphs_gaps,
     sub_graphs_overheads,
     type SubGraph,
@@ -608,8 +606,9 @@ describe("the legends", () => {
             });
         assert.equal(item(null).part.width, Math.ceil(text_width("bb") + 46));
         assert.equal(item("A much longer title").part.width, Math.ceil(text_width("A much longer title", 14) + 6));
-        // 2 rows of 16 + 3 pixels, a title of 1.3 * 14 pixels, the padding of 10 pixels, and a slack of 1 pixel.
-        assert.equal(item("Title").part.pixel_height, Math.ceil(2 * 19 + 18.2 + 10) + 1);
+        // 2 rows of 16 + 3 pixels, a title of 1.3 * 14 pixels, the padding of 10 pixels, and a slack of 1 pixel, of the
+        // plot's 400 pixels.
+        assert.equal(item("Title").part.height, (Math.ceil(2 * 19 + 18.2 + 10) + 1) / 400);
     });
 
     it("have the default configuration unless configured", () => {
@@ -956,17 +955,11 @@ describe("the sub-graphs", () => {
         );
     });
 
-    it("keep their domains as the plot is resized", () => {
-        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
-        add_sub_graph_domain_pixel_patch(pixel_patches, { axis: "yaxis", sub_graph: sub_graph(1, 1, {}) });
-        assert.deepEqual(pixel_patches, { scalars: {}, patches: [] });
-        add_sub_graph_domain_pixel_patch(pixel_patches, {
-            axis: "yaxis3",
-            sub_graph: sub_graph(1, 1, { n_annotations: 2 }),
-        });
-        assert.deepEqual(pixel_patches, {
-            scalars: { height: { axis: "y" } },
-            patches: [{ path: "yaxis3.domain", scalar: "height", base: [0, 1], rate: [36, 0] }],
+    it("have domains which are affine in the inverse of the plot's length", () => {
+        assert.equal(sub_graph_domain_coefficients(sub_graph(1, 1, {})), null);
+        assert.deepEqual(sub_graph_domain_coefficients(sub_graph(1, 1, { n_annotations: 2 })), {
+            base: [0, 1],
+            rate: [36, 0],
         });
     });
 
@@ -1009,25 +1002,24 @@ describe("the sub-graphs", () => {
 describe("pack_side_panel_parts", () => {
     // A part of a width, a height and an order, maybe pinned to a column.
     function part(width: number, height: number, order: number, column: number | null = null): SidePanelPart {
-        return { width, height, pixel_height: null, column, order };
+        return { width, height, column, order };
     }
 
     // Check the column, offset and top of the place of each part, and the width of the panel (the tops within the
     // rounding errors of SomeGraphs.jl's `Float32`s).
     function assert_packed(
         parts: readonly SidePanelPart[],
-        expected_places: readonly (readonly [number, number, number, number])[],
+        expected_places: readonly (readonly [number, number, number])[],
         expected_width: number,
     ): void {
         const { places, width } = pack_side_panel_parts(parts, 10, 0.05);
         assert.equal(width, expected_width);
         assert.equal(places.length, expected_places.length);
         places.forEach((place, index) => {
-            const [column, x_offset, y_top, n_parts_above] = expected_places[index] as readonly number[];
+            const [column, x_offset, y_top] = expected_places[index] as readonly number[];
             assert.equal(place.column, column, `column of ${String(index)}`);
             assert.equal(place.x_offset, x_offset, `x_offset of ${String(index)}`);
             assert.ok(Math.abs(place.y_top - (y_top as number)) < 1e-6, `y_top of ${String(index)}`);
-            assert.equal(place.n_parts_above, n_parts_above, `n_parts_above of ${String(index)}`);
         });
     }
 
@@ -1039,9 +1031,9 @@ describe("pack_side_panel_parts", () => {
         assert_packed(
             [part(100, 0.6, 1), part(50, 0.3, 2), part(80, 0.5, 3)],
             [
-                [1, 10, 1, 0],
-                [1, 10, 0.35, 1],
-                [2, 120, 1, 0],
+                [1, 10, 1],
+                [1, 10, 0.35],
+                [2, 120, 1],
             ],
             200,
         );
@@ -1052,9 +1044,9 @@ describe("pack_side_panel_parts", () => {
         assert_packed(
             [part(10, 0.5, 1), part(100, 0.5, 2), part(100, 0.4, 3)],
             [
-                [1, 10, 1, 0],
-                [2, 30, 1, 0],
-                [2, 30, 0.45, 1],
+                [1, 10, 1],
+                [2, 30, 1],
+                [2, 30, 0.45],
             ],
             130,
         );
@@ -1062,9 +1054,9 @@ describe("pack_side_panel_parts", () => {
         assert_packed(
             [part(20, 0.6, 1), part(10, 0.6, 2), part(5, 0.3, 3)],
             [
-                [1, 10, 1, 0],
-                [2, 40, 1, 0],
-                [1, 10, 0.35, 1],
+                [1, 10, 1],
+                [2, 40, 1],
+                [1, 10, 0.35],
             ],
             50,
         );
@@ -1074,19 +1066,19 @@ describe("pack_side_panel_parts", () => {
         assert_packed(
             [part(100, 0.6, 1, 2), part(50, 0.3, 2), part(80, 0.5, 3), part(60, 0.9, 0)],
             [
-                [2, 80, 1, 0],
-                [3, 190, 1, 0],
-                [3, 190, 0.65, 1],
-                [1, 10, 1, 0],
+                [2, 80, 1],
+                [3, 190, 1],
+                [3, 190, 0.65],
+                [1, 10, 1],
             ],
             270,
         );
         assert_packed(
             [part(100, 0.9, 3), part(50, 0.9, 1), part(80, 0.2, 2)],
             [
-                [3, 160, 1, 0],
-                [1, 10, 1, 0],
-                [2, 70, 1, 0],
+                [3, 160, 1],
+                [1, 10, 1],
+                [2, 70, 1],
             ],
             260,
         );
@@ -1099,19 +1091,19 @@ describe("pack_side_panel_parts", () => {
         assert_packed(
             parts,
             [
-                [1, 10, 1, 0],
-                [2, 110, 1, 0],
-                [2, 110, 0.59, 1],
-                [1, 10, 0.71, 1],
-                [1, 10, 0.54, 2],
-                [3, 150, 1, 0],
-                [3, 150, 0.59, 1],
-                [4, 230, 1, 0],
-                [1, 10, 0.25, 3],
-                [5, 370, 1, 0],
-                [5, 370, 0.59, 1],
-                [4, 230, 0.83, 1],
-                [4, 230, 0.66, 2],
+                [1, 10, 1],
+                [2, 110, 1],
+                [2, 110, 0.59],
+                [1, 10, 0.71],
+                [1, 10, 0.54],
+                [3, 150, 1],
+                [3, 150, 0.59],
+                [4, 230, 1],
+                [1, 10, 0.25],
+                [5, 370, 1],
+                [5, 370, 0.59],
+                [4, 230, 0.83],
+                [4, 230, 0.66],
             ],
             480,
         );
@@ -1132,13 +1124,12 @@ describe("place_side_panel", () => {
         const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
         set_layout_legend(layout, 1, "Title");
         layout.coloraxis = { colorbar: {} };
-        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
         place_side_panel(
             layout,
             figure,
             [
                 {
-                    part: { width: 40, height: 0.5, pixel_height: null, column: null, order: 1 },
+                    part: { width: 40, height: 0.5, column: null, order: 1 },
                     legend: null,
                     color_axis: "coloraxis",
                     title: null,
@@ -1146,7 +1137,7 @@ describe("place_side_panel", () => {
                     title_font_size: 14,
                 },
                 {
-                    part: { width: 50, height: 0.25, pixel_height: 128, column: null, order: 2 },
+                    part: { width: 50, height: 0.25, column: null, order: 2 },
                     legend: "legend",
                     color_axis: null,
                     title: "Title",
@@ -1154,7 +1145,7 @@ describe("place_side_panel", () => {
                     title_font_size: 20,
                 },
             ],
-            { sides_content, pixel_patches },
+            { sides_content },
         );
         assert.equal(sides_content.right, 16 + 50);
         assert.deepEqual(layout.coloraxis, {
@@ -1198,21 +1189,6 @@ describe("place_side_panel", () => {
                 font: { size: 20 },
             },
         ]);
-        // The legend is a gap below the color bar: 16 pixels, or 1 / 32 of this plot's height.
-        assert.deepEqual(pixel_patches, {
-            scalars: { height: { axis: "y" } },
-            patches: [
-                { path: "legend.y", scalar: "height", base: 0.5, rate: -16 },
-                { path: "legend.maxheight", scalar: "height", base: 0, rate: 128 },
-                { path: "annotations[0].y", scalar: "height", base: 0.5, rate: -16 },
-            ],
-        });
-    });
-
-    it("rejects a patch of an unknown scalar", () => {
-        assert.throws(() => {
-            add_pixel_patch({ scalars: {}, patches: [] }, { path: "x", scalar: "width", base: 0, rate: 1 });
-        }, new Error("internal error: a pixel patch of an unknown scalar: width"));
     });
 });
 

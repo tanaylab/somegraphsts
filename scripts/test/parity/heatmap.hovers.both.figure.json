@@ -5,23 +5,6 @@
             "coloraxis": "coloraxis",
             "hoverinfo": "none",
             "hoverongaps": false,
-            "meta": {
-                "some_graphs_hovers": {
-                    "cells": [
-                        {
-                            "texts": [
-                                ["XA", "YA", "ZA"],
-                                ["XB", "YB", "ZB"],
-                                ["XC", "YC", "ZC"],
-                                ["XD", "YD", "ZD"]
-                            ]
-                        }
-                    ],
-                    "columns": ["A<br>C:A", "B<br>C:B", "C<br>C:C", "D<br>C:D"],
-                    "rows": ["X<br>R:X", "Y<br>R:Y", "Z<br>R:Z"],
-                    "z_scale": { "percent": false, "regularization": 0.0 }
-                }
-            },
             "name": "",
             "transpose": true,
             "type": "heatmap",

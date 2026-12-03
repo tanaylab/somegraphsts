@@ -35,8 +35,6 @@ import {
     type PlotlyObject,
     type Range,
     type Size,
-    SOME_GRAPHS_AXIS_LINES_KEY,
-    SOME_GRAPHS_LABELS_KEY,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_colors_configuration,
@@ -77,7 +75,6 @@ import {
     masked_values,
     MISSING_VALUE,
     numeric_values,
-    type PixelPatches,
     place_side_panel,
     plotly_axis,
     plotly_axis_value,
@@ -100,7 +97,6 @@ import {
     set_layout_colorscale,
     set_layout_legend,
     set_layout_margins,
-    set_layout_pixel_patches,
     shared_values_title,
     shown_indices,
     type SidePanelItem,
@@ -875,14 +871,10 @@ function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
     });
     // The traces of the legends of sizes, which each pass of the layout makes anew; the last pass is the final one.
     const sizes_legends_traces: PlotlyObject[] = [];
-    // Each pass of the layout records its own pixel patches; the last pass is the final one.
-    const final_pixel_patches: { value: PixelPatches | null } = { value: null };
     // The plot's size in the last pass of the layout, which is the final one.
     const final_plot_size: { value: Size | null } = { value: null };
     const sizing = default_data_sizing(configuration.figure);
     const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
-        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
-        final_pixel_patches.value = pixel_patches;
         final_plot_size.value = plot_size;
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
@@ -968,7 +960,7 @@ function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
             }
         }
 
-        place_side_panel(layout, configuration.figure, side_panel_items, { sides_content, pixel_patches });
+        place_side_panel(layout, configuration.figure, side_panel_items, { sides_content });
         set_layout_margins(layout, configuration.figure, sides_content);
         fit_same_scale_domains(layout, configuration);
         return layout;
@@ -994,13 +986,6 @@ function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
             plot_size: final_plot_size.value as Size,
         });
         const [ax_per_label, ay_per_label] = place_point_labels(placement_inputs);
-        set_layout_point_labels_meta(layout, graph, {
-            scaled_points_xs,
-            scaled_points_ys,
-            label_indices,
-            markers,
-            placement_inputs,
-        });
         push_point_labels_annotations(layout, graph, {
             scaled_points_xs,
             scaled_points_ys,
@@ -1012,7 +997,6 @@ function points_graph_to_figure(graph: PointsGraph): PlotlyFigure {
         });
     }
 
-    set_layout_pixel_patches(layout, final_pixel_patches.value);
     return plotly_figure([...traces, ...sizes_legends_traces], layout);
 }
 
@@ -1947,12 +1931,8 @@ function lines_graph_to_figure(graph: LinesGraph): PlotlyFigure {
         : null;
     // The legend shows the names of the shown lines, in the order of the data.
     const legend_labels = lines.flatMap((line) => (line.is_shown && line.name !== null ? [line.name] : []));
-    // Each pass of the layout records its own pixel patches; the last pass is the final one.
-    const final_pixel_patches: { value: PixelPatches | null } = { value: null };
     const sizing = default_data_sizing(configuration.figure);
     const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
-        const pixel_patches: PixelPatches = { scalars: {}, patches: [] };
-        final_pixel_patches.value = pixel_patches;
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,
@@ -1975,14 +1955,13 @@ function lines_graph_to_figure(graph: LinesGraph): PlotlyFigure {
                 default_order: CATEGORICAL_LEGEND_ORDER,
                 sides_content,
             });
-            place_side_panel(layout, configuration.figure, [item], { sides_content, pixel_patches });
+            place_side_panel(layout, configuration.figure, [item], { sides_content });
         }
         set_layout_margins(layout, configuration.figure, sides_content);
         fit_same_scale_domains(layout, configuration);
         return layout;
     });
 
-    set_layout_pixel_patches(layout, final_pixel_patches.value);
     return plotly_figure(traces, layout);
 }
 
@@ -2195,8 +2174,7 @@ function data_axes_titles(graph: ScattersGraph): readonly [string | null, string
 }
 
 // The layout of a scatter graph of a figure `size`: the figure, its shapes, the axes, and the markers (if any) which
-// extend past the plot's border, whose content is added to the `sides_content`. With the same scale, Plotly may widen a
-// range or shrink a domain, so the page's script needs the value at which each axis line is.
+// extend past the plot's border, whose content is added to the `sides_content`.
 function scatters_layout(
     graph: ScattersGraph,
     options: {
@@ -2262,12 +2240,6 @@ function scatters_layout(
 
     if (configuration.same_scale) {
         set_layout_same_scale(layout, configuration, shown_xs_range, shown_ys_range);
-        if (x_line_place !== null || y_line_place !== null) {
-            (layout.meta ??= {})[SOME_GRAPHS_AXIS_LINES_KEY] = {
-                xaxis: x_line_place?.value ?? null,
-                yaxis: y_line_place?.value ?? null,
-            };
-        }
     }
 
     return layout;
@@ -2639,37 +2611,4 @@ function push_point_labels_annotations(
         }
         annotations.push(annotation);
     });
-}
-
-// Record in the `layout`'s `meta` what the page's script needs to place the labels again, for the plot area as Plotly
-// draws it (see `place_point_labels`). This must be called before `push_point_labels_annotations`, since it records the
-// (0-based) index of the first label's annotation. Each label has its point (scaled values), its direction, its box's
-// size and its standoff (pixels). Each marker has its center (scaled values) and its radius (pixels).
-function set_layout_point_labels_meta(
-    layout: PlotlyLayout,
-    graph: PointsGraph,
-    options: {
-        readonly scaled_points_xs: ScaledData;
-        readonly scaled_points_ys: ScaledData;
-        readonly label_indices: readonly number[];
-        readonly markers: PointsMarkers;
-        readonly placement_inputs: PointLabelsPlacementInputs;
-    },
-): void {
-    const { scaled_points_xs, scaled_points_ys, label_indices, markers, placement_inputs } = options;
-    // Labeled points have label directions.
-    const label_directions = graph.data.points.label_directions as readonly (LabelDirection | null)[];
-    (layout.meta ??= {})[SOME_GRAPHS_LABELS_KEY] = {
-        first_annotation: layout.annotations?.length ?? 0,
-        has_line: graph.configuration.labels.line.style !== null,
-        x_per_label: label_indices.map((index) => scaled_points_xs.values[index]),
-        y_per_label: label_indices.map((index) => scaled_points_ys.values[index]),
-        direction_per_label: label_indices.map((index) => label_directions[index]),
-        width_per_label: Array.from(placement_inputs.width_per_label),
-        height_per_label: Array.from(placement_inputs.height_per_label),
-        standoff_per_label: Array.from(placement_inputs.standoff_per_label),
-        x_per_marker: markers.xs,
-        y_per_marker: markers.ys,
-        radius_per_marker: markers.radii,
-    };
 }

@@ -16,7 +16,6 @@ import {
     is_default_scale,
     joined_hovers,
     NAMED_COLOR_SCALES,
-    plotly_hover_template,
     sind,
     validate_axis_configuration,
     validate_bands_configuration,
@@ -963,24 +962,6 @@ describe("hover_lines_texts", () => {
         assert.deepEqual(hover_lines_texts([new VectorHoverValues({ values: [0.5], hover_format })]), [
             "0.50 (<sub>10</sub>1.70)",
         ]);
-    });
-});
-
-describe("plotly_hover_template", () => {
-    it("shows a variable by the digits of its format", () => {
-        assert.equal(plotly_hover_template(new NumberFormat({ digits: 1 }), "z"), "%{z:.1f}");
-        assert.equal(plotly_hover_template(new NumberFormat({ sigdigits: 3 }), "z"), "%{z:.3g}");
-        assert.equal(plotly_hover_template(new PercentFormat({ digits: 2 }), "value"), "%{value:.2f}%");
-        assert.equal(plotly_hover_template(new ScientificFormat({ digits: 2 }), "z"), "%{z:.2e}");
-    });
-
-    it("shows the exponent alone by a log format with a base", () => {
-        const hover_format = new LogFormat({ format: new NumberFormat({ sigdigits: 2 }), log_base: null });
-        assert.equal(plotly_hover_template(hover_format, "z"), "%{z:.2g}");
-        hover_format.log_base = "Log2Base";
-        assert.equal(plotly_hover_template(hover_format, "z"), "<sub>2</sub>%{z:.2f}");
-        hover_format.log_base = "Log10Base";
-        assert.equal(plotly_hover_template(hover_format, "z"), "<sub>10</sub>%{z:.2f}");
     });
 });
 

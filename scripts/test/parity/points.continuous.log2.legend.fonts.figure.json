@@ -133,15 +133,6 @@
             "yanchor": "top"
         },
         "margin": { "autoexpand": false, "b": 76, "l": 49, "r": 109, "t": 18 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [
-                    { "base": 0, "path": "legend.maxheight", "rate": 101.0, "scalar": "height" },
-                    { "base": 1.0, "path": "coloraxis.colorbar.y", "rate": -111.0, "scalar": "height" }
-                ],
-                "scalars": { "height": { "axis": "y" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": true,

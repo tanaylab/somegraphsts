@@ -73,7 +73,7 @@ function not_drawn_graph_error(): Error {
  * panel, right of the plot.
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
- * axes, and the layout's `meta` holds the value at which each axis line is, for the page's script.
+ * axes.
  *
  * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
  * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
@@ -89,8 +89,7 @@ function not_drawn_graph_error(): Error {
  * A selection is a Plotly selection, which outlines it and highlights the points inside it.
  *
  * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
- * are placed so they hide each other and the markers as little as possible. The layout's `meta` holds what the page's
- * script needs to place them again, for the plot area as Plotly draws it.
+ * are placed so they hide each other and the markers as little as possible.
  *
  * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
  * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
@@ -113,8 +112,7 @@ function not_drawn_graph_error(): Error {
  * colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
  * value bands are lines across the plot, and the fills between them. The annotations are strips of colors along the
  * bars, at the start of the value axis, each with its title. A categorical annotation may have a legend of its own,
- * and a numeric one a color bar. The pixels of the gaps between the bars and of the annotations stay the same when the
- * page's script draws the figure at another size.
+ * and a numeric one a color bar.
  *
  * A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
  * any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
@@ -144,8 +142,7 @@ function not_drawn_graph_error(): Error {
  * bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
  * have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
  * order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only
- * the named distributions are in it. The box styles can't be overlaid. The pixels of the gaps between the sub-graphs
- * stay the same when the page's script draws the figure at another size.
+ * the named distributions are in it. The box styles can't be overlaid.
  *
  * A heatmap graph draws a rectangle of color per cell of its matrix. Its rows are along the vertical axis, and its
  * columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says
@@ -154,11 +151,9 @@ function not_drawn_graph_error(): Error {
  * side is a strip of colors beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
  * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
  * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
- * strip across the heatmap and the side's annotations. Its pixels stay the same when the page's script draws the
- * figure at another size. The colors are Float32 values on a color axis, which caps them at its range, and which a
- * color bar may show. The figure holds what the page's script builds the hovers of the cells from: the hovers of the
- * rows and of the columns, and the text of each cell of each hover line. Until the script runs, a hover line of the
- * entries shows the value of the colors.
+ * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
+ * at its range, and which a color bar may show. Plotly draws no hover label for a cell (its `hoverinfo` is `none`),
+ * since the page shows the cell's hover.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph.

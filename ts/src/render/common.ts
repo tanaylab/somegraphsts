@@ -20,7 +20,6 @@ import {
     type MarginsConfiguration,
     type MatrixHoverLine,
     NumberFormat,
-    type PercentFormat,
     type ScaleConfiguration,
     type SizesConfiguration,
     type SubGraphsConfiguration,
@@ -1518,30 +1517,6 @@ export const PLOTLY_DEFAULT_WIDTH = 700;
 /** Plotly's default height of a figure, in pixels. */
 export const PLOTLY_DEFAULT_HEIGHT = 450;
 
-/**
- * The key of a layout's `meta` which holds what the page's script needs to keep the figure's pixel sizes exact, when
- * the plot is drawn at another size than its layout was built for.
- */
-export const SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
-
-/**
- * The key of a layout's `meta` which holds the value at which each axis line is drawn across the plot, when Plotly may
- * widen a range or shrink a domain to keep the same scale on both axes, so the page's script can keep the line there.
- */
-export const SOME_GRAPHS_AXIS_LINES_KEY = "some_graphs_axis_lines";
-
-/**
- * The key of a layout's `meta` which holds what the page's script needs to place the labels of the points again, for
- * the plot area as Plotly draws it.
- */
-export const SOME_GRAPHS_LABELS_KEY = "some_graphs_labels";
-
-/**
- * The key of a heatmap trace's `meta` which holds what the page's script builds the hovers of its cells from, so the
- * figure needn't hold a text per cell.
- */
-export const SOME_GRAPHS_HOVERS_KEY = "some_graphs_hovers";
-
 /** A range of values: its `minimum` and its `maximum`. */
 export interface Range {
     /** The lowest value. */
@@ -1743,45 +1718,6 @@ function hover_text(value: number, hover_format: HoverFormat): string {
 }
 
 /**
- * The Plotly hover template of a variable (e.g. `z`) by a hover format, for a browser which doesn't run the page's
- * script. Plotly holds the scaled value: 100 times the value for a percent scale, and its exponent for a log scale. So
- * the template of a `LogFormat` with a base is the exponent alone, with 2 digits after the decimal point. Its numbers
- * are formatted by Plotly, so they may differ a little from the texts of the format.
- *
- * @param hover_format The hover format.
- * @param variable The name of the variable of the template.
- * @returns The template.
- */
-export function plotly_hover_template(hover_format: HoverFormat, variable: string): string {
-    switch (hover_format.kind) {
-        case "NumberFormat":
-            return plotly_number_template(hover_format, variable);
-        case "PercentFormat":
-            return `${plotly_number_template(hover_format, variable)}%`;
-        case "ScientificFormat":
-            return `%{${variable}:.${String(hover_format.digits)}e}`;
-        case "LogFormat":
-            if (hover_format.log_base === null) {
-                return plotly_hover_template(hover_format.format, variable);
-            }
-            return `<sub>${hover_format.log_base === "Log2Base" ? "2" : "10"}</sub>%{${variable}:.2f}`;
-    }
-}
-
-// The Plotly template of a variable with a fixed number of `digits` after the decimal point, or with `sigdigits`
-// significant digits. The validation requires exactly one of them.
-function plotly_number_template(hover_format: NumberFormat | PercentFormat, variable: string): string {
-    const { digits, sigdigits } = hover_format;
-    if (digits !== null) {
-        return `%{${variable}:.${String(digits)}f}`;
-    }
-    if (sigdigits === null) {
-        throw new Error(`internal error: a ${hover_format.kind} without digits`); // UNTESTED
-    }
-    return `%{${variable}:.${String(sigdigits)}g}`;
-}
-
-/**
  * The hover of each entity whose hover is made of several parts (e.g. its name and its hover lines), joined by `<br>`
  * in the order given. A part which is `null` is skipped. A line which an earlier part already has is not repeated,
  * and an empty line isn't added. This is `null` if all the parts are.
@@ -1803,8 +1739,14 @@ export function joined_hovers(...parts: (readonly string[] | null)[]): string[] 
     return joined;
 }
 
-// The `first_hover` followed by the (non-empty) lines of the `second_hover` which it doesn't already have.
-function joined_hover(first_hover: string, second_hover: string): string {
+/**
+ * A hover followed by the lines of a second hover which it doesn't already have. An empty line isn't added.
+ *
+ * @param first_hover The hover.
+ * @param second_hover The hover whose lines are added.
+ * @returns The joined hover.
+ */
+export function joined_hover(first_hover: string, second_hover: string): string {
     const first_lines = first_hover.split("<br>");
     const added_lines = second_hover.split("<br>").filter((line) => line !== "" && !first_lines.includes(line));
     if (added_lines.length === 0) {

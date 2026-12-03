@@ -125,39 +125,6 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 21, "l": 41, "r": 10, "t": 10 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [
-                    {
-                        "base": [0.0, 1.0],
-                        "path": "yaxis2.domain",
-                        "rate": [18.0, -80.00000156089658],
-                        "scalar": "height"
-                    },
-                    {
-                        "base": [0.0, 1.0],
-                        "path": "xaxis2.domain",
-                        "rate": [18.0, -79.99999637343002],
-                        "scalar": "width"
-                    },
-                    { "base": [0.0, 0.0], "path": "yaxis.domain", "rate": [-0.0, 16.0], "scalar": "height" },
-                    {
-                        "base": [1.0, 1.0],
-                        "path": "yaxis3.domain",
-                        "rate": [-80.00000156089658, -0.0],
-                        "scalar": "height"
-                    },
-                    { "base": [0.0, 0.0], "path": "xaxis.domain", "rate": [-0.0, 16.0], "scalar": "width" },
-                    {
-                        "base": [1.0, 1.0],
-                        "path": "xaxis3.domain",
-                        "rate": [-79.99999637343002, -0.0],
-                        "scalar": "width"
-                    }
-                ],
-                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

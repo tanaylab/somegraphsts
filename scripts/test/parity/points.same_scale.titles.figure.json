@@ -48,7 +48,6 @@
         "height": 450,
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 53, "l": 60, "r": 21, "t": 17 },
-        "meta": { "some_graphs_axis_lines": { "xaxis": 0.0, "yaxis": 0.0 } },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

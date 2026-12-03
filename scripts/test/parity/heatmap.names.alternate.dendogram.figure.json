@@ -5,13 +5,6 @@
             "coloraxis": "coloraxis",
             "hoverinfo": "none",
             "hoverongaps": false,
-            "meta": {
-                "some_graphs_hovers": {
-                    "columns": ["A", "B", "C", "D"],
-                    "rows": ["X", "Y", "Z"],
-                    "z_scale": { "percent": false, "regularization": 0.0 }
-                }
-            },
             "name": "",
             "transpose": true,
             "type": "heatmap",
@@ -82,49 +75,6 @@
         "hoverlabel": { "align": "left" },
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 29, "l": 23, "r": 10, "t": 29 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [
-                    {
-                        "base": [0.0, 1.0],
-                        "path": "yaxis.domain",
-                        "rate": [-0.0, -30.00000091269614],
-                        "scalar": "height"
-                    },
-                    {
-                        "base": [0.0, 1.0],
-                        "path": "yaxis3.domain",
-                        "rate": [-0.0, -30.00000091269614],
-                        "scalar": "height"
-                    },
-                    {
-                        "base": [0.0, 1.0],
-                        "path": "xaxis.domain",
-                        "rate": [-0.0, -29.999999844701964],
-                        "scalar": "width"
-                    },
-                    {
-                        "base": [0.0, 1.0],
-                        "path": "xaxis3.domain",
-                        "rate": [-0.0, -29.999999844701964],
-                        "scalar": "width"
-                    },
-                    {
-                        "base": [1.0, 1.0],
-                        "path": "yaxis2.domain",
-                        "rate": [-30.00000091269614, -0.0],
-                        "scalar": "height"
-                    },
-                    {
-                        "base": [1.0, 1.0],
-                        "path": "xaxis2.domain",
-                        "rate": [-29.999999844701964, -0.0],
-                        "scalar": "width"
-                    }
-                ],
-                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

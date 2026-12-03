@@ -81308,10 +81308,6 @@ function sub_graphs_gap(sub_graphs) {
 }
 var PLOTLY_DEFAULT_WIDTH = 700;
 var PLOTLY_DEFAULT_HEIGHT = 450;
-var SOME_GRAPHS_PIXELS_KEY = "some_graphs_pixels";
-var SOME_GRAPHS_AXIS_LINES_KEY = "some_graphs_axis_lines";
-var SOME_GRAPHS_LABELS_KEY = "some_graphs_labels";
-var SOME_GRAPHS_HOVERS_KEY = "some_graphs_hovers";
 function sind(degrees) {
   const reduced = degrees % 360;
   const magnitude = Math.abs(reduced);
@@ -81414,31 +81410,6 @@ function hover_text(value, hover_format) {
       return `${text} (<sub>${String(base)}</sub>${exponent})`;
     }
   }
-}
-function plotly_hover_template(hover_format, variable) {
-  switch (hover_format.kind) {
-    case "NumberFormat":
-      return plotly_number_template(hover_format, variable);
-    case "PercentFormat":
-      return `${plotly_number_template(hover_format, variable)}%`;
-    case "ScientificFormat":
-      return `%{${variable}:.${String(hover_format.digits)}e}`;
-    case "LogFormat":
-      if (hover_format.log_base === null) {
-        return plotly_hover_template(hover_format.format, variable);
-      }
-      return `<sub>${hover_format.log_base === "Log2Base" ? "2" : "10"}</sub>%{${variable}:.2f}`;
-  }
-}
-function plotly_number_template(hover_format, variable) {
-  const { digits, sigdigits } = hover_format;
-  if (digits !== null) {
-    return `%{${variable}:.${String(digits)}f}`;
-  }
-  if (sigdigits === null) {
-    throw new Error(`internal error: a ${hover_format.kind} without digits`);
-  }
-  return `%{${variable}:.${String(sigdigits)}g}`;
 }
 function joined_hovers(...parts) {
   let joined = null;
@@ -91485,26 +91456,14 @@ function side_panel_places(parts, column_per_part, horizontal_gap, vertical_gap)
     panel_width += horizontal_gap + Math.max(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.width));
   }
   const y_top_per_column = /* @__PURE__ */ new Map();
-  const n_parts_per_column = /* @__PURE__ */ new Map();
-  const pixels_per_column = /* @__PURE__ */ new Map();
   const places = new Array(parts.length);
   const ordered_indices = parts.map((_part, index) => index).sort((left, right) => parts[left].order - parts[right].order);
   for (const part_index of ordered_indices) {
     const part = parts[part_index];
     const column = column_per_part[part_index];
     const y_top = y_top_per_column.get(column) ?? 1;
-    const n_parts_above = n_parts_per_column.get(column) ?? 0;
-    const pixels_above = pixels_per_column.get(column) ?? 0;
-    places[part_index] = {
-      column,
-      x_offset: x_offset_per_column.get(column),
-      y_top,
-      n_parts_above,
-      pixels_above
-    };
+    places[part_index] = { column, x_offset: x_offset_per_column.get(column), y_top };
     y_top_per_column.set(column, y_top - part.height - vertical_gap);
-    n_parts_per_column.set(column, n_parts_above + 1);
-    pixels_per_column.set(column, pixels_above + (part.pixel_height ?? 0));
   }
   return { places, width: panel_width };
 }
@@ -91704,12 +91663,10 @@ function legend_side_panel_item(options) {
   const legend_configuration = options.legend_configuration ?? new LegendConfiguration();
   const natural_pixel_height = legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
   const natural_height = natural_pixel_height / sides_content.plot_size.height;
-  const is_natural_height = legend_configuration.height === null && natural_height < 1;
   return {
     part: {
       width: legend_configuration.width ?? legend_pixel_width(labels, title, legend_configuration),
       height: legend_configuration.height ?? Math.min(natural_height, 1),
-      pixel_height: is_natural_height ? natural_pixel_height : null,
       column: legend_configuration.column,
       order: legend_configuration.order ?? default_order
     },
@@ -91733,7 +91690,6 @@ function colors_scale_side_panel_item(options) {
     part: {
       width: legend_configuration.width ?? colors_scale_pixel_width(tick_labels, title, legend_configuration),
       height: legend_configuration.height ?? COLORS_SCALE_DEFAULT_HEIGHT,
-      pixel_height: null,
       column: legend_configuration.column,
       order: legend_configuration.order ?? COLORS_SCALE_ORDER
     },
@@ -91745,7 +91701,7 @@ function colors_scale_side_panel_item(options) {
   };
 }
 function place_side_panel(layout, figure, items, options) {
-  const { sides_content, pixel_patches } = options;
+  const { sides_content } = options;
   if (items.length === 0) {
     return;
   }
@@ -91757,18 +91713,6 @@ function place_side_panel(layout, figure, items, options) {
   const panel_offset = sides_content.right_names;
   sides_content.right = Math.max(sides_content.right, panel_offset + width);
   const annotations = layout.annotations ??= [];
-  const add_y_top_pixel_patch = (path, place) => {
-    if (pixel_patches !== null && place.n_parts_above > 0) {
-      const pixels_above = place.pixels_above + place.n_parts_above * figure.legends_gap;
-      add_pixel_scalar(pixel_patches, "height", "y");
-      add_pixel_patch(pixel_patches, {
-        path,
-        scalar: "height",
-        base: place.y_top + pixels_above / sides_content.plot_size.height,
-        rate: -pixels_above
-      });
-    }
-  };
   items.forEach((item, index) => {
     const place = places[index];
     if (item.legend !== null) {
@@ -91776,22 +91720,11 @@ function place_side_panel(layout, figure, items, options) {
       legend.x = 1;
       legend.xanchor = "left";
       legend.y = place.y_top;
-      add_y_top_pixel_patch(`${item.legend}.y`, place);
       legend.yanchor = "top";
       legend.indentation = panel_offset + place.x_offset;
       legend.bgcolor = NO_COLOR;
       legend.font = { size: item.font_size };
       legend.maxheight = item.part.height;
-      const pixel_height = item.part.pixel_height;
-      if (pixel_patches !== null && pixel_height !== null) {
-        add_pixel_scalar(pixel_patches, "height", "y");
-        add_pixel_patch(pixel_patches, {
-          path: `${item.legend}.maxheight`,
-          scalar: "height",
-          base: 0,
-          rate: pixel_height
-        });
-      }
       if (item.title !== null) {
         legend.title = { text: item.title, font: { color: NO_COLOR, size: item.title_font_size } };
         annotations.push({
@@ -91807,7 +91740,6 @@ function place_side_panel(layout, figure, items, options) {
           yshift: LEGEND_TITLE_Y_SHIFT,
           font: { size: item.title_font_size }
         });
-        add_y_top_pixel_patch(`annotations[${String(annotations.length - 1)}].y`, place);
       }
     } else {
       const color_axis = layout[item.color_axis];
@@ -91816,7 +91748,6 @@ function place_side_panel(layout, figure, items, options) {
       colorbar.xanchor = "left";
       colorbar.xpad = panel_offset + place.x_offset;
       colorbar.y = place.y_top;
-      add_y_top_pixel_patch(`${item.color_axis}.colorbar.y`, place);
       colorbar.yanchor = "top";
       colorbar.ypad = 0;
       colorbar.len = item.part.height;
@@ -91975,26 +91906,6 @@ function too_small_error(where, options) {
       `which is less than: ${String(least_net_length)}`
     ].join("\n")
   );
-}
-function add_pixel_scalar(pixel_patches, name, axis, entries = null) {
-  pixel_patches.scalars[name] = entries === null ? { axis } : { axis, ...entries };
-}
-function add_pixel_patch(pixel_patches, options) {
-  const { trace, path, scalar, base, rate } = options;
-  if (!Object.hasOwn(pixel_patches.scalars, scalar)) {
-    throw new Error(`internal error: a pixel patch of an unknown scalar: ${scalar}`);
-  }
-  pixel_patches.patches.push(
-    trace === void 0 ? { path, scalar, base, rate } : { trace, path, scalar, base, rate }
-  );
-}
-function set_layout_pixel_patches(layout, pixel_patches) {
-  if (pixel_patches !== null && pixel_patches.patches.length > 0) {
-    (layout.meta ??= {})[SOME_GRAPHS_PIXELS_KEY] = {
-      scalars: pixel_patches.scalars,
-      patches: pixel_patches.patches
-    };
-  }
 }
 var PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, showLink: false, staticPlot: false };
 function plotly_figure(traces, layout) {
@@ -92735,22 +92646,6 @@ function sub_graph_domain_coefficients(sub_graph) {
   const rate = sub_graph_offsets(sub_graph, 0, 1);
   return base === null || rate === null ? null : { base, rate };
 }
-function add_sub_graph_domain_pixel_patch(pixel_patches, options) {
-  const { axis, sub_graph } = options;
-  const coefficients = sub_graph_domain_coefficients(sub_graph);
-  if (coefficients === null) {
-    return;
-  }
-  const axis_letter = axis.startsWith("x") ? "x" : "y";
-  const scalar = axis_letter === "x" ? "width" : "height";
-  add_pixel_scalar(pixel_patches, scalar, axis_letter);
-  add_pixel_patch(pixel_patches, {
-    path: `${axis}.domain`,
-    scalar,
-    base: coefficients.base,
-    rate: coefficients.rate
-  });
-}
 function plotly_sub_graph_axes(options) {
   const [basis_axis_index, basis_zero] = plotly_sub_graph_axis(options.basis_sub_graph);
   const [values_axis_index, values_zero] = plotly_sub_graph_axis(options.values_sub_graph ?? null);
@@ -93187,20 +93082,17 @@ function bars_graph_to_figure(graph) {
 }
 function bars_figure(graph, traces, options) {
   const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
-  const final_pixel_patches = { value: null };
-  const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size) => {
-    const pixel_patches = { scalars: {}, patches: [] };
-    final_pixel_patches.value = pixel_patches;
-    return bars_layout(graph, {
+  const layout = finalize_layout(
+    graph.configuration.figure,
+    sizing,
+    (size, plot_size) => bars_layout(graph, {
       ...options,
       size,
       plot_size,
       sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-      has_tick_names: graph.data.bars.names !== null,
-      pixel_patches
-    });
-  });
-  set_layout_pixel_patches(layout, final_pixel_patches.value);
+      has_tick_names: graph.data.bars.names !== null
+    })
+  );
   return plotly_figure(traces, layout);
 }
 function bars_sub_graphs(graph, n_annotations) {
@@ -93747,7 +93639,7 @@ function data_value_axis_title(graph) {
   return graph instanceof BarsGraph ? graph.data.values.title : series_value_axis_title(graph);
 }
 function bars_layout(graph, options) {
-  const { plot_size, sides_content, colors, annotations_data, annotations_colors, pixel_patches } = options;
+  const { plot_size, sides_content, colors, annotations_data, annotations_colors } = options;
   const data = graph.data;
   const configuration = graph.configuration;
   const value_axis = configuration.value_axis;
@@ -93806,11 +93698,6 @@ function bars_layout(graph, options) {
   }
   const bars_gap_rate = configuration.bars.gap * n_bar_positions(graph);
   layout.bargap = bars_gap_rate / (is_vertical ? plot_size.width : plot_size.height);
-  if (bars_gap_rate > 0) {
-    const scalar = is_vertical ? "width" : "height";
-    add_pixel_scalar(pixel_patches, scalar, bar_axis_letter);
-    add_pixel_patch(pixel_patches, { path: "bargap", scalar, base: 0, rate: bars_gap_rate });
-  }
   const values_title = data_value_axis_title(graph) ?? value_axis.title;
   const series_index_per_axis = Array.from({ length: sub_graphs.n_graphs }, () => null);
   if (!(graph instanceof BarsGraph) && graph.configuration.sub_graphs.separate) {
@@ -93834,7 +93721,6 @@ function bars_layout(graph, options) {
       // Mirrored, the 1st axis of each pair grows away from the shared bar axis, which is to its right.
       is_reversed: sub_graphs.is_mirrored && axis_position % 2 === 0
     });
-    add_sub_graph_domain_pixel_patch(pixel_patches, { axis: value_axis_name, sub_graph });
   });
   const zero = scaled_zero(value_axis.scale);
   const is_zero_shown = zero !== null && scaled_values_range.minimum <= zero && zero <= scaled_values_range.maximum;
@@ -93885,8 +93771,7 @@ function bars_layout(graph, options) {
     values_orientation: configuration.values_orientation,
     axis_configuration: value_axis,
     sides_content,
-    pixel_length,
-    pixel_patches
+    pixel_length
   });
   const side_panel_items = [];
   set_layout_legends(layout, legends, { side_panel_items, sides_content });
@@ -93897,7 +93782,7 @@ function bars_layout(graph, options) {
   if (options.has_legend_only_traces) {
     set_layout_legend_only_axes(layout);
   }
-  place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
+  place_side_panel(layout, figure, side_panel_items, { sides_content });
   set_layout_margins(layout, figure, sides_content);
   return layout;
 }
@@ -93917,7 +93802,7 @@ function annotations_legends(annotations_data, annotations_colors) {
   });
 }
 function set_layout_annotations(layout, options) {
-  const { values_orientation, axis_configuration, sides_content, pixel_length, pixel_patches } = options;
+  const { values_orientation, axis_configuration, sides_content, pixel_length } = options;
   const values_letter = values_orientation === "VerticalValues" ? "y" : "x";
   options.annotations_data.forEach((annotation_data, annotation_index) => {
     const annotation_axis_name = plotly_axis(values_letter, annotation_index + 1);
@@ -93940,7 +93825,6 @@ function set_layout_annotations(layout, options) {
       is_tick_axis: false,
       is_plotly_log: false
     });
-    add_sub_graph_domain_pixel_patch(pixel_patches, { axis: annotation_axis_name, sub_graph });
   });
 }
 function set_layout_legends(layout, legends, options) {
@@ -94468,19 +94352,16 @@ function distribution_figure(graph, traces, options) {
     });
   }
   const sizing = graph instanceof DistributionGraph ? default_data_sizing(configuration.figure) : distributions_data_sizing(graph);
-  const final_pixel_patches = { value: null };
-  const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
-    const pixel_patches = { scalars: {}, patches: [] };
-    final_pixel_patches.value = pixel_patches;
-    return distribution_layout(graph, {
+  const layout = finalize_layout(
+    configuration.figure,
+    sizing,
+    (size, plot_size) => distribution_layout(graph, {
       ...options,
       size,
       plot_size,
-      sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
-      pixel_patches
-    });
-  });
-  set_layout_pixel_patches(layout, final_pixel_patches.value);
+      sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size)
+    })
+  );
   return plotly_figure(traces, layout);
 }
 function histogram_density_histnorm(configuration) {
@@ -94604,7 +94485,7 @@ function distribution_trace(options) {
   };
 }
 function distribution_layout(graph, options) {
-  const { size, plot_size, sides_content, legend_labels, pixel_patches } = options;
+  const { size, plot_size, sides_content, legend_labels } = options;
   const configuration = graph.configuration;
   const value_axis = configuration.value_axis;
   const style = configuration.distribution.style;
@@ -94659,7 +94540,7 @@ function distribution_layout(graph, options) {
   if (graph instanceof DistributionGraph) {
     set_layout_distribution_density_axis(layout, graph, { sides_content, shapes });
   } else {
-    set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length, pixel_patches });
+    set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length });
     if (graph.configuration.sub_graphs.separate) {
       push_series_annotations(layout, graph, { sides_content, pixel_length });
     }
@@ -94674,7 +94555,7 @@ function distribution_layout(graph, options) {
       default_order: CATEGORICAL_LEGEND_ORDER,
       sides_content
     });
-    place_side_panel(layout, configuration.figure, [item], { sides_content, pixel_patches });
+    place_side_panel(layout, configuration.figure, [item], { sides_content });
   }
   set_layout_margins(layout, configuration.figure, sides_content);
   return layout;
@@ -94751,7 +94632,7 @@ function set_layout_distribution_density_axis(layout, graph, options) {
   }
 }
 function set_layout_distributions_density_axes(layout, graph, options) {
-  const { sides_content, pixel_length, pixel_patches } = options;
+  const { sides_content, pixel_length } = options;
   const configuration = graph.configuration;
   const density_axis = configuration.density_axis;
   const style = configuration.distribution.style;
@@ -94769,7 +94650,6 @@ function set_layout_distributions_density_axes(layout, graph, options) {
     const axis = plotly_axis(density_axis_letter, density_axis_index);
     const sub_graph = distribution_sub_graph(configuration, density_axis_index, n_distributions);
     const domain = plotly_sub_graph_domain(sub_graph, pixel_length);
-    add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
     if (style === "CumulativeDistribution") {
       const n_values = is_separate ? n_values_per_distribution[density_axis_index - 1] : most_n_values;
       set_layout_axis(layout, axis, density_axis, {
@@ -94938,19 +94818,19 @@ function heatmap_graph_to_figure(graph, placement) {
     columns: side_dendrogram(graph, placement, drawings.columns)
   };
   const sizing = heatmap_data_sizing(graph, placement);
-  const final_pass = { value: null };
+  const final_pass = {
+    value: null
+  };
   const layout = finalize_layout(graph.configuration.figure, sizing, (size, plot_size2) => {
-    const pixel_patches2 = { scalars: {}, patches: [] };
     const sides_traces2 = heatmap_sides_traces(graph, drawings, dendrograms, {
       plot_size: plot_size2,
       next_colors_scale_index: next_colors_scale_index.value
     });
-    final_pass.value = { plot_size: plot_size2, pixel_patches: pixel_patches2, sides_traces: sides_traces2 };
+    final_pass.value = { plot_size: plot_size2, sides_traces: sides_traces2 };
     return heatmap_layout(graph, drawings, colors, {
       size,
       plot_size: plot_size2,
       sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size2),
-      pixel_patches: pixel_patches2,
       sides_traces: sides_traces2,
       dendrograms
     });
@@ -94958,21 +94838,11 @@ function heatmap_graph_to_figure(graph, placement) {
   if (final_pass.value === null) {
     throw new Error("internal error: no pass of the layout of a heatmap");
   }
-  const { plot_size, pixel_patches, sides_traces } = final_pass.value;
+  const { plot_size, sides_traces } = final_pass.value;
   const traces = [heatmap_trace(graph, drawings, colors, plot_size), ...sides_traces.traces];
   for (const side of HEATMAP_SIDES) {
     push_far_names_trace(traces, graph, drawings[side]);
   }
-  add_pixel_scalar(pixel_patches, "width", "x");
-  add_pixel_scalar(pixel_patches, "height", "y");
-  for (const side of HEATMAP_SIDES) {
-    add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, {
-      side,
-      plot_size,
-      positions_traces: sides_traces.positions_traces[side]
-    });
-  }
-  set_layout_pixel_patches(layout, pixel_patches);
   return plotly_figure(traces, layout);
 }
 function check_placement(graph, placement) {
@@ -95567,7 +95437,6 @@ function heatmap_sides_traces(graph, drawings, dendrograms, options) {
   const next_legend_index = { value: 0 };
   const has_legend_only_traces = { value: false };
   const annotations_colors = { rows: [], columns: [] };
-  const positions_traces = { rows: [], columns: [] };
   for (const side of COLUMNS_FIRST_SIDES) {
     const drawing = drawings[side];
     const entities = graph.data[side].entities;
@@ -95591,7 +95460,6 @@ function heatmap_sides_traces(graph, drawings, dendrograms, options) {
           positions
         })
       );
-      positions_traces[side].push({ index: traces.length, values: drawing.centers });
     });
   }
   for (const side of HEATMAP_SIDES) {
@@ -95599,10 +95467,9 @@ function heatmap_sides_traces(graph, drawings, dendrograms, options) {
     if (dendrogram !== null) {
       const units_per_pixel = side_units_per_pixel(graph, drawings[side], plot_size);
       traces.push(dendogram_trace(graph, side, dendrogram, units_per_pixel));
-      positions_traces[side].push({ index: traces.length, values: dendrogram.values });
     }
   }
-  return { traces, annotations_colors, positions_traces, has_legend_only_traces: has_legend_only_traces.value };
+  return { traces, annotations_colors, has_legend_only_traces: has_legend_only_traces.value };
 }
 function row_major_entries(matrix) {
   const values = new Float64Array(matrix.rows * matrix.columns);
@@ -95626,7 +95493,7 @@ function shown_cells_mask(graph) {
   );
 }
 function heatmap_layout(graph, drawings, colors, options) {
-  const { size, plot_size, sides_content, pixel_patches, sides_traces } = options;
+  const { size, plot_size, sides_content, sides_traces } = options;
   const { annotations_colors } = sides_traces;
   const figure = graph.configuration.figure;
   const has_hovers = graph.data.cells.hover_lines.length > 0 || HEATMAP_SIDES.some((side) => entities_hovers(graph.data[side].entities, null) !== null);
@@ -95642,7 +95509,7 @@ function heatmap_layout(graph, drawings, colors, options) {
     shapes: COLUMNS_FIRST_SIDES.flatMap((side) => gaps_shapes(graph, drawings[side], plot_size))
   });
   for (const side of HEATMAP_SIDES) {
-    set_layout_side_axes(layout, graph, drawings[side], { plot_size, sides_content, pixel_patches });
+    set_layout_side_axes(layout, graph, drawings[side], { plot_size, sides_content });
   }
   layout.annotations = [];
   for (const side of COLUMNS_FIRST_SIDES) {
@@ -95650,7 +95517,6 @@ function heatmap_layout(graph, drawings, colors, options) {
       side,
       plot_size,
       sides_content,
-      pixel_patches,
       dendrogram: options.dendrograms[side]
     });
   }
@@ -95666,12 +95532,12 @@ function heatmap_layout(graph, drawings, colors, options) {
   if (sides_traces.has_legend_only_traces) {
     set_layout_legend_only_axes(layout);
   }
-  place_side_panel(layout, figure, side_panel_items, { sides_content, pixel_patches });
+  place_side_panel(layout, figure, side_panel_items, { sides_content });
   set_layout_margins(layout, figure, sides_content);
   return layout;
 }
 function set_layout_side_strips(layout, graph, options) {
-  const { side, sides_content, pixel_patches, dendrogram } = options;
+  const { side, sides_content, dendrogram } = options;
   const across_side = other_side(side);
   const across_configuration = graph.configuration[across_side];
   const annotations_data = side_annotations(graph.data[side]);
@@ -95687,23 +95553,20 @@ function set_layout_side_strips(layout, graph, options) {
       ticks_font_size: across_configuration.ticks_font_size
     }),
     sides_content,
-    pixel_length,
-    pixel_patches
+    pixel_length
   });
   if (dendrogram === null) {
     return;
   }
   const axis = plotly_axis(SIDE_LETTERS[across_side], annotations_data.length + 2);
-  const sub_graph = heatmap_sub_graph(graph, across_side, 0);
   set_layout_axis(layout, axis, new AxisConfiguration({ show_grid: false, show_ticks: false }), {
     sides_content,
     title: null,
     range: { minimum: 0, maximum: dendrogram.max_height > 0 ? dendrogram.max_height : 1 },
     line_place: null,
-    domain: plotly_sub_graph_domain(sub_graph, pixel_length),
+    domain: plotly_sub_graph_domain(heatmap_sub_graph(graph, across_side, 0), pixel_length),
     is_tick_axis: false
   });
-  add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
 }
 function axis_entries(entries, is_alternate, is_far) {
   return entries.filter((_entry, position) => !is_alternate || position % 2 === (is_far ? 1 : 0));
@@ -95718,14 +95581,13 @@ function far_names_axes(graph, side) {
   };
 }
 function set_layout_side_axes(layout, graph, drawing, options) {
-  const { plot_size, sides_content, pixel_patches } = options;
+  const { plot_size, sides_content } = options;
   const { side, letter, names } = drawing;
   const side_configuration = graph.configuration[side];
   const { alternate_names, ticks_angle, ticks_font_size } = side_configuration;
   const centers = affine_values_at(drawing.centers, side_units_per_pixel(graph, drawing, plot_size));
   const range = { minimum: 0.5, maximum: centers[centers.length - 1] + 0.5 };
-  const sub_graph = heatmap_sub_graph(graph, side, 1);
-  const domain = plotly_sub_graph_domain(sub_graph, plot_size[SIDE_DIMENSIONS[side]]);
+  const domain = plotly_sub_graph_domain(heatmap_sub_graph(graph, side, 1), plot_size[SIDE_DIMENSIONS[side]]);
   const axis = plotly_axis(letter, drawing.axis_index);
   set_layout_axis(
     layout,
@@ -95747,7 +95609,6 @@ function set_layout_side_axes(layout, graph, drawing, options) {
       domain
     }
   );
-  add_sub_graph_domain_pixel_patch(pixel_patches, { axis, sub_graph });
   if (names === null || !has_far_names(graph, drawing)) {
     return;
   }
@@ -95763,7 +95624,6 @@ function set_layout_side_axes(layout, graph, drawing, options) {
     domain,
     is_far_side: true
   });
-  add_sub_graph_domain_pixel_patch(pixel_patches, { axis: far_axis, sub_graph });
   const plotly_far_axis = layout[far_axis];
   const main_reference = plotly_axis(letter, drawing.axis_index, { is_short: true, is_forced: true });
   plotly_far_axis.overlaying = main_reference;
@@ -95840,8 +95700,6 @@ function heatmap_trace(graph, drawings, colors, plot_size) {
   const { rows, columns } = drawings;
   const n_columns = entries_matrix(graph).columns;
   const final_colors_values = colors.final_colors_values;
-  const scripted_hovers = heatmap_scripted_hovers(graph, drawings);
-  const hovertemplate = scripted_hovers?.fallback_template ?? null;
   return {
     type: "heatmap",
     name: "",
@@ -95859,12 +95717,10 @@ function heatmap_trace(graph, drawings, colors, plot_size) {
     transpose: true,
     xaxis: plotly_axis("x", columns.axis_index, { is_short: true }),
     yaxis: plotly_axis("y", rows.axis_index, { is_short: true }),
-    hovertemplate,
-    hoverinfo: hovertemplate === null ? "none" : null,
+    hoverinfo: "none",
     // The gaps between the groups have no hover.
     hoverongaps: false,
-    coloraxis: plotly_axis("color", colors.colors_scale_index),
-    meta: scripted_hovers?.meta ?? null
+    coloraxis: plotly_axis("color", colors.colors_scale_index)
   };
 }
 function padded_cells(rows_padded_order, columns_padded_order, gap_value, value_of) {
@@ -95874,234 +95730,17 @@ function padded_cells(rows_padded_order, columns_padded_order, gap_value, value_
     )
   );
 }
-var BINARY_ARRAY_TYPES = {
-  f4: Float32Array,
-  f8: Float64Array,
-  i1: Int8Array,
-  u1: Uint8Array,
-  i2: Int16Array,
-  u2: Uint16Array,
-  i4: Int32Array,
-  u4: Uint32Array
-};
-function binary_cells(cells, dtype = "f4") {
-  const values = BINARY_ARRAY_TYPES[dtype].from(cells.flat());
+function binary_cells(cells) {
+  const values = Float32Array.from(cells.flat());
   let bytes_text = "";
   for (const byte of new Uint8Array(values.buffer)) {
     bytes_text += String.fromCharCode(byte);
   }
   return {
-    dtype,
+    dtype: "f4",
     bdata: btoa(bytes_text),
     shape: `${String(cells.length)},${String(cells[0].length)}`
   };
-}
-function binary_dtype(values) {
-  for (const [dtype, array_type] of Object.entries(BINARY_ARRAY_TYPES)) {
-    if (values instanceof array_type) {
-      return dtype;
-    }
-  }
-  throw new Error(`internal error: no dtype of a binary array holds a ${values.constructor.name}`);
-}
-function heatmap_scripted_hovers(graph, drawings) {
-  const hover_lines = graph.data.cells.hover_lines;
-  const rows_hovers = padded_hovers(graph, drawings.rows);
-  const columns_hovers = padded_hovers(graph, drawings.columns);
-  if (rows_hovers === null && columns_hovers === null && hover_lines.length === 0) {
-    return null;
-  }
-  const scale = graph.configuration.entries.colors.scale;
-  const matrix = entries_matrix(graph);
-  let fallback_template = null;
-  const cells = [];
-  for (const line of hover_lines) {
-    if (line.kind === "MatrixHoverValues" && is_same_matrix(line.values, matrix)) {
-      if (fallback_template === null) {
-        const title_prefix = line.title === null ? "" : `${line.title}: `;
-        fallback_template = `${title_prefix}${scaled_value_template(line, scale)}<extra></extra>`;
-      }
-      cells.push({ z: true, title: line.title, format: hover_values_format(line) });
-    } else {
-      cells.push(padded_hover_line(line, drawings));
-    }
-  }
-  const log_base = scale.log_base === "Log2Base" ? 2 : scale.log_base === "Log10Base" ? 10 : null;
-  return {
-    meta: {
-      [SOME_GRAPHS_HOVERS_KEY]: {
-        rows: rows_hovers,
-        columns: columns_hovers,
-        cells,
-        z_scale: { log_base, regularization: scale.log_regularization, percent: scale.percent }
-      }
-    },
-    fallback_template
-  };
-}
-function padded_hovers(graph, drawing) {
-  const hovers = entities_hovers(graph.data[drawing.side].entities, graph.configuration[drawing.side].title);
-  if (hovers === null) {
-    return null;
-  }
-  return drawing.padded_order.map((entry_index) => entry_index === null ? "" : hovers[entry_index]);
-}
-function padded_hover_line(line, drawings) {
-  const { rows, columns } = drawings;
-  if (line.kind === "MatrixHoverValues") {
-    const { values, rows: n_rows, columns: n_columns, layout } = line.values;
-    if (!is_string_vector(values)) {
-      const matrix = new Matrix({ values, rows: n_rows, columns: n_columns, layout });
-      return {
-        values: binary_cells(
-          padded_cells(
-            rows.padded_order,
-            columns.padded_order,
-            Number.NaN,
-            (row_index, column_index) => matrix_entry(matrix, row_index, column_index)
-          ),
-          binary_dtype(values)
-        ),
-        title: line.title,
-        format: hover_values_format(line)
-      };
-    }
-  }
-  const texts = hover_line_texts_matrix(line);
-  return {
-    texts: padded_cells(
-      rows.padded_order,
-      columns.padded_order,
-      "",
-      (row_index, column_index) => matrix_entry(texts, row_index, column_index)
-    )
-  };
-}
-function hover_values_format(line) {
-  const hover_format = line.hover_format ?? (is_float_values(line.values.values) ? DEFAULT_HOVER_FORMAT : null);
-  if (hover_format === null) {
-    return null;
-  }
-  return JSON.parse(to_wire(hover_format).json).value;
-}
-function is_float_values(values) {
-  return values instanceof Float32Array || values instanceof Float64Array;
-}
-function hover_line_texts_matrix(line) {
-  if (line.kind === "MatrixHoverTexts") {
-    return line.texts;
-  }
-  const { values, rows, columns, layout } = line.values;
-  return new Matrix({
-    values: [...hover_values_texts(values, line.title, line.hover_format)],
-    rows,
-    columns,
-    layout
-  });
-}
-function is_same_matrix(left, right) {
-  return left === right || left.values === right.values && left.layout === right.layout && left.rows === right.rows;
-}
-function scaled_value_template(line, scale) {
-  if (line.hover_format !== null) {
-    return plotly_hover_template(line.hover_format, "z");
-  }
-  switch (scale.log_base) {
-    case "Log2Base":
-      return "<sub>2</sub>%{z:.2f}";
-    case "Log10Base":
-      return "<sub>10</sub>%{z:.2f}";
-    case null:
-      break;
-  }
-  if (scale.percent) {
-    return `${plotly_hover_template(DEFAULT_HOVER_FORMAT, "z")}%`;
-  }
-  return is_float_values(line.values.values) ? plotly_hover_template(DEFAULT_HOVER_FORMAT, "z") : "%{z}";
-}
-function add_heatmap_side_pixel_patches(pixel_patches, graph, drawings, options) {
-  const { side, plot_size } = options;
-  const drawing = drawings[side];
-  const { letter, names, centers, boundaries, gap_pixels_per_entry } = drawing;
-  if (gap_pixels_per_entry === null) {
-    return;
-  }
-  const side_configuration = graph.configuration[side];
-  add_pixel_scalar(pixel_patches, side, letter, {
-    entries: drawing.order.length,
-    gap_pixels: total_gap_pixels(gap_pixels_per_entry),
-    part: side_part(graph, side)
-  });
-  add_pixel_patch(pixel_patches, {
-    trace: 0,
-    path: letter,
-    scalar: side,
-    base: boundaries.base,
-    rate: boundaries.rate
-  });
-  for (const { index, values } of options.positions_traces) {
-    add_pixel_patch(pixel_patches, {
-      trace: index,
-      path: letter,
-      scalar: side,
-      base: values.base,
-      rate: values.rate
-    });
-  }
-  const axis = plotly_axis(letter, drawing.axis_index);
-  const { alternate_names } = side_configuration;
-  if (names !== null && side_configuration.show_ticks) {
-    add_pixel_patch(pixel_patches, {
-      path: `${axis}.tickvals`,
-      scalar: side,
-      base: axis_entries(centers.base, alternate_names, false),
-      rate: axis_entries(centers.rate, alternate_names, false)
-    });
-    if (has_far_names(graph, drawing)) {
-      add_pixel_patch(pixel_patches, {
-        path: `${plotly_axis(letter, far_names_axes(graph, side).index)}.tickvals`,
-        scalar: side,
-        base: axis_entries(centers.base, true, true),
-        rate: axis_entries(centers.rate, true, true)
-      });
-    }
-  }
-  add_pixel_patch(pixel_patches, {
-    path: `${axis}.range`,
-    scalar: side,
-    base: [0.5, centers.base[centers.base.length - 1] + 0.5],
-    rate: [0, centers.rate[centers.rate.length - 1]]
-  });
-  const across_letter = SIDE_LETTERS[other_side(side)];
-  const across_scalar = SIDE_DIMENSIONS[other_side(side)];
-  const across = gaps_across_coefficients(graph, side, plot_size);
-  let shape_index = 0;
-  for (const shapes_side of COLUMNS_FIRST_SIDES) {
-    if (shapes_side === side) {
-      break;
-    }
-    shape_index += drawings[shapes_side].padded_order.filter((entry_index) => entry_index === null).length;
-  }
-  drawing.padded_order.forEach((entry_index, padded_position) => {
-    if (entry_index !== null) {
-      return;
-    }
-    for (const end of [0, 1]) {
-      add_pixel_patch(pixel_patches, {
-        path: `shapes[${String(shape_index)}].${letter}${String(end)}`,
-        scalar: side,
-        base: boundaries.base[padded_position + end],
-        rate: boundaries.rate[padded_position + end]
-      });
-      add_pixel_patch(pixel_patches, {
-        path: `shapes[${String(shape_index)}].${across_letter}${String(end)}`,
-        scalar: across_scalar,
-        base: across.base[end],
-        rate: across.rate[end]
-      });
-    }
-    shape_index += 1;
-  });
 }
 function heatmap_data_sizing(graph, placement) {
   const rows = side_sizing(graph, placement, "rows");
@@ -97192,12 +96831,9 @@ function points_graph_to_figure(graph) {
     configured_borders
   });
   const sizes_legends_traces = [];
-  const final_pixel_patches = { value: null };
   const final_plot_size = { value: null };
   const sizing = default_data_sizing(configuration.figure);
   const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
-    const pixel_patches = { scalars: {}, patches: [] };
-    final_pixel_patches.value = pixel_patches;
     final_plot_size.value = plot_size;
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
@@ -97276,7 +96912,7 @@ function points_graph_to_figure(graph) {
         );
       }
     }
-    place_side_panel(layout2, configuration.figure, side_panel_items, { sides_content, pixel_patches });
+    place_side_panel(layout2, configuration.figure, side_panel_items, { sides_content });
     set_layout_margins(layout2, configuration.figure, sides_content);
     fit_same_scale_domains(layout2, configuration);
     return layout2;
@@ -97300,13 +96936,6 @@ function points_graph_to_figure(graph) {
       plot_size: final_plot_size.value
     });
     const [ax_per_label, ay_per_label] = place_point_labels(placement_inputs);
-    set_layout_point_labels_meta(layout, graph, {
-      scaled_points_xs,
-      scaled_points_ys,
-      label_indices,
-      markers,
-      placement_inputs
-    });
     push_point_labels_annotations(layout, graph, {
       scaled_points_xs,
       scaled_points_ys,
@@ -97317,7 +96946,6 @@ function points_graph_to_figure(graph) {
       color_per_label: point_label_colors(configured_points, color_per_point, label_indices)
     });
   }
-  set_layout_pixel_patches(layout, final_pixel_patches.value);
   return plotly_figure([...traces, ...sizes_legends_traces], layout);
 }
 var SIZES_LEGEND_COLOR = "grey";
@@ -97968,11 +97596,8 @@ function lines_graph_to_figure(graph) {
     radii: lines_markers.flatMap((line_marks) => line_marks.radii)
   } : null;
   const legend_labels = lines.flatMap((line) => line.is_shown && line.name !== null ? [line.name] : []);
-  const final_pixel_patches = { value: null };
   const sizing = default_data_sizing(configuration.figure);
   const layout = finalize_layout(configuration.figure, sizing, (size, plot_size) => {
-    const pixel_patches = { scalars: {}, patches: [] };
-    final_pixel_patches.value = pixel_patches;
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
       size,
@@ -97994,13 +97619,12 @@ function lines_graph_to_figure(graph) {
         default_order: CATEGORICAL_LEGEND_ORDER,
         sides_content
       });
-      place_side_panel(layout2, configuration.figure, [item], { sides_content, pixel_patches });
+      place_side_panel(layout2, configuration.figure, [item], { sides_content });
     }
     set_layout_margins(layout2, configuration.figure, sides_content);
     fit_same_scale_domains(layout2, configuration);
     return layout2;
   });
-  set_layout_pixel_patches(layout, final_pixel_patches.value);
   return plotly_figure(traces, layout);
 }
 function unify_lines_points(lines_points_xs, lines_points_ys) {
@@ -98187,12 +97811,6 @@ function scatters_layout(graph, options) {
   });
   if (configuration.same_scale) {
     set_layout_same_scale(layout, configuration, shown_xs_range, shown_ys_range);
-    if (x_line_place !== null || y_line_place !== null) {
-      (layout.meta ??= {})[SOME_GRAPHS_AXIS_LINES_KEY] = {
-        xaxis: x_line_place?.value ?? null,
-        yaxis: y_line_place?.value ?? null
-      };
-    }
   }
   return layout;
 }
@@ -98457,23 +98075,6 @@ function push_point_labels_annotations(layout, graph, options) {
     }
     annotations.push(annotation);
   });
-}
-function set_layout_point_labels_meta(layout, graph, options) {
-  const { scaled_points_xs, scaled_points_ys, label_indices, markers, placement_inputs } = options;
-  const label_directions = graph.data.points.label_directions;
-  (layout.meta ??= {})[SOME_GRAPHS_LABELS_KEY] = {
-    first_annotation: layout.annotations?.length ?? 0,
-    has_line: graph.configuration.labels.line.style !== null,
-    x_per_label: label_indices.map((index) => scaled_points_xs.values[index]),
-    y_per_label: label_indices.map((index) => scaled_points_ys.values[index]),
-    direction_per_label: label_indices.map((index) => label_directions[index]),
-    width_per_label: Array.from(placement_inputs.width_per_label),
-    height_per_label: Array.from(placement_inputs.height_per_label),
-    standoff_per_label: Array.from(placement_inputs.standoff_per_label),
-    x_per_marker: markers.xs,
-    y_per_marker: markers.ys,
-    radius_per_marker: markers.radii
-  };
 }
 
 // src/render/graphs.ts

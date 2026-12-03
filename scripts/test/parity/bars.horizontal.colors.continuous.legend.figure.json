@@ -35,12 +35,6 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 29, "l": 22, "r": 69, "t": 10 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [{ "base": 0, "path": "bargap", "rate": 8, "scalar": "height" }],
-                "scalars": { "height": { "axis": "y" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

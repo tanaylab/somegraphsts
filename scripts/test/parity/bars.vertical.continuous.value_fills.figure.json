@@ -41,16 +41,6 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
         "margin": { "autoexpand": false, "b": 14, "l": 41, "r": 10, "t": 16 },
-        "meta": {
-            "some_graphs_pixels": {
-                "patches": [
-                    { "base": 0, "path": "bargap", "rate": 8, "scalar": "width" },
-                    { "base": [0.0, 1.0], "path": "yaxis2.domain", "rate": [18.0, -0.0], "scalar": "height" },
-                    { "base": [0.0, 0.0], "path": "yaxis.domain", "rate": [-0.0, 16.0], "scalar": "height" }
-                ],
-                "scalars": { "height": { "axis": "y" }, "width": { "axis": "x" } }
-            }
-        },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "shapes": [

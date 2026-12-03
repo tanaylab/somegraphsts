@@ -78,7 +78,7 @@ const BUFFER_ELEMENT_TYPES = Dict(
     capture_graph(graph::SomeGraphs.Graph, page_path::AbstractString)::Nothing
 
 Write the parity fixtures of a `graph` whose page is saved at `page_path` (`<name>.html`): `<name>.input.json` (the
-graph, before it is drawn), `<name>.figure.json` (its `ScriptedFigure`) and, for a heatmap, `<name>.placement.json` (its
+graph, before it is drawn), `<name>.figure.json` (its `StaticFigure`) and, for a heatmap, `<name>.placement.json` (its
 placement, after it is drawn). If the graph or its placement can't be converted, the error is added to
 `capture_failures.txt` beside the page, and the files of the graph which follow it aren't written.
 """
@@ -94,7 +94,7 @@ function capture_graph(graph::SomeGraphs.Graph, page_path::AbstractString)::Noth
         return nothing
     end
     write_json("$(name_path).input.json", input_case)
-    figure = SomeGraphs.graph_to_figure(graph; kind = SomeGraphs.ScriptedFigure)
+    figure = SomeGraphs.graph_to_figure(graph; kind = SomeGraphs.StaticFigure)
     write_json("$(name_path).figure.json", figure_json(figure))
     if graph isa SomeGraphs.HeatmapGraph
         placement = graph.configuration.final_placement
