@@ -3,8 +3,8 @@ import "../test/plotly_globals.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
-import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
-import { graph_to_figure, point_labels_offsets } from "../src/render/graphs.ts";
+import type { PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
+import { graph_to_figure, graph_to_labeled_figure, point_labels_offsets } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
@@ -63,6 +63,32 @@ interface PlotlyInternals {
     readonly _fullLayout: Readonly<
         Record<string, { readonly _offset: number; readonly l2p: (value: number) => number } | undefined>
     >;
+}
+
+// The group of a trace which Plotly drew, which holds the trace's calculated points. The first one has the trace.
+interface PlotlyTraceGroup {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
+    readonly __data__: readonly { readonly trace: { readonly index: number } }[];
+}
+
+// A point which Plotly drew, which holds its calculated point, with the point's number in its trace.
+interface PlotlyDrawnPoint {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
+    readonly __data__: { readonly i: number };
+}
+
+// A point of a Plotly hover event: the (0-based) index of its trace.
+interface PlotlyHoverEventPoint {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly curveNumber: number;
+}
+
+// An element which Plotly drew a figure in, as the emitter of its hover events.
+interface PlotlyHoverEmitter {
+    on(
+        event_name: "plotly_hover",
+        handler: (event: { readonly points: readonly PlotlyHoverEventPoint[] }) => void,
+    ): void;
 }
 
 // A part of a hover label: its tag, its class, its inline style and the computed styles which show it.
@@ -296,6 +322,95 @@ async function shown_label(page: Page): Promise<HoverLabel> {
             }),
         };
     });
+}
+
+// Move the mouse to the center of a (0-based) point of a trace (of a 0-based index), as Plotly draws it, and return the
+// point's number in its trace. This uses Plotly's internals: the group of each trace holds the trace's calculated
+// points, whose first one has the trace, and each drawn point holds its calculated point.
+async function hover_point(page: Page, trace_index: number, point_index: number): Promise<number> {
+    const place = await page.evaluate(
+        ([trace, point]) => {
+            const element = (window as unknown as TestWindow).test_state.element;
+            const trace_group = [...element.querySelectorAll("g.trace")].find(
+                (group) => (group as unknown as PlotlyTraceGroup).__data__[0]?.trace.index === trace,
+            );
+            const drawn_point = trace_group?.querySelectorAll(".point")[point];
+            if (drawn_point === undefined) {
+                throw new Error(`no point ${String(point)} of the trace ${String(trace)}`);
+            }
+            const box = drawn_point.getBoundingClientRect();
+            const point_number = (drawn_point as unknown as PlotlyDrawnPoint).__data__.i;
+            return { x: box.left + box.width / 2, y: box.top + box.height / 2, point_number };
+        },
+        [trace_index, point_index] as const,
+    );
+    await page.mouse.move(place.x, place.y);
+    return place.point_number;
+}
+
+// The hover texts of the points of a trace of the figure of a fixture, which the page builds when they are hovered.
+function fixture_hover_texts(name: string, trace_index: number): string[] {
+    set_text_measurer(length_text_width);
+    const graph = wire_case_value(read_graph_input(name)) as somegraphs_module.DrawnGraph;
+    const options =
+        graph instanceof HeatmapGraph
+            ? { placement: wire_case_value(read_placement_input(name)) as somegraphs_module.HeatmapGraphPlacement }
+            : {};
+    const hover_per_trace = new Map<number, TraceHover>();
+    const trace = graph_to_labeled_figure(graph, options, null, hover_per_trace).data[trace_index];
+    const trace_hover = hover_per_trace.get(trace_index);
+    if (trace === undefined || trace_hover === undefined) {
+        throw new Error(`no hovers of the trace ${String(trace_index)} of ${name}`);
+    }
+    const values = (trace["x"] ?? trace["y"]) as readonly unknown[];
+    return values.map((_value, point_index) => trace_hover(point_index).text);
+}
+
+// Check that hovering a point of a trace of a fixture shows its hover, in a label which is the same as the label
+// Plotly draws itself, for the same figure whose trace has the hover texts. The `edit_input` (if any) changes the wire
+// case of the graph first, but not its hovers. Returns the point's number.
+async function expect_point_label_like_plotly(
+    page: Page,
+    name: string,
+    trace_index: number,
+    point_index: number,
+    edit_input?: (input: ReturnType<typeof read_graph_input>) => void,
+): Promise<number> {
+    const size = { width: 640, height: 480 };
+    const texts = fixture_hover_texts(name, trace_index);
+    await show_fixture(page, name, size, edit_input === undefined ? {} : { edit_input });
+    const point_number = await hover_point(page, trace_index, point_index);
+    await wait_label(page, true);
+    const our_label = await shown_label(page);
+    expect(our_label.html).toContain(`data-unformatted="${escaped_attribute(texts[point_number] ?? "")}"`);
+
+    await page.mouse.move(0, 0);
+    await page.evaluate(
+        async ({ hovered_trace_index, hover_texts, free_size }) => {
+            const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
+            test_state.shown.close();
+            const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
+            const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size: free_size });
+            const trace = figure.data[hovered_trace_index];
+            if (trace === undefined) {
+                throw new Error("no hovered trace");
+            }
+            delete trace["hoverinfo"];
+            trace["text"] = hover_texts;
+            trace["hovertemplate"] = "%{text}<extra></extra>";
+            await plotly.newPlot(test_state.element, figure);
+        },
+        { hovered_trace_index: trace_index, hover_texts: texts, free_size: size },
+    );
+    await hover_point(page, trace_index, point_index);
+    await wait_label(page, true);
+    expect(our_label).toEqual(await shown_label(page));
+    return point_number;
+}
+
+// A text as Plotly writes it in an attribute of a label.
+function escaped_attribute(text: string): string {
+    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 // Edit the wire case of the points.labels.categorical fixture: its legend shows a trace per category, and points of
@@ -748,6 +863,82 @@ test("show_graph shows no label for a gap between a heatmap's groups", async ({ 
     await hover_cell(page, 1, 3);
     await wait_frames(page, 10);
     await wait_label(page, false);
+});
+
+test("show_graph shows the hover of a point in a label like Plotly's own", async ({ page }) => {
+    await expect_point_label_like_plotly(page, "points.hovers", 0, 1);
+});
+
+test("show_graph shows the hover of a point of a color scale in a label like Plotly's own", async ({ page }) => {
+    // The labels of the points could cover the hovered point.
+    await expect_point_label_like_plotly(page, "points.labels.continuous", 0, 3, (input) => {
+        (input.value as { data: { points: { label_directions: unknown } } }).data.points.label_directions = null;
+    });
+});
+
+test("show_graph shows the hover of a translucent or a transparent point in a label like Plotly's own", async ({
+    page,
+}) => {
+    const name = "points.hovers";
+    const n_points = (wire_case_value(read_graph_input(name)) as PointsGraph).data.x.vector?.length ?? 0;
+    // Every other point is red at 10% opacity, or transparent (`NO_COLOR`), and each has a blue outline.
+    const edit_colors = (input: ReturnType<typeof read_graph_input>): void => {
+        const value = input.value as {
+            data: { points: { colors: { vector: unknown } } };
+            configuration: { points: { outline_width: number; outline_color: string } };
+        };
+        value.data.points.colors.vector = Array.from({ length: n_points }, (_value, index) =>
+            index % 2 === 0 ? "rgba(255,0,0,0.1)" : "rgba(0,0,0,0)",
+        );
+        value.configuration.points.outline_width = 2;
+        value.configuration.points.outline_color = "blue";
+    };
+    // The label of a translucent point is at least 30% opaque.
+    expect(await expect_point_label_like_plotly(page, name, 0, 2, edit_colors)).toBe(2);
+    // The label of a transparent point is in the color of its outline.
+    expect(await expect_point_label_like_plotly(page, name, 0, 1, edit_colors)).toBe(1);
+    const label_path = (await shown_label(page)).parts.find((part) => part.tag === "path");
+    expect(label_path?.computed).toContain("fill: rgb(0, 0, 255)");
+});
+
+test("show_graph shows the hover of a bar in a label like Plotly's own", async ({ page }) => {
+    // The 2nd bar is of 0, so it has no area to hover.
+    await expect_point_label_like_plotly(page, "bars.vertical.hovers", 0, 2);
+});
+
+test("show_graph shows the hover of a box's point in a label like Plotly's own", async ({ page }) => {
+    await expect_point_label_like_plotly(page, "distribution.hovers.box_outliers", 0, 0);
+});
+
+test("show_graph shows the hover of an entry of a heatmap's annotation in a label like Plotly's own", async ({
+    page,
+}) => {
+    // A categorical annotation, then a numeric one.
+    await expect_point_label_like_plotly(page, "heatmap.annotations.gaps", 2, 0);
+    await expect_point_label_like_plotly(page, "heatmap.annotations.gaps", 1, 1);
+});
+
+test("show_graph shows no label for an annotation of a heatmap without hovers", async ({ page }) => {
+    const errors: Error[] = [];
+    page.on("pageerror", (error) => {
+        errors.push(error);
+    });
+    await show_fixture(page, "heatmap.annotations", { width: 640, height: 480 });
+    // The (0-based) index of the trace of each point which Plotly's hover events gave.
+    await page.evaluate(() => {
+        const test_window = window as unknown as TestWindow & { hovered_traces: number[] };
+        test_window.hovered_traces = [];
+        const element = test_window.test_state.element as unknown as PlotlyHoverEmitter;
+        element.on("plotly_hover", (event) => {
+            test_window.hovered_traces.push(...event.points.map((point) => point.curveNumber));
+        });
+    });
+    await hover_point(page, 1, 0);
+    await page.waitForFunction(() => (window as unknown as { hovered_traces: number[] }).hovered_traces.length > 0);
+    await wait_frames(page, 10);
+    await wait_label(page, false);
+    expect(await page.evaluate(() => (window as unknown as { hovered_traces: number[] }).hovered_traces)).toEqual([1]);
+    expect(errors).toEqual([]);
 });
 
 test("show_graph shows the labels of a trace only while the legend shows the trace", async ({ page }) => {

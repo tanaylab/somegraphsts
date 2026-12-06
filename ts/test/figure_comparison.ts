@@ -326,7 +326,55 @@ export const ADDED_FIELDS: readonly AddedField[] = [
             "Our hover labels are in the figure's font family, which the tests make Lato's. SomeGraphs.jl's are in " +
             "Plotly's default font family.",
     },
+    {
+        path: "layout.hovermode",
+        value: "closest",
+        reason:
+            "The page shows the hover of the point closest to the mouse (see `show_graph`). Plotly's default is " +
+            "the same, which SomeGraphs.jl's figures leave implicit.",
+    },
 ];
+
+// The `hovertemplate` of SomeGraphs.jl's traces with hovers, by the field which holds their hover texts.
+const HOVER_TEMPLATES: ReadonlyMap<string, string> = new Map([
+    ["%{text}<extra></extra>", "text"],
+    ["%{customdata}<extra></extra>", "customdata"],
+]);
+
+// Remove the hover texts of each trace of SomeGraphs.jl's figure (see `expected_figure`) whose hovers our figure leaves
+// to the page. SomeGraphs.jl's figures hold the hover text of every point, and Plotly draws its label. Ours hold none,
+// and Plotly draws no label: the page builds the text of the hovered point and shows it (see `show_graph`). Such a
+// trace has a `hoverinfo` of `none` in our figure, and none in SomeGraphs.jl's, which has a `hovertemplate` of its
+// hover texts. The template and the field of the texts are removed, and the trace gets our `hoverinfo`. This gives the
+// removed hover texts of each of these traces, by its index, to compare with the texts which ours builds.
+export function removed_hover_texts(expected: unknown, figure: unknown): Map<number, readonly unknown[]> {
+    const hover_texts_per_trace = new Map<number, readonly unknown[]>();
+    const expected_traces = is_container(expected) ? expected["data"] : undefined;
+    const traces = is_container(figure) ? figure["data"] : undefined;
+    if (!Array.isArray(expected_traces) || !Array.isArray(traces)) {
+        throw new Error("figures without traces");
+    }
+    expected_traces.forEach((expected_trace: unknown, trace_index) => {
+        const trace: unknown = traces[trace_index];
+        if (!is_container(expected_trace) || !is_container(trace) || trace["hoverinfo"] !== "none") {
+            return;
+        }
+        const template = expected_trace["hovertemplate"];
+        const field = typeof template === "string" ? HOVER_TEMPLATES.get(template) : undefined;
+        if (field === undefined || Object.hasOwn(expected_trace, "hoverinfo")) {
+            return;
+        }
+        const hover_texts = expected_trace[field];
+        if (!Array.isArray(hover_texts)) {
+            throw new Error(`no hover texts in the ${field} of the trace ${String(trace_index)}`);
+        }
+        hover_texts_per_trace.set(trace_index, hover_texts);
+        delete expected_trace["hovertemplate"];
+        Reflect.deleteProperty(expected_trace, field);
+        expected_trace["hoverinfo"] = "none";
+    });
+    return hover_texts_per_trace;
+}
 
 // The fields and the indices of a path (written as `first_difference` writes it).
 const PATH_PARTS = /([^.[\]]+)|\[(\d+)\]/g;

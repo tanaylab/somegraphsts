@@ -762,6 +762,7 @@ describe("show_graph", () => {
                 graph,
                 { size: other_size },
                 { shown_ranges: [scaled_range(xs), null], placed: null, trace_per_label_annotation: new Map() },
+                new Map(),
             );
             Object.assign(resized_figure.layout["xaxis"] as PlotlyObject, { range: [...xs], autorange: false });
             assert.deepEqual(calls.slice(2), [["react", resized_figure]]);
@@ -802,7 +803,7 @@ describe("show_graph", () => {
         });
     });
 
-    describe("of a heatmap", () => {
+    describe("of hovers", () => {
         const name = "heatmap.hovers.both.gaps";
         // The hover label of a trace, as Plotly gives it in a hover event.
         const hoverlabel = {
@@ -811,113 +812,200 @@ describe("show_graph", () => {
             namelength: 15,
         };
 
-        // Show the heatmap in an element.
-        function shown_heatmap(calls: PlotlyCall[], element: StubElement): ReturnType<typeof show_graph> {
-            const graph = fixture_graph(name);
-            assert.ok(graph instanceof HeatmapGraph);
-            return show_graph(element.element, graph, {
-                placement: read_graph_placement(name),
-                plotly: stub_plotly(calls),
-            });
+        // Show the graph of a fixture in an element.
+        function shown_fixture(
+            fixture_name: string,
+            calls: PlotlyCall[],
+            element: StubElement,
+        ): ReturnType<typeof show_graph> {
+            const graph = fixture_graph(fixture_name);
+            const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(fixture_name) } : {};
+            return show_graph(element.element, graph, { ...placement, plotly: stub_plotly(calls) });
         }
 
-        // A hover event of the cell of a (0-based) row and column of the heatmap.
-        function cell_hover_event(row_index: number, column_index: number): unknown {
+        // A hover event of a point, by the (0-based) index of its trace and its number in its trace, whose trace has a
+        // hover label (by default, the `hoverlabel`).
+        function hover_event(
+            trace_index: number,
+            point_number: unknown,
+            trace_hoverlabel: object = hoverlabel,
+        ): unknown {
             return {
                 points: [
                     {
-                        pointNumber: [row_index, column_index],
+                        curveNumber: trace_index,
+                        pointNumber: point_number,
                         bbox: { x0: 110, x1: 150, y0: 40, y1: 80 },
-                        fullData: { hoverlabel },
+                        fullData: { hoverlabel: trace_hoverlabel },
                     },
                 ],
             };
         }
 
+        // A hover event of the cell of a (0-based) row and column of the heatmap.
+        function cell_hover_event(row_index: number, column_index: number): unknown {
+            return hover_event(0, [row_index, column_index]);
+        }
+
+        // The call which draws Plotly's label of the hovered point of a `hover_event`, of a text and a color.
+        function lone_hover_call(element: StubElement, text: string, color: string | undefined): PlotlyCall {
+            const hover_layer = element.parts.get("g.hoverlayer");
+            return [
+                "loneHover",
+                {
+                    x0: 100,
+                    x1: 140,
+                    y0: 20,
+                    y1: 60,
+                    text,
+                    color,
+                    borderColor: undefined,
+                    fontFamily: "Arial, sans-serif",
+                    fontSize: 13,
+                    fontColor: undefined,
+                    fontWeight: "normal",
+                    fontStyle: "normal",
+                    fontVariant: "normal",
+                    nameLength: 15,
+                    textAlign: "left",
+                },
+                { container: hover_layer, outerContainer: element.parts.get("svg.main-svg"), gd: element },
+            ];
+        }
+
         it("shows the hover of a cell in a label which Plotly draws", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            await shown_heatmap(calls, element);
+            await shown_fixture(name, calls, element);
             element.emit("plotly_hover", cell_hover_event(0, 0));
-            const hover_layer = element.parts.get("g.hoverlayer");
-            assert.deepEqual(calls.slice(1), [
-                ["loneUnhover", hover_layer],
-                [
-                    "loneHover",
-                    {
-                        x0: 100,
-                        x1: 140,
-                        y0: 20,
-                        y1: 60,
-                        text: "XA<br>X<br>R:X<br>A<br>C:A",
-                        color: undefined,
-                        borderColor: undefined,
-                        fontFamily: "Arial, sans-serif",
-                        fontSize: 13,
-                        fontColor: undefined,
-                        fontWeight: "normal",
-                        fontStyle: "normal",
-                        fontVariant: "normal",
-                        nameLength: 15,
-                        textAlign: "left",
-                    },
-                    { container: hover_layer, outerContainer: element.parts.get("svg.main-svg"), gd: element },
-                ],
-            ]);
+            assert.deepEqual(calls.slice(1), [lone_hover_call(element, "XA<br>X<br>R:X<br>A<br>C:A", undefined)]);
+        });
+
+        it("shows the hover of a point, a bar or a box's point in a label of its color", async () => {
+            for (const [fixture_name, text] of [
+                ["points.hovers", "H: 2"],
+                ["bars.vertical.hovers", "Bar<br>H: 2"],
+                ["distribution.hovers.box_outliers", "Distribution<br>V: 2"],
+            ] as const) {
+                const calls: PlotlyCall[] = [];
+                const element = new StubElement(640, 480);
+                await shown_fixture(fixture_name, calls, element);
+                element.emit("plotly_hover", hover_event(0, 1));
+                // Without colors, Plotly draws the first trace in its first default color.
+                assert.deepEqual(calls.slice(1), [lone_hover_call(element, text, "#1f77b4")], fixture_name);
+            }
+        });
+
+        it("shows the hover of an entry of an annotation of a heatmap in a label of its color", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            await shown_fixture("heatmap.annotations.gaps", calls, element);
+            element.emit("plotly_hover", hover_event(2, 0));
+            assert.deepEqual(calls.slice(1), [lone_hover_call(element, "X", "black")]);
+        });
+
+        it("fills the label with the color of the trace's hover label, if it has one", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            await shown_fixture("points.hovers", calls, element);
+            element.emit("plotly_hover", hover_event(0, 1, { ...hoverlabel, bgcolor: "red" }));
+            assert.deepEqual(calls.slice(1), [lone_hover_call(element, "H: 2", "red")]);
+        });
+
+        it("shows the first of several points", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            await shown_fixture("points.hovers", calls, element);
+            const [first_point] = (hover_event(0, 2) as { points: unknown[] }).points;
+            const [second_point] = (hover_event(0, 1) as { points: unknown[] }).points;
+            element.emit("plotly_hover", { points: [first_point, second_point] });
+            assert.deepEqual(calls.slice(1), [lone_hover_call(element, "H: 3", "#1f77b4")]);
+        });
+
+        it("shows no label for a hover without points, or of a trace without hovers", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            await shown_fixture("heatmap.annotations", calls, element);
+            element.emit("plotly_hover", { points: [] });
+            // An annotation's strip without hovers.
+            element.emit("plotly_hover", hover_event(1, 0));
+            element.emit("plotly_unhover", {});
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot"],
+            );
         });
 
         it("shows no label for a cell without a hover", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            await shown_heatmap(calls, element);
+            await shown_fixture(name, calls, element);
             element.emit("plotly_hover", cell_hover_event(1, 0));
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
-                ["newPlot", "loneUnhover"],
+                ["newPlot"],
             );
         });
 
-        it("hides the label when the cell is no longer hovered, or the figure is drawn again", async () => {
+        it("hides the label when the point is no longer hovered, or the figure is drawn again", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            await shown_heatmap(calls, element);
+            await shown_fixture(name, calls, element);
+            element.emit("plotly_hover", cell_hover_event(0, 0));
             element.emit("plotly_unhover", {});
+            element.emit("plotly_unhover", {});
+            element.emit("plotly_hover", cell_hover_event(0, 0));
+            element.emit("plotly_hover", cell_hover_event(1, 0));
+            element.emit("plotly_hover", cell_hover_event(0, 0));
             element.client_width = 700;
             the_observer().trigger();
             run_frames();
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
-                ["newPlot", "loneUnhover", "loneUnhover", "react"],
+                [
+                    "newPlot",
+                    "loneHover",
+                    "loneUnhover",
+                    "loneHover",
+                    "loneUnhover",
+                    "loneHover",
+                    "loneUnhover",
+                    "react",
+                ],
             );
         });
 
-        it("rejects a hover which isn't of one cell", async () => {
+        it("rejects an invalid number of a hovered point", async () => {
             const element = new StubElement(640, 480);
-            await shown_heatmap([], element);
-            for (const event of [
-                { points: [] },
-                { points: [{ pointNumber: 3 }] },
-                { points: [{ pointNumber: [1] }] },
-            ]) {
-                assert.throws(() => {
-                    element.emit("plotly_hover", event);
-                }, new Error("a hover of a heatmap graph which isn't of one cell"));
+            await shown_fixture(name, [], element);
+            for (const point_number of [3, [1], [0, -1]]) {
+                assert.throws(
+                    () => {
+                        element.emit("plotly_hover", hover_event(0, point_number));
+                    },
+                    new Error(`invalid number of a hovered cell of a heatmap: ${JSON.stringify(point_number)}`),
+                );
             }
+            const points_element = new StubElement(640, 480);
+            await shown_fixture("points.hovers", [], points_element);
+            assert.throws(() => {
+                points_element.emit("plotly_hover", hover_event(0, [0, 1]));
+            }, new Error("invalid number of a hovered point: [0,1]"));
         });
 
         it("requires the hover layer of Plotly's figure", async () => {
             const element = new StubElement(640, 480);
-            await shown_heatmap([], element);
+            await shown_fixture(name, [], element);
             element.parts.delete("g.hoverlayer");
             assert.throws(() => {
-                element.emit("plotly_unhover", {});
+                element.emit("plotly_hover", cell_hover_event(0, 0));
             }, new Error("no g.hoverlayer in the figure Plotly drew"));
         });
 
         it("stops showing the hovers when closed", async () => {
             const calls: PlotlyCall[] = [];
             const element = new StubElement(640, 480);
-            (await shown_heatmap(calls, element)).close();
+            (await shown_fixture(name, calls, element)).close();
             element.emit("plotly_hover", cell_hover_event(0, 0));
             element.emit("plotly_unhover", {});
             assert.deepEqual(
@@ -940,8 +1028,8 @@ describe("show_graph", () => {
             // The hovers use the computed placement.
             placed_element.emit("plotly_hover", cell_hover_event(0, 0));
             given_element.emit("plotly_hover", cell_hover_event(0, 0));
-            assert.equal(placed_calls.length, 3);
-            assert.deepEqual(placed_calls[2]?.[1], given_calls[2]?.[1]);
+            assert.equal(placed_calls.length, 2);
+            assert.deepEqual(placed_calls[1]?.[1], given_calls[1]?.[1]);
         });
     });
 });

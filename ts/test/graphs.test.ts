@@ -3,7 +3,14 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, validate_graph } from "../src/render/graphs.ts";
+import type { PlotlyFigure, TraceHover } from "../src/render/common.ts";
+import {
+    type DrawnGraph,
+    graph_to_figure,
+    graph_to_labeled_figure,
+    type GraphToFigureOptions,
+    validate_graph,
+} from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     BarsGraph,
@@ -22,6 +29,7 @@ import {
     expected_figure,
     first_difference,
     PIXEL_PATHS,
+    removed_hover_texts,
 } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
 import {
@@ -75,6 +83,30 @@ const ACCEPTED_INVALID_FIXTURES: Readonly<Record<string, string>> = {
         "A tree-reorder of a given tree reorders the branches of the given tree. SomeGraphs.jl rejects it.",
 };
 
+// The hover text which the page builds (see `show_graph`) for each point of each trace whose hover texts the figure of
+// SomeGraphs.jl holds (the `julia_hover_texts`, by the trace's index). Every other trace with hovers is a heatmap's
+// cells, whose hovers SomeGraphs.jl's figures don't hold.
+function built_hover_texts(
+    figure: PlotlyFigure,
+    hover_per_trace: ReadonlyMap<number, TraceHover>,
+    julia_hover_texts: ReadonlyMap<number, readonly unknown[]>,
+): Map<number, string[]> {
+    for (const trace_index of hover_per_trace.keys()) {
+        if (!julia_hover_texts.has(trace_index)) {
+            assert.equal(figure.data[trace_index]?.["type"], "heatmap", `the hovers of trace ${String(trace_index)}`);
+        }
+    }
+    return new Map(
+        Array.from(julia_hover_texts, ([trace_index, julia_texts]) => {
+            const trace_hover = hover_per_trace.get(trace_index);
+            if (trace_hover === undefined) {
+                throw new Error(`no hovers of trace ${String(trace_index)}`);
+            }
+            return [trace_index, julia_texts.map((_text, point_index) => trace_hover(point_index).text)];
+        }),
+    );
+}
+
 for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {
     // The fixtures of the graphs of the kind.
     const graph_fixtures = graph_fixture_names().filter((name) => read_graph_input(name).type === graph_class.name);
@@ -94,9 +126,16 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             const options: GraphToFigureOptions =
                 graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
             it(`draw ${name}`, () => {
-                const figure: unknown = JSON.parse(JSON.stringify(graph_to_figure(graph, options)));
+                const hover_per_trace = new Map<number, TraceHover>();
+                const drawn_figure = graph_to_labeled_figure(graph, options, null, hover_per_trace);
+                const figure: unknown = JSON.parse(JSON.stringify(drawn_figure));
                 const expected = expected_figure(name, read_graph_figure(name), used_figure_differences);
+                const julia_hover_texts = removed_hover_texts(expected, figure);
                 assert.equal(first_difference(figure, expected, PIXEL_PATHS, COLOR_PATHS), null);
+                assert.deepEqual(
+                    built_hover_texts(drawn_figure, hover_per_trace, julia_hover_texts),
+                    julia_hover_texts,
+                );
             });
         }
 

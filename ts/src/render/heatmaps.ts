@@ -34,7 +34,9 @@ import {
     joined_hover,
     type PlotlyFigure,
     type PlotlyObject,
+    type PlotlyPointNumber,
     type Size,
+    type TraceHover,
     validate_annotation_size,
     validate_annotations,
     validate_colors_configuration,
@@ -52,7 +54,7 @@ import {
     type DataSizing,
     displayed_annotations,
     type DomainCoefficients,
-    entities_hovers,
+    entities_hover,
     finalize_layout,
     least_plot_pixel_size,
     type PixelsSpent,
@@ -128,6 +130,8 @@ export function validate_heatmap_graph(graph: HeatmapGraph): void {
  * @param graph The graph.
  * @param placement The placement of the rows and the columns.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
+ * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index: the cells (see
+ * {@link heatmap_cell_hover}), and the annotations of each side whose entries have hovers.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
@@ -135,6 +139,7 @@ export function heatmap_graph_to_figure(
     graph: HeatmapGraph,
     placement: HeatmapGraphPlacement,
     free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
 ): PlotlyFigure {
     validate_heatmap_graph(graph);
     check_placement(graph, placement);
@@ -182,6 +187,14 @@ export function heatmap_graph_to_figure(
     }
     const { plot_size, sides_traces } = final_pass.value;
 
+    // The cells are the first trace, before those of the sides.
+    hover_per_trace.set(0, (point_number) => {
+        const [row, column] = hovered_cell(point_number);
+        return { text: cell_hover(graph, drawings, row, column), color: null };
+    });
+    for (const [trace_index, trace_hover] of sides_traces.hover_per_trace) {
+        hover_per_trace.set(trace_index + 1, trace_hover);
+    }
     const traces = [heatmap_trace(graph, drawings, colors, plot_size), ...sides_traces.traces];
     for (const side of HEATMAP_SIDES) {
         push_far_names_trace(traces, graph, drawings[side]);
@@ -1272,12 +1285,13 @@ function dendogram_trace(
 
 // The traces of the annotations and of the dendrograms of a heatmap, for a plot of a size. They follow the heatmap's
 // own trace in the figure: the annotations of each side (see `COLUMNS_FIRST_SIDES`), then the dendrogram of each side
-// (see `HEATMAP_SIDES`). With them are the configured colors of each annotation of each side, and whether some trace
-// is only an entry of a legend.
+// (see `HEATMAP_SIDES`). With them are the configured colors of each annotation of each side, whether some trace is
+// only an entry of a legend, and the hover of each of these traces with hovers, by its (0-based) index among them.
 interface SidesTraces {
     readonly traces: readonly PlotlyObject[];
     readonly annotations_colors: Readonly<Record<HeatmapSide, readonly ConfiguredColors[]>>;
     readonly has_legend_only_traces: boolean;
+    readonly hover_per_trace: ReadonlyMap<number, TraceHover>;
 }
 
 // The traces of the annotations and of the dendrograms of a valid heatmap graph, for a plot of a size (see
@@ -1295,10 +1309,12 @@ function heatmap_sides_traces(
     const next_legend_index = { value: 0 };
     const has_legend_only_traces = { value: false };
     const annotations_colors: Record<HeatmapSide, ConfiguredColors[]> = { rows: [], columns: [] };
+    const hover_per_trace = new Map<number, TraceHover>();
 
     for (const side of COLUMNS_FIRST_SIDES) {
         const drawing = drawings[side];
         const entities = graph.data[side].entities;
+        const entry_hover = entities_hover(entities, graph.configuration[side].title);
         const positions =
             drawing.gap_pixels_per_entry === null
                 ? null
@@ -1313,7 +1329,8 @@ function heatmap_sides_traces(
                     annotation_data,
                     sub_graphs: side_sub_graphs(graph, other_side(side)),
                     basis_sub_graph: heatmap_sub_graph(graph, side, 1),
-                    entries_hovers: entities_hovers(entities, graph.configuration[side].title),
+                    entry_hover,
+                    hover_per_trace,
                     next_colors_scale_index,
                     has_legend_only_traces,
                     next_legend_index,
@@ -1333,7 +1350,7 @@ function heatmap_sides_traces(
         }
     }
 
-    return { traces, annotations_colors, has_legend_only_traces: has_legend_only_traces.value };
+    return { traces, annotations_colors, has_legend_only_traces: has_legend_only_traces.value, hover_per_trace };
 }
 
 // The values of the entries of a matrix, row by row.
@@ -1390,7 +1407,7 @@ function heatmap_layout(
     const figure = graph.configuration.figure;
     const has_hovers =
         graph.data.cells.hover_lines.length > 0 ||
-        HEATMAP_SIDES.some((side) => entities_hovers(graph.data[side].entities, null) !== null);
+        HEATMAP_SIDES.some((side) => entities_hover(graph.data[side].entities, null) !== null);
     const legends = COLUMNS_FIRST_SIDES.flatMap((side) =>
         annotations_legends(side_annotations(graph.data[side]), annotations_colors[side]),
     );
@@ -1752,7 +1769,7 @@ export function binary_cells(cells: readonly (readonly number[])[]): PlotlyObjec
  * The hover of any other cell starts with its hover lines, joined by `<br>` in their order. An empty line isn't added,
  * and neither is a line which the hover already has. A line of values shows the cell's value as the line's values are
  * shown (see `hover_values_texts`), from the value itself, whatever the scale of the colors. Then come the hover of the
- * cell's row and the hover of its column (see `entities_hovers`), unless they are empty. The names of each side are
+ * cell's row and the hover of its column (see `entities_hover`), unless they are empty. The names of each side are
  * titled by its title (if any).
  *
  * @param graph The graph, which must be valid.
@@ -1768,8 +1785,18 @@ export function heatmap_cell_hover(
     column: number,
 ): string {
     check_placement(graph, placement);
-    const row_index = padded_entry_index(side_drawing(graph, placement, "rows"), row);
-    const column_index = padded_entry_index(side_drawing(graph, placement, "columns"), column);
+    const drawings: SidesDrawings = {
+        rows: side_drawing(graph, placement, "rows"),
+        columns: side_drawing(graph, placement, "columns"),
+    };
+    return cell_hover(graph, drawings, row, column);
+}
+
+// The hover of a cell of a valid heatmap graph (see `heatmap_cell_hover`), at a (0-based) row and column of the trace's
+// `z`, which is drawn by the `drawings` of its sides.
+function cell_hover(graph: HeatmapGraph, drawings: SidesDrawings, row: number, column: number): string {
+    const row_index = padded_entry_index(drawings.rows, row);
+    const column_index = padded_entry_index(drawings.columns, column);
     if (row_index === null || column_index === null) {
         return "";
     }
@@ -1780,6 +1807,18 @@ export function heatmap_cell_hover(
     return [lines_hover, entry_hover(graph, "rows", row_index), entry_hover(graph, "columns", column_index)]
         .filter((part) => part !== "")
         .join("<br>");
+}
+
+// The (0-based) row and column of a hovered cell of a heatmap, by its number in Plotly's hover event.
+function hovered_cell(point_number: PlotlyPointNumber): readonly [number, number] {
+    if (
+        !Array.isArray(point_number) ||
+        point_number.length !== 2 ||
+        !point_number.every((position) => Number.isInteger(position) && position >= 0)
+    ) {
+        throw new Error(`invalid number of a hovered cell of a heatmap: ${JSON.stringify(point_number)}`);
+    }
+    return [point_number[0] as number, point_number[1] as number];
 }
 
 // The (0-based) index of the entry of a side of a heatmap at a position of its padded order (see `SidePlaces`), or
@@ -1807,11 +1846,11 @@ function cell_line_text(line: MatrixHoverLine, row_index: number, column_index: 
     return hover_values_texts(values.slice(index, index + 1), line.title, line.hover_format)[0] as string;
 }
 
-// The hover of an entry of a side of a heatmap (see `entities_hovers`), its name titled by the side's title (if any),
+// The hover of an entry of a side of a heatmap (see `entities_hover`), its name titled by the side's title (if any),
 // or an empty one if the side's entities have no hovers.
 function entry_hover(graph: HeatmapGraph, side: HeatmapSide, entry_index: number): string {
-    const hovers = entities_hovers(graph.data[side].entities, graph.configuration[side].title);
-    return hovers === null ? "" : (hovers[entry_index] as string);
+    const hover = entities_hover(graph.data[side].entities, graph.configuration[side].title);
+    return hover === null ? "" : hover(entry_index);
 }
 
 // The sizing of the data area of a valid heatmap graph, laid out by its placement. The entries of the rows are along

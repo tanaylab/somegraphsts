@@ -12,7 +12,7 @@ import {
     SeriesBarsGraph,
 } from "../schema/types.ts";
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
-import type { PlotlyFigure, PlotlyObject, Size } from "./common.ts";
+import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
@@ -78,6 +78,10 @@ function not_drawn_graph_error(): Error {
  * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
  * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
  * panel, right of the plot.
+ *
+ * The figure has no hovers: Plotly draws no hover label (the `hoverinfo` of every trace is `none`), and the figure
+ * holds no hover texts. A page which shows the graph by {@link show_graph} shows the hover of the hovered point, bar
+ * or cell, as described below.
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes.
@@ -159,8 +163,8 @@ function not_drawn_graph_error(): Error {
  * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
  * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
  * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
- * at its range, and which a color bar may show. Plotly draws no hover label for a cell (its `hoverinfo` is `none`),
- * since {@link show_graph} shows the cell's hover.
+ * at its range, and which a color bar may show. The hover of a cell shows its hover lines, then the hovers of its row
+ * and of its column. The hover of an entry's part of an annotation strip shows the entry's hover.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
@@ -168,18 +172,21 @@ function not_drawn_graph_error(): Error {
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): PlotlyFigure {
-    return graph_to_labeled_figure(graph, options, null);
+    return graph_to_labeled_figure(graph, options, null, new Map());
 }
 
 /**
  * The Plotly figure of a graph, after validating it (see {@link graph_to_figure}), with the labels of its points placed
- * for the ranges which its axes show. It also gives the placement and the trace of the point of each label.
+ * for the ranges which its axes show. It also gives the placement and the trace of the point of each label, and the
+ * hover of each trace with hovers.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
  * @param labels If given, the labels of the points of a points graph: the ranges to place them for, and their last
  * placement, which the figure reuses if it is for the same data area. It gets their placement, and the trace of each.
  * Other graphs have no labels of points.
+ * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index. A trace without
+ * hovers has no entry.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
@@ -187,6 +194,7 @@ export function graph_to_labeled_figure(
     graph: DrawnGraph,
     options: GraphToFigureOptions,
     labels: PointLabels | null,
+    hover_per_trace: Map<number, TraceHover>,
 ): PlotlyFigure {
     const placement = options.placement;
     const free_size = options.size ?? null;
@@ -197,17 +205,17 @@ export function graph_to_labeled_figure(
         if (placement === undefined) {
             throw new Error("can't draw a HeatmapGraph without its placement");
         }
-        return heatmap_graph_to_figure(graph, placement, free_size);
+        return heatmap_graph_to_figure(graph, placement, free_size, hover_per_trace);
     }
     if (placement !== undefined) {
         throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
     }
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-        return scatters_graph_to_figure(graph, free_size, labels);
+        return scatters_graph_to_figure(graph, free_size, labels, hover_per_trace);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
-        return any_bars_graph_to_figure(graph, free_size);
+        return any_bars_graph_to_figure(graph, free_size, hover_per_trace);
     } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
-        return any_distribution_graph_to_figure(graph, free_size);
+        return any_distribution_graph_to_figure(graph, free_size, hover_per_trace);
     }
     throw not_drawn_graph_error();
 }
@@ -228,7 +236,7 @@ export function point_labels_offsets(
     options: GraphToFigureOptions,
     labels: PointLabels,
 ): PlotlyObject {
-    const layout = graph_to_labeled_figure(graph, options, labels).layout;
+    const layout = graph_to_labeled_figure(graph, options, labels, new Map()).layout;
     if (labels.trace_per_label_annotation.size === 0) {
         throw new Error("internal error: the offsets of the labels of a graph without labels of points"); // UNTESTED
     }

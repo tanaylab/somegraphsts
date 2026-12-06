@@ -1,11 +1,11 @@
 // Showing a graph in a page: loading the fonts its figure bundles, drawing its figure with Plotly at the size of an
-// element, drawing it again whenever the element is resized, showing the hover of a heatmap's cell, hiding the labels
+// element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the labels
 // of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a pan
 // shows.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
 import { load_fonts } from "./bundled_fonts.ts";
-import type { PlotlyFigure, PlotlyObject, Range, Size } from "./common.ts";
+import type { PlotlyFigure, PlotlyObject, PlotlyPointNumber, PointHover, Range, Size, TraceHover } from "./common.ts";
 import {
     type DrawnGraph,
     graph_to_labeled_figure,
@@ -14,7 +14,6 @@ import {
     validate_graph,
 } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
-import { heatmap_cell_hover } from "./heatmaps.ts";
 import { place_point_labels } from "./label_placement.ts";
 import { are_same_ranges, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 
@@ -114,11 +113,13 @@ interface PlotlyHoverLabel {
     };
 }
 
-// A point of a Plotly hover event: its index in its trace (a row and a column for a heatmap), the box it covers in
+// A point of a Plotly hover event: the (0-based) index of its trace, its number in its trace, the box it covers in
 // pixels (offset by the element's position, see `show_hover_label`), and its trace with Plotly's defaults.
 interface PlotlyHoverPoint {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    readonly pointNumber: unknown;
+    readonly curveNumber: number;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly pointNumber: PlotlyPointNumber;
     readonly bbox: { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number };
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     readonly fullData: { readonly hoverlabel: PlotlyHoverLabel };
@@ -169,9 +170,10 @@ const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
  * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
  * placed again only when the size of the data area or the ranges differ from those of their last placement.
  *
- * Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
- * `heatmap_cell_hover`) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
- * without a hover shows no label.
+ * The figure has no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell closest to the
+ * mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it for the point.
+ * The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a hover shows
+ * no label.
  *
  * @param element The element.
  * @param graph The graph.
@@ -225,38 +227,46 @@ export function show_graph_placing_labels(
         placed: null,
         trace_per_label_annotation: new Map(),
     };
+    // The hover of each trace with hovers in the shown figure, by the trace's (0-based) index.
+    const hover_per_trace = new Map<number, TraceHover>();
     const sized_figure = (size: Size): PlotlyFigure => {
         labels.trace_per_label_annotation.clear();
-        return graph_to_labeled_figure(graph, { ...figure_options, size }, labels);
+        hover_per_trace.clear();
+        return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
     };
     void plotly.newPlot(element, sized_figure(shown_size));
     const plotly_element = element as PlotlyElement;
 
-    const is_heatmap = graph instanceof HeatmapGraph;
-    const hide_cell_hover = (): void => {
-        if (is_heatmap) {
+    // Whether a hover label is shown.
+    let is_hover_shown = false;
+    const hide_hover = (): void => {
+        if (is_hover_shown) {
             plotly.Fx.loneUnhover(hover_layer(element));
+            is_hover_shown = false;
         }
     };
-    const handlers: (readonly [string, PlotlyEventHandler])[] = [];
-    if (graph instanceof HeatmapGraph) {
-        // Drawing the figure required the placement.
-        const heatmap_placement = placement as HeatmapGraphPlacement;
-        const show_cell_hover = (event: PlotlyHoverEvent): void => {
-            hide_cell_hover();
-            const point = event.points[0];
-            const position = point?.pointNumber;
-            if (point === undefined || !Array.isArray(position) || position.length !== 2) {
-                throw new Error("a hover of a heatmap graph which isn't of one cell");
-            }
-            const [row_index, column_index] = position as [number, number];
-            const text = heatmap_cell_hover(graph, heatmap_placement, row_index, column_index);
-            if (text !== "") {
-                show_hover_label(plotly, plotly_element, point, text);
-            }
-        };
-        handlers.push(["plotly_hover", show_cell_hover], ["plotly_unhover", hide_cell_hover]);
-    }
+    // Show the hover of the hovered point, which is the first (the closest) of the event's points. A point of a trace
+    // without hovers, or whose hover is empty, shows no label.
+    const show_hover = (event: PlotlyHoverEvent): void => {
+        hide_hover();
+        const point = event.points[0];
+        if (point === undefined) {
+            return;
+        }
+        const trace_hover = hover_per_trace.get(point.curveNumber);
+        if (trace_hover === undefined) {
+            return;
+        }
+        const hover = trace_hover(point.pointNumber);
+        if (hover.text !== "") {
+            show_hover_label(plotly, plotly_element, point, hover);
+            is_hover_shown = true;
+        }
+    };
+    const handlers: (readonly [string, PlotlyEventHandler])[] = [
+        ["plotly_hover", show_hover],
+        ["plotly_unhover", hide_hover],
+    ];
     // Show each label of a point only while Plotly shows its trace. A click on the legend hides or shows traces by a
     // restyle.
     const show_labels_of_shown_traces = (): void => {
@@ -313,7 +323,7 @@ export function show_graph_placing_labels(
         const size = client_size(element);
         if (size.width !== shown_size.width || size.height !== shown_size.height) {
             shown_size = size;
-            hide_cell_hover();
+            hide_hover();
             if (labels.placed !== null) {
                 labels.shown_ranges = [kept_axis_range("xaxis"), kept_axis_range("yaxis")];
             }
@@ -448,11 +458,17 @@ function plotly_part(element: HTMLElement, selector: string): Element {
     return part;
 }
 
-// Show the `text` of a hovered `point` in a label which Plotly draws as it would draw its own label for the point: in
-// the box the point covers, with the colors and the font of the point's trace. The event's box is offset by the
-// element's position (Plotly adds its `offsetLeft` and `clientLeft`, and its `offsetTop` and `clientTop`), which the
-// label's box isn't.
-function show_hover_label(plotly: PlotlyLibrary, element: HTMLElement, point: PlotlyHoverPoint, text: string): void {
+// Show the `hover` of a hovered `point` in a label which Plotly draws as it would draw its own label for the point: in
+// the box the point covers, with the colors and the font of the point's trace. As in Plotly, the label is filled with
+// the trace's `bgcolor` if it has one, else with the point's color (if any), else with Plotly's default. The event's
+// box is offset by the element's position (Plotly adds its `offsetLeft` and `clientLeft`, and its `offsetTop` and
+// `clientTop`), which the label's box isn't.
+function show_hover_label(
+    plotly: PlotlyLibrary,
+    element: HTMLElement,
+    point: PlotlyHoverPoint,
+    hover: PointHover,
+): void {
     const left = element.offsetLeft + element.clientLeft;
     const top = element.offsetTop + element.clientTop;
     const label = point.fullData.hoverlabel;
@@ -462,8 +478,8 @@ function show_hover_label(plotly: PlotlyLibrary, element: HTMLElement, point: Pl
             x1: point.bbox.x1 - left,
             y0: point.bbox.y0 - top,
             y1: point.bbox.y1 - top,
-            text,
-            color: label.bgcolor,
+            text: hover.text,
+            color: label.bgcolor ?? hover.color ?? undefined,
             borderColor: label.bordercolor,
             fontFamily: label.font.family,
             fontSize: label.font.size,

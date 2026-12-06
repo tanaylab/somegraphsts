@@ -19,7 +19,7 @@ import {
     decimal_text,
     default_data_sizing,
     displayed_annotations,
-    entities_hovers,
+    entities_hover,
     far_range,
     FAR_TRACE_RANGE_SPANS,
     fill_color,
@@ -27,6 +27,7 @@ import {
     finalize_layout,
     least_plot_pixel_size,
     legend_side_panel_item,
+    masked_hover,
     masked_values,
     n_sub_graph_gaps,
     NO_COLOR,
@@ -52,6 +53,8 @@ import {
     scale_axis_values,
     scale_size_values,
     scale_value_label,
+    scatter_label_color,
+    type ScatterPointLook,
     set_layout_axis,
     set_layout_colorscale,
     set_layout_legend,
@@ -2040,6 +2043,12 @@ describe("add_markers", () => {
 });
 
 describe("the hovers of entities", () => {
+    // The hover of each of 2 entities, if any.
+    function entities_hovers(entities: VectorEntitiesData, names_title: string | null): string[] | null {
+        const hover = entities_hover(entities, names_title);
+        return hover === null ? null : [hover(0), hover(1)];
+    }
+
     it("title the names", () => {
         const entities = new VectorEntitiesData({ names: ["a", "b"] });
         assert.deepEqual(entities_hovers(entities, "T"), ["T: a", "T: b"]);
@@ -2053,5 +2062,70 @@ describe("the hovers of entities", () => {
             hover_lines: [new VectorHoverTexts({ texts: ["x", "y<br>z"] })],
         });
         assert.deepEqual(entities_hovers(entities, null), ["a<br>x", "b<br>y<br>z"]);
+    });
+
+    it("are by the position among the shown entities", () => {
+        const entities = new VectorEntitiesData({ names: ["a", "b", "c"] });
+        const hover = masked_hover(entities_hover(entities, null), 3, [true, false, true], [2, 1, 0]);
+        assert.deepEqual([hover?.(0), hover?.(1)], ["c", "a"]);
+        assert.equal(masked_hover(null, 3, null, null), null);
+    });
+});
+
+describe("scatter_label_color", () => {
+    // A point of a trace of markers, whose marker has a color and an outline of a color and a width.
+    function marker_look(marker_color: string, outline_color: string, outline_width: number): ScatterPointLook {
+        return {
+            mode: "markers",
+            marker_color,
+            outline_color,
+            outline_width,
+            line_color: null,
+            line_width: 0,
+            is_filled: false,
+        };
+    }
+
+    // A point of a trace of a line of a color and a width, with or without markers of a color, maybe filled.
+    function line_look(
+        mode: "lines" | "lines+markers",
+        options: { readonly marker_color: string; readonly line_color: string; readonly line_width: number },
+        is_filled: boolean,
+    ): ScatterPointLook {
+        return { mode, outline_color: null, outline_width: 0, is_filled, ...options };
+    }
+
+    it("is the color of a marker, at least 30% opaque", () => {
+        assert.equal(scatter_label_color(marker_look("red", "black", 1)), "red");
+        assert.equal(scatter_label_color(marker_look("rgba(255,0,0,0.5)", "black", 1)), "rgba(255,0,0,0.5)");
+        assert.equal(scatter_label_color(marker_look("rgba(255,0,0,0.1)", "black", 1)), "rgba(255, 0, 0, 0.3)");
+    });
+
+    it("is the color of the outline of a transparent marker, if it has a width, at least 30% opaque", () => {
+        assert.equal(scatter_label_color(marker_look("rgba(0,0,0,0)", "blue", 1)), "blue");
+        assert.equal(scatter_label_color(marker_look("transparent", "rgba(0,0,255,0.1)", 1)), "rgba(0, 0, 255, 0.3)");
+        assert.equal(scatter_label_color(marker_look("rgba(0,0,0,0)", "blue", 0)), null);
+        assert.equal(scatter_label_color(marker_look("rgba(0,0,0,0)", "transparent", 1)), null);
+    });
+
+    it("is the color of a drawn line, if the markers are transparent", () => {
+        const look = { marker_color: "transparent", line_color: "green", line_width: 2 };
+        assert.equal(scatter_label_color(line_look("lines+markers", look, false)), "green");
+        assert.equal(scatter_label_color(line_look("lines+markers", { ...look, line_width: 0 }, false)), null);
+        assert.equal(
+            scatter_label_color(line_look("lines+markers", { ...look, line_width: 0 }, true)),
+            "rgba(0, 128, 0, 0.5)",
+        );
+        assert.equal(scatter_label_color(line_look("lines+markers", { ...look, marker_color: "red" }, false)), "red");
+    });
+
+    it("is the color of the line of a trace without markers, or else its fill color", () => {
+        const look = { marker_color: "red", line_color: "green", line_width: 0 };
+        assert.equal(scatter_label_color(line_look("lines", look, false)), "green");
+        assert.equal(scatter_label_color(line_look("lines", { ...look, line_color: "transparent" }, false)), null);
+        assert.equal(
+            scatter_label_color(line_look("lines", { ...look, line_color: "rgba(0,128,0,0)" }, true)),
+            "rgba(0, 128, 0, 0.5)",
+        );
     });
 });

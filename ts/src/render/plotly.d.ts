@@ -13,6 +13,11 @@ declare module "plotly.js/src/components/color/index.js" {
             readonly b: number;
             readonly alpha: number;
         };
+        /** The opacity of a color, from 0 to 1. */
+        readonly opacity: (color: string) => number;
+        /** A color with another opacity (from 0 to 1), as Plotly writes it. */
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+        readonly addOpacity: (color: string, opacity: number) => string;
     };
     export default color;
 }

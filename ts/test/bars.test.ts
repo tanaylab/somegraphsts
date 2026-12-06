@@ -4,7 +4,8 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
+import type { PointHover, TraceHover } from "../src/render/common.ts";
+import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AnnotationData,
@@ -583,6 +584,32 @@ function axis_range(figure: ReturnType<typeof graph_to_figure>, axis: string): u
 }
 
 describe("graph_to_figure of a series bars graph", () => {
+    it("joins the hovers of the series, of the shared bar and of the series' bar, in the series' color", () => {
+        const graph = series_bars_graph();
+        graph.data.bars.names = ["w", "x", "y", "z"];
+        graph.data.bars.mask = [true, false, true, true];
+        graph.data.bars.order = [3, 2, 1, 0];
+        const [first_series, second_series] = graph.data.series as [SeriesData, SeriesData];
+        first_series.hover = "A";
+        first_series.bars.mask = [true, true, false, true];
+        second_series.color = "green";
+        second_series.bars.hover_lines = [new VectorHoverTexts({ texts: ["1", "2", "3", "w"] })];
+        const hover_per_trace = new Map<number, TraceHover>();
+        graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+        // The hover of each of the first `n_bars` bars of a trace.
+        const hovers = (trace_index: number, n_bars: number): (PointHover | undefined)[] =>
+            Array.from({ length: n_bars }, (_value, bar_index) => hover_per_trace.get(trace_index)?.(bar_index));
+        assert.deepEqual(hovers(0, 2), [
+            { text: "A<br>z", color: "#1f77b4" },
+            { text: "A<br>w", color: "#1f77b4" },
+        ]);
+        assert.deepEqual(hovers(1, 3), [
+            { text: "z<br>w", color: "green" },
+            { text: "y<br>3", color: "green" },
+            { text: "w<br>1", color: "green" },
+        ]);
+    });
+
     it("draws a mirrored stack with a hidden side", () => {
         for (const [stacking, maximum] of [
             ["StackValues", 4],

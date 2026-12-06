@@ -11,11 +11,12 @@ import {
     cosd,
     ensure_cached_scale,
     float32_text,
-    hover_lines_texts,
+    hover_lines_text,
+    hovered_point_index,
     is_default_axis,
     is_default_scale,
-    joined_hovers,
     NAMED_COLOR_SCALES,
+    parts_hover,
     sind,
     validate_axis_configuration,
     validate_bands_configuration,
@@ -54,6 +55,7 @@ import {
     ScientificFormat,
     SizesConfiguration,
     VectorEntitiesData,
+    type VectorHoverLine,
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
@@ -1020,9 +1022,21 @@ describe("the trigonometry in degrees", () => {
     });
 });
 
-describe("hover_lines_texts", () => {
+describe("hover_lines_text", () => {
+    // The hover text of each entry of some hover lines, all of which have an entry per entry.
+    function hover_lines_texts(hover_lines: readonly VectorHoverLine[]): (string | null)[] {
+        const [first_line] = hover_lines;
+        const n_entries =
+            first_line === undefined
+                ? 0
+                : first_line.kind === "VectorHoverTexts"
+                  ? first_line.texts.length
+                  : first_line.values.length;
+        return Array.from({ length: n_entries }, (_value, index) => hover_lines_text(hover_lines, index));
+    }
+
     it("is null without lines", () => {
-        assert.equal(hover_lines_texts([]), null);
+        assert.equal(hover_lines_text([], 0), null);
     });
 
     it("joins the lines of each entry, without repeating a line", () => {
@@ -1186,9 +1200,28 @@ describe("validate_hover_formats", () => {
     });
 });
 
-describe("joined_hovers", () => {
+describe("parts_hover", () => {
     it("joins parts without repeating their lines", () => {
-        assert.equal(joined_hovers(null, null), null);
-        assert.deepEqual(joined_hovers(["a<br>b", "", "c"], null, ["b", "d<br><br>e", "c"]), ["a<br>b", "d<br>e", "c"]);
+        assert.equal(parts_hover(null, null), null);
+        assert.equal(parts_hover("a<br>b", null, "b"), "a<br>b");
+        assert.equal(parts_hover("", null, "d<br><br>e"), "d<br>e");
+        assert.equal(parts_hover(null, "c<br><br>c", "c"), "c<br><br>c");
+    });
+});
+
+describe("hovered_point_index", () => {
+    it("is the index of a point of the trace", () => {
+        assert.equal(hovered_point_index(0, 1), 0);
+        assert.equal(hovered_point_index(4, 5), 4);
+    });
+
+    it("rejects anything else", () => {
+        for (const point_number of [-1, 0.5, [0, 1]]) {
+            assert.throws(
+                () => hovered_point_index(point_number, 5),
+                new Error(`invalid number of a hovered point: ${JSON.stringify(point_number)}`),
+            );
+        }
+        assert.throws(() => hovered_point_index(5, 5), new Error("no point 5 in the 5 points of the hovered trace"));
     });
 });

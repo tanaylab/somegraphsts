@@ -26,15 +26,15 @@ import type { IntegerArray, NumberArray } from "../schema_support.ts";
 import {
     atand,
     categorical_colors_dict,
-    type ContinuousColors,
-    ensure_cached_scale,
     float32_text,
-    joined_hovers,
+    hovered_point_index,
     type MaybeRange,
+    parts_hover,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
     type Size,
+    type TraceHover,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_colors_configuration,
@@ -64,7 +64,9 @@ import {
     configured_colors,
     type ConfiguredColors,
     default_data_sizing,
-    entities_hovers,
+    drawn_color,
+    entities_hover,
+    type EntityHover,
     far_range,
     FAR_TRACE_RANGE_SPANS,
     final_scaled_range,
@@ -72,19 +74,21 @@ import {
     is_plotly_object,
     least_plot_pixel_size,
     legend_side_panel_item,
+    masked_hover,
     masked_values,
     MISSING_VALUE,
+    numeric_color,
     numeric_values,
     place_side_panel,
     plotly_axis,
     plotly_axis_value,
     plotly_axis_values,
-    plotly_continuous_color,
-    plotly_default_colors_scale_name,
+    plotly_default_color,
     plotly_figure,
     plotly_layout,
     plotly_legend,
     plotly_line_dash,
+    PLOTLY_LINE_WIDTH,
     type PlotlyLayout,
     push_diagonal_bands_shapes,
     push_horizontal_bands_shapes,
@@ -93,6 +97,7 @@ import {
     scale_axis_value,
     scale_axis_values,
     scale_size_values,
+    scatter_label_color,
     set_layout_axis,
     set_layout_colorscale,
     set_layout_legend,
@@ -595,7 +600,7 @@ function validate_lines_graph(graph: LinesGraph): void {
             });
         }
 
-        if (configuration.stacking !== null && entities_hovers(line.points, null) !== null) {
+        if (configuration.stacking !== null && entities_hover(line.points, null) !== null) {
             const points_where = [...line_where, "points"];
             throw new InvalidGraphError(
                 [...points_where, "names"],
@@ -758,6 +763,7 @@ export function are_same_ranges(range: Range, other_range: Range): boolean {
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @param labels If given, the labels of the points of a points graph: the ranges to place them for, their last
  * placement, and the trace of each.
+ * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
@@ -765,20 +771,27 @@ export function scatters_graph_to_figure(
     graph: ScattersGraph,
     free_size: Size | null,
     labels: PointLabels | null,
+    hover_per_trace: Map<number, TraceHover>,
 ): PlotlyFigure {
     validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
-        return points_graph_to_figure(graph, free_size, labels);
+        return points_graph_to_figure(graph, free_size, labels, hover_per_trace);
     } else if (graph instanceof LineGraph) {
-        return line_graph_to_figure(graph, free_size);
+        return line_graph_to_figure(graph, free_size, hover_per_trace);
     } else {
-        return lines_graph_to_figure(graph, free_size);
+        return lines_graph_to_figure(graph, free_size, hover_per_trace);
     }
 }
 
 // The Plotly figure of a valid points graph (see `graph_to_figure`). The `labels` (if any) give the ranges to place the
-// labels of the points for, and their last placement, and get their placement and the trace of each.
-function points_graph_to_figure(graph: PointsGraph, free_size: Size | null, labels: PointLabels | null): PlotlyFigure {
+// labels of the points for, and their last placement, and get their placement and the trace of each. The
+// `hover_per_trace` gets the hover of each trace with hovers.
+function points_graph_to_figure(
+    graph: PointsGraph,
+    free_size: Size | null,
+    labels: PointLabels | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
@@ -829,7 +842,7 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null, labe
           })
         : null;
 
-    const points_hovers = entities_hovers(points.entities, configuration.points_title);
+    const point_hover = entities_hover(points.entities, configuration.points_title);
 
     if (configured_borders !== null) {
         add_pixel_sizes(configured_points, configured_borders);
@@ -876,7 +889,8 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null, labe
             scaled_points_xs,
             scaled_points_ys,
             configured_points: configured_borders,
-            points_hovers,
+            point_hover,
+            hover_per_trace,
             color_per_point: null,
             trace_per_point: null,
         });
@@ -891,7 +905,8 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null, labe
         scaled_points_xs,
         scaled_points_ys,
         configured_points,
-        points_hovers,
+        point_hover,
+        hover_per_trace,
         color_per_point,
         trace_per_point,
     });
@@ -944,7 +959,7 @@ function points_graph_to_figure(graph: PointsGraph, free_size: Size | null, labe
             scaled_ys_range: scaled_points_ys.range,
             shapes,
             has_legend: n_legends > 0,
-            has_hovers: points_hovers !== null,
+            has_hovers: point_hover !== null,
             sides_content,
             markers,
         });
@@ -1492,43 +1507,31 @@ function line_markers(options: {
     };
 }
 
-// Plotly's default colors, which it gives in turn to each trace that doesn't specify one. A fill baseline (see
-// `fill_to_bottom_mode`) takes one of these too, so the color of a line is pinned to the default it would have had.
-const PLOTLY_DEFAULT_COLORS = [
-    "#1f77b4",
-    "#ff7f0e",
-    "#2ca02c",
-    "#d62728",
-    "#9467bd",
-    "#8c564b",
-    "#e377c2",
-    "#7f7f7f",
-    "#bcbd22",
-    "#17becf",
-] as const;
-
 // The color of the trace at a (1-based) `position`. If `is_pinned` and it has none, this is the Plotly default it would
-// have had.
+// have had. A fill baseline (see `fill_to_bottom_mode`) takes a default color too, so the color of a line is pinned to
+// the default it would have had.
 function pinned_trace_color(color: string | null, position: number, is_pinned: boolean): string | null {
     if (color === null && is_pinned) {
-        return PLOTLY_DEFAULT_COLORS[(position - 1) % PLOTLY_DEFAULT_COLORS.length] as string;
+        return plotly_default_color(position - 1);
     }
     return color;
 }
 
 // Push the traces of the points, or of their borders. Categorical colors are a trace per category (with points), in the
 // order of their palette, or by the mean position of their points if the points have an order. The categories of
-// automatic colors are the colors data in order of appearance, which Plotly colors. Other colors are a single trace. If
-// `color_per_point` is given, it gets the color which Plotly draws for each shown point, unless the point's color is a
-// number on a color scale (see `point_label_colors`). If `trace_per_point` is given, it gets the (0-based) index of the
-// trace which draws each shown point.
+// automatic colors are the colors data in order of appearance, which Plotly colors. Other colors are a single trace.
+// The hover of each trace (by the `point_hover`, if any) is in the `hover_per_trace`. If `color_per_point` is given,
+// it gets the color which Plotly draws for each shown point, unless the point's color is a number on a color scale
+// (see `point_label_colors`). If `trace_per_point` is given, it gets the (0-based) index of the trace which draws each
+// shown point.
 function push_points_traces(
     traces: PlotlyObject[],
     options: {
         readonly scaled_points_xs: ClampedScaledData;
         readonly scaled_points_ys: ClampedScaledData;
         readonly configured_points: ConfiguredScatters;
-        readonly points_hovers: readonly string[] | null;
+        readonly point_hover: EntityHover | null;
+        readonly hover_per_trace: Map<number, TraceHover>;
         readonly color_per_point: (string | null)[] | null;
         readonly trace_per_point: number[] | null;
     },
@@ -1594,15 +1597,18 @@ function push_points_traces(
 // Push the trace of the points of a `mask` (if any), with a `name` (if any), in a `color` (if any): a color, or a color
 // per point. The clamped points are a trace of their own, drawn as arrows pointing toward their real place. A trace
 // shown in a legend is in the legend group of the points, or of their category (if it has a `legend_group_suffix`).
-// The `color_per_point` (if any) gets the color which Plotly draws for each point of the trace, unless it is a number.
-// The `trace_per_point` (if any) gets the (0-based) index of the trace which draws each point.
+// Plotly draws no hover label for a point. If there is a `point_hover`, the `hover_per_trace` gets the hover of each
+// trace of points instead, whose label is in the color of the hovered point (see `scatter_label_color`). The
+// `color_per_point` (if any) gets the color which Plotly draws for each point of the trace, unless it is a number. The
+// `trace_per_point` (if any) gets the (0-based) index of the trace which draws each point.
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
         readonly scaled_points_xs: ClampedScaledData;
         readonly scaled_points_ys: ClampedScaledData;
         readonly configured_points: ConfiguredScatters;
-        readonly points_hovers: readonly string[] | null;
+        readonly point_hover: EntityHover | null;
+        readonly hover_per_trace: Map<number, TraceHover>;
         readonly color_per_point: (string | null)[] | null;
         readonly trace_per_point: number[] | null;
         readonly mask: readonly boolean[] | null;
@@ -1611,7 +1617,7 @@ function push_points_trace(
         readonly legend_group_suffix: string | null;
     },
 ): void {
-    const { scaled_points_xs, scaled_points_ys, configured_points, points_hovers, mask, name, color } = options;
+    const { scaled_points_xs, scaled_points_ys, configured_points, point_hover, mask, name, color } = options;
     const order = configured_points.order;
     const colors = configured_points.colors;
     const fixed_color = colors.colors_configuration.fixed;
@@ -1636,11 +1642,11 @@ function push_points_trace(
             ? pinned_trace_color(color, traces.length + 1, color === null && fixed_color === null && has_clamped)
             : color;
 
+    // Without any color, Plotly gives the (first) trace of these points the next of its default colors.
+    const first_trace_index = traces.length;
     const color_per_point = options.color_per_point;
     if (color_per_point !== null) {
-        // Without any color, Plotly gives the (first) trace of these points the next of its default colors.
-        const default_color =
-            fixed_color ?? (PLOTLY_DEFAULT_COLORS[traces.length % PLOTLY_DEFAULT_COLORS.length] as string);
+        const default_color = fixed_color ?? plotly_default_color(first_trace_index);
         color_per_point.forEach((_color, index) => {
             if (mask?.[index] ?? true) {
                 if (trace_color === null || typeof trace_color === "string") {
@@ -1658,10 +1664,13 @@ function push_points_trace(
     // The (1-based) index of the point of each marker, as SomeGraphs.jl gives it.
     const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
 
-    // A trace of the points of the `part_mask`, which are drawn as arrows if they are clamped. These are left out of
-    // the legend, which shows the symbol of a trace's first point.
-    const part_trace = (part_mask: readonly boolean[] | null, is_clamped: boolean): PlotlyObject => {
-        const hovers = masked_values(points_hovers, part_mask, order);
+    // A trace of the points of the `part_mask`, of the `part_numbers`, which are drawn as arrows if they are clamped.
+    // These are left out of the legend, which shows the symbol of a trace's first point.
+    const part_trace = (
+        part_numbers: readonly number[],
+        part_mask: readonly boolean[] | null,
+        is_clamped: boolean,
+    ): PlotlyObject => {
         const angles = is_clamped
             ? masked_values(
                   x_clamping_per_point.map((x_clamping, index) =>
@@ -1681,8 +1690,7 @@ function push_points_trace(
                 scaled_points_ys.scale_configuration,
                 masked_values(scaled_points_ys.values, part_mask, order),
             ),
-            customdata: masked_values(point_numbers, part_mask, order),
-            text: hovers,
+            customdata: part_numbers,
             marker: {
                 size:
                     configured_points.pixel_sizes === null
@@ -1702,15 +1710,14 @@ function push_points_trace(
             legend: is_shown_in_legend && !is_clamped ? configured_points.legend : null,
             showlegend: is_shown_in_legend && !is_clamped,
             name,
-            hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
-            hoverinfo: hovers === null ? "none" : null,
+            hoverinfo: "none",
             mode: "markers",
             // Markers at the plot's border extend past it, into the margins which hold them.
             cliponaxis: false,
         };
     };
 
-    // Push the trace of the points of the `part_mask`, which is the trace of each of these points.
+    // Push the trace of the points of the `part_mask`, which is the trace of each of these points, with its hover.
     const push_part_trace = (part_mask: readonly boolean[] | null, is_clamped: boolean): void => {
         const trace_per_point = options.trace_per_point;
         if (trace_per_point !== null) {
@@ -1720,7 +1727,26 @@ function push_points_trace(
                 }
             });
         }
-        traces.push(part_trace(part_mask, is_clamped));
+        const part_numbers = masked_values(point_numbers, part_mask, order);
+        if (point_hover !== null) {
+            options.hover_per_trace.set(traces.length, (point_number) => {
+                const point_index =
+                    (part_numbers[hovered_point_index(point_number, part_numbers.length)] as number) - 1;
+                return {
+                    text: point_hover(point_index),
+                    color: scatter_label_color({
+                        mode: "markers",
+                        marker_color: drawn_color(trace_color ?? fixed_color, point_index, first_trace_index, colors),
+                        outline_color: configured_points.outline_color,
+                        outline_width: configured_points.outline_width,
+                        line_color: null,
+                        line_width: 0,
+                        is_filled: false,
+                    }),
+                };
+            });
+        }
+        traces.push(part_trace(part_numbers, part_mask, is_clamped));
     };
 
     if (!has_clamped) {
@@ -1754,7 +1780,11 @@ function push_points_trace(
 }
 
 // The Plotly figure of a valid line graph (see `graph_to_figure`).
-function line_graph_to_figure(graph: LineGraph, free_size: Size | null): PlotlyFigure {
+function line_graph_to_figure(
+    graph: LineGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const mask = data.points.mask;
@@ -1762,7 +1792,12 @@ function line_graph_to_figure(graph: LineGraph, free_size: Size | null): PlotlyF
     const scaled_points_xs = scaled_data(configuration.x_axis, numeric_values(data.x) as NumberArray, mask);
     const scaled_points_ys = scaled_data(configuration.y_axis, numeric_values(data.y) as NumberArray, mask);
 
-    const hovers = masked_values(entities_hovers(data.points, configuration.points_title), mask, null);
+    const hover = masked_hover(
+        entities_hover(data.points, configuration.points_title),
+        scaled_points_xs.values.length,
+        mask,
+        null,
+    );
 
     // The hidden points are left out of the line, but not out of the ranges.
     const shown_points_xs: ScaledData = {
@@ -1789,7 +1824,8 @@ function line_graph_to_figure(graph: LineGraph, free_size: Size | null): PlotlyF
     push_line_trace(traces, {
         scaled_points_xs: shown_points_xs,
         scaled_points_ys: shown_points_ys,
-        hovers,
+        hover,
+        hover_per_trace,
         line_color: pinned_trace_color(line.color, 1, line.is_filled && is_fill_baseline_needed(configuration.y_axis)),
         line_width: line.width,
         line_style: line.style,
@@ -1840,7 +1876,7 @@ function line_graph_to_figure(graph: LineGraph, free_size: Size | null): PlotlyF
             scaled_ys_range: scaled_points_ys.range,
             shapes,
             has_legend: false,
-            has_hovers: hovers !== null,
+            has_hovers: hover !== null,
             sides_content,
             markers,
         });
@@ -1856,7 +1892,11 @@ function line_graph_to_figure(graph: LineGraph, free_size: Size | null): PlotlyF
 const STACK_GROUP = "stacked";
 
 // The Plotly figure of a valid lines graph (see `graph_to_figure`).
-function lines_graph_to_figure(graph: LinesGraph, free_size: Size | null): PlotlyFigure {
+function lines_graph_to_figure(
+    graph: LinesGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const x_scale = configuration.x_axis.scale;
@@ -1872,7 +1912,8 @@ function lines_graph_to_figure(graph: LinesGraph, free_size: Size | null): Plotl
 
     const shown_lines_points_xs: number[][] = [];
     const shown_lines_points_ys: number[][] = [];
-    const lines_points_hovers: (string[] | null)[] = [];
+    // The hover of each shown point of each line, by its position among them. Stacked lines have none.
+    const lines_points_hovers: (EntityHover | null)[] = [];
     for (const line_index of lines_indices) {
         const line = lines[line_index] as LineData;
         const mask = line.points.mask;
@@ -1885,7 +1926,9 @@ function lines_graph_to_figure(graph: LinesGraph, free_size: Size | null): Plotl
         }
         shown_lines_points_xs.push(masked_values(scaled_points_xs, mask, null));
         shown_lines_points_ys.push(masked_values(scaled_points_ys, mask, null));
-        lines_points_hovers.push(masked_values(entities_hovers(line.points, configuration.points_title), mask, null));
+        lines_points_hovers.push(
+            masked_hover(entities_hover(line.points, configuration.points_title), scaled_points_xs.length, mask, null),
+        );
     }
 
     let scaled_lines_points_xs: readonly (readonly number[])[] = shown_lines_points_xs;
@@ -1967,16 +2010,18 @@ function lines_graph_to_figure(graph: LinesGraph, free_size: Size | null): Plotl
         }
 
         const line_hover = line.hover;
-        const hovers = joined_hovers(
-            line_hover === null ? null : line_points_xs.values.map(() => line_hover),
-            lines_points_hovers[line_position] as string[] | null,
-        );
-        has_hovers ||= hovers !== null;
+        const points_hover = lines_points_hovers[line_position] ?? null;
+        const hover =
+            line_hover === null && points_hover === null
+                ? null
+                : (position: number): string => parts_hover(line_hover, points_hover?.(position) ?? null) as string;
+        has_hovers ||= hover !== null;
 
         push_line_trace(traces, {
             scaled_points_xs: line_points_xs,
             scaled_points_ys: line_points_ys,
-            hovers,
+            hover,
+            hover_per_trace,
             name: line.name,
             line_color: pinned_trace_color(
                 line.color ?? configuration.line.color,
@@ -2203,22 +2248,25 @@ function fill_to_bottom_mode(
     return "tonexty";
 }
 
-// Push the trace of a line through the (shown) points, with their `hovers` (if any). The points are drawn as markers if
-// the `mode` says so. The `fill` (if any) is the Plotly fill mode. A line without a style isn't drawn, but its points
-// and its fill are. The line's `name` (if any) is shown in the legend if `is_shown_in_legend`. Lines of the same
-// `stack_group` (if any) are stacked, normalized by the `group_norm` (if any).
+// Push the trace of a line through the (shown) points. The points are drawn as markers if the `mode` says so. The
+// `fill` (if any) is the Plotly fill mode. A line without a style isn't drawn, but its points and its fill are. The
+// line's `name` (if any) is shown in the legend if `is_shown_in_legend`. Lines of the same `stack_group` (if any) are
+// stacked, normalized by the `group_norm` (if any). Plotly draws no hover label for a point. If there is a `hover` of
+// the points (by their position), the `hover_per_trace` gets the hover of the trace instead, whose label is in the
+// color of the markers, or else of the line (see `scatter_label_color`).
 function push_line_trace(
     traces: PlotlyObject[],
     options: {
         readonly scaled_points_xs: ScaledData;
         readonly scaled_points_ys: ScaledData;
-        readonly hovers: readonly string[] | null;
+        readonly hover: EntityHover | null;
+        readonly hover_per_trace: Map<number, TraceHover>;
         readonly line_color: string | null;
         readonly line_width: number | null;
         readonly line_style: LineStyle | null;
         readonly name?: string | null;
         readonly is_shown_in_legend?: boolean;
-        readonly mode: string;
+        readonly mode: "lines" | "lines+markers";
         readonly points_size: number | null;
         readonly points_color: string | null;
         readonly fill: string | null;
@@ -2226,14 +2274,30 @@ function push_line_trace(
         readonly group_norm?: string | null;
     },
 ): void {
-    const { scaled_points_xs, scaled_points_ys, hovers, line_style } = options;
+    const { scaled_points_xs, scaled_points_ys, hover, line_style } = options;
+    if (hover !== null) {
+        // Plotly draws the markers in the line's color, and the line in the markers' color, unless each has its own.
+        const default_color = plotly_default_color(traces.length);
+        const color = scatter_label_color({
+            mode: options.mode,
+            marker_color: options.points_color ?? options.line_color ?? default_color,
+            outline_color: null,
+            outline_width: 0,
+            line_color: options.line_color ?? options.points_color ?? default_color,
+            line_width: line_style === null ? 0 : (options.line_width ?? PLOTLY_LINE_WIDTH),
+            is_filled: options.fill !== null && options.fill !== "none",
+        });
+        const n_points = scaled_points_xs.values.length;
+        options.hover_per_trace.set(traces.length, (point_number) => ({
+            text: hover(hovered_point_index(point_number, n_points)),
+            color,
+        }));
+    }
     traces.push({
         type: "scatter",
         x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
         y: plotly_axis_values(scaled_points_ys.scale_configuration, scaled_points_ys.values),
-        text: hovers,
-        hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
-        hoverinfo: hovers === null ? "none" : null,
+        hoverinfo: "none",
         marker: { size: options.points_size, color: options.points_color },
         name: options.name ?? null,
         showlegend: options.is_shown_in_legend ?? false,
@@ -2703,35 +2767,23 @@ function placed_point_labels(
 
 // The color of the label of each of the `label_indices` points, which is the color Plotly draws the point in. The
 // `color_per_point` holds it (see `push_points_traces`), except for points whose color is a number on a color scale,
-// whose color is computed here. A color axis without a color scale of its own uses Plotly's default scale.
+// whose color is computed here (see `numeric_color`).
 function point_label_colors(
     configured_points: ConfiguredScatters,
     color_per_point: readonly (string | null)[],
     label_indices: readonly number[],
 ): string[] {
     const colors = configured_points.colors;
-    let palette: ContinuousColors | null = null;
     return label_indices.map((index) => {
         const color = color_per_point[index] ?? null;
         if (color !== null) {
             return color;
         }
         const values = colors.final_colors_values;
-        const range = colors.final_colors_range;
-        if (values === null || range === null) {
+        if (values === null) {
             throw new Error("internal error: a label of a point without a color"); // UNTESTED
         }
-        if (palette === null) {
-            const configured_palette = colors.colors_configuration.palette;
-            palette =
-                colors.scaled_colors_palette ??
-                ensure_cached_scale(
-                    configured_palette?.kind === "NamedPalette"
-                        ? configured_palette.name
-                        : plotly_default_colors_scale_name(range),
-                );
-        }
-        return plotly_continuous_color(palette, values[index] as number, range);
+        return numeric_color(colors, values[index] as number);
     });
 }
 

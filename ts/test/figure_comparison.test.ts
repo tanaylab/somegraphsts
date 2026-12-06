@@ -12,6 +12,7 @@ import {
     first_difference,
     PIXEL_PATHS,
     type PixelPath,
+    removed_hover_texts,
 } from "./figure_comparison.ts";
 
 // A Plotly binary array of some values, in the typed array of its dtype, with an optional shape.
@@ -408,28 +409,36 @@ describe("expected_figure", () => {
         return [expected_figure(fixture, julia_figure, used_differences), used_differences];
     }
 
-    // The hover label of our figures, which adds its font to SomeGraphs.jl's (if any).
-    function hoverlabel(julia_hoverlabel: Record<string, unknown> = {}): Record<string, unknown> {
-        return { ...julia_hoverlabel, font: { family: "Lato, sans-serif" } };
+    // The layout of our figures: SomeGraphs.jl's layout, with the hover mode, and with the font of the hover label.
+    // The font is added to SomeGraphs.jl's label, if any.
+    function added_layout(
+        julia_layout: Record<string, unknown> = {},
+        julia_hoverlabel: Record<string, unknown> = {},
+    ): Record<string, unknown> {
+        return {
+            ...julia_layout,
+            hoverlabel: { ...julia_hoverlabel, font: { family: "Lato, sans-serif" } },
+            hovermode: "closest",
+        };
     }
 
     it("is SomeGraphs.jl's figure with the added fields for a fixture without deliberate differences", () => {
         const [expected, used_differences] = expected_of("points", figure());
         const our_figure = figure();
-        our_figure["layout"] = { ...(our_figure["layout"] as Record<string, unknown>), hoverlabel: hoverlabel() };
+        our_figure["layout"] = added_layout(our_figure["layout"] as Record<string, unknown>);
         assert.deepEqual(expected, our_figure);
         assert.equal(used_differences.size, 0);
     });
 
     it("adds a field to an object of SomeGraphs.jl's figure which it has", () => {
         const [expected] = expected_of("points", { layout: { hoverlabel: { align: "left" } } });
-        assert.deepEqual(expected, { layout: { hoverlabel: hoverlabel({ align: "left" }) } });
+        assert.deepEqual(expected, { layout: added_layout({}, { align: "left" }) });
     });
 
     it("replaces a value of SomeGraphs.jl's figure", () => {
         const julia_figure = { layout: { margin: { r: 15, t: 10 } } };
         const [expected, used_differences] = expected_of("distribution.box.horizontal.log10", julia_figure);
-        assert.deepEqual(expected, { layout: { margin: { r: 21, t: 10 }, hoverlabel: hoverlabel() } });
+        assert.deepEqual(expected, { layout: added_layout({ margin: { r: 21, t: 10 } }) });
         assert.deepEqual(julia_figure, { layout: { margin: { r: 15, t: 10 } } });
         assert.equal(used_differences.size, 1);
     });
@@ -438,7 +447,7 @@ describe("expected_figure", () => {
         const [expected] = expected_of("distribution.box.horizontal.line", { data: [{ type: "box" }] });
         assert.deepEqual(expected, {
             data: [{ type: "box", fillcolor: "rgba(0,0,0,0)" }],
-            layout: { hoverlabel: hoverlabel() },
+            layout: added_layout(),
         });
     });
 
@@ -488,5 +497,54 @@ describe("expected_figure", () => {
         for (const { path, reason } of ADDED_FIELDS) {
             assert.notEqual(reason, "", path);
         }
+    });
+});
+
+describe("removed_hover_texts", () => {
+    it("removes the hover texts of the traces whose hovers our figure leaves to the page", () => {
+        const julia_figure = {
+            data: [
+                { customdata: [1, 2], text: ["a", "b"], hovertemplate: "%{text}<extra></extra>" },
+                { customdata: ["c"], hovertemplate: "%{customdata}<extra></extra>" },
+                { text: ["d"], hovertemplate: "%{text}<extra></extra>" },
+                { text: ["e"], hovertemplate: "%{text}<extra></extra>", hoverinfo: "text" },
+                { text: ["f"], hovertemplate: "%{x}" },
+                { hoverinfo: "none" },
+            ],
+        };
+        const our_figure = {
+            data: [
+                { customdata: [1, 2], hoverinfo: "none" },
+                { hoverinfo: "none" },
+                {},
+                { hoverinfo: "none" },
+                { hoverinfo: "none" },
+                { hoverinfo: "none" },
+            ],
+        };
+        assert.deepEqual(
+            removed_hover_texts(julia_figure, our_figure),
+            new Map([
+                [0, ["a", "b"]],
+                [1, ["c"]],
+            ]),
+        );
+        assert.deepEqual(julia_figure.data.slice(0, 2), [
+            { customdata: [1, 2], hoverinfo: "none" },
+            { hoverinfo: "none" },
+        ]);
+        assert.deepEqual(julia_figure.data[2], { text: ["d"], hovertemplate: "%{text}<extra></extra>" });
+    });
+
+    it("requires the traces and their hover texts", () => {
+        assert.throws(() => removed_hover_texts({}, { data: [] }), new Error("figures without traces"));
+        assert.throws(
+            () =>
+                removed_hover_texts(
+                    { data: [{ text: "a", hovertemplate: "%{text}<extra></extra>" }] },
+                    { data: [{ hoverinfo: "none" }] },
+                ),
+            new Error("no hover texts in the text of the trace 0"),
+        );
     });
 });

@@ -4,9 +4,9 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyObject } from "../src/render/common.ts";
+import type { PlotlyObject, PointHover, TraceHover } from "../src/render/common.ts";
 import { cumulative_curve } from "../src/render/distributions.ts";
-import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
+import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     type DistributionData,
@@ -272,20 +272,20 @@ describe("validate_graph of a distribution graph", () => {
 });
 
 describe("cumulative_curve", () => {
-    it("counts the values up to each, in ascending order, with their hovers", () => {
+    it("counts the values up to each, in ascending order, with their indices", () => {
         assert.deepEqual(
-            cumulative_curve([3, 1, 2], ["c", "a", "b"], {
+            cumulative_curve([3, 1, 2], {
                 is_descending: false,
                 is_normalized: false,
                 is_percent: false,
             }),
-            { scaled_values: [1, 2, 3], cumulative_values: [1, 2, 3], hovers: ["a", "b", "c"] },
+            { scaled_values: [1, 2, 3], cumulative_values: [1, 2, 3], value_indices: [1, 2, 0] },
         );
     });
 
     it("collapses a run of equal values to its ends, keeping their order", () => {
         assert.deepEqual(
-            cumulative_curve([2, 1, 2, 2, 3, 2, 1], ["b1", "a1", "b2", "b3", "c", "b4", "a2"], {
+            cumulative_curve([2, 1, 2, 2, 3, 2, 1], {
                 is_descending: false,
                 is_normalized: false,
                 is_percent: false,
@@ -293,25 +293,22 @@ describe("cumulative_curve", () => {
             {
                 scaled_values: [1, 1, 2, 2, 3],
                 cumulative_values: [1, 2, 3, 6, 7],
-                hovers: ["a1", "a2", "b1", "b4", "c"],
+                value_indices: [1, 6, 0, 5, 4],
             },
         );
     });
 
     it("keeps a single value", () => {
-        assert.deepEqual(
-            cumulative_curve([5], null, { is_descending: false, is_normalized: false, is_percent: false }),
-            {
-                scaled_values: [5],
-                cumulative_values: [1],
-                hovers: null,
-            },
-        );
+        assert.deepEqual(cumulative_curve([5], { is_descending: false, is_normalized: false, is_percent: false }), {
+            scaled_values: [5],
+            cumulative_values: [1],
+            value_indices: [0],
+        });
     });
 
     it("counts the values down to each, when descending", () => {
         assert.deepEqual(
-            cumulative_curve([1, 2, 3, 4], null, { is_descending: true, is_normalized: false, is_percent: false })
+            cumulative_curve([1, 2, 3, 4], { is_descending: true, is_normalized: false, is_percent: false })
                 .cumulative_values,
             [4, 3, 2, 1],
         );
@@ -319,14 +316,69 @@ describe("cumulative_curve", () => {
 
     it("counts fractions or percents of the values", () => {
         assert.deepEqual(
-            cumulative_curve([1, 2, 3, 4], null, { is_descending: false, is_normalized: true, is_percent: false })
+            cumulative_curve([1, 2, 3, 4], { is_descending: false, is_normalized: true, is_percent: false })
                 .cumulative_values,
             [0.25, 0.5, 0.75, 1],
         );
         assert.deepEqual(
-            cumulative_curve([1, 2, 3, 4], null, { is_descending: true, is_normalized: true, is_percent: true })
+            cumulative_curve([1, 2, 3, 4], { is_descending: true, is_normalized: true, is_percent: true })
                 .cumulative_values,
             [100, 75, 50, 25],
+        );
+    });
+});
+
+describe("the hovers of the distribution graphs", () => {
+    // The hover of each of the first `n_points` points of a trace of the figure of a graph.
+    function points_hovers(
+        graph: DistributionGraph | DistributionsGraph,
+        trace_index: number,
+        n_points: number,
+    ): PointHover[] {
+        const hover_per_trace = new Map<number, TraceHover>();
+        graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+        const trace_hover = hover_per_trace.get(trace_index);
+        assert.ok(trace_hover !== undefined);
+        return Array.from({ length: n_points }, (_value, point_index) => trace_hover(point_index));
+    }
+
+    // A distribution graph of a style, whose shown values have hovers: its hover, then the names of its points.
+    function hovered_graph(style: DistributionStyle): DistributionGraph {
+        const graph = distribution_graph(style);
+        const distribution = graph.data.distribution;
+        distribution.values.vector = new Float64Array([3, 1, 2, 1]);
+        distribution.hover = "D";
+        distribution.points.names = ["a", "b", "c", "d"];
+        distribution.points.mask = [true, false, true, true];
+        distribution.color = "green";
+        return graph;
+    }
+
+    it("are of the shown values of a violin, a curve or a box, in the color of the line", () => {
+        for (const style of ["ViolinDistribution", "CurveDistribution", "BoxOutliersDistribution"] as const) {
+            assert.deepEqual(
+                points_hovers(hovered_graph(style), 0, 3),
+                ["D<br>a", "D<br>c", "D<br>d"].map((text) => ({ text, color: "green" })),
+                style,
+            );
+        }
+    });
+
+    it("are of the points of a cumulative curve, in ascending order", () => {
+        assert.deepEqual(
+            points_hovers(hovered_graph("CumulativeDistribution"), 0, 3),
+            ["D<br>d", "D<br>c", "D<br>a"].map((text) => ({ text, color: "green" })),
+        );
+    });
+
+    it("are in the default color of each trace without a color", () => {
+        const graph = distributions_graph("ViolinDistribution", true);
+        graph.data.distributions.forEach((distribution, index) => {
+            distribution.hover = `H${String(index)}`;
+        });
+        assert.deepEqual(
+            [points_hovers(graph, 0, 1), points_hovers(graph, 1, 1)],
+            [[{ text: "H0", color: "#1f77b4" }], [{ text: "H1", color: "#ff7f0e" }]],
         );
     });
 });

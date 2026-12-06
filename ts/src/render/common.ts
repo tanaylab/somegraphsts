@@ -1561,6 +1561,41 @@ export interface PlotlyFigure {
     readonly frames: PlotlyObject[];
 }
 
+/**
+ * The number of a hovered point in Plotly's hover event: its (0-based) index in its trace, or the (0-based) row and
+ * column of a heatmap's cell.
+ */
+export type PlotlyPointNumber = number | readonly number[];
+
+/** The hover of a point of a trace: its text, and the color which fills its label. */
+export interface PointHover {
+    /** The text, which is empty if the point has no hover. */
+    readonly text: string;
+    /** The color which the point is drawn in, or `null` for the color which Plotly gives a label by default. */
+    readonly color: string | null;
+}
+
+/** The hover of each point of a trace, built when the point is hovered, by the point's number. */
+export type TraceHover = (point_number: PlotlyPointNumber) => PointHover;
+
+/**
+ * The (0-based) index of a hovered point in its trace, by the point's number in Plotly's hover event.
+ *
+ * @param point_number The point's number.
+ * @param n_points The number of points of the trace.
+ * @returns The index.
+ * @throws {Error} Unless the number is an index of a point of the trace.
+ */
+export function hovered_point_index(point_number: PlotlyPointNumber, n_points: number): number {
+    if (typeof point_number !== "number" || !Number.isInteger(point_number) || point_number < 0) {
+        throw new Error(`invalid number of a hovered point: ${JSON.stringify(point_number)}`);
+    }
+    if (point_number >= n_points) {
+        throw new Error(`no point ${String(point_number)} in the ${String(n_points)} points of the hovered trace`);
+    }
+    return point_number;
+}
+
 /** Plotly's default width of a figure, in pixels. */
 export const PLOTLY_DEFAULT_WIDTH = 700;
 
@@ -1682,23 +1717,25 @@ export function float32_text(value: number): string {
 }
 
 /**
- * The hover text of each entry: its hover lines joined by `<br>`, in their order, or `null` if there are none. A line
- * which the hover of an entry already has is not added again (e.g. when the same property both annotates and groups
- * the entities), and neither is an empty line (see {@link joined_hovers}).
+ * The hover text of an entry: its hover lines joined by `<br>`, in their order, or `null` if there are none. A line
+ * which the hover of the entry already has is not added again (e.g. when the same property both annotates and groups
+ * the entities), and neither is an empty line (see {@link parts_hover}).
  *
  * @param hover_lines The hover lines.
- * @returns The text of each entry.
+ * @param index The (0-based) index of the entry.
+ * @returns The text of the entry.
  */
-export function hover_lines_texts(hover_lines: readonly VectorHoverLine[]): string[] | null {
-    return joined_hovers(...hover_lines.map(hover_line_texts));
+export function hover_lines_text(hover_lines: readonly VectorHoverLine[], index: number): string | null {
+    return parts_hover(...hover_lines.map((line) => hover_line_text(line, index)));
 }
 
-// The text of each entry of a hover line: its text, or its value as text, prefixed by the line's title (if any).
-function hover_line_texts(line: VectorHoverLine): readonly string[] {
+// The text of an entry of a hover line: its text, or its value as text, prefixed by the line's title (if any).
+function hover_line_text(line: VectorHoverLine, index: number): string {
     if (line.kind === "VectorHoverTexts") {
-        return line.texts;
+        return line.texts[index] as string;
     }
-    return hover_values_texts(line.values, line.title, line.hover_format);
+    // The value alone, in an array of the type of the line's values, so it is shown as they are.
+    return hover_values_texts(line.values.slice(index, index + 1), line.title, line.hover_format)[0] as string;
 }
 
 /**
@@ -1768,22 +1805,18 @@ function hover_text(value: number, hover_format: HoverFormat): string {
 }
 
 /**
- * The hover of each entity whose hover is made of several parts (e.g. its name and its hover lines), joined by `<br>`
- * in the order given. A part which is `null` is skipped. A line which an earlier part already has is not repeated,
- * and an empty line isn't added. This is `null` if all the parts are.
+ * The hover of an entity which is made of several parts (e.g. its name and its hover lines), joined by `<br>` in the
+ * order given. A part which is `null` is skipped. A line which an earlier part already has is not repeated, and an
+ * empty line isn't added. This is `null` if all the parts are.
  *
- * @param parts The hover of each entity by each part, if any.
- * @returns The joined hover of each entity, if any.
+ * @param parts The hover of the entity by each part, if any.
+ * @returns The joined hover of the entity, if any.
  */
-export function joined_hovers(...parts: (readonly string[] | null)[]): string[] | null {
-    let joined: string[] | null = null;
+export function parts_hover(...parts: (string | null)[]): string | null {
+    let joined: string | null = null;
     for (const part of parts) {
         if (part !== null) {
-            const joined_so_far: readonly string[] | null = joined;
-            joined =
-                joined_so_far === null
-                    ? [...part]
-                    : part.map((hover, index) => joined_hover(joined_so_far[index] as string, hover));
+            joined = joined === null ? part : joined_hover(joined, part);
         }
     }
     return joined;

@@ -4,8 +4,13 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { Range, Size } from "../src/render/common.ts";
-import { graph_to_figure, point_labels_offsets, validate_graph } from "../src/render/graphs.ts";
+import type { PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
+import {
+    graph_to_figure,
+    graph_to_labeled_figure,
+    point_labels_offsets,
+    validate_graph,
+} from "../src/render/graphs.ts";
 import { same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
@@ -38,6 +43,16 @@ function assert_invalid(change: (graph: PointsGraph) => void, path: string, mess
     const graph = points_graph();
     change(graph);
     assert_rejected(graph, path, message);
+}
+
+// The hover text which the page builds for each point of a trace of the figure of a scatter graph.
+function trace_hover_texts(graph: PointsGraph | LineGraph | LinesGraph, trace_index: number): string[] {
+    const hover_per_trace = new Map<number, TraceHover>();
+    const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+    const trace_hover = hover_per_trace.get(trace_index);
+    assert.ok(trace_hover !== undefined);
+    const xs = figure.data[trace_index]?.["x"] as readonly unknown[];
+    return xs.map((_x, point_index) => trace_hover(point_index).text);
 }
 
 // Check that validating a graph throws an error at a path, of a message.
@@ -406,12 +421,46 @@ describe("graph_to_figure of a points graph", () => {
         );
     });
 
+    it("gives each trace of points or of borders the hover and the color of each of its points", () => {
+        const graph = points_graph();
+        graph.data.points.entities.names = Array.from({ length: 11 }, (_value, index) => `p${String(index)}`);
+        graph.data.points.entities.mask = Array.from({ length: 11 }, (_value, index) => index !== 3);
+        graph.data.points.entities.order = Array.from({ length: 11 }, (_value, index) => 10 - index);
+        graph.data.points.colors.vector = Array.from({ length: 11 }, (_value, index) => (index % 2 === 0 ? "a" : "b"));
+        graph.configuration.points.colors.palette = new CategoricalPalette({
+            keys: ["a", "b"],
+            colors: ["red", "blue"],
+        });
+        graph.configuration.borders.colors.fixed = "black";
+        // The points at 80, 90 and 100 are clamped.
+        graph.configuration.x_axis.scale.maximum = 75;
+        const hover_per_trace = new Map<number, TraceHover>();
+        const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+        const point_traces_indices = figure.data.flatMap((trace, trace_index) =>
+            trace["customdata"] === undefined ? [] : [trace_index],
+        );
+        assert.deepEqual([...hover_per_trace.keys()], point_traces_indices);
+        // The borders, then the points of each category, each unclamped then clamped.
+        assert.equal(point_traces_indices.length, 6);
+        for (const [trace_index, trace_hover] of hover_per_trace) {
+            const trace = figure.data[trace_index] as PlotlyObject;
+            const point_numbers = trace["customdata"] as readonly number[];
+            assert.deepEqual(
+                point_numbers.map((_point_number, point_index) => trace_hover(point_index)),
+                point_numbers.map((point_number) => ({
+                    text: `p${String(point_number - 1)}`,
+                    color: (trace["marker"] as PlotlyObject)["color"],
+                })),
+            );
+        }
+    });
+
     it("shows numeric hover values", () => {
         const graph = points_graph();
         graph.data.points.entities.hover_lines = [
             new VectorHoverValues({ values: graph.data.y.vector as Float32Array, title: "Y" }),
         ];
-        assert.deepEqual(graph_to_figure(graph).data[0]?.text, [
+        assert.deepEqual(trace_hover_texts(graph, 0), [
             "Y: 0.00",
             "Y: 1.00",
             "Y: 4.00",
@@ -840,7 +889,24 @@ describe("graph_to_figure of a lines graph", () => {
         (graph.data.lines[1] as LineData).hover = "Bar";
         const trace = graph_to_figure(graph).data[1];
         assert.deepEqual(trace?.x, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 90, 100]);
-        assert.deepEqual(trace.text, new Array(12).fill("Bar"));
+        assert.deepEqual(trace_hover_texts(graph, 1), new Array(12).fill("Bar"));
+    });
+
+    it("fills the label of a point with the color of the line's markers, or else of the line", () => {
+        const graph = lines_graph();
+        (graph.data.lines[0] as LineData).hover = "Foo";
+        (graph.data.lines[1] as LineData).hover = "Bar";
+        (graph.data.lines[1] as LineData).color = "green";
+        (graph.data.lines[1] as LineData).points_color = "orange";
+        // The color of the label of the first point of each line.
+        const labels_colors = (): (string | null | undefined)[] => {
+            const hover_per_trace = new Map<number, TraceHover>();
+            graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+            return [hover_per_trace.get(0)?.(0).color, hover_per_trace.get(1)?.(0).color];
+        };
+        assert.deepEqual(labels_colors(), ["#1f77b4", "green"]);
+        graph.configuration.show_points = true;
+        assert.deepEqual(labels_colors(), ["#1f77b4", "orange"]);
     });
 
     it("steps the stacked lines above a line which repeats an X", () => {

@@ -32,9 +32,10 @@ label doesn't move the other labels.</p>
 points move: they are placed again for the ranges which the axes show. When the figure is drawn again, each axis
 which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
 placed again only when the size of the data area or the ranges differ from those of their last placement.</p>
-<p>Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
-<code>heatmap_cell_hover</code>) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
-without a hover shows no label.</p>
+<p>The figure has no hovers (see <code>graph_to_figure</code>). Instead, the hover of the point, bar or cell closest to the
+mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it for the point.
+The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a hover shows
+no label.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>

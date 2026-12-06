@@ -30,12 +30,12 @@ import {
     cosd,
     ensure_cached_scale,
     float32_text,
-    hover_lines_texts,
+    hover_lines_text,
     is_numeric_scale,
-    joined_hovers,
     type MaybeRange,
     numeric_scale_text,
     palette_segment,
+    parts_hover,
     PLOTLY_DEFAULT_HEIGHT,
     PLOTLY_DEFAULT_WIDTH,
     type PlotlyFigure,
@@ -488,6 +488,8 @@ export function plotly_layout(
         legend: { tracegroupgap: 0 },
         // Plotly's hover labels don't inherit the layout's font family.
         hoverlabel: { align: has_hovers ? "left" : null, font: { family: figure.font_family } },
+        // The page shows the hover of the point closest to the mouse (see `show_graph`).
+        hovermode: "closest",
         shapes,
         font: { family: figure.font_family },
         width: size.width,
@@ -3881,6 +3883,30 @@ export function masked_values<T>(
 }
 
 /**
+ * The (0-based) indices of the entities which a mask (if any) shows, in an order (if any). These are the
+ * {@link masked_values} of the indices of all the entities.
+ *
+ * @param n_entities The number of entities.
+ * @param mask Whether each entity is shown, if any.
+ * @param order The order of the entities, if any.
+ * @returns The indices of the shown entities.
+ */
+export function masked_indices(
+    n_entities: number,
+    mask: readonly boolean[] | null,
+    order: ArrayLike<number> | null,
+): number[] {
+    return masked_values(
+        Array.from({ length: n_entities }, (_value, index) => index),
+        mask,
+        order,
+    );
+}
+
+/** The hover of an entity, by its (0-based) index, which is built when it is needed. */
+export type EntityHover = (index: number) => string;
+
+/**
  * The hover to show for each of some entities: its name, followed by whatever its hover lines say in addition to it.
  * The name is titled by the `names_title` (if any), as `title: name`. This is `null` if the entities have neither names
  * nor hover lines.
@@ -3889,11 +3915,41 @@ export function masked_values<T>(
  * @param names_title The title of the names, if any.
  * @returns The hover of each entity, if any.
  */
-export function entities_hovers(entities: VectorEntitiesData, names_title: string | null): string[] | null {
+export function entities_hover(entities: VectorEntitiesData, names_title: string | null): EntityHover | null {
     const names = entities.names;
-    const titled_names =
-        names !== null && names_title !== null ? names.map((name) => `${names_title}: ${name}`) : names;
-    return joined_hovers(titled_names, hover_lines_texts(entities.hover_lines));
+    const hover_lines = entities.hover_lines;
+    if (names === null && hover_lines.length === 0) {
+        return null;
+    }
+    return (index) => {
+        const name = names === null ? null : (names[index] as string);
+        const titled_name = name !== null && names_title !== null ? `${names_title}: ${name}` : name;
+        // The entities have names or hover lines.
+        return parts_hover(titled_name, hover_lines_text(hover_lines, index)) as string;
+    };
+}
+
+/**
+ * The hover of each of the entities which a mask (if any) shows, in an order (if any), by its (0-based) position among
+ * them (see {@link masked_indices}). This is `null` if the entities have no hover.
+ *
+ * @param hover The hover of each entity, by its (0-based) index, if any.
+ * @param n_entities The number of entities.
+ * @param mask Whether each entity is shown, if any.
+ * @param order The order of the entities, if any.
+ * @returns The hover of each shown entity, if any.
+ */
+export function masked_hover(
+    hover: EntityHover | null,
+    n_entities: number,
+    mask: readonly boolean[] | null,
+    order: ArrayLike<number> | null,
+): EntityHover | null {
+    if (hover === null) {
+        return null;
+    }
+    const indices = masked_indices(n_entities, mask, order);
+    return (position) => hover(indices[position] as number);
 }
 
 /** Colors data after applying its configuration (see {@link configured_colors}). */
@@ -4113,6 +4169,145 @@ export function plotly_default_colors_scale_name(range: Range): string {
         return "Reds";
     }
     return "Blues";
+}
+
+/**
+ * The color Plotly draws for a (scaled) value on the color axis of numeric colors: by their continuous palette, or
+ * their named palette, or else Plotly's default scale for their range (see {@link plotly_default_colors_scale_name}).
+ *
+ * @param colors The configured numeric colors.
+ * @param value The (scaled) value.
+ * @returns The lower case hex color.
+ */
+export function numeric_color(colors: ConfiguredColors, value: number): string {
+    const range = colors.final_colors_range;
+    if (range === null) {
+        throw new Error("internal error: a numeric color without a range of the colors"); // UNTESTED
+    }
+    const configured_palette = colors.colors_configuration.palette;
+    const palette =
+        colors.scaled_colors_palette ??
+        ensure_cached_scale(
+            configured_palette?.kind === "NamedPalette"
+                ? configured_palette.name
+                : plotly_default_colors_scale_name(range),
+        );
+    return plotly_continuous_color(palette, value, range);
+}
+
+// Plotly's default colors, which it gives in turn to each trace that doesn't specify one, by the trace's index.
+const PLOTLY_DEFAULT_COLORS = [
+    "#1f77b4",
+    "#ff7f0e",
+    "#2ca02c",
+    "#d62728",
+    "#9467bd",
+    "#8c564b",
+    "#e377c2",
+    "#7f7f7f",
+    "#bcbd22",
+    "#17becf",
+] as const;
+
+/**
+ * The default color which Plotly gives a trace that doesn't specify one: the next of its default colors, by the
+ * trace's index.
+ *
+ * @param trace_index The (0-based) index of the trace.
+ * @returns The color.
+ */
+export function plotly_default_color(trace_index: number): string {
+    return PLOTLY_DEFAULT_COLORS[trace_index % PLOTLY_DEFAULT_COLORS.length] as string;
+}
+
+/**
+ * The color which Plotly draws an entity of a trace in, by the trace's color: a single color, or a color per entity.
+ * The color of an entity is a color, or a (scaled) value on the color axis of the `colors` (see
+ * {@link numeric_color}). A trace without a color is drawn in Plotly's default color for its index.
+ *
+ * @param trace_color The color of the trace, if any.
+ * @param index The (0-based) index of the entity in the trace's color per entity.
+ * @param trace_index The (0-based) index of the trace.
+ * @param colors The configured colors of a color per entity, if any.
+ * @returns The color.
+ */
+export function drawn_color(
+    trace_color: string | ArrayLike<string | number> | null,
+    index: number,
+    trace_index: number,
+    colors: ConfiguredColors | null,
+): string {
+    if (trace_color === null) {
+        return plotly_default_color(trace_index);
+    } else if (typeof trace_color === "string") {
+        return trace_color;
+    }
+    const color = trace_color[index];
+    if (typeof color === "string") {
+        return color;
+    } else if (color === undefined || colors === null) {
+        throw new Error("internal error: no color of an entity of a trace"); // UNTESTED
+    }
+    return numeric_color(colors, color);
+}
+
+// The least opacity of the hover label of a point of a scatter trace with markers, so it isn't too transparent.
+const LEAST_LABEL_OPACITY = 0.3;
+
+/** Plotly's default width of the line of a scatter trace (in pixels), when its width isn't set. */
+export const PLOTLY_LINE_WIDTH = 2;
+
+/** What Plotly draws of a point of a scatter trace, which gives the color of the point's hover label. */
+export interface ScatterPointLook {
+    /** Whether the trace draws markers, a line, or both. */
+    readonly mode: "markers" | "lines" | "lines+markers";
+    /** The color of the point's marker, if the trace draws markers. */
+    readonly marker_color: string | null;
+    /** The color of the outline of the point's marker, if the trace draws markers. */
+    readonly outline_color: string | null;
+    /** The width of the outline of the point's marker in pixels, 0 if it has none. */
+    readonly outline_width: number;
+    /** The color of the trace's line, if the trace draws one. */
+    readonly line_color: string | null;
+    /** The width of the trace's line in pixels, 0 if it isn't drawn. */
+    readonly line_width: number;
+    /** Whether the trace is filled. */
+    readonly is_filled: boolean;
+}
+
+/**
+ * The color of the hover label of a point of a scatter trace, as Plotly picks it (its `getTraceColor` of scatter
+ * traces). A trace which draws markers gives the color of the point's marker. If the marker is transparent, it gives
+ * the color of its outline instead, if the outline has a width and isn't transparent. Either is made at least 30%
+ * opaque.
+ * Without either, or for a trace without markers, it gives the color of the line, if it is drawn and isn't
+ * transparent. A trace with markers and a line also needs the line to have a width. Otherwise it gives the fill color,
+ * which Plotly makes the line's color at half its opacity. A trace which isn't filled gives no color, so the label is
+ * in Plotly's default color.
+ *
+ * @param look What Plotly draws of the point.
+ * @returns The color of the label, if any.
+ */
+export function scatter_label_color(look: ScatterPointLook): string | null {
+    const { mode, marker_color, outline_color, line_color } = look;
+    const fill_color = look.is_filled && line_color !== null ? plotly_color.addOpacity(line_color, 0.5) : null;
+    if (mode === "lines") {
+        return line_color !== null && plotly_color.opacity(line_color) > 0 ? line_color : fill_color;
+    }
+    let color: string | null = null;
+    if (marker_color !== null && plotly_color.opacity(marker_color) > 0) {
+        color = marker_color;
+    } else if (outline_color !== null && plotly_color.opacity(outline_color) > 0 && look.outline_width > 0) {
+        color = outline_color;
+    }
+    if (color !== null) {
+        return plotly_color.opacity(color) < LEAST_LABEL_OPACITY
+            ? plotly_color.addOpacity(color, LEAST_LABEL_OPACITY)
+            : color;
+    }
+    const is_line_drawn =
+        mode === "lines+markers" && line_color !== null && plotly_color.opacity(line_color) > 0 && look.line_width > 0;
+    return is_line_drawn ? line_color : fill_color;
 }
 
 /**

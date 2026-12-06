@@ -5376,6 +5376,10 @@ export interface GraphToFigureOptions {
  * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
  * panel, right of the plot.
  *
+ * The figure has no hovers: Plotly draws no hover label (the `hoverinfo` of every trace is `none`), and the figure
+ * holds no hover texts. A page which shows the graph by {@link show_graph} shows the hover of the hovered point, bar
+ * or cell, as described below.
+ *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes.
  *
@@ -5456,8 +5460,8 @@ export interface GraphToFigureOptions {
  * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
  * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
  * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
- * at its range, and which a color bar may show. Plotly draws no hover label for a cell (its `hoverinfo` is `none`),
- * since {@link show_graph} shows the cell's hover.
+ * at its range, and which a color bar may show. The hover of a cell shows its hover lines, then the hovers of its row
+ * and of its column. The hover of an entry's part of an annotation strip shows the entry's hover.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
@@ -5670,9 +5674,10 @@ export interface ShownGraph {
  * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
  * placed again only when the size of the data area or the ranges differ from those of their last placement.
  *
- * Plotly draws no hover label for the cells of a heatmap graph. Instead, the hover of the hovered cell (see
- * `heatmap_cell_hover`) is shown in a label which Plotly draws itself, as it would draw it for the cell. A cell
- * without a hover shows no label.
+ * The figure has no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell closest to the
+ * mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it for the point.
+ * The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a hover shows
+ * no label.
  *
  * @param element The element.
  * @param graph The graph.

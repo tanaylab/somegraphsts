@@ -19,14 +19,16 @@ import {
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
 import {
+    hovered_point_index,
     is_categorical_axis,
-    joined_hovers,
     type MaybeRange,
+    parts_hover,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
     type Size,
     sub_graphs_gap,
+    type TraceHover,
     validate_annotation_size,
     validate_annotations,
     validate_axis_configuration,
@@ -54,11 +56,15 @@ import {
     type DataSizing,
     default_data_sizing,
     displayed_annotations,
-    entities_hovers,
+    drawn_color,
+    entities_hover,
+    type EntityHover,
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
     legend_side_panel_item,
+    masked_hover,
+    masked_indices,
     masked_values,
     numeric_values,
     type PixelsSpent,
@@ -137,14 +143,19 @@ export function validate_any_bars_graph(graph: AnyBarsGraph): void {
  *
  * @param graph The graph.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
+ * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function any_bars_graph_to_figure(graph: AnyBarsGraph, free_size: Size | null): PlotlyFigure {
+export function any_bars_graph_to_figure(
+    graph: AnyBarsGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     validate_any_bars_graph(graph);
     return graph instanceof BarsGraph
-        ? bars_graph_to_figure(graph, free_size)
-        : series_bars_graph_to_figure(graph, free_size);
+        ? bars_graph_to_figure(graph, free_size, hover_per_trace)
+        : series_bars_graph_to_figure(graph, free_size, hover_per_trace);
 }
 
 // Validate the configuration of the bars: the gap between them is at least 0.
@@ -291,7 +302,11 @@ function bars_gaps(graph: AnyBarsGraph): PixelsSpent {
 }
 
 // The Plotly figure of a valid bars graph (see `graph_to_figure`).
-function bars_graph_to_figure(graph: BarsGraph, free_size: Size | null): PlotlyFigure {
+function bars_graph_to_figure(
+    graph: BarsGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;
@@ -308,8 +323,7 @@ function bars_graph_to_figure(graph: BarsGraph, free_size: Size | null): PlotlyF
     // Default names are given before masking, so hidden bars don't shift the names of the rest.
     const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
     const names = masked_values(default_names, mask, order);
-    const entries_hovers = entities_hovers(data.bars, configuration.bar_axis.title);
-    const hovers = masked_values(entries_hovers, mask, order);
+    const entry_hover = entities_hover(data.bars, configuration.bar_axis.title);
 
     const next_colors_scale_index = { value: 1 };
     const colors = configured_colors({
@@ -330,12 +344,13 @@ function bars_graph_to_figure(graph: BarsGraph, free_size: Size | null): PlotlyF
         color:
             masked_values<string | number>(colors.final_colors_values, mask, order) ??
             colors.colors_configuration.fixed,
-        hovers,
+        colors,
+        hover: masked_hover(entry_hover, n_bars, mask, order),
+        hover_per_trace,
         names,
         name: null,
         is_shown_in_legend: false,
         implicit_values_range,
-        colors_scale_index: colors.colors_scale_index,
     });
 
     collect_hidden_range(implicit_values_range, value_scale, scale_axis_values(value_scale, values, false), mask);
@@ -351,17 +366,14 @@ function bars_graph_to_figure(graph: BarsGraph, free_size: Size | null): PlotlyF
         next_legend_index: { value: 0 },
         annotations_data,
         sub_graphs,
-        entries_hovers,
+        entry_hover,
+        hover_per_trace,
         mask,
-        order: masked_values(
-            Array.from({ length: n_bars }, (_value, index) => index),
-            mask,
-            order,
-        ),
+        order: masked_indices(n_bars, mask, order),
     });
 
     return bars_figure(graph, free_size, traces, {
-        has_hovers: hovers !== null,
+        has_hovers: entry_hover !== null,
         series_legend_labels: [],
         implicit_values_range,
         specific_scaled_ranges: null,
@@ -770,7 +782,11 @@ function value_axes_gap(configuration: SeriesBarsGraphConfiguration): number | n
 }
 
 // The Plotly figure of a valid series bars graph (see `graph_to_figure`).
-function series_bars_graph_to_figure(graph: SeriesBarsGraph, free_size: Size | null): PlotlyFigure {
+function series_bars_graph_to_figure(
+    graph: SeriesBarsGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;
@@ -786,7 +802,7 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph, free_size: Size | n
 
     // Default names are given before masking, so hidden bars don't shift the names of the rest.
     const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
-    const shared_hovers = entities_hovers(data.bars, bar_axis_title);
+    const shared_hover = entities_hover(data.bars, bar_axis_title);
 
     // The hidden bars take part in the ranges (unless the axis says otherwise). Unstacked, the ranges cover the values.
     // Stacked, each bar starts where the bar below it ends, so the ranges cover the running totals of each axis.
@@ -816,12 +832,17 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph, free_size: Size | n
         const values = masked_values(all_values, series_mask, shared_order);
 
         const series_hover = series.hover;
-        const hovers = joined_hovers(
-            series_hover === null ? null : values.map(() => series_hover),
-            masked_values(shared_hovers, series_mask, shared_order),
-            masked_values(entities_hovers(series.bars, bar_axis_title), series_mask, shared_order),
-        );
-        has_hovers ||= hovers !== null;
+        const series_bar_hover = entities_hover(series.bars, bar_axis_title);
+        const bar_hover =
+            series_hover === null && shared_hover === null && series_bar_hover === null
+                ? null
+                : (index: number): string =>
+                      parts_hover(
+                          series_hover,
+                          shared_hover?.(index) ?? null,
+                          series_bar_hover?.(index) ?? null,
+                      ) as string;
+        has_hovers ||= bar_hover !== null;
 
         const bar_trace = push_bar_trace(traces, {
             sub_graph: bars_sub_graph(axis_index, sub_graphs),
@@ -830,13 +851,14 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph, free_size: Size | n
             value_scale,
             values_orientation: configuration.values_orientation,
             color: series.color,
-            hovers,
+            colors: null,
+            hover: masked_hover(bar_hover, all_values.length, series_mask, shared_order),
+            hover_per_trace,
             names: masked_values(default_names, series_mask, shared_order),
             name: series.name,
             is_shown_in_legend: is_legend_shown && series.name !== null,
             // Stacked, the ranges are collected from the running totals below.
             implicit_values_range: stacking === null ? implicit_values_range : { minimum: null, maximum: null },
-            colors_scale_index: null,
         });
         series_bar_traces.push(bar_trace);
         const scaled_values = bar_trace.scaled_values;
@@ -931,13 +953,10 @@ function series_bars_graph_to_figure(graph: SeriesBarsGraph, free_size: Size | n
         next_legend_index: { value: is_legend_shown ? 1 : 0 },
         annotations_data,
         sub_graphs,
-        entries_hovers: shared_hovers,
+        entry_hover: shared_hover,
+        hover_per_trace,
         mask: shared_mask,
-        order: masked_values(
-            Array.from({ length: n_bars }, (_value, index) => index),
-            shared_mask,
-            shared_order,
-        ),
+        order: masked_indices(n_bars, shared_mask, shared_order),
     });
 
     const series_legend_labels = is_legend_shown
@@ -981,8 +1000,9 @@ const FAR_BARS_BASE = -1.0e6;
 // `positions` (if any, e.g. the entries of a heatmap with gaps), each 1 unit wide, else by their `names` (if any), else
 // by their (1-based) indices. They are drawn in the axes of the `sub_graph` (along the values axis) and of the
 // `basis_sub_graph` (if any, along the other axis). The bars have a `color` (if any): a single color, a color per bar,
-// or a value per bar on the Plotly color axis of the `colors_scale_index`. A bar's hover (if any) is its entry of the
-// `hovers`. The trace's `name` (if any) names it in Plotly's hover, and in the legend if it `is_shown_in_legend`.
+// or a value per bar on the Plotly color axis of the `colors` (if any). The trace's `name` (if any) names it in the
+// legend if it `is_shown_in_legend`. Plotly draws no hover label for a bar. If there is a `hover` of the bars (by their
+// position), the `hover_per_trace` gets the hover of the trace instead, whose label is in the color of the hovered bar.
 function push_bar_trace(
     traces: PlotlyObject[],
     options: {
@@ -992,16 +1012,24 @@ function push_bar_trace(
         readonly value_scale: ScaleConfiguration;
         readonly values_orientation: ValuesOrientation;
         readonly color: string | readonly (string | number)[] | null;
-        readonly hovers: readonly string[] | null;
+        readonly colors: ConfiguredColors | null;
+        readonly hover: EntityHover | null;
+        readonly hover_per_trace: Map<number, TraceHover>;
         readonly names: readonly string[] | null;
         readonly positions?: readonly number[] | null;
         readonly name: string | null;
         readonly is_shown_in_legend: boolean;
         readonly implicit_values_range: MaybeRange;
-        readonly colors_scale_index: number | null;
     },
 ): BarTrace {
-    const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers } = options;
+    const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, color, colors, hover } = options;
+    const trace_index = traces.length;
+    if (hover !== null) {
+        options.hover_per_trace.set(trace_index, (point_number) => {
+            const position = hovered_point_index(point_number, values.length);
+            return { text: hover(position), color: drawn_color(color, position, trace_index, colors) };
+        });
+    }
     const positions = options.positions ?? null;
     const bar_positions =
         positions ?? options.names ?? Array.from({ length: values.length }, (_value, index) => String(index + 1));
@@ -1035,10 +1063,8 @@ function push_bar_trace(
         // Plotly would widen bars which have gaps between them.
         width: positions === null ? null : 1,
         orientation: is_vertical ? "v" : "h",
-        marker: { color: options.color, coloraxis: plotly_axis("color", options.colors_scale_index) },
-        customdata: hovers,
-        hovertemplate: hovers === null ? null : "%{customdata}<extra></extra>",
-        hoverinfo: hovers === null ? "none" : null,
+        marker: { color, coloraxis: plotly_axis("color", colors?.colors_scale_index ?? null) },
+        hoverinfo: "none",
         showlegend: options.is_shown_in_legend,
     };
     traces.push(trace);
@@ -1063,7 +1089,8 @@ function push_annotations_traces(
         readonly next_legend_index: { value: number };
         readonly annotations_data: readonly AnnotationData[];
         readonly sub_graphs: SubGraphs;
-        readonly entries_hovers: readonly string[] | null;
+        readonly entry_hover: EntityHover | null;
+        readonly hover_per_trace: Map<number, TraceHover>;
         readonly mask: readonly boolean[] | null;
         readonly order: readonly number[];
     },
@@ -1081,17 +1108,18 @@ function push_annotations_traces(
 /**
  * Push the traces of one annotation (of a 1-based `annotation_index` among the `sub_graphs`): a bar of the annotation's
  * color for each shown entry, and the legend-only traces of its categorical legend (if it is shown), each a Plotly
- * legend of its own. The bars are pushed last. The annotation's values, the `entries_hovers` and the `names` (if any)
+ * legend of its own. The bars are pushed last. The annotation's values, the `entry_hover` and the `names` (if any)
  * cover all the entries. The `order` selects the shown entries, in the order they are shown in, and the `mask` (if any)
  * marks them. The bars are placed along the `basis_sub_graph` (if any) by their `positions` (if any, in the order they
- * are shown in) or else by their names (see `push_bar_trace`).
+ * are shown in) or else by their names (see `push_bar_trace`). If the entries have a hover, the `hover_per_trace` gets
+ * the hover of the bars.
  *
  * @param traces The traces.
  * @param options The names of the entries (if any), whether the grid is shown, the orientation of the values, the
  * (1-based) index of the annotation, its data, the sub-graphs along its values axis, the sub-graph of the basis (by
- * default, none), the hovers of the entries (if any), the next index of a Plotly color axis and of a Plotly legend,
- * whether some trace is only an entry of a legend, the mask (if any) and the order of the shown entries, and the
- * positions of the shown entries (by default, none).
+ * default, none), the hover of the entries (if any), the hover of each trace, the next index of a Plotly color axis
+ * and of a Plotly legend, whether some trace is only an entry of a legend, the mask (if any) and the order of the
+ * shown entries, and the positions of the shown entries (by default, none).
  * @returns The configured colors of the annotation.
  */
 export function push_annotation_traces(
@@ -1104,7 +1132,8 @@ export function push_annotation_traces(
         readonly annotation_data: AnnotationData;
         readonly sub_graphs: SubGraphs;
         readonly basis_sub_graph?: SubGraph | null;
-        readonly entries_hovers: readonly string[] | null;
+        readonly entry_hover: EntityHover | null;
+        readonly hover_per_trace: Map<number, TraceHover>;
         readonly next_colors_scale_index: { value: number };
         readonly has_legend_only_traces: { value: boolean };
         readonly next_legend_index: { value: number };
@@ -1113,7 +1142,7 @@ export function push_annotation_traces(
         readonly positions?: readonly number[] | null;
     },
 ): ConfiguredColors {
-    const { annotation_data, order, entries_hovers, next_legend_index } = options;
+    const { annotation_data, order, entry_hover, next_legend_index } = options;
     const annotation_title = annotation_data.values.title ?? annotation_data.colors.title;
     // The annotations were validated to have values.
     const annotation_values = annotation_data.values.vector as NumberArray | readonly string[];
@@ -1146,13 +1175,14 @@ export function push_annotation_traces(
         value_scale: new ScaleConfiguration({ minimum: 0, maximum: 1 }),
         values_orientation: options.values_orientation,
         color: order.map((index) => final_colors_values[index] as string | number),
-        hovers: entries_hovers === null ? null : order.map((index) => entries_hovers[index] as string),
+        colors,
+        hover: entry_hover === null ? null : (position) => entry_hover(order[position] as number),
+        hover_per_trace: options.hover_per_trace,
         names: names === null ? null : order.map((index) => names[index] as string),
         positions: options.positions ?? null,
         name: annotation_title,
         is_shown_in_legend: false,
         implicit_values_range: { minimum: null, maximum: null },
-        colors_scale_index: colors.colors_scale_index,
     });
 
     return colors;

@@ -15,15 +15,17 @@ import {
     type MaybePixelSize,
 } from "../schema/types.ts";
 import {
+    hovered_point_index,
     is_categorical_axis,
     is_default_axis,
-    joined_hovers,
     type MaybeRange,
+    parts_hover,
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
     type Size,
     sub_graphs_gap,
+    type TraceHover,
     validate_axis_configuration,
     validate_bands_configuration,
     validate_entities_order,
@@ -45,21 +47,25 @@ import {
     collect_range,
     type DataSizing,
     default_data_sizing,
-    entities_hovers,
+    entities_hover,
+    type EntityHover,
     fill_color,
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
     legend_side_panel_item,
+    masked_hover,
     masked_values,
     NO_COLOR,
     numeric_values,
     place_side_panel,
     PLOTLY_ANNOTATION_PADDING,
     plotly_axis,
+    plotly_default_color,
     plotly_figure,
     plotly_layout,
     plotly_legend,
+    PLOTLY_LINE_WIDTH,
     plotly_sub_graph_axes,
     plotly_sub_graph_domain,
     plotly_title,
@@ -70,6 +76,7 @@ import {
     rotated_label_extent,
     scale_axis_value,
     scale_axis_values,
+    scatter_label_color,
     set_layout_axis,
     set_layout_legend,
     set_layout_margins,
@@ -127,14 +134,19 @@ export function validate_any_distribution_graph(graph: AnyDistributionGraph): vo
  *
  * @param graph The graph.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
+ * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function any_distribution_graph_to_figure(graph: AnyDistributionGraph, free_size: Size | null): PlotlyFigure {
+export function any_distribution_graph_to_figure(
+    graph: AnyDistributionGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     validate_any_distribution_graph(graph);
     return graph instanceof DistributionGraph
-        ? distribution_graph_to_figure(graph, free_size)
-        : distributions_graph_to_figure(graph, free_size);
+        ? distribution_graph_to_figure(graph, free_size, hover_per_trace)
+        : distributions_graph_to_figure(graph, free_size, hover_per_trace);
 }
 
 // The styles which are drawn as a Plotly box.
@@ -502,19 +514,22 @@ function displayed_values(distribution: DistributionData): number[] {
     return masked_values(numeric_values(distribution.values) as ArrayLike<number>, distribution.points.mask, null);
 }
 
-// The hovers of the `n_values` drawn values of a distribution, if any: its `hover` (if any) followed by the hovers of
-// its points, whose names are titled by the `points_title` (if any).
-function displayed_hovers(
-    distribution: DistributionData,
-    n_values: number,
-    points_title: string | null,
-): string[] | null {
+// The hover of each drawn value of a distribution, by its (0-based) position among them, if any: its `hover` (if any)
+// followed by the hover of its point, whose name is titled by the `points_title` (if any).
+function displayed_hover(distribution: DistributionData, points_title: string | null): EntityHover | null {
     const hover = distribution.hover;
     const points = distribution.points;
-    return joined_hovers(
-        hover === null ? null : Array.from({ length: n_values }, () => hover),
-        masked_values(entities_hovers(points, points_title), points.mask, null),
+    const point_hover = masked_hover(
+        entities_hover(points, points_title),
+        // The values were validated to be numeric.
+        (numeric_values(distribution.values) as ArrayLike<number>).length,
+        points.mask,
+        null,
     );
+    if (hover === null && point_hover === null) {
+        return null;
+    }
+    return (position) => parts_hover(hover, point_hover?.(position) ?? null) as string;
 }
 
 // Collect the hidden (scaled) values of a distribution into the implicit range of the `value_axis`, if the axis
@@ -539,18 +554,24 @@ function axes_letters(distribution: DistributionConfiguration): readonly ["x" | 
 }
 
 // The Plotly figure of a valid distribution graph (see `graph_to_figure`).
-function distribution_graph_to_figure(graph: DistributionGraph, free_size: Size | null): PlotlyFigure {
+function distribution_graph_to_figure(
+    graph: DistributionGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const configuration = graph.configuration;
     const distribution = graph.data.distribution;
     const implicit_values_range: MaybeRange = { minimum: null, maximum: null };
 
     const values = displayed_values(distribution);
-    const hovers = displayed_hovers(distribution, values.length, configuration.distribution.points_title);
+    const hover = displayed_hover(distribution, configuration.distribution.points_title);
     const line = configuration.distribution.line;
     const traces = [
         distribution_trace({
             values,
-            hovers,
+            hover,
+            hover_per_trace,
+            trace_index: 0,
             name: distribution.name ?? "Trace",
             color: distribution.color ?? line.color,
             width: line.width,
@@ -569,12 +590,16 @@ function distribution_graph_to_figure(graph: DistributionGraph, free_size: Size 
         implicit_values_range,
         values_title: distribution.values.title,
         legend_labels: [],
-        has_hovers: hovers !== null,
+        has_hovers: hover !== null,
     });
 }
 
 // The Plotly figure of a valid distributions graph (see `graph_to_figure`).
-function distributions_graph_to_figure(graph: DistributionsGraph, free_size: Size | null): PlotlyFigure {
+function distributions_graph_to_figure(
+    graph: DistributionsGraph,
+    free_size: Size | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const is_separate = configuration.sub_graphs.separate;
@@ -595,11 +620,13 @@ function distributions_graph_to_figure(graph: DistributionsGraph, free_size: Siz
     const traces = distributions_indices.map((distribution_index, position) => {
         const distribution = data.distributions[distribution_index] as DistributionData;
         const values = displayed_values(distribution);
-        const hovers = displayed_hovers(distribution, values.length, configuration.distribution.points_title);
-        has_hovers ||= hovers !== null;
+        const hover = displayed_hover(distribution, configuration.distribution.points_title);
+        has_hovers ||= hover !== null;
         const trace = distribution_trace({
             values,
-            hovers,
+            hover,
+            hover_per_trace,
+            trace_index: position,
             name: distribution.name,
             color: distribution.color ?? line.color,
             width: line.width,
@@ -739,25 +766,22 @@ export interface CumulativeCurve {
     readonly scaled_values: number[];
     /** The cumulative count (or fraction, or percent) of each point. */
     readonly cumulative_values: number[];
-    /** The hover of each point, if any. */
-    readonly hovers: string[] | null;
+    /** The (0-based) index among the values of the value of each point. */
+    readonly value_indices: number[];
 }
 
 /**
  * The cumulative curve of some (scaled) values: the values in ascending order, each with the count of the values up to
  * it (from 1 to the number of values), or down to it if `is_descending` (from that number down to 1). The counts may
- * be fractions of the number of values, or percents. Equal values keep their order, and so do their hovers (if any).
- * The points of a run of 3 or more equal values are collapsed to the run's first and last points, which the curve's
- * line joins anyway.
+ * be fractions of the number of values, or percents. Equal values keep their order. The points of a run of 3 or more
+ * equal values are collapsed to the run's first and last points, which the curve's line joins anyway.
  *
  * @param scaled_values The (scaled) values.
- * @param hovers The hover of each value, if any.
  * @param options Whether the counts descend, and whether they are fractions or percents of the number of values.
  * @returns The points of the curve.
  */
 export function cumulative_curve(
     scaled_values: readonly number[],
-    hovers: readonly string[] | null,
     options: { readonly is_descending: boolean; readonly is_normalized: boolean; readonly is_percent: boolean },
 ): CumulativeCurve {
     const { is_descending, is_normalized, is_percent } = options;
@@ -792,24 +816,24 @@ export function cumulative_curve(
     return {
         scaled_values: kept_positions.map((position) => sorted_values[position] as number),
         cumulative_values: kept_positions.map(cumulative_value),
-        hovers:
-            hovers === null
-                ? null
-                : kept_positions.map((position) => hovers[permutation[position] as number] as string),
+        value_indices: kept_positions.map((position) => permutation[position] as number),
     };
 }
 
-// The Plotly trace of a distribution of `values`, whose scaled values are collected into the `implicit_values_range`,
-// as the configuration's style draws it. The `hovers` (if any) are those of the values. They are shown on the values
-// drawn as points: along a cumulative curve, or the outliers of a box. A histogram has no hovers. The trace's `name`
-// names it (if any), it has the `color` (if any) and the line `width` (if any), and it is filled if `is_filled`. It is
-// drawn in the axes of the `sub_graph` (if any) along the density axis. The traces of a `scale_group` (if any) have
-// densities of the same scale. If `is_one_of_many`, the trace is overlaid with others. All of them are then at the same
-// place across the density axis, and overlaid histograms are half-transparent. In a graph which `has_legend`, a trace
-// without a name is left out of the legend.
+// The Plotly trace (of a 0-based `trace_index`) of a distribution of `values`, whose scaled values are collected into
+// the `implicit_values_range`, as the configuration's style draws it. The trace's `name` names it (if any), it has the
+// `color` (if any) and the line `width` (if any), and it is filled if `is_filled`. It is drawn in the axes of the
+// `sub_graph` (if any) along the density axis. The traces of a `scale_group` (if any) have densities of the same scale.
+// If `is_one_of_many`, the trace is overlaid with others. All of them are then at the same place across the density
+// axis, and overlaid histograms are half-transparent. In a graph which `has_legend`, a trace without a name is left out
+// of the legend. Plotly draws no hover label for a value. If there is a `hover` of the values (by their position), the
+// `hover_per_trace` gets the hover of the trace instead, whose label is in the trace's color. The hovers are shown on
+// the values drawn as points: along a cumulative curve, or the outliers of a box. A histogram has no hovers.
 function distribution_trace(options: {
     readonly values: readonly number[];
-    readonly hovers: readonly string[] | null;
+    readonly hover: EntityHover | null;
+    readonly hover_per_trace: Map<number, TraceHover>;
+    readonly trace_index: number;
     readonly name: string | null;
     readonly color: string | null;
     readonly width: number | null;
@@ -821,8 +845,10 @@ function distribution_trace(options: {
     readonly is_one_of_many: boolean;
     readonly has_legend: boolean;
 }): PlotlyObject {
-    const { values, hovers, name, color, width, is_filled, configuration, is_one_of_many } = options;
+    const { values, hover, name, color, width, is_filled, configuration, is_one_of_many } = options;
     const distribution = configuration.distribution;
+    // The color of the line of a curve, which Plotly also gives the points of a box or a violin.
+    const line_color = color ?? plotly_default_color(options.trace_index);
     const style = distribution.style;
     const is_vertical = distribution.values_orientation === "VerticalValues";
 
@@ -842,11 +868,27 @@ function distribution_trace(options: {
     const showlegend = options.has_legend && name === null ? false : null;
 
     if (style === "CumulativeDistribution") {
-        const curve = cumulative_curve(scaled_values, hovers, {
+        const curve = cumulative_curve(scaled_values, {
             is_descending: distribution.cumulative_descending,
             is_normalized: distribution.normalize,
             is_percent: configuration.density_axis.scale.percent,
         });
+        if (hover !== null) {
+            const value_indices = curve.value_indices;
+            const label_color = scatter_label_color({
+                mode: "lines",
+                marker_color: null,
+                outline_color: null,
+                outline_width: 0,
+                line_color,
+                line_width: width ?? PLOTLY_LINE_WIDTH,
+                is_filled,
+            });
+            options.hover_per_trace.set(options.trace_index, (point_number) => ({
+                text: hover(value_indices[hovered_point_index(point_number, value_indices.length)] as number),
+                color: label_color,
+            }));
+        }
         return {
             type: "scatter",
             x: is_vertical ? curve.cumulative_values : curve.scaled_values,
@@ -855,9 +897,7 @@ function distribution_trace(options: {
             mode: "lines",
             name,
             showlegend,
-            text: curve.hovers,
-            hovertemplate: curve.hovers === null ? null : "%{text}<extra></extra>",
-            hoverinfo: curve.hovers === null ? "none" : null,
+            hoverinfo: "none",
             line: { color, width },
             fill: is_filled ? (is_vertical ? "tozerox" : "tozeroy") : "none",
         };
@@ -865,7 +905,13 @@ function distribution_trace(options: {
 
     const is_histogram = style === "HistogramDistribution";
     // Only the values drawn as points have hovers, so a histogram (which draws none) has no hover.
-    const points_hovers = is_histogram ? null : hovers;
+    const points_hover = is_histogram ? null : hover;
+    if (points_hover !== null) {
+        options.hover_per_trace.set(options.trace_index, (point_number) => ({
+            text: points_hover(hovered_point_index(point_number, values.length)),
+            color: line_color,
+        }));
+    }
     let fillcolor: string | null = null;
     if (!is_histogram) {
         // Plotly fills a box or a violin by default, so an unfilled one is filled with no color.
@@ -886,11 +932,9 @@ function distribution_trace(options: {
         boxpoints: style === "BoxOutliersDistribution" ? "outliers" : style === "BoxDistribution" ? false : null,
         name,
         showlegend,
-        text: points_hovers,
-        // The hover is the text alone, on the points alone, without Plotly's statistics of the whole distribution.
-        hovertemplate: points_hovers === null ? null : "%{text}<extra></extra>",
-        hoveron: points_hovers === null ? null : "points",
-        hoverinfo: points_hovers === null ? "none" : null,
+        // The hover is on the points alone, without Plotly's statistics of the whole distribution.
+        hoveron: points_hover === null ? null : "points",
+        hoverinfo: "none",
         // A histogram has neither a line nor a fill color, only the color of its bars.
         line: { color: is_histogram ? null : color, width: is_histogram ? null : width },
         fillcolor,

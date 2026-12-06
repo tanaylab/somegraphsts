@@ -19,6 +19,9 @@
 <p>In all of them, a <code>Log10Base</code> axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
 plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
 panel, right of the plot.</p>
+<p>The figure has no hovers: Plotly draws no hover label (the <code>hoverinfo</code> of every trace is <code>none</code>), and the figure
+holds no hover texts. A page which shows the graph by <a href="show_graph.html" class="tsd-kind-function">show_graph</a> shows the hover of the hovered point, bar
+or cell, as described below.</p>
 <p>In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
 axes.</p>
 <p>In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
@@ -87,8 +90,8 @@ side is a strip of colors beside the heatmap, at the near side of the plot. A si
 the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
 dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
 strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
-at its range, and which a color bar may show. Plotly draws no hover label for a cell (its <code>hoverinfo</code> is <code>none</code>),
-since <a href="show_graph.html" class="tsd-kind-function">show_graph</a> shows the cell's hover.</p>
+at its range, and which a color bar may show. The hover of a cell shows its hover lines, then the hovers of its row
+and of its column. The hover of an entry's part of an annotation strip shows the entry's hover.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>

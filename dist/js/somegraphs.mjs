@@ -82762,6 +82762,15 @@ function validate_sub_graphs_configuration(where, sub_graphs) {
 function sub_graphs_gap(sub_graphs) {
   return sub_graphs.separate ? sub_graphs.gap : null;
 }
+function hovered_point_index(point_number, n_points) {
+  if (typeof point_number !== "number" || !Number.isInteger(point_number) || point_number < 0) {
+    throw new Error(`invalid number of a hovered point: ${JSON.stringify(point_number)}`);
+  }
+  if (point_number >= n_points) {
+    throw new Error(`no point ${String(point_number)} in the ${String(n_points)} points of the hovered trace`);
+  }
+  return point_number;
+}
 var PLOTLY_DEFAULT_WIDTH = 700;
 var PLOTLY_DEFAULT_HEIGHT = 450;
 function sind(degrees) {
@@ -82818,14 +82827,14 @@ function float32_text(value) {
   }
   return String(Number(float32_value.toPrecision(FLOAT32_MAXIMAL_DIGITS)));
 }
-function hover_lines_texts(hover_lines) {
-  return joined_hovers(...hover_lines.map(hover_line_texts));
+function hover_lines_text(hover_lines, index) {
+  return parts_hover(...hover_lines.map((line) => hover_line_text(line, index)));
 }
-function hover_line_texts(line) {
+function hover_line_text(line, index) {
   if (line.kind === "VectorHoverTexts") {
-    return line.texts;
+    return line.texts[index];
   }
-  return hover_values_texts(line.values, line.title, line.hover_format);
+  return hover_values_texts(line.values.slice(index, index + 1), line.title, line.hover_format)[0];
 }
 function hover_values_texts(values, title, hover_format) {
   const texts = hover_strings(values, hover_format);
@@ -82867,12 +82876,11 @@ function hover_text(value, hover_format) {
     }
   }
 }
-function joined_hovers(...parts) {
+function parts_hover(...parts) {
   let joined = null;
   for (const part of parts) {
     if (part !== null) {
-      const joined_so_far = joined;
-      joined = joined_so_far === null ? [...part] : part.map((hover, index) => joined_hover(joined_so_far[index], hover));
+      joined = joined === null ? part : joined_hover(joined, part);
     }
   }
   return joined;
@@ -83130,6 +83138,8 @@ function plotly_layout(figure, options) {
     legend: { tracegroupgap: 0 },
     // Plotly's hover labels don't inherit the layout's font family.
     hoverlabel: { align: has_hovers ? "left" : null, font: { family: figure.font_family } },
+    // The page shows the hover of the point closest to the mouse (see `show_graph`).
+    hovermode: "closest",
     shapes,
     font: { family: figure.font_family },
     width: size.width,
@@ -84914,10 +84924,31 @@ function masked_values(values, mask, order) {
   const indices = order === null ? Array.from(values, (_value, index) => index) : Array.from(order);
   return indices.filter((index) => mask?.[index] ?? true).map((index) => values[index]);
 }
-function entities_hovers(entities, names_title) {
+function masked_indices(n_entities, mask, order) {
+  return masked_values(
+    Array.from({ length: n_entities }, (_value, index) => index),
+    mask,
+    order
+  );
+}
+function entities_hover(entities, names_title) {
   const names = entities.names;
-  const titled_names = names !== null && names_title !== null ? names.map((name) => `${names_title}: ${name}`) : names;
-  return joined_hovers(titled_names, hover_lines_texts(entities.hover_lines));
+  const hover_lines = entities.hover_lines;
+  if (names === null && hover_lines.length === 0) {
+    return null;
+  }
+  return (index) => {
+    const name = names === null ? null : names[index];
+    const titled_name = name !== null && names_title !== null ? `${names_title}: ${name}` : name;
+    return parts_hover(titled_name, hover_lines_text(hover_lines, index));
+  };
+}
+function masked_hover(hover, n_entities, mask, order) {
+  if (hover === null) {
+    return null;
+  }
+  const indices = masked_indices(n_entities, mask, order);
+  return (position) => hover(indices[position]);
 }
 var NO_COLOR = "rgba(0,0,0,0)";
 function configured_colors(options) {
@@ -85046,6 +85077,66 @@ function plotly_default_colors_scale_name(range) {
   }
   return "Blues";
 }
+function numeric_color(colors, value) {
+  const range = colors.final_colors_range;
+  if (range === null) {
+    throw new Error("internal error: a numeric color without a range of the colors");
+  }
+  const configured_palette = colors.colors_configuration.palette;
+  const palette = colors.scaled_colors_palette ?? ensure_cached_scale(
+    configured_palette?.kind === "NamedPalette" ? configured_palette.name : plotly_default_colors_scale_name(range)
+  );
+  return plotly_continuous_color(palette, value, range);
+}
+var PLOTLY_DEFAULT_COLORS = [
+  "#1f77b4",
+  "#ff7f0e",
+  "#2ca02c",
+  "#d62728",
+  "#9467bd",
+  "#8c564b",
+  "#e377c2",
+  "#7f7f7f",
+  "#bcbd22",
+  "#17becf"
+];
+function plotly_default_color(trace_index) {
+  return PLOTLY_DEFAULT_COLORS[trace_index % PLOTLY_DEFAULT_COLORS.length];
+}
+function drawn_color(trace_color, index, trace_index, colors) {
+  if (trace_color === null) {
+    return plotly_default_color(trace_index);
+  } else if (typeof trace_color === "string") {
+    return trace_color;
+  }
+  const color = trace_color[index];
+  if (typeof color === "string") {
+    return color;
+  } else if (color === void 0 || colors === null) {
+    throw new Error("internal error: no color of an entity of a trace");
+  }
+  return numeric_color(colors, color);
+}
+var LEAST_LABEL_OPACITY = 0.3;
+var PLOTLY_LINE_WIDTH = 2;
+function scatter_label_color(look) {
+  const { mode, marker_color, outline_color, line_color } = look;
+  const fill_color2 = look.is_filled && line_color !== null ? import_color3.default.addOpacity(line_color, 0.5) : null;
+  if (mode === "lines") {
+    return line_color !== null && import_color3.default.opacity(line_color) > 0 ? line_color : fill_color2;
+  }
+  let color = null;
+  if (marker_color !== null && import_color3.default.opacity(marker_color) > 0) {
+    color = marker_color;
+  } else if (outline_color !== null && import_color3.default.opacity(outline_color) > 0 && look.outline_width > 0) {
+    color = outline_color;
+  }
+  if (color !== null) {
+    return import_color3.default.opacity(color) < LEAST_LABEL_OPACITY ? import_color3.default.addOpacity(color, LEAST_LABEL_OPACITY) : color;
+  }
+  const is_line_drawn = mode === "lines+markers" && line_color !== null && import_color3.default.opacity(line_color) > 0 && look.line_width > 0;
+  return is_line_drawn ? line_color : fill_color2;
+}
 function categorical_legend_labels(colors) {
   const palette = colors.final_categorical_palette;
   if (palette === null) {
@@ -85066,9 +85157,9 @@ function validate_any_bars_graph(graph) {
     validate_series_bars_graph(graph);
   }
 }
-function any_bars_graph_to_figure(graph, free_size) {
+function any_bars_graph_to_figure(graph, free_size, hover_per_trace) {
   validate_any_bars_graph(graph);
-  return graph instanceof BarsGraph ? bars_graph_to_figure(graph, free_size) : series_bars_graph_to_figure(graph, free_size);
+  return graph instanceof BarsGraph ? bars_graph_to_figure(graph, free_size, hover_per_trace) : series_bars_graph_to_figure(graph, free_size, hover_per_trace);
 }
 function validate_bars_configuration(where, bars) {
   validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
@@ -85183,7 +85274,7 @@ function bars_gaps(graph) {
   }
   return [[`${String(n_positions)} gaps between bars of ${String(gap)}`, n_positions * gap]];
 }
-function bars_graph_to_figure(graph, free_size) {
+function bars_graph_to_figure(graph, free_size, hover_per_trace) {
   const data = graph.data;
   const configuration = graph.configuration;
   const value_scale = configuration.value_axis.scale;
@@ -85196,8 +85287,7 @@ function bars_graph_to_figure(graph, free_size) {
   const order = data.bars.order;
   const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
   const names = masked_values(default_names, mask, order);
-  const entries_hovers = entities_hovers(data.bars, configuration.bar_axis.title);
-  const hovers = masked_values(entries_hovers, mask, order);
+  const entry_hover2 = entities_hover(data.bars, configuration.bar_axis.title);
   const next_colors_scale_index = { value: 1 };
   const colors = configured_colors({
     colors_configuration: configuration.colors,
@@ -85214,12 +85304,13 @@ function bars_graph_to_figure(graph, free_size) {
     value_scale,
     values_orientation: configuration.values_orientation,
     color: masked_values(colors.final_colors_values, mask, order) ?? colors.colors_configuration.fixed,
-    hovers,
+    colors,
+    hover: masked_hover(entry_hover2, n_bars, mask, order),
+    hover_per_trace,
     names,
     name: null,
     is_shown_in_legend: false,
-    implicit_values_range,
-    colors_scale_index: colors.colors_scale_index
+    implicit_values_range
   });
   collect_hidden_range(implicit_values_range, value_scale, scale_axis_values(value_scale, values, false), mask);
   collect_zero_range(implicit_values_range, configuration.value_axis, configuration.bar_axis);
@@ -85233,16 +85324,13 @@ function bars_graph_to_figure(graph, free_size) {
     next_legend_index: { value: 0 },
     annotations_data,
     sub_graphs,
-    entries_hovers,
+    entry_hover: entry_hover2,
+    hover_per_trace,
     mask,
-    order: masked_values(
-      Array.from({ length: n_bars }, (_value, index) => index),
-      mask,
-      order
-    )
+    order: masked_indices(n_bars, mask, order)
   });
   return bars_figure(graph, free_size, traces, {
-    has_hovers: hovers !== null,
+    has_hovers: entry_hover2 !== null,
     series_legend_labels: [],
     implicit_values_range,
     specific_scaled_ranges: null,
@@ -85541,7 +85629,7 @@ function value_axes_gap(configuration) {
   const gap = sub_graphs_gap(configuration.sub_graphs);
   return configuration.mirrored ? gap ?? 0 : gap;
 }
-function series_bars_graph_to_figure(graph, free_size) {
+function series_bars_graph_to_figure(graph, free_size, hover_per_trace) {
   const data = graph.data;
   const configuration = graph.configuration;
   const value_scale = configuration.value_axis.scale;
@@ -85555,7 +85643,7 @@ function series_bars_graph_to_figure(graph, free_size) {
   const shared_mask = data.bars.mask;
   const shared_order = data.bars.order;
   const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
-  const shared_hovers = entities_hovers(data.bars, bar_axis_title);
+  const shared_hover = entities_hover(data.bars, bar_axis_title);
   let implicit_values_range = { minimum: null, maximum: null };
   const specific_scaled_ranges = n_axes === 1 ? null : Array.from({ length: n_axes }, () => ({ minimum: null, maximum: null }));
   const total_scaled_values_per_axis = Array.from({ length: n_axes }, () => null);
@@ -85571,12 +85659,13 @@ function series_bars_graph_to_figure(graph, free_size) {
     const all_values = numeric_values(series.values);
     const values = masked_values(all_values, series_mask, shared_order);
     const series_hover = series.hover;
-    const hovers = joined_hovers(
-      series_hover === null ? null : values.map(() => series_hover),
-      masked_values(shared_hovers, series_mask, shared_order),
-      masked_values(entities_hovers(series.bars, bar_axis_title), series_mask, shared_order)
+    const series_bar_hover = entities_hover(series.bars, bar_axis_title);
+    const bar_hover = series_hover === null && shared_hover === null && series_bar_hover === null ? null : (index) => parts_hover(
+      series_hover,
+      shared_hover?.(index) ?? null,
+      series_bar_hover?.(index) ?? null
     );
-    has_hovers ||= hovers !== null;
+    has_hovers ||= bar_hover !== null;
     const bar_trace = push_bar_trace(traces, {
       sub_graph: bars_sub_graph(axis_index, sub_graphs),
       basis_sub_graph: null,
@@ -85584,13 +85673,14 @@ function series_bars_graph_to_figure(graph, free_size) {
       value_scale,
       values_orientation: configuration.values_orientation,
       color: series.color,
-      hovers,
+      colors: null,
+      hover: masked_hover(bar_hover, all_values.length, series_mask, shared_order),
+      hover_per_trace,
       names: masked_values(default_names, series_mask, shared_order),
       name: series.name,
       is_shown_in_legend: is_legend_shown && series.name !== null,
       // Stacked, the ranges are collected from the running totals below.
-      implicit_values_range: stacking === null ? implicit_values_range : { minimum: null, maximum: null },
-      colors_scale_index: null
+      implicit_values_range: stacking === null ? implicit_values_range : { minimum: null, maximum: null }
     });
     series_bar_traces.push(bar_trace);
     const scaled_values = bar_trace.scaled_values;
@@ -85674,13 +85764,10 @@ function series_bars_graph_to_figure(graph, free_size) {
     next_legend_index: { value: is_legend_shown ? 1 : 0 },
     annotations_data,
     sub_graphs,
-    entries_hovers: shared_hovers,
+    entry_hover: shared_hover,
+    hover_per_trace,
     mask: shared_mask,
-    order: masked_values(
-      Array.from({ length: n_bars }, (_value, index) => index),
-      shared_mask,
-      shared_order
-    )
+    order: masked_indices(n_bars, shared_mask, shared_order)
   });
   const series_legend_labels = is_legend_shown ? series_indices.flatMap((series_index) => {
     const name = data.series[series_index].name;
@@ -85704,7 +85791,14 @@ function collect_zero_range(scaled_range, value_axis, bar_axis) {
 }
 var FAR_BARS_BASE = -1e6;
 function push_bar_trace(traces, options) {
-  const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, hovers } = options;
+  const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, color, colors, hover } = options;
+  const trace_index = traces.length;
+  if (hover !== null) {
+    options.hover_per_trace.set(trace_index, (point_number) => {
+      const position = hovered_point_index(point_number, values.length);
+      return { text: hover(position), color: drawn_color(color, position, trace_index, colors) };
+    });
+  }
   const positions = options.positions ?? null;
   const bar_positions = positions ?? options.names ?? Array.from({ length: values.length }, (_value, index) => String(index + 1));
   const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
@@ -85734,10 +85828,8 @@ function push_bar_trace(traces, options) {
     // Plotly would widen bars which have gaps between them.
     width: positions === null ? null : 1,
     orientation: is_vertical ? "v" : "h",
-    marker: { color: options.color, coloraxis: plotly_axis("color", options.colors_scale_index) },
-    customdata: hovers,
-    hovertemplate: hovers === null ? null : "%{customdata}<extra></extra>",
-    hoverinfo: hovers === null ? "none" : null,
+    marker: { color, coloraxis: plotly_axis("color", colors?.colors_scale_index ?? null) },
+    hoverinfo: "none",
     showlegend: options.is_shown_in_legend
   };
   traces.push(trace);
@@ -85754,7 +85846,7 @@ function push_annotations_traces(traces, options) {
   );
 }
 function push_annotation_traces(traces, options) {
-  const { annotation_data, order, entries_hovers, next_legend_index } = options;
+  const { annotation_data, order, entry_hover: entry_hover2, next_legend_index } = options;
   const annotation_title = annotation_data.values.title ?? annotation_data.colors.title;
   const annotation_values = annotation_data.values.vector;
   const colors = configured_colors({
@@ -85782,13 +85874,14 @@ function push_annotation_traces(traces, options) {
     value_scale: new ScaleConfiguration({ minimum: 0, maximum: 1 }),
     values_orientation: options.values_orientation,
     color: order.map((index) => final_colors_values[index]),
-    hovers: entries_hovers === null ? null : order.map((index) => entries_hovers[index]),
+    colors,
+    hover: entry_hover2 === null ? null : (position) => entry_hover2(order[position]),
+    hover_per_trace: options.hover_per_trace,
     names: names === null ? null : order.map((index) => names[index]),
     positions: options.positions ?? null,
     name: annotation_title,
     is_shown_in_legend: false,
-    implicit_values_range: { minimum: null, maximum: null },
-    colors_scale_index: colors.colors_scale_index
+    implicit_values_range: { minimum: null, maximum: null }
   });
   return colors;
 }
@@ -86111,9 +86204,9 @@ function validate_any_distribution_graph(graph) {
     validate_distributions_graph(graph);
   }
 }
-function any_distribution_graph_to_figure(graph, free_size) {
+function any_distribution_graph_to_figure(graph, free_size, hover_per_trace) {
   validate_any_distribution_graph(graph);
-  return graph instanceof DistributionGraph ? distribution_graph_to_figure(graph, free_size) : distributions_graph_to_figure(graph, free_size);
+  return graph instanceof DistributionGraph ? distribution_graph_to_figure(graph, free_size, hover_per_trace) : distributions_graph_to_figure(graph, free_size, hover_per_trace);
 }
 var BOX_STYLES = /* @__PURE__ */ new Set(["BoxDistribution", "BoxOutliersDistribution"]);
 var BOXED_STYLES = /* @__PURE__ */ new Set([
@@ -86394,13 +86487,20 @@ for ${location(["configuration", "distribution", "style"])}: ${style}`
 function displayed_values(distribution) {
   return masked_values(numeric_values(distribution.values), distribution.points.mask, null);
 }
-function displayed_hovers(distribution, n_values, points_title) {
+function displayed_hover(distribution, points_title) {
   const hover = distribution.hover;
   const points = distribution.points;
-  return joined_hovers(
-    hover === null ? null : Array.from({ length: n_values }, () => hover),
-    masked_values(entities_hovers(points, points_title), points.mask, null)
+  const point_hover = masked_hover(
+    entities_hover(points, points_title),
+    // The values were validated to be numeric.
+    numeric_values(distribution.values).length,
+    points.mask,
+    null
   );
+  if (hover === null && point_hover === null) {
+    return null;
+  }
+  return (position) => parts_hover(hover, point_hover?.(position) ?? null);
 }
 function collect_hidden_values_range(implicit_values_range, value_axis, distribution) {
   const scale = value_axis.scale;
@@ -86414,17 +86514,19 @@ function collect_hidden_values_range(implicit_values_range, value_axis, distribu
 function axes_letters(distribution) {
   return distribution.values_orientation === "VerticalValues" ? ["y", "x"] : ["x", "y"];
 }
-function distribution_graph_to_figure(graph, free_size) {
+function distribution_graph_to_figure(graph, free_size, hover_per_trace) {
   const configuration = graph.configuration;
   const distribution = graph.data.distribution;
   const implicit_values_range = { minimum: null, maximum: null };
   const values = displayed_values(distribution);
-  const hovers = displayed_hovers(distribution, values.length, configuration.distribution.points_title);
+  const hover = displayed_hover(distribution, configuration.distribution.points_title);
   const line = configuration.distribution.line;
   const traces = [
     distribution_trace({
       values,
-      hovers,
+      hover,
+      hover_per_trace,
+      trace_index: 0,
       name: distribution.name ?? "Trace",
       color: distribution.color ?? line.color,
       width: line.width,
@@ -86442,10 +86544,10 @@ function distribution_graph_to_figure(graph, free_size) {
     implicit_values_range,
     values_title: distribution.values.title,
     legend_labels: [],
-    has_hovers: hovers !== null
+    has_hovers: hover !== null
   });
 }
-function distributions_graph_to_figure(graph, free_size) {
+function distributions_graph_to_figure(graph, free_size, hover_per_trace) {
   const data = graph.data;
   const configuration = graph.configuration;
   const is_separate = configuration.sub_graphs.separate;
@@ -86461,11 +86563,13 @@ function distributions_graph_to_figure(graph, free_size) {
   const traces = distributions_indices.map((distribution_index, position) => {
     const distribution = data.distributions[distribution_index];
     const values = displayed_values(distribution);
-    const hovers = displayed_hovers(distribution, values.length, configuration.distribution.points_title);
-    has_hovers ||= hovers !== null;
+    const hover = displayed_hover(distribution, configuration.distribution.points_title);
+    has_hovers ||= hover !== null;
     const trace = distribution_trace({
       values,
-      hovers,
+      hover,
+      hover_per_trace,
+      trace_index: position,
       name: distribution.name,
       color: distribution.color ?? line.color,
       width: line.width,
@@ -86566,7 +86670,7 @@ function histogram_density_labels_range(configuration, n_values) {
       return { minimum: 0, maximum: n_values };
   }
 }
-function cumulative_curve(scaled_values, hovers, options) {
+function cumulative_curve(scaled_values, options) {
   const { is_descending, is_normalized, is_percent } = options;
   const n_values = scaled_values.length;
   const permutation = Array.from({ length: n_values }, (_value, index) => index).sort(
@@ -86589,12 +86693,13 @@ function cumulative_curve(scaled_values, hovers, options) {
   return {
     scaled_values: kept_positions.map((position) => sorted_values[position]),
     cumulative_values: kept_positions.map(cumulative_value),
-    hovers: hovers === null ? null : kept_positions.map((position) => hovers[permutation[position]])
+    value_indices: kept_positions.map((position) => permutation[position])
   };
 }
 function distribution_trace(options) {
-  const { values, hovers, name, color, width, is_filled, configuration, is_one_of_many } = options;
+  const { values, hover, name, color, width, is_filled, configuration, is_one_of_many } = options;
   const distribution = configuration.distribution;
+  const line_color = color ?? plotly_default_color(options.trace_index);
   const style = distribution.style;
   const is_vertical = distribution.values_orientation === "VerticalValues";
   const scaled_values = scale_axis_values(configuration.value_axis.scale, values, false);
@@ -86611,11 +86716,27 @@ function distribution_trace(options) {
   };
   const showlegend = options.has_legend && name === null ? false : null;
   if (style === "CumulativeDistribution") {
-    const curve = cumulative_curve(scaled_values, hovers, {
+    const curve = cumulative_curve(scaled_values, {
       is_descending: distribution.cumulative_descending,
       is_normalized: distribution.normalize,
       is_percent: configuration.density_axis.scale.percent
     });
+    if (hover !== null) {
+      const value_indices = curve.value_indices;
+      const label_color = scatter_label_color({
+        mode: "lines",
+        marker_color: null,
+        outline_color: null,
+        outline_width: 0,
+        line_color,
+        line_width: width ?? PLOTLY_LINE_WIDTH,
+        is_filled
+      });
+      options.hover_per_trace.set(options.trace_index, (point_number) => ({
+        text: hover(value_indices[hovered_point_index(point_number, value_indices.length)]),
+        color: label_color
+      }));
+    }
     return {
       type: "scatter",
       x: is_vertical ? curve.cumulative_values : curve.scaled_values,
@@ -86624,15 +86745,19 @@ function distribution_trace(options) {
       mode: "lines",
       name,
       showlegend,
-      text: curve.hovers,
-      hovertemplate: curve.hovers === null ? null : "%{text}<extra></extra>",
-      hoverinfo: curve.hovers === null ? "none" : null,
+      hoverinfo: "none",
       line: { color, width },
       fill: is_filled ? is_vertical ? "tozerox" : "tozeroy" : "none"
     };
   }
   const is_histogram = style === "HistogramDistribution";
-  const points_hovers = is_histogram ? null : hovers;
+  const points_hover = is_histogram ? null : hover;
+  if (points_hover !== null) {
+    options.hover_per_trace.set(options.trace_index, (point_number) => ({
+      text: points_hover(hovered_point_index(point_number, values.length)),
+      color: line_color
+    }));
+  }
   let fillcolor = null;
   if (!is_histogram) {
     fillcolor = !is_filled ? NO_COLOR : color === null ? null : fill_color(color);
@@ -86650,11 +86775,9 @@ function distribution_trace(options) {
     boxpoints: style === "BoxOutliersDistribution" ? "outliers" : style === "BoxDistribution" ? false : null,
     name,
     showlegend,
-    text: points_hovers,
-    // The hover is the text alone, on the points alone, without Plotly's statistics of the whole distribution.
-    hovertemplate: points_hovers === null ? null : "%{text}<extra></extra>",
-    hoveron: points_hovers === null ? null : "points",
-    hoverinfo: points_hovers === null ? "none" : null,
+    // The hover is on the points alone, without Plotly's statistics of the whole distribution.
+    hoveron: points_hover === null ? null : "points",
+    hoverinfo: "none",
     // A histogram has neither a line nor a fill color, only the color of its bars.
     line: { color: is_histogram ? null : color, width: is_histogram ? null : width },
     fillcolor,
@@ -86986,7 +87109,7 @@ function validate_heatmap_graph(graph) {
   validate_heatmap_graph_configuration(["configuration"], graph.configuration);
   validate_heatmap_combination(graph);
 }
-function heatmap_graph_to_figure(graph, placement, free_size) {
+function heatmap_graph_to_figure(graph, placement, free_size, hover_per_trace) {
   validate_heatmap_graph(graph);
   check_placement(graph, placement);
   const next_colors_scale_index = { value: 1 };
@@ -87028,6 +87151,13 @@ function heatmap_graph_to_figure(graph, placement, free_size) {
     throw new Error("internal error: no pass of the layout of a heatmap");
   }
   const { plot_size, sides_traces } = final_pass.value;
+  hover_per_trace.set(0, (point_number) => {
+    const [row, column] = hovered_cell(point_number);
+    return { text: cell_hover(graph, drawings, row, column), color: null };
+  });
+  for (const [trace_index, trace_hover] of sides_traces.hover_per_trace) {
+    hover_per_trace.set(trace_index + 1, trace_hover);
+  }
   const traces = [heatmap_trace(graph, drawings, colors, plot_size), ...sides_traces.traces];
   for (const side of HEATMAP_SIDES2) {
     push_far_names_trace(traces, graph, drawings[side]);
@@ -87763,9 +87893,11 @@ function heatmap_sides_traces(graph, drawings, dendrograms, options) {
   const next_legend_index = { value: 0 };
   const has_legend_only_traces = { value: false };
   const annotations_colors = { rows: [], columns: [] };
+  const hover_per_trace = /* @__PURE__ */ new Map();
   for (const side of COLUMNS_FIRST_SIDES) {
     const drawing = drawings[side];
     const entities = graph.data[side].entities;
+    const entry_hover2 = entities_hover(entities, graph.configuration[side].title);
     const positions = drawing.gap_pixels_per_entry === null ? null : affine_values_at(drawing.centers, side_units_per_pixel(graph, drawing, plot_size));
     side_annotations(graph.data[side]).forEach((annotation_data, annotation_index) => {
       annotations_colors[side].push(
@@ -87777,7 +87909,8 @@ function heatmap_sides_traces(graph, drawings, dendrograms, options) {
           annotation_data,
           sub_graphs: side_sub_graphs(graph, other_side(side)),
           basis_sub_graph: heatmap_sub_graph(graph, side, 1),
-          entries_hovers: entities_hovers(entities, graph.configuration[side].title),
+          entry_hover: entry_hover2,
+          hover_per_trace,
           next_colors_scale_index,
           has_legend_only_traces,
           next_legend_index,
@@ -87795,7 +87928,7 @@ function heatmap_sides_traces(graph, drawings, dendrograms, options) {
       traces.push(dendogram_trace(graph, side, dendrogram, units_per_pixel));
     }
   }
-  return { traces, annotations_colors, has_legend_only_traces: has_legend_only_traces.value };
+  return { traces, annotations_colors, has_legend_only_traces: has_legend_only_traces.value, hover_per_trace };
 }
 function row_major_entries(matrix) {
   const values = new Float64Array(matrix.rows * matrix.columns);
@@ -87822,7 +87955,7 @@ function heatmap_layout(graph, drawings, colors, options) {
   const { size, plot_size, sides_content, sides_traces } = options;
   const { annotations_colors } = sides_traces;
   const figure = graph.configuration.figure;
-  const has_hovers = graph.data.cells.hover_lines.length > 0 || HEATMAP_SIDES2.some((side) => entities_hovers(graph.data[side].entities, null) !== null);
+  const has_hovers = graph.data.cells.hover_lines.length > 0 || HEATMAP_SIDES2.some((side) => entities_hover(graph.data[side].entities, null) !== null);
   const legends = COLUMNS_FIRST_SIDES.flatMap(
     (side) => annotations_legends(side_annotations(graph.data[side]), annotations_colors[side])
   );
@@ -88073,10 +88206,9 @@ function binary_cells(cells) {
     shape: `${String(cells.length)},${String(cells[0].length)}`
   };
 }
-function heatmap_cell_hover(graph, placement, row, column) {
-  check_placement(graph, placement);
-  const row_index = padded_entry_index(side_drawing(graph, placement, "rows"), row);
-  const column_index = padded_entry_index(side_drawing(graph, placement, "columns"), column);
+function cell_hover(graph, drawings, row, column) {
+  const row_index = padded_entry_index(drawings.rows, row);
+  const column_index = padded_entry_index(drawings.columns, column);
   if (row_index === null || column_index === null) {
     return "";
   }
@@ -88085,6 +88217,12 @@ function heatmap_cell_hover(graph, placement, row, column) {
     ""
   );
   return [lines_hover, entry_hover(graph, "rows", row_index), entry_hover(graph, "columns", column_index)].filter((part) => part !== "").join("<br>");
+}
+function hovered_cell(point_number) {
+  if (!Array.isArray(point_number) || point_number.length !== 2 || !point_number.every((position) => Number.isInteger(position) && position >= 0)) {
+    throw new Error(`invalid number of a hovered cell of a heatmap: ${JSON.stringify(point_number)}`);
+  }
+  return [point_number[0], point_number[1]];
 }
 function padded_entry_index(drawing, position) {
   const entry_index = drawing.padded_order[position];
@@ -88104,8 +88242,8 @@ function cell_line_text(line, row_index, column_index) {
   return hover_values_texts(values.slice(index, index + 1), line.title, line.hover_format)[0];
 }
 function entry_hover(graph, side, entry_index) {
-  const hovers = entities_hovers(graph.data[side].entities, graph.configuration[side].title);
-  return hovers === null ? "" : hovers[entry_index];
+  const hover = entities_hover(graph.data[side].entities, graph.configuration[side].title);
+  return hover === null ? "" : hover(entry_index);
 }
 function heatmap_data_sizing(graph, placement) {
   const rows = side_sizing(graph, placement, "rows");
@@ -88723,7 +88861,7 @@ when using ${location(["configuration", "stacking"])}: StackFractions`
         }
       });
     }
-    if (configuration.stacking !== null && entities_hovers(line.points, null) !== null) {
+    if (configuration.stacking !== null && entities_hover(line.points, null) !== null) {
       const points_where = [...line_where, "points"];
       throw new InvalidGraphError(
         [...points_where, "names"],
@@ -88802,17 +88940,17 @@ function validate_selection_coordinate(where, value, axis_where, scale) {
 function are_same_ranges(range, other_range) {
   return range.minimum === other_range.minimum && range.maximum === other_range.maximum;
 }
-function scatters_graph_to_figure(graph, free_size, labels) {
+function scatters_graph_to_figure(graph, free_size, labels, hover_per_trace) {
   validate_scatters_graph(graph);
   if (graph instanceof PointsGraph) {
-    return points_graph_to_figure(graph, free_size, labels);
+    return points_graph_to_figure(graph, free_size, labels, hover_per_trace);
   } else if (graph instanceof LineGraph) {
-    return line_graph_to_figure(graph, free_size);
+    return line_graph_to_figure(graph, free_size, hover_per_trace);
   } else {
-    return lines_graph_to_figure(graph, free_size);
+    return lines_graph_to_figure(graph, free_size, hover_per_trace);
   }
 }
-function points_graph_to_figure(graph, free_size, labels) {
+function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
   const data = graph.data;
   const configuration = graph.configuration;
   const points = data.points;
@@ -88851,7 +88989,7 @@ function points_graph_to_figure(graph, free_size, labels) {
     order: points.entities.order,
     is_unsized_middle: false
   }) : null;
-  const points_hovers = entities_hovers(points.entities, configuration.points_title);
+  const point_hover = entities_hover(points.entities, configuration.points_title);
   if (configured_borders !== null) {
     add_pixel_sizes(configured_points, configured_borders);
   }
@@ -88887,7 +89025,8 @@ function points_graph_to_figure(graph, free_size, labels) {
       scaled_points_xs,
       scaled_points_ys,
       configured_points: configured_borders,
-      points_hovers,
+      point_hover,
+      hover_per_trace,
       color_per_point: null,
       trace_per_point: null
     });
@@ -88900,7 +89039,8 @@ function points_graph_to_figure(graph, free_size, labels) {
     scaled_points_xs,
     scaled_points_ys,
     configured_points,
-    points_hovers,
+    point_hover,
+    hover_per_trace,
     color_per_point,
     trace_per_point
   });
@@ -88948,7 +89088,7 @@ function points_graph_to_figure(graph, free_size, labels) {
       scaled_ys_range: scaled_points_ys.range,
       shapes,
       has_legend: n_legends > 0,
-      has_hovers: points_hovers !== null,
+      has_hovers: point_hover !== null,
       sides_content,
       markers
     });
@@ -89322,21 +89462,9 @@ function line_markers(options) {
     radii: shown_points_xs.map(() => radius)
   };
 }
-var PLOTLY_DEFAULT_COLORS = [
-  "#1f77b4",
-  "#ff7f0e",
-  "#2ca02c",
-  "#d62728",
-  "#9467bd",
-  "#8c564b",
-  "#e377c2",
-  "#7f7f7f",
-  "#bcbd22",
-  "#17becf"
-];
 function pinned_trace_color(color, position, is_pinned) {
   if (color === null && is_pinned) {
-    return PLOTLY_DEFAULT_COLORS[(position - 1) % PLOTLY_DEFAULT_COLORS.length];
+    return plotly_default_color(position - 1);
   }
   return color;
 }
@@ -89384,7 +89512,7 @@ function push_points_traces(traces, options) {
   }
 }
 function push_points_trace(traces, options) {
-  const { scaled_points_xs, scaled_points_ys, configured_points, points_hovers, mask, name, color } = options;
+  const { scaled_points_xs, scaled_points_ys, configured_points, point_hover, mask, name, color } = options;
   const order = configured_points.order;
   const colors = configured_points.colors;
   const fixed_color = colors.colors_configuration.fixed;
@@ -89397,9 +89525,10 @@ function push_points_trace(traces, options) {
   );
   const has_clamped = is_clamped_per_point.includes(true);
   const trace_color = color === null || typeof color === "string" ? pinned_trace_color(color, traces.length + 1, color === null && fixed_color === null && has_clamped) : color;
+  const first_trace_index = traces.length;
   const color_per_point = options.color_per_point;
   if (color_per_point !== null) {
-    const default_color = fixed_color ?? PLOTLY_DEFAULT_COLORS[traces.length % PLOTLY_DEFAULT_COLORS.length];
+    const default_color = fixed_color ?? plotly_default_color(first_trace_index);
     color_per_point.forEach((_color, index) => {
       if (mask?.[index] ?? true) {
         if (trace_color === null || typeof trace_color === "string") {
@@ -89414,8 +89543,7 @@ function push_points_trace(traces, options) {
     });
   }
   const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
-  const part_trace = (part_mask, is_clamped) => {
-    const hovers = masked_values(points_hovers, part_mask, order);
+  const part_trace = (part_numbers, part_mask, is_clamped) => {
     const angles = is_clamped ? masked_values(
       x_clamping_per_point.map(
         (x_clamping, index) => clamped_arrow_angle(x_clamping, y_clamping_per_point[index])
@@ -89433,8 +89561,7 @@ function push_points_trace(traces, options) {
         scaled_points_ys.scale_configuration,
         masked_values(scaled_points_ys.values, part_mask, order)
       ),
-      customdata: masked_values(point_numbers, part_mask, order),
-      text: hovers,
+      customdata: part_numbers,
       marker: {
         size: configured_points.pixel_sizes === null ? configured_points.pixel_size : masked_values(configured_points.pixel_sizes, part_mask, order),
         color: (trace_color === null || typeof trace_color === "string" ? trace_color : masked_values(trace_color, part_mask, order)) ?? fixed_color,
@@ -89448,8 +89575,7 @@ function push_points_trace(traces, options) {
       legend: is_shown_in_legend && !is_clamped ? configured_points.legend : null,
       showlegend: is_shown_in_legend && !is_clamped,
       name,
-      hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
-      hoverinfo: hovers === null ? "none" : null,
+      hoverinfo: "none",
       mode: "markers",
       // Markers at the plot's border extend past it, into the margins which hold them.
       cliponaxis: false
@@ -89464,7 +89590,25 @@ function push_points_trace(traces, options) {
         }
       });
     }
-    traces.push(part_trace(part_mask, is_clamped));
+    const part_numbers = masked_values(point_numbers, part_mask, order);
+    if (point_hover !== null) {
+      options.hover_per_trace.set(traces.length, (point_number) => {
+        const point_index = part_numbers[hovered_point_index(point_number, part_numbers.length)] - 1;
+        return {
+          text: point_hover(point_index),
+          color: scatter_label_color({
+            mode: "markers",
+            marker_color: drawn_color(trace_color ?? fixed_color, point_index, first_trace_index, colors),
+            outline_color: configured_points.outline_color,
+            outline_width: configured_points.outline_width,
+            line_color: null,
+            line_width: 0,
+            is_filled: false
+          })
+        };
+      });
+    }
+    traces.push(part_trace(part_numbers, part_mask, is_clamped));
   };
   if (!has_clamped) {
     push_part_trace(mask, false);
@@ -89493,13 +89637,18 @@ function push_points_trace(traces, options) {
   }
   push_part_trace(is_clamped_per_point, true);
 }
-function line_graph_to_figure(graph, free_size) {
+function line_graph_to_figure(graph, free_size, hover_per_trace) {
   const data = graph.data;
   const configuration = graph.configuration;
   const mask = data.points.mask;
   const scaled_points_xs = scaled_data(configuration.x_axis, numeric_values(data.x), mask);
   const scaled_points_ys = scaled_data(configuration.y_axis, numeric_values(data.y), mask);
-  const hovers = masked_values(entities_hovers(data.points, configuration.points_title), mask, null);
+  const hover = masked_hover(
+    entities_hover(data.points, configuration.points_title),
+    scaled_points_xs.values.length,
+    mask,
+    null
+  );
   const shown_points_xs = {
     scale_configuration: scaled_points_xs.scale_configuration,
     values: masked_values(scaled_points_xs.values, mask, null),
@@ -89520,7 +89669,8 @@ function line_graph_to_figure(graph, free_size) {
   push_line_trace(traces, {
     scaled_points_xs: shown_points_xs,
     scaled_points_ys: shown_points_ys,
-    hovers,
+    hover,
+    hover_per_trace,
     line_color: pinned_trace_color(line.color, 1, line.is_filled && is_fill_baseline_needed(configuration.y_axis)),
     line_width: line.width,
     line_style: line.style,
@@ -89567,7 +89717,7 @@ function line_graph_to_figure(graph, free_size) {
       scaled_ys_range: scaled_points_ys.range,
       shapes,
       has_legend: false,
-      has_hovers: hovers !== null,
+      has_hovers: hover !== null,
       sides_content,
       markers
     });
@@ -89578,7 +89728,7 @@ function line_graph_to_figure(graph, free_size) {
   return plotly_figure(traces, layout);
 }
 var STACK_GROUP = "stacked";
-function lines_graph_to_figure(graph, free_size) {
+function lines_graph_to_figure(graph, free_size, hover_per_trace) {
   const data = graph.data;
   const configuration = graph.configuration;
   const x_scale = configuration.x_axis.scale;
@@ -89602,7 +89752,9 @@ function lines_graph_to_figure(graph, free_size) {
     }
     shown_lines_points_xs.push(masked_values(scaled_points_xs, mask, null));
     shown_lines_points_ys.push(masked_values(scaled_points_ys, mask, null));
-    lines_points_hovers.push(masked_values(entities_hovers(line.points, configuration.points_title), mask, null));
+    lines_points_hovers.push(
+      masked_hover(entities_hover(line.points, configuration.points_title), scaled_points_xs.length, mask, null)
+    );
   }
   let scaled_lines_points_xs = shown_lines_points_xs;
   let scaled_lines_points_ys = shown_lines_points_ys;
@@ -89676,15 +89828,14 @@ function lines_graph_to_figure(graph, free_size) {
       fill = line_position === 0 ? "tozeroy" : "tonexty";
     }
     const line_hover = line.hover;
-    const hovers = joined_hovers(
-      line_hover === null ? null : line_points_xs.values.map(() => line_hover),
-      lines_points_hovers[line_position]
-    );
-    has_hovers ||= hovers !== null;
+    const points_hover = lines_points_hovers[line_position] ?? null;
+    const hover = line_hover === null && points_hover === null ? null : (position) => parts_hover(line_hover, points_hover?.(position) ?? null);
+    has_hovers ||= hover !== null;
     push_line_trace(traces, {
       scaled_points_xs: line_points_xs,
       scaled_points_ys: line_points_ys,
-      hovers,
+      hover,
+      hover_per_trace,
       name: line.name,
       line_color: pinned_trace_color(
         line.color ?? configuration.line.color,
@@ -89857,14 +90008,29 @@ function fill_to_bottom_mode(traces, options) {
   return "tonexty";
 }
 function push_line_trace(traces, options) {
-  const { scaled_points_xs, scaled_points_ys, hovers, line_style } = options;
+  const { scaled_points_xs, scaled_points_ys, hover, line_style } = options;
+  if (hover !== null) {
+    const default_color = plotly_default_color(traces.length);
+    const color = scatter_label_color({
+      mode: options.mode,
+      marker_color: options.points_color ?? options.line_color ?? default_color,
+      outline_color: null,
+      outline_width: 0,
+      line_color: options.line_color ?? options.points_color ?? default_color,
+      line_width: line_style === null ? 0 : options.line_width ?? PLOTLY_LINE_WIDTH,
+      is_filled: options.fill !== null && options.fill !== "none"
+    });
+    const n_points = scaled_points_xs.values.length;
+    options.hover_per_trace.set(traces.length, (point_number) => ({
+      text: hover(hovered_point_index(point_number, n_points)),
+      color
+    }));
+  }
   traces.push({
     type: "scatter",
     x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
     y: plotly_axis_values(scaled_points_ys.scale_configuration, scaled_points_ys.values),
-    text: hovers,
-    hovertemplate: hovers === null ? null : "%{text}<extra></extra>",
-    hoverinfo: hovers === null ? "none" : null,
+    hoverinfo: "none",
     marker: { size: options.points_size, color: options.points_color },
     name: options.name ?? null,
     showlegend: options.is_shown_in_legend ?? false,
@@ -90190,24 +90356,16 @@ function placed_point_labels(inputs, options) {
 }
 function point_label_colors(configured_points, color_per_point, label_indices) {
   const colors = configured_points.colors;
-  let palette = null;
   return label_indices.map((index) => {
     const color = color_per_point[index] ?? null;
     if (color !== null) {
       return color;
     }
     const values = colors.final_colors_values;
-    const range = colors.final_colors_range;
-    if (values === null || range === null) {
+    if (values === null) {
       throw new Error("internal error: a label of a point without a color");
     }
-    if (palette === null) {
-      const configured_palette = colors.colors_configuration.palette;
-      palette = colors.scaled_colors_palette ?? ensure_cached_scale(
-        configured_palette?.kind === "NamedPalette" ? configured_palette.name : plotly_default_colors_scale_name(range)
-      );
-    }
-    return plotly_continuous_color(palette, values[index], range);
+    return numeric_color(colors, values[index]);
   });
 }
 function push_point_labels_annotations(layout, graph, options) {
@@ -90274,9 +90432,9 @@ function not_drawn_graph_error() {
   );
 }
 function graph_to_figure(graph, options = {}) {
-  return graph_to_labeled_figure(graph, options, null);
+  return graph_to_labeled_figure(graph, options, null, /* @__PURE__ */ new Map());
 }
-function graph_to_labeled_figure(graph, options, labels) {
+function graph_to_labeled_figure(graph, options, labels, hover_per_trace) {
   const placement = options.placement;
   const free_size = options.size ?? null;
   if (free_size !== null) {
@@ -90286,22 +90444,22 @@ function graph_to_labeled_figure(graph, options, labels) {
     if (placement === void 0) {
       throw new Error("can't draw a HeatmapGraph without its placement");
     }
-    return heatmap_graph_to_figure(graph, placement, free_size);
+    return heatmap_graph_to_figure(graph, placement, free_size, hover_per_trace);
   }
   if (placement !== void 0) {
     throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
   }
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-    return scatters_graph_to_figure(graph, free_size, labels);
+    return scatters_graph_to_figure(graph, free_size, labels, hover_per_trace);
   } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
-    return any_bars_graph_to_figure(graph, free_size);
+    return any_bars_graph_to_figure(graph, free_size, hover_per_trace);
   } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
-    return any_distribution_graph_to_figure(graph, free_size);
+    return any_distribution_graph_to_figure(graph, free_size, hover_per_trace);
   }
   throw not_drawn_graph_error();
 }
 function point_labels_offsets(graph, options, labels) {
-  const layout = graph_to_labeled_figure(graph, options, labels).layout;
+  const layout = graph_to_labeled_figure(graph, options, labels, /* @__PURE__ */ new Map()).layout;
   if (labels.trace_per_label_annotation.size === 0) {
     throw new Error("internal error: the offsets of the labels of a graph without labels of points");
   }
@@ -90688,36 +90846,41 @@ function show_graph_placing_labels(element, graph, options, place) {
     placed: null,
     trace_per_label_annotation: /* @__PURE__ */ new Map()
   };
+  const hover_per_trace = /* @__PURE__ */ new Map();
   const sized_figure = (size) => {
     labels.trace_per_label_annotation.clear();
-    return graph_to_labeled_figure(graph, { ...figure_options, size }, labels);
+    hover_per_trace.clear();
+    return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
   };
   void plotly.newPlot(element, sized_figure(shown_size));
   const plotly_element = element;
-  const is_heatmap = graph instanceof HeatmapGraph;
-  const hide_cell_hover = () => {
-    if (is_heatmap) {
+  let is_hover_shown = false;
+  const hide_hover = () => {
+    if (is_hover_shown) {
       plotly.Fx.loneUnhover(hover_layer(element));
+      is_hover_shown = false;
     }
   };
-  const handlers = [];
-  if (graph instanceof HeatmapGraph) {
-    const heatmap_placement = placement;
-    const show_cell_hover = (event) => {
-      hide_cell_hover();
-      const point = event.points[0];
-      const position = point?.pointNumber;
-      if (point === void 0 || !Array.isArray(position) || position.length !== 2) {
-        throw new Error("a hover of a heatmap graph which isn't of one cell");
-      }
-      const [row_index, column_index] = position;
-      const text = heatmap_cell_hover(graph, heatmap_placement, row_index, column_index);
-      if (text !== "") {
-        show_hover_label(plotly, plotly_element, point, text);
-      }
-    };
-    handlers.push(["plotly_hover", show_cell_hover], ["plotly_unhover", hide_cell_hover]);
-  }
+  const show_hover = (event) => {
+    hide_hover();
+    const point = event.points[0];
+    if (point === void 0) {
+      return;
+    }
+    const trace_hover = hover_per_trace.get(point.curveNumber);
+    if (trace_hover === void 0) {
+      return;
+    }
+    const hover = trace_hover(point.pointNumber);
+    if (hover.text !== "") {
+      show_hover_label(plotly, plotly_element, point, hover);
+      is_hover_shown = true;
+    }
+  };
+  const handlers = [
+    ["plotly_hover", show_hover],
+    ["plotly_unhover", hide_hover]
+  ];
   const show_labels_of_shown_traces = () => {
     const annotations = plotly_element.layout["annotations"];
     const update = {};
@@ -90764,7 +90927,7 @@ function show_graph_placing_labels(element, graph, options, place) {
     const size = client_size(element);
     if (size.width !== shown_size.width || size.height !== shown_size.height) {
       shown_size = size;
-      hide_cell_hover();
+      hide_hover();
       if (labels.placed !== null) {
         labels.shown_ranges = [kept_axis_range("xaxis"), kept_axis_range("yaxis")];
       }
@@ -90871,7 +91034,7 @@ function plotly_part(element, selector) {
   }
   return part;
 }
-function show_hover_label(plotly, element, point, text) {
+function show_hover_label(plotly, element, point, hover) {
   const left = element.offsetLeft + element.clientLeft;
   const top = element.offsetTop + element.clientTop;
   const label = point.fullData.hoverlabel;
@@ -90881,8 +91044,8 @@ function show_hover_label(plotly, element, point, text) {
       x1: point.bbox.x1 - left,
       y0: point.bbox.y0 - top,
       y1: point.bbox.y1 - top,
-      text,
-      color: label.bgcolor,
+      text: hover.text,
+      color: label.bgcolor ?? hover.color ?? void 0,
       borderColor: label.bordercolor,
       fontFamily: label.font.family,
       fontSize: label.font.size,
