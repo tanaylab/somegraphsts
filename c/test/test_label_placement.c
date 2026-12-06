@@ -239,6 +239,24 @@ static void test_crowd(void) {
     expect_offsets("crowd", 3, -20, 0);
 }
 
+// Labels at one point don't swap places which cost the same, though rounding makes such swaps look cheaper. Here a
+// swap's sum subtracts the 200 pixels where two boxes overlap from 208.6, which leaves 8.5999999999999943.
+static void test_no_swaps(void) {
+    set_ring_shape();
+    const double costs[N_RING_PLACES] = {16.4, 9.5, 16.4, 25.8, 28.3, 28.9, 20.8, 8.6};
+    for (unsigned place = 0; place < N_RING_PLACES; place += 1) {
+        cost_per_place[place] = costs[place];
+    }
+    const struct labels_case labels_case = {3, 1, N_RING_PLACES, 0, 200, 200};
+    for (unsigned label = 0; label < labels_case.n_labels; label += 1) {
+        set_ring_label(label, 100, 100);
+    }
+    place("no swaps", &labels_case);
+    expect_offsets("no swaps", 0, -40, 0);
+    expect_offsets("no swaps", 1, 20, 0);
+    expect_offsets("no swaps", 2, 0, -20);
+}
+
 // Set the fixed pseudo-random case of some labels which --print prints: shapes of random places around their points,
 // and markers twice as many as the labels. The values are multiples of powers of 2, so the WebAssembly tests generate
 // the very same (see ts/test/determinism.ts).
@@ -295,6 +313,7 @@ int main(int argc, char **argv) {
     test_markers();
     test_plot_area();
     test_crowd();
+    test_no_swaps();
 
     if (argc > 1 && strcmp(argv[1], "--print") == 0) {
         print_determinism();

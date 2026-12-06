@@ -970,8 +970,42 @@ static void cheapest_pair(const struct labels_placement *placement, unsigned fir
     }
 }
 
+// The cost of a label in a place, given the places of the other labels but one (`other_label_index`). The costs are
+// added in the order of `label_place_cost`.
+static double label_place_cost_without(struct labels_placement *placement, unsigned label_index, unsigned place_index,
+                                       unsigned other_label_index) {
+    const struct place *place = label_place(placement, label_index, place_index);
+    unsigned n_near_labels = collect_near_labels(placement, label_index, &place->envelope);
+    double cost = place->cost;
+    for (unsigned near_index = 0; near_index < n_near_labels; near_index += 1) {
+        unsigned near_label_index = placement->near_labels[near_index];
+        if (near_label_index != other_label_index) {
+            const struct place *other_place = current_place(placement, near_label_index);
+            if (may_places_cost(place, other_place)) {
+                cost += labels_pair_cost(place, other_place);
+            }
+        }
+    }
+    return cost;
+}
+
+// The cost of two labels in a pair of places, given the places of the other labels. Unlike the sums of
+// `cheapest_pair`, its rounding doesn't depend on the current places of the two labels.
+static double pair_places_cost(struct labels_placement *placement, unsigned first_label_index,
+                               unsigned second_label_index, unsigned first_place_index, unsigned second_place_index) {
+    const struct place *first_place = label_place(placement, first_label_index, first_place_index);
+    const struct place *second_place = label_place(placement, second_label_index, second_place_index);
+    double cost = label_place_cost_without(placement, first_label_index, first_place_index, second_label_index) +
+                  label_place_cost_without(placement, second_label_index, second_place_index, first_label_index);
+    if (may_places_cost(first_place, second_place)) {
+        cost += labels_pair_cost(first_place, second_place);
+    }
+    return cost;
+}
+
 // Move two labels together to their cheapest pair of places, if it is cheaper than their current places. Each label
-// tries its current place and its joint places. Return whether they moved.
+// tries its current place and its joint places. The cheapest pair is compared with the current places by
+// `pair_places_cost`, so two pairs of places which cost the same never swap back and forth. Return whether they moved.
 static bool move_labels_together(struct labels_placement *placement, unsigned first_label_index,
                                  unsigned second_label_index) {
     double first_costs[JOINT_PLACES_COUNT + 1] = {0.0};
@@ -984,6 +1018,13 @@ static bool move_labels_together(struct labels_placement *placement, unsigned fi
     unsigned best_second_place = tried_place(placement, second_label_index, best_tried_indices[1]);
     bool did_first_move = (int)best_first_place != placement->labels[first_label_index].place;
     bool did_second_move = (int)best_second_place != placement->labels[second_label_index].place;
+    if ((did_first_move || did_second_move) &&
+        pair_places_cost(placement, first_label_index, second_label_index, best_first_place, best_second_place) >=
+            pair_places_cost(placement, first_label_index, second_label_index,
+                             (unsigned)placement->labels[first_label_index].place,
+                             (unsigned)placement->labels[second_label_index].place)) {
+        return false;
+    }
     if (did_first_move) {
         move_label(placement, first_label_index, best_first_place);
     }

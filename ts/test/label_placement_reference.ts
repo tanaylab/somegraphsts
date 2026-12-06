@@ -804,8 +804,64 @@ function does_pair_cost(candidates: LabelCandidates, first_position: number, sec
     );
 }
 
+// The cost of a label in a place, given the places of the other labels but one (`other_label_index`). The costs are
+// added in the order of `label_place_cost`.
+function label_place_cost_without(
+    placement: LabelsPlacement,
+    label_index: number,
+    place_index: number,
+    other_label_index: number,
+): number {
+    const { candidates, place_per_label, near_labels } = placement;
+    const { n_candidates, envelopes } = candidates;
+    const position = label_index * n_candidates + place_index;
+    const n_near_labels = collect_near_labels(
+        placement,
+        label_index,
+        envelopes.left[position] as number,
+        envelopes.top[position] as number,
+        envelopes.right[position] as number,
+        envelopes.bottom[position] as number,
+    );
+    let cost = candidates.cost[position] as number;
+    for (let near_index = 0; near_index < n_near_labels; near_index += 1) {
+        const near_label_index = near_labels[near_index] as number;
+        if (near_label_index !== other_label_index) {
+            const other_position = near_label_index * n_candidates + (place_per_label[near_label_index] as number);
+            if (may_places_cost(candidates, position, other_position)) {
+                cost += labels_pair_cost(candidates, position, other_position);
+            }
+        }
+    }
+    return cost;
+}
+
+// The cost of two labels in a pair of places, given the places of the other labels. Unlike the sums of
+// `move_labels_together`, its rounding doesn't depend on the current places of the two labels.
+function pair_places_cost(
+    placement: LabelsPlacement,
+    first_label_index: number,
+    second_label_index: number,
+    first_place_index: number,
+    second_place_index: number,
+): number {
+    const { candidates } = placement;
+    const n_candidates = candidates.n_candidates;
+    const first_position = first_label_index * n_candidates + first_place_index;
+    const second_position = second_label_index * n_candidates + second_place_index;
+    let cost =
+        label_place_cost_without(placement, first_label_index, first_place_index, second_label_index) +
+        label_place_cost_without(placement, second_label_index, second_place_index, first_label_index);
+    if (may_places_cost(candidates, first_position, second_position)) {
+        cost += labels_pair_cost(candidates, first_position, second_position);
+    }
+    return cost;
+}
+
 // Move two labels together to their cheapest pair of places, if it is cheaper than their current places. Each label
-// tries its current place and its cheapest places (its `joint_places_per_label`). Return whether they moved.
+// tries its current place and its cheapest places (its `joint_places_per_label`). The cheapest pair is compared with
+// the current places by `pair_places_cost`, so two pairs of places which cost the same never swap back and forth.
+// Return whether they moved.
 function move_labels_together(
     placement: LabelsPlacement,
     first_label_index: number,
@@ -871,6 +927,25 @@ function move_labels_together(
 
     const did_first_move = best_first_place_index !== current_first_place_index;
     const did_second_move = best_second_place_index !== current_second_place_index;
+    if (
+        (did_first_move || did_second_move) &&
+        pair_places_cost(
+            placement,
+            first_label_index,
+            second_label_index,
+            best_first_place_index,
+            best_second_place_index,
+        ) >=
+            pair_places_cost(
+                placement,
+                first_label_index,
+                second_label_index,
+                current_first_place_index,
+                current_second_place_index,
+            )
+    ) {
+        return false;
+    }
     if (did_first_move) {
         move_label(placement, first_label_index, best_first_place_index);
     }
