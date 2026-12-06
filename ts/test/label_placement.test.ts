@@ -9,15 +9,18 @@ import {
     is_segment_over_circle,
     LABEL_ANY_TURN_COST,
     label_direction_angle,
+    LABEL_MAX_COORDINATE,
+    LABEL_MAX_SIZE,
     LABEL_TURN_COST,
     label_turn_cost,
     place_point_labels,
+    type PointLabelsPlacementInputs,
 } from "../src/render/label_placement.ts";
 import { LABEL_DIRECTIONS, label_placement_case_inputs, type LabelPlacementCase } from "./label_placement_cases.ts";
 
 // The random cases of the placement of labels, and the offsets of their labels. A placement which adds every cost, even
 // those which are exactly 0, gives the same offsets. The cases have crowds, lines along one line, labels of one point,
-// coordinates beyond a million pixels, and an infinitely wide label.
+// and coordinates beyond a million pixels.
 interface LabelPlacementFixture {
     readonly cases: readonly (LabelPlacementCase & {
         readonly ax_per_label: readonly number[];
@@ -368,5 +371,79 @@ describe("place_point_labels", () => {
                 }),
             new Error("internal error: inputs of 1 markers differ in length"),
         );
+    });
+
+    // Two labels of 20 x 10 pixels, with a standoff of 5 pixels, each at its own marker, in a 200 x 200 plot area.
+    const two_labels: PointLabelsPlacementInputs = {
+        x_per_label: [80, 120],
+        y_per_label: [100, 100],
+        angle_per_label: [90, 90],
+        turn_cost_per_label: [LABEL_TURN_COST, LABEL_TURN_COST],
+        width_per_label: [20, 20],
+        height_per_label: [10, 10],
+        standoff_per_label: [5, 5],
+        x_per_marker: [80, 120],
+        y_per_marker: [100, 100],
+        radius_per_marker: [5, 5],
+        plot_width: 200,
+        plot_height: 200,
+    };
+
+    it("requires finite inputs", () => {
+        const cases: readonly (readonly [Partial<PointLabelsPlacementInputs>, string])[] = [
+            [{ x_per_label: [Number.NaN, 120] }, "internal error: non-finite x_per_label[0]: NaN"],
+            [{ angle_per_label: [90, -Infinity] }, "internal error: non-finite angle_per_label[1]: -Infinity"],
+            [{ turn_cost_per_label: [Number.NaN, 0.5] }, "internal error: non-finite turn_cost_per_label[0]: NaN"],
+            [{ width_per_label: [20, Infinity] }, "internal error: non-finite width_per_label[1]: Infinity"],
+            [{ y_per_marker: [100, Number.NaN] }, "internal error: non-finite y_per_marker[1]: NaN"],
+            [{ plot_height: Infinity }, "internal error: non-finite plot_height: Infinity"],
+        ];
+        for (const [changes, message] of cases) {
+            assert.throws(() => place_point_labels({ ...two_labels, ...changes }), new Error(message));
+        }
+    });
+
+    it("requires sizes which aren't negative", () => {
+        const cases: readonly (readonly [Partial<PointLabelsPlacementInputs>, string])[] = [
+            [{ height_per_label: [10, -10] }, "internal error: negative height_per_label[1]: -10"],
+            [{ standoff_per_label: [-0.5, 5] }, "internal error: negative standoff_per_label[0]: -0.5"],
+            [{ radius_per_marker: [5, -1] }, "internal error: negative radius_per_marker[1]: -1"],
+            [{ plot_width: -200 }, "internal error: negative plot_width: -200"],
+        ];
+        for (const [changes, message] of cases) {
+            assert.throws(() => place_point_labels({ ...two_labels, ...changes }), new Error(message));
+        }
+    });
+
+    it("requires inputs which aren't too large", () => {
+        const cases: readonly (readonly [Partial<PointLabelsPlacementInputs>, string])[] = [
+            [{ angle_per_label: [1e308, 90] }, "internal error: too large angle_per_label[0]: 1e+308"],
+            [{ angle_per_label: [90, -180.5] }, "internal error: too large angle_per_label[1]: -180.5"],
+            [{ x_per_label: [80, 1e20] }, "internal error: too large x_per_label[1]: 100000000000000000000"],
+            [{ y_per_marker: [-1e20, 100] }, "internal error: too large y_per_marker[0]: -100000000000000000000"],
+            [{ width_per_label: [1e6, 20] }, "internal error: too large width_per_label[0]: 1000000"],
+            [{ height_per_label: [10, LABEL_MAX_SIZE + 1] }, "internal error: too large height_per_label[1]: 10001"],
+            [{ standoff_per_label: [1e308, 5] }, "internal error: too large standoff_per_label[0]: 1e+308"],
+            [{ radius_per_marker: [5, 1e308] }, "internal error: too large radius_per_marker[1]: 1e+308"],
+            [{ plot_height: 2 ** 54 }, "internal error: too large plot_height: 18014398509481984"],
+        ];
+        for (const [changes, message] of cases) {
+            assert.throws(() => place_point_labels({ ...two_labels, ...changes }), new Error(message));
+        }
+    });
+
+    // A point as far as allowed is in a grid cell whose index is still exact, so its label is placed.
+    it("places labels with the largest inputs", () => {
+        const placement = place_point_labels({
+            ...two_labels,
+            x_per_label: [LABEL_MAX_COORDINATE, 120],
+            angle_per_label: [-180, 180],
+            x_per_marker: [LABEL_MAX_COORDINATE, 120],
+            plot_width: LABEL_MAX_COORDINATE,
+        });
+        for (const offsets of placement) {
+            assert.equal(offsets.length, 2);
+            assert.ok(offsets.every((offset) => Number.isInteger(offset)));
+        }
     });
 });

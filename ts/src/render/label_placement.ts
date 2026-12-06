@@ -47,6 +47,18 @@ export const LABEL_MARKERS_GRID_SIZE = 32;
 export const LABEL_PLACEMENT_MAX_ROUNDS = 20;
 
 /**
+ * The largest size (in pixels) of a label's box or standoff, or of a marker's radius. The time to place a label grows
+ * with the square of its sizes and of the radii of the markers.
+ */
+export const LABEL_MAX_SIZE = 10_000;
+
+/**
+ * The largest distance (in pixels) of a point or a marker from the top left of the plot area, and the largest size of
+ * the plot area. Up to it, the grid cells of the markers are counted exactly.
+ */
+export const LABEL_MAX_COORDINATE = 2 ** 53;
+
+/**
  * The screen angle (in degrees, counterclockwise from the right) of a label's `direction`, for its point.
  * `AnyDirection` gets the up direction. So does a point exactly at the center, on the diagonal, or at the corner which
  * its direction refers to.
@@ -163,7 +175,7 @@ export interface PointLabelsPlacementInputs {
     readonly x_per_label: ArrayLike<number>;
     /** The Y of the point of each label. */
     readonly y_per_label: ArrayLike<number>;
-    /** The direction of each label (see {@link label_direction_angle}). */
+    /** The direction of each label (see {@link label_direction_angle}), from -180 to 180. */
     readonly angle_per_label: ArrayLike<number>;
     /** The cost of each degree each label turns away from its direction (see {@link label_turn_cost}). */
     readonly turn_cost_per_label: ArrayLike<number>;
@@ -204,22 +216,14 @@ export interface PointLabelsPlacementInputs {
  *
  * @param inputs The labels, the markers and the plot area.
  * @returns The `ax` and the `ay` of each label.
- * @throws {Error} If the inputs of the labels or of the markers differ in length.
+ * @throws {Error} If the inputs of the labels or of the markers differ in length, or if an input isn't finite. Also
+ * if a size (of a box, a standoff, a marker or the plot area) is negative. Also if an angle is beyond 180 either way,
+ * if a size of a box, a standoff or a marker is above {@link LABEL_MAX_SIZE}, or if a coordinate or a size of the
+ * plot area is beyond {@link LABEL_MAX_COORDINATE} either way.
  */
 export function place_point_labels(inputs: PointLabelsPlacementInputs): readonly [number[], number[]] {
+    validate_point_labels_inputs(inputs);
     const n_labels = inputs.x_per_label.length;
-    for (const per_label of [
-        inputs.y_per_label,
-        inputs.angle_per_label,
-        inputs.turn_cost_per_label,
-        inputs.width_per_label,
-        inputs.height_per_label,
-        inputs.standoff_per_label,
-    ]) {
-        if (per_label.length !== n_labels) {
-            throw new Error(`internal error: ${String(per_label.length)} inputs of ${String(n_labels)} labels`);
-        }
-    }
 
     const candidates = label_candidates(inputs);
     add_labels_static_costs(candidates, inputs);
@@ -316,6 +320,63 @@ export function place_point_labels(inputs: PointLabelsPlacementInputs): readonly
     ];
 }
 
+// Throw if the inputs of the labels or of the markers differ in length. Also if an input isn't finite, is a negative
+// size, or is too large (see `place_point_labels`).
+function validate_point_labels_inputs(inputs: PointLabelsPlacementInputs): void {
+    const n_labels = inputs.x_per_label.length;
+    for (const per_label of [
+        inputs.y_per_label,
+        inputs.angle_per_label,
+        inputs.turn_cost_per_label,
+        inputs.width_per_label,
+        inputs.height_per_label,
+        inputs.standoff_per_label,
+    ]) {
+        if (per_label.length !== n_labels) {
+            throw new Error(`internal error: ${String(per_label.length)} inputs of ${String(n_labels)} labels`);
+        }
+    }
+    const n_markers = inputs.x_per_marker.length;
+    if (inputs.y_per_marker.length !== n_markers || inputs.radius_per_marker.length !== n_markers) {
+        throw new Error(`internal error: inputs of ${String(n_markers)} markers differ in length`);
+    }
+
+    // The name of each input, its values, whether they are sizes, and the largest they may be either way.
+    const named_inputs: readonly (readonly [string, ArrayLike<number>, boolean, number])[] = [
+        ["x_per_label", inputs.x_per_label, false, LABEL_MAX_COORDINATE],
+        ["y_per_label", inputs.y_per_label, false, LABEL_MAX_COORDINATE],
+        ["angle_per_label", inputs.angle_per_label, false, 180],
+        ["turn_cost_per_label", inputs.turn_cost_per_label, false, Infinity],
+        ["width_per_label", inputs.width_per_label, true, LABEL_MAX_SIZE],
+        ["height_per_label", inputs.height_per_label, true, LABEL_MAX_SIZE],
+        ["standoff_per_label", inputs.standoff_per_label, true, LABEL_MAX_SIZE],
+        ["x_per_marker", inputs.x_per_marker, false, LABEL_MAX_COORDINATE],
+        ["y_per_marker", inputs.y_per_marker, false, LABEL_MAX_COORDINATE],
+        ["radius_per_marker", inputs.radius_per_marker, true, LABEL_MAX_SIZE],
+    ];
+    for (const [name, values, is_size, largest] of named_inputs) {
+        for (let index = 0; index < values.length; index += 1) {
+            validate_point_labels_input(`${name}[${String(index)}]`, values[index] as number, is_size, largest);
+        }
+    }
+    validate_point_labels_input("plot_width", inputs.plot_width, true, LABEL_MAX_COORDINATE);
+    validate_point_labels_input("plot_height", inputs.plot_height, true, LABEL_MAX_COORDINATE);
+}
+
+// Throw if an input (at its `location`) isn't finite, if it is a size (`is_size`) and is negative, or if it is beyond
+// the `largest` either way.
+function validate_point_labels_input(location: string, value: number, is_size: boolean, largest: number): void {
+    if (!Number.isFinite(value)) {
+        throw new Error(`internal error: non-finite ${location}: ${String(value)}`);
+    }
+    if (is_size && value < 0) {
+        throw new Error(`internal error: negative ${location}: ${String(value)}`);
+    }
+    if (Math.abs(value) > largest) {
+        throw new Error(`internal error: too large ${location}: ${String(value)}`);
+    }
+}
+
 // The indices of the `values`, sorted by their values. The sort is stable, so ties keep the indices' order.
 function sorted_indices(values: ArrayLike<number>): number[] {
     return Array.from({ length: values.length }, (_value, index) => index).sort(
@@ -323,15 +384,9 @@ function sorted_indices(values: ArrayLike<number>): number[] {
     );
 }
 
-// The first `count` of the `sorted_indices` of the `values`. Unless a value isn't a number (which the sort orders in
-// its own way), these are the indices of the smallest values, in the same order, kept in a list as the values are
-// scanned.
+// The first `count` of the `sorted_indices` of the `values`, none of which is NaN: the indices of the smallest values,
+// in the same order, kept in a list as the values are scanned.
 function smallest_indices(values: ArrayLike<number>, count: number): number[] {
-    for (let index = 0; index < values.length; index += 1) {
-        if (Number.isNaN(values[index])) {
-            return sorted_indices(values).slice(0, count);
-        }
-    }
     const indices: number[] = [];
     for (let index = 0; index < values.length; index += 1) {
         const value = values[index] as number;
@@ -684,9 +739,6 @@ const NO_MARKERS: readonly number[] = [];
 function add_labels_static_costs(candidates: LabelCandidates, inputs: PointLabelsPlacementInputs): void {
     const { x_per_label, y_per_label, x_per_marker, y_per_marker, radius_per_marker, plot_width, plot_height } = inputs;
     const n_markers = x_per_marker.length;
-    if (y_per_marker.length !== n_markers || radius_per_marker.length !== n_markers) {
-        throw new Error(`internal error: inputs of ${String(n_markers)} markers differ in length`);
-    }
 
     // The indices of the markers whose centers are in each grid cell, by the cell's column, then by its row.
     const markers_per_cell = new Map<number, Map<number, number[]>>();
@@ -883,7 +935,8 @@ export function is_segment_over_circle(
 
 // The cheapest place of a label, given the places of the other labels (ignoring those not placed yet), its cost, and
 // the cost of the first place it tries. Ties go to the earlier place, and only a place cheaper than infinity counts (-1
-// if there is none). The first place is any place: a cheap one makes the sums of the other places stop early.
+// if there is none, which valid inputs never give). The first place is any place: a cheap one makes the sums of the
+// other places stop early.
 function cheapest_label_place(
     placement: LabelsPlacement,
     label_index: number,

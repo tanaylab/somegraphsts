@@ -36,10 +36,10 @@ export const LABEL_DIRECTIONS: readonly LabelDirection[] = [
 
 /**
  * How the points of the labels of a random case are laid out: all over the plot area, crowded in one place, on one
- * line (with all labels in the direction along it), a few points with several labels each, far from the origin (beyond
- * a million pixels), or all over the plot area with the second label infinitely wide.
+ * line (with all labels in the direction along it), a few points with several labels each, or far from the origin
+ * (beyond a million pixels).
  */
-export type LabelPointsLayout = "scattered" | "crowd" | "line" | "duplicates" | "far" | "infinite";
+export type LabelPointsLayout = "scattered" | "crowd" | "line" | "duplicates" | "far";
 
 /** A random case of the placement of point labels. */
 export interface LabelPlacementCase {
@@ -53,15 +53,13 @@ export interface LabelPlacementCase {
 
 /**
  * The random cases whose offsets `label_placement.json` holds (see `make label_placement_fixture`): each of the first
- * four layouts with 1 up to 60 labels, then a few labels far from the origin, then a few with an infinitely wide label.
- * Their seeds count up from 100.
+ * four layouts with 1 up to 60 labels, then a few labels far from the origin. Their seeds count up from 100.
  */
 export const LABEL_PLACEMENT_CASES: readonly LabelPlacementCase[] = [
     ...(["scattered", "crowd", "line", "duplicates"] as const).flatMap((layout) =>
         [1, 2, 5, 12, 30, 60].map((n_labels) => ({ n_labels, layout })),
     ),
     ...[2, 5].map((n_labels) => ({ n_labels, layout: "far" as const })),
-    ...[3, 8].map((n_labels) => ({ n_labels, layout: "infinite" as const })),
 ].map((label_case, case_index) => ({ seed: 100 + case_index, ...label_case }));
 
 // The directions along which the points of a line layout are, as the step from one point to the next.
@@ -113,7 +111,6 @@ export function label_placement_case_inputs(label_case: LabelPlacementCase): Poi
     switch (layout) {
         case "scattered":
         case "far":
-        case "infinite":
             for (let label_index = 0; label_index < n_labels; label_index += 1) {
                 x_per_label.push(random() * plot_width);
                 y_per_label.push(random() * plot_height);
@@ -162,9 +159,7 @@ export function label_placement_case_inputs(label_case: LabelPlacementCase): Poi
         }
     }
 
-    const width_per_label = x_per_label.map((_x, label_index) =>
-        layout === "infinite" && label_index === 1 ? Infinity : Math.round(16 + 224 * random()) / 2,
-    );
+    const width_per_label = x_per_label.map(() => Math.round(16 + 224 * random()) / 2);
     const height_per_label = x_per_label.map(() => Math.round(20 + 40 * random()) / 2);
     const standoff_per_label = x_per_label.map(() => Math.round(16 * random()) / 2);
     const n_extra_markers = Math.floor(3 * n_labels * random());

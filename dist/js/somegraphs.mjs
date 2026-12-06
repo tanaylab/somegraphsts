@@ -88038,6 +88038,8 @@ var LABEL_ANY_TURN_COST = 0.1;
 var LABEL_LENGTH_COST = 1;
 var LABEL_MARKERS_GRID_SIZE = 32;
 var LABEL_PLACEMENT_MAX_ROUNDS = 20;
+var LABEL_MAX_SIZE = 1e4;
+var LABEL_MAX_COORDINATE = 2 ** 53;
 function label_direction_angle(direction, options) {
   const { point_x, point_y, plot_width, plot_height } = options;
   const point_up = plot_height - point_y;
@@ -88122,19 +88124,8 @@ function label_turn_cost(direction) {
   return direction === "AnyDirection" ? LABEL_ANY_TURN_COST : LABEL_TURN_COST;
 }
 function place_point_labels(inputs) {
+  validate_point_labels_inputs(inputs);
   const n_labels = inputs.x_per_label.length;
-  for (const per_label of [
-    inputs.y_per_label,
-    inputs.angle_per_label,
-    inputs.turn_cost_per_label,
-    inputs.width_per_label,
-    inputs.height_per_label,
-    inputs.standoff_per_label
-  ]) {
-    if (per_label.length !== n_labels) {
-      throw new Error(`internal error: ${String(per_label.length)} inputs of ${String(n_labels)} labels`);
-    }
-  }
   const candidates = label_candidates(inputs);
   add_labels_static_costs(candidates, inputs);
   const n_candidates = candidates.n_candidates;
@@ -88206,17 +88197,61 @@ function place_point_labels(inputs) {
     positions.map((position) => candidates.ay[position])
   ];
 }
+function validate_point_labels_inputs(inputs) {
+  const n_labels = inputs.x_per_label.length;
+  for (const per_label of [
+    inputs.y_per_label,
+    inputs.angle_per_label,
+    inputs.turn_cost_per_label,
+    inputs.width_per_label,
+    inputs.height_per_label,
+    inputs.standoff_per_label
+  ]) {
+    if (per_label.length !== n_labels) {
+      throw new Error(`internal error: ${String(per_label.length)} inputs of ${String(n_labels)} labels`);
+    }
+  }
+  const n_markers = inputs.x_per_marker.length;
+  if (inputs.y_per_marker.length !== n_markers || inputs.radius_per_marker.length !== n_markers) {
+    throw new Error(`internal error: inputs of ${String(n_markers)} markers differ in length`);
+  }
+  const named_inputs = [
+    ["x_per_label", inputs.x_per_label, false, LABEL_MAX_COORDINATE],
+    ["y_per_label", inputs.y_per_label, false, LABEL_MAX_COORDINATE],
+    ["angle_per_label", inputs.angle_per_label, false, 180],
+    ["turn_cost_per_label", inputs.turn_cost_per_label, false, Infinity],
+    ["width_per_label", inputs.width_per_label, true, LABEL_MAX_SIZE],
+    ["height_per_label", inputs.height_per_label, true, LABEL_MAX_SIZE],
+    ["standoff_per_label", inputs.standoff_per_label, true, LABEL_MAX_SIZE],
+    ["x_per_marker", inputs.x_per_marker, false, LABEL_MAX_COORDINATE],
+    ["y_per_marker", inputs.y_per_marker, false, LABEL_MAX_COORDINATE],
+    ["radius_per_marker", inputs.radius_per_marker, true, LABEL_MAX_SIZE]
+  ];
+  for (const [name, values, is_size, largest] of named_inputs) {
+    for (let index = 0; index < values.length; index += 1) {
+      validate_point_labels_input(`${name}[${String(index)}]`, values[index], is_size, largest);
+    }
+  }
+  validate_point_labels_input("plot_width", inputs.plot_width, true, LABEL_MAX_COORDINATE);
+  validate_point_labels_input("plot_height", inputs.plot_height, true, LABEL_MAX_COORDINATE);
+}
+function validate_point_labels_input(location2, value, is_size, largest) {
+  if (!Number.isFinite(value)) {
+    throw new Error(`internal error: non-finite ${location2}: ${String(value)}`);
+  }
+  if (is_size && value < 0) {
+    throw new Error(`internal error: negative ${location2}: ${String(value)}`);
+  }
+  if (Math.abs(value) > largest) {
+    throw new Error(`internal error: too large ${location2}: ${String(value)}`);
+  }
+}
 function sorted_indices(values) {
   return Array.from({ length: values.length }, (_value, index) => index).sort(
     (first, second) => values[first] - values[second]
   );
 }
 function smallest_indices(values, count) {
-  for (let index = 0; index < values.length; index += 1) {
-    if (Number.isNaN(values[index])) {
-      return sorted_indices(values).slice(0, count);
-    }
-  }
   const indices = [];
   for (let index = 0; index < values.length; index += 1) {
     const value = values[index];
@@ -88431,9 +88466,6 @@ var NO_MARKERS = [];
 function add_labels_static_costs(candidates, inputs) {
   const { x_per_label, y_per_label, x_per_marker, y_per_marker, radius_per_marker, plot_width, plot_height } = inputs;
   const n_markers = x_per_marker.length;
-  if (y_per_marker.length !== n_markers || radius_per_marker.length !== n_markers) {
-    throw new Error(`internal error: inputs of ${String(n_markers)} markers differ in length`);
-  }
   const markers_per_cell = /* @__PURE__ */ new Map();
   for (let marker_index = 0; marker_index < n_markers; marker_index += 1) {
     const cell_x = Math.floor(x_per_marker[marker_index] / LABEL_MARKERS_GRID_SIZE);

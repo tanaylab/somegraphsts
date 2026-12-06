@@ -237,20 +237,6 @@
             "layout": "far",
             "ax_per_label": [-14, -35, 17, -15, 41],
             "ay_per_label": [-19, 19, -18, -19, 18]
-        },
-        {
-            "seed": 126,
-            "n_labels": 3,
-            "layout": "infinite",
-            "ax_per_label": [-22, 93, 26],
-            "ay_per_label": [6, 76, 24]
-        },
-        {
-            "seed": 127,
-            "n_labels": 8,
-            "layout": "infinite",
-            "ax_per_label": [3, 13, -6, -29, 47, 7, 1, 6],
-            "ay_per_label": [-28, 129, -25, 12, 9, -20, 26, 25]
         }
     ]
 }
