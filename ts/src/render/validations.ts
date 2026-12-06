@@ -417,8 +417,9 @@ export function is_string_vector(vector: ArrayLike<number> | readonly string[]):
  * Validate a tree (if it is specified) in SciPy's linkage layout. Its order lists each of its leaves exactly once. Its
  * merges are consistent, as {@link check_tree} checks: each joins two earlier nodes which no other merge joins, its
  * size is the number of leaves under it, and the order is the left-first order of the merges' leaves. The length of its
- * order must already be the number of its leaves. Its heights are finite, at least 0, and never decrease from a merge
- * to the next one, so each merge is at least as high as the merges it joins (which a dendrogram draws from).
+ * order must already be the number of its leaves. Its heights are finite and at least 0, and each merge is at least as
+ * high as the merges it joins (which a dendrogram draws from). The merges may come in any order which lists each merge
+ * after the merges it joins.
  *
  * @param where Where the tree is.
  * @param tree The tree.
@@ -441,18 +442,25 @@ export function validate_tree(where: Where, tree: TreeArrays | null): void {
     const heights = tree.heights;
     const type = vector_number_type(heights);
     validate_vector_is_finite(heights_where, heights);
-    validate_is_at_least([...heights_where, 0], heights[0] ?? null, 0, type);
-    for (let merge_index = 1; merge_index < heights.length; merge_index += 1) {
+    const n_leaves = tree.order.length;
+    for (let merge_index = 0; merge_index < heights.length; merge_index += 1) {
         const height = heights[merge_index] as number;
-        const previous_height = heights[merge_index - 1] as number;
-        if (height < previous_height) {
-            const height_where = [...heights_where, merge_index];
-            throw new InvalidGraphError(
-                height_where,
-                `too low ${location(height_where)}: ${number_text(height, type)}\n` +
-                    `is not at least ${location([...heights_where, merge_index - 1])}: ` +
-                    number_text(previous_height, type),
-            );
+        const height_where = [...heights_where, merge_index];
+        validate_is_at_least(height_where, height, 0, type);
+        for (const node of [tree.lefts[merge_index] as number, tree.rights[merge_index] as number]) {
+            if (node < n_leaves) {
+                continue;
+            }
+            const child_index = node - n_leaves;
+            const child_height = heights[child_index] as number;
+            if (height < child_height) {
+                throw new InvalidGraphError(
+                    height_where,
+                    `too low ${location(height_where)}: ${number_text(height, type)}\n` +
+                        `is not at least ${location([...heights_where, child_index])}: ` +
+                        number_text(child_height, type),
+                );
+            }
         }
     }
 }

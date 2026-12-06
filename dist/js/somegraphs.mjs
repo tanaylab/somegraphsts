@@ -81230,17 +81230,24 @@ function validate_tree(where, tree) {
   const heights = tree.heights;
   const type = vector_number_type(heights);
   validate_vector_is_finite(heights_where, heights);
-  validate_is_at_least([...heights_where, 0], heights[0] ?? null, 0, type);
-  for (let merge_index = 1; merge_index < heights.length; merge_index += 1) {
+  const n_leaves = tree.order.length;
+  for (let merge_index = 0; merge_index < heights.length; merge_index += 1) {
     const height = heights[merge_index];
-    const previous_height = heights[merge_index - 1];
-    if (height < previous_height) {
-      const height_where = [...heights_where, merge_index];
-      throw new InvalidGraphError(
-        height_where,
-        `too low ${location(height_where)}: ${number_text2(height, type)}
-is not at least ${location([...heights_where, merge_index - 1])}: ` + number_text2(previous_height, type)
-      );
+    const height_where = [...heights_where, merge_index];
+    validate_is_at_least(height_where, height, 0, type);
+    for (const node of [tree.lefts[merge_index], tree.rights[merge_index]]) {
+      if (node < n_leaves) {
+        continue;
+      }
+      const child_index = node - n_leaves;
+      const child_height = heights[child_index];
+      if (height < child_height) {
+        throw new InvalidGraphError(
+          height_where,
+          `too low ${location(height_where)}: ${number_text2(height, type)}
+is not at least ${location([...heights_where, child_index])}: ` + number_text2(child_height, type)
+        );
+      }
     }
   }
 }

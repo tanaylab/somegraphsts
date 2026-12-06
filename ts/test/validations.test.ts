@@ -396,7 +396,7 @@ describe("the trees", () => {
         );
     });
 
-    it("have heights which never decrease", () => {
+    it("have merges at least as high as the merges they join", () => {
         assert_invalid(
             () => {
                 validate_tree(WHERE, tree_of_three({ heights: new Float64Array([2, 1.5]) }));
@@ -404,6 +404,16 @@ describe("the trees", () => {
             "graph.data.lines[1].x.heights[1]",
             "too low graph.data.lines[1].x.heights[1]: 1.5\nis not at least graph.data.lines[1].x.heights[0]: 2.0",
         );
+    });
+
+    it("may list merges in any order of their heights", () => {
+        validate_tree(WHERE, {
+            lefts: new Int32Array([0, 2, 4]),
+            rights: new Int32Array([1, 3, 5]),
+            heights: new Float32Array([3, 1, 4]),
+            sizes: new Int32Array([2, 2, 4]),
+            order: new Int32Array([0, 1, 2, 3]),
+        });
     });
 });
 
