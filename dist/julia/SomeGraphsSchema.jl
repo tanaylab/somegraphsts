@@ -73,6 +73,7 @@ export GivenTree
 export GivenTreeOrder
 export Graph
 export GraphSizes
+export GruvaeusWainerTreeReorder
 export HeatmapBottomLeft
 export HeatmapBottomRight
 export HeatmapGraph
@@ -117,7 +118,6 @@ export MaybePixelSize
 export MinimumPosition
 export NamedPalette
 export NumberFormat
-export OptimalTreeReorder
 export OrderSource
 export OrderTree
 export Palette
@@ -457,7 +457,7 @@ is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tre
 """
     @enum OrderSource begin
         GivenTreeOrder
-        OptimalTreeReorder
+        GruvaeusWainerTreeReorder
         RCompatibleTreeReorder
         GivenOrder
         EntryOrder
@@ -469,8 +469,15 @@ is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tre
 Specify where the order of a heatmap side comes from.
 
   - `GivenTreeOrder` uses the leaves of the given tree, as they are.
-  - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree (using
-    the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
+  - `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree
+    and use its leaves.
+  - `GruvaeusWainerTreeReorder` uses the heuristic of Gruvaeus and Wainer (1972), as R's `gclus::reorder.hclust` does.
+    At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices. This is the
+    order of Julia's `Clustering.hclust` with `branchorder = :optimal`, without its bug of losing track of a branch's
+    ends after flipping it next to a single leaf. It is not the exact optimal leaf order.
+  - `RCompatibleTreeReorder` orders the branches the way R's `hclust` does. The tighter branch of each merge goes first:
+    a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also Julia's
+    `Clustering.hclust` with `branchorder = :r`.
   - `GivenOrder` uses the `order` of the entities.
   - `EntryOrder` uses the entries as they are.
   - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data. The data is the `arrange_by` of the arrangement, or the
@@ -484,12 +491,13 @@ Specify where the order of a heatmap side comes from.
     both sides.
 
 The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are reordered
-toward the target, so the final order only approximates the target. An `OrderTree` is built around the target, so the
-final order is the target.
+toward the target, so the final order only approximates the target. On a clustered side, numbered groups and subgroups
+still come in the order of their numbers. The target orders only the entries inside each of them. An `OrderTree` is
+built around the target, so the final order is the target.
 """
 @enum OrderSource begin
     GivenTreeOrder
-    OptimalTreeReorder
+    GruvaeusWainerTreeReorder
     RCompatibleTreeReorder
     GivenOrder
     EntryOrder
@@ -4636,14 +4644,14 @@ this side's tree around the other's order; with `ClusteredTree` it clusters towa
 
 Both sources default to `nothing`, which infers them from what is given:
 
-| `order` given | `hclust` given | tree needed | tree source     | order source         |
-|:------------- |:-------------- |:----------- |:--------------- |:-------------------- |
-| no            | no             | no          | (none)          | `EntryOrder`         |
-| no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |
-| yes           | no             | no          | (none)          | `GivenOrder`         |
-| yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |
-| no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |
-| yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |
+| `order` given | `hclust` given | tree needed | tree source     | order source                |
+|:------------- |:-------------- |:----------- |:--------------- |:--------------------------- |
+| no            | no             | no          | (none)          | `EntryOrder`                |
+| no            | no             | yes         | `ClusteredTree` | `GruvaeusWainerTreeReorder` |
+| yes           | no             | no          | (none)          | `GivenOrder`                |
+| yes           | no             | yes         | `OrderTree`     | `GivenOrder`                |
+| no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`            |
+| yes           | yes            | always      | `GivenTree`     | `GivenOrder`                |
 
 One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers `GivenOrder`
 (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`. An explicit
@@ -4674,9 +4682,10 @@ The gaps are exact when the figure's size is set. Otherwise they are converted u
 grow and shrink with the plot when it is resized, as the entries do.
 
 Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a level
-specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the order of
-their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while clustering the
-subgroups inside each of them.
+specified by names is laid out by the clustering, or toward the target order if there is one. Numbering both levels
+therefore lays the entries out in the order of their (group, subgroup) pair, and numbering just the groups keeps the
+groups in a fixed order while clustering the subgroups inside each of them. A target order never moves a numbered level.
+It orders only what the numbers leave free.
 
 If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
 pixels. The default of 0 shows no dendogram.
@@ -7166,8 +7175,8 @@ function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
 end
 
 # Fail unless a tree in SciPy's linkage layout (with 0-based nodes and leaves) is valid: each merge joins two earlier
-# nodes which no other merge joins, its size is the number of leaves under it, and the order is a permutation of the
-# leaves.
+# nodes which no other merge joins, its size is the number of leaves under it, and the order is the left-first order of
+# the merges' leaves (a permutation of the leaves).
 function check_tree(
     lefts::AbstractVector{<:Integer},
     rights::AbstractVector{<:Integer},
@@ -7199,6 +7208,40 @@ function check_tree(
         end
         if sizes[merge] != n_merged_leaves
             wire_error("$(path).sizes", "expected the size of merge $(merge) to be the number of leaves under it")
+        end
+    end
+    check_left_first_order(lefts, rights, sizes, order, path)
+    return nothing
+end
+
+# Fail unless the order of a valid tree (with 0-based nodes and leaves) is the left-first order of the merges' leaves.
+# Each merge's leaves take a range of positions, the root's (the last merge's) all of them. A merge's left node takes
+# the start of its range, and its right node the rest. Each merge's nodes are its earlier nodes, so going down from the
+# root visits each merge after its parent.
+function check_left_first_order(
+    lefts::AbstractVector{<:Integer},
+    rights::AbstractVector{<:Integer},
+    sizes::AbstractVector{<:Integer},
+    order::AbstractVector{<:Integer},
+    path::AbstractString,
+)::Nothing
+    n_merges = length(lefts)
+    n_leaves = length(order)
+    starts = zeros(Int, n_merges)
+    for merge in n_merges:-1:1
+        start = starts[merge]
+        for node in (lefts[merge], rights[merge])
+            if node >= n_leaves
+                starts[node - n_leaves + 1] = start
+                start += sizes[node - n_leaves + 1]
+            elseif order[start + 1] == node
+                start += 1
+            else
+                wire_error(
+                    "$(path).order",
+                    "expected the left-first order of the merges, with leaf $(node + 1) at position $(start + 1)",
+                )
+            end
         end
     end
     return nothing

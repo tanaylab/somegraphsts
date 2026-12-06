@@ -207,6 +207,10 @@ def test_wire_write_failures() -> None:
         ),
         (_tree_data([[0, 1, 1, 2]], [0, 0]), "value.tree.order: expected a permutation of the leaves"),
         (
+            _tree_data([[0, 1, 1, 2]], [1, 0]),
+            "value.tree.order: expected the left-first order of the merges, with leaf 0 at position 0",
+        ),
+        (
             _tree_data([[0.5, 1, 1, 2]], [0, 1]),
             "value.tree.linkage_matrix: expected whole numbers of nodes and of leaves",
         ),

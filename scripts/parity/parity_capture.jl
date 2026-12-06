@@ -50,6 +50,11 @@ const SCHEMA_METRICS = (
     (Distances.Cityblock(), SomeGraphsSchema.ManhattanMetric),
 )
 
+# The values of SomeGraphs.jl's enums which the schema names differently, with their schema names. A fixture may still
+# hold SomeGraphs.jl's names (e.g. in its message). The TypeScript tests rename them as they read the fixtures (see
+# `JULIA_VALUE_RENAMES` in ts/test/parity_fixtures.ts).
+const RENAMED_VALUES = Dict(:OptimalTreeReorder => :GruvaeusWainerTreeReorder)
+
 # The fields of SomeGraphs.jl's structs whose vectors of tuples are vectors of the schema's structs, as the names of the
 # struct and the field, with the schema's struct (see `differences.json`).
 const TUPLE_ELEMENT_TYPES =
@@ -238,7 +243,7 @@ function schema_value(value::Enum)::Enum
     if !is_some_graphs_type(typeof(value))
         error("an enum which is not of SomeGraphs.jl: $(typeof(value))")
     end
-    schema_enum = getfield(SomeGraphsSchema, Symbol(value))
+    schema_enum = getfield(SomeGraphsSchema, get(RENAMED_VALUES, Symbol(value), Symbol(value)))
     if nameof(typeof(schema_enum)) != nameof(typeof(value))
         error("the schema's $(value) is a $(typeof(schema_enum)), not a $(typeof(value))")
     end

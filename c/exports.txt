@@ -1,5 +1,9 @@
 function somegraphs_cluster_f32
+function somegraphs_gruvaeus_wainer_order_f32
+function somegraphs_left_first_order
 function somegraphs_pairwise_distances_f32
+function somegraphs_positions_order
+function somegraphs_r_compatible_order_f32
 function somegraphs_slant_f32
 function somegraphs_sum_f32
 memory memory

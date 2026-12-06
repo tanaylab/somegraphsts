@@ -1315,8 +1315,8 @@ function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
 end
 
 # Fail unless a tree in SciPy's linkage layout (with 0-based nodes and leaves) is valid: each merge joins two earlier
-# nodes which no other merge joins, its size is the number of leaves under it, and the order is a permutation of the
-# leaves.
+# nodes which no other merge joins, its size is the number of leaves under it, and the order is the left-first order of
+# the merges' leaves (a permutation of the leaves).
 function check_tree(
     lefts::AbstractVector{<:Integer},
     rights::AbstractVector{<:Integer},
@@ -1348,6 +1348,40 @@ function check_tree(
         end
         if sizes[merge] != n_merged_leaves
             wire_error("$(path).sizes", "expected the size of merge $(merge) to be the number of leaves under it")
+        end
+    end
+    check_left_first_order(lefts, rights, sizes, order, path)
+    return nothing
+end
+
+# Fail unless the order of a valid tree (with 0-based nodes and leaves) is the left-first order of the merges' leaves.
+# Each merge's leaves take a range of positions, the root's (the last merge's) all of them. A merge's left node takes
+# the start of its range, and its right node the rest. Each merge's nodes are its earlier nodes, so going down from the
+# root visits each merge after its parent.
+function check_left_first_order(
+    lefts::AbstractVector{<:Integer},
+    rights::AbstractVector{<:Integer},
+    sizes::AbstractVector{<:Integer},
+    order::AbstractVector{<:Integer},
+    path::AbstractString,
+)::Nothing
+    n_merges = length(lefts)
+    n_leaves = length(order)
+    starts = zeros(Int, n_merges)
+    for merge in n_merges:-1:1
+        start = starts[merge]
+        for node in (lefts[merge], rights[merge])
+            if node >= n_leaves
+                starts[node - n_leaves + 1] = start
+                start += sizes[node - n_leaves + 1]
+            elseif order[start + 1] == node
+                start += 1
+            else
+                wire_error(
+                    "$(path).order",
+                    "expected the left-first order of the merges, with leaf $(node + 1) at position $(start + 1)",
+                )
+            end
         end
     end
     return nothing

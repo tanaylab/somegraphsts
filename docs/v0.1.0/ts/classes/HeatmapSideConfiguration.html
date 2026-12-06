@@ -165,7 +165,7 @@ builds this side's tree around the other's order; with <code>ClusteredTree</code
 <td style="text-align:left">no</td>
 <td style="text-align:left">yes</td>
 <td style="text-align:left"><code>ClusteredTree</code></td>
-<td style="text-align:left"><code>OptimalTreeReorder</code></td>
+<td style="text-align:left"><code>GruvaeusWainerTreeReorder</code></td>
 </tr>
 <tr>
 <td style="text-align:left">yes</td>
@@ -221,9 +221,10 @@ Likewise, an <code>arrange_by</code> matrix (in the <a href="HeatmapSideData.htm
 <p>The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
 grow and shrink with the plot when it is resized, as the entries do.</p>
 <p>Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a
-level specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the
-order of their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while
-clustering the subgroups inside each of them.</p>
+level specified by names is laid out by the clustering, or toward the target order if there is one. Numbering both
+levels therefore lays the entries out in the order of their (group, subgroup) pair, and numbering just the groups
+keeps the groups in a fixed order while clustering the subgroups inside each of them. A target order never moves a
+numbered level. It orders only what the numbers leave free.</p>
 <p>If you specify a positive <code>dendogram_size</code>, the tree (see above) is shown to the side of the data. The size is in
 pixels. The default of 0 shows no dendogram.</p>
 <p>If a dendogram tree is shown, the <code>dendogram_line</code> can be used to control it. The default color is black. The

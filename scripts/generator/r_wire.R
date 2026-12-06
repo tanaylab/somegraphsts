@@ -418,8 +418,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 }
 
 # Fail unless a tree in SciPy's linkage layout (with 0-based nodes and leaves) is valid: each merge joins two earlier
-# nodes which no other merge joins, its size is the number of leaves under it, and the order is a permutation of the
-# leaves.
+# nodes which no other merge joins, its size is the number of leaves under it, and the order is the left-first order of
+# the merges' leaves (a permutation of the leaves).
 .check_tree <- function(lefts, rights, heights, sizes, order, path) {
     n_merges <- length(lefts)
     if (length(rights) != n_merges || length(heights) != n_merges || length(sizes) != n_merges) {
@@ -447,6 +447,34 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
                 .field_path(path, "sizes"),
                 paste0("expected the size of merge ", merge, " to be the number of leaves under it")
             )
+        }
+    }
+    .check_left_first_order(lefts, rights, sizes, order, path)
+}
+
+# Fail unless the order of a valid tree (with 0-based nodes and leaves) is the left-first order of the merges' leaves.
+# Each merge's leaves take a range of positions, the root's (the last merge's) all of them. A merge's left node takes
+# the start of its range, and its right node the rest. Each merge's nodes are its earlier nodes, so going down from the
+# root visits each merge after its parent.
+.check_left_first_order <- function(lefts, rights, sizes, order, path) {
+    n_leaves <- length(order)
+    starts <- rep(0, length(lefts))
+    for (merge in rev(seq_along(lefts))) {
+        start <- starts[[merge]]
+        for (node in c(lefts[[merge]], rights[[merge]])) {
+            if (node >= n_leaves) {
+                starts[[node - n_leaves + 1]] <- start
+                start <- start + sizes[[node - n_leaves + 1]]
+            } else if (order[[start + 1]] == node) {
+                start <- start + 1
+            } else {
+                .fail(
+                    .field_path(path, "order"),
+                    paste0(
+                        "expected the left-first order of the merges, with leaf ", node + 1, " at position ", start + 1
+                    )
+                )
+            }
         }
     }
 }

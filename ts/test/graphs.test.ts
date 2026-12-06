@@ -28,11 +28,13 @@ import {
     entries_order_placement,
     graph_fixture_names,
     invalid_fixture_names,
+    JULIA_VALUE_RENAMES,
     ladder_tree,
     read_graph_figure,
     read_graph_input,
     read_graph_placement,
     read_invalid_fixture,
+    USED_VALUE_RENAMES,
     wire_case_value,
 } from "./parity_fixtures.ts";
 import { bundle_lato } from "./text_measurer.ts";
@@ -173,6 +175,12 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
 describe("the paths of SomeGraphs.jl's messages", () => {
     it("use every listed rename", () => {
         assert.equal(USED_RENAMES.size, JULIA_RENAMES.length);
+    });
+});
+
+describe("the values of SomeGraphs.jl's enums in the fixtures", () => {
+    it("use every listed rename", () => {
+        assert.equal(USED_VALUE_RENAMES.size, JULIA_VALUE_RENAMES.length);
     });
 });
 

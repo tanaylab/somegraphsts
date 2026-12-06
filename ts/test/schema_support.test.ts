@@ -226,4 +226,20 @@ describe("the support of the classes", () => {
             check_tree(tree_arrays([0], [2], [2], [0, 1]), "tree");
         }, /^RangeError: tree: expected merge 0 to join two earlier nodes which no other merge joins$/);
     });
+
+    it("checks the order of a tree is the left-first order of its merges", () => {
+        const lefts = [0, 1, 4];
+        const rights = [3, 2, 5];
+        const sizes = [2, 2, 4];
+        check_tree(tree_arrays(lefts, rights, sizes, [0, 3, 1, 2]), "tree");
+        assert.throws(() => {
+            check_tree(tree_arrays(lefts, rights, sizes, [0, 1, 2, 3]), "tree");
+        }, /^RangeError: tree.order: expected the left-first order of the merges, with leaf 1 at position 2$/);
+        assert.throws(() => {
+            check_tree(tree_arrays(lefts, rights, sizes, [3, 0, 1, 2]), "tree");
+        }, /^RangeError: tree.order: expected the left-first order of the merges, with leaf 0 at position 0$/);
+        assert.throws(() => {
+            check_tree(tree_arrays([0], [1], [2], [1, 0]), "tree");
+        }, /^RangeError: tree.order: expected the left-first order of the merges, with leaf 0 at position 0$/);
+    });
 });

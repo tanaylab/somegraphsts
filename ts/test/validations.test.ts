@@ -324,7 +324,25 @@ describe("the trees", () => {
     it("are valid", () => {
         validate_tree(WHERE, null);
         validate_tree(WHERE, tree_of_three());
-        validate_tree(WHERE, tree_of_three({ order: new Int32Array([2, 0, 1]) }));
+        validate_tree(
+            WHERE,
+            tree_of_three({
+                lefts: new Int32Array([0, 2]),
+                rights: new Int32Array([1, 3]),
+                order: new Int32Array([2, 0, 1]),
+            }),
+        );
+    });
+
+    it("list the leaves in the left-first order of the merges", () => {
+        assert_invalid(
+            () => {
+                validate_tree(WHERE, tree_of_three({ order: new Int32Array([2, 0, 1]) }));
+            },
+            "graph.data.lines[1].x",
+            "invalid graph.data.lines[1].x.order: expected the left-first order of the merges, " +
+                "with leaf 2 at position 2",
+        );
     });
 
     it("list each leaf once", () => {

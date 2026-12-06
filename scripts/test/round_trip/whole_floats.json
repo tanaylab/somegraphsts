@@ -2,7 +2,7 @@
     "type": "Placement",
     "value": {
         "order": [1.0, 0],
-        "tree": { "lefts": [0.0], "rights": [1], "heights": [1], "sizes": [2.0], "order": [1, 0], "linkage": "ward" },
+        "tree": { "lefts": [1.0], "rights": [0], "heights": [1], "sizes": [2.0], "order": [1, 0], "linkage": "ward" },
         "bounds": { "x0": 0, "x1": 1 },
         "mode": "fast",
         "scales": { "$buffer": 0.0 },

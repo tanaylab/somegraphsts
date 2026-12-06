@@ -5,8 +5,8 @@
         "placement": {
             "order": [1, 0],
             "tree": {
-                "lefts": [0],
-                "rights": [1],
+                "lefts": [1],
+                "rights": [0],
                 "heights": [0.25],
                 "sizes": [2],
                 "order": [1, 0],

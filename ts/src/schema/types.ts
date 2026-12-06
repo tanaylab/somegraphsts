@@ -8255,8 +8255,15 @@ export type TreeSource = "GivenTree" | "ClusteredTree" | "OrderTree" | "SameTree
  * Specify where the order of a heatmap side comes from.
  *
  *   - `GivenTreeOrder` uses the leaves of the given tree, as they are.
- *   - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree (using
- *     the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
+ *   - `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree
+ *     and use its leaves.
+ *   - `GruvaeusWainerTreeReorder` uses the heuristic of Gruvaeus and Wainer (1972), as R's `gclus::reorder.hclust`
+ *     does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices.
+ *     This is the order of Julia's `Clustering.hclust` with `branchorder = :optimal`, without its bug of losing track
+ *     of a branch's ends after flipping it next to a single leaf. It is not the exact optimal leaf order.
+ *   - `RCompatibleTreeReorder` orders the branches the way R's `hclust` does. The tighter branch of each merge goes
+ *     first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also
+ *     Julia's `Clustering.hclust` with `branchorder = :r`.
  *   - `GivenOrder` uses the `order` of the entities.
  *   - `EntryOrder` uses the entries as they are.
  *   - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data. The data is the `arrange_by` of the arrangement, or
@@ -8270,12 +8277,13 @@ export type TreeSource = "GivenTree" | "ClusteredTree" | "OrderTree" | "SameTree
  *     for both sides.
  *
  * The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are
- * reordered toward the target, so the final order only approximates the target. An `OrderTree` is built around the
- * target, so the final order is the target.
+ * reordered toward the target, so the final order only approximates the target. On a clustered side, numbered groups
+ * and subgroups still come in the order of their numbers. The target orders only the entries inside each of them. An
+ * `OrderTree` is built around the target, so the final order is the target.
  */
 export type OrderSource =
     | "GivenTreeOrder"
-    | "OptimalTreeReorder"
+    | "GruvaeusWainerTreeReorder"
     | "RCompatibleTreeReorder"
     | "GivenOrder"
     | "EntryOrder"
@@ -8354,14 +8362,14 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  *
  * Both sources default to `null`, which infers them from what is given:
  *
- * | `order` given | `hclust` given | tree needed | tree source     | order source         |
- * |:------------- |:-------------- |:----------- |:--------------- |:-------------------- |
- * | no            | no             | no          | (none)          | `EntryOrder`         |
- * | no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |
- * | yes           | no             | no          | (none)          | `GivenOrder`         |
- * | yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |
- * | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |
- * | yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |
+ * | `order` given | `hclust` given | tree needed | tree source     | order source                |
+ * |:------------- |:-------------- |:----------- |:--------------- |:--------------------------- |
+ * | no            | no             | no          | (none)          | `EntryOrder`                |
+ * | no            | no             | yes         | `ClusteredTree` | `GruvaeusWainerTreeReorder` |
+ * | yes           | no             | no          | (none)          | `GivenOrder`                |
+ * | yes           | no             | yes         | `OrderTree`     | `GivenOrder`                |
+ * | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`            |
+ * | yes           | yes            | always      | `GivenTree`     | `GivenOrder`                |
  *
  * One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers
  * `GivenOrder` (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`.
@@ -8394,9 +8402,10 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * grow and shrink with the plot when it is resized, as the entries do.
  *
  * Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a
- * level specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the
- * order of their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while
- * clustering the subgroups inside each of them.
+ * level specified by names is laid out by the clustering, or toward the target order if there is one. Numbering both
+ * levels therefore lays the entries out in the order of their (group, subgroup) pair, and numbering just the groups
+ * keeps the groups in a fixed order while clustering the subgroups inside each of them. A target order never moves a
+ * numbered level. It orders only what the numbers leave free.
  *
  * If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
  * pixels. The default of 0 shows no dendogram.
@@ -14367,7 +14376,7 @@ const TREE_SOURCE_VALUES: readonly TreeSource[] = ["GivenTree", "ClusteredTree",
 // The values of OrderSource.
 const ORDER_SOURCE_VALUES: readonly OrderSource[] = [
     "GivenTreeOrder",
-    "OptimalTreeReorder",
+    "GruvaeusWainerTreeReorder",
     "RCompatibleTreeReorder",
     "GivenOrder",
     "EntryOrder",

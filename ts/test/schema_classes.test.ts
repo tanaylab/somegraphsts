@@ -32,11 +32,11 @@ import {
 } from "../../scripts/test/golden/typescript/types.ts";
 import { Matrix } from "../src/schema_support.ts";
 
-// A tree of 3 leaves: leaves 0 and 1 merge first, then their merge and leaf 2.
+// A tree of 3 leaves: leaves 0 and 1 merge first, then leaf 2 and their merge.
 function three_leaves(): Tree {
     return new Tree({
-        lefts: [0, 3],
-        rights: [1, 2],
+        lefts: [0, 2],
+        rights: [1, 3],
         heights: [1, 2],
         sizes: [2, 3],
         order: [2, 0, 1],

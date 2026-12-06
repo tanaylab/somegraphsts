@@ -415,10 +415,10 @@ export function is_string_vector(vector: ArrayLike<number> | readonly string[]):
 
 /**
  * Validate a tree (if it is specified) in SciPy's linkage layout. Its order lists each of its leaves exactly once. Its
- * merges are consistent, as {@link check_tree} checks: each joins two earlier nodes which no other merge joins, and its
- * size is the number of leaves under it. The length of its order must already be the number of its leaves. Its heights
- * are finite, at least 0, and never decrease from a merge to the next one, so each merge is at least as high as the
- * merges it joins (which a dendrogram draws from).
+ * merges are consistent, as {@link check_tree} checks: each joins two earlier nodes which no other merge joins, its
+ * size is the number of leaves under it, and the order is the left-first order of the merges' leaves. The length of its
+ * order must already be the number of its leaves. Its heights are finite, at least 0, and never decrease from a merge
+ * to the next one, so each merge is at least as high as the merges it joins (which a dendrogram draws from).
  *
  * @param where Where the tree is.
  * @param tree The tree.

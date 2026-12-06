@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "internal.h"
 #include "simd.h"
 #include "somegraphs.h"
 
@@ -66,6 +67,14 @@ __attribute__((always_inline)) static inline double sum_of_differences(const flo
     return sum;
 }
 
+// The Euclidean (if squared, otherwise Manhattan) distance between the features of 2 entries. The terms are symmetric,
+// so the order of the entries doesn't change a bit of it.
+__attribute__((always_inline)) static inline float difference_distance(const float *left, const float *right,
+                                                                       unsigned n_features, bool is_squared) {
+    return is_squared ? (float)__builtin_sqrt(sum_of_differences(left, right, n_features, true))
+                      : (float)sum_of_differences(left, right, n_features, false);
+}
+
 // Fill the Euclidean (if squared, otherwise Manhattan) distances.
 static void difference_distances(const float *values, unsigned n_entries, unsigned n_features, bool is_squared,
                                  float *distances) {
@@ -74,11 +83,10 @@ static void difference_distances(const float *values, unsigned n_entries, unsign
         distances[((size_t)row * n_entries) + row] = 0.0F;
         for (unsigned column = row + 1; column < n_entries; column += 1) {
             const float *column_values = values + ((size_t)column * n_features);
-            double distance = is_squared
-                                  ? __builtin_sqrt(sum_of_differences(row_values, column_values, n_features, true))
-                                  : sum_of_differences(row_values, column_values, n_features, false);
-            distances[((size_t)row * n_entries) + column] = (float)distance;
-            distances[((size_t)column * n_entries) + row] = (float)distance;
+            float distance = is_squared ? difference_distance(row_values, column_values, n_features, true)
+                                        : difference_distance(row_values, column_values, n_features, false);
+            distances[((size_t)row * n_entries) + column] = distance;
+            distances[((size_t)column * n_entries) + row] = distance;
         }
     }
 }
@@ -181,27 +189,53 @@ static void cosine_distances(const double *norms, const double *centred, unsigne
     }
 }
 
+// The workspace holds the norm of each entry, then the centred entries.
+int prepare_entries(const float *values, unsigned n_entries, unsigned n_features, enum somegraphs_metric metric,
+                    double *workspace) {
+    switch (metric) {
+    case SOMEGRAPHS_EUCLIDEAN_METRIC:
+    case SOMEGRAPHS_MANHATTAN_METRIC:
+        return -1;
+    case SOMEGRAPHS_CORRELATION_METRIC:
+    case SOMEGRAPHS_COSINE_METRIC:
+        return centre_entries(values, n_entries, n_features, metric == SOMEGRAPHS_CORRELATION_METRIC, workspace,
+                              workspace + n_entries);
+    }
+    __builtin_trap(); // UNTESTED
+}
+
+float entries_distance(const float *values, unsigned n_entries, unsigned n_features, enum somegraphs_metric metric,
+                       const double *workspace, unsigned entry, unsigned other_entry) {
+    switch (metric) {
+    case SOMEGRAPHS_EUCLIDEAN_METRIC:
+        return difference_distance(values + ((size_t)entry * n_features), values + ((size_t)other_entry * n_features),
+                                   n_features, true);
+    case SOMEGRAPHS_MANHATTAN_METRIC:
+        return difference_distance(values + ((size_t)entry * n_features), values + ((size_t)other_entry * n_features),
+                                   n_features, false);
+    case SOMEGRAPHS_CORRELATION_METRIC:
+    case SOMEGRAPHS_COSINE_METRIC: {
+        const double *centred = workspace + n_entries;
+        double dot = centred_dot(centred + ((size_t)entry * n_features), centred + ((size_t)other_entry * n_features),
+                                 n_features);
+        return cosine_distance(dot, workspace[entry], workspace[other_entry]);
+    }
+    }
+    __builtin_trap(); // UNTESTED
+}
+
 // Each distance is computed once, for the upper triangle, and mirrored to the lower one as it is written.
 SOMEGRAPHS_EXPORT(somegraphs_pairwise_distances_f32)
 int somegraphs_pairwise_distances_f32(const float *values, unsigned n_entries, unsigned n_features,
                                       enum somegraphs_metric metric, double *workspace, float *distances) {
-    switch (metric) {
-    case SOMEGRAPHS_EUCLIDEAN_METRIC:
-    case SOMEGRAPHS_MANHATTAN_METRIC:
+    int bad_entry = prepare_entries(values, n_entries, n_features, metric, workspace);
+    if (bad_entry >= 0) {
+        return bad_entry;
+    }
+    if (metric == SOMEGRAPHS_CORRELATION_METRIC || metric == SOMEGRAPHS_COSINE_METRIC) {
+        cosine_distances(workspace, workspace + n_entries, n_entries, n_features, distances);
+    } else {
         difference_distances(values, n_entries, n_features, metric == SOMEGRAPHS_EUCLIDEAN_METRIC, distances);
-        return -1;
-    case SOMEGRAPHS_CORRELATION_METRIC:
-    case SOMEGRAPHS_COSINE_METRIC: {
-        double *norms = workspace;
-        double *centred = workspace + n_entries;
-        int bad_entry =
-            centre_entries(values, n_entries, n_features, metric == SOMEGRAPHS_CORRELATION_METRIC, norms, centred);
-        if (bad_entry >= 0) {
-            return bad_entry;
-        }
-        cosine_distances(norms, centred, n_entries, n_features, distances);
-        return -1;
     }
-    }
-    __builtin_trap(); // UNTESTED
+    return -1;
 }

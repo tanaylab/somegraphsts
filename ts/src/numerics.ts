@@ -43,6 +43,47 @@ interface SomeGraphsExports {
         columns_order: number,
         n_spins: number,
     ): number;
+    somegraphs_left_first_order(
+        n_entries: number,
+        lefts: number,
+        rights: number,
+        sizes: number,
+        workspace: number,
+        order: number,
+    ): void;
+    somegraphs_r_compatible_order_f32(
+        n_entries: number,
+        lefts: number,
+        rights: number,
+        heights: number,
+        sizes: number,
+        workspace: number,
+        order: number,
+    ): void;
+    somegraphs_gruvaeus_wainer_order_f32(
+        values: number,
+        n_entries: number,
+        n_features: number,
+        metric: number,
+        lefts: number,
+        rights: number,
+        sizes: number,
+        workspace: number,
+        order: number,
+    ): number;
+    somegraphs_positions_order(
+        n_entries: number,
+        lefts: number,
+        rights: number,
+        sizes: number,
+        targets: number,
+        groups_level: number,
+        groups: number,
+        subgroups_level: number,
+        subgroups: number,
+        workspace: number,
+        order: number,
+    ): void;
 }
 
 // The values of the C `enum somegraphs_metric`, by the names of the metrics.
@@ -69,6 +110,17 @@ const NUMBERED_LEVEL = 2;
 
 // The number of 32-bit values of the workspace of `somegraphs_cluster_f32` per entry.
 const CLUSTER_WORKSPACE_PER_ENTRY = 10;
+
+// The number of 32-bit values of the workspace of `somegraphs_left_first_order` and
+// `somegraphs_r_compatible_order_f32` per entry.
+const TREE_ORDER_WORKSPACE_PER_ENTRY = 2;
+
+// The number of Float64 values of the workspace of `somegraphs_gruvaeus_wainer_order_f32` per entry, beyond one per
+// feature.
+const GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY = 4;
+
+// The number of 64-bit values of the workspace of `somegraphs_positions_order` per entry.
+const POSITIONS_WORKSPACE_PER_ENTRY = 4;
 
 // What makes an entry bad for each metric which can have bad entries.
 const BAD_ENTRIES: ReadonlyMap<HeatmapMetric, string> = new Map([
@@ -177,16 +229,24 @@ export async function pairwise_distances(
         distances_offset,
     );
     if (bad_entry >= 0) {
-        const problem = BAD_ENTRIES.get(metric);
-        if (problem === undefined) {
-            throw new Error(`internal error: a bad entry for the ${metric} distances`); // UNTESTED
-        }
-        throw new Error(`can't compute the ${metric} distances: the entry at index ${String(bad_entry)} is ${problem}`);
+        throw bad_entry_error(metric, bad_entry);
     }
     return new Float32Array(module.exports.memory.buffer, distances_offset, distances_length).slice();
 }
 
-/** A level of groups of the entries, which constrains their clustering (see {@link cluster}). */
+// The error of a bad entry for a metric.
+function bad_entry_error(metric: HeatmapMetric, bad_entry: number): Error {
+    const problem = BAD_ENTRIES.get(metric);
+    if (problem === undefined) {
+        return new Error(`internal error: a bad entry for the ${metric} distances`); // UNTESTED
+    }
+    return new Error(`can't compute the ${metric} distances: the entry at index ${String(bad_entry)} is ${problem}`);
+}
+
+/**
+ * A level of groups of the entries, which constrains their clustering (see {@link cluster}) and the order of a tree
+ * (see {@link positions_order}).
+ */
 export interface ClusteringLevel {
     /** The code of the group of each entry. The host maps the names (or numbers) of the groups to these codes. */
     readonly codes: Int32Array;
@@ -196,7 +256,7 @@ export interface ClusteringLevel {
 
 /** The merges of a hierarchical clustering, in the layout of the schema's `Tree` (without its order). */
 export interface TreeMerges {
-    /** The left node of each merge, whose lowest leaf is lower. */
+    /** The left node of each merge. In the merges of {@link cluster}, it is the one whose lowest leaf is lower. */
     readonly lefts: Uint32Array;
     /** The right node of each merge. */
     readonly rights: Uint32Array;
@@ -451,4 +511,293 @@ function is_permutation(indices: Uint32Array, n_indices: number): boolean {
         is_seen[index] = true;
     }
     return true;
+}
+
+// Fail unless a tree of some entries has one merge fewer (none for no entries), and its order (if given) holds each
+// leaf.
+function check_tree_sizes(merges: TreeMerges, n_entries: number, order: Uint32Array | null): void {
+    if (!Number.isInteger(n_entries) || n_entries < 0) {
+        throw new Error(`can't order a tree of ${String(n_entries)} entries`);
+    }
+    const n_merges = Math.max(n_entries - 1, 0);
+    for (const [name, array] of [
+        ["lefts", merges.lefts],
+        ["rights", merges.rights],
+        ["heights", merges.heights],
+        ["sizes", merges.sizes],
+    ] as const) {
+        if (array.length !== n_merges) {
+            throw new Error(`can't order a tree of ${String(n_entries)} entries given ${String(array.length)} ${name}`);
+        }
+    }
+    if (order !== null && order.length !== n_entries) {
+        throw new Error(
+            `can't order a tree of ${String(n_entries)} entries given ${String(order.length)} leaves in its order`,
+        );
+    }
+}
+
+// The byte offsets of the arrays of a tree in the WebAssembly memory.
+interface TreeOffsets {
+    readonly lefts: number;
+    readonly rights: number;
+    readonly heights: number;
+    readonly sizes: number;
+    readonly order: number;
+}
+
+// The number of bytes of a tree of some entries, with its order.
+function tree_bytes(n_entries: number): number {
+    return (4 * Math.max(n_entries - 1, 0) + n_entries) * Uint32Array.BYTES_PER_ELEMENT;
+}
+
+// Copy a tree (with its order, if given) into the WebAssembly memory at an offset. Return the offsets of its arrays.
+function copy_tree(
+    module: SomeGraphsModule,
+    offset: number,
+    merges: TreeMerges,
+    n_entries: number,
+    order: Uint32Array | null,
+): TreeOffsets {
+    const merges_bytes = Math.max(n_entries - 1, 0) * Uint32Array.BYTES_PER_ELEMENT;
+    const offsets = {
+        lefts: offset,
+        rights: offset + merges_bytes,
+        heights: offset + 2 * merges_bytes,
+        sizes: offset + 3 * merges_bytes,
+        order: offset + 4 * merges_bytes,
+    };
+    const buffer = module.exports.memory.buffer;
+    new Uint32Array(buffer, offsets.lefts, merges.lefts.length).set(merges.lefts);
+    new Uint32Array(buffer, offsets.rights, merges.rights.length).set(merges.rights);
+    new Float32Array(buffer, offsets.heights, merges.heights.length).set(merges.heights);
+    new Uint32Array(buffer, offsets.sizes, merges.sizes.length).set(merges.sizes);
+    if (order !== null) {
+        new Uint32Array(buffer, offsets.order, n_entries).set(order);
+    }
+    return offsets;
+}
+
+// The order of a tree which a call wrote into the WebAssembly memory.
+function written_order(module: SomeGraphsModule, offsets: TreeOffsets, n_entries: number): Uint32Array {
+    return new Uint32Array(module.exports.memory.buffer, offsets.order, n_entries).slice();
+}
+
+/** A tree in the layout of the schema's `Tree`, whose order is the left-first order of its merges. */
+export interface OrderedTree extends TreeMerges {
+    /** The leaf at each position. */
+    readonly order: Uint32Array;
+}
+
+// The reoriented tree, and its order, which a call wrote into the WebAssembly memory.
+function written_tree(
+    module: SomeGraphsModule,
+    offsets: TreeOffsets,
+    merges: TreeMerges,
+    n_entries: number,
+): OrderedTree {
+    const buffer = module.exports.memory.buffer;
+    return {
+        lefts: new Uint32Array(buffer, offsets.lefts, merges.lefts.length).slice(),
+        rights: new Uint32Array(buffer, offsets.rights, merges.rights.length).slice(),
+        heights: merges.heights.slice(),
+        sizes: merges.sizes.slice(),
+        order: written_order(module, offsets, n_entries),
+    };
+}
+
+/**
+ * Order the leaves of a tree with the left node of each merge first, in the SomeGraphs WebAssembly module.
+ *
+ * This is the order of a clustering (see {@link cluster}), whose left node of a merge is the one whose lowest leaf is
+ * lower. The other orders of the branches of a tree take or make an order which keeps the leaves of each merge
+ * contiguous, so it says which node of each merge comes first. They also swap the nodes of each merge whose right node
+ * comes first in their order, so their order is the left-first order of their merges.
+ *
+ * @param merges The merges of the tree, which must be valid (see `check_tree`).
+ * @param n_entries The number of entries (leaves).
+ * @returns The leaf at each position.
+ * @throws If there aren't `n_entries - 1` merges (none for no entries).
+ */
+export async function left_first_order(merges: TreeMerges, n_entries: number): Promise<Uint32Array> {
+    check_tree_sizes(merges, n_entries, null);
+    const module = await loaded_module();
+    const workspace_bytes = TREE_ORDER_WORKSPACE_PER_ENTRY * n_entries * Uint32Array.BYTES_PER_ELEMENT;
+    const workspace_offset = scratch(module, workspace_bytes + tree_bytes(n_entries));
+    const offsets = copy_tree(module, workspace_offset + workspace_bytes, merges, n_entries, null);
+    module.exports.somegraphs_left_first_order(
+        n_entries,
+        offsets.lefts,
+        offsets.rights,
+        offsets.sizes,
+        workspace_offset,
+        offsets.order,
+    );
+    return written_order(module, offsets, n_entries);
+}
+
+/**
+ * Order the branches of a tree as R's `hclust` does, in the SomeGraphs WebAssembly module.
+ *
+ * The tighter node of each merge comes first: a leaf before a merge, the lower of 2 leaves, and the lower of 2 merges.
+ * Of 2 equally high merges, the one made first comes first (see `somegraphs_r_compatible_order_f32` in the C API).
+ *
+ * @param merges The merges of the tree, which must be valid (see `check_tree`).
+ * @param n_entries The number of entries (leaves).
+ * @returns The tree with the node of each merge which comes first on its left, and its order.
+ * @throws If there aren't `n_entries - 1` merges (none for no entries).
+ */
+export async function r_compatible_order(merges: TreeMerges, n_entries: number): Promise<OrderedTree> {
+    check_tree_sizes(merges, n_entries, null);
+    const module = await loaded_module();
+    const workspace_bytes = TREE_ORDER_WORKSPACE_PER_ENTRY * n_entries * Uint32Array.BYTES_PER_ELEMENT;
+    const workspace_offset = scratch(module, workspace_bytes + tree_bytes(n_entries));
+    const offsets = copy_tree(module, workspace_offset + workspace_bytes, merges, n_entries, null);
+    module.exports.somegraphs_r_compatible_order_f32(
+        n_entries,
+        offsets.lefts,
+        offsets.rights,
+        offsets.heights,
+        offsets.sizes,
+        workspace_offset,
+        offsets.order,
+    );
+    return written_tree(module, offsets, merges, n_entries);
+}
+
+/**
+ * Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972), in the SomeGraphs WebAssembly module.
+ *
+ * Each merge keeps its first node (in the given order) first. Each of its nodes may be reversed, so the 2 leaves which
+ * meet in the middle are the nearest of the 4 choices. Of equally near choices, the first of: no reversal, the first
+ * node, the second node, and both, wins (see `somegraphs_gruvaeus_wainer_order_f32` in the C API). Each distance is the
+ * same as the entry of {@link pairwise_distances}'s matrix, but only the distances between such leaves are computed.
+ *
+ * @param merges The merges of the tree, which must be valid (see `check_tree`).
+ * @param n_entries The number of entries (leaves).
+ * @param order The current order of the leaves, which must keep the leaves of each merge contiguous.
+ * @param values The entries by features matrix of the values, which must be finite.
+ * @param n_features The number of features of each entry.
+ * @param metric The metric of the distances.
+ * @returns The tree with the node of each merge which comes first on its left, and its order.
+ * @throws If there aren't `n_entries - 1` merges (none for no entries), `n_entries` leaves in the order, or `n_entries`
+ *     times `n_features` values. Also if an entry is constant (for the correlation) or all zeros (for the cosine).
+ */
+export async function gruvaeus_wainer_order(
+    merges: TreeMerges,
+    n_entries: number,
+    order: Uint32Array,
+    values: Float32Array,
+    n_features: number,
+    metric: HeatmapMetric,
+): Promise<OrderedTree> {
+    check_tree_sizes(merges, n_entries, order);
+    if (!Number.isInteger(n_features) || n_features < 0 || values.length !== n_entries * n_features) {
+        throw new Error(
+            `can't order a tree of ${String(n_entries)} entries by ${String(n_features)} features ` +
+                `given ${String(values.length)} values`,
+        );
+    }
+    const module = await loaded_module();
+    const workspace_bytes =
+        n_entries * (n_features + GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY) * Float64Array.BYTES_PER_ELEMENT;
+    const workspace_offset = scratch(module, workspace_bytes + tree_bytes(n_entries) + values.byteLength);
+    const offsets = copy_tree(module, workspace_offset + workspace_bytes, merges, n_entries, order);
+    const values_offset = workspace_offset + workspace_bytes + tree_bytes(n_entries);
+    new Float32Array(module.exports.memory.buffer, values_offset, values.length).set(values);
+    const bad_entry = module.exports.somegraphs_gruvaeus_wainer_order_f32(
+        values_offset,
+        n_entries,
+        n_features,
+        METRIC_CODES[metric],
+        offsets.lefts,
+        offsets.rights,
+        offsets.sizes,
+        workspace_offset,
+        offsets.order,
+    );
+    if (bad_entry >= 0) {
+        throw bad_entry_error(metric, bad_entry);
+    }
+    return written_tree(module, offsets, merges, n_entries);
+}
+
+/**
+ * Order the branches of a tree toward target positions of its leaves, in the SomeGraphs WebAssembly module.
+ *
+ * The node of each merge whose leaves have the lower mean target goes first. The means are compared exactly. Of 2
+ * equal means, the node which comes first in the given order stays first. A target order is reached exactly when the
+ * tree allows it.
+ *
+ * The target of a leaf is its rank by its group code, its subgroup code, and its base position, in this order. The base
+ * position is the leaf's given target position, or without these, its position in the given order. Only numbered
+ * groups and subgroups add their codes. Named ones add nothing, since the tree already keeps each of them contiguous
+ * (see `somegraphs_positions_order` in the C API).
+ *
+ * @param merges The merges of the tree, which must be valid (see `check_tree`).
+ * @param n_entries The number of entries (leaves).
+ * @param order The current order of the leaves, which must keep the leaves of each merge contiguous.
+ * @param targets The target position of each leaf, if any, which must be a permutation of the positions.
+ * @param groups The groups of the entries, if any.
+ * @param subgroups The subgroups of the entries, if any, nested in the groups.
+ * @returns The tree with the node of each merge which comes first on its left, and its order.
+ * @throws If there aren't `n_entries - 1` merges (none for no entries), or `n_entries` leaves in the order, targets, or
+ *     codes of each level. Also if the targets aren't a permutation, or there are subgroups without groups.
+ */
+export async function positions_order(
+    merges: TreeMerges,
+    n_entries: number,
+    order: Uint32Array,
+    targets: Uint32Array | null,
+    groups: ClusteringLevel | null = null,
+    subgroups: ClusteringLevel | null = null,
+): Promise<OrderedTree> {
+    check_tree_sizes(merges, n_entries, order);
+    for (const [name, codes] of [
+        ["targets", targets],
+        ["groups", groups?.codes ?? null],
+        ["subgroups", subgroups?.codes ?? null],
+    ] as const) {
+        if (codes !== null && codes.length !== n_entries) {
+            throw new Error(`can't order a tree of ${String(n_entries)} entries given ${String(codes.length)} ${name}`);
+        }
+    }
+    if (targets !== null && !is_permutation(targets, n_entries)) {
+        throw new Error(`can't order a tree of ${String(n_entries)} entries given targets which aren't a permutation`);
+    }
+    if (groups === null && subgroups !== null) {
+        throw new Error("can't order a tree by subgroups without groups");
+    }
+    const module = await loaded_module();
+    const workspace_bytes = POSITIONS_WORKSPACE_PER_ENTRY * n_entries * BigUint64Array.BYTES_PER_ELEMENT;
+    const codes_bytes = n_entries * Int32Array.BYTES_PER_ELEMENT;
+    const workspace_offset = scratch(module, workspace_bytes + tree_bytes(n_entries) + 3 * codes_bytes);
+    const offsets = copy_tree(module, workspace_offset + workspace_bytes, merges, n_entries, order);
+    const targets_offset = workspace_offset + workspace_bytes + tree_bytes(n_entries);
+    const groups_offset = targets_offset + codes_bytes;
+    const subgroups_offset = groups_offset + codes_bytes;
+    const buffer = module.exports.memory.buffer;
+    if (targets !== null) {
+        new Uint32Array(buffer, targets_offset, n_entries).set(targets);
+    }
+    if (groups !== null) {
+        new Int32Array(buffer, groups_offset, n_entries).set(groups.codes);
+    }
+    if (subgroups !== null) {
+        new Int32Array(buffer, subgroups_offset, n_entries).set(subgroups.codes);
+    }
+    module.exports.somegraphs_positions_order(
+        n_entries,
+        offsets.lefts,
+        offsets.rights,
+        offsets.sizes,
+        targets === null ? 0 : targets_offset,
+        level_code(groups),
+        groups_offset,
+        level_code(subgroups),
+        subgroups_offset,
+        workspace_offset,
+        offsets.order,
+    );
+    return written_tree(module, offsets, merges, n_entries);
 }

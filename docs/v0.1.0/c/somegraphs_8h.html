@@ -158,6 +158,14 @@ Functions</h2></td></tr>
 <tr class="memdesc:aab3f4b49ea8d83fcaa574ce1a571d02e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cluster entries hierarchically, given the distances between them.  <br /></td></tr>
 <tr class="memitem:a938f53c78ffc5a6e0ffb98624f6a6677" id="r_a938f53c78ffc5a6e0ffb98624f6a6677"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a938f53c78ffc5a6e0ffb98624f6a6677">somegraphs_slant_f32</a> (const float *values, unsigned n_rows, unsigned n_columns, enum <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7">somegraphs_slant</a> slant, bool is_pre_squared, const unsigned *other_positions, double *workspace, unsigned *rows_order, unsigned *columns_order, unsigned *n_spins)</td></tr>
 <tr class="memdesc:a938f53c78ffc5a6e0ffb98624f6a6677"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the rows and/or the columns of a matrix so its weight lies near the diagonal.  <br /></td></tr>
+<tr class="memitem:a0e79e5a18df5fe2633226d5845d3f980" id="r_a0e79e5a18df5fe2633226d5845d3f980"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980">somegraphs_left_first_order</a> (unsigned n_entries, const unsigned *lefts, const unsigned *rights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
+<tr class="memdesc:a0e79e5a18df5fe2633226d5845d3f980"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the leaves of a tree with the left node of each merge first.  <br /></td></tr>
+<tr class="memitem:a752b82806a81a209ece5d8b090b8ac16" id="r_a752b82806a81a209ece5d8b090b8ac16"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16">somegraphs_r_compatible_order_f32</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const float *heights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
+<tr class="memdesc:a752b82806a81a209ece5d8b090b8ac16"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree as R's <span class="tt">hclust</span> does.  <br /></td></tr>
+<tr class="memitem:acad14ffe69054fc894de072ad64e8025" id="r_acad14ffe69054fc894de072ad64e8025"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#acad14ffe69054fc894de072ad64e8025">somegraphs_gruvaeus_wainer_order_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, unsigned *lefts, unsigned *rights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
+<tr class="memdesc:acad14ffe69054fc894de072ad64e8025"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).  <br /></td></tr>
+<tr class="memitem:a5f5bfb77ef9ff9b31fd651edd87f6e78" id="r_a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5f5bfb77ef9ff9b31fd651edd87f6e78">somegraphs_positions_order</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const unsigned *sizes, const unsigned *targets, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
+<tr class="memdesc:a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree toward target positions of its leaves.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
@@ -340,7 +348,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Cluster entries hierarchically, given the distances between them. </p>
-<p>The result is the merges of the clustering, in the layout of the schema's <span class="tt">Tree</span> (SciPy's linkage). The leaf <span class="tt">i</span> is the node <span class="tt">i</span>, and the merge <span class="tt">k</span> is the node <span class="tt">n_entries + k</span>. The merges are in the order they were made. The left node of a merge is the one whose lowest leaf is lower. The order of the leaves isn't computed here.</p>
+<p>The result is the merges of the clustering, in the layout of the schema's <span class="tt">Tree</span> (SciPy's linkage). The leaf <span class="tt">i</span> is the node <span class="tt">i</span>, and the merge <span class="tt">k</span> is the node <span class="tt">n_entries + k</span>. The merges are in the order they were made. The left node of a merge is the one whose lowest leaf is lower. The order of the leaves isn't computed here (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>).</p>
 <p>The distance between a merged tree and each other tree is updated by the Lance-Williams formula of the linkage, in Float32. This formula gives the linkage's own distance between the trees, whatever the order of the merges. Unlike Clustering.jl, an updated distance isn't raised to the lesser of the 2 distances it replaces. The height of a merge is the distance between the trees it joins, raised if needed to the height of each of them (a leaf's is 0). The trees to merge are found by a nearest-neighbour chain. Without groups, the single linkage is computed from a minimum spanning tree instead.</p>
 <p>Of equally near trees, the nearest is the one whose lowest leaf is lowest. Of equally near adjacent trees (see below), the first pair is merged.</p>
 <p>Groups constrain the clustering. The entries of each group are clustered into one tree first. Then the trees of the groups are clustered. Trees of named groups merge like any trees. A tree of numbered groups merges only with an adjacent one, in the ascending order of the codes of the groups. Subgroups are nested in the groups. The entries of each subgroup are clustered first. Then the trees of the subgroups of each group are clustered, as above. Then the trees of the groups are. The same code of a subgroup in 2 groups is 2 different subgroups. To keep the entries in a given order, give each its own numbered group, whose code is the entry's position in the order.</p>
@@ -359,6 +367,137 @@ Functions</h2></td></tr>
     <tr><td class="paramname">rights</td><td>The right node of each merge. </td></tr>
     <tr><td class="paramname">heights</td><td>The height of each merge. </td></tr>
     <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="acad14ffe69054fc894de072ad64e8025" name="acad14ffe69054fc894de072ad64e8025"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acad14ffe69054fc894de072ad64e8025">&#9670;&#160;</a></span>somegraphs_gruvaeus_wainer_order_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int somegraphs_gruvaeus_wainer_order_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>values</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_features</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a></td>          <td class="paramname"><span class="paramname"><em>metric</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>lefts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>rights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>sizes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>order</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972). </p>
+<p>The merges are visited in the order they were made, so a merge's nodes are visited before it. Each node keeps its first and last leaves. At each merge, its first node stays first, and each of its nodes may be reversed. Of the 4 choices, the one whose 2 leaves meeting in the middle are the nearest wins. The choices are, in this order: (the first node's last leaf, the second node's first leaf) keeps both; (first, first) reverses the first node; (last, last) reverses the second node; and (first, last) reverses both. Of equally near choices, the earliest wins. Reversing a leaf changes nothing, so its choices aren't tried. This is R's <span class="tt">gclus::reorder.hclust</span>, and Julia's <span class="tt">Clustering.hclust</span> with <span class="tt">branchorder = :optimal</span>, without its bug of losing track of the leaves of a node after reversing it next to a single leaf. It isn't the exact optimal leaf order.</p>
+<p>Only the distances between the leaves which meet are computed, at most 4 per merge. Each is bit-identical to the entry of the matrix of <span class="tt"><a class="el" href="#a6967b98129b02ad519af853874f3f667" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>. Ward's linkage uses the same unsquared distances, since squaring them keeps their order. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>). A bad entry for the metric (see <span class="tt"><a class="el" href="#a6967b98129b02ad519af853874f3f667" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>) leaves the order and the merges unchanged, and the result is its index. The caller must check the result.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">values</td><td>The entries by features matrix of the values, which must be finite. </td></tr>
+    <tr><td class="paramname">n_entries</td><td>The number of entries (leaves). </td></tr>
+    <tr><td class="paramname">n_features</td><td>The number of features of each entry. </td></tr>
+    <tr><td class="paramname">metric</td><td>The metric of the distances. Any other value traps (in WebAssembly, an <span class="tt">unreachable</span>). </td></tr>
+    <tr><td class="paramname">lefts</td><td>The left node of each of the <span class="tt">n_entries - 1</span> merges, which becomes the node which comes first. </td></tr>
+    <tr><td class="paramname">rights</td><td>The right node of each merge, which becomes the node which comes second. </td></tr>
+    <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">n_entries * (n_features + 4)</span> Float64 values: the entries centred in Float64 and their norms (only for the correlation and cosine metrics), then the state of the nodes. </td></tr>
+    <tr><td class="paramname">order</td><td>The current order of the leaves, which says which node of each merge is first. It is replaced by the new order, unless there is a bad entry. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>-1 if the order was replaced, otherwise the index of the first bad entry. </dd></dl>
+
+</div>
+</div>
+<a id="a0e79e5a18df5fe2633226d5845d3f980" name="a0e79e5a18df5fe2633226d5845d3f980"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0e79e5a18df5fe2633226d5845d3f980">&#9670;&#160;</a></span>somegraphs_left_first_order()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void somegraphs_left_first_order </td>
+          <td>(</td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>lefts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>rights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>sizes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>order</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Order the leaves of a tree with the left node of each merge first. </p>
+<p>The tree is in the layout of <span class="tt"><a class="el" href="#aab3f4b49ea8d83fcaa574ce1a571d02e" title="Cluster entries hierarchically, given the distances between them.">somegraphs_cluster_f32</a></span>'s merges. This is the order of its clustering, whose left node of a merge is the one whose lowest leaf is lower.</p>
+<p>The other orders of this API reorder the branches of a tree. Each takes or makes an order of the leaves which keeps the leaves of each merge contiguous. Such an order says which node of each merge comes first. Each also swaps the left and right nodes of the merges whose right node comes first in the new order. So the new order is the left-first order of the reoriented merges, as in Julia's <span class="tt">Clustering.Hclust</span>, R's <span class="tt">hclust</span> and SciPy's linkage. The merges stay in the same order, with the same heights and sizes.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_entries</td><td>The number of entries (leaves). </td></tr>
+    <tr><td class="paramname">lefts</td><td>The left node of each of the <span class="tt">n_entries - 1</span> merges. </td></tr>
+    <tr><td class="paramname">rights</td><td>The right node of each merge. </td></tr>
+    <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">2 * n_entries</span> 32-bit values. </td></tr>
+    <tr><td class="paramname">order</td><td>The order to fill: the leaf at each position. </td></tr>
   </table>
   </dd>
 </dl>
@@ -421,6 +560,153 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>-1 if the distances were computed, otherwise the index of the first bad entry. </dd></dl>
+
+</div>
+</div>
+<a id="a5f5bfb77ef9ff9b31fd651edd87f6e78" name="a5f5bfb77ef9ff9b31fd651edd87f6e78"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5f5bfb77ef9ff9b31fd651edd87f6e78">&#9670;&#160;</a></span>somegraphs_positions_order()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void somegraphs_positions_order </td>
+          <td>(</td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>lefts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>rights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>sizes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>targets</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>groups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>subgroups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>subgroups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>order</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Order the branches of a tree toward target positions of its leaves. </p>
+<p>The node of each merge whose leaves have the lower mean target goes first. The means are compared exactly, as fractions of integers. Of 2 equal means, the node which comes first in the current order stays first. A target order is reached exactly when the tree allows it.</p>
+<p>The target of a leaf is its rank by its group code, its subgroup code, and its base position, in this order. The base position is the leaf's given target position, or without these, its current position. Only numbered groups and subgroups add their codes (see <span class="tt"><a class="el" href="#aab3f4b49ea8d83fcaa574ce1a571d02e" title="Cluster entries hierarchically, given the distances between them.">somegraphs_cluster_f32</a></span>). Named ones add nothing, since the tree already keeps each of them contiguous. So numbered groups and subgroups come in the order of their codes, when the tree allows it, and the base positions order the leaves within each of them. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>).</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_entries</td><td>The number of entries (leaves). </td></tr>
+    <tr><td class="paramname">lefts</td><td>The left node of each of the <span class="tt">n_entries - 1</span> merges, which becomes the node which comes first. </td></tr>
+    <tr><td class="paramname">rights</td><td>The right node of each merge, which becomes the node which comes second. </td></tr>
+    <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
+    <tr><td class="paramname">targets</td><td>The target position of each leaf, a permutation of the positions, or <span class="tt">NULL</span> for none. Any other value traps. </td></tr>
+    <tr><td class="paramname">groups_level</td><td>The level of the groups. Any other value traps. </td></tr>
+    <tr><td class="paramname">groups</td><td>The code of the group of each entry. Unless the groups are numbered, it isn't used. </td></tr>
+    <tr><td class="paramname">subgroups_level</td><td>The level of the subgroups. Any other value, or subgroups without groups, traps. </td></tr>
+    <tr><td class="paramname">subgroups</td><td>The code of the subgroup of each entry. Unless the subgroups are numbered, it isn't used. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">4 * n_entries</span> 64-bit values. </td></tr>
+    <tr><td class="paramname">order</td><td>The current order of the leaves, which says which node of each merge is first. It is replaced by the new order. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a752b82806a81a209ece5d8b090b8ac16" name="a752b82806a81a209ece5d8b090b8ac16"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a752b82806a81a209ece5d8b090b8ac16">&#9670;&#160;</a></span>somegraphs_r_compatible_order_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void somegraphs_r_compatible_order_f32 </td>
+          <td>(</td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>lefts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>rights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>heights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>sizes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>order</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Order the branches of a tree as R's <span class="tt">hclust</span> does. </p>
+<p>The tighter node of each merge comes first: a leaf before a merge, the lower of 2 leaves, and the lower of 2 merges. Of 2 equally high merges, the one made first comes first. This is the order of Julia's <span class="tt">Clustering.hclust</span> with <span class="tt">branchorder = :r</span>. The current order doesn't matter. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>).</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_entries</td><td>The number of entries (leaves). </td></tr>
+    <tr><td class="paramname">lefts</td><td>The left node of each of the <span class="tt">n_entries - 1</span> merges, which becomes the node which comes first. </td></tr>
+    <tr><td class="paramname">rights</td><td>The right node of each merge, which becomes the node which comes second. </td></tr>
+    <tr><td class="paramname">heights</td><td>The height of each merge. </td></tr>
+    <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">2 * n_entries</span> 32-bit values. </td></tr>
+    <tr><td class="paramname">order</td><td>The order to fill: the leaf at each position. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>

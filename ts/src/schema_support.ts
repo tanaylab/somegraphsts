@@ -1132,8 +1132,8 @@ function is_array_of(value: unknown, rank: 1 | 2, kinds: readonly ElementScalar[
 
 /**
  * Fail unless a tree in SciPy's linkage layout is valid: each merge joins two earlier nodes which no other merge joins,
- * its size is the number of leaves under it, and the order is a permutation of the leaves. A tree without merges has
- * at most one leaf.
+ * its size is the number of leaves under it, and the order is the left-first order of the merges' leaves (as in
+ * SciPy, R and Clustering.jl). A tree without merges has at most one leaf.
  *
  * @param tree The arrays of the tree.
  * @param path The path of the tree.
@@ -1168,6 +1168,34 @@ export function check_tree(tree: TreeArrays, path: string): void {
             throw new RangeError(
                 `${path}.sizes: expected the size of merge ${String(merge)} to be the number of leaves under it`,
             );
+        }
+    }
+    check_left_first_order(tree, path);
+}
+
+// Fail unless the order of a valid tree is the left-first order of the merges' leaves. Each merge's leaves take a range
+// of positions, the root's (the last merge's) all of them. A merge's left node takes the start of its range, and its
+// right node the rest. Each merge's nodes are its earlier nodes, so going down from the root visits each merge after
+// its parent.
+function check_left_first_order(tree: TreeArrays, path: string): void {
+    const { lefts, rights, sizes, order } = tree;
+    const n_merges = lefts.length;
+    const n_leaves = order.length;
+    const starts: number[] = new Array<number>(n_merges).fill(0);
+    for (let merge = n_merges - 1; merge >= 0; merge -= 1) {
+        let start = starts[merge] as number;
+        for (const node of [lefts[merge] as number, rights[merge] as number]) {
+            if (node >= n_leaves) {
+                starts[node - n_leaves] = start;
+                start += sizes[node - n_leaves] as number;
+            } else if (order[start] === node) {
+                start += 1;
+            } else {
+                throw new RangeError(
+                    `${path}.order: expected the left-first order of the merges, with leaf ${String(node)} at ` +
+                        `position ${String(start)}`,
+                );
+            }
         }
     }
 }

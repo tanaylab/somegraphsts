@@ -586,6 +586,10 @@ test_that("wire failures to write", {
         to_wire(PointsGraphData(tree = bad_tree(c(-1L, -2L), c(1L, 1L)))),
         "value$tree$order: expected a permutation of the leaves"
     )
+    expect_failure_message(
+        to_wire(PointsGraphData(tree = bad_tree(c(-1L, -2L), c(2L, 1L)))),
+        "value$tree$order: expected the left-first order of the merges, with leaf 1 at position 1"
+    )
     infinite <- bad_tree(c(-1L, -2L), 1:2)
     infinite$height <- Inf
     expect_failure_message(to_wire(PointsGraphData(tree = infinite)), "value$tree$height[1]: is not finite: Inf")

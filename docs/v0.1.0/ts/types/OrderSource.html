@@ -10,12 +10,19 @@
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">OrderSource</a></li></ul>
 <h1>Type Alias OrderSource</h1></div>
-<div class="tsd-signature"><span class="tsd-kind-type-alias">OrderSource</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenTreeOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;OptimalTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;RCompatibleTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;EntryOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedPreSquaredOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SameOrder&quot;</span></div>
+<div class="tsd-signature"><span class="tsd-kind-type-alias">OrderSource</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenTreeOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GruvaeusWainerTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;RCompatibleTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;EntryOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedPreSquaredOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SameOrder&quot;</span></div>
 <div class="tsd-comment tsd-typography"><p>Specify where the order of a heatmap side comes from.</p>
 <ul>
 <li><code>GivenTreeOrder</code> uses the leaves of the given tree, as they are.</li>
-<li><code>OptimalTreeReorder</code> and <code>RCompatibleTreeReorder</code> are tree-reorders. They reorder the branches of the tree (using
-the (better) Bar-Joseph method, or in the same (bad) way that <code>R</code> does) and use its leaves.</li>
+<li><code>GruvaeusWainerTreeReorder</code> and <code>RCompatibleTreeReorder</code> are tree-reorders. They reorder the branches of the tree
+and use its leaves.</li>
+<li><code>GruvaeusWainerTreeReorder</code> uses the heuristic of Gruvaeus and Wainer (1972), as R's <code>gclus::reorder.hclust</code>
+does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices.
+This is the order of Julia's <code>Clustering.hclust</code> with <code>branchorder = :optimal</code>, without its bug of losing track
+of a branch's ends after flipping it next to a single leaf. It is not the exact optimal leaf order.</li>
+<li><code>RCompatibleTreeReorder</code> orders the branches the way R's <code>hclust</code> does. The tighter branch of each merge goes
+first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also
+Julia's <code>Clustering.hclust</code> with <code>branchorder = :r</code>.</li>
 <li><code>GivenOrder</code> uses the <code>order</code> of the entities.</li>
 <li><code>EntryOrder</code> uses the entries as they are.</li>
 <li><code>SlantedOrder</code> and <code>SlantedPreSquaredOrder</code> slant the data. The data is the <code>arrange_by</code> of the arrangement, or
@@ -29,8 +36,9 @@ mix <code>SlantedOrder</code> and <code>SlantedPreSquaredOrder</code>.</li>
 for both sides.</li>
 </ul>
 <p>The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are
-reordered toward the target, so the final order only approximates the target. An <code>OrderTree</code> is built around the
-target, so the final order is the target.</p>
+reordered toward the target, so the final order only approximates the target. On a clustered side, numbered groups
+and subgroups still come in the order of their numbers. The target orders only the entries inside each of them. An
+<code>OrderTree</code> is built around the target, so the final order is the target.</p>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">

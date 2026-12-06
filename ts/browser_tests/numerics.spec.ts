@@ -3,7 +3,18 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { buildSync } from "esbuild";
 
-import { cluster, pairwise_distances, slant, type SlantAxes } from "../src/numerics.ts";
+import {
+    cluster,
+    gruvaeus_wainer_order,
+    left_first_order,
+    type OrderedTree,
+    pairwise_distances,
+    positions_order,
+    r_compatible_order,
+    slant,
+    type SlantAxes,
+    type TreeMerges,
+} from "../src/numerics.ts";
 import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
 import { determinism_inputs } from "../test/determinism.ts";
 
@@ -143,6 +154,133 @@ test("slant gives the same orders in the browser as in Node", async ({ page }) =
             [orders.rows, orders.columns, orders.n_spins].map((order) => (order === null ? null : Array.from(order))),
         );
     }
+});
+
+// The bindings of the orders of the branches of a tree, which the page calls.
+interface Orders {
+    left_first_order(merges: TreeMerges, n_entries: number): Promise<Uint32Array>;
+    r_compatible_order(merges: TreeMerges, n_entries: number): Promise<OrderedTree>;
+    gruvaeus_wainer_order(
+        merges: TreeMerges,
+        n_entries: number,
+        order: Uint32Array,
+        values: Float32Array,
+        n_features: number,
+        metric: HeatmapMetric,
+    ): Promise<OrderedTree>;
+    positions_order(
+        merges: TreeMerges,
+        n_entries: number,
+        order: Uint32Array,
+        targets: Uint32Array | null,
+        groups: { codes: Int32Array; is_numbered: boolean } | null,
+    ): Promise<OrderedTree>;
+}
+
+// The left nodes, right nodes and orders of reordered trees, as plain arrays.
+function plain_trees(trees: readonly OrderedTree[]): number[][] {
+    return trees.flatMap((tree) => [Array.from(tree.lefts), Array.from(tree.rights), Array.from(tree.order)]);
+}
+
+test("the orders of the branches of a tree are the same in the browser as in Node", async ({ page }) => {
+    await load_numerics(page);
+    const n_entries = 30;
+    const n_features = 7;
+    const values = determinism_inputs(n_entries * n_features);
+    const merges = await cluster(
+        await pairwise_distances(values, n_entries, n_features, "EuclideanMetric"),
+        n_entries,
+        "WardLinkage",
+    );
+    const targets = Uint32Array.from({ length: n_entries }, (_, entry) => (entry * 7) % n_entries);
+    const codes = Int32Array.from({ length: n_entries }, (_, entry) => entry % 4);
+    const browser_orders = await page.evaluate(
+        async ([values_array, lefts, rights, heights, sizes, targets_array, codes_array, n, features, metrics]) => {
+            const orders = (window as unknown as { numerics: Orders }).numerics;
+            const tree = {
+                lefts: new Uint32Array(lefts),
+                rights: new Uint32Array(rights),
+                heights: new Float32Array(heights),
+                sizes: new Uint32Array(sizes),
+            };
+            const start = await orders.left_first_order(tree, n);
+            const trees = [await orders.r_compatible_order(tree, n)];
+            for (const metric of metrics) {
+                trees.push(
+                    await orders.gruvaeus_wainer_order(
+                        tree,
+                        n,
+                        start,
+                        new Float32Array(values_array),
+                        features,
+                        metric,
+                    ),
+                );
+            }
+            trees.push(await orders.positions_order(tree, n, start, new Uint32Array(targets_array), null));
+            trees.push(
+                await orders.positions_order(tree, n, start, null, {
+                    codes: new Int32Array(codes_array),
+                    is_numbered: true,
+                }),
+            );
+            return [
+                Array.from(start),
+                ...trees.flatMap((reordered) => [
+                    Array.from(reordered.lefts),
+                    Array.from(reordered.rights),
+                    Array.from(reordered.order),
+                ]),
+            ];
+        },
+        [
+            Array.from(values),
+            Array.from(merges.lefts),
+            Array.from(merges.rights),
+            Array.from(merges.heights),
+            Array.from(merges.sizes),
+            Array.from(targets),
+            Array.from(codes),
+            n_entries,
+            n_features,
+            METRICS,
+        ] as const,
+    );
+    const start = await left_first_order(merges, n_entries);
+    const node_trees = [await r_compatible_order(merges, n_entries)];
+    for (const metric of METRICS) {
+        node_trees.push(await gruvaeus_wainer_order(merges, n_entries, start, values, n_features, metric));
+    }
+    node_trees.push(await positions_order(merges, n_entries, start, targets));
+    node_trees.push(await positions_order(merges, n_entries, start, null, { codes, is_numbered: true }));
+    expect(browser_orders).toEqual([Array.from(start), ...plain_trees(node_trees)]);
+});
+
+test("gruvaeus_wainer_order rejects an all-zero entry for the cosine in the browser", async ({ page }) => {
+    await load_numerics(page);
+    const message = await page.evaluate(async () => {
+        const orders = (window as unknown as { numerics: Orders }).numerics;
+        const tree = {
+            lefts: new Uint32Array([0]),
+            rights: new Uint32Array([1]),
+            heights: new Float32Array([1]),
+            sizes: new Uint32Array([2]),
+        };
+        try {
+            await orders.gruvaeus_wainer_order(
+                tree,
+                2,
+                new Uint32Array([0, 1]),
+                new Float32Array([1, 2, 0, 0]),
+                2,
+                "CosineMetric",
+            );
+            return "no error";
+        } catch (error) {
+            return error instanceof Error ? error.message : "not an Error";
+        }
+    });
+    expect(message).toBe("can't compute the CosineMetric distances: the entry at index 1 is all zeros");
 });
 
 test("the published bundle sums Float32 values in the browser", async ({ page }) => {

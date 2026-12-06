@@ -334,6 +334,32 @@
     },
     {
         "language": "julia",
+        "name": "OrderSource",
+        "aspect": "values",
+        "reference": [
+            "GivenTreeOrder",
+            "OptimalTreeReorder",
+            "RCompatibleTreeReorder",
+            "GivenOrder",
+            "EntryOrder",
+            "SlantedOrder",
+            "SlantedPreSquaredOrder",
+            "SameOrder"
+        ],
+        "ours": [
+            "GivenTreeOrder",
+            "GruvaeusWainerTreeReorder",
+            "RCompatibleTreeReorder",
+            "GivenOrder",
+            "EntryOrder",
+            "SlantedOrder",
+            "SlantedPreSquaredOrder",
+            "SameOrder"
+        ],
+        "reason": "The heuristic of Gruvaeus and Wainer (1972) isn't optimal. SomeGraphs.jl uses Clustering.jl's name."
+    },
+    {
+        "language": "julia",
         "name": "HeatmapGraphConfiguration",
         "field": "final_placement",
         "aspect": "missing field",
@@ -869,6 +895,32 @@
         "reference": "Any | None",
         "ours": "HeatmapMetric | None",
         "reason": "somegraphspy takes any Julia PreMetric. The schema has an enum of the implemented metrics."
+    },
+    {
+        "language": "python",
+        "name": "OrderSource",
+        "aspect": "values",
+        "reference": [
+            "GivenTreeOrder",
+            "OptimalTreeReorder",
+            "RCompatibleTreeReorder",
+            "GivenOrder",
+            "EntryOrder",
+            "SlantedOrder",
+            "SlantedPreSquaredOrder",
+            "SameOrder"
+        ],
+        "ours": [
+            "GivenTreeOrder",
+            "GruvaeusWainerTreeReorder",
+            "RCompatibleTreeReorder",
+            "GivenOrder",
+            "EntryOrder",
+            "SlantedOrder",
+            "SlantedPreSquaredOrder",
+            "SameOrder"
+        ],
+        "reason": "The heuristic of Gruvaeus and Wainer (1972) isn't optimal. somegraphspy uses Clustering.jl's name."
     },
     {
         "language": "python",

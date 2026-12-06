@@ -104,7 +104,8 @@ enum somegraphs_level {
  *
  * The result is the merges of the clustering, in the layout of the schema's `Tree` (SciPy's linkage). The leaf `i` is
  * the node `i`, and the merge `k` is the node `n_entries + k`. The merges are in the order they were made. The left
- * node of a merge is the one whose lowest leaf is lower. The order of the leaves isn't computed here.
+ * node of a merge is the one whose lowest leaf is lower. The order of the leaves isn't computed here (see
+ * `somegraphs_left_first_order`).
  *
  * The distance between a merged tree and each other tree is updated by the Lance-Williams formula of the linkage, in
  * Float32. This formula gives the linkage's own distance between the trees, whatever the order of the merges. Unlike
@@ -210,5 +211,114 @@ enum somegraphs_slant {
 int somegraphs_slant_f32(const float *values, unsigned n_rows, unsigned n_columns, enum somegraphs_slant slant,
                          bool is_pre_squared, const unsigned *other_positions, double *workspace, unsigned *rows_order,
                          unsigned *columns_order, unsigned *n_spins);
+
+/**
+ * @brief Order the leaves of a tree with the left node of each merge first.
+ *
+ * The tree is in the layout of `somegraphs_cluster_f32`'s merges. This is the order of its clustering, whose left node
+ * of a merge is the one whose lowest leaf is lower.
+ *
+ * The other orders of this API reorder the branches of a tree. Each takes or makes an order of the leaves which keeps
+ * the leaves of each merge contiguous. Such an order says which node of each merge comes first. Each also swaps the
+ * left and right nodes of the merges whose right node comes first in the new order. So the new order is the left-first
+ * order of the reoriented merges, as in Julia's `Clustering.Hclust`, R's `hclust` and SciPy's linkage. The merges stay
+ * in the same order, with the same heights and sizes.
+ *
+ * @param n_entries The number of entries (leaves).
+ * @param lefts The left node of each of the `n_entries - 1` merges.
+ * @param rights The right node of each merge.
+ * @param sizes The number of leaves under each merge.
+ * @param workspace Room for `2 * n_entries` 32-bit values.
+ * @param order The order to fill: the leaf at each position.
+ */
+void somegraphs_left_first_order(unsigned n_entries, const unsigned *lefts, const unsigned *rights,
+                                 const unsigned *sizes, void *workspace, unsigned *order);
+
+/**
+ * @brief Order the branches of a tree as R's `hclust` does.
+ *
+ * The tighter node of each merge comes first: a leaf before a merge, the lower of 2 leaves, and the lower of 2 merges.
+ * Of 2 equally high merges, the one made first comes first. This is the order of Julia's `Clustering.hclust` with
+ * `branchorder = :r`. The current order doesn't matter. The merges are reoriented to the new order (see
+ * `somegraphs_left_first_order`).
+ *
+ * @param n_entries The number of entries (leaves).
+ * @param lefts The left node of each of the `n_entries - 1` merges, which becomes the node which comes first.
+ * @param rights The right node of each merge, which becomes the node which comes second.
+ * @param heights The height of each merge.
+ * @param sizes The number of leaves under each merge.
+ * @param workspace Room for `2 * n_entries` 32-bit values.
+ * @param order The order to fill: the leaf at each position.
+ */
+void somegraphs_r_compatible_order_f32(unsigned n_entries, unsigned *lefts, unsigned *rights, const float *heights,
+                                       const unsigned *sizes, void *workspace, unsigned *order);
+
+/**
+ * @brief Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).
+ *
+ * The merges are visited in the order they were made, so a merge's nodes are visited before it. Each node keeps its
+ * first and last leaves. At each merge, its first node stays first, and each of its nodes may be reversed. Of the 4
+ * choices, the one whose 2 leaves meeting in the middle are the nearest wins. The choices are, in this order: (the
+ * first node's last leaf, the second node's first leaf) keeps both; (first, first) reverses the first node; (last,
+ * last) reverses the second node; and (first, last) reverses both. Of equally near choices, the earliest wins.
+ * Reversing a leaf changes nothing, so its choices aren't tried. This is R's `gclus::reorder.hclust`, and Julia's
+ * `Clustering.hclust` with `branchorder = :optimal`, without its bug of losing track of the leaves of a node after
+ * reversing it next to a single leaf. It isn't the exact optimal leaf order.
+ *
+ * Only the distances between the leaves which meet are computed, at most 4 per merge. Each is bit-identical to the
+ * entry of the matrix of `somegraphs_pairwise_distances_f32`. Ward's linkage uses the same unsquared distances, since
+ * squaring them keeps their order. The merges are reoriented to the new order (see `somegraphs_left_first_order`). A
+ * bad entry for the metric (see `somegraphs_pairwise_distances_f32`) leaves the order and the merges unchanged, and the
+ * result is its index. The caller must check the result.
+ *
+ * @param values The entries by features matrix of the values, which must be finite.
+ * @param n_entries The number of entries (leaves).
+ * @param n_features The number of features of each entry.
+ * @param metric The metric of the distances. Any other value traps (in WebAssembly, an `unreachable`).
+ * @param lefts The left node of each of the `n_entries - 1` merges, which becomes the node which comes first.
+ * @param rights The right node of each merge, which becomes the node which comes second.
+ * @param sizes The number of leaves under each merge.
+ * @param workspace Room for `n_entries * (n_features + 4)` Float64 values: the entries centred in Float64 and their
+ *     norms (only for the correlation and cosine metrics), then the state of the nodes.
+ * @param order The current order of the leaves, which says which node of each merge is first. It is replaced by the new
+ *     order, unless there is a bad entry.
+ * @return -1 if the order was replaced, otherwise the index of the first bad entry.
+ */
+int somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entries, unsigned n_features,
+                                         enum somegraphs_metric metric, unsigned *lefts, unsigned *rights,
+                                         const unsigned *sizes, void *workspace, unsigned *order);
+
+/**
+ * @brief Order the branches of a tree toward target positions of its leaves.
+ *
+ * The node of each merge whose leaves have the lower mean target goes first. The means are compared exactly, as
+ * fractions of integers. Of 2 equal means, the node which comes first in the current order stays first. A target order
+ * is reached exactly when the tree allows it.
+ *
+ * The target of a leaf is its rank by its group code, its subgroup code, and its base position, in this order. The base
+ * position is the leaf's given target position, or without these, its current position. Only numbered groups and
+ * subgroups add their codes (see `somegraphs_cluster_f32`). Named ones add nothing, since the tree already keeps each
+ * of them contiguous. So numbered groups and subgroups come in the order of their codes, when the tree allows it, and
+ * the base positions order the leaves within each of them. The merges are reoriented to the new order (see
+ * `somegraphs_left_first_order`).
+ *
+ * @param n_entries The number of entries (leaves).
+ * @param lefts The left node of each of the `n_entries - 1` merges, which becomes the node which comes first.
+ * @param rights The right node of each merge, which becomes the node which comes second.
+ * @param sizes The number of leaves under each merge.
+ * @param targets The target position of each leaf, a permutation of the positions, or `NULL` for none. Any other value
+ *     traps.
+ * @param groups_level The level of the groups. Any other value traps.
+ * @param groups The code of the group of each entry. Unless the groups are numbered, it isn't used.
+ * @param subgroups_level The level of the subgroups. Any other value, or subgroups without groups, traps.
+ * @param subgroups The code of the subgroup of each entry. Unless the subgroups are numbered, it isn't used.
+ * @param workspace Room for `4 * n_entries` 64-bit values.
+ * @param order The current order of the leaves, which says which node of each merge is first. It is replaced by the new
+ *     order.
+ */
+void somegraphs_positions_order(unsigned n_entries, unsigned *lefts, unsigned *rights, const unsigned *sizes,
+                                const unsigned *targets, enum somegraphs_level groups_level, const int *groups,
+                                enum somegraphs_level subgroups_level, const int *subgroups, void *workspace,
+                                unsigned *order);
 
 #endif

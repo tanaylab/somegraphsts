@@ -5,10 +5,15 @@
 import {
     cluster,
     type ClusteringLevel,
+    gruvaeus_wainer_order,
+    left_first_order,
     pairwise_distances,
+    positions_order,
+    r_compatible_order,
     slant,
     type SlantAxes,
     sum_float32,
+    type TreeMerges,
 } from "../src/numerics.ts";
 import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
 
@@ -233,6 +238,90 @@ async function print_slants(): Promise<void> {
     }
 }
 
+// The levels of the positions orders, as in c/test/test_orders.c, and whether the leaves have targets.
+interface PositionsLevels extends Levels {
+    readonly has_targets: boolean;
+}
+const POSITIONS_LEVELS: readonly PositionsLevels[] = [
+    { name: "NoTargets", has_targets: false, groups: null, subgroups: null },
+    { name: "Targets", has_targets: true, groups: null, subgroups: null },
+    { name: "TargetsNamedGroups", has_targets: true, groups: "named", subgroups: null },
+    { name: "TargetsNumberedGroups", has_targets: true, groups: "numbered", subgroups: null },
+    { name: "NumberedGroupsNumberedSubgroups", has_targets: false, groups: "numbered", subgroups: "numbered" },
+    { name: "TargetsNamedGroupsNumberedSubgroups", has_targets: true, groups: "named", subgroups: "numbered" },
+    { name: "TargetsNumberedGroupsNamedSubgroups", has_targets: true, groups: "numbered", subgroups: "named" },
+];
+
+// The merges of the determinism inputs of some entries, clustered by Ward's linkage of their Euclidean distances, with
+// the levels.
+async function determinism_tree(n_entries: number, n_features: number, levels: Levels): Promise<TreeMerges> {
+    const values = determinism_inputs(n_entries * n_features);
+    const distances = await pairwise_distances(values, n_entries, n_features, "EuclideanMetric");
+    return cluster(
+        distances,
+        n_entries,
+        "WardLinkage",
+        determinism_groups(levels, n_entries),
+        determinism_subgroups(levels, n_entries),
+    );
+}
+
+// An order, as the C tests print it.
+function order_text(order: Uint32Array): string {
+    return Array.from(order, (leaf) => ` ${String(leaf)}`).join("");
+}
+
+// Print the Gruvaeus-Wainer order (or the bad entry) of each metric for each size of the determinism inputs, as
+// `test_orders --print` does.
+async function print_gruvaeus_wainer(n_entries: number): Promise<void> {
+    for (const metric of METRICS) {
+        for (const n_features of DETERMINISM_N_FEATURES) {
+            const merges = await determinism_tree(n_entries, n_features, LEVELS[0] as Levels);
+            const order = await left_first_order(merges, n_entries);
+            const values = determinism_inputs(n_entries * n_features);
+            let line = `GruvaeusWainer ${metric} ${String(n_entries)} ${String(n_features)}`;
+            try {
+                const reordered = await gruvaeus_wainer_order(merges, n_entries, order, values, n_features, metric);
+                line += ` -1${order_text(reordered.order)}`;
+            } catch (error) {
+                const bad_entry = error instanceof Error ? BAD_ENTRY.exec(error.message)?.[1] : undefined;
+                if (bad_entry === undefined) {
+                    throw error;
+                }
+                line += ` ${bad_entry}`;
+            }
+            console.log(line);
+        }
+    }
+}
+
+// Print the orders of the trees of the determinism inputs, as `test_orders --print` does: the left-first and R orders,
+// the Gruvaeus-Wainer order of each metric, and the positions order (from the left-first order) with each levels. The
+// targets of the leaves are (37 times each leaf) modulo the number of entries.
+async function print_orders(): Promise<void> {
+    for (const n_entries of DETERMINISM_N_ENTRIES) {
+        const merges = await determinism_tree(n_entries, CLUSTERED_N_FEATURES, LEVELS[0] as Levels);
+        console.log(`LeftFirst ${String(n_entries)}${order_text(await left_first_order(merges, n_entries))}`);
+        console.log(
+            `RCompatible ${String(n_entries)}${order_text((await r_compatible_order(merges, n_entries)).order)}`,
+        );
+        await print_gruvaeus_wainer(n_entries);
+        for (const levels of POSITIONS_LEVELS) {
+            const leveled_merges = await determinism_tree(n_entries, CLUSTERED_N_FEATURES, levels);
+            const targets = Uint32Array.from({ length: n_entries }, (_, entry) => (entry * 37) % n_entries);
+            const { order } = await positions_order(
+                leveled_merges,
+                n_entries,
+                await left_first_order(leveled_merges, n_entries),
+                levels.has_targets ? targets : null,
+                determinism_groups(levels, n_entries),
+                determinism_subgroups(levels, n_entries),
+            );
+            console.log(`Positions ${levels.name} ${String(n_entries)}${order_text(order)}`);
+        }
+    }
+}
+
 if (import.meta.main) {
     const [test_name, ...extra] = process.argv.slice(2);
     if (test_name === "test_sum" && extra.length === 0) {
@@ -241,9 +330,13 @@ if (import.meta.main) {
         await print_distances();
     } else if (test_name === "test_clustering" && extra.length === 0) {
         await print_clusterings();
+    } else if (test_name === "test_orders" && extra.length === 0) {
+        await print_orders();
     } else if (test_name === "test_slanting" && extra.length === 0) {
         await print_slants();
     } else {
-        throw new Error("usage: node ts/test/determinism.ts test_sum|test_distances|test_clustering|test_slanting");
+        throw new Error(
+            "usage: node ts/test/determinism.ts test_sum|test_distances|test_clustering|test_orders|test_slanting",
+        );
     }
 }

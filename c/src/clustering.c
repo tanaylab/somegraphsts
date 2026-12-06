@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "internal.h"
 #include "simd.h"
 #include "somegraphs.h"
 
@@ -44,12 +45,8 @@ struct clustering {
     unsigned n_merges;      // The number of merges so far.
 };
 
-// Whether an item goes before another in a sort.
-typedef bool (*is_before_function)(const void *context, unsigned item, unsigned other_item);
-
-// Sort items stably, by a bottom-up merge sort, using a buffer of as many items.
-static void merge_sort(unsigned *items, unsigned n_items, unsigned *buffer, is_before_function is_before,
-                       const void *context) {
+void merge_sort(unsigned *items, unsigned n_items, unsigned *buffer, is_before_function is_before,
+                const void *context) {
     unsigned *sources = items;
     unsigned *targets = buffer;
     for (unsigned width = 1; width < n_items; width *= 2) {

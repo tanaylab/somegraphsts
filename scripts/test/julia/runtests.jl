@@ -778,6 +778,8 @@ end
             @test_throws "value.tree.order: expected a permutation of the leaves" to_wire(
                 PointsGraphData(; tree = Clustering.Hclust([-1 -2], [1.0], [1, 1], :ward)),
             )
+            message = "value.tree.order: expected the left-first order of the merges, with leaf 1 at position 1"
+            @test_throws message to_wire(PointsGraphData(; tree = Clustering.Hclust([-1 -2], [1.0], [2, 1], :ward)))
             @test_throws "value.tree.heights[1]: is not finite: NaN" to_wire(
                 PointsGraphData(; tree = Clustering.Hclust([-1 -2], [NaN], [1, 2], :ward)),
             )

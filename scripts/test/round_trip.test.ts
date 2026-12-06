@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import * as real_schema from "../../ts/src/schema/types.ts";
+import { parsed_fixture } from "../../ts/test/parity_fixtures.ts";
 import * as schema from "./golden/typescript/types.ts";
 
 const ROUND_TRIP = join(import.meta.dirname, "round_trip");
@@ -282,7 +283,7 @@ describe("the parity fixtures", () => {
     });
     for (const name of names) {
         it(`read ${name}`, () => {
-            const fixture = read_case(name, PARITY) as ValidCase;
+            const fixture = parsed_fixture(join(PARITY, name)) as ValidCase;
             const message = message_of(fixture.value, descriptions_of(fixture.buffers), module.SCHEMA_VERSION);
             const buffers = fixture.buffers.map(encoded_buffer);
             const type = types[fixture.type];

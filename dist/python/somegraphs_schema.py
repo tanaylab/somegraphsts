@@ -1247,7 +1247,8 @@ def _is_tree_size(n_merges: int, n_leaves: int) -> bool:
 
 
 # Fail unless a tree in SciPy's linkage layout is valid: each merge joins two earlier nodes which no other merge joins,
-# its size is the number of leaves under it, and the order is a permutation of the leaves.
+# its size is the number of leaves under it, and the order is the left-first order of the merges' leaves (SciPy's
+# `leaves_list`), so a permutation of the leaves.
 def _check_tree(
     *,
     lefts: Sequence[int],
@@ -1277,6 +1278,36 @@ def _check_tree(
             raise _wire_error(
                 f"{path}.sizes", f"expected the size of merge {merge} to be the number of leaves under it"
             )
+    _check_left_first_order(lefts=lefts, rights=rights, sizes=sizes, order=order, path=path)
+
+
+# Fail unless the order of a valid tree is the left-first order of the merges' leaves. Each merge's leaves take a range
+# of positions, the root's (the last merge's) all of them. A merge's left node takes the start of its range, and its
+# right node the rest. Each merge's nodes are its earlier nodes, so going down from the root visits each merge after
+# its parent.
+def _check_left_first_order(
+    *,
+    lefts: Sequence[int],
+    rights: Sequence[int],
+    sizes: Sequence[int],
+    order: Sequence[int],
+    path: str,
+) -> None:
+    n_leaves = len(order)
+    starts = [0] * len(lefts)
+    for merge in reversed(range(len(lefts))):
+        start = starts[merge]
+        for node in (lefts[merge], rights[merge]):
+            if node >= n_leaves:
+                starts[node - n_leaves] = start
+                start += sizes[node - n_leaves]
+            elif order[start] == node:
+                start += 1
+            else:
+                raise _wire_error(
+                    f"{path}.order",
+                    f"expected the left-first order of the merges, with leaf {node} at position {start}",
+                )
 
 
 def _write_tree(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
@@ -1504,8 +1535,15 @@ class OrderSource(SchemaEnum):
     Specify where the order of a heatmap side comes from.
 
       - `GivenTreeOrder` uses the leaves of the given tree, as they are.
-      - `OptimalTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree
-        (using the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
+      - `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the
+        tree and use its leaves.
+      - `GruvaeusWainerTreeReorder` uses the heuristic of Gruvaeus and Wainer (1972), as R's `gclus::reorder.hclust`
+        does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices.
+        This is the order of Julia's `Clustering.hclust` with `branchorder = :optimal`, without its bug of losing track
+        of a branch's ends after flipping it next to a single leaf. It is not the exact optimal leaf order.
+      - `RCompatibleTreeReorder` orders the branches the way R's `hclust` does. The tighter branch of each merge goes
+        first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also
+        Julia's `Clustering.hclust` with `branchorder = :r`.
       - `GivenOrder` uses the `order` of the entities.
       - `EntryOrder` uses the entries as they are.
       - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data. The data is the `arrange_by` of the arrangement, or
@@ -1519,13 +1557,14 @@ class OrderSource(SchemaEnum):
         for both sides.
 
     The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are
-    reordered toward the target, so the final order only approximates the target. An `OrderTree` is built around the
-    target, so the final order is the target.
+    reordered toward the target, so the final order only approximates the target. On a clustered side, numbered groups
+    and subgroups still come in the order of their numbers. The target orders only the entries inside each of them. An
+    `OrderTree` is built around the target, so the final order is the target.
     """
 
     # pylint: disable=invalid-name
     GivenTreeOrder = "GivenTreeOrder"
-    OptimalTreeReorder = "OptimalTreeReorder"
+    GruvaeusWainerTreeReorder = "GruvaeusWainerTreeReorder"
     RCompatibleTreeReorder = "RCompatibleTreeReorder"
     GivenOrder = "GivenOrder"
     EntryOrder = "EntryOrder"
@@ -8341,14 +8380,14 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     Both sources default to ``None``, which infers them from what is given:
 
-    | `order` given | `hclust` given | tree needed | tree source     | order source         |
-    |:------------- |:-------------- |:----------- |:--------------- |:-------------------- |
-    | no            | no             | no          | (none)          | `EntryOrder`         |
-    | no            | no             | yes         | `ClusteredTree` | `OptimalTreeReorder` |
-    | yes           | no             | no          | (none)          | `GivenOrder`         |
-    | yes           | no             | yes         | `OrderTree`     | `GivenOrder`         |
-    | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`     |
-    | yes           | yes            | always      | `GivenTree`     | `GivenOrder`         |
+    | `order` given | `hclust` given | tree needed | tree source     | order source                |
+    |:------------- |:-------------- |:----------- |:--------------- |:--------------------------- |
+    | no            | no             | no          | (none)          | `EntryOrder`                |
+    | no            | no             | yes         | `ClusteredTree` | `GruvaeusWainerTreeReorder` |
+    | yes           | no             | no          | (none)          | `GivenOrder`                |
+    | yes           | no             | yes         | `OrderTree`     | `GivenOrder`                |
+    | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`            |
+    | yes           | yes            | always      | `GivenTree`     | `GivenOrder`                |
 
     One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers
     `GivenOrder` (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`.
@@ -8381,9 +8420,10 @@ class HeatmapSideConfiguration(SchemaStruct):
     grow and shrink with the plot when it is resized, as the entries do.
 
     Each level is placed independently: a level specified by numbers is laid out in the order of these numbers, and a
-    level specified by names is laid out by the clustering. Numbering both levels therefore lays the entries out in the
-    order of their (group, subgroup) pair, and numbering just the groups keeps the groups in a fixed order while
-    clustering the subgroups inside each of them.
+    level specified by names is laid out by the clustering, or toward the target order if there is one. Numbering both
+    levels therefore lays the entries out in the order of their (group, subgroup) pair, and numbering just the groups
+    keeps the groups in a fixed order while clustering the subgroups inside each of them. A target order never moves a
+    numbered level. It orders only what the numbers leave free.
 
     If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
     pixels. The default of 0 shows no dendogram.

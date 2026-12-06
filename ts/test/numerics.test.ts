@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { cluster, pairwise_distances, slant, type SlantOrders, sum_float32, type TreeMerges } from "../src/numerics.ts";
+import {
+    cluster,
+    gruvaeus_wainer_order,
+    left_first_order,
+    type OrderedTree,
+    pairwise_distances,
+    positions_order,
+    r_compatible_order,
+    slant,
+    type SlantOrders,
+    sum_float32,
+    type TreeMerges,
+} from "../src/numerics.ts";
 import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
 import { check_tree } from "../src/schema_support.ts";
 import { determinism_inputs } from "./determinism.ts";
@@ -170,8 +182,7 @@ describe("cluster", () => {
                 ],
             ] as const) {
                 const merges = await cluster(distances, n_entries, linkage, groups, subgroups);
-                const order = Uint32Array.from({ length: n_entries }, (_, entry) => entry);
-                check_tree({ ...merges, order }, "tree");
+                check_tree({ ...merges, order: await left_first_order(merges, n_entries) }, "tree");
                 assert.ok(merges.heights.every((height) => Number.isFinite(height) && height > 0));
             }
             assert.deepEqual(distances, given);
@@ -355,5 +366,223 @@ describe("slant", () => {
         const large_orders = plain_orders(await slant(large, 200, 30, "rows_and_columns", false));
         assert.deepEqual(plain_orders(await slant(SAME_SLANTED_VALUES, 3, 3, "same", false)).rows, [1, 0, 2]);
         assert.deepEqual(plain_orders(await slant(large, 200, 30, "rows_and_columns", false)), large_orders);
+    });
+});
+
+// The merges of a tree, given as plain arrays.
+function tree_merges(lefts: number[], rights: number[], heights: number[], sizes: number[]): TreeMerges {
+    return {
+        lefts: Uint32Array.from(lefts),
+        rights: Uint32Array.from(rights),
+        heights: Float32Array.from(heights),
+        sizes: Uint32Array.from(sizes),
+    };
+}
+
+// A tree of 4 leaves whose second merge is the lowest: {2, 3} at 1, {0, 1} at 0.5, then both at 2.
+const LOWER_LATER_MERGES = tree_merges([2, 0, 4], [3, 1, 5], [1, 0.5, 2], [2, 2, 4]);
+
+// A tree of 3 leaves whose second merge joins a merge to a leaf: {1, 2}, then {1, 2} and 0.
+const LEAF_RIGHT_MERGES = tree_merges([1, 3], [2, 0], [1, 2], [2, 3]);
+
+// A tree of 4 leaves whose 2 top merges have leaves of equal mean positions: {0, 3}, {1, 2}, then both.
+const EQUAL_MEANS_MERGES = tree_merges([0, 1, 4], [3, 2, 5], [1, 1, 2], [2, 2, 4]);
+
+// The points (0, 0), (1, 0), (-1.5, 0) and (-0.5, 5), which Julia's `Clustering.hclust` orders 3, 1, 2, 4 (1-based) by
+// Ward's linkage with `branchorder = :optimal`, since it loses track of the leaves of {1, 2} after reversing it next to
+// the leaf 3.
+const DESYNC_POINTS = new Float32Array([0, 0, 1, 0, -1.5, 0, -0.5, 5]);
+
+// The order of a reordered tree, checking that the tree has the given merges, each with the node which comes first on
+// its left, so its order is their left-first order.
+async function checked_order(reordered: Promise<OrderedTree>, merges: TreeMerges): Promise<number[]> {
+    const tree = await reordered;
+    check_tree(tree, "tree");
+    assert.deepEqual(tree.heights, merges.heights);
+    assert.deepEqual(tree.sizes, merges.sizes);
+    for (let merge = 0; merge < merges.lefts.length; merge += 1) {
+        assert.deepEqual(
+            new Set([tree.lefts[merge], tree.rights[merge]]),
+            new Set([merges.lefts[merge], merges.rights[merge]]),
+        );
+    }
+    return Array.from(tree.order);
+}
+
+describe("left_first_order", () => {
+    it("puts the left node of each merge first", async () => {
+        assert.deepEqual(Array.from(await left_first_order(LOWER_LATER_MERGES, 4)), [2, 3, 0, 1]);
+        assert.deepEqual(Array.from(await left_first_order(LEAF_RIGHT_MERGES, 3)), [1, 2, 0]);
+    });
+
+    it("orders no leaves, and a single leaf", async () => {
+        assert.deepEqual(Array.from(await left_first_order(tree_merges([], [], [], []), 0)), []);
+        assert.deepEqual(Array.from(await left_first_order(tree_merges([], [], [], []), 1)), [0]);
+    });
+
+    it("rejects merges of another number", async () => {
+        await assert.rejects(left_first_order(LEAF_RIGHT_MERGES, 4), {
+            message: "can't order a tree of 4 entries given 2 lefts",
+        });
+        await assert.rejects(left_first_order({ ...LEAF_RIGHT_MERGES, sizes: new Uint32Array(1) }, 3), {
+            message: "can't order a tree of 3 entries given 1 sizes",
+        });
+        await assert.rejects(left_first_order(LEAF_RIGHT_MERGES, 2.5), {
+            message: "can't order a tree of 2.5 entries",
+        });
+    });
+});
+
+describe("r_compatible_order", () => {
+    it("puts the lower merge first", async () => {
+        assert.deepEqual(
+            await checked_order(r_compatible_order(LOWER_LATER_MERGES, 4), LOWER_LATER_MERGES),
+            [0, 1, 2, 3],
+        );
+    });
+
+    it("puts a leaf before a merge", async () => {
+        assert.deepEqual(await checked_order(r_compatible_order(LEAF_RIGHT_MERGES, 3), LEAF_RIGHT_MERGES), [0, 1, 2]);
+    });
+
+    it("puts the merge made first before an equally high one", async () => {
+        const merges = tree_merges([2, 0, 4], [3, 1, 5], [1, 1, 2], [2, 2, 4]);
+        assert.deepEqual(await checked_order(r_compatible_order(merges, 4), merges), [2, 3, 0, 1]);
+    });
+
+    it("swaps the nodes of each merge whose right node comes first", async () => {
+        const reordered = await r_compatible_order(LOWER_LATER_MERGES, 4);
+        assert.deepEqual(Array.from(reordered.lefts), [2, 0, 5]);
+        assert.deepEqual(Array.from(reordered.rights), [3, 1, 4]);
+    });
+
+    it("rejects merges of another number", async () => {
+        await assert.rejects(r_compatible_order(LEAF_RIGHT_MERGES, 1), {
+            message: "can't order a tree of 1 entries given 2 lefts",
+        });
+    });
+});
+
+describe("gruvaeus_wainer_order", () => {
+    it("reverses the nodes so the nearest leaves meet, unlike Julia's Clustering.hclust", async () => {
+        const merges = await cluster(
+            await pairwise_distances(DESYNC_POINTS, 4, 2, "EuclideanMetric"),
+            4,
+            "WardLinkage",
+        );
+        const order = await left_first_order(merges, 4);
+        assert.deepEqual(Array.from(order), [0, 1, 2, 3]);
+        const reordered = gruvaeus_wainer_order(merges, 4, order, DESYNC_POINTS, 2, "EuclideanMetric");
+        assert.deepEqual(await checked_order(reordered, merges), [1, 0, 2, 3]);
+    });
+
+    it("keeps the first node of each merge first", async () => {
+        const merges = await cluster(
+            await pairwise_distances(DESYNC_POINTS, 4, 2, "EuclideanMetric"),
+            4,
+            "WardLinkage",
+        );
+        const order = new Uint32Array([3, 2, 0, 1]);
+        const reordered = gruvaeus_wainer_order(merges, 4, order, DESYNC_POINTS, 2, "EuclideanMetric");
+        assert.deepEqual(await checked_order(reordered, merges), [3, 2, 0, 1]);
+    });
+
+    it("rejects the first constant entry for a correlation, and the first all-zero entry for a cosine", async () => {
+        const values = new Float32Array([1, 2, 3, 5, 5, 5, 0, 0, 0, 3, 2, 1]);
+        const merges = tree_merges([0, 2, 4], [1, 3, 5], [1, 1, 2], [2, 2, 4]);
+        const order = new Uint32Array([0, 1, 2, 3]);
+        await assert.rejects(gruvaeus_wainer_order(merges, 4, order, values, 3, "CorrelationMetric"), {
+            message: "can't compute the CorrelationMetric distances: the entry at index 1 is constant",
+        });
+        await assert.rejects(gruvaeus_wainer_order(merges, 4, order, values, 3, "CosineMetric"), {
+            message: "can't compute the CosineMetric distances: the entry at index 2 is all zeros",
+        });
+        assert.deepEqual(
+            await checked_order(gruvaeus_wainer_order(merges, 4, order, values, 3, "ManhattanMetric"), merges),
+            [1, 0, 3, 2],
+        );
+    });
+
+    it("rejects inputs of other sizes", async () => {
+        const order = new Uint32Array([0, 1, 2]);
+        await assert.rejects(
+            gruvaeus_wainer_order(LEAF_RIGHT_MERGES, 3, order, new Float32Array(5), 2, "CosineMetric"),
+            {
+                message: "can't order a tree of 3 entries by 2 features given 5 values",
+            },
+        );
+        await assert.rejects(
+            gruvaeus_wainer_order(LEAF_RIGHT_MERGES, 3, order, new Float32Array(3), 1.5, "CosineMetric"),
+            {
+                message: "can't order a tree of 3 entries by 1.5 features given 3 values",
+            },
+        );
+        await assert.rejects(
+            gruvaeus_wainer_order(LEAF_RIGHT_MERGES, 3, order.subarray(1), new Float32Array(3), 1, "CosineMetric"),
+            { message: "can't order a tree of 3 entries given 2 leaves in its order" },
+        );
+    });
+});
+
+describe("positions_order", () => {
+    it("puts the node with the lower mean target first", async () => {
+        const order = new Uint32Array([2, 3, 0, 1]);
+        const targets = new Uint32Array([3, 2, 1, 0]);
+        assert.deepEqual(
+            await checked_order(positions_order(LOWER_LATER_MERGES, 4, order, targets), LOWER_LATER_MERGES),
+            [3, 2, 1, 0],
+        );
+    });
+
+    it("keeps the current order of nodes of equal mean targets", async () => {
+        const targets = new Uint32Array([0, 1, 2, 3]);
+        for (const { order, expected } of [
+            { order: [0, 3, 1, 2], expected: [0, 3, 1, 2] },
+            { order: [2, 1, 3, 0], expected: [1, 2, 0, 3] },
+        ]) {
+            const reordered = positions_order(EQUAL_MEANS_MERGES, 4, Uint32Array.from(order), targets);
+            assert.deepEqual(await checked_order(reordered, EQUAL_MEANS_MERGES), expected);
+        }
+    });
+
+    it("puts numbered groups and subgroups in the order of their codes, and the targets inside them", async () => {
+        const groups = { codes: new Int32Array([2, 2, 1, 1]), is_numbered: true };
+        const targets = new Uint32Array([0, 1, 2, 3]);
+        const by_targets = positions_order(LOWER_LATER_MERGES, 4, new Uint32Array([0, 1, 2, 3]), targets, groups);
+        assert.deepEqual(await checked_order(by_targets, LOWER_LATER_MERGES), [2, 3, 0, 1]);
+        const by_positions = positions_order(LOWER_LATER_MERGES, 4, new Uint32Array([1, 0, 3, 2]), null, groups);
+        assert.deepEqual(await checked_order(by_positions, LOWER_LATER_MERGES), [3, 2, 1, 0]);
+        const named_groups = { codes: new Int32Array([2, 2, 1, 1]), is_numbered: false };
+        const subgroups = { codes: new Int32Array([1, 0, 1, 0]), is_numbered: true };
+        const by_subgroups = positions_order(
+            LOWER_LATER_MERGES,
+            4,
+            new Uint32Array([0, 1, 2, 3]),
+            null,
+            named_groups,
+            subgroups,
+        );
+        assert.deepEqual(await checked_order(by_subgroups, LOWER_LATER_MERGES), [1, 0, 3, 2]);
+    });
+
+    it("rejects inputs of other sizes, targets which aren't a permutation, and subgroups without groups", async () => {
+        const order = new Uint32Array([0, 1, 2, 3]);
+        await assert.rejects(positions_order(LOWER_LATER_MERGES, 4, order, new Uint32Array(3)), {
+            message: "can't order a tree of 4 entries given 3 targets",
+        });
+        const codes = { codes: new Int32Array(5), is_numbered: true };
+        await assert.rejects(positions_order(LOWER_LATER_MERGES, 4, order, null, codes), {
+            message: "can't order a tree of 4 entries given 5 groups",
+        });
+        await assert.rejects(positions_order(LOWER_LATER_MERGES, 4, order, null, null, codes), {
+            message: "can't order a tree of 4 entries given 5 subgroups",
+        });
+        await assert.rejects(
+            positions_order(LOWER_LATER_MERGES, 4, order, null, null, { ...codes, codes: new Int32Array(4) }),
+            { message: "can't order a tree by subgroups without groups" },
+        );
+        await assert.rejects(positions_order(LOWER_LATER_MERGES, 4, order, new Uint32Array([0, 1, 1, 3])), {
+            message: "can't order a tree of 4 entries given targets which aren't a permutation",
+        });
     });
 });

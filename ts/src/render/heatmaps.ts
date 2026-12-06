@@ -450,7 +450,7 @@ interface SideSources {
 }
 
 // The order sources which are tree-reorders: the leaves of the tree after its branches are reordered.
-const TREE_REORDERS: ReadonlySet<OrderSource> = new Set(["OptimalTreeReorder", "RCompatibleTreeReorder"]);
+const TREE_REORDERS: ReadonlySet<OrderSource> = new Set(["GruvaeusWainerTreeReorder", "RCompatibleTreeReorder"]);
 
 // The order sources which name a target order that is slanted.
 const SLANTED_ORDERS: ReadonlySet<OrderSource> = new Set(["SlantedOrder", "SlantedPreSquaredOrder"]);
@@ -499,7 +499,7 @@ function side_sources(side_data: HeatmapSideData, side_configuration: HeatmapSid
             configured_tree_source === "ClusteredTree" ||
             (configured_tree_source !== "OrderTree" && is_dendogram_shown)
         ) {
-            order_source = "OptimalTreeReorder";
+            order_source = "GruvaeusWainerTreeReorder";
         } else {
             order_source = "EntryOrder";
         }

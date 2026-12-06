@@ -64,7 +64,8 @@ def _is_tree_size(n_merges: int, n_leaves: int) -> bool:
 
 
 # Fail unless a tree in SciPy's linkage layout is valid: each merge joins two earlier nodes which no other merge joins,
-# its size is the number of leaves under it, and the order is a permutation of the leaves.
+# its size is the number of leaves under it, and the order is the left-first order of the merges' leaves (SciPy's
+# `leaves_list`), so a permutation of the leaves.
 def _check_tree(
     *,
     lefts: Sequence[int],
@@ -94,6 +95,36 @@ def _check_tree(
             raise _wire_error(
                 f"{path}.sizes", f"expected the size of merge {merge} to be the number of leaves under it"
             )
+    _check_left_first_order(lefts=lefts, rights=rights, sizes=sizes, order=order, path=path)
+
+
+# Fail unless the order of a valid tree is the left-first order of the merges' leaves. Each merge's leaves take a range
+# of positions, the root's (the last merge's) all of them. A merge's left node takes the start of its range, and its
+# right node the rest. Each merge's nodes are its earlier nodes, so going down from the root visits each merge after
+# its parent.
+def _check_left_first_order(
+    *,
+    lefts: Sequence[int],
+    rights: Sequence[int],
+    sizes: Sequence[int],
+    order: Sequence[int],
+    path: str,
+) -> None:
+    n_leaves = len(order)
+    starts = [0] * len(lefts)
+    for merge in reversed(range(len(lefts))):
+        start = starts[merge]
+        for node in (lefts[merge], rights[merge]):
+            if node >= n_leaves:
+                starts[node - n_leaves] = start
+                start += sizes[node - n_leaves]
+            elif order[start] == node:
+                start += 1
+            else:
+                raise _wire_error(
+                    f"{path}.order",
+                    f"expected the left-first order of the merges, with leaf {node} at position {start}",
+                )
 
 
 def _write_tree(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:

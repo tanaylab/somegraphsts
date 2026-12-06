@@ -25,7 +25,11 @@ var somegraphs_8h =
       [ "SOMEGRAPHS_SAME_SLANT", "somegraphs_8h.html#aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f", null ]
     ] ],
     [ "somegraphs_cluster_f32", "somegraphs_8h.html#aab3f4b49ea8d83fcaa574ce1a571d02e", null ],
+    [ "somegraphs_gruvaeus_wainer_order_f32", "somegraphs_8h.html#acad14ffe69054fc894de072ad64e8025", null ],
+    [ "somegraphs_left_first_order", "somegraphs_8h.html#a0e79e5a18df5fe2633226d5845d3f980", null ],
     [ "somegraphs_pairwise_distances_f32", "somegraphs_8h.html#a6967b98129b02ad519af853874f3f667", null ],
+    [ "somegraphs_positions_order", "somegraphs_8h.html#a5f5bfb77ef9ff9b31fd651edd87f6e78", null ],
+    [ "somegraphs_r_compatible_order_f32", "somegraphs_8h.html#a752b82806a81a209ece5d8b090b8ac16", null ],
     [ "somegraphs_slant_f32", "somegraphs_8h.html#a938f53c78ffc5a6e0ffb98624f6a6677", null ],
     [ "somegraphs_sum_f32", "somegraphs_8h.html#a1bdade8a91f6b4aa2f936f09766d4673", null ]
 ];
