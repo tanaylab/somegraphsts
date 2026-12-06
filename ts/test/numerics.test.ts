@@ -6,10 +6,13 @@ import {
     gruvaeus_wainer_order,
     type HeatmapMemory,
     type HeatmapSideInputs,
+    type LabelPlaces,
     left_first_order,
     type OrderedTree,
     pairwise_distances,
     place_heatmap_arrays,
+    place_point_labels_arrays,
+    type PointLabelsArrays,
     positions_order,
     r_compatible_order,
     slant,
@@ -704,6 +707,64 @@ describe("place_heatmap_arrays", () => {
         assert.ok(needed !== null && needed.n_bytes > n_rows * n_rows * Float32Array.BYTES_PER_ELEMENT);
         assert.deepEqual(needed.n_placed_entries, [n_rows, 1]);
         assert.equal(needed.max_bytes, 2 ** 32);
+    });
+});
+
+describe("place_point_labels_arrays", () => {
+    // The places of a shape: up, right, down and left of the point, each costing more than the one before.
+    const places: LabelPlaces = {
+        half_width: 10,
+        half_height: 5,
+        ax_per_place: new Int32Array([0, 20, 0, -20]),
+        ay_per_place: new Int32Array([-20, 0, 20, 0]),
+        cost_per_place: new Float64Array([0, 1, 2, 3]),
+    };
+
+    // Labels at a point, each of the shape of the `places`, in a 200 x 200 plot area.
+    function labels_at_point(n_labels: number): PointLabelsArrays {
+        return {
+            x_per_label: new Float64Array(n_labels).fill(100),
+            y_per_label: new Float64Array(n_labels).fill(100),
+            standoff_per_label: new Float64Array(n_labels).fill(5),
+            shape_per_label: new Uint32Array(n_labels),
+            places_per_shape: [places],
+            x_per_marker: [],
+            y_per_marker: [],
+            radius_per_marker: [],
+            plot_width: 200,
+            plot_height: 200,
+        };
+    }
+
+    it("places labels at one point apart", () => {
+        assert.deepEqual(place_point_labels_arrays(labels_at_point(3)), [
+            new Int32Array([0, 20, 0]),
+            new Int32Array([-20, 0, 20]),
+        ]);
+    });
+
+    it("requires the same number of places for every shape", () => {
+        const fewer_places = { ...places, cost_per_place: new Float64Array([0, 1, 2]) };
+        assert.throws(
+            () => place_point_labels_arrays({ ...labels_at_point(2), places_per_shape: [places, fewer_places] }),
+            {
+                message: "internal error: shapes of labels with 4,4,3 places, not 4",
+            },
+        );
+    });
+
+    it("refuses labels which need more memory than the module can have", () => {
+        const many_places: LabelPlaces = {
+            half_width: 10,
+            half_height: 5,
+            ax_per_place: new Int32Array(1_000).fill(20),
+            ay_per_place: new Int32Array(1_000).fill(20),
+            cost_per_place: new Float64Array(1_000),
+        };
+        assert.throws(
+            () => place_point_labels_arrays({ ...labels_at_point(50_000), places_per_shape: [many_places] }),
+            { message: /^can't place 50000 labels: they need \d+ bytes of WebAssembly memory, more than 4294967296$/ },
+        );
     });
 });
 

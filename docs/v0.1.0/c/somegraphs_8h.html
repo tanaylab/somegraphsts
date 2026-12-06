@@ -204,6 +204,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:acbc54c81576c5173ebbe4d555947559e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The size of the workspace of <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span>, given the same inputs.  <br /></td></tr>
 <tr class="memitem:a51ab0b31de703a26ee663d005c0ff0b2" id="r_a51ab0b31de703a26ee663d005c0ff0b2"><td class="memItemLeft">enum <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706">somegraphs_placement_failure</a>&#160;</td><td class="memItemRight"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2">somegraphs_place_heatmap_f32</a> (const float *entries, unsigned n_rows, unsigned n_columns, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *rows, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *columns, void *workspace, unsigned *failure_where)</td></tr>
 <tr class="memdesc:a51ab0b31de703a26ee663d005c0ff0b2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Place the rows and the columns of a heatmap: compute the final order of each side, and its tree if it has one.  <br /></td></tr>
+<tr class="memitem:a4588f80a9c6311edb531a81ed13e50af" id="r_a4588f80a9c6311edb531a81ed13e50af"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a4588f80a9c6311edb531a81ed13e50af">somegraphs_point_labels_workspace_size</a> (unsigned n_labels, unsigned n_places, unsigned n_markers)</td></tr>
+<tr class="memdesc:a4588f80a9c6311edb531a81ed13e50af"><td class="mdescLeft">&#160;</td><td class="mdescRight">The size of the workspace of <span class="tt"><a class="el" href="#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4" title="Place the labels of points: choose a place for each label, next to its point, so the labels hide each...">somegraphs_place_point_labels</a></span>, given the same counts.  <br /></td></tr>
+<tr class="memitem:a3eb6aca2a6cfbc0190edc5e8c3e9b3e4" id="r_a3eb6aca2a6cfbc0190edc5e8c3e9b3e4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4">somegraphs_place_point_labels</a> (unsigned n_labels, const double *x_per_label, const double *y_per_label, const double *standoff_per_label, const unsigned *shape_per_label, unsigned n_shapes, unsigned n_places, const int32_t *ax_per_place, const int32_t *ay_per_place, const double *cost_per_place, const double *half_width_per_shape, const double *half_height_per_shape, unsigned n_markers, const double *x_per_marker, const double *y_per_marker, const double *radius_per_marker, double plot_width, double plot_height, void *workspace, int32_t *ax_per_label, int32_t *ay_per_label)</td></tr>
+<tr class="memdesc:a3eb6aca2a6cfbc0190edc5e8c3e9b3e4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Place the labels of points: choose a place for each label, next to its point, so the labels hide each other and the markers as little as possible.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
@@ -804,6 +808,193 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Why the heatmap wasn't placed, or <span class="tt"><a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351">SOMEGRAPHS_PLACED</a></span>. </dd></dl>
+
+</div>
+</div>
+<a id="a3eb6aca2a6cfbc0190edc5e8c3e9b3e4" name="a3eb6aca2a6cfbc0190edc5e8c3e9b3e4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4">&#9670;&#160;</a></span>somegraphs_place_point_labels()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void somegraphs_place_point_labels </td>
+          <td>(</td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_labels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>x_per_label</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>y_per_label</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>standoff_per_label</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>shape_per_label</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_shapes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_places</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>ax_per_place</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>ay_per_place</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>cost_per_place</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>half_width_per_shape</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>half_height_per_shape</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_markers</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>x_per_marker</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>y_per_marker</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const double *</td>          <td class="paramname"><span class="paramname"><em>radius_per_marker</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>plot_width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>plot_height</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>ax_per_label</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>ay_per_label</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Place the labels of points: choose a place for each label, next to its point, so the labels hide each other and the markers as little as possible. </p>
+<p>This is the placement of SomeGraphs.js's <span class="tt">place_point_labels</span>, which validates the inputs and computes the shapes. Everything is in pixels from the top left of the plot area.</p>
+<p>Each label has the candidate places of its shape. The shape of a label is its direction, its turn cost, its box and its standoff (the distance from its point at which its line starts). A place is the offset of the center of its box from its point, in whole pixels (<span class="tt">ax</span>, <span class="tt">ay</span>, as Plotly takes them), with its own cost of turning away from the label's direction and of lengthening its line. Plotly draws the line from the point towards the box's center, up to the box's edge.</p>
+<p>A place also costs 1 for each pixel of its box over another label's box or over a marker, and 2 for each pixel outside the plot area. A marker counts as its bounding square times pi / 4. A place costs 100 for each thing its line crosses (another label's line or box, or a marker), and for each line which crosses its box. A label's own marker, whose center is at its point (to a thousandth of a pixel), doesn't count.</p>
+<p>The labels with the fewest places clear of the markers and of the edges are placed first, each in its cheapest place. Then each round moves each label to its cheapest place. It also moves each pair of labels which interact together to their cheapest pair of places, among their current places and their 30 cheapest places by their own costs. This stops when a round changes nothing, or after 20 rounds. Ties go to the earlier label and the earlier place. The costs are added in a fixed order, so the result is the same on every platform.</p>
+<p>An invalid input traps (in WebAssembly, an <span class="tt">unreachable</span>). The host validates the inputs first, so a trap only marks a bug. Every input must be finite, and every label must have a place of a finite cost.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_labels</td><td>The number of labels. </td></tr>
+    <tr><td class="paramname">x_per_label</td><td>The X of the point of each label. </td></tr>
+    <tr><td class="paramname">y_per_label</td><td>The Y of the point of each label. </td></tr>
+    <tr><td class="paramname">standoff_per_label</td><td>The distance from its point at which the line of each label starts, as in its shape. </td></tr>
+    <tr><td class="paramname">shape_per_label</td><td>The index of the shape of each label. One beyond the shapes traps. </td></tr>
+    <tr><td class="paramname">n_shapes</td><td>The number of shapes. </td></tr>
+    <tr><td class="paramname">n_places</td><td>The number of candidate places of each shape. None traps, if there are labels. </td></tr>
+    <tr><td class="paramname">ax_per_place</td><td>The <span class="tt">ax</span> of each place of each shape, at <span class="tt">shape * n_places + place</span>. </td></tr>
+    <tr><td class="paramname">ay_per_place</td><td>The <span class="tt">ay</span> of each place of each shape. </td></tr>
+    <tr><td class="paramname">cost_per_place</td><td>The own cost of each place of each shape: of its turn and of its length. </td></tr>
+    <tr><td class="paramname">half_width_per_shape</td><td>Half the width of the box of each shape. </td></tr>
+    <tr><td class="paramname">half_height_per_shape</td><td>Half the height of the box of each shape. </td></tr>
+    <tr><td class="paramname">n_markers</td><td>The number of markers. </td></tr>
+    <tr><td class="paramname">x_per_marker</td><td>The X of the center of each marker. </td></tr>
+    <tr><td class="paramname">y_per_marker</td><td>The Y of the center of each marker. </td></tr>
+    <tr><td class="paramname">radius_per_marker</td><td>The radius of each marker. </td></tr>
+    <tr><td class="paramname">plot_width</td><td>The width of the plot area. </td></tr>
+    <tr><td class="paramname">plot_height</td><td>The height of the plot area. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt"><a class="el" href="#a4588f80a9c6311edb531a81ed13e50af" title="The size of the workspace of somegraphs_place_point_labels, given the same counts.">somegraphs_point_labels_workspace_size</a></span> bytes, aligned to 8 bytes. </td></tr>
+    <tr><td class="paramname">ax_per_label</td><td>The <span class="tt">ax</span> of the place of each label, to fill. </td></tr>
+    <tr><td class="paramname">ay_per_label</td><td>The <span class="tt">ay</span> of the place of each label, to fill. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a4588f80a9c6311edb531a81ed13e50af" name="a4588f80a9c6311edb531a81ed13e50af"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4588f80a9c6311edb531a81ed13e50af">&#9670;&#160;</a></span>somegraphs_point_labels_workspace_size()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint64_t somegraphs_point_labels_workspace_size </td>
+          <td>(</td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_labels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_places</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_markers</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The size of the workspace of <span class="tt"><a class="el" href="#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4" title="Place the labels of points: choose a place for each label, next to its point, so the labels hide each...">somegraphs_place_point_labels</a></span>, given the same counts. </p>
+<p>The size is in 64 bits, so a host can tell whether it fits in its memory.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_labels</td><td>The number of labels. </td></tr>
+    <tr><td class="paramname">n_places</td><td>The number of candidate places of each label. </td></tr>
+    <tr><td class="paramname">n_markers</td><td>The number of markers. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The size of the workspace, in bytes. </dd></dl>
 
 </div>
 </div>

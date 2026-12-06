@@ -119,18 +119,29 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('internal_8h.ht
 </div>
 <p><a href="internal_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Data Structures</h2></td></tr>
+<tr class="memitem:arena" id="r_arena"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structarena.html">arena</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A bump allocator of a workspace.  <a href="structarena.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
 <tr class="memitem:a0b0f29f517f9d8fa025e95a0df86216b" id="r_a0b0f29f517f9d8fa025e95a0df86216b"><td class="memItemLeft">typedef bool(*)&#160;</td><td class="memItemRight"><a class="el" href="#a0b0f29f517f9d8fa025e95a0df86216b">is_before_function</a>(const void *context, unsigned item, unsigned other_item)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a41de593487a3f5b29631050d5fe7bef9" id="r_a41de593487a3f5b29631050d5fe7bef9"><td class="memItemLeft">void *&#160;</td><td class="memItemRight"><a class="el" href="#a41de593487a3f5b29631050d5fe7bef9">take</a> (struct arena *arena, uint64_t n_items, uint64_t item_size)</td></tr>
+<tr class="memdesc:a41de593487a3f5b29631050d5fe7bef9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Take room for some items of a size from a workspace, aligned to 8 bytes.  <br /></td></tr>
 <tr class="memitem:a6a67004da6c0aa511878fbbb36c1bda2" id="r_a6a67004da6c0aa511878fbbb36c1bda2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a6a67004da6c0aa511878fbbb36c1bda2">merge_sort</a> (unsigned *items, unsigned n_items, unsigned *buffer, <a class="el" href="#a0b0f29f517f9d8fa025e95a0df86216b">is_before_function</a> is_before, const void *context)</td></tr>
 <tr class="memdesc:a6a67004da6c0aa511878fbbb36c1bda2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sort items stably, by a bottom-up merge sort.  <br /></td></tr>
 <tr class="memitem:a49af4f0423eaa03271fabe369512df0c" id="r_a49af4f0423eaa03271fabe369512df0c"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a49af4f0423eaa03271fabe369512df0c">prepare_entries</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="somegraphs_8h.html#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, double *workspace)</td></tr>
 <tr class="memdesc:a49af4f0423eaa03271fabe369512df0c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepare the entries for computing their distances one pair at a time (see <span class="tt"><a class="el" href="#a08010735c591a98352ea58f4b44e8896" title="The distance between 2 entries.">entries_distance</a></span>).  <br /></td></tr>
 <tr class="memitem:a08010735c591a98352ea58f4b44e8896" id="r_a08010735c591a98352ea58f4b44e8896"><td class="memItemLeft">float&#160;</td><td class="memItemRight"><a class="el" href="#a08010735c591a98352ea58f4b44e8896">entries_distance</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="somegraphs_8h.html#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, const double *workspace, unsigned entry, unsigned other_entry)</td></tr>
 <tr class="memdesc:a08010735c591a98352ea58f4b44e8896"><td class="mdescLeft">&#160;</td><td class="mdescRight">The distance between 2 entries.  <br /></td></tr>
+<tr class="memitem:a5c4c5bd633d8acc74723f7f9f126d7b5" id="r_a5c4c5bd633d8acc74723f7f9f126d7b5"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5c4c5bd633d8acc74723f7f9f126d7b5">is_segment_over_circle</a> (double start_x, double start_y, double end_x, double end_y, double center_x, double center_y, double radius)</td></tr>
+<tr class="memdesc:a5c4c5bd633d8acc74723f7f9f126d7b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a segment passes over a circle (touching doesn't count).  <br /></td></tr>
+<tr class="memitem:ace0f7ae807b9a47feba5f82fea7464f4" id="r_ace0f7ae807b9a47feba5f82fea7464f4"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ace0f7ae807b9a47feba5f82fea7464f4">do_segments_cross</a> (double first_start_x, double first_start_y, double first_end_x, double first_end_y, double second_start_x, double second_start_y, double second_end_x, double second_end_y)</td></tr>
+<tr class="memdesc:ace0f7ae807b9a47feba5f82fea7464f4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether two segments cross (touching doesn't count).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The functions which the C sources share. They aren't exported from the WebAssembly module. </p>
@@ -151,6 +162,74 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="ace0f7ae807b9a47feba5f82fea7464f4" name="ace0f7ae807b9a47feba5f82fea7464f4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ace0f7ae807b9a47feba5f82fea7464f4">&#9670;&#160;</a></span>do_segments_cross()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool do_segments_cross </td>
+          <td>(</td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>first_start_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>first_start_y</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>first_end_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>first_end_y</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>second_start_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>second_start_y</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>second_end_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>second_end_y</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether two segments cross (touching doesn't count). </p>
+<p>Segments whose bounding boxes don't overlap don't cross, even if they are so nearly on one line that the rounding of their turns would see them cross.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">first_start_x</td><td>The X of the first segment's start. </td></tr>
+    <tr><td class="paramname">first_start_y</td><td>The Y of the first segment's start. </td></tr>
+    <tr><td class="paramname">first_end_x</td><td>The X of the first segment's end. </td></tr>
+    <tr><td class="paramname">first_end_y</td><td>The Y of the first segment's end. </td></tr>
+    <tr><td class="paramname">second_start_x</td><td>The X of the second segment's start. </td></tr>
+    <tr><td class="paramname">second_start_y</td><td>The Y of the second segment's start. </td></tr>
+    <tr><td class="paramname">second_end_x</td><td>The X of the second segment's end. </td></tr>
+    <tr><td class="paramname">second_end_y</td><td>The Y of the second segment's end. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether the segments cross. </dd></dl>
+
+</div>
+</div>
 <a id="a08010735c591a98352ea58f4b44e8896" name="a08010735c591a98352ea58f4b44e8896"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a08010735c591a98352ea58f4b44e8896">&#9670;&#160;</a></span>entries_distance()</h2>
 
@@ -210,6 +289,68 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The distance between the entries. </dd></dl>
+
+</div>
+</div>
+<a id="a5c4c5bd633d8acc74723f7f9f126d7b5" name="a5c4c5bd633d8acc74723f7f9f126d7b5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5c4c5bd633d8acc74723f7f9f126d7b5">&#9670;&#160;</a></span>is_segment_over_circle()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool is_segment_over_circle </td>
+          <td>(</td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>start_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>start_y</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>end_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>end_y</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>center_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>center_y</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>radius</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether a segment passes over a circle (touching doesn't count). </p>
+<p>A segment of no length is over the circle if its point is.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">start_x</td><td>The X of the segment's start. </td></tr>
+    <tr><td class="paramname">start_y</td><td>The Y of the segment's start. </td></tr>
+    <tr><td class="paramname">end_x</td><td>The X of the segment's end. </td></tr>
+    <tr><td class="paramname">end_y</td><td>The Y of the segment's end. </td></tr>
+    <tr><td class="paramname">center_x</td><td>The X of the circle's center. </td></tr>
+    <tr><td class="paramname">center_y</td><td>The Y of the circle's center. </td></tr>
+    <tr><td class="paramname">radius</td><td>The circle's radius. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether the segment is over the circle. </dd></dl>
 
 </div>
 </div>
@@ -308,6 +449,43 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>-1 if the entries are ready, otherwise the index of the first bad entry. </dd></dl>
+
+</div>
+</div>
+<a id="a41de593487a3f5b29631050d5fe7bef9" name="a41de593487a3f5b29631050d5fe7bef9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a41de593487a3f5b29631050d5fe7bef9">&#9670;&#160;</a></span>take()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void * take </td>
+          <td>(</td>
+          <td class="paramtype">struct <a class="el" href="structarena.html">arena</a> *</td>          <td class="paramname"><span class="paramname"><em>arena</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint64_t</td>          <td class="paramname"><span class="paramname"><em>n_items</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint64_t</td>          <td class="paramname"><span class="paramname"><em>item_size</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Take room for some items of a size from a workspace, aligned to 8 bytes. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">arena</td><td>The allocator of the workspace. </td></tr>
+    <tr><td class="paramname">n_items</td><td>The number of items. </td></tr>
+    <tr><td class="paramname">item_size</td><td>The size of each item, in bytes. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The room, or <span class="tt">NULL</span> if the arena has no base. </dd></dl>
 
 </div>
 </div>

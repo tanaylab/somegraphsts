@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "internal.h"
 #include "simd.h"
 #include "somegraphs.h"
 
@@ -27,15 +28,7 @@ _Static_assert(sizeof(struct somegraphs_heatmap_side) == 23 * sizeof(uint32_t), 
 // The number of passes over the sides which places both, when each may wait for the other once.
 #define N_PASSES 3
 
-// A bump allocator of the workspace. Without a base, it only counts the bytes, so the size of the workspace and its
-// layout come from the same code.
-struct arena {
-    char *base;
-    uint64_t n_bytes;
-};
-
-// Take room for some items of a size, aligned to 8 bytes. Without a base, the result is NULL.
-static void *take(struct arena *arena, uint64_t n_items, uint64_t item_size) {
+void *take(struct arena *arena, uint64_t n_items, uint64_t item_size) {
     void *pointer = arena->base == NULL ? NULL : arena->base + arena->n_bytes;
     arena->n_bytes += ((n_items * item_size) + 7U) & ~(uint64_t)7U;
     return pointer;

@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['is_5fhidden_5fincluded_0',['is_hidden_included',['../structsomegraphs__heatmap__side.html#ab520d6163623d415477f828ef8ba20d4',1,'somegraphs_heatmap_side']]]
+  ['heights_0',['heights',['../structsomegraphs__heatmap__side.html#a30026cf8a08ccfa24f9d91008971da78',1,'somegraphs_heatmap_side']]]
 ];

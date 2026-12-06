@@ -9,6 +9,28 @@
 
 #include "somegraphs.h"
 
+/**
+ * @brief A bump allocator of a workspace.
+ *
+ * Without a base, it only counts the bytes, so the size of a workspace and its layout come from the same code.
+ */
+struct arena {
+    /** The start of the workspace, or `NULL` to only count the bytes. */
+    char *base;
+    /** The number of bytes taken so far. */
+    uint64_t n_bytes;
+};
+
+/**
+ * @brief Take room for some items of a size from a workspace, aligned to 8 bytes.
+ *
+ * @param arena The allocator of the workspace.
+ * @param n_items The number of items.
+ * @param item_size The size of each item, in bytes.
+ * @return The room, or `NULL` if the arena has no base.
+ */
+void *take(struct arena *arena, uint64_t n_items, uint64_t item_size);
+
 /** Whether an item goes before another in a sort, given the context of the sort. */
 typedef bool (*is_before_function)(const void *context, unsigned item, unsigned other_item);
 
@@ -56,5 +78,41 @@ int prepare_entries(const float *values, unsigned n_entries, unsigned n_features
  */
 float entries_distance(const float *values, unsigned n_entries, unsigned n_features, enum somegraphs_metric metric,
                        const double *workspace, unsigned entry, unsigned other_entry);
+
+/**
+ * @brief Whether a segment passes over a circle (touching doesn't count).
+ *
+ * A segment of no length is over the circle if its point is.
+ *
+ * @param start_x The X of the segment's start.
+ * @param start_y The Y of the segment's start.
+ * @param end_x The X of the segment's end.
+ * @param end_y The Y of the segment's end.
+ * @param center_x The X of the circle's center.
+ * @param center_y The Y of the circle's center.
+ * @param radius The circle's radius.
+ * @return Whether the segment is over the circle.
+ */
+bool is_segment_over_circle(double start_x, double start_y, double end_x, double end_y, double center_x,
+                            double center_y, double radius);
+
+/**
+ * @brief Whether two segments cross (touching doesn't count).
+ *
+ * Segments whose bounding boxes don't overlap don't cross, even if they are so nearly on one line that the rounding of
+ * their turns would see them cross.
+ *
+ * @param first_start_x The X of the first segment's start.
+ * @param first_start_y The Y of the first segment's start.
+ * @param first_end_x The X of the first segment's end.
+ * @param first_end_y The Y of the first segment's end.
+ * @param second_start_x The X of the second segment's start.
+ * @param second_start_y The Y of the second segment's start.
+ * @param second_end_x The X of the second segment's end.
+ * @param second_end_y The Y of the second segment's end.
+ * @return Whether the segments cross.
+ */
+bool do_segments_cross(double first_start_x, double first_start_y, double first_end_x, double first_end_y,
+                       double second_start_x, double second_start_y, double second_end_x, double second_end_y);
 
 #endif

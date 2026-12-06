@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['entries_5fdistance_0',['entries_distance',['../internal_8h.html#a08010735c591a98352ea58f4b44e8896',1,'internal.h']]]
+  ['base_0',['base',['../structarena.html#a01125d3e38c9418ac7c2d9426fc10a3a',1,'arena']]]
 ];

@@ -53,6 +53,8 @@ var somegraphs_8h =
     [ "somegraphs_left_first_order", "somegraphs_8h.html#a0e79e5a18df5fe2633226d5845d3f980", null ],
     [ "somegraphs_pairwise_distances_f32", "somegraphs_8h.html#a6967b98129b02ad519af853874f3f667", null ],
     [ "somegraphs_place_heatmap_f32", "somegraphs_8h.html#a51ab0b31de703a26ee663d005c0ff0b2", null ],
+    [ "somegraphs_place_point_labels", "somegraphs_8h.html#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4", null ],
+    [ "somegraphs_point_labels_workspace_size", "somegraphs_8h.html#a4588f80a9c6311edb531a81ed13e50af", null ],
     [ "somegraphs_positions_order", "somegraphs_8h.html#a5f5bfb77ef9ff9b31fd651edd87f6e78", null ],
     [ "somegraphs_r_compatible_order_f32", "somegraphs_8h.html#a752b82806a81a209ece5d8b090b8ac16", null ],
     [ "somegraphs_slant_f32", "somegraphs_8h.html#a938f53c78ffc5a6e0ffb98624f6a6677", null ],

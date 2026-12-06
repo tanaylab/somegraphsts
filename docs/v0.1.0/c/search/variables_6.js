@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['n_5farrange_5fby_5ffeatures_0',['n_arrange_by_features',['../structsomegraphs__heatmap__side.html#abcbf5b15c0a09be7d1cacbf85ca11495',1,'somegraphs_heatmap_side']]]
+  ['mask_0',['mask',['../structsomegraphs__heatmap__side.html#a461c7ff815a1ce0eee53674f9ae2d770',1,'somegraphs_heatmap_side']]],
+  ['metric_1',['metric',['../structsomegraphs__heatmap__side.html#adf178214788468bf7226603714b238de',1,'somegraphs_heatmap_side']]]
 ];

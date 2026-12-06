@@ -7,9 +7,11 @@ import {
     type ClusteringLevel,
     gruvaeus_wainer_order,
     type HeatmapSideInputs,
+    type LabelPlaces,
     left_first_order,
     pairwise_distances,
     place_heatmap_arrays,
+    place_point_labels_arrays,
     positions_order,
     r_compatible_order,
     type SidePlacementArrays,
@@ -448,6 +450,79 @@ async function print_placements(): Promise<void> {
     }
 }
 
+// The numbers of the shapes and of the places of each shape of the printed placements of labels, as in
+// c/test/test_label_placement.c.
+const PRINTED_SHAPES_COUNT = 3;
+const PRINTED_PLACES_COUNT = 48;
+
+// A 32-bit linear congruential generator (Numerical Recipes constants), as `random_below` of the C tests: a random
+// number below a bound.
+function random_below(state: { value: number }, bound: number): number {
+    state.value = (Math.imul(state.value, 1664525) + 1013904223) >>> 0;
+    return Math.floor(((state.value >>> 8) * bound) / 16777216);
+}
+
+// Print the offsets of the labels of the printed case of each number of labels, as `test_label_placement --print`
+// does, which generates the same case (see `set_printed_case` there).
+function print_label_placements(): void {
+    for (const n_labels of DETERMINISM_N_ENTRIES) {
+        const state = { value: 12345 };
+        const places_per_shape: LabelPlaces[] = [];
+        for (let shape = 0; shape < PRINTED_SHAPES_COUNT; shape += 1) {
+            const half_width = 2 + random_below(state, 80) / 4;
+            const half_height = 2 + random_below(state, 40) / 4;
+            const places = {
+                half_width,
+                half_height,
+                ax_per_place: new Int32Array(PRINTED_PLACES_COUNT),
+                ay_per_place: new Int32Array(PRINTED_PLACES_COUNT),
+                cost_per_place: new Float64Array(PRINTED_PLACES_COUNT),
+            };
+            for (let place = 0; place < PRINTED_PLACES_COUNT; place += 1) {
+                places.ax_per_place[place] = random_below(state, 161) - 80;
+                places.ay_per_place[place] = random_below(state, 161) - 80;
+                if (places.ax_per_place[place] === 0 && places.ay_per_place[place] === 0) {
+                    places.ay_per_place[place] = 1;
+                }
+                places.cost_per_place[place] = random_below(state, 400) / 8;
+            }
+            places_per_shape.push(places);
+        }
+        const x_per_label: number[] = [];
+        const y_per_label: number[] = [];
+        const standoff_per_label: number[] = [];
+        const shape_per_label: number[] = [];
+        for (let label = 0; label < n_labels; label += 1) {
+            x_per_label.push(random_below(state, 800) / 4);
+            y_per_label.push(random_below(state, 600) / 4);
+            standoff_per_label.push(random_below(state, 16) / 2);
+            shape_per_label.push(random_below(state, PRINTED_SHAPES_COUNT));
+        }
+        const x_per_marker: number[] = [];
+        const y_per_marker: number[] = [];
+        const radius_per_marker: number[] = [];
+        for (let marker = 0; marker < 2 * n_labels; marker += 1) {
+            x_per_marker.push(random_below(state, 800) / 4);
+            y_per_marker.push(random_below(state, 600) / 4);
+            radius_per_marker.push(random_below(state, 40) / 4);
+        }
+        const [ax_per_label, ay_per_label] = place_point_labels_arrays({
+            x_per_label,
+            y_per_label,
+            standoff_per_label,
+            shape_per_label,
+            places_per_shape,
+            x_per_marker,
+            y_per_marker,
+            radius_per_marker,
+            plot_width: 200,
+            plot_height: 150,
+        });
+        const offsets = Array.from(ax_per_label, (ax, label) => ` ${String(ax)} ${String(ay_per_label[label])}`);
+        console.log(`Labels ${String(n_labels)}${offsets.join("")}`);
+    }
+}
+
 if (import.meta.main) {
     const [test_name, ...extra] = process.argv.slice(2);
     if (test_name === "test_sum" && extra.length === 0) {
@@ -462,10 +537,12 @@ if (import.meta.main) {
         await print_slants();
     } else if (test_name === "test_placement" && extra.length === 0) {
         await print_placements();
+    } else if (test_name === "test_label_placement" && extra.length === 0) {
+        print_label_placements();
     } else {
         throw new Error(
             "usage: node ts/test/determinism.ts " +
-                "test_sum|test_distances|test_clustering|test_orders|test_slanting|test_placement",
+                "test_sum|test_distances|test_clustering|test_orders|test_slanting|test_placement|test_label_placement",
         );
     }
 }

@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['prepare_5fentries_0',['prepare_entries',['../internal_8h.html#a49af4f0423eaa03271fabe369512df0c',1,'internal.h']]]
+  ['n_5farrange_5fby_5ffeatures_0',['n_arrange_by_features',['../structsomegraphs__heatmap__side.html#abcbf5b15c0a09be7d1cacbf85ca11495',1,'somegraphs_heatmap_side']]],
+  ['n_5fbytes_1',['n_bytes',['../structarena.html#aa5f20aac152e715cfec4d6c34e200662',1,'arena']]]
 ];

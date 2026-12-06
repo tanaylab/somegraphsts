@@ -529,4 +529,73 @@ enum somegraphs_placement_failure somegraphs_place_heatmap_f32(const float *entr
                                                                const struct somegraphs_heatmap_side *columns,
                                                                void *workspace, unsigned *failure_where);
 
+/**
+ * @brief The size of the workspace of `somegraphs_place_point_labels`, given the same counts.
+ *
+ * The size is in 64 bits, so a host can tell whether it fits in its memory.
+ *
+ * @param n_labels The number of labels.
+ * @param n_places The number of candidate places of each label.
+ * @param n_markers The number of markers.
+ * @return The size of the workspace, in bytes.
+ */
+uint64_t somegraphs_point_labels_workspace_size(unsigned n_labels, unsigned n_places, unsigned n_markers);
+
+/**
+ * @brief Place the labels of points: choose a place for each label, next to its point, so the labels hide each other
+ * and the markers as little as possible.
+ *
+ * This is the placement of SomeGraphs.js's `place_point_labels`, which validates the inputs and computes the shapes.
+ * Everything is in pixels from the top left of the plot area.
+ *
+ * Each label has the candidate places of its shape. The shape of a label is its direction, its turn cost, its box and
+ * its standoff (the distance from its point at which its line starts). A place is the offset of the center of its box
+ * from its point, in whole pixels (`ax`, `ay`, as Plotly takes them), with its own cost of turning away from the
+ * label's direction and of lengthening its line. Plotly draws the line from the point towards the box's center, up to
+ * the box's edge.
+ *
+ * A place also costs 1 for each pixel of its box over another label's box or over a marker, and 2 for each pixel
+ * outside the plot area. A marker counts as its bounding square times pi / 4. A place costs 100 for each thing its line
+ * crosses (another label's line or box, or a marker), and for each line which crosses its box. A label's own marker,
+ * whose center is at its point (to a thousandth of a pixel), doesn't count.
+ *
+ * The labels with the fewest places clear of the markers and of the edges are placed first, each in its cheapest place.
+ * Then each round moves each label to its cheapest place. It also moves each pair of labels which interact together to
+ * their cheapest pair of places, among their current places and their 30 cheapest places by their own costs. This
+ * stops when a round changes nothing, or after 20 rounds. Ties go to the earlier label and the earlier place. The costs
+ * are added in a fixed order, so the result is the same on every platform.
+ *
+ * An invalid input traps (in WebAssembly, an `unreachable`). The host validates the inputs first, so a trap only marks
+ * a bug. Every input must be finite, and every label must have a place of a finite cost.
+ *
+ * @param n_labels The number of labels.
+ * @param x_per_label The X of the point of each label.
+ * @param y_per_label The Y of the point of each label.
+ * @param standoff_per_label The distance from its point at which the line of each label starts, as in its shape.
+ * @param shape_per_label The index of the shape of each label. One beyond the shapes traps.
+ * @param n_shapes The number of shapes.
+ * @param n_places The number of candidate places of each shape. None traps, if there are labels.
+ * @param ax_per_place The `ax` of each place of each shape, at `shape * n_places + place`.
+ * @param ay_per_place The `ay` of each place of each shape.
+ * @param cost_per_place The own cost of each place of each shape: of its turn and of its length.
+ * @param half_width_per_shape Half the width of the box of each shape.
+ * @param half_height_per_shape Half the height of the box of each shape.
+ * @param n_markers The number of markers.
+ * @param x_per_marker The X of the center of each marker.
+ * @param y_per_marker The Y of the center of each marker.
+ * @param radius_per_marker The radius of each marker.
+ * @param plot_width The width of the plot area.
+ * @param plot_height The height of the plot area.
+ * @param workspace Room for `somegraphs_point_labels_workspace_size` bytes, aligned to 8 bytes.
+ * @param ax_per_label The `ax` of the place of each label, to fill.
+ * @param ay_per_label The `ay` of the place of each label, to fill.
+ */
+void somegraphs_place_point_labels(unsigned n_labels, const double *x_per_label, const double *y_per_label,
+                                   const double *standoff_per_label, const unsigned *shape_per_label, unsigned n_shapes,
+                                   unsigned n_places, const int32_t *ax_per_place, const int32_t *ay_per_place,
+                                   const double *cost_per_place, const double *half_width_per_shape,
+                                   const double *half_height_per_shape, unsigned n_markers, const double *x_per_marker,
+                                   const double *y_per_marker, const double *radius_per_marker, double plot_width,
+                                   double plot_height, void *workspace, int32_t *ax_per_label, int32_t *ay_per_label);
+
 #endif

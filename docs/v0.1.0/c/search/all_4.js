@@ -1,6 +1,11 @@
 var searchData=
 [
-  ['internal_2eh_0',['internal.h',['../internal_8h.html',1,'']]],
-  ['is_5fbefore_5ffunction_1',['is_before_function',['../internal_8h.html#a0b0f29f517f9d8fa025e95a0df86216b',1,'internal.h']]],
-  ['is_5fhidden_5fincluded_2',['is_hidden_included',['../structsomegraphs__heatmap__side.html#ab520d6163623d415477f828ef8ba20d4',1,'somegraphs_heatmap_side']]]
+  ['given_5fheights_0',['given_heights',['../structsomegraphs__heatmap__side.html#a582a0183ee48bf71300ed63fb9b43c0e',1,'somegraphs_heatmap_side']]],
+  ['given_5flefts_1',['given_lefts',['../structsomegraphs__heatmap__side.html#acb4f81a6b8acc3a46bc13652ac797ab5',1,'somegraphs_heatmap_side']]],
+  ['given_5forder_2',['given_order',['../structsomegraphs__heatmap__side.html#a33217e31e9e8be741ebce115f15cf145',1,'somegraphs_heatmap_side']]],
+  ['given_5frights_3',['given_rights',['../structsomegraphs__heatmap__side.html#a0fa3a8df6ca29998e6ffe1ba13a36848',1,'somegraphs_heatmap_side']]],
+  ['given_5fsizes_4',['given_sizes',['../structsomegraphs__heatmap__side.html#a8051c4579386865689ff8e55b89a3fd3',1,'somegraphs_heatmap_side']]],
+  ['given_5ftree_5forder_5',['given_tree_order',['../structsomegraphs__heatmap__side.html#a57572a2442012e611cc7f9ee0b2b5ffc',1,'somegraphs_heatmap_side']]],
+  ['groups_6',['groups',['../structsomegraphs__heatmap__side.html#aa9c5e7ace45c52c5d2978853b82bfe26',1,'somegraphs_heatmap_side']]],
+  ['groups_5flevel_7',['groups_level',['../structsomegraphs__heatmap__side.html#a7dc427890328898e2fd07fb212bf705f',1,'somegraphs_heatmap_side']]]
 ];

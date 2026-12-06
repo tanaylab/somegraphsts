@@ -5,8 +5,6 @@ import { describe, it } from "node:test";
 
 import {
     box_edge_distance,
-    do_segments_cross,
-    is_segment_over_circle,
     LABEL_ANY_TURN_COST,
     label_direction_angle,
     LABEL_MAX_COORDINATE,
@@ -16,7 +14,13 @@ import {
     place_point_labels,
     type PointLabelsPlacementInputs,
 } from "../src/render/label_placement.ts";
-import { LABEL_DIRECTIONS, label_placement_case_inputs, type LabelPlacementCase } from "./label_placement_cases.ts";
+import {
+    LABEL_DIRECTIONS,
+    label_placement_case_inputs,
+    type LabelPlacementCase,
+    type LabelPointsLayout,
+} from "./label_placement_cases.ts";
+import { reference_place_point_labels } from "./label_placement_reference.ts";
 
 // The random cases of the placement of labels, and the offsets of their labels. A placement which adds every cost, even
 // those which are exactly 0, gives the same offsets. The cases have crowds, lines along one line, labels of one point,
@@ -155,50 +159,6 @@ describe("box_edge_distance", () => {
     });
 });
 
-describe("is_segment_over_circle", () => {
-    it("is over a circle the segment passes through", () => {
-        assert.ok(is_segment_over_circle(0, 0, 10, 0, 5, 1, 2));
-        assert.ok(!is_segment_over_circle(0, 0, 10, 0, 5, 3, 2));
-    });
-
-    it("is over a circle beyond its end only if its end is", () => {
-        assert.ok(is_segment_over_circle(0, 0, 10, 0, 11, 0, 2));
-        assert.ok(!is_segment_over_circle(0, 0, 10, 0, 13, 0, 2));
-    });
-
-    it("is over a circle for a segment of no length if its point is", () => {
-        assert.ok(is_segment_over_circle(0, 0, 0, 0, 1, 0, 2));
-        assert.ok(!is_segment_over_circle(0, 0, 0, 0, 3, 0, 2));
-    });
-});
-
-describe("do_segments_cross", () => {
-    it("is true for segments which cross", () => {
-        assert.ok(do_segments_cross(0, 0, 10, 10, 0, 10, 10, 0));
-    });
-
-    it("is false for segments which only touch", () => {
-        assert.ok(!do_segments_cross(0, 0, 10, 0, 5, 0, 5, 10));
-        assert.ok(!do_segments_cross(0, 0, 10, 10, 10, 10, 20, 0));
-    });
-
-    // The segments are nearly on one line, and far apart. The rounding of their turns sees each cross the other's line.
-    it("is false for segments far apart on nearly one line", () => {
-        assert.ok(
-            !do_segments_cross(
-                92.4809070401712,
-                177.7624858846366,
-                -0.6741354343309549,
-                92.99139723283965,
-                -508.72513207173654,
-                -369.3350097071994,
-                -418.96109090194216,
-                -287.6497322426865,
-            ),
-        );
-    });
-});
-
 describe("place_point_labels", () => {
     // The shortest line, in the label's direction: 5 for the standoff, 10 for the line, and half the box.
     it("places a label alone on the shortest line in its direction", () => {
@@ -310,7 +270,7 @@ describe("place_point_labels", () => {
             Array.from({ length: count }, (_value, index) => number_of(index + 1));
         const x_per_label = [...numbers(n_labels - 4, (index) => 150 + 40 * Math.sin(1.7 * index)), 2, 298, 150, 5];
         const y_per_label = [...numbers(n_labels - 4, (index) => 120 + 30 * Math.cos(2.3 * index)), 3, 120, 238, 236];
-        const placement = place_point_labels({
+        const inputs: PointLabelsPlacementInputs = {
             x_per_label,
             y_per_label,
             angle_per_label: LABEL_DIRECTIONS.map((direction, index) =>
@@ -330,21 +290,93 @@ describe("place_point_labels", () => {
             radius_per_marker: numbers(n_labels + 40, () => 6.5),
             plot_width,
             plot_height,
-        });
-        assert.deepEqual(placement, [
+        };
+        const expected = [
             [35, 10, -47, 19, 41, -60, 6, -6, 0, 4, 1, 0, -26, -64, -4, 42, -37, -59, 23, 32, -25, -32, 33],
             [19, -94, -26, 27, 34, 7, -23, 37, 29, -51, 23, -53, 68, 36, -33, 5, -21, -6, 46, 6, 10, -5, -4],
-        ]);
+        ];
+        assert.deepEqual(place_point_labels(inputs), expected);
+        assert.deepEqual(reference_place_point_labels(inputs), expected);
     });
 
     it("places the labels of random cases exactly as when it adds every cost", () => {
         for (const { ax_per_label, ay_per_label, ...label_case } of FIXTURE.cases) {
-            assert.deepEqual(
-                place_point_labels(label_placement_case_inputs(label_case)),
-                [ax_per_label, ay_per_label],
-                JSON.stringify(label_case),
-            );
+            const inputs = label_placement_case_inputs(label_case);
+            assert.deepEqual(place_point_labels(inputs), [ax_per_label, ay_per_label], JSON.stringify(label_case));
+            assert.deepEqual(reference_place_point_labels(inputs), [ax_per_label, ay_per_label]);
         }
+    });
+
+    // Each layout with up to 100 labels, with seeds apart from those of the recorded cases.
+    it("places the labels of random cases exactly as the TypeScript placement", () => {
+        const layouts: readonly LabelPointsLayout[] = ["scattered", "crowd", "line", "duplicates", "far"];
+        let seed = 1000;
+        for (const layout of layouts) {
+            for (const n_labels of [1, 3, 10, 40, 100]) {
+                const label_case = { seed, n_labels, layout };
+                const inputs = label_placement_case_inputs(label_case);
+                assert.deepEqual(
+                    place_point_labels(inputs),
+                    reference_place_point_labels(inputs),
+                    JSON.stringify(label_case),
+                );
+                seed += 1;
+            }
+        }
+    });
+
+    // Boxes and standoffs from none to the largest size, around points in the middle and far from the origin, and a
+    // marker of the largest size.
+    it("places labels of extreme sizes exactly as the TypeScript placement", () => {
+        for (const offset of [0, -LABEL_MAX_COORDINATE + 30_000, LABEL_MAX_COORDINATE - 30_000]) {
+            const inputs: PointLabelsPlacementInputs = {
+                x_per_label: [offset + 100, offset + 120, offset + 20_000],
+                y_per_label: [100, 90, 50],
+                angle_per_label: [90, -180, 33.3],
+                turn_cost_per_label: [LABEL_TURN_COST, LABEL_ANY_TURN_COST, 0],
+                width_per_label: [LABEL_MAX_SIZE, 0, 37.5],
+                height_per_label: [0, LABEL_MAX_SIZE, 12],
+                standoff_per_label: [LABEL_MAX_SIZE, 0, 3.5],
+                x_per_marker: [offset + 100, offset + 300, offset + 19_990],
+                y_per_marker: [100, 300, 45],
+                radius_per_marker: [0, 40, 2],
+                plot_width: 40_000,
+                plot_height: 30_000,
+            };
+            assert.deepEqual(place_point_labels(inputs), reference_place_point_labels(inputs), String(offset));
+        }
+        const inputs: PointLabelsPlacementInputs = {
+            ...two_labels,
+            x_per_marker: [80, 120, 5_000],
+            y_per_marker: [100, 100, -9_950],
+            radius_per_marker: [5, 5, LABEL_MAX_SIZE],
+        };
+        assert.deepEqual(place_point_labels(inputs), reference_place_point_labels(inputs));
+    });
+
+    // Labels of more shapes than the cache of the places of the shapes holds empty it, which changes no placement.
+    it("places labels the same after the cache of their places is emptied", () => {
+        const inputs = label_placement_case_inputs({ seed: 7, n_labels: 12, layout: "scattered" });
+        const placement = place_point_labels(inputs);
+        const n_labels = 2_001;
+        const per_label = (value_of: (label_index: number) => number): number[] =>
+            Array.from({ length: n_labels }, (_value, label_index) => value_of(label_index));
+        const far_apart = place_point_labels({
+            x_per_label: per_label((label_index) => 1_000 * (label_index + 1)),
+            y_per_label: per_label(() => 500),
+            angle_per_label: per_label((label_index) => -180 + label_index / 10),
+            turn_cost_per_label: per_label(() => LABEL_TURN_COST),
+            width_per_label: per_label(() => 20),
+            height_per_label: per_label(() => 10),
+            standoff_per_label: per_label(() => 5),
+            x_per_marker: [],
+            y_per_marker: [],
+            radius_per_marker: [],
+            plot_width: 1_000 * (n_labels + 1),
+            plot_height: 1_000,
+        });
+        assert.equal(far_apart[0].length, n_labels);
+        assert.deepEqual(place_point_labels(inputs), placement);
     });
 
     it("places no labels", () => {

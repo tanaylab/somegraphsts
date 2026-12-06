@@ -101,6 +101,30 @@ interface SomeGraphsExports {
         workspace: number,
         failure_where: number,
     ): number;
+    somegraphs_point_labels_workspace_size(n_labels: number, n_places: number, n_markers: number): bigint;
+    somegraphs_place_point_labels(
+        n_labels: number,
+        x_per_label: number,
+        y_per_label: number,
+        standoff_per_label: number,
+        shape_per_label: number,
+        n_shapes: number,
+        n_places: number,
+        ax_per_place: number,
+        ay_per_place: number,
+        cost_per_place: number,
+        half_width_per_shape: number,
+        half_height_per_shape: number,
+        n_markers: number,
+        x_per_marker: number,
+        y_per_marker: number,
+        radius_per_marker: number,
+        plot_width: number,
+        plot_height: number,
+        workspace: number,
+        ax_per_label: number,
+        ay_per_label: number,
+    ): void;
 }
 
 // The values of the C `enum somegraphs_metric`, by the names of the metrics.
@@ -151,22 +175,28 @@ interface SomeGraphsModule {
     scratch_offset: number;
 }
 
-let module_promise: Promise<SomeGraphsModule> | null = null;
+// The one instance of the module, once it is compiled.
+let compiled: SomeGraphsModule | null = null;
 
-// The module, instantiating it on the first use.
-function loaded_module(): Promise<SomeGraphsModule> {
-    if (module_promise === null) {
+// The module, compiling and instantiating it synchronously on its first use, so every function shares one instance,
+// and the synchronous ones need no setup.
+function compiled_module(): SomeGraphsModule {
+    if (compiled === null) {
         const text = atob(SOMEGRAPHS_WASM_BASE64);
         const bytes = new Uint8Array(text.length);
         for (let index = 0; index < text.length; index += 1) {
             bytes[index] = text.charCodeAt(index);
         }
-        module_promise = WebAssembly.instantiate(bytes).then((source) => {
-            const exports = source.instance.exports as unknown as SomeGraphsExports;
-            return { exports, scratch_offset: exports.memory.buffer.byteLength };
-        });
+        const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+        const exports = instance.exports as unknown as SomeGraphsExports;
+        compiled = { exports, scratch_offset: exports.memory.buffer.byteLength };
     }
-    return module_promise;
+    return compiled;
+}
+
+// The module, for the functions whose API is asynchronous.
+function loaded_module(): Promise<SomeGraphsModule> {
+    return Promise.resolve(compiled_module());
 }
 
 // Give the byte offset of a scratch region of (at least) `n_bytes`, growing the memory only if it is too small.
@@ -1260,4 +1290,156 @@ function placement_failure_error(inputs: HeatmapInputs, failure: number, side: H
         );
     }
     return new Error(`internal error: the failure ${String(failure)} of placing a heatmap`); // UNTESTED
+}
+
+/** The candidate places of the labels of one shape, for {@link place_point_labels_arrays}. */
+export interface LabelPlaces {
+    /** Half the width of the box of the labels. */
+    readonly half_width: number;
+    /** Half the height of the box of the labels. */
+    readonly half_height: number;
+    /** The horizontal offset, in whole pixels, of the center of the box of each place from its point. */
+    readonly ax_per_place: Int32Array;
+    /** The vertical offset, in whole pixels (down), of the center of the box of each place from its point. */
+    readonly ay_per_place: Int32Array;
+    /** The cost of each place of turning away from the direction of the labels, and of lengthening their lines. */
+    readonly cost_per_place: Float64Array;
+}
+
+/**
+ * The labels of points, the markers and the plot area, for {@link place_point_labels_arrays}. All are in pixels from
+ * the top left of the plot area.
+ */
+export interface PointLabelsArrays {
+    /** The X of the point of each label. */
+    readonly x_per_label: ArrayLike<number>;
+    /** The Y of the point of each label. */
+    readonly y_per_label: ArrayLike<number>;
+    /** The distance from its point at which the line of each label starts, as in its shape. */
+    readonly standoff_per_label: ArrayLike<number>;
+    /** The index of the shape of each label in the `places_per_shape`. */
+    readonly shape_per_label: ArrayLike<number>;
+    /** The candidate places of each shape, all with the same number of places. */
+    readonly places_per_shape: readonly LabelPlaces[];
+    /** The X of the center of each marker. */
+    readonly x_per_marker: ArrayLike<number>;
+    /** The Y of the center of each marker. */
+    readonly y_per_marker: ArrayLike<number>;
+    /** The radius of each marker. */
+    readonly radius_per_marker: ArrayLike<number>;
+    /** The width of the plot area. */
+    readonly plot_width: number;
+    /** The height of the plot area. */
+    readonly plot_height: number;
+}
+
+/**
+ * Place the labels of points in the SomeGraphs WebAssembly module: choose one of the candidate places of each label
+ * (see `somegraphs_place_point_labels` in the C API). The module is compiled on its first use, so this needs no setup.
+ *
+ * The inputs must be valid (see `place_point_labels`): finite, so every label has a place of a finite cost. The memory
+ * of the module grows only when it is too small.
+ *
+ * @param inputs The labels, their shapes, the markers and the plot area.
+ * @returns The `ax` and the `ay` of the place of each label.
+ * @throws If the shapes have different numbers of places. Also if the placement needs more memory than the module can
+ *     have, or the memory can't grow.
+ */
+export function place_point_labels_arrays(inputs: PointLabelsArrays): readonly [Int32Array, Int32Array] {
+    const { places_per_shape } = inputs;
+    const n_labels = inputs.x_per_label.length;
+    const n_shapes = places_per_shape.length;
+    const n_places = places_per_shape[0]?.ax_per_place.length ?? 0;
+    const n_markers = inputs.x_per_marker.length;
+    for (const places of places_per_shape) {
+        const lengths = [places.ax_per_place.length, places.ay_per_place.length, places.cost_per_place.length];
+        if (lengths.some((length) => length !== n_places)) {
+            throw new Error(`internal error: shapes of labels with ${String(lengths)} places, not ${String(n_places)}`);
+        }
+    }
+
+    const module = compiled_module();
+    let end = module.scratch_offset;
+    const take = (n_bytes: number): number => {
+        const offset = end;
+        end += Math.ceil(n_bytes / PLACEMENT_ALIGNMENT) * PLACEMENT_ALIGNMENT;
+        return offset;
+    };
+    const per_label_bytes = n_labels * Float64Array.BYTES_PER_ELEMENT;
+    const per_marker_bytes = n_markers * Float64Array.BYTES_PER_ELEMENT;
+    const offsets = {
+        x_per_label: take(per_label_bytes),
+        y_per_label: take(per_label_bytes),
+        standoff_per_label: take(per_label_bytes),
+        shape_per_label: take(n_labels * Uint32Array.BYTES_PER_ELEMENT),
+        ax_per_place: take(n_shapes * n_places * Int32Array.BYTES_PER_ELEMENT),
+        ay_per_place: take(n_shapes * n_places * Int32Array.BYTES_PER_ELEMENT),
+        cost_per_place: take(n_shapes * n_places * Float64Array.BYTES_PER_ELEMENT),
+        half_width_per_shape: take(n_shapes * Float64Array.BYTES_PER_ELEMENT),
+        half_height_per_shape: take(n_shapes * Float64Array.BYTES_PER_ELEMENT),
+        x_per_marker: take(per_marker_bytes),
+        y_per_marker: take(per_marker_bytes),
+        radius_per_marker: take(per_marker_bytes),
+        ax_per_label: take(n_labels * Int32Array.BYTES_PER_ELEMENT),
+        ay_per_label: take(n_labels * Int32Array.BYTES_PER_ELEMENT),
+    };
+    const workspace_offset = end;
+    const n_bytes =
+        workspace_offset + Number(module.exports.somegraphs_point_labels_workspace_size(n_labels, n_places, n_markers));
+    if (n_bytes > MAX_MEMORY_BYTES) {
+        throw new Error(
+            `can't place ${String(n_labels)} labels: they need ${String(n_bytes)} bytes of WebAssembly memory, ` +
+                `more than ${String(MAX_MEMORY_BYTES)}`,
+        );
+    }
+    grow_memory(module, n_bytes);
+
+    const buffer = module.exports.memory.buffer;
+    new Float64Array(buffer, offsets.x_per_label, n_labels).set(inputs.x_per_label);
+    new Float64Array(buffer, offsets.y_per_label, n_labels).set(inputs.y_per_label);
+    new Float64Array(buffer, offsets.standoff_per_label, n_labels).set(inputs.standoff_per_label);
+    new Uint32Array(buffer, offsets.shape_per_label, n_labels).set(inputs.shape_per_label);
+    const ax_per_place = new Int32Array(buffer, offsets.ax_per_place, n_shapes * n_places);
+    const ay_per_place = new Int32Array(buffer, offsets.ay_per_place, n_shapes * n_places);
+    const cost_per_place = new Float64Array(buffer, offsets.cost_per_place, n_shapes * n_places);
+    const half_width_per_shape = new Float64Array(buffer, offsets.half_width_per_shape, n_shapes);
+    const half_height_per_shape = new Float64Array(buffer, offsets.half_height_per_shape, n_shapes);
+    places_per_shape.forEach((places, shape_index) => {
+        ax_per_place.set(places.ax_per_place, shape_index * n_places);
+        ay_per_place.set(places.ay_per_place, shape_index * n_places);
+        cost_per_place.set(places.cost_per_place, shape_index * n_places);
+        half_width_per_shape[shape_index] = places.half_width;
+        half_height_per_shape[shape_index] = places.half_height;
+    });
+    new Float64Array(buffer, offsets.x_per_marker, n_markers).set(inputs.x_per_marker);
+    new Float64Array(buffer, offsets.y_per_marker, n_markers).set(inputs.y_per_marker);
+    new Float64Array(buffer, offsets.radius_per_marker, n_markers).set(inputs.radius_per_marker);
+
+    module.exports.somegraphs_place_point_labels(
+        n_labels,
+        offsets.x_per_label,
+        offsets.y_per_label,
+        offsets.standoff_per_label,
+        offsets.shape_per_label,
+        n_shapes,
+        n_places,
+        offsets.ax_per_place,
+        offsets.ay_per_place,
+        offsets.cost_per_place,
+        offsets.half_width_per_shape,
+        offsets.half_height_per_shape,
+        n_markers,
+        offsets.x_per_marker,
+        offsets.y_per_marker,
+        offsets.radius_per_marker,
+        inputs.plot_width,
+        inputs.plot_height,
+        workspace_offset,
+        offsets.ax_per_label,
+        offsets.ay_per_label,
+    );
+    return [
+        new Int32Array(buffer, offsets.ax_per_label, n_labels).slice(),
+        new Int32Array(buffer, offsets.ay_per_label, n_labels).slice(),
+    ];
 }

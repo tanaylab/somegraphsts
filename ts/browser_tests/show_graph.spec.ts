@@ -867,6 +867,35 @@ test("show_graph keeps the ranges which the axes show, and places the labels for
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "react"]);
 });
 
+// The page's first use of the WebAssembly module places the labels, within the synchronous `graph_to_figure`, which
+// compiles the module synchronously.
+test("graph_to_figure places the labels of points in a page as in Node, compiling WebAssembly synchronously", async ({
+    page,
+}) => {
+    const graph_input = read_graph_input("points.labels");
+    const graph_message = page_message(graph_input);
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    const annotations = await page.evaluate(
+        ({ graph_message, length_width }) => {
+            const { somegraphs } = window as unknown as TestWindow;
+            somegraphs.set_text_measurer((text, font_size) => text.length * font_size * length_width);
+            const graph = somegraphs.from_wire(
+                graph_message.type,
+                graph_message.json,
+                graph_message.buffers.map((bytes) => Uint8Array.from(bytes)),
+            ) as somegraphs_module.DrawnGraph;
+            return somegraphs.graph_to_figure(graph).layout.annotations;
+        },
+        { graph_message, length_width: LENGTH_WIDTH },
+    );
+    set_text_measurer(length_text_width);
+    const graph = wire_case_value(graph_input) as somegraphs_module.DrawnGraph;
+    const expected_annotations = graph_to_figure(graph).layout.annotations as readonly PlotlyObject[];
+    expect(expected_annotations.filter((annotation) => "ax" in annotation)).toHaveLength(5);
+    expect(annotations).toEqual(expected_annotations);
+});
+
 for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
     for (const [shape, size] of FIGURE_SHAPES) {
         for (const is_free_size of [true, false]) {

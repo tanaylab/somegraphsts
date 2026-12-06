@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['heights_0',['heights',['../structsomegraphs__heatmap__side.html#a30026cf8a08ccfa24f9d91008971da78',1,'somegraphs_heatmap_side']]]
+  ['entries_5fdistance_0',['entries_distance',['../internal_8h.html#a08010735c591a98352ea58f4b44e8896',1,'internal.h']]]
 ];
