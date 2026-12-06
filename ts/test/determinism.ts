@@ -2,7 +2,14 @@
 // must generate the very same values and sizes as c/test/determinism_inputs.h. Run directly with the name of a C test,
 // it prints the bit patterns of what the test's function gives for these inputs, in the same format as the test's
 // `--print`.
-import { cluster, type ClusteringLevel, pairwise_distances, sum_float32 } from "../src/numerics.ts";
+import {
+    cluster,
+    type ClusteringLevel,
+    pairwise_distances,
+    slant,
+    type SlantAxes,
+    sum_float32,
+} from "../src/numerics.ts";
 import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
 
 export const DETERMINISM_MAX_VALUES = 1000;
@@ -162,6 +169,70 @@ async function print_clusterings(): Promise<void> {
     }
 }
 
+// The slants, in the order of the C `enum somegraphs_slant`, with their names in `test_slanting --print`.
+const SLANTS: readonly (readonly [SlantAxes, string])[] = [
+    ["rows", "Rows"],
+    ["columns", "Columns"],
+    ["rows_and_columns", "RowsAndColumns"],
+    ["same", "Same"],
+];
+
+// The row and the column of the negative value, in the message of the error of `slant`.
+const NEGATIVE_VALUE = /: the value at row (\d+), column (\d+) is negative$/;
+
+// The line of a slant, as `print_slant` of c/test/test_slanting.c prints it: the result (-1, or the index of the first
+// negative value), the order of the rows (in the same mode, of both axes), the order of the columns, and the spins.
+async function slant_line(
+    [axes, name]: readonly [SlantAxes, string],
+    kind: string,
+    values: Float32Array,
+    n_rows: number,
+    n_columns: number,
+    is_pre_squared: boolean,
+    other_positions: Uint32Array | null = null,
+): Promise<string> {
+    const line = `${name} ${kind} ${String(n_rows)} ${String(n_columns)}`;
+    try {
+        const orders = await slant(values, n_rows, n_columns, axes, is_pre_squared, other_positions);
+        const columns = axes === "same" ? null : orders.columns;
+        const rows_text = Array.from(orders.rows ?? [], (row) => ` ${String(row)}`).join("");
+        const columns_text = Array.from(columns ?? [], (column) => ` ${String(column)}`).join("");
+        return `${line} -1${rows_text} |${columns_text} | ${String(orders.n_spins[0])} ${String(orders.n_spins[1])}`;
+    } catch (error) {
+        const match = error instanceof Error ? NEGATIVE_VALUE.exec(error.message) : null;
+        if (match === null) {
+            throw error;
+        }
+        return `${line} ${String(Number(match[1]) * n_columns + Number(match[2]))}`;
+    }
+}
+
+// Print the result, the orders and the spins of each slant for each size, as `test_slanting --print` does: of the
+// values, of the values as pre-squared (which are negative), for a one-sided slant against the other axis in reverse,
+// and of the absolute values as pre-squared.
+async function print_slants(): Promise<void> {
+    for (const slanted of SLANTS) {
+        const axes = slanted[0];
+        for (const n_rows of DETERMINISM_N_ENTRIES) {
+            for (const n_columns of DETERMINISM_N_ENTRIES) {
+                if (axes === "same" && n_rows !== n_columns) {
+                    continue;
+                }
+                const values = determinism_inputs(n_rows * n_columns);
+                console.log(await slant_line(slanted, "Squared", values, n_rows, n_columns, false));
+                console.log(await slant_line(slanted, "Negative", values, n_rows, n_columns, true));
+                if (axes === "rows" || axes === "columns") {
+                    const n_others = axes === "rows" ? n_columns : n_rows;
+                    const reversed = Uint32Array.from({ length: n_others }, (_, other) => n_others - 1 - other);
+                    console.log(await slant_line(slanted, "Reversed", values, n_rows, n_columns, false, reversed));
+                }
+                const absolute_values = values.map((value) => Math.abs(value));
+                console.log(await slant_line(slanted, "PreSquared", absolute_values, n_rows, n_columns, true));
+            }
+        }
+    }
+}
+
 if (import.meta.main) {
     const [test_name, ...extra] = process.argv.slice(2);
     if (test_name === "test_sum" && extra.length === 0) {
@@ -170,7 +241,9 @@ if (import.meta.main) {
         await print_distances();
     } else if (test_name === "test_clustering" && extra.length === 0) {
         await print_clusterings();
+    } else if (test_name === "test_slanting" && extra.length === 0) {
+        await print_slants();
     } else {
-        throw new Error("usage: node ts/test/determinism.ts test_sum|test_distances|test_clustering");
+        throw new Error("usage: node ts/test/determinism.ts test_sum|test_distances|test_clustering|test_slanting");
     }
 }

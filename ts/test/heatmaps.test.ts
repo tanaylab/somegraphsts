@@ -296,6 +296,85 @@ describe("validate_graph of a heatmap graph", () => {
                 square_heatmap_graph(),
             );
         });
+
+        it("requires the values of a pre-squared slant to be at least 0, the first negative one row by row", () => {
+            assert_valid((graph) => {
+                graph.configuration.rows.order_source = "SlantedPreSquaredOrder";
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.rows.order_source = "SlantedPreSquaredOrder";
+                    graph.data.entries.matrix = [
+                        [0, 1, 2, 3],
+                        [7, 6, -5, 4],
+                        [-8, 9, 10, 11],
+                    ];
+                },
+                "graph.data.entries.matrix[1, 2]",
+                "too low graph.data.entries.matrix[1, 2]: -5.0\nis not at least: 0\n" +
+                    "for graph.configuration.rows.order_source: SlantedPreSquaredOrder",
+            );
+            // The columns slant their own values, so the negative entries don't matter.
+            assert_valid((graph) => {
+                graph.configuration.columns.order_source = "SlantedPreSquaredOrder";
+                graph.data.columns.arrangement.arrange_by = [[0, 1, 2, 3]];
+                graph.data.entries.matrix = [
+                    [0, 1, 2, 3],
+                    [7, 6, -5, 4],
+                    [-8, 9, 10, 11],
+                ];
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.columns.order_source = "SlantedPreSquaredOrder";
+                    graph.data.columns.arrangement.arrange_by = [[0, 1, -2, 3]];
+                },
+                "graph.data.columns.arrangement.arrange_by[0, 2]",
+                "too low graph.data.columns.arrangement.arrange_by[0, 2]: -2.0\nis not at least: 0\n" +
+                    "for graph.configuration.columns.order_source: SlantedPreSquaredOrder",
+            );
+        });
+
+        it("requires a slant with the same order on the other side to slant the entries", () => {
+            assert_valid((graph) => {
+                graph.configuration.rows.order_source = "SlantedOrder";
+                graph.configuration.columns.order_source = "SameOrder";
+            }, square_heatmap_graph());
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.rows.order_source = "SlantedOrder";
+                    graph.configuration.columns.order_source = "SameOrder";
+                    graph.data.rows.arrangement.arrange_by = [[0], [1], [2]];
+                },
+                "graph.data.rows.arrangement.arrange_by",
+                "can't specify heatmap graph.data.rows.arrangement.arrange_by\n" +
+                    "for graph.configuration.rows.order_source: SlantedOrder\n" +
+                    "with graph.configuration.columns.order_source: SameOrder",
+                square_heatmap_graph(),
+            );
+        });
+
+        it("rejects a slanted and a pre-squared slanted side which slant the same entries", () => {
+            assert_valid((graph) => {
+                graph.configuration.rows.order_source = "SlantedPreSquaredOrder";
+                graph.configuration.columns.order_source = "SlantedPreSquaredOrder";
+            });
+            assert_valid((graph) => {
+                graph.configuration.rows.order_source = "SlantedOrder";
+                graph.configuration.columns.order_source = "SlantedPreSquaredOrder";
+                graph.data.columns.arrangement.arrange_by = [[0, 1, 2, 3]];
+            });
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.rows.order_source = "SlantedOrder";
+                    graph.configuration.columns.order_source = "SlantedPreSquaredOrder";
+                },
+                "graph.configuration.rows.order_source",
+                "can't specify heatmap graph.configuration.rows.order_source: SlantedOrder\n" +
+                    "with graph.configuration.columns.order_source: SlantedPreSquaredOrder\n" +
+                    "for the same graph.data.entries.matrix",
+            );
+        });
     });
 });
 

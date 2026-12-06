@@ -78,15 +78,18 @@ import {
 import {
     InvalidGraphError,
     location,
+    number_text,
     validate_is_above,
     validate_is_at_least,
     validate_mask_is_not_empty,
     validate_matrix_dimension,
+    validate_matrix_entries,
     validate_matrix_is_finite,
     validate_matrix_is_not_empty,
     validate_tree,
     validate_vector_is_finite,
     validate_vector_length,
+    vector_number_type,
     type Where,
 } from "./validations.ts";
 
@@ -368,7 +371,7 @@ function validate_heatmap_side_configuration(where: Where, side_configuration: H
 
 // Validate the combination of the data and the configuration of a heatmap graph. Along a log colors scale, every entry
 // has a log, unless the scale's minimum clamps it. Only one side may copy the other, and only in a square matrix. The
-// sources of the layout of each side agree with what is given for it.
+// sources of the layout of each side agree with what is given for it. The values of a pre-squared slant are at least 0.
 function validate_heatmap_combination(graph: HeatmapGraph): void {
     const matrix = entries_matrix(graph);
     validate_matrix_colors(
@@ -410,9 +413,34 @@ function validate_heatmap_combination(graph: HeatmapGraph): void {
             side_data: graph.data[side],
             side_configuration: graph.configuration[side],
             sources: sources_per_side[side],
+            other_side_data: graph.data[other_side(side)],
             other_sources: sources_per_side[other_side(side)],
         });
     }
+    for (const side of HEATMAP_SIDES) {
+        if (sources_per_side[side].order_source === "SlantedPreSquaredOrder") {
+            validate_pre_squared_values(graph, side);
+        }
+    }
+}
+
+// Validate that the values which a side slants as pre-squared (its `arrange_by`, or the entries) are at least 0, since
+// they are the weights of the slant. The first negative one is found row by row.
+function validate_pre_squared_values(graph: HeatmapGraph, side: HeatmapSide): void {
+    const arrange_by = graph.data[side].arrangement.arrange_by;
+    const where: Where =
+        arrange_by === null ? ["data", "entries", "matrix"] : ["data", side, "arrangement", "arrange_by"];
+    const matrix = arrange_by ?? entries_matrix(graph);
+    const type = vector_number_type(matrix.values);
+    validate_matrix_entries(where, matrix, (value, value_where) => {
+        if (value < 0) {
+            throw new InvalidGraphError(
+                value_where,
+                `too low ${location(value_where)}: ${number_text(value, type)}\nis not at least: 0\n` +
+                    `for ${source_text(side, "order_source", "SlantedPreSquaredOrder")}`,
+            );
+        }
+    });
 }
 
 // The resolved sources of the layout of a side. The tree source is `null` when no tree is needed.
@@ -515,13 +543,14 @@ function source_text(side: HeatmapSide, field: keyof SideSources, value: string 
     return `${location(["configuration", side, field])}: ${value}`;
 }
 
-// What a rule of the sources of a side checks: the side, its data and configuration, its resolved sources, and those
-// of the other side.
+// What a rule of the sources of a side checks: the side, its data and configuration, its resolved sources, and the data
+// and the resolved sources of the other side.
 interface SideSourcesInputs {
     readonly side: HeatmapSide;
     readonly side_data: HeatmapSideData;
     readonly side_configuration: HeatmapSideConfiguration;
     readonly sources: SideSources;
+    readonly other_side_data: HeatmapSideData;
     readonly other_sources: SideSources;
 }
 
@@ -635,6 +664,32 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
         field: ["data", "arrangement", "arrange_by"],
         is_specified: ({ side_data }) => side_data.arrangement.arrange_by !== null,
         applies: ({ sources }) => !is_tree_built(sources) && !is_slanted_order(sources.order_source),
+    },
+    // A slant of a side which the other side copies gives both sides one order, so it slants the entries.
+    {
+        kind: "forbidden",
+        field: ["data", "arrangement", "arrange_by"],
+        is_specified: ({ side_data }) => side_data.arrangement.arrange_by !== null,
+        applies: ({ sources, other_sources }) =>
+            is_slanted_order(sources.order_source) && other_sources.order_source === "SameOrder",
+        reason: (inputs) =>
+            `${order_source_reason(inputs)}\n` +
+            `with ${source_text(other_side(inputs.side), "order_source", inputs.other_sources.order_source)}`,
+    },
+    // Both sides which slant the entries slant them in one call, so with one kind of weights.
+    {
+        kind: "forbidden",
+        field: ["configuration", "order_source"],
+        value: ({ sources }) => sources.order_source,
+        is_specified: ({ sources, other_sources }) =>
+            is_slanted_order(sources.order_source) &&
+            is_slanted_order(other_sources.order_source) &&
+            sources.order_source !== other_sources.order_source,
+        applies: ({ side_data, other_side_data }) =>
+            side_data.arrangement.arrange_by === null && other_side_data.arrangement.arrange_by === null,
+        reason: ({ side, other_sources }) =>
+            `with ${source_text(other_side(side), "order_source", other_sources.order_source)}\n` +
+            `for the same ${location(["data", "entries", "matrix"])}`,
     },
     // Unlike the groups, the subgroups have their own gap, so they are of use if either the side is clustered (they
     // constrain the clustering) or they are gapped.

@@ -18,7 +18,14 @@ var somegraphs_8h =
       [ "SOMEGRAPHS_COSINE_METRIC", "somegraphs_8h.html#a9163c464af338d6de1eca7eca17236ada1d62be310f1fa9700400f669a4a5f592", null ],
       [ "SOMEGRAPHS_MANHATTAN_METRIC", "somegraphs_8h.html#a9163c464af338d6de1eca7eca17236ada21e420fad1cc348e18f9b45b384c63a8", null ]
     ] ],
+    [ "somegraphs_slant", "somegraphs_8h.html#aa700edb6524d340a0cf813afcfe599f7", [
+      [ "SOMEGRAPHS_ROWS_SLANT", "somegraphs_8h.html#aa700edb6524d340a0cf813afcfe599f7a32f34acd71c2369ca23e2cbd98b6ed7b", null ],
+      [ "SOMEGRAPHS_COLUMNS_SLANT", "somegraphs_8h.html#aa700edb6524d340a0cf813afcfe599f7abbcdbbc2e57a46187605722743078c80", null ],
+      [ "SOMEGRAPHS_ROWS_AND_COLUMNS_SLANT", "somegraphs_8h.html#aa700edb6524d340a0cf813afcfe599f7a5e50ad4648e5cd3d1b7cdea8aa61d341", null ],
+      [ "SOMEGRAPHS_SAME_SLANT", "somegraphs_8h.html#aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f", null ]
+    ] ],
     [ "somegraphs_cluster_f32", "somegraphs_8h.html#aab3f4b49ea8d83fcaa574ce1a571d02e", null ],
     [ "somegraphs_pairwise_distances_f32", "somegraphs_8h.html#a6967b98129b02ad519af853874f3f667", null ],
+    [ "somegraphs_slant_f32", "somegraphs_8h.html#a938f53c78ffc5a6e0ffb98624f6a6677", null ],
     [ "somegraphs_sum_f32", "somegraphs_8h.html#a1bdade8a91f6b4aa2f936f09766d4673", null ]
 ];

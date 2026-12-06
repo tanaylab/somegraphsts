@@ -3916,7 +3916,13 @@ export type TreeSource = "GivenTree" | "ClusteredTree" | "OrderTree" | "SameTree
  *     the (better) Bar-Joseph method, or in the same (bad) way that `R` does) and use its leaves.
  *   - `GivenOrder` uses the `order` of the entities.
  *   - `EntryOrder` uses the entries as they are.
- *   - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data.
+ *   - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data. The data is the `arrange_by` of the arrangement, or
+ *     the entries. A slant orders the data so its mass lies near the diagonal. Under `SlantedOrder` the data is
+ *     squared, so negative values count as mass. `SlantedPreSquaredOrder` uses the data itself as the mass, so it must
+ *     be at least 0. Entries far from the diagonal are discounted in a second pass. A one-sided slant of the entries
+ *     follows the other side's displayed order. A slant with a `SameOrder` on the other side gives both sides one
+ *     order, so it must slant the entries. When both sides slant the entries, they slant them together, so they can't
+ *     mix `SlantedOrder` and `SlantedPreSquaredOrder`.
  *   - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified
  *     for both sides.
  *

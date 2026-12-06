@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { cluster, pairwise_distances, sum_float32, type TreeMerges } from "../src/numerics.ts";
+import { cluster, pairwise_distances, slant, type SlantOrders, sum_float32, type TreeMerges } from "../src/numerics.ts";
 import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
 import { check_tree } from "../src/schema_support.ts";
 import { determinism_inputs } from "./determinism.ts";
@@ -246,5 +246,114 @@ describe("cluster", () => {
                 message: "can't cluster by subgroups without groups",
             },
         );
+    });
+});
+
+// The matrix of the slant fixtures of SomeGraphs.jl, row-major: 3 rows by 4 columns. Its first 3 columns are the
+// square matrix of the same mode.
+const SLANTED_VALUES = new Float32Array([0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11]);
+const SAME_SLANTED_VALUES = new Float32Array([0, 1, 2, 7, 6, 5, 8, 9, 10]);
+
+// The orders of a slant as plain arrays (or `null`), for comparing them.
+function plain_orders(orders: SlantOrders): Record<keyof SlantOrders, number[] | null> {
+    return {
+        rows: orders.rows === null ? null : Array.from(orders.rows),
+        columns: orders.columns === null ? null : Array.from(orders.columns),
+        n_spins: [...orders.n_spins],
+    };
+}
+
+describe("slant", () => {
+    it("slants both axes, as SomeGraphs.jl did for its fixtures", async () => {
+        assert.deepEqual(plain_orders(await slant(SLANTED_VALUES, 3, 4, "rows_and_columns", false)), {
+            rows: [1, 2, 0],
+            columns: [0, 1, 2, 3],
+            n_spins: [2, 1],
+        });
+    });
+
+    it("slants only the rows or only the columns", async () => {
+        assert.deepEqual(plain_orders(await slant(SLANTED_VALUES, 3, 4, "rows", false)), {
+            rows: [1, 2, 0],
+            columns: null,
+            n_spins: [1, 1],
+        });
+        assert.deepEqual(plain_orders(await slant(SLANTED_VALUES, 3, 4, "columns", false)), {
+            rows: null,
+            columns: [0, 1, 2, 3],
+            n_spins: [1, 1],
+        });
+    });
+
+    it("gives both axes of a square matrix the same order", async () => {
+        assert.deepEqual(plain_orders(await slant(SAME_SLANTED_VALUES, 3, 3, "same", false)), {
+            rows: [1, 0, 2],
+            columns: [1, 0, 2],
+            n_spins: [13, 2],
+        });
+    });
+
+    it("slants one axis against the given positions of the other", async () => {
+        const values = new Float32Array([0, 1, 1, 0]);
+        assert.deepEqual((await slant(values, 2, 2, "rows", false)).rows, new Uint32Array([1, 0]));
+        assert.deepEqual(
+            (await slant(values, 2, 2, "rows", false, new Uint32Array([1, 0]))).rows,
+            new Uint32Array([0, 1]),
+        );
+        assert.deepEqual(
+            (await slant(values, 2, 2, "columns", false, new Uint32Array([1, 0]))).columns,
+            new Uint32Array([0, 1]),
+        );
+    });
+
+    it("counts negative values as weight, unless they are pre-squared", async () => {
+        const values = new Float32Array([0, -1, 2, 0]);
+        assert.deepEqual((await slant(values, 2, 2, "rows", false)).rows, new Uint32Array([1, 0]));
+        assert.deepEqual((await slant(values.map(Math.abs), 2, 2, "rows", true)).rows, new Uint32Array([1, 0]));
+        await assert.rejects(slant(values, 2, 2, "rows", true), {
+            message: "can't slant the pre-squared values: the value at row 0, column 1 is negative",
+        });
+    });
+
+    it("gives the original orders without rows or columns", async () => {
+        assert.deepEqual(plain_orders(await slant(new Float32Array([]), 0, 3, "rows_and_columns", false)), {
+            rows: [],
+            columns: [0, 1, 2],
+            n_spins: [0, 0],
+        });
+    });
+
+    it("rejects inputs of other sizes, and positions of the other axis which can't be used", async () => {
+        await assert.rejects(slant(new Float32Array(5), 2, 3, "rows", false), {
+            message: "can't slant 2 rows by 3 columns from 5 values",
+        });
+        await assert.rejects(slant(new Float32Array(1), 1, 0.5, "rows", false), {
+            message: "can't slant 1 rows by 0.5 columns from 1 values",
+        });
+        await assert.rejects(slant(new Float32Array(0), -1, 0, "rows", false), {
+            message: "can't slant -1 rows by 0 columns from 0 values",
+        });
+        await assert.rejects(slant(SLANTED_VALUES, 3, 4, "same", false), {
+            message: "can't slant the same order of 3 rows and 4 columns",
+        });
+        await assert.rejects(slant(SLANTED_VALUES, 3, 4, "rows_and_columns", false, new Uint32Array([0, 1, 2, 3])), {
+            message: "can't slant the rows_and_columns given the positions of the other axis",
+        });
+        for (const positions of [
+            new Uint32Array([0, 1, 2]),
+            new Uint32Array([0, 1, 1, 2]),
+            new Uint32Array([0, 1, 2, 4]),
+        ]) {
+            await assert.rejects(slant(SLANTED_VALUES, 3, 4, "rows", false, positions), {
+                message: "can't slant the rows given positions which aren't a permutation of 4",
+            });
+        }
+    });
+
+    it("reuses its scratch memory across calls of different sizes", async () => {
+        const large = determinism_inputs(200 * 30);
+        const large_orders = plain_orders(await slant(large, 200, 30, "rows_and_columns", false));
+        assert.deepEqual(plain_orders(await slant(SAME_SLANTED_VALUES, 3, 3, "same", false)).rows, [1, 0, 2]);
+        assert.deepEqual(plain_orders(await slant(large, 200, 30, "rows_and_columns", false)), large_orders);
     });
 });

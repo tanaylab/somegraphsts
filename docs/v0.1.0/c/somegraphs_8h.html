@@ -114,7 +114,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('somegraphs_8h.
 
 <p>The numeric functions of SomeGraphs.js, compiled to WebAssembly.  
 <a href="#details">More...</a></p>
-
+<div class="textblock"><code>#include &lt;stdbool.h&gt;</code><br />
+</div>
 <p><a href="somegraphs_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
@@ -140,6 +141,12 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a574a56715044de6e40e668d786f71dd7a06bbf38615f5a9306e8a755d9455c704">SOMEGRAPHS_NUMBERED_LEVEL</a> = 2
  }</td></tr>
 <tr class="memdesc:a574a56715044de6e40e668d786f71dd7"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a level of groups of the entries constrains a hierarchical clustering.  <a href="#a574a56715044de6e40e668d786f71dd7">More...</a><br /></td></tr>
+<tr class="memitem:aa700edb6524d340a0cf813afcfe599f7" id="r_aa700edb6524d340a0cf813afcfe599f7"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#aa700edb6524d340a0cf813afcfe599f7">somegraphs_slant</a> { <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7a32f34acd71c2369ca23e2cbd98b6ed7b">SOMEGRAPHS_ROWS_SLANT</a> = 0
+, <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7abbcdbbc2e57a46187605722743078c80">SOMEGRAPHS_COLUMNS_SLANT</a> = 1
+, <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7a5e50ad4648e5cd3d1b7cdea8aa61d341">SOMEGRAPHS_ROWS_AND_COLUMNS_SLANT</a> = 2
+, <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f">SOMEGRAPHS_SAME_SLANT</a> = 3
+ }</td></tr>
+<tr class="memdesc:aa700edb6524d340a0cf813afcfe599f7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which axes of a matrix a slant orders.  <a href="#aa700edb6524d340a0cf813afcfe599f7">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -149,6 +156,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a6967b98129b02ad519af853874f3f667"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute the distance between each pair of entries.  <br /></td></tr>
 <tr class="memitem:aab3f4b49ea8d83fcaa574ce1a571d02e" id="r_aab3f4b49ea8d83fcaa574ce1a571d02e"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aab3f4b49ea8d83fcaa574ce1a571d02e">somegraphs_cluster_f32</a> (float *distances, unsigned n_entries, enum <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79c">somegraphs_linkage</a> linkage, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *lefts, unsigned *rights, float *heights, unsigned *sizes)</td></tr>
 <tr class="memdesc:aab3f4b49ea8d83fcaa574ce1a571d02e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cluster entries hierarchically, given the distances between them.  <br /></td></tr>
+<tr class="memitem:a938f53c78ffc5a6e0ffb98624f6a6677" id="r_a938f53c78ffc5a6e0ffb98624f6a6677"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a938f53c78ffc5a6e0ffb98624f6a6677">somegraphs_slant_f32</a> (const float *values, unsigned n_rows, unsigned n_columns, enum <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7">somegraphs_slant</a> slant, bool is_pre_squared, const unsigned *other_positions, double *workspace, unsigned *rows_order, unsigned *columns_order, unsigned *n_spins)</td></tr>
+<tr class="memdesc:a938f53c78ffc5a6e0ffb98624f6a6677"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the rows and/or the columns of a matrix so its weight lies near the diagonal.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
@@ -229,6 +238,32 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="a9163c464af338d6de1eca7eca17236ada1d62be310f1fa9700400f669a4a5f592" name="a9163c464af338d6de1eca7eca17236ada1d62be310f1fa9700400f669a4a5f592"></a>SOMEGRAPHS_COSINE_METRIC&#160;</td><td class="fielddoc"><p>1 minus the cosine similarity, at least 0 (Distances.jl's <span class="tt">CosineDist</span>). </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a9163c464af338d6de1eca7eca17236ada21e420fad1cc348e18f9b45b384c63a8" name="a9163c464af338d6de1eca7eca17236ada21e420fad1cc348e18f9b45b384c63a8"></a>SOMEGRAPHS_MANHATTAN_METRIC&#160;</td><td class="fielddoc"><p>The sum of the absolute differences (Distances.jl's <span class="tt">Cityblock</span>). </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a id="aa700edb6524d340a0cf813afcfe599f7" name="aa700edb6524d340a0cf813afcfe599f7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa700edb6524d340a0cf813afcfe599f7">&#9670;&#160;</a></span>somegraphs_slant</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7">somegraphs_slant</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Which axes of a matrix a slant orders. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aa700edb6524d340a0cf813afcfe599f7a32f34acd71c2369ca23e2cbd98b6ed7b" name="aa700edb6524d340a0cf813afcfe599f7a32f34acd71c2369ca23e2cbd98b6ed7b"></a>SOMEGRAPHS_ROWS_SLANT&#160;</td><td class="fielddoc"><p>Only the rows, against the positions of the columns. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aa700edb6524d340a0cf813afcfe599f7abbcdbbc2e57a46187605722743078c80" name="aa700edb6524d340a0cf813afcfe599f7abbcdbbc2e57a46187605722743078c80"></a>SOMEGRAPHS_COLUMNS_SLANT&#160;</td><td class="fielddoc"><p>Only the columns, against the positions of the rows. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aa700edb6524d340a0cf813afcfe599f7a5e50ad4648e5cd3d1b7cdea8aa61d341" name="aa700edb6524d340a0cf813afcfe599f7a5e50ad4648e5cd3d1b7cdea8aa61d341"></a>SOMEGRAPHS_ROWS_AND_COLUMNS_SLANT&#160;</td><td class="fielddoc"><p>Both the rows and the columns. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f" name="aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f"></a>SOMEGRAPHS_SAME_SLANT&#160;</td><td class="fielddoc"><p>A square matrix, whose rows and columns get the same order. </p>
 </td></tr>
 </table>
 
@@ -386,6 +421,92 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>-1 if the distances were computed, otherwise the index of the first bad entry. </dd></dl>
+
+</div>
+</div>
+<a id="a938f53c78ffc5a6e0ffb98624f6a6677" name="a938f53c78ffc5a6e0ffb98624f6a6677"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a938f53c78ffc5a6e0ffb98624f6a6677">&#9670;&#160;</a></span>somegraphs_slant_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int somegraphs_slant_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>values</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7">somegraphs_slant</a></td>          <td class="paramname"><span class="paramname"><em>slant</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>is_pre_squared</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>other_positions</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>rows_order</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>columns_order</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>n_spins</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Order the rows and/or the columns of a matrix so its weight lies near the diagonal. </p>
+<p>This is the slant of Slanter.jl's <span class="tt">slanted_orders</span>, with its bugs fixed. The weight of an entry is the square of its value, so negative values count as weight too. If the values are pre-squared, they are the weights themselves, so they must be at least 0. The weights are computed and summed in Float64.</p>
+<p>The centre of mass of a row is the mean of the positions of the columns, weighted by its entries. A row without weight has the centre 0, so it goes first. The key of a row is its centre of mass times the number of rows over the number of columns. The same holds for the columns, swapping rows and columns. Positions are 1-based. The sorts are stable, so tied keys keep their current order.</p>
+<p>Each spin sorts the rows by their keys, then the columns by their keys over the new row positions. The error of a sorted axis is the sum over its positions of the squared difference between the position and the key of the entry there. The best pair of orders is the one with the least sum of both errors after a spin. A phase stops when a spin changes neither order, or after 10 spins in a row without a strict improvement. In the same mode, each spin sorts the entries once, by the mean of their centres of mass as a row and as a column, and the best order has the least error.</p>
+<p>A one-sided slant sorts its axis once, by the keys over the fixed positions of the other axis. These positions are given, e.g. the order in which the other axis is shown. Without them, the other axis is in its original order.</p>
+<p>A second phase repeats this from the best orders of the first. Its weights are discounted by the distance of each entry from the diagonal: divided by (1 + |i - j R/C|) (1 + |j - i C/R|), where i and j are the 1-based positions of its row and its column in the first phase's orders, and R and C are the numbers of rows and columns.</p>
+<p>The mirror of a slant of both axes (both orders reversed) is as good as the slant. So the result is the one closer to the original order: the one with the larger sum, over both axes, of each 1-based position times the 1-based index at it. On a tie, the result is the slant as it is. A one-sided slant is never reversed.</p>
+<p>If the values are pre-squared and one is negative, nothing is written to the orders, and the result is the index of the first negative value (row by row). The caller must check the result.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">values</td><td>The rows by columns matrix of the values, row-major, which must be finite. </td></tr>
+    <tr><td class="paramname">n_rows</td><td>The number of rows. </td></tr>
+    <tr><td class="paramname">n_columns</td><td>The number of columns. </td></tr>
+    <tr><td class="paramname">slant</td><td>Which axes the slant orders. Any other value traps (in WebAssembly, an <span class="tt">unreachable</span>). So does the same mode with a matrix which isn't square. </td></tr>
+    <tr><td class="paramname">is_pre_squared</td><td>Whether the values are the weights themselves, rather than their squares. </td></tr>
+    <tr><td class="paramname">other_positions</td><td>For a one-sided slant, the 0-based position of each entry of the other axis (a permutation), or NULL for their original order. Otherwise it must be NULL, or the call traps. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">n_rows * n_columns + 4 * (n_rows + n_columns)</span> Float64 values: the weights (then the discounted ones), and the positions, the masses, the keys and the current orders of both axes. </td></tr>
+    <tr><td class="paramname">rows_order</td><td>The rows in their slanted order, as 0-based indices. It isn't used by a slant of only the columns. In the same mode, it is the order of both the rows and the columns. </td></tr>
+    <tr><td class="paramname">columns_order</td><td>The columns in their slanted order, as 0-based indices. It isn't used by a slant of only the rows, nor in the same mode. </td></tr>
+    <tr><td class="paramname">n_spins</td><td>The numbers of spins of the 2 phases: 1 each for a one-sided slant, 0 each for no rows or no columns. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>-1 if the orders were computed, otherwise the index of the first negative pre-squared value. </dd></dl>
 
 </div>
 </div>

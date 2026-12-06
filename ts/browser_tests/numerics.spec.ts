@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { buildSync } from "esbuild";
 
-import { cluster, pairwise_distances } from "../src/numerics.ts";
+import { cluster, pairwise_distances, slant, type SlantAxes } from "../src/numerics.ts";
 import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
 import { determinism_inputs } from "../test/determinism.ts";
 
@@ -111,6 +111,37 @@ test("cluster gives the same merges in the browser as in Node", async ({ page })
                 [merges.lefts, merges.rights, merges.heights, merges.sizes].map((values) => Array.from(values)),
             );
         }
+    }
+});
+
+// The type of `slant`, which the page calls (without the positions of the other axis).
+type Slant = (
+    values: Float32Array,
+    n_rows: number,
+    n_columns: number,
+    axes: SlantAxes,
+    is_pre_squared: boolean,
+) => Promise<Record<"rows" | "columns", Uint32Array | null> & { n_spins: readonly number[] }>;
+
+test("slant gives the same orders in the browser as in Node", async ({ page }) => {
+    await load_numerics(page);
+    const n_entries = 30;
+    const values = determinism_inputs(n_entries * n_entries);
+    for (const axes of ["rows", "columns", "rows_and_columns", "same"] as const) {
+        const browser_orders = await page.evaluate(
+            async ([values_array, axes_name, n]) => {
+                const { slant } = (window as unknown as { numerics: { slant: Slant } }).numerics;
+                const orders = await slant(new Float32Array(values_array), n, n, axes_name, false);
+                return [orders.rows, orders.columns, orders.n_spins].map((order) =>
+                    order === null ? null : Array.from(order),
+                );
+            },
+            [Array.from(values), axes, n_entries] as const,
+        );
+        const orders = await slant(values, n_entries, n_entries, axes, false);
+        expect(browser_orders).toEqual(
+            [orders.rows, orders.columns, orders.n_spins].map((order) => (order === null ? null : Array.from(order))),
+        );
     }
 });
 

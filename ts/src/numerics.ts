@@ -31,6 +31,18 @@ interface SomeGraphsExports {
         heights: number,
         sizes: number,
     ): void;
+    somegraphs_slant_f32(
+        values: number,
+        n_rows: number,
+        n_columns: number,
+        slant: number,
+        is_pre_squared: number,
+        other_positions: number,
+        workspace: number,
+        rows_order: number,
+        columns_order: number,
+        n_spins: number,
+    ): number;
 }
 
 // The values of the C `enum somegraphs_metric`, by the names of the metrics.
@@ -289,4 +301,154 @@ function level_code(level: ClusteringLevel | null): number {
         return NO_LEVEL;
     }
     return level.is_numbered ? NUMBERED_LEVEL : NAMED_LEVEL;
+}
+
+/**
+ * Which axes of a matrix a slant orders (see {@link slant}): only the rows, only the columns, both, or both of a square
+ * matrix in the same order.
+ */
+export type SlantAxes = "rows" | "columns" | "rows_and_columns" | "same";
+
+// The values of the C `enum somegraphs_slant`, by the axes of the slants.
+const SLANT_CODES: Readonly<Record<SlantAxes, number>> = {
+    rows: 0,
+    columns: 1,
+    rows_and_columns: 2,
+    same: 3,
+};
+
+// The number of Float64 values of the workspace of `somegraphs_slant_f32` per entry of each axis, beyond one per entry
+// of the matrix.
+const SLANT_WORKSPACE_PER_AXIS_ENTRY = 4;
+
+/** The orders of a slant (see {@link slant}). */
+export interface SlantOrders {
+    /** The rows in their slanted order (0-based indices), or `null` if only the columns are slanted. */
+    readonly rows: Uint32Array | null;
+    /** The columns in their slanted order (0-based indices), or `null` if only the rows are slanted. */
+    readonly columns: Uint32Array | null;
+    /** The numbers of spins of the 2 phases of the slant. */
+    readonly n_spins: readonly [number, number];
+}
+
+/**
+ * Order the rows and/or the columns of a matrix in the SomeGraphs WebAssembly module, so its weight lies near the
+ * diagonal.
+ *
+ * This is the slant of Slanter.jl's `slanted_orders`, with its bugs fixed (see `somegraphs_slant_f32` in the C API).
+ * The weight of an entry is the square of its value, so negative values count as weight too. Pre-squared values are
+ * the weights themselves, so they must be at least 0. Each entry of a slanted axis is sorted by its centre of mass over
+ * the positions of the other axis. A second pass discounts the weights far from the diagonal. A one-sided slant sorts
+ * against the given positions of the other axis (e.g. the order in which it is shown). A slant of both axes is
+ * reversed on both if that is closer to the original order. In the same mode, both orders are the same.
+ *
+ * @param values The rows by columns matrix of the values, row-major, which must be finite.
+ * @param n_rows The number of rows.
+ * @param n_columns The number of columns.
+ * @param axes Which axes the slant orders.
+ * @param is_pre_squared Whether the values are the weights themselves, rather than their squares.
+ * @param other_positions For a one-sided slant, the 0-based position of each entry of the other axis, if they aren't in
+ *     their original order.
+ * @returns The orders of the slant.
+ * @throws If there aren't `n_rows` times `n_columns` values, or the same mode has a matrix which isn't square. Also if
+ *     the other positions aren't a permutation of the other axis, or are given to a slant of both axes. Also if a
+ *     pre-squared value is negative.
+ */
+export async function slant(
+    values: Float32Array,
+    n_rows: number,
+    n_columns: number,
+    axes: SlantAxes,
+    is_pre_squared: boolean,
+    other_positions: Uint32Array | null = null,
+): Promise<SlantOrders> {
+    if (
+        !Number.isInteger(n_rows) ||
+        !Number.isInteger(n_columns) ||
+        n_rows < 0 ||
+        n_columns < 0 ||
+        values.length !== n_rows * n_columns
+    ) {
+        throw new Error(
+            `can't slant ${String(n_rows)} rows by ${String(n_columns)} columns from ${String(values.length)} values`,
+        );
+    }
+    if (axes === "same" && n_rows !== n_columns) {
+        throw new Error(`can't slant the same order of ${String(n_rows)} rows and ${String(n_columns)} columns`);
+    }
+    const is_one_sided = axes === "rows" || axes === "columns";
+    if (other_positions !== null) {
+        if (!is_one_sided) {
+            throw new Error(`can't slant the ${axes} given the positions of the other axis`);
+        }
+        const n_others = axes === "rows" ? n_columns : n_rows;
+        if (!is_permutation(other_positions, n_others)) {
+            throw new Error(
+                `can't slant the ${axes} given positions which aren't a permutation of ${String(n_others)}`,
+            );
+        }
+    }
+    const module = await loaded_module();
+    const workspace_bytes =
+        (n_rows * n_columns + SLANT_WORKSPACE_PER_AXIS_ENTRY * (n_rows + n_columns)) * Float64Array.BYTES_PER_ELEMENT;
+    const positions_bytes = other_positions?.byteLength ?? 0;
+    const rows_bytes = n_rows * Uint32Array.BYTES_PER_ELEMENT;
+    const columns_bytes = n_columns * Uint32Array.BYTES_PER_ELEMENT;
+    const spins_bytes = 2 * Uint32Array.BYTES_PER_ELEMENT;
+    const workspace_offset = scratch(
+        module,
+        workspace_bytes + values.byteLength + positions_bytes + rows_bytes + columns_bytes + spins_bytes,
+    );
+    const values_offset = workspace_offset + workspace_bytes;
+    const positions_offset = values_offset + values.byteLength;
+    const rows_offset = positions_offset + positions_bytes;
+    const columns_offset = rows_offset + rows_bytes;
+    const spins_offset = columns_offset + columns_bytes;
+    const buffer = module.exports.memory.buffer;
+    new Float32Array(buffer, values_offset, values.length).set(values);
+    if (other_positions !== null) {
+        new Uint32Array(buffer, positions_offset, other_positions.length).set(other_positions);
+    }
+    const negative_index = module.exports.somegraphs_slant_f32(
+        values_offset,
+        n_rows,
+        n_columns,
+        SLANT_CODES[axes],
+        is_pre_squared ? 1 : 0,
+        other_positions === null ? 0 : positions_offset,
+        workspace_offset,
+        rows_offset,
+        columns_offset,
+        spins_offset,
+    );
+    if (negative_index >= 0) {
+        const row = Math.floor(negative_index / n_columns);
+        const column = negative_index % n_columns;
+        throw new Error(
+            `can't slant the pre-squared values: the value at row ${String(row)}, column ${String(column)} is negative`,
+        );
+    }
+    // In the same mode, the order of the rows is that of both axes.
+    const columns_order_offset = axes === "same" ? rows_offset : columns_offset;
+    const [spins_1 = 0, spins_2 = 0] = new Uint32Array(buffer, spins_offset, 2);
+    return {
+        rows: axes === "columns" ? null : new Uint32Array(buffer, rows_offset, n_rows).slice(),
+        columns: axes === "rows" ? null : new Uint32Array(buffer, columns_order_offset, n_columns).slice(),
+        n_spins: [spins_1, spins_2],
+    };
+}
+
+// Whether some values are a permutation of the indices from 0 to `n_indices` (excluded).
+function is_permutation(indices: Uint32Array, n_indices: number): boolean {
+    if (indices.length !== n_indices) {
+        return false;
+    }
+    const is_seen = new Array<boolean>(n_indices).fill(false);
+    for (const index of indices) {
+        if (index >= n_indices || is_seen[index] === true) {
+            return false;
+        }
+        is_seen[index] = true;
+    }
+    return true;
 }

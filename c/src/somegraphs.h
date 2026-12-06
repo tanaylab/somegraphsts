@@ -8,6 +8,8 @@
 #ifndef SOMEGRAPHS_H
 #define SOMEGRAPHS_H
 
+#include <stdbool.h>
+
 /**
  * @brief Sum Float32 values.
  *
@@ -141,5 +143,72 @@ void somegraphs_cluster_f32(float *distances, unsigned n_entries, enum somegraph
                             enum somegraphs_level groups_level, const int *groups,
                             enum somegraphs_level subgroups_level, const int *subgroups, void *workspace,
                             unsigned *lefts, unsigned *rights, float *heights, unsigned *sizes);
+
+/**
+ * @brief Which axes of a matrix a slant orders.
+ */
+enum somegraphs_slant {
+    /** Only the rows, against the positions of the columns. */
+    SOMEGRAPHS_ROWS_SLANT = 0,
+    /** Only the columns, against the positions of the rows. */
+    SOMEGRAPHS_COLUMNS_SLANT = 1,
+    /** Both the rows and the columns. */
+    SOMEGRAPHS_ROWS_AND_COLUMNS_SLANT = 2,
+    /** A square matrix, whose rows and columns get the same order. */
+    SOMEGRAPHS_SAME_SLANT = 3,
+};
+
+/**
+ * @brief Order the rows and/or the columns of a matrix so its weight lies near the diagonal.
+ *
+ * This is the slant of Slanter.jl's `slanted_orders`, with its bugs fixed. The weight of an entry is the square of its
+ * value, so negative values count as weight too. If the values are pre-squared, they are the weights themselves, so
+ * they must be at least 0. The weights are computed and summed in Float64.
+ *
+ * The centre of mass of a row is the mean of the positions of the columns, weighted by its entries. A row without
+ * weight has the centre 0, so it goes first. The key of a row is its centre of mass times the number of rows over the
+ * number of columns. The same holds for the columns, swapping rows and columns. Positions are 1-based. The sorts are
+ * stable, so tied keys keep their current order.
+ *
+ * Each spin sorts the rows by their keys, then the columns by their keys over the new row positions. The error of a
+ * sorted axis is the sum over its positions of the squared difference between the position and the key of the entry
+ * there. The best pair of orders is the one with the least sum of both errors after a spin. A phase stops when a spin
+ * changes neither order, or after 10 spins in a row without a strict improvement. In the same mode, each spin sorts the
+ * entries once, by the mean of their centres of mass as a row and as a column, and the best order has the least error.
+ *
+ * A one-sided slant sorts its axis once, by the keys over the fixed positions of the other axis. These positions are
+ * given, e.g. the order in which the other axis is shown. Without them, the other axis is in its original order.
+ *
+ * A second phase repeats this from the best orders of the first. Its weights are discounted by the distance of each
+ * entry from the diagonal: divided by (1 + |i - j R/C|) (1 + |j - i C/R|), where i and j are the 1-based positions of
+ * its row and its column in the first phase's orders, and R and C are the numbers of rows and columns.
+ *
+ * The mirror of a slant of both axes (both orders reversed) is as good as the slant. So the result is the one closer
+ * to the original order: the one with the larger sum, over both axes, of each 1-based position times the 1-based index
+ * at it. On a tie, the result is the slant as it is. A one-sided slant is never reversed.
+ *
+ * If the values are pre-squared and one is negative, nothing is written to the orders, and the result is the index of
+ * the first negative value (row by row). The caller must check the result.
+ *
+ * @param values The rows by columns matrix of the values, row-major, which must be finite.
+ * @param n_rows The number of rows.
+ * @param n_columns The number of columns.
+ * @param slant Which axes the slant orders. Any other value traps (in WebAssembly, an `unreachable`). So does the same
+ *     mode with a matrix which isn't square.
+ * @param is_pre_squared Whether the values are the weights themselves, rather than their squares.
+ * @param other_positions For a one-sided slant, the 0-based position of each entry of the other axis (a permutation),
+ *     or NULL for their original order. Otherwise it must be NULL, or the call traps.
+ * @param workspace Room for `n_rows * n_columns + 4 * (n_rows + n_columns)` Float64 values: the weights (then the
+ *     discounted ones), and the positions, the masses, the keys and the current orders of both axes.
+ * @param rows_order The rows in their slanted order, as 0-based indices. It isn't used by a slant of only the columns.
+ *     In the same mode, it is the order of both the rows and the columns.
+ * @param columns_order The columns in their slanted order, as 0-based indices. It isn't used by a slant of only the
+ * rows, nor in the same mode.
+ * @param n_spins The numbers of spins of the 2 phases: 1 each for a one-sided slant, 0 each for no rows or no columns.
+ * @return -1 if the orders were computed, otherwise the index of the first negative pre-squared value.
+ */
+int somegraphs_slant_f32(const float *values, unsigned n_rows, unsigned n_columns, enum somegraphs_slant slant,
+                         bool is_pre_squared, const unsigned *other_positions, double *workspace, unsigned *rows_order,
+                         unsigned *columns_order, unsigned *n_spins);
 
 #endif
