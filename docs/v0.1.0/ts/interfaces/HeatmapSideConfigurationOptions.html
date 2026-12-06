@@ -70,7 +70,9 @@
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="include_hidden"><code class="tsd-tag">Optional</code><span>include_<wbr/>hidden</span><a href="#include_hidden" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">include_hidden</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span></div>
-<div class="tsd-comment tsd-typography"><p>Whether entries hidden by the mask take part in a computed clustering.</p>
+<div class="tsd-comment tsd-typography"><p>Whether entries hidden by the mask take part in the placement. If so (the default), hiding is purely visual. If
+not, they are left out of this side's clustering or slant, and out of the other side's data, and they come last
+in a computed order. A given order isn't moved.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="linkage"><code class="tsd-tag">Optional</code><span>linkage</span><a href="#linkage" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -85,7 +87,8 @@
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="metric"><code class="tsd-tag">Optional</code><span>metric</span><a href="#metric" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">metric</span><span class="tsd-signature-symbol">?:</span> <a href="../types/HeatmapMetric.html" class="tsd-signature-type tsd-kind-type-alias">HeatmapMetric</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></div>
-<div class="tsd-comment tsd-typography"><p>The distance metric used when clustering the entries.</p>
+<div class="tsd-comment tsd-typography"><p>The distance metric used when clustering the entries, or ordering the branches of their tree by Gruvaeus and
+Wainer.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="order_source"><code class="tsd-tag">Optional</code><span>order_<wbr/>source</span><a href="#order_source" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>

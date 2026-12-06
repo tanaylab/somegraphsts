@@ -4,9 +4,12 @@ import { describe, it } from "node:test";
 import {
     cluster,
     gruvaeus_wainer_order,
+    type HeatmapMemory,
+    type HeatmapSideInputs,
     left_first_order,
     type OrderedTree,
     pairwise_distances,
+    place_heatmap_arrays,
     positions_order,
     r_compatible_order,
     slant,
@@ -14,8 +17,8 @@ import {
     sum_float32,
     type TreeMerges,
 } from "../src/numerics.ts";
-import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
-import { check_tree } from "../src/schema_support.ts";
+import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "../src/schema/types.ts";
+import { check_tree, Matrix } from "../src/schema_support.ts";
 import { determinism_inputs } from "./determinism.ts";
 
 // The most a distance may differ from its expected value, relative to it.
@@ -586,3 +589,133 @@ describe("positions_order", () => {
         });
     });
 });
+
+// The inputs of a side of a heatmap with sources, Ward's linkage and the Euclidean metric, and nothing else given.
+function heatmap_side(tree_source: TreeSource | null, order_source: OrderSource): HeatmapSideInputs {
+    return {
+        tree_source,
+        order_source,
+        linkage: "WardLinkage",
+        metric: "EuclideanMetric",
+        arrange_by: null,
+        mask: null,
+        is_hidden_included: true,
+        given_order: null,
+        groups: null,
+        subgroups: null,
+        given_tree: null,
+    };
+}
+
+// The entries of the heatmaps of the placement tests: 3 rows by 4 columns, all positive.
+const HEATMAP_ROWS = [
+    [1, 2, 3, 9],
+    [4, 4, 4, 4],
+    [7, 1, 5, 2],
+];
+
+describe("place_heatmap_arrays", () => {
+    it("reads the entries and the arrange_by matrices in either layout", async () => {
+        const rows_arrange_by = [
+            [1, 5],
+            [2, 2],
+            [9, 0],
+        ];
+        const columns_arrange_by = [
+            [1, 2, 3, 4],
+            [4, 3, 2, 0],
+        ];
+        const place = (layout: "row_major" | "column_major") =>
+            place_heatmap_arrays({
+                entries: layout === "row_major" ? Matrix.from_rows(HEATMAP_ROWS) : column_major(HEATMAP_ROWS),
+                rows: {
+                    ...heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder"),
+                    arrange_by:
+                        layout === "row_major" ? Matrix.from_rows(rows_arrange_by) : column_major(rows_arrange_by),
+                },
+                columns: {
+                    ...heatmap_side("ClusteredTree", "RCompatibleTreeReorder"),
+                    arrange_by:
+                        layout === "row_major"
+                            ? Matrix.from_rows(columns_arrange_by)
+                            : column_major(columns_arrange_by),
+                },
+            });
+        assert.deepEqual(await place("column_major"), await place("row_major"));
+        const placed = await place("row_major");
+        assert.equal(placed.rows.order.length, 3);
+        assert.equal(placed.columns.tree?.lefts.length, 3);
+    });
+
+    it("fails for an entry which is bad for its side's metric, or a negative pre-squared value", async () => {
+        const entries = Matrix.from_rows(HEATMAP_ROWS);
+        await assert.rejects(
+            place_heatmap_arrays({
+                entries,
+                rows: { ...heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder"), metric: "CorrelationMetric" },
+                columns: heatmap_side(null, "EntryOrder"),
+            }),
+            {
+                message:
+                    "can't compute the CorrelationMetric distances of the heatmap rows: " +
+                    "the entry at index 1 is constant",
+            },
+        );
+        await assert.rejects(
+            place_heatmap_arrays({
+                entries: Matrix.from_rows(HEATMAP_ROWS.map((row) => row.map((value) => (value === 5 ? -5 : value)))),
+                rows: heatmap_side(null, "EntryOrder"),
+                columns: heatmap_side(null, "SlantedPreSquaredOrder"),
+            }),
+            {
+                message: "can't slant the pre-squared values of the heatmap columns: the value at index 10 is negative",
+            },
+        );
+    });
+
+    it("fails for data which doesn't fit the entries of its side", async () => {
+        await assert.rejects(
+            place_heatmap_arrays({
+                entries: Matrix.from_rows(HEATMAP_ROWS),
+                rows: { ...heatmap_side(null, "EntryOrder"), mask: [true, false] },
+                columns: heatmap_side(null, "EntryOrder"),
+            }),
+            { message: "can't place the 3 heatmap rows given 2 entries of the mask" },
+        );
+    });
+
+    it("fails for more memory than WebAssembly has, before growing it", async () => {
+        const n_rows = 40000;
+        let memory: HeatmapMemory | null = null;
+        await assert.rejects(
+            place_heatmap_arrays(
+                {
+                    entries: new Matrix({ values: new Float32Array(n_rows), rows: n_rows, columns: 1 }),
+                    rows: heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder"),
+                    columns: heatmap_side(null, "EntryOrder"),
+                },
+                (needed) => {
+                    memory = needed;
+                },
+            ),
+            { message: /^can't place a heatmap of 40000 rows by 1 columns: it needs \d+ bytes of WebAssembly memory/ },
+        );
+        const needed = memory as HeatmapMemory | null;
+        assert.ok(needed !== null && needed.n_bytes > n_rows * n_rows * Float32Array.BYTES_PER_ELEMENT);
+        assert.deepEqual(needed.n_placed_entries, [n_rows, 1]);
+        assert.equal(needed.max_bytes, 2 ** 32);
+    });
+});
+
+// A column-major matrix of rows.
+function column_major(rows: readonly (readonly number[])[]): Matrix<Float32Array> {
+    const n_rows = rows.length;
+    const n_columns = rows[0]?.length ?? 0;
+    const values = new Float32Array(n_rows * n_columns);
+    rows.forEach((row, row_index) => {
+        row.forEach((value, column_index) => {
+            values[column_index * n_rows + row_index] = value;
+        });
+    });
+    return new Matrix({ values, rows: n_rows, columns: n_columns, layout: "column_major" });
+}

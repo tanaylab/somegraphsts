@@ -1629,12 +1629,13 @@ export declare class ArrangementData {
 	 * @param options The fields. A field which isn't given has its default.
 	 */
 	constructor(options?: ArrangementDataOptions);
-	/** The group of each entry, either numbers or names. The groups have no title. */
+	/** The group of each entry, either numbers (which must be integers) or names. The groups have no title. */
 	get groups(): VectorValuesData;
 	set groups(value: VectorValuesDataInput);
 	/**
-	 * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
-	 * another group, so the subgroups need not be unique. The subgroups have no title.
+	 * The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
+	 * one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
+	 * have no title.
 	 */
 	get subgroups(): VectorValuesData;
 	set subgroups(value: VectorValuesDataInput);
@@ -1659,11 +1660,12 @@ export declare class ArrangementData {
 export interface ArrangementDataOptions {
 	/** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
 	hclust?: Tree | null;
-	/** The group of each entry, either numbers or names. The groups have no title. */
+	/** The group of each entry, either numbers (which must be integers) or names. The groups have no title. */
 	groups?: VectorValuesDataInput;
 	/**
-	 * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
-	 * another group, so the subgroups need not be unique. The subgroups have no title.
+	 * The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
+	 * one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
+	 * have no title.
 	 */
 	subgroups?: VectorValuesDataInput;
 	/**
@@ -4004,6 +4006,11 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
  * builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
  *
+ * A `SameTree` is the other side's tree as it was built (given, clustered, or around the target), before the other side
+ * reordered its branches. Each side reorders the branches by its own order source. A `SameTree` with any order source
+ * other than `SameOrder` can't copy an `OrderTree` built around a slant of the entries of the other side alone, since
+ * that slant follows this side's final order.
+ *
  * Both sources default to `null`, which infers them from what is given:
  *
  * | `order` given | `hclust` given | tree needed | tree source     | order source                |
@@ -4021,14 +4028,20 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * `SameOrder`.
  *
  * A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
- * default, `EuclideanMetric`). Neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an
- * error.
+ * default, `EuclideanMetric`). A `GruvaeusWainerTreeReorder` of a `GivenTree` or a `SameTree` also uses the `metric`
+ * (and the `arrange_by` of the arrangement, if given) for the distances between the leaves. Otherwise neither applies
+ * to a `GivenTree` or a `SameTree`, so specifying them for one is an error. Any linkage works with any metric. Ward's
+ * linkage keeps its tree consistent for any distances, although only Euclidean distances give it its meaning of the
+ * least increase of the variance.
  *
- * By default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries does
- * not move the rest. Set `include_hidden` to `false` to cluster the shown entries only. Either way the resulting order
- * and tree (see {@link HeatmapGraphPlacement}) describe all the entries; when the hidden ones were left out of the
- * clustering, they come last, joined to the root of the tree. This has no effect on a tree given in the `hclust` of the
- * arrangement, which is used as is.
+ * By default (`include_hidden` is `true`), hiding entries is purely visual: the placement sees all the entries of the
+ * side, so hiding some does not move the rest. Set `include_hidden` to `false` to leave the hidden entries out of every
+ * computation of the placement: out of this side's clustering or slant, and out of the data of the other side (whose
+ * features they are). Either way the resulting order and tree (see {@link HeatmapGraphPlacement}) describe all the
+ * entries. When the hidden entries were left out of a computed order, they come last, in their own order, each joined
+ * to the root of the tree at the height of the root. A given order (without a tree) isn't moved by hiding. A tree given
+ * in the `hclust` of the arrangement is used as is, and its side's hidden entries stay in the other side's data. A side
+ * which copies the other side (by `SameOrder` or `SameTree`) uses the mask and the `include_hidden` of the other side.
  *
  * If groups are specified for the entries in the {@link HeatmapSideData}, they can be used to constrain the clustering,
  * and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is the width of
@@ -4071,9 +4084,16 @@ export declare class HeatmapSideConfiguration {
 	order_source: OrderSource | null;
 	/** The linkage used when clustering the entries. */
 	linkage: HeatmapLinkage | null;
-	/** The distance metric used when clustering the entries. */
+	/**
+	 * The distance metric used when clustering the entries, or ordering the branches of their tree by Gruvaeus and
+	 * Wainer.
+	 */
 	metric: HeatmapMetric | null;
-	/** Whether entries hidden by the mask take part in a computed clustering. */
+	/**
+	 * Whether entries hidden by the mask take part in the placement. If so (the default), hiding is purely visual. If
+	 * not, they are left out of this side's clustering or slant, and out of the other side's data, and they come last
+	 * in a computed order. A given order isn't moved.
+	 */
 	include_hidden: boolean;
 	/**
 	 * Construct a {@link HeatmapSideConfiguration} from its fields. Each field is checked (and converted) as when it is
@@ -4139,9 +4159,16 @@ export interface HeatmapSideConfigurationOptions {
 	order_source?: OrderSource | null;
 	/** The linkage used when clustering the entries. */
 	linkage?: HeatmapLinkage | null;
-	/** The distance metric used when clustering the entries. */
+	/**
+	 * The distance metric used when clustering the entries, or ordering the branches of their tree by Gruvaeus and
+	 * Wainer.
+	 */
 	metric?: HeatmapMetric | null;
-	/** Whether entries hidden by the mask take part in a computed clustering. */
+	/**
+	 * Whether entries hidden by the mask take part in the placement. If so (the default), hiding is purely visual. If
+	 * not, they are left out of this side's clustering or slant, and out of the other side's data, and they come last
+	 * in a computed order. A given order isn't moved.
+	 */
 	include_hidden?: boolean;
 	/** The gap between groups of entries, in pixels; 0 is no gap. */
 	groups_gap?: number;
@@ -5331,7 +5358,8 @@ export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | Seri
 export interface GraphToFigureOptions {
 	/**
 	 * The placement of the rows and the columns of a heatmap graph: the order of each side's entries, and the tree they
-	 * were placed by (if any). A heatmap graph requires it, and any other graph rejects it.
+	 * were placed by (if any), e.g. as {@link place_heatmap} computes it. A heatmap graph requires it, and any other
+	 * graph rejects it.
 	 */
 	placement?: HeatmapGraphPlacement;
 	/**
@@ -5438,6 +5466,35 @@ export interface GraphToFigureOptions {
  */
 export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): PlotlyFigure;
 /**
+ * Place the rows and the columns of a heatmap graph, after validating it: compute the final order of the entries of
+ * each side, and the tree they were placed by, if one is needed (see `HeatmapSideConfiguration`). The placement is
+ * computed in the SomeGraphs WebAssembly module, which is instantiated on the first use. It gives the same placement
+ * in every browser and on every server.
+ *
+ * A side whose `include_hidden` is `false` leaves its hidden entries out of the placement: out of its own clustering or
+ * slant, and out of the other side's data. Its hidden entries then come last in its order, each joining the root of
+ * its tree at the height of the root. A given order (with no tree) and a given tree aren't changed by hiding. A side
+ * which copies the other side (by `SameOrder` or `SameTree`) takes the other side's mask and `include_hidden`. A
+ * copied tree is the other side's tree as it was built (clustered, around its target, or given), whose branches each
+ * side orders by its own order source.
+ *
+ * When both sides slant the entries with the same kind of weights, they are slanted together. A slant of a side whose
+ * other side copies its order slants the entries in the same mode. Otherwise a slant of the entries follows the other
+ * side's final order.
+ *
+ * Each tree's merges are oriented so each merge's left node comes first in the side's order, which is the left-first
+ * order of the merges. A computed tree's merges are in the order they were made, and its linkage is named as Julia's
+ * Clustering.jl names it (e.g. `ward`). A given or copied given tree keeps its merges' order, its heights and its
+ * linkage.
+ *
+ * @param graph The graph.
+ * @returns The placement of the rows and the columns, for {@link graph_to_figure}.
+ * @throws {InvalidGraphError} If the graph can't be drawn, or a side to cluster has too many entries for the memory of
+ *     WebAssembly (4 GiB). The message suggests a slanted or given order, or fewer entries.
+ * @throws {Error} If the memory of WebAssembly can't grow to what the placement needs.
+ */
+export declare function place_heatmap(graph: HeatmapGraph): Promise<HeatmapGraphPlacement>;
+/**
  * The files of a page. A standalone page holds them all, so it shows its graph offline, e.g. from a `file://` URL. A
  * small page needs only its template, and ignores the other files: it loads them from jsDelivr.
  */
@@ -5466,7 +5523,10 @@ export interface PageAssets {
 }
 /** The options of {@link graph_to_html}. */
 export interface GraphToHtmlOptions {
-	/** The placement of the rows and the columns of a heatmap graph, which it requires (see {@link show_graph}). */
+	/**
+	 * The placement of the rows and the columns of a heatmap graph (see {@link show_graph}). Without it, a heatmap
+	 * graph is placed by {@link place_heatmap}.
+	 */
 	placement?: HeatmapGraphPlacement;
 	/**
 	 * Whether the page is standalone (the default): it holds all its assets, so it works offline. Otherwise, the page
@@ -5496,6 +5556,9 @@ export interface GraphToHtmlOptions {
  * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
  * fonts.
  *
+ * A heatmap graph without a placement in the options is placed by {@link place_heatmap}, which validates it first. The
+ * page holds the placement, so it doesn't place the graph again.
+ *
  * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
  * and its placement are checked as {@link to_wire} checks them, and the fonts of a standalone page as
  * {@link show_graph} checks them. The page validates the graph when it shows it.
@@ -5504,10 +5567,11 @@ export interface GraphToHtmlOptions {
  * @param assets The files of the page. A small page needs only the template.
  * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
- * @throws {InvalidGraphError} If a font of a standalone page is invalid.
+ * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {Error} If a standalone page lacks an asset (a script, or the bytes of a `file:` font), a script of the
  * assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
- * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity.
+ * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity. Also if the memory of
+ * WebAssembly can't grow to place a heatmap graph.
  */
 export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): Promise<string>;
 /**
@@ -5565,7 +5629,10 @@ export interface PlotlyLibrary {
 }
 /** The options of {@link show_graph}. */
 export interface ShowGraphOptions {
-	/** The placement of the rows and the columns of a heatmap graph (see {@link GraphToFigureOptions}). */
+	/**
+	 * The placement of the rows and the columns of a heatmap graph (see {@link GraphToFigureOptions}). Without it, a
+	 * heatmap graph is placed by {@link place_heatmap}.
+	 */
 	placement?: HeatmapGraphPlacement;
 	/** The plotly.js which draws the figure. By default, the global `Plotly`. */
 	plotly?: PlotlyLibrary;
@@ -5584,8 +5651,8 @@ export interface ShownGraph {
  * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
  * bundles (see `FigureConfiguration.fonts`) are loaded into the page: from their bytes if the options give them, else
  * from their URLs. An `https:` font is fetched, and checked against its integrity. A `file:` font is loaded from its
- * file, without a check, since a page can't fetch a `file:` URL. Then the graph is drawn, measuring its texts in these
- * fonts.
+ * file, without a check, since a page can't fetch a `file:` URL. A heatmap graph without a placement in the options is
+ * placed by {@link place_heatmap}. Then the graph is drawn, measuring its texts in these fonts.
  *
  * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
  * the element's client size (inside its borders), but never less than the graph needs (see the `size` of
@@ -5611,8 +5678,9 @@ export interface ShownGraph {
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
  * @returns The shown graph, to close when it is no longer shown.
- * @throws {InvalidGraphError} If the graph can't be drawn.
- * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
+ * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
+ * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity). Also if
+ *     the memory of WebAssembly can't grow to place a heatmap graph.
  */
 export declare function show_graph(element: HTMLElement, graph: DrawnGraph, options?: ShowGraphOptions): Promise<ShownGraph>;
 /**

@@ -3003,7 +3003,7 @@ export class ArrangementData {
         );
     }
 
-    /** The group of each entry, either numbers or names. The groups have no title. */
+    /** The group of each entry, either numbers (which must be integers) or names. The groups have no title. */
     get groups(): VectorValuesData {
         return this.#groups;
     }
@@ -3013,8 +3013,9 @@ export class ArrangementData {
     }
 
     /**
-     * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
-     * another group, so the subgroups need not be unique. The subgroups have no title.
+     * The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
+     * one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
+     * have no title.
      */
     get subgroups(): VectorValuesData {
         return this.#subgroups;
@@ -3068,11 +3069,12 @@ export class ArrangementData {
 export interface ArrangementDataOptions {
     /** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
     hclust?: Tree | null;
-    /** The group of each entry, either numbers or names. The groups have no title. */
+    /** The group of each entry, either numbers (which must be integers) or names. The groups have no title. */
     groups?: VectorValuesDataInput;
     /**
-     * The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
-     * another group, so the subgroups need not be unique. The subgroups have no title.
+     * The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
+     * one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
+     * have no title.
      */
     subgroups?: VectorValuesDataInput;
     /**
@@ -8360,6 +8362,11 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
  * builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
  *
+ * A `SameTree` is the other side's tree as it was built (given, clustered, or around the target), before the other side
+ * reordered its branches. Each side reorders the branches by its own order source. A `SameTree` with any order source
+ * other than `SameOrder` can't copy an `OrderTree` built around a slant of the entries of the other side alone, since
+ * that slant follows this side's final order.
+ *
  * Both sources default to `null`, which infers them from what is given:
  *
  * | `order` given | `hclust` given | tree needed | tree source     | order source                |
@@ -8377,14 +8384,20 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * `SameOrder`.
  *
  * A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
- * default, `EuclideanMetric`). Neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an
- * error.
+ * default, `EuclideanMetric`). A `GruvaeusWainerTreeReorder` of a `GivenTree` or a `SameTree` also uses the `metric`
+ * (and the `arrange_by` of the arrangement, if given) for the distances between the leaves. Otherwise neither applies
+ * to a `GivenTree` or a `SameTree`, so specifying them for one is an error. Any linkage works with any metric. Ward's
+ * linkage keeps its tree consistent for any distances, although only Euclidean distances give it its meaning of the
+ * least increase of the variance.
  *
- * By default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries does
- * not move the rest. Set `include_hidden` to `false` to cluster the shown entries only. Either way the resulting order
- * and tree (see {@link HeatmapGraphPlacement}) describe all the entries; when the hidden ones were left out of the
- * clustering, they come last, joined to the root of the tree. This has no effect on a tree given in the `hclust` of the
- * arrangement, which is used as is.
+ * By default (`include_hidden` is `true`), hiding entries is purely visual: the placement sees all the entries of the
+ * side, so hiding some does not move the rest. Set `include_hidden` to `false` to leave the hidden entries out of every
+ * computation of the placement: out of this side's clustering or slant, and out of the data of the other side (whose
+ * features they are). Either way the resulting order and tree (see {@link HeatmapGraphPlacement}) describe all the
+ * entries. When the hidden entries were left out of a computed order, they come last, in their own order, each joined
+ * to the root of the tree at the height of the root. A given order (without a tree) isn't moved by hiding. A tree given
+ * in the `hclust` of the arrangement is used as is, and its side's hidden entries stay in the other side's data. A side
+ * which copies the other side (by `SameOrder` or `SameTree`) uses the mask and the `include_hidden` of the other side.
  *
  * If groups are specified for the entries in the {@link HeatmapSideData}, they can be used to constrain the clustering,
  * and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is the width of
@@ -8440,10 +8453,17 @@ export class HeatmapSideConfiguration {
     /** The linkage used when clustering the entries. */
     linkage: HeatmapLinkage | null;
 
-    /** The distance metric used when clustering the entries. */
+    /**
+     * The distance metric used when clustering the entries, or ordering the branches of their tree by Gruvaeus and
+     * Wainer.
+     */
     metric: HeatmapMetric | null;
 
-    /** Whether entries hidden by the mask take part in a computed clustering. */
+    /**
+     * Whether entries hidden by the mask take part in the placement. If so (the default), hiding is purely visual. If
+     * not, they are left out of this side's clustering or slant, and out of the other side's data, and they come last
+     * in a computed order. A given order isn't moved.
+     */
     include_hidden: boolean;
 
     #groups_gap: number;
@@ -8700,9 +8720,16 @@ export interface HeatmapSideConfigurationOptions {
     order_source?: OrderSource | null;
     /** The linkage used when clustering the entries. */
     linkage?: HeatmapLinkage | null;
-    /** The distance metric used when clustering the entries. */
+    /**
+     * The distance metric used when clustering the entries, or ordering the branches of their tree by Gruvaeus and
+     * Wainer.
+     */
     metric?: HeatmapMetric | null;
-    /** Whether entries hidden by the mask take part in a computed clustering. */
+    /**
+     * Whether entries hidden by the mask take part in the placement. If so (the default), hiding is purely visual. If
+     * not, they are left out of this side's clustering or slant, and out of the other side's data, and they come last
+     * in a computed order. A given order isn't moved.
+     */
     include_hidden?: boolean;
     /** The gap between groups of entries, in pixels; 0 is no gap. */
     groups_gap?: number;

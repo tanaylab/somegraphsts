@@ -6,16 +6,20 @@ import {
     cluster,
     type ClusteringLevel,
     gruvaeus_wainer_order,
+    type HeatmapSideInputs,
     left_first_order,
     pairwise_distances,
+    place_heatmap_arrays,
     positions_order,
     r_compatible_order,
+    type SidePlacementArrays,
     slant,
     type SlantAxes,
     sum_float32,
     type TreeMerges,
 } from "../src/numerics.ts";
-import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
+import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "../src/schema/types.ts";
+import { Matrix } from "../src/schema_support.ts";
 
 export const DETERMINISM_MAX_VALUES = 1000;
 export const DETERMINISM_STEP = 37;
@@ -322,6 +326,128 @@ async function print_orders(): Promise<void> {
     }
 }
 
+// The inputs of a side of a heatmap with sources, Ward's linkage and the Euclidean metric, and nothing else given, as
+// `reset_side` of c/test/test_placement.c sets them.
+function determinism_side(tree_source: TreeSource | null, order_source: OrderSource): HeatmapSideInputs {
+    return {
+        tree_source,
+        order_source,
+        linkage: "WardLinkage",
+        metric: "EuclideanMetric",
+        arrange_by: null,
+        mask: null,
+        is_hidden_included: true,
+        given_order: null,
+        groups: null,
+        subgroups: null,
+        given_tree: null,
+    };
+}
+
+// The sides of each printed case of a square heatmap of some entries, as `set_printed_case` of
+// c/test/test_placement.c sets them.
+function determinism_placement_sides(
+    case_name: string,
+    n_entries: number,
+): { readonly rows: HeatmapSideInputs; readonly columns: HeatmapSideInputs } {
+    const mask = Array.from({ length: n_entries }, (_, entry) => entry % 3 !== 1);
+    const given_order = Uint32Array.from({ length: n_entries }, (_, entry) => (entry * 37) % n_entries);
+    const codes = Int32Array.from({ length: n_entries }, (_, entry) => [4, 1, 0][entry % 3] as number);
+    switch (case_name) {
+        case "ClusteredBoth":
+            return {
+                rows: determinism_side("ClusteredTree", "GruvaeusWainerTreeReorder"),
+                columns: determinism_side("ClusteredTree", "GruvaeusWainerTreeReorder"),
+            };
+        case "CorrelationR":
+            return {
+                rows: {
+                    ...determinism_side("ClusteredTree", "RCompatibleTreeReorder"),
+                    linkage: "AverageLinkage",
+                    metric: "CorrelationMetric",
+                },
+                columns: determinism_side(null, "EntryOrder"),
+            };
+        case "SlantedAroundMasked":
+            return {
+                rows: { ...determinism_side("OrderTree", "SlantedOrder"), mask, is_hidden_included: false },
+                columns: { ...determinism_side("ClusteredTree", "GivenOrder"), given_order },
+            };
+        case "JointSlant":
+            return { rows: determinism_side(null, "SlantedOrder"), columns: determinism_side(null, "SlantedOrder") };
+        case "SameSlant":
+            return {
+                rows: determinism_side("ClusteredTree", "SlantedOrder"),
+                columns: determinism_side(null, "SameOrder"),
+            };
+        default:
+            return {
+                rows: {
+                    ...determinism_side("ClusteredTree", "GivenOrder"),
+                    given_order,
+                    groups: { codes, is_numbered: true },
+                },
+                columns: determinism_side("SameTree", "GruvaeusWainerTreeReorder"),
+            };
+    }
+}
+
+// The order and the tree (if any) of a side, as `print_side` of c/test/test_placement.c prints them.
+function placed_side_text(placed: SidePlacementArrays): string {
+    let text = ` |${order_text(placed.order)}`;
+    const tree = placed.tree;
+    if (tree !== null) {
+        text += " :";
+        for (let merge = 0; merge < tree.lefts.length; merge += 1) {
+            text +=
+                ` ${String(tree.lefts[merge])} ${String(tree.rights[merge])} ${String(tree.sizes[merge])}` +
+                ` ${float32_bits_hex(tree.heights[merge] ?? Number.NaN)}`;
+        }
+    }
+    return text;
+}
+
+// The failure of a placement, in the message of the error of `place_heatmap_arrays`: the side, whether it is of an
+// entry (or of a value), and the index.
+const PLACEMENT_FAILURE = /of the heatmap (rows|columns): the (entry|value) at index (\d+) is /;
+
+// Print the result and the placement of each printed case of each size of the determinism inputs, as
+// `test_placement --print` does. A failure is the C `enum somegraphs_placement_failure`, the side and the index.
+async function print_placements(): Promise<void> {
+    const case_names = [
+        "ClusteredBoth",
+        "CorrelationR",
+        "SlantedAroundMasked",
+        "JointSlant",
+        "SameSlant",
+        "GroupsSameTree",
+    ];
+    for (const case_name of case_names) {
+        for (const n_entries of DETERMINISM_N_ENTRIES) {
+            const entries = new Matrix({
+                values: determinism_inputs(n_entries * n_entries),
+                rows: n_entries,
+                columns: n_entries,
+            });
+            const line = `${case_name} ${String(n_entries)}`;
+            try {
+                const placed = await place_heatmap_arrays({
+                    entries,
+                    ...determinism_placement_sides(case_name, n_entries),
+                });
+                console.log(`${line} 0${placed_side_text(placed.rows)}${placed_side_text(placed.columns)}`);
+            } catch (error) {
+                const match = error instanceof Error ? PLACEMENT_FAILURE.exec(error.message) : null;
+                if (match === null) {
+                    throw error;
+                }
+                const kind = match[2] === "entry" ? 1 : 2;
+                console.log(`${line} ${String(kind)} ${match[1] === "rows" ? "0" : "1"} ${String(match[3])}`);
+            }
+        }
+    }
+}
+
 if (import.meta.main) {
     const [test_name, ...extra] = process.argv.slice(2);
     if (test_name === "test_sum" && extra.length === 0) {
@@ -334,9 +460,12 @@ if (import.meta.main) {
         await print_orders();
     } else if (test_name === "test_slanting" && extra.length === 0) {
         await print_slants();
+    } else if (test_name === "test_placement" && extra.length === 0) {
+        await print_placements();
     } else {
         throw new Error(
-            "usage: node ts/test/determinism.ts test_sum|test_distances|test_clustering|test_orders|test_slanting",
+            "usage: node ts/test/determinism.ts " +
+                "test_sum|test_distances|test_clustering|test_orders|test_slanting|test_placement",
         );
     }
 }

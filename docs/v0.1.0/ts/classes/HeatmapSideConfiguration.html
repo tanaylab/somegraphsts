@@ -141,6 +141,10 @@ the <code>order</code> is the <code>order</code> of the entities, or the order g
 with <code>GivenTreeOrder</code> or a tree-reorder, which is circular.</p>
 <p><code>SameOrder</code> is a plain target-order. With <code>SameTree</code> it copies the layout of the other side; with <code>OrderTree</code> it
 builds this side's tree around the other's order; with <code>ClusteredTree</code> it clusters toward it.</p>
+<p>A <code>SameTree</code> is the other side's tree as it was built (given, clustered, or around the target), before the other side
+reordered its branches. Each side reorders the branches by its own order source. A <code>SameTree</code> with any order source
+other than <code>SameOrder</code> can't copy an <code>OrderTree</code> built around a slant of the entries of the other side alone, since
+that slant follows this side's final order.</p>
 <p>Both sources default to <code>null</code>, which infers them from what is given:</p>
 <table>
 <thead>
@@ -202,13 +206,19 @@ builds this side's tree around the other's order; with <code>ClusteredTree</code
 An explicit <code>SameOrder</code> with a tree needed and nothing given infers <code>SameTree</code>. An explicit <code>SameTree</code> infers
 <code>SameOrder</code>.</p>
 <p>A <code>ClusteredTree</code> or an <code>OrderTree</code> is built using the <code>linkage</code> (by default, <code>WardLinkage</code>) and the <code>metric</code> (by
-default, <code>EuclideanMetric</code>). Neither applies to a <code>GivenTree</code> or a <code>SameTree</code>, so specifying them for one is an
-error.</p>
-<p>By default, a computed clustering sees all the entries of the side, hidden ones included, so hiding some entries does
-not move the rest. Set <code>include_hidden</code> to <code>false</code> to cluster the shown entries only. Either way the resulting order
-and tree (see <a href="HeatmapGraphPlacement.html" class="tsd-kind-class">HeatmapGraphPlacement</a>) describe all the entries; when the hidden ones were left out of the
-clustering, they come last, joined to the root of the tree. This has no effect on a tree given in the <code>hclust</code> of the
-arrangement, which is used as is.</p>
+default, <code>EuclideanMetric</code>). A <code>GruvaeusWainerTreeReorder</code> of a <code>GivenTree</code> or a <code>SameTree</code> also uses the <code>metric</code>
+(and the <code>arrange_by</code> of the arrangement, if given) for the distances between the leaves. Otherwise neither applies
+to a <code>GivenTree</code> or a <code>SameTree</code>, so specifying them for one is an error. Any linkage works with any metric. Ward's
+linkage keeps its tree consistent for any distances, although only Euclidean distances give it its meaning of the
+least increase of the variance.</p>
+<p>By default (<code>include_hidden</code> is <code>true</code>), hiding entries is purely visual: the placement sees all the entries of the
+side, so hiding some does not move the rest. Set <code>include_hidden</code> to <code>false</code> to leave the hidden entries out of every
+computation of the placement: out of this side's clustering or slant, and out of the data of the other side (whose
+features they are). Either way the resulting order and tree (see <a href="HeatmapGraphPlacement.html" class="tsd-kind-class">HeatmapGraphPlacement</a>) describe all the
+entries. When the hidden entries were left out of a computed order, they come last, in their own order, each joined
+to the root of the tree at the height of the root. A given order (without a tree) isn't moved by hiding. A tree given
+in the <code>hclust</code> of the arrangement is used as is, and its side's hidden entries stay in the other side's data. A side
+which copies the other side (by <code>SameOrder</code> or <code>SameTree</code>) uses the mask and the <code>include_hidden</code> of the other side.</p>
 <p>If groups are specified for the entries in the <a href="HeatmapSideData.html" class="tsd-kind-class">HeatmapSideData</a>, they can be used to constrain the clustering,
 and/or to create visible gaps in the heatmap (between entries of different groups). The <code>groups_gap</code> is the width of
 the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.</p>
@@ -296,7 +306,9 @@ set.</p>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="include_hidden"><span>include_<wbr/>hidden</span><a href="#include_hidden" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">include_hidden</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div>
-<div class="tsd-comment tsd-typography"><p>Whether entries hidden by the mask take part in a computed clustering.</p>
+<div class="tsd-comment tsd-typography"><p>Whether entries hidden by the mask take part in the placement. If so (the default), hiding is purely visual. If
+not, they are left out of this side's clustering or slant, and out of the other side's data, and they come last
+in a computed order. A given order isn't moved.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="linkage"><span>linkage</span><a href="#linkage" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -306,7 +318,8 @@ set.</p>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="metric"><span>metric</span><a href="#metric" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">metric</span><span class="tsd-signature-symbol">:</span> <a href="../types/HeatmapMetric.html" class="tsd-signature-type tsd-kind-type-alias">HeatmapMetric</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></div>
-<div class="tsd-comment tsd-typography"><p>The distance metric used when clustering the entries.</p>
+<div class="tsd-comment tsd-typography"><p>The distance metric used when clustering the entries, or ordering the branches of their tree by Gruvaeus and
+Wainer.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="order_source"><span>order_<wbr/>source</span><a href="#order_source" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>

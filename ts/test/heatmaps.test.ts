@@ -258,7 +258,7 @@ describe("validate_graph of a heatmap graph", () => {
                 graph.configuration.rows.linkage = "AverageLinkage";
                 graph.configuration.rows.metric = "CosineMetric";
                 graph.configuration.rows.dendogram_size = 40;
-                graph.data.rows.arrangement.arrange_by = [[0], [1], [2]];
+                graph.data.rows.arrangement.arrange_by = [[3], [1], [2]];
             });
             assert_valid((graph) => {
                 graph.configuration.columns.tree_source = "ClusteredTree";
@@ -374,6 +374,198 @@ describe("validate_graph of a heatmap graph", () => {
                     "with graph.configuration.columns.order_source: SlantedPreSquaredOrder\n" +
                     "for the same graph.data.entries.matrix",
             );
+        });
+
+        it("allows a tree-reorder of a given or copied tree, by its metric and arrange_by", () => {
+            assert_valid((graph) => {
+                graph.data.rows.arrangement.hclust = tree_of_three();
+                graph.data.rows.arrangement.arrange_by = [
+                    [0, 1],
+                    [1, 2],
+                    [2, 0],
+                ];
+                graph.configuration.rows.order_source = "GruvaeusWainerTreeReorder";
+                graph.configuration.rows.metric = "CosineMetric";
+            });
+            assert_valid((graph) => {
+                graph.data.rows.arrangement.hclust = tree_of_three();
+                graph.configuration.columns.tree_source = "SameTree";
+                graph.configuration.columns.order_source = "RCompatibleTreeReorder";
+            }, square_heatmap_graph());
+            assert_invalid(
+                (graph) => {
+                    graph.data.rows.arrangement.hclust = tree_of_three();
+                    graph.configuration.rows.order_source = "RCompatibleTreeReorder";
+                    graph.configuration.rows.metric = "CosineMetric";
+                },
+                "graph.configuration.rows.metric",
+                "can't specify heatmap graph.configuration.rows.metric\n" +
+                    "without graph.configuration.rows.tree_source: ClusteredTree or OrderTree\n" +
+                    "or graph.configuration.rows.order_source: GruvaeusWainerTreeReorder",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.rows.arrangement.hclust = tree_of_three();
+                    graph.data.rows.arrangement.arrange_by = [[0], [1], [2]];
+                },
+                "graph.data.rows.arrangement.arrange_by",
+                "no effect for specified graph.data.rows.arrangement.arrange_by",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.rows.tree_source = "OrderTree";
+                    graph.configuration.rows.order_source = "GruvaeusWainerTreeReorder";
+                },
+                "graph.configuration.rows.order_source",
+                "can't specify heatmap graph.configuration.rows.order_source: GruvaeusWainerTreeReorder\n" +
+                    "for graph.configuration.rows.tree_source: OrderTree",
+            );
+        });
+
+        it("allows Ward's linkage with any metric", () => {
+            assert_valid((graph) => {
+                graph.configuration.rows.linkage = "WardLinkage";
+                graph.configuration.rows.metric = "ManhattanMetric";
+                graph.configuration.rows.dendogram_size = 40;
+            });
+        });
+
+        it("rejects a copied tree built around a slant which follows the copying side", () => {
+            // The rows' slant follows the final order of the columns, which copy the rows' tree.
+            const slanted_rows = (graph: HeatmapGraph): void => {
+                graph.configuration.rows.tree_source = "OrderTree";
+                graph.configuration.rows.order_source = "SlantedOrder";
+                graph.configuration.columns.tree_source = "SameTree";
+            };
+            assert_invalid(
+                (graph) => {
+                    slanted_rows(graph);
+                    graph.configuration.columns.order_source = "GivenOrder";
+                    graph.data.columns.entities.order = [2, 0, 1];
+                },
+                "graph.configuration.columns.tree_source",
+                "can't specify heatmap graph.configuration.columns.tree_source: SameTree\n" +
+                    "with graph.configuration.columns.order_source: GivenOrder\n" +
+                    "for graph.configuration.rows.tree_source: OrderTree\n" +
+                    "with graph.configuration.rows.order_source: SlantedOrder",
+                square_heatmap_graph(),
+            );
+            // A copied layout slants in the same mode, a joint slant follows nothing, and nor does a slant of an
+            // arrange_by.
+            assert_valid(slanted_rows, square_heatmap_graph());
+            assert_valid((graph) => {
+                slanted_rows(graph);
+                graph.configuration.columns.order_source = "SlantedOrder";
+            }, square_heatmap_graph());
+            assert_valid((graph) => {
+                slanted_rows(graph);
+                graph.configuration.columns.order_source = "GruvaeusWainerTreeReorder";
+                graph.data.rows.arrangement.arrange_by = [[0], [1], [2]];
+            }, square_heatmap_graph());
+            // A clustered tree is built before its slant, so a copy of it doesn't wait for the slant.
+            assert_valid((graph) => {
+                slanted_rows(graph);
+                graph.configuration.rows.tree_source = "ClusteredTree";
+                graph.configuration.columns.order_source = "GruvaeusWainerTreeReorder";
+            }, square_heatmap_graph());
+        });
+
+        it("rejects an entry without distances in its side's metric, among the entries which take part", () => {
+            const correlated_rows = (graph: HeatmapGraph): void => {
+                graph.data.entries.matrix = [
+                    [0, 1, 2, 3],
+                    [5, 5, 5, 9],
+                    [8, 9, 10, 11],
+                ];
+                graph.configuration.rows.tree_source = "ClusteredTree";
+                graph.configuration.rows.metric = "CorrelationMetric";
+            };
+            assert_valid(correlated_rows);
+            const hidden_last_column = (graph: HeatmapGraph): void => {
+                correlated_rows(graph);
+                graph.data.columns.entities.mask = [true, true, true, false];
+            };
+            assert_valid(hidden_last_column);
+            assert_invalid(
+                (graph) => {
+                    hidden_last_column(graph);
+                    graph.configuration.columns.include_hidden = false;
+                },
+                "graph.data.entries.matrix",
+                "constant row 1 of graph.data.entries.matrix\n" +
+                    "for graph.configuration.rows.metric: CorrelationMetric\n" +
+                    "without the columns hidden by graph.data.columns.entities.mask",
+            );
+            // A hidden row which doesn't take part needs no distances.
+            assert_valid((graph) => {
+                hidden_last_column(graph);
+                graph.configuration.columns.include_hidden = false;
+                graph.data.rows.entities.mask = [true, false, true];
+                graph.configuration.rows.include_hidden = false;
+            });
+            // The values are seen as Float32 values, so these are equal.
+            assert_invalid(
+                (graph) => {
+                    correlated_rows(graph);
+                    graph.data.entries.matrix = new Matrix({
+                        values: new Float64Array([0, 1, 2, 3, 1, 1 + 1e-9, 1, 1, 8, 9, 10, 11]),
+                        rows: 3,
+                        columns: 4,
+                    });
+                },
+                "graph.data.entries.matrix",
+                "constant row 1 of graph.data.entries.matrix\nfor graph.configuration.rows.metric: CorrelationMetric",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.entries.matrix = [
+                        [0, 1, 0, 3],
+                        [7, 6, 0, 4],
+                        [8, 9, 0, 11],
+                    ];
+                    graph.data.columns.arrangement.hclust = new Tree({
+                        lefts: [0, 2, 5],
+                        rights: [1, 3, 4],
+                        heights: [1, 1, 2],
+                        sizes: [2, 2, 4],
+                        order: [2, 3, 0, 1],
+                        linkage: "single",
+                    });
+                    graph.configuration.columns.order_source = "GruvaeusWainerTreeReorder";
+                    graph.configuration.columns.metric = "CosineMetric";
+                },
+                "graph.data.entries.matrix",
+                "all-zero column 2 of graph.data.entries.matrix\nfor graph.configuration.columns.metric: CosineMetric",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.data.columns.arrangement.arrange_by = [
+                        [1, 2, 3, 4],
+                        [1, 2, 3, 4],
+                    ];
+                    graph.configuration.columns.tree_source = "ClusteredTree";
+                    graph.configuration.columns.metric = "CorrelationMetric";
+                },
+                "graph.data.columns.arrangement.arrange_by",
+                "constant column 0 of graph.data.columns.arrangement.arrange_by\n" +
+                    "for graph.configuration.columns.metric: CorrelationMetric",
+            );
+        });
+
+        it("requires numbered groups and subgroups to be integers", () => {
+            for (const field of ["groups", "subgroups"] as const) {
+                assert_invalid(
+                    (graph) => {
+                        graph.configuration.rows.groups_gap = 1;
+                        graph.configuration.rows.subgroups_gap = 1;
+                        graph.data.rows.arrangement.groups.vector = new Float32Array([1, 1, 2]);
+                        graph.data.rows.arrangement.subgroups.vector = new Float32Array([1, 2, 2]);
+                        graph.data.rows.arrangement[field].vector = new Float32Array([1, 1.5, 2]);
+                    },
+                    `graph.data.rows.arrangement.${field}.vector[1]`,
+                    `non-integral graph.data.rows.arrangement.${field}.vector[1]: 1.5`,
+                );
+            }
         });
     });
 });

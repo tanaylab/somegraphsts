@@ -1,33 +1,39 @@
 var indexSectionsWithContent =
 {
-  0: "eimps",
-  1: "is",
-  2: "emps",
-  3: "i",
-  4: "s",
-  5: "s",
-  6: "s"
+  0: "aeghilmnoprst",
+  1: "s",
+  2: "is",
+  3: "emps",
+  4: "aghilmnorst",
+  5: "i",
+  6: "s",
+  7: "s",
+  8: "s"
 };
 
 var indexSectionNames =
 {
   0: "all",
-  1: "files",
-  2: "functions",
-  3: "typedefs",
-  4: "enums",
-  5: "enumvalues",
-  6: "defines"
+  1: "classes",
+  2: "files",
+  3: "functions",
+  4: "variables",
+  5: "typedefs",
+  6: "enums",
+  7: "enumvalues",
+  8: "defines"
 };
 
 var indexSectionLabels =
 {
   0: "All",
-  1: "Files",
-  2: "Functions",
-  3: "Typedefs",
-  4: "Enumerations",
-  5: "Enumerator",
-  6: "Macros"
+  1: "Data Structures",
+  2: "Files",
+  3: "Functions",
+  4: "Variables",
+  5: "Typedefs",
+  6: "Enumerations",
+  7: "Enumerator",
+  8: "Macros"
 };
 

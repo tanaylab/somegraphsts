@@ -9,6 +9,7 @@
 #define SOMEGRAPHS_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /**
  * @brief Sum Float32 values.
@@ -320,5 +321,205 @@ void somegraphs_positions_order(unsigned n_entries, unsigned *lefts, unsigned *r
                                 const unsigned *targets, enum somegraphs_level groups_level, const int *groups,
                                 enum somegraphs_level subgroups_level, const int *subgroups, void *workspace,
                                 unsigned *order);
+
+/**
+ * @brief Where the tree of a side of a heatmap comes from.
+ *
+ * These are the values of the schema's `TreeSource`, and no tree.
+ */
+enum somegraphs_tree_source {
+    /** The side has no tree. */
+    SOMEGRAPHS_NO_TREE = 0,
+    /** The side's given tree. */
+    SOMEGRAPHS_GIVEN_TREE = 1,
+    /** The side's entries, clustered by the side's linkage and metric. */
+    SOMEGRAPHS_CLUSTERED_TREE = 2,
+    /** A tree built around the side's target order, so its order is the target. */
+    SOMEGRAPHS_ORDER_TREE = 3,
+    /** The tree of the other side, as it was built. */
+    SOMEGRAPHS_SAME_TREE = 4,
+};
+
+/**
+ * @brief Where the order of a side of a heatmap comes from.
+ *
+ * These are the values of the schema's `OrderSource`. The last 5 give a target order.
+ */
+enum somegraphs_order_source {
+    /** The order of the tree, as it is. */
+    SOMEGRAPHS_GIVEN_TREE_ORDER = 0,
+    /** The tree's branches, ordered by `somegraphs_gruvaeus_wainer_order_f32`. */
+    SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER = 1,
+    /** The tree's branches, ordered by `somegraphs_r_compatible_order_f32`. */
+    SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER = 2,
+    /** The side's given order. */
+    SOMEGRAPHS_GIVEN_ORDER = 3,
+    /** The entries in their own order. */
+    SOMEGRAPHS_ENTRY_ORDER = 4,
+    /** A slant of the side's data (see `somegraphs_slant_f32`). */
+    SOMEGRAPHS_SLANTED_ORDER = 5,
+    /** A slant of the side's data, which is pre-squared. */
+    SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER = 6,
+    /** The final order of the other side. */
+    SOMEGRAPHS_SAME_ORDER = 7,
+};
+
+/**
+ * @brief The inputs and the outputs of one side (the rows or the columns) of a heatmap, for
+ * `somegraphs_place_heatmap_f32`.
+ *
+ * The data of the side is its `arrange_by` matrix, or else the entries of the heatmap. Each entry of the side is a row
+ * of the rows' data, or a column of the columns' data.
+ *
+ * The inputs follow the schema's `HeatmapSideConfiguration` and `HeatmapSideData`, with both sources resolved, and the
+ * linkage and the metric given. A host maps the names of named groups to any distinct codes, and the values of numbered
+ * groups to codes in the same order (e.g. their ranks).
+ *
+ * Under WebAssembly, every field takes 32 bits (the last one, a `bool`, is padded to 32 bits). So a host fills the
+ * struct as an array of 32-bit values, in the order of its fields. The pointers come first, so natively the struct
+ * has no padding between its fields either.
+ */
+struct somegraphs_heatmap_side {
+    /**
+     * The side's `arrange_by` matrix, row-major, or `NULL` to use the entries. The rows' matrix is the rows by the
+     * features. The columns' matrix is the features by the columns.
+     */
+    const float *arrange_by;
+    /** Whether each entry is shown, or `NULL` if all are. */
+    const bool *mask;
+    /** The given order (for `SOMEGRAPHS_GIVEN_ORDER`): the 0-based entry at each position. */
+    const unsigned *given_order;
+    /** The code of the group of each entry. */
+    const int *groups;
+    /** The code of the subgroup of each entry. */
+    const int *subgroups;
+    /** The left node of each merge of the given tree (for `SOMEGRAPHS_GIVEN_TREE`), as in `somegraphs_cluster_f32`. */
+    const unsigned *given_lefts;
+    /** The right node of each merge of the given tree. */
+    const unsigned *given_rights;
+    /** The height of each merge of the given tree. */
+    const float *given_heights;
+    /** The number of leaves under each merge of the given tree. */
+    const unsigned *given_sizes;
+    /** The order of the given tree, which is the left-first order of its merges. */
+    const unsigned *given_tree_order;
+    /** The final order to fill: the 0-based entry at each position. */
+    unsigned *order;
+    /** The left node of each of the `n - 1` merges of the final tree to fill, if the side has a tree. */
+    unsigned *lefts;
+    /** The right node of each merge of the final tree. */
+    unsigned *rights;
+    /** The height of each merge of the final tree. */
+    float *heights;
+    /** The number of leaves under each merge of the final tree. */
+    unsigned *sizes;
+    /** Where the tree comes from. Any other value traps (in WebAssembly, an `unreachable`). */
+    enum somegraphs_tree_source tree_source;
+    /** Where the order comes from. Any other value traps. */
+    enum somegraphs_order_source order_source;
+    /** The linkage of a built tree (clustered, or around the target order). Any other value traps. */
+    enum somegraphs_linkage linkage;
+    /** The metric of the distances of a built tree, or of a Gruvaeus-Wainer order. Any other value traps. */
+    enum somegraphs_metric metric;
+    /** The number of features of the `arrange_by` matrix. */
+    unsigned n_arrange_by_features;
+    /** The level of the groups. Any other value traps. Only a clustered tree uses the groups. */
+    enum somegraphs_level groups_level;
+    /** The level of the subgroups. Any other value, or subgroups without groups, traps. */
+    enum somegraphs_level subgroups_level;
+    /**
+     * Whether the hidden entries take part in the placement. If they don't, they are left out of the side's
+     * clustering or slant, and out of the data of the other side, unless the side has a given tree. A side which
+     * copies the other side (by `SOMEGRAPHS_SAME_TREE` or `SOMEGRAPHS_SAME_ORDER`) takes the other side's mask and
+     * choice instead of its own.
+     */
+    bool is_hidden_included;
+};
+
+/**
+ * @brief Why `somegraphs_place_heatmap_f32` didn't place a heatmap.
+ */
+enum somegraphs_placement_failure {
+    /** The heatmap was placed. */
+    SOMEGRAPHS_PLACED = 0,
+    /**
+     * An entry is bad for the metric of its side (see `somegraphs_pairwise_distances_f32`). The index is of the entry,
+     * along its side.
+     */
+    SOMEGRAPHS_BAD_ENTRY_FAILURE = 1,
+    /**
+     * A pre-squared value of a slant is negative. The index is of the value in the slanted matrix, row by row: the
+     * side's `arrange_by` matrix, or the entries.
+     */
+    SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE = 2,
+};
+
+/**
+ * @brief The size of the workspace of `somegraphs_place_heatmap_f32`, given the same inputs.
+ *
+ * Only the sources, the `arrange_by` matrices and the masks of the sides, and their choices of including the hidden
+ * entries, are read. The size is in 64 bits, so a host can tell whether it fits in its memory.
+ *
+ * @param n_rows The number of rows of the entries.
+ * @param n_columns The number of columns of the entries.
+ * @param rows The inputs of the rows.
+ * @param columns The inputs of the columns.
+ * @param n_placed_entries The number of entries of each side which take part in the placement (the rows', then the
+ *     columns'), to fill.
+ * @return The size of the workspace, in bytes.
+ */
+uint64_t somegraphs_heatmap_workspace_size(unsigned n_rows, unsigned n_columns,
+                                           const struct somegraphs_heatmap_side *rows,
+                                           const struct somegraphs_heatmap_side *columns, unsigned *n_placed_entries);
+
+/**
+ * @brief Place the rows and the columns of a heatmap: compute the final order of each side, and its tree if it has
+ * one.
+ *
+ * This is the placement of the schema's `HeatmapGraph`, given the resolved sources of its sides (see
+ * `HeatmapSideConfiguration`).
+ *
+ * A side whose hidden entries don't take part (see `is_hidden_included`) leaves them out of everything: of its own
+ * clustering or slant, and of the data of the other side. If the side's order is computed, the hidden entries come
+ * last, in their own order. In the side's tree, each joins the root, at the height of the root. A side whose order is
+ * given (or is the entries' own order) and has no tree keeps its order as it is.
+ *
+ * The target order of a side is given, the entries' own, a slant, or the other side's final order. When both sides
+ * slant the entries with the same kind of weights, one slant orders both. A slant of a side whose other side copies
+ * its order slants the square entries in the same mode. Otherwise a slant is one-sided. A one-sided slant of the
+ * entries follows the other side's final order (among the entries which take part), so that side is placed first. A
+ * one-sided slant of an `arrange_by` matrix keeps its features in their order.
+ *
+ * Without a tree, the target is the final order. A given tree, or the other side's tree, keeps its merges. A tree
+ * built around the target has the target as its order. A clustered tree clusters the side's entries, within their
+ * groups and subgroups (see `somegraphs_cluster_f32`). Then the branches of the tree are ordered by the side's order
+ * source: as they are, by a tree-reorder, or toward the target (see `somegraphs_positions_order`). On a clustered side,
+ * numbered groups and subgroups come in the order of their codes, and the tree-reorder or the target orders the rest.
+ * A side which copies the other side's tree takes it as it was built, before the other side ordered its branches, and
+ * orders its branches by its own order source. A side which copies the other side is placed after it. A copied order
+ * is the other side's final order.
+ *
+ * Each tree's merges are reoriented so the left node of each merge comes first in the side's order (see
+ * `somegraphs_left_first_order`). A built tree's merges are in the order they were made. A given tree's merges stay in
+ * their order.
+ *
+ * An invalid combination of the inputs traps (in WebAssembly, an `unreachable`). The host validates the inputs first,
+ * so a failure is only a loud fallback. After a failure, the outputs are undefined.
+ *
+ * @param entries The rows by columns matrix of the entries, row-major, which must be finite.
+ * @param n_rows The number of rows.
+ * @param n_columns The number of columns.
+ * @param rows The inputs and the outputs of the rows.
+ * @param columns The inputs and the outputs of the columns.
+ * @param workspace Room for `somegraphs_heatmap_workspace_size` bytes, aligned to 8 bytes.
+ * @param failure_where If there is a failure, the side (0 for the rows, 1 for the columns) and the index (see
+ *     `somegraphs_placement_failure`), to fill.
+ * @return Why the heatmap wasn't placed, or `SOMEGRAPHS_PLACED`.
+ */
+enum somegraphs_placement_failure somegraphs_place_heatmap_f32(const float *entries, unsigned n_rows,
+                                                               unsigned n_columns,
+                                                               const struct somegraphs_heatmap_side *rows,
+                                                               const struct somegraphs_heatmap_side *columns,
+                                                               void *workspace, unsigned *failure_where);
 
 #endif

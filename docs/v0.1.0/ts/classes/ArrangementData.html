@@ -106,7 +106,7 @@ tree built around that order (an <code>OrderTree</code>), if there is one.</p>
 <li>
 <div class="tsd-signature" id="groupsgroups"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">groups</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="VectorValuesData.html" class="tsd-signature-type tsd-kind-class">VectorValuesData</a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The group of each entry, either numbers or names. The groups have no title.</p>
+<div class="tsd-comment tsd-typography"><p>The group of each entry, either numbers (which must be integers) or names. The groups have no title.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <a href="VectorValuesData.html" class="tsd-signature-type tsd-kind-class">VectorValuesData</a></h4></div></li>
 <li>
@@ -141,8 +141,9 @@ same number keep their order. The values have no title.</p>
 <li>
 <div class="tsd-signature" id="subgroupssubgroups"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">subgroups</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="VectorValuesData.html" class="tsd-signature-type tsd-kind-class">VectorValuesData</a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The subgroup of each entry, nested in its group. A subgroup of one group is unrelated to the same subgroup of
-another group, so the subgroups need not be unique. The subgroups have no title.</p>
+<div class="tsd-comment tsd-typography"><p>The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
+one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
+have no title.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <a href="VectorValuesData.html" class="tsd-signature-type tsd-kind-class">VectorValuesData</a></h4></div></li>
 <li>

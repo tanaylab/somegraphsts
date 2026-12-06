@@ -1,5 +1,4 @@
 var searchData=
 [
-  ['internal_2eh_0',['internal.h',['../internal_8h.html',1,'']]],
-  ['is_5fbefore_5ffunction_1',['is_before_function',['../internal_8h.html#a0b0f29f517f9d8fa025e95a0df86216b',1,'internal.h']]]
+  ['entries_5fdistance_0',['entries_distance',['../internal_8h.html#a08010735c591a98352ea58f4b44e8896',1,'internal.h']]]
 ];

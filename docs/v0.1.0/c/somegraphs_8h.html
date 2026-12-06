@@ -115,9 +115,15 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('somegraphs_8h.
 <p>The numeric functions of SomeGraphs.js, compiled to WebAssembly.  
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;stdbool.h&gt;</code><br />
+<code>#include &lt;stdint.h&gt;</code><br />
 </div>
 <p><a href="somegraphs_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Data Structures</h2></td></tr>
+<tr class="memitem:somegraphs_5Fheatmap_5Fside" id="r_somegraphs_5Fheatmap_5Fside"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The inputs and the outputs of one side (the rows or the columns) of a heatmap, for <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span>.  <a href="structsomegraphs__heatmap__side.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
 <tr class="memitem:a9163c464af338d6de1eca7eca17236ad" id="r_a9163c464af338d6de1eca7eca17236ad"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> { <a class="el" href="#a9163c464af338d6de1eca7eca17236adab8a1b4e4a2439dc2942624b7e192feab">SOMEGRAPHS_EUCLIDEAN_METRIC</a> = 0
@@ -147,6 +153,34 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f">SOMEGRAPHS_SAME_SLANT</a> = 3
  }</td></tr>
 <tr class="memdesc:aa700edb6524d340a0cf813afcfe599f7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which axes of a matrix a slant orders.  <a href="#aa700edb6524d340a0cf813afcfe599f7">More...</a><br /></td></tr>
+<tr class="memitem:a82533b7ec93b9605516d1610262d779e" id="r_a82533b7ec93b9605516d1610262d779e"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#a82533b7ec93b9605516d1610262d779e">somegraphs_tree_source</a> { <br />
+&#160;&#160;<a class="el" href="#a82533b7ec93b9605516d1610262d779ea62dd3945da8d754767d07442fc3d69f4">SOMEGRAPHS_NO_TREE</a> = 0
+, <a class="el" href="#a82533b7ec93b9605516d1610262d779eac7689f7aeb4bd1e7d235f4733cfdd7e2">SOMEGRAPHS_GIVEN_TREE</a> = 1
+, <a class="el" href="#a82533b7ec93b9605516d1610262d779eac0b945ed1a21c22e808ac3cd9a3ff499">SOMEGRAPHS_CLUSTERED_TREE</a> = 2
+, <a class="el" href="#a82533b7ec93b9605516d1610262d779ea72ef27469fad8d988df800cd0f694daf">SOMEGRAPHS_ORDER_TREE</a> = 3
+, <br />
+&#160;&#160;<a class="el" href="#a82533b7ec93b9605516d1610262d779ea11f2015780547f700422aa266082e441">SOMEGRAPHS_SAME_TREE</a> = 4
+<br />
+ }</td></tr>
+<tr class="memdesc:a82533b7ec93b9605516d1610262d779e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the tree of a side of a heatmap comes from.  <a href="#a82533b7ec93b9605516d1610262d779e">More...</a><br /></td></tr>
+<tr class="memitem:a8e04b9c90df3ba2fdcd93afd6f09d5b5" id="r_a8e04b9c90df3ba2fdcd93afd6f09d5b5"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5">somegraphs_order_source</a> { <br />
+&#160;&#160;<a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3">SOMEGRAPHS_GIVEN_TREE_ORDER</a> = 0
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc">SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER</a> = 1
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969">SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER</a> = 2
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa7894948573d96ee1e2c19426673195a">SOMEGRAPHS_GIVEN_ORDER</a> = 3
+, <br />
+&#160;&#160;<a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a2a3fd5b4dfa8fa82c1beab9ef9d36835">SOMEGRAPHS_ENTRY_ORDER</a> = 4
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a517396155ed901a925bd69f4122b18fb">SOMEGRAPHS_SLANTED_ORDER</a> = 5
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa8d6d9775faf0c51f59814e131dea441">SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER</a> = 6
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a34e2fba2fa2adbef16883bf8b0595b76">SOMEGRAPHS_SAME_ORDER</a> = 7
+<br />
+ }</td></tr>
+<tr class="memdesc:a8e04b9c90df3ba2fdcd93afd6f09d5b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the order of a side of a heatmap comes from.  <a href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5">More...</a><br /></td></tr>
+<tr class="memitem:aedc8a8d7c10480659dbaad585cc94706" id="r_aedc8a8d7c10480659dbaad585cc94706"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#aedc8a8d7c10480659dbaad585cc94706">somegraphs_placement_failure</a> { <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351">SOMEGRAPHS_PLACED</a> = 0
+, <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a58fe721d098114f83b14e26650c488da">SOMEGRAPHS_BAD_ENTRY_FAILURE</a> = 1
+, <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3">SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE</a> = 2
+ }</td></tr>
+<tr class="memdesc:aedc8a8d7c10480659dbaad585cc94706"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span> didn't place a heatmap.  <a href="#aedc8a8d7c10480659dbaad585cc94706">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -166,6 +200,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:acad14ffe69054fc894de072ad64e8025"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).  <br /></td></tr>
 <tr class="memitem:a5f5bfb77ef9ff9b31fd651edd87f6e78" id="r_a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5f5bfb77ef9ff9b31fd651edd87f6e78">somegraphs_positions_order</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const unsigned *sizes, const unsigned *targets, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
 <tr class="memdesc:a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree toward target positions of its leaves.  <br /></td></tr>
+<tr class="memitem:acbc54c81576c5173ebbe4d555947559e" id="r_acbc54c81576c5173ebbe4d555947559e"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#acbc54c81576c5173ebbe4d555947559e">somegraphs_heatmap_workspace_size</a> (unsigned n_rows, unsigned n_columns, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *rows, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *columns, unsigned *n_placed_entries)</td></tr>
+<tr class="memdesc:acbc54c81576c5173ebbe4d555947559e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The size of the workspace of <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span>, given the same inputs.  <br /></td></tr>
+<tr class="memitem:a51ab0b31de703a26ee663d005c0ff0b2" id="r_a51ab0b31de703a26ee663d005c0ff0b2"><td class="memItemLeft">enum <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706">somegraphs_placement_failure</a>&#160;</td><td class="memItemRight"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2">somegraphs_place_heatmap_f32</a> (const float *entries, unsigned n_rows, unsigned n_columns, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *rows, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *columns, void *workspace, unsigned *failure_where)</td></tr>
+<tr class="memdesc:a51ab0b31de703a26ee663d005c0ff0b2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Place the rows and the columns of a heatmap: compute the final order of each side, and its tree if it has one.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
@@ -251,6 +289,65 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5">&#9670;&#160;</a></span>somegraphs_order_source</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5">somegraphs_order_source</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Where the order of a side of a heatmap comes from. </p>
+<p>These are the values of the schema's <span class="tt">OrderSource</span>. The last 5 give a target order. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3"></a>SOMEGRAPHS_GIVEN_TREE_ORDER&#160;</td><td class="fielddoc"><p>The order of the tree, as it is. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc"></a>SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#acad14ffe69054fc894de072ad64e8025" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969"></a>SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5aa7894948573d96ee1e2c19426673195a" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5aa7894948573d96ee1e2c19426673195a"></a>SOMEGRAPHS_GIVEN_ORDER&#160;</td><td class="fielddoc"><p>The side's given order. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a2a3fd5b4dfa8fa82c1beab9ef9d36835" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a2a3fd5b4dfa8fa82c1beab9ef9d36835"></a>SOMEGRAPHS_ENTRY_ORDER&#160;</td><td class="fielddoc"><p>The entries in their own order. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a517396155ed901a925bd69f4122b18fb" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a517396155ed901a925bd69f4122b18fb"></a>SOMEGRAPHS_SLANTED_ORDER&#160;</td><td class="fielddoc"><p>A slant of the side's data (see <span class="tt"><a class="el" href="#a938f53c78ffc5a6e0ffb98624f6a6677" title="Order the rows and/or the columns of a matrix so its weight lies near the diagonal.">somegraphs_slant_f32</a></span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5aa8d6d9775faf0c51f59814e131dea441" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5aa8d6d9775faf0c51f59814e131dea441"></a>SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER&#160;</td><td class="fielddoc"><p>A slant of the side's data, which is pre-squared. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a34e2fba2fa2adbef16883bf8b0595b76" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a34e2fba2fa2adbef16883bf8b0595b76"></a>SOMEGRAPHS_SAME_ORDER&#160;</td><td class="fielddoc"><p>The final order of the other side. </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a id="aedc8a8d7c10480659dbaad585cc94706" name="aedc8a8d7c10480659dbaad585cc94706"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aedc8a8d7c10480659dbaad585cc94706">&#9670;&#160;</a></span>somegraphs_placement_failure</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706">somegraphs_placement_failure</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Why <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span> didn't place a heatmap. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351" name="aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351"></a>SOMEGRAPHS_PLACED&#160;</td><td class="fielddoc"><p>The heatmap was placed. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aedc8a8d7c10480659dbaad585cc94706a58fe721d098114f83b14e26650c488da" name="aedc8a8d7c10480659dbaad585cc94706a58fe721d098114f83b14e26650c488da"></a>SOMEGRAPHS_BAD_ENTRY_FAILURE&#160;</td><td class="fielddoc"><p>An entry is bad for the metric of its side (see <span class="tt"><a class="el" href="#a6967b98129b02ad519af853874f3f667" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>). The index is of the entry, along its side. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3" name="aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3"></a>SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE&#160;</td><td class="fielddoc"><p>A pre-squared value of a slant is negative. The index is of the value in the slanted matrix, row by row: the side's <span class="tt">arrange_by</span> matrix, or the entries. </p>
+</td></tr>
+</table>
+
+</div>
+</div>
 <a id="aa700edb6524d340a0cf813afcfe599f7" name="aa700edb6524d340a0cf813afcfe599f7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa700edb6524d340a0cf813afcfe599f7">&#9670;&#160;</a></span>somegraphs_slant</h2>
 
@@ -272,6 +369,35 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="aa700edb6524d340a0cf813afcfe599f7a5e50ad4648e5cd3d1b7cdea8aa61d341" name="aa700edb6524d340a0cf813afcfe599f7a5e50ad4648e5cd3d1b7cdea8aa61d341"></a>SOMEGRAPHS_ROWS_AND_COLUMNS_SLANT&#160;</td><td class="fielddoc"><p>Both the rows and the columns. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f" name="aa700edb6524d340a0cf813afcfe599f7a7a44bb4185ba2955900a02af7f51d43f"></a>SOMEGRAPHS_SAME_SLANT&#160;</td><td class="fielddoc"><p>A square matrix, whose rows and columns get the same order. </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a id="a82533b7ec93b9605516d1610262d779e" name="a82533b7ec93b9605516d1610262d779e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a82533b7ec93b9605516d1610262d779e">&#9670;&#160;</a></span>somegraphs_tree_source</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#a82533b7ec93b9605516d1610262d779e">somegraphs_tree_source</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Where the tree of a side of a heatmap comes from. </p>
+<p>These are the values of the schema's <span class="tt">TreeSource</span>, and no tree. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a82533b7ec93b9605516d1610262d779ea62dd3945da8d754767d07442fc3d69f4" name="a82533b7ec93b9605516d1610262d779ea62dd3945da8d754767d07442fc3d69f4"></a>SOMEGRAPHS_NO_TREE&#160;</td><td class="fielddoc"><p>The side has no tree. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a82533b7ec93b9605516d1610262d779eac7689f7aeb4bd1e7d235f4733cfdd7e2" name="a82533b7ec93b9605516d1610262d779eac7689f7aeb4bd1e7d235f4733cfdd7e2"></a>SOMEGRAPHS_GIVEN_TREE&#160;</td><td class="fielddoc"><p>The side's given tree. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a82533b7ec93b9605516d1610262d779eac0b945ed1a21c22e808ac3cd9a3ff499" name="a82533b7ec93b9605516d1610262d779eac0b945ed1a21c22e808ac3cd9a3ff499"></a>SOMEGRAPHS_CLUSTERED_TREE&#160;</td><td class="fielddoc"><p>The side's entries, clustered by the side's linkage and metric. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a82533b7ec93b9605516d1610262d779ea72ef27469fad8d988df800cd0f694daf" name="a82533b7ec93b9605516d1610262d779ea72ef27469fad8d988df800cd0f694daf"></a>SOMEGRAPHS_ORDER_TREE&#160;</td><td class="fielddoc"><p>A tree built around the side's target order, so its order is the target. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a82533b7ec93b9605516d1610262d779ea11f2015780547f700422aa266082e441" name="a82533b7ec93b9605516d1610262d779ea11f2015780547f700422aa266082e441"></a>SOMEGRAPHS_SAME_TREE&#160;</td><td class="fielddoc"><p>The tree of the other side, as it was built. </p>
 </td></tr>
 </table>
 
@@ -448,6 +574,56 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="acbc54c81576c5173ebbe4d555947559e" name="acbc54c81576c5173ebbe4d555947559e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acbc54c81576c5173ebbe4d555947559e">&#9670;&#160;</a></span>somegraphs_heatmap_workspace_size()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint64_t somegraphs_heatmap_workspace_size </td>
+          <td>(</td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>n_placed_entries</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The size of the workspace of <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span>, given the same inputs. </p>
+<p>Only the sources, the <span class="tt">arrange_by</span> matrices and the masks of the sides, and their choices of including the hidden entries, are read. The size is in 64 bits, so a host can tell whether it fits in its memory.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_rows</td><td>The number of rows of the entries. </td></tr>
+    <tr><td class="paramname">n_columns</td><td>The number of columns of the entries. </td></tr>
+    <tr><td class="paramname">rows</td><td>The inputs of the rows. </td></tr>
+    <tr><td class="paramname">columns</td><td>The inputs of the columns. </td></tr>
+    <tr><td class="paramname">n_placed_entries</td><td>The number of entries of each side which take part in the placement (the rows', then the columns'), to fill. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The size of the workspace, in bytes. </dd></dl>
+
+</div>
+</div>
 <a id="a0e79e5a18df5fe2633226d5845d3f980" name="a0e79e5a18df5fe2633226d5845d3f980"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0e79e5a18df5fe2633226d5845d3f980">&#9670;&#160;</a></span>somegraphs_left_first_order()</h2>
 
@@ -560,6 +736,73 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>-1 if the distances were computed, otherwise the index of the first bad entry. </dd></dl>
+
+</div>
+</div>
+<a id="a51ab0b31de703a26ee663d005c0ff0b2" name="a51ab0b31de703a26ee663d005c0ff0b2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a51ab0b31de703a26ee663d005c0ff0b2">&#9670;&#160;</a></span>somegraphs_place_heatmap_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706">somegraphs_placement_failure</a> somegraphs_place_heatmap_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>failure_where</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Place the rows and the columns of a heatmap: compute the final order of each side, and its tree if it has one. </p>
+<p>This is the placement of the schema's <span class="tt">HeatmapGraph</span>, given the resolved sources of its sides (see <span class="tt">HeatmapSideConfiguration</span>).</p>
+<p>A side whose hidden entries don't take part (see <span class="tt">is_hidden_included</span>) leaves them out of everything: of its own clustering or slant, and of the data of the other side. If the side's order is computed, the hidden entries come last, in their own order. In the side's tree, each joins the root, at the height of the root. A side whose order is given (or is the entries' own order) and has no tree keeps its order as it is.</p>
+<p>The target order of a side is given, the entries' own, a slant, or the other side's final order. When both sides slant the entries with the same kind of weights, one slant orders both. A slant of a side whose other side copies its order slants the square entries in the same mode. Otherwise a slant is one-sided. A one-sided slant of the entries follows the other side's final order (among the entries which take part), so that side is placed first. A one-sided slant of an <span class="tt">arrange_by</span> matrix keeps its features in their order.</p>
+<p>Without a tree, the target is the final order. A given tree, or the other side's tree, keeps its merges. A tree built around the target has the target as its order. A clustered tree clusters the side's entries, within their groups and subgroups (see <span class="tt"><a class="el" href="#aab3f4b49ea8d83fcaa574ce1a571d02e" title="Cluster entries hierarchically, given the distances between them.">somegraphs_cluster_f32</a></span>). Then the branches of the tree are ordered by the side's order source: as they are, by a tree-reorder, or toward the target (see <span class="tt"><a class="el" href="#a5f5bfb77ef9ff9b31fd651edd87f6e78" title="Order the branches of a tree toward target positions of its leaves.">somegraphs_positions_order</a></span>). On a clustered side, numbered groups and subgroups come in the order of their codes, and the tree-reorder or the target orders the rest. A side which copies the other side's tree takes it as it was built, before the other side ordered its branches, and orders its branches by its own order source. A side which copies the other side is placed after it. A copied order is the other side's final order.</p>
+<p>Each tree's merges are reoriented so the left node of each merge comes first in the side's order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>). A built tree's merges are in the order they were made. A given tree's merges stay in their order.</p>
+<p>An invalid combination of the inputs traps (in WebAssembly, an <span class="tt">unreachable</span>). The host validates the inputs first, so a failure is only a loud fallback. After a failure, the outputs are undefined.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">entries</td><td>The rows by columns matrix of the entries, row-major, which must be finite. </td></tr>
+    <tr><td class="paramname">n_rows</td><td>The number of rows. </td></tr>
+    <tr><td class="paramname">n_columns</td><td>The number of columns. </td></tr>
+    <tr><td class="paramname">rows</td><td>The inputs and the outputs of the rows. </td></tr>
+    <tr><td class="paramname">columns</td><td>The inputs and the outputs of the columns. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt"><a class="el" href="#acbc54c81576c5173ebbe4d555947559e" title="The size of the workspace of somegraphs_place_heatmap_f32, given the same inputs.">somegraphs_heatmap_workspace_size</a></span> bytes, aligned to 8 bytes. </td></tr>
+    <tr><td class="paramname">failure_where</td><td>If there is a failure, the side (0 for the rows, 1 for the columns) and the index (see <span class="tt"><a class="el" href="#aedc8a8d7c10480659dbaad585cc94706" title="Why somegraphs_place_heatmap_f32 didn&#39;t place a heatmap.">somegraphs_placement_failure</a></span>), to fill. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Why the heatmap wasn't placed, or <span class="tt"><a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351">SOMEGRAPHS_PLACED</a></span>. </dd></dl>
 
 </div>
 </div>

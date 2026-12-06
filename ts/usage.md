@@ -90,7 +90,10 @@ The standalone template holds all the placeholders below. The small template hol
 | `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                        |
 | `<!--SOMEGRAPHS_FONTS-->`     | The fonts text of the figure's bundled fonts.                                   |
 | `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                  |
-| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null` for any other graph. |
+| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null`.                     |
+
+A page whose placement is `null` places its heatmap graph itself when it shows it (see {@link place_heatmap}). A page
+written with the placement shows it without placing the graph again.
 
 The default title is the figure's title as plain text: Plotly's tags are removed (`<br>` becomes a space) and its
 entities are decoded. A figure without a title gives "SomeGraphs graph". The plotly.js bundle may be `plotly.min.js` of

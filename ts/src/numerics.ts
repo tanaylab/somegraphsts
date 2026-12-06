@@ -1,7 +1,8 @@
 // Bindings of the numeric functions of the SomeGraphs WebAssembly module (built from the C sources in ../../c).
 
 import { SOMEGRAPHS_WASM_BASE64 } from "./generated/somegraphs_wasm.ts";
-import type { HeatmapLinkage, HeatmapMetric } from "./schema/types.ts";
+import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "./schema/types.ts";
+import type { Matrix, NumberArray, TreeArrays } from "./schema_support.ts";
 
 const PAGE_SIZE = 65536;
 
@@ -84,6 +85,22 @@ interface SomeGraphsExports {
         workspace: number,
         order: number,
     ): void;
+    somegraphs_heatmap_workspace_size(
+        n_rows: number,
+        n_columns: number,
+        rows: number,
+        columns: number,
+        n_placed_entries: number,
+    ): bigint;
+    somegraphs_place_heatmap_f32(
+        entries: number,
+        n_rows: number,
+        n_columns: number,
+        rows: number,
+        columns: number,
+        workspace: number,
+        failure_where: number,
+    ): number;
 }
 
 // The values of the C `enum somegraphs_metric`, by the names of the metrics.
@@ -800,4 +817,447 @@ export async function positions_order(
         offsets.order,
     );
     return written_tree(module, offsets, merges, n_entries);
+}
+
+// The values of the C `enum somegraphs_tree_source`, by the tree sources, and for no tree.
+const TREE_SOURCE_CODES: Readonly<Record<TreeSource, number>> = {
+    GivenTree: 1,
+    ClusteredTree: 2,
+    OrderTree: 3,
+    SameTree: 4,
+};
+const NO_TREE = 0;
+
+// The values of the C `enum somegraphs_order_source`, by the order sources.
+const ORDER_SOURCE_CODES: Readonly<Record<OrderSource, number>> = {
+    GivenTreeOrder: 0,
+    GruvaeusWainerTreeReorder: 1,
+    RCompatibleTreeReorder: 2,
+    GivenOrder: 3,
+    EntryOrder: 4,
+    SlantedOrder: 5,
+    SlantedPreSquaredOrder: 6,
+    SameOrder: 7,
+};
+
+// The index of each field of the C `struct somegraphs_heatmap_side`, which takes 32 bits in WebAssembly.
+const SIDE_FIELDS = {
+    arrange_by: 0,
+    mask: 1,
+    given_order: 2,
+    groups: 3,
+    subgroups: 4,
+    given_lefts: 5,
+    given_rights: 6,
+    given_heights: 7,
+    given_sizes: 8,
+    given_tree_order: 9,
+    order: 10,
+    lefts: 11,
+    rights: 12,
+    heights: 13,
+    sizes: 14,
+    tree_source: 15,
+    order_source: 16,
+    linkage: 17,
+    metric: 18,
+    n_arrange_by_features: 19,
+    groups_level: 20,
+    subgroups_level: 21,
+    is_hidden_included: 22,
+} as const;
+
+// The number of 32-bit fields of the C `struct somegraphs_heatmap_side`.
+const SIDE_FIELDS_COUNT = 23;
+
+// The values of the C `enum somegraphs_placement_failure`.
+const BAD_ENTRY_FAILURE = 1;
+const NEGATIVE_WEIGHT_FAILURE = 2;
+
+// The most bytes of the memory of a WebAssembly module, whose addresses are 32 bits.
+const MAX_MEMORY_BYTES = 2 ** 32;
+
+// The alignment of every buffer of a placement, which the workspace needs.
+const PLACEMENT_ALIGNMENT = 8;
+
+/** The data and the choices of a side (the rows or the columns) of a heatmap, for {@link place_heatmap_arrays}. */
+export interface HeatmapSideInputs {
+    /** Where the tree comes from, or `null` for no tree. */
+    readonly tree_source: TreeSource | null;
+    /** Where the order comes from. */
+    readonly order_source: OrderSource;
+    /** The linkage of a built tree (clustered, or around the target order). */
+    readonly linkage: HeatmapLinkage;
+    /** The metric of the distances of a built tree, or of a Gruvaeus-Wainer order. */
+    readonly metric: HeatmapMetric;
+    /**
+     * The side's `arrange_by` matrix, or `null` to use the entries. The rows' matrix is the rows by the features. The
+     * columns' matrix is the features by the columns.
+     */
+    readonly arrange_by: Matrix<NumberArray> | null;
+    /** Whether each entry is shown, or `null` if all are. */
+    readonly mask: readonly boolean[] | null;
+    /** Whether the hidden entries take part in the placement (the schema's `include_hidden`). */
+    readonly is_hidden_included: boolean;
+    /** The given order (for `GivenOrder`): the entry at each position. */
+    readonly given_order: ArrayLike<number> | null;
+    /** The groups of the entries, if any. Only a clustered tree uses them. */
+    readonly groups: ClusteringLevel | null;
+    /** The subgroups of the entries, if any, nested in the groups. */
+    readonly subgroups: ClusteringLevel | null;
+    /** The given tree (for `GivenTree`), whose order is the left-first order of its merges. */
+    readonly given_tree: TreeArrays | null;
+}
+
+/** The entries of a heatmap, and the data and the choices of its sides, for {@link place_heatmap_arrays}. */
+export interface HeatmapInputs {
+    /** The rows by columns matrix of the entries, which must be finite. */
+    readonly entries: Matrix<NumberArray>;
+    /** The rows. */
+    readonly rows: HeatmapSideInputs;
+    /** The columns. */
+    readonly columns: HeatmapSideInputs;
+}
+
+/** The placement of a side of a heatmap (see {@link place_heatmap_arrays}). */
+export interface SidePlacementArrays {
+    /** The entry at each position. */
+    readonly order: Uint32Array;
+    /** The merges of the side's tree, whose left-first order is the order, or `null` if it has no tree. */
+    readonly tree: TreeMerges | null;
+}
+
+/** The placements of the rows and the columns of a heatmap (see {@link place_heatmap_arrays}). */
+export interface HeatmapPlacementArrays {
+    /** The placement of the rows. */
+    readonly rows: SidePlacementArrays;
+    /** The placement of the columns. */
+    readonly columns: SidePlacementArrays;
+}
+
+/** The memory which the placement of a heatmap needs (see {@link place_heatmap_arrays}). */
+export interface HeatmapMemory {
+    /** The bytes of the module's memory which the placement needs, from its start. */
+    readonly n_bytes: number;
+    /** The most bytes of the module's memory. */
+    readonly max_bytes: number;
+    /** The number of the rows, and of the columns, which take part in the placement. */
+    readonly n_placed_entries: readonly [number, number];
+}
+
+// The sides of a heatmap.
+const HEATMAP_SIDES = ["rows", "columns"] as const;
+
+// A side of a heatmap.
+type HeatmapSide = (typeof HEATMAP_SIDES)[number];
+
+// The byte offsets of the buffers of a side of a heatmap in the WebAssembly memory (0 for none).
+interface SideOffsets {
+    readonly struct: number;
+    readonly mask: number;
+    readonly arrange_by: number;
+    readonly given_order: number;
+    readonly groups: number;
+    readonly subgroups: number;
+    readonly given_lefts: number;
+    readonly given_rights: number;
+    readonly given_heights: number;
+    readonly given_sizes: number;
+    readonly given_tree_order: number;
+    readonly order: number;
+    readonly lefts: number;
+    readonly rights: number;
+    readonly heights: number;
+    readonly sizes: number;
+}
+
+/**
+ * Place the rows and the columns of a heatmap in the SomeGraphs WebAssembly module: the final order of each side, and
+ * its tree if it has one (see `somegraphs_place_heatmap_f32` in the C API).
+ *
+ * The sources of the sides must be resolved and valid. A side whose hidden entries don't take part leaves them out of
+ * its own placement and of the other side's data, and puts them last. A side which copies the other side is placed
+ * after it, and so is a side which slants the entries alone. The memory of the module grows only when it is too small:
+ * first for the sides' masks, which the size of the workspace depends on, then once for everything else. The entries
+ * are copied into it once, and the matrices of the distances never leave it.
+ *
+ * @param inputs The entries, and the data and the choices of the sides.
+ * @param check_memory Given the memory which the placement needs, fail if it shouldn't take place, before the memory
+ *     grows.
+ * @returns The placements of the rows and the columns.
+ * @throws If the data of a side doesn't fit its number of entries. Also if the placement needs more memory than the
+ *     module can have, or the memory can't grow. Also if an entry is bad for its side's metric (constant for the
+ *     correlation, all zeros for the cosine), or a pre-squared value of a slant is negative.
+ */
+export async function place_heatmap_arrays(
+    inputs: HeatmapInputs,
+    check_memory: ((memory: HeatmapMemory) => void) | null = null,
+): Promise<HeatmapPlacementArrays> {
+    const { entries } = inputs;
+    for (const side of HEATMAP_SIDES) {
+        check_side_inputs(side, inputs[side], entries[side]);
+    }
+    const module = await loaded_module();
+    let end = module.scratch_offset;
+    const take = (n_bytes: number): number => {
+        const offset = end;
+        end += Math.ceil(n_bytes / PLACEMENT_ALIGNMENT) * PLACEMENT_ALIGNMENT;
+        return offset;
+    };
+    // What the size of the workspace depends on comes first: the structs of the sides and their masks.
+    const structs = { rows: take(SIDE_FIELDS_COUNT * 4), columns: take(SIDE_FIELDS_COUNT * 4) };
+    const masks = {
+        rows: inputs.rows.mask === null ? 0 : take(entries.rows),
+        columns: inputs.columns.mask === null ? 0 : take(entries.columns),
+    };
+    const n_placed_offset = take(2 * Uint32Array.BYTES_PER_ELEMENT);
+    const entries_offset = take(entries.values.length * Float32Array.BYTES_PER_ELEMENT);
+    const offsets = {
+        rows: side_offsets(inputs.rows, entries.rows, structs.rows, masks.rows, take),
+        columns: side_offsets(inputs.columns, entries.columns, structs.columns, masks.columns, take),
+    };
+    const failure_offset = take(2 * Uint32Array.BYTES_PER_ELEMENT);
+    const workspace_offset = end;
+
+    grow_memory(module, n_placed_offset + 2 * Uint32Array.BYTES_PER_ELEMENT);
+    for (const side of HEATMAP_SIDES) {
+        write_side_struct(module, side, inputs[side], offsets[side]);
+        const mask = inputs[side].mask;
+        if (mask !== null) {
+            new Uint8Array(module.exports.memory.buffer, offsets[side].mask, mask.length).set(
+                mask.map((is_shown) => (is_shown ? 1 : 0)),
+            );
+        }
+    }
+    const workspace_bytes = Number(
+        module.exports.somegraphs_heatmap_workspace_size(
+            entries.rows,
+            entries.columns,
+            structs.rows,
+            structs.columns,
+            n_placed_offset,
+        ),
+    );
+    const n_placed = new Uint32Array(module.exports.memory.buffer, n_placed_offset, 2);
+    const [n_placed_rows = 0, n_placed_columns = 0] = n_placed;
+    const memory: HeatmapMemory = {
+        n_bytes: workspace_offset + workspace_bytes,
+        max_bytes: MAX_MEMORY_BYTES,
+        n_placed_entries: [n_placed_rows, n_placed_columns],
+    };
+    check_memory?.(memory);
+    if (memory.n_bytes > MAX_MEMORY_BYTES) {
+        throw new Error(
+            `can't place a heatmap of ${String(entries.rows)} rows by ${String(entries.columns)} columns: it needs ` +
+                `${String(memory.n_bytes)} bytes of WebAssembly memory, more than ${String(MAX_MEMORY_BYTES)}`,
+        );
+    }
+    grow_memory(module, memory.n_bytes);
+
+    write_row_major(entries, new Float32Array(module.exports.memory.buffer, entries_offset, entries.values.length));
+    for (const side of HEATMAP_SIDES) {
+        write_side_data(module, inputs[side], offsets[side]);
+    }
+    const failure = module.exports.somegraphs_place_heatmap_f32(
+        entries_offset,
+        entries.rows,
+        entries.columns,
+        structs.rows,
+        structs.columns,
+        workspace_offset,
+        failure_offset,
+    );
+    if (failure !== 0) {
+        const [side_index = 0, index = 0] = new Uint32Array(module.exports.memory.buffer, failure_offset, 2);
+        throw placement_failure_error(inputs, failure, HEATMAP_SIDES[side_index] ?? "rows", index);
+    }
+    return {
+        rows: written_side(module, inputs.rows, offsets.rows, entries.rows),
+        columns: written_side(module, inputs.columns, offsets.columns, entries.columns),
+    };
+}
+
+// Fail unless the data of a side fits its number of entries.
+function check_side_inputs(side: HeatmapSide, side_inputs: HeatmapSideInputs, n_entries: number): void {
+    const n_merges = Math.max(n_entries - 1, 0);
+    const lengths: [string, number | undefined, number][] = [
+        ["mask", side_inputs.mask?.length, n_entries],
+        ["given order", side_inputs.given_order?.length, n_entries],
+        ["groups", side_inputs.groups?.codes.length, n_entries],
+        ["subgroups", side_inputs.subgroups?.codes.length, n_entries],
+        ["arrange_by", side_inputs.arrange_by?.[side], n_entries],
+        ["given tree's order", side_inputs.given_tree?.order.length, n_entries],
+        ["given tree's lefts", side_inputs.given_tree?.lefts.length, n_merges],
+        ["given tree's rights", side_inputs.given_tree?.rights.length, n_merges],
+        ["given tree's heights", side_inputs.given_tree?.heights.length, n_merges],
+        ["given tree's sizes", side_inputs.given_tree?.sizes.length, n_merges],
+    ];
+    for (const [name, length, expected_length] of lengths) {
+        if (length !== undefined && length !== expected_length) {
+            throw new Error(
+                `can't place the ${String(n_entries)} heatmap ${side} given ${String(length)} entries of the ${name}`,
+            );
+        }
+    }
+}
+
+// Take the buffers of a side of a heatmap, beside its struct and its mask (see `place_heatmap_arrays`).
+function side_offsets(
+    side_inputs: HeatmapSideInputs,
+    n_entries: number,
+    struct: number,
+    mask: number,
+    take: (n_bytes: number) => number,
+): SideOffsets {
+    const entries_bytes = n_entries * Uint32Array.BYTES_PER_ELEMENT;
+    const merges_bytes = Math.max(n_entries - 1, 0) * Uint32Array.BYTES_PER_ELEMENT;
+    const given_tree = side_inputs.given_tree;
+    const has_tree = side_inputs.tree_source !== null;
+    const arrange_by = side_inputs.arrange_by;
+    return {
+        struct,
+        mask,
+        arrange_by: arrange_by === null ? 0 : take(arrange_by.values.length * Float32Array.BYTES_PER_ELEMENT),
+        given_order: side_inputs.given_order === null ? 0 : take(entries_bytes),
+        groups: side_inputs.groups === null ? 0 : take(entries_bytes),
+        subgroups: side_inputs.subgroups === null ? 0 : take(entries_bytes),
+        given_lefts: given_tree === null ? 0 : take(merges_bytes),
+        given_rights: given_tree === null ? 0 : take(merges_bytes),
+        given_heights: given_tree === null ? 0 : take(merges_bytes),
+        given_sizes: given_tree === null ? 0 : take(merges_bytes),
+        given_tree_order: given_tree === null ? 0 : take(entries_bytes),
+        order: take(entries_bytes),
+        lefts: has_tree ? take(merges_bytes) : 0,
+        rights: has_tree ? take(merges_bytes) : 0,
+        heights: has_tree ? take(merges_bytes) : 0,
+        sizes: has_tree ? take(merges_bytes) : 0,
+    };
+}
+
+// Grow the memory of the module to hold at least some bytes.
+function grow_memory(module: SomeGraphsModule, n_bytes: number): void {
+    const n_missing_bytes = n_bytes - module.exports.memory.buffer.byteLength;
+    if (n_missing_bytes > 0) {
+        try {
+            module.exports.memory.grow(Math.ceil(n_missing_bytes / PAGE_SIZE));
+        } catch (error) {
+            const message = `can't grow the WebAssembly memory to ${String(n_bytes)} bytes`; // UNTESTED
+            throw new Error(message, { cause: error }); // UNTESTED
+        }
+    }
+}
+
+// Write the struct of a side of a heatmap into the WebAssembly memory.
+function write_side_struct(
+    module: SomeGraphsModule,
+    side: HeatmapSide,
+    side_inputs: HeatmapSideInputs,
+    offsets: SideOffsets,
+): void {
+    const arrange_by = side_inputs.arrange_by;
+    const words = new Uint32Array(module.exports.memory.buffer, offsets.struct, SIDE_FIELDS_COUNT);
+    words[SIDE_FIELDS.tree_source] =
+        side_inputs.tree_source === null ? NO_TREE : TREE_SOURCE_CODES[side_inputs.tree_source];
+    words[SIDE_FIELDS.order_source] = ORDER_SOURCE_CODES[side_inputs.order_source];
+    words[SIDE_FIELDS.linkage] = LINKAGE_CODES[side_inputs.linkage];
+    words[SIDE_FIELDS.metric] = METRIC_CODES[side_inputs.metric];
+    words[SIDE_FIELDS.arrange_by] = offsets.arrange_by;
+    words[SIDE_FIELDS.n_arrange_by_features] =
+        arrange_by === null ? 0 : arrange_by[side === "rows" ? "columns" : "rows"];
+    words[SIDE_FIELDS.mask] = offsets.mask;
+    words[SIDE_FIELDS.is_hidden_included] = side_inputs.is_hidden_included ? 1 : 0;
+    words[SIDE_FIELDS.given_order] = offsets.given_order;
+    words[SIDE_FIELDS.groups_level] = level_code(side_inputs.groups);
+    words[SIDE_FIELDS.groups] = offsets.groups;
+    words[SIDE_FIELDS.subgroups_level] = level_code(side_inputs.subgroups);
+    words[SIDE_FIELDS.subgroups] = offsets.subgroups;
+    words[SIDE_FIELDS.given_lefts] = offsets.given_lefts;
+    words[SIDE_FIELDS.given_rights] = offsets.given_rights;
+    words[SIDE_FIELDS.given_heights] = offsets.given_heights;
+    words[SIDE_FIELDS.given_sizes] = offsets.given_sizes;
+    words[SIDE_FIELDS.given_tree_order] = offsets.given_tree_order;
+    words[SIDE_FIELDS.order] = offsets.order;
+    words[SIDE_FIELDS.lefts] = offsets.lefts;
+    words[SIDE_FIELDS.rights] = offsets.rights;
+    words[SIDE_FIELDS.heights] = offsets.heights;
+    words[SIDE_FIELDS.sizes] = offsets.sizes;
+}
+
+// Write the values of a matrix into a Float32 array, row by row.
+function write_row_major(matrix: Matrix<NumberArray>, target: Float32Array): void {
+    if (matrix.layout === "row_major") {
+        target.set(matrix.values);
+        return;
+    }
+    for (let row = 0; row < matrix.rows; row += 1) {
+        for (let column = 0; column < matrix.columns; column += 1) {
+            target[row * matrix.columns + column] = matrix.values[column * matrix.rows + row] as number;
+        }
+    }
+}
+
+// Write the data of a side of a heatmap (beside its struct and its mask) into the WebAssembly memory.
+function write_side_data(module: SomeGraphsModule, side_inputs: HeatmapSideInputs, offsets: SideOffsets): void {
+    const buffer = module.exports.memory.buffer;
+    const { arrange_by, given_order, groups, subgroups, given_tree } = side_inputs;
+    if (arrange_by !== null) {
+        write_row_major(arrange_by, new Float32Array(buffer, offsets.arrange_by, arrange_by.values.length));
+    }
+    if (given_order !== null) {
+        new Uint32Array(buffer, offsets.given_order, given_order.length).set(given_order);
+    }
+    if (groups !== null) {
+        new Int32Array(buffer, offsets.groups, groups.codes.length).set(groups.codes);
+    }
+    if (subgroups !== null) {
+        new Int32Array(buffer, offsets.subgroups, subgroups.codes.length).set(subgroups.codes);
+    }
+    if (given_tree !== null) {
+        new Uint32Array(buffer, offsets.given_lefts, given_tree.lefts.length).set(given_tree.lefts);
+        new Uint32Array(buffer, offsets.given_rights, given_tree.rights.length).set(given_tree.rights);
+        new Float32Array(buffer, offsets.given_heights, given_tree.heights.length).set(given_tree.heights);
+        new Uint32Array(buffer, offsets.given_sizes, given_tree.sizes.length).set(given_tree.sizes);
+        new Uint32Array(buffer, offsets.given_tree_order, given_tree.order.length).set(given_tree.order);
+    }
+}
+
+// The placement of a side of a heatmap which `somegraphs_place_heatmap_f32` wrote into the WebAssembly memory.
+function written_side(
+    module: SomeGraphsModule,
+    side_inputs: HeatmapSideInputs,
+    offsets: SideOffsets,
+    n_entries: number,
+): SidePlacementArrays {
+    const buffer = module.exports.memory.buffer;
+    const n_merges = Math.max(n_entries - 1, 0);
+    return {
+        order: new Uint32Array(buffer, offsets.order, n_entries).slice(),
+        tree:
+            side_inputs.tree_source === null
+                ? null
+                : {
+                      lefts: new Uint32Array(buffer, offsets.lefts, n_merges).slice(),
+                      rights: new Uint32Array(buffer, offsets.rights, n_merges).slice(),
+                      heights: new Float32Array(buffer, offsets.heights, n_merges).slice(),
+                      sizes: new Uint32Array(buffer, offsets.sizes, n_merges).slice(),
+                  },
+    };
+}
+
+// The error of a failure of `somegraphs_place_heatmap_f32` of a side, at an index.
+function placement_failure_error(inputs: HeatmapInputs, failure: number, side: HeatmapSide, index: number): Error {
+    if (failure === BAD_ENTRY_FAILURE) {
+        const metric = inputs[side].metric;
+        return new Error(
+            `can't compute the ${metric} distances of the heatmap ${side}: ` +
+                `the entry at index ${String(index)} is ${BAD_ENTRIES.get(metric) ?? "bad"}`,
+        );
+    }
+    if (failure === NEGATIVE_WEIGHT_FAILURE) {
+        return new Error(
+            `can't slant the pre-squared values of the heatmap ${side}: ` +
+                `the value at index ${String(index)} is negative`,
+        );
+    }
+    return new Error(`internal error: the failure ${String(failure)} of placing a heatmap`); // UNTESTED
 }

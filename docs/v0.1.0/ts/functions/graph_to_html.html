@@ -27,6 +27,8 @@ for the standalone page instead. It holds no font: it loads the figure's fonts f
 graph (see <a href="show_graph.html" class="tsd-kind-function">show_graph</a>).</p>
 <p>A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
 fonts.</p>
+<p>A heatmap graph without a placement in the options is placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>, which validates it first. The
+page holds the placement, so it doesn't place the graph again.</p>
 <p>This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
 and its placement are checked as <a href="to_wire.html" class="tsd-kind-function">to_wire</a> checks them, and the fonts of a standalone page as
 <a href="show_graph.html" class="tsd-kind-function">show_graph</a> checks them. The page validates the graph when it shows it.</p>
@@ -47,12 +49,13 @@ and its placement are checked as <a href="to_wire.html" class="tsd-kind-function
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font of a standalone page is invalid.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.</p>
 </div>
 <div class="tsd-tag-throws">
 <h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a standalone page lacks an asset (a script, or the bytes of a <code>file:</code> font), a script of the
 assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
-other kind), a font can't be fetched, or the bytes of a font aren't of its integrity.</p>
+other kind), a font can't be fetched, or the bytes of a font aren't of its integrity. Also if the memory of
+WebAssembly can't grow to place a heatmap graph.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

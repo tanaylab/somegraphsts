@@ -77,6 +77,7 @@ import {
 } from "./utilities.ts";
 import {
     InvalidGraphError,
+    is_string_vector,
     location,
     number_text,
     validate_is_above,
@@ -93,9 +94,11 @@ import {
     type Where,
 } from "./validations.ts";
 
-// A side of a heatmap: its rows or its columns. A matrix has its number of entries along a side in the field of the
-// same name.
-type HeatmapSide = "rows" | "columns";
+/**
+ * A side of a heatmap: its rows or its columns. A matrix has its number of entries along a side in the field of the
+ * same name.
+ */
+export type HeatmapSide = "rows" | "columns";
 
 // The sides of a heatmap, in the order they are validated.
 const HEATMAP_SIDES: readonly HeatmapSide[] = ["rows", "columns"];
@@ -267,6 +270,7 @@ function validate_heatmap_side_data(
         const vector_where = [...values_where, "vector"];
         validate_vector_length(vector_where, arrangement[field].vector, base_where, n_entries);
         validate_vector_is_finite(vector_where, arrangement[field].vector);
+        validate_numbered_groups(vector_where, arrangement[field].vector);
         validate_untitled_values(values_where, arrangement[field]);
     }
 
@@ -295,6 +299,23 @@ function validate_heatmap_side_data(
     validate_matrix_is_finite(arrange_by_where, arrangement.arrange_by);
 
     validate_annotations(side_where, side_data, base_where, n_entries);
+}
+
+// Validate that numbered groups (or subgroups) are integers, so the same group is exactly the same number.
+function validate_numbered_groups(where: Where, vector: NumberArray | readonly string[] | null): void {
+    if (vector === null || is_string_vector(vector)) {
+        return;
+    }
+    for (let index = 0; index < vector.length; index += 1) {
+        const value = vector[index] as number;
+        if (!Number.isInteger(value)) {
+            const value_where = [...where, index];
+            throw new InvalidGraphError(
+                value_where,
+                `non-integral ${location(value_where)}: ${number_text(value, vector_number_type(vector))}`,
+            );
+        }
+    }
 }
 
 // Validate that values by which the entries of a side are arranged have no title, which nothing would show.
@@ -403,10 +424,7 @@ function validate_heatmap_combination(graph: HeatmapGraph): void {
         }
     }
 
-    const sources_per_side: Readonly<Record<HeatmapSide, SideSources>> = {
-        rows: side_sources(graph.data.rows, graph.configuration.rows),
-        columns: side_sources(graph.data.columns, graph.configuration.columns),
-    };
+    const sources_per_side = heatmap_sides_sources(graph);
     for (const side of HEATMAP_SIDES) {
         validate_side_sources({
             side,
@@ -420,6 +438,86 @@ function validate_heatmap_combination(graph: HeatmapGraph): void {
     for (const side of HEATMAP_SIDES) {
         if (sources_per_side[side].order_source === "SlantedPreSquaredOrder") {
             validate_pre_squared_values(graph, side);
+        }
+    }
+    for (const side of HEATMAP_SIDES) {
+        validate_distanced_entries(graph, sources_per_side, side);
+    }
+}
+
+/**
+ * The resolved sources of the layout of each side of a valid heatmap graph (see `HeatmapSideConfiguration`).
+ *
+ * @param graph The graph.
+ * @returns The sources of the rows and of the columns.
+ */
+export function heatmap_sides_sources(graph: HeatmapGraph): Readonly<Record<HeatmapSide, SideSources>> {
+    return {
+        rows: side_sources(graph.data.rows, graph.configuration.rows),
+        columns: side_sources(graph.data.columns, graph.configuration.columns),
+    };
+}
+
+// The mask which leaves the hidden entries of a side out of the placement, or `null` if they take part (see
+// `HeatmapSideConfiguration.include_hidden`). A side with a given tree is never cut, and a side which copies the other
+// side is cut as the other side is.
+function placement_mask(
+    graph: HeatmapGraph,
+    sources_per_side: Readonly<Record<HeatmapSide, SideSources>>,
+    side: HeatmapSide,
+): readonly boolean[] | null {
+    const owner = is_copy(sources_per_side[side]) ? other_side(side) : side;
+    if (graph.configuration[owner].include_hidden || sources_per_side[owner].tree_source === "GivenTree") {
+        return null;
+    }
+    return graph.data[owner].entities.mask;
+}
+
+// Validate that each entry whose distances a side computes has them in the side's metric: it isn't constant for the
+// correlation, nor all zeros for the cosine. The entries are seen as Float32 values, as the distances see them. The
+// entries hidden by either side, whose hidden entries don't take part in the placement, are left out.
+function validate_distanced_entries(
+    graph: HeatmapGraph,
+    sources_per_side: Readonly<Record<HeatmapSide, SideSources>>,
+    side: HeatmapSide,
+): void {
+    const metric = graph.configuration[side].metric;
+    if (!is_distanced(sources_per_side[side]) || (metric !== "CorrelationMetric" && metric !== "CosineMetric")) {
+        return;
+    }
+    const other = other_side(side);
+    const arrange_by = graph.data[side].arrangement.arrange_by;
+    const matrix = arrange_by ?? entries_matrix(graph);
+    const mask = placement_mask(graph, sources_per_side, side);
+    const features_mask = arrange_by === null ? placement_mask(graph, sources_per_side, other) : null;
+    for (let entry = 0; entry < matrix[side]; entry += 1) {
+        if (mask?.[entry] === false) {
+            continue;
+        }
+        let first_value: number | null = null;
+        let is_bad = true;
+        for (let feature = 0; feature < matrix[other] && is_bad; feature += 1) {
+            if (features_mask?.[feature] !== false) {
+                const value = Math.fround(
+                    side === "rows" ? matrix_entry(matrix, entry, feature) : matrix_entry(matrix, feature, entry),
+                );
+                first_value ??= value;
+                is_bad = metric === "CosineMetric" ? value === 0 : value === first_value;
+            }
+        }
+        if (is_bad) {
+            const where: Where =
+                arrange_by === null ? ["data", "entries", "matrix"] : ["data", side, "arrangement", "arrange_by"];
+            const without_hidden =
+                features_mask === null
+                    ? ""
+                    : `\nwithout the ${other} hidden by ${location(["data", other, "entities", "mask"])}`;
+            throw new InvalidGraphError(
+                where,
+                `${metric === "CosineMetric" ? "all-zero" : "constant"} ${side === "rows" ? "row" : "column"} ` +
+                    `${String(entry)} of ${location(where)}\n` +
+                    `for ${location(["configuration", side, "metric"])}: ${metric}${without_hidden}`,
+            );
         }
     }
 }
@@ -443,9 +541,11 @@ function validate_pre_squared_values(graph: HeatmapGraph, side: HeatmapSide): vo
     });
 }
 
-// The resolved sources of the layout of a side. The tree source is `null` when no tree is needed.
-interface SideSources {
+/** The resolved sources of the layout of a side of a heatmap. */
+export interface SideSources {
+    /** Where the tree comes from, or `null` when no tree is needed. */
     readonly tree_source: TreeSource | null;
+    /** Where the order comes from. */
     readonly order_source: OrderSource;
 }
 
@@ -473,6 +573,37 @@ function is_slanted_order(order_source: OrderSource): boolean {
 // Whether the tree of a side is built (by clustering, or around the order), rather than given or copied.
 function is_tree_built(sources: SideSources): boolean {
     return sources.tree_source === "ClusteredTree" || sources.tree_source === "OrderTree";
+}
+
+// Whether a side computes the distances of its entries: to build its tree, or for a Gruvaeus-Wainer order of a given or
+// copied tree.
+function is_distanced(sources: SideSources): boolean {
+    return (
+        is_tree_built(sources) || (sources.tree_source !== null && sources.order_source === "GruvaeusWainerTreeReorder")
+    );
+}
+
+// Whether a side copies the other side's order or tree.
+function is_copy(sources: SideSources): boolean {
+    return sources.order_source === "SameOrder" || sources.tree_source === "SameTree";
+}
+
+// The resolved sources and the data of a side.
+interface SourcedSide {
+    readonly sources: SideSources;
+    readonly side_data: HeatmapSideData;
+}
+
+// Whether a side slants the entries alone, so it follows the other side's final order: they aren't slanted jointly
+// with the other side (with the same weights), nor in the same mode (when the other side copies this side's order).
+function is_entries_slant_following(side: SourcedSide, other: SourcedSide): boolean {
+    const order_source = side.sources.order_source;
+    return (
+        is_slanted_order(order_source) &&
+        side.side_data.arrangement.arrange_by === null &&
+        other.sources.order_source !== "SameOrder" &&
+        (other.sources.order_source !== order_source || other.side_data.arrangement.arrange_by !== null)
+    );
 }
 
 // Whether the data of a side gives the order of its entries: its entities' `order`, or its `order_by` values.
@@ -590,13 +721,23 @@ function order_source_reason({ side, sources }: SideSourcesInputs): string {
 
 // The rules of the sources of a side, in the order they are checked. The first rule a side breaks is its error.
 const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
-    ...(["linkage", "metric"] as const).map((field): SideSourcesRule => ({
+    {
         kind: "forbidden",
-        field: ["configuration", field],
-        is_specified: ({ side_configuration }) => side_configuration[field] !== null,
+        field: ["configuration", "linkage"],
+        is_specified: ({ side_configuration }) => side_configuration.linkage !== null,
         applies: ({ sources }) => !is_tree_built(sources),
         reason: ({ side }) => `without ${location(["configuration", side, "tree_source"])}: ClusteredTree or OrderTree`,
-    })),
+    },
+    // A Gruvaeus-Wainer order of a given or copied tree computes the distances of its leaves.
+    {
+        kind: "forbidden",
+        field: ["configuration", "metric"],
+        is_specified: ({ side_configuration }) => side_configuration.metric !== null,
+        applies: ({ sources }) => !is_distanced(sources),
+        reason: ({ side }) =>
+            `without ${location(["configuration", side, "tree_source"])}: ClusteredTree or OrderTree\n` +
+            `or ${location(["configuration", side, "order_source"])}: GruvaeusWainerTreeReorder`,
+    },
     {
         kind: "required",
         field: ["data", "arrangement", "hclust"],
@@ -648,7 +789,7 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
         field: ["configuration", "order_source"],
         value: ({ sources }) => sources.order_source,
         is_specified: ({ sources }) => is_tree_reorder(sources.order_source),
-        applies: ({ sources }) => sources.tree_source !== "ClusteredTree",
+        applies: ({ sources }) => sources.tree_source === "OrderTree",
         reason: tree_source_reason,
     },
     {
@@ -659,11 +800,25 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
         applies: ({ other_sources }) => other_sources.tree_source === null,
         reason: ({ side }) => `without a tree for the ${other_side(side)}`,
     },
+    // The other side's tree is built around its slant, which follows this side's final order, which needs that tree.
+    {
+        kind: "forbidden",
+        field: ["configuration", "tree_source"],
+        value: () => "SameTree",
+        is_specified: ({ sources }) => sources.tree_source === "SameTree" && sources.order_source !== "SameOrder",
+        applies: ({ side_data, sources, other_side_data, other_sources }) =>
+            other_sources.tree_source === "OrderTree" &&
+            is_entries_slant_following({ sources: other_sources, side_data: other_side_data }, { sources, side_data }),
+        reason: (inputs) =>
+            `with ${source_text(inputs.side, "order_source", inputs.sources.order_source)}\n` +
+            `for ${source_text(other_side(inputs.side), "tree_source", "OrderTree")}\n` +
+            `with ${source_text(other_side(inputs.side), "order_source", inputs.other_sources.order_source)}`,
+    },
     {
         kind: "pointless",
         field: ["data", "arrangement", "arrange_by"],
         is_specified: ({ side_data }) => side_data.arrangement.arrange_by !== null,
-        applies: ({ sources }) => !is_tree_built(sources) && !is_slanted_order(sources.order_source),
+        applies: ({ sources }) => !is_distanced(sources) && !is_slanted_order(sources.order_source),
     },
     // A slant of a side which the other side copies gives both sides one order, so it slants the entries.
     {

@@ -108,10 +108,12 @@ instead.)</p>
 </tr>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_PLACEMENT--&gt;</code></td>
-<td>The page message of a heatmap graph's placement, or <code>null</code> for any other graph.</td>
+<td>The page message of a heatmap graph's placement, or <code>null</code>.</td>
 </tr>
 </tbody>
 </table>
+<p>A page whose placement is <code>null</code> places its heatmap graph itself when it shows it (see <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a>). A page
+written with the placement shows it without placing the graph again.</p>
 <p>The default title is the figure's title as plain text: Plotly's tags are removed (<code>&lt;br&gt;</code> becomes a space) and its
 entities are decoded. A figure without a title gives &quot;SomeGraphs graph&quot;. The plotly.js bundle may be <code>plotly.min.js</code> of
 the <code>plotly.js-dist-min</code> package.</p>

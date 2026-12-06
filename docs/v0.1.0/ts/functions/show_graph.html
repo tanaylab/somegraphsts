@@ -18,8 +18,8 @@
 <div class="tsd-comment tsd-typography"><p>Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
 bundles (see <code>FigureConfiguration.fonts</code>) are loaded into the page: from their bytes if the options give them, else
 from their URLs. An <code>https:</code> font is fetched, and checked against its integrity. A <code>file:</code> font is loaded from its
-file, without a check, since a page can't fetch a <code>file:</code> URL. Then the graph is drawn, measuring its texts in these
-fonts.</p>
+file, without a check, since a page can't fetch a <code>file:</code> URL. A heatmap graph without a placement in the options is
+placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>. Then the graph is drawn, measuring its texts in these fonts.</p>
 <p>Each dimension which the graph's configuration leaves free (it gives neither its <code>size</code> nor its <code>data_size</code>) is of
 the element's client size (inside its borders), but never less than the graph needs (see the <code>size</code> of
 <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives keeps its size. The element may hold
@@ -52,10 +52,11 @@ without a hover shows no label.</p>
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the graph can't be drawn.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the graph can't be drawn (or placed, see <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>).</p>
 </div>
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).</p>
+<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity). Also if
+the memory of WebAssembly can't grow to place a heatmap graph.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

@@ -32,7 +32,8 @@ export type DrawnGraph =
 export interface GraphToFigureOptions {
     /**
      * The placement of the rows and the columns of a heatmap graph: the order of each side's entries, and the tree they
-     * were placed by (if any). A heatmap graph requires it, and any other graph rejects it.
+     * were placed by (if any), e.g. as {@link place_heatmap} computes it. A heatmap graph requires it, and any other
+     * graph rejects it.
      */
     placement?: HeatmapGraphPlacement;
     /**

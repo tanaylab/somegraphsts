@@ -25,6 +25,14 @@
 var NAVTREE =
 [
   [ "SomeGraphs.js C", "index.html", [
+    [ "Data Structures", "annotated.html", [
+      [ "Data Structures", "annotated.html", "annotated_dup" ],
+      [ "Data Structure Index", "classes.html", null ],
+      [ "Data Fields", "functions.html", [
+        [ "All", "functions.html", null ],
+        [ "Variables", "functions_vars.html", null ]
+      ] ]
+    ] ],
     [ "Files", "files.html", [
       [ "File List", "files.html", "files_dup" ],
       [ "Globals", "globals.html", [
@@ -41,7 +49,7 @@ var NAVTREE =
 
 var NAVTREEINDEX =
 [
-"dir_1784a01aa976a8c78ef5dfc3737bcac8.html"
+"annotated.html"
 ];
 
 const SYNCONMSG = 'click to disable panel synchronization';

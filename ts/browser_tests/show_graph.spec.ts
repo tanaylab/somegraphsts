@@ -5,10 +5,12 @@ import { expect, type Page, test } from "@playwright/test";
 import type * as somegraphs_module from "../src/index.ts";
 import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
 import { graph_to_figure, point_labels_offsets } from "../src/render/graphs.ts";
+import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
-import { PointsGraph } from "../src/schema/types.ts";
+import { HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import {
+    graph_fixture_names,
     read_graph_input,
     read_placement_input,
     wire_case_message,
@@ -920,4 +922,35 @@ test("show_graph stops when closed", async ({ page }) => {
     expect(
         await page.evaluate(() => (window as unknown as TestWindow).test_state.element.querySelector("svg") === null),
     ).toBe(true);
+});
+
+test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in Node", async ({ page }) => {
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
+    expect(names.length).toBe(75);
+    for (const name of names) {
+        const graph = wire_case_value(read_graph_input(name));
+        if (!(graph instanceof HeatmapGraph)) {
+            throw new Error(`the fixture ${name} isn't a heatmap graph`);
+        }
+        const node_wire = to_wire(await place_heatmap(graph), "placement");
+        const browser_wire = await page.evaluate(
+            async (graph_message) => {
+                const { somegraphs } = window as unknown as TestWindow;
+                const browser_graph = somegraphs.from_wire(
+                    graph_message.type,
+                    graph_message.json,
+                    graph_message.buffers.map((bytes) => Uint8Array.from(bytes)),
+                ) as somegraphs_module.HeatmapGraph;
+                const wire = somegraphs.to_wire(await somegraphs.place_heatmap(browser_graph), "placement");
+                return { json: wire.json, buffers: wire.buffers.map((buffer) => Array.from(buffer)) };
+            },
+            page_message(read_graph_input(name)),
+        );
+        expect(browser_wire, name).toEqual({
+            json: node_wire.json,
+            buffers: node_wire.buffers.map((buffer) => Array.from(buffer)),
+        });
+    }
 });

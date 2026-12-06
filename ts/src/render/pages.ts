@@ -2,11 +2,12 @@
 // placeholders, the messages which hold the graph and its placement, the bytes of the fonts which its figure bundles,
 // and the page's title.
 
-import { type FontSpec, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
+import { type FontSpec, HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
 import { fetched_font } from "./bundled_fonts.ts";
 import { validate_font_spec } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
+import { place_heatmap } from "./heatmap_placement.ts";
 
 /** The id of the element of a page which shows its graph. */
 export const GRAPH_ELEMENT_ID = "somegraphs-graph";
@@ -96,7 +97,10 @@ export interface PageAssets {
 
 /** The options of {@link graph_to_html}. */
 export interface GraphToHtmlOptions {
-    /** The placement of the rows and the columns of a heatmap graph, which it requires (see {@link show_graph}). */
+    /**
+     * The placement of the rows and the columns of a heatmap graph (see {@link show_graph}). Without it, a heatmap
+     * graph is placed by {@link place_heatmap}.
+     */
     placement?: HeatmapGraphPlacement;
     /**
      * Whether the page is standalone (the default): it holds all its assets, so it works offline. Otherwise, the page
@@ -127,6 +131,9 @@ export interface GraphToHtmlOptions {
  * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
  * fonts.
  *
+ * A heatmap graph without a placement in the options is placed by {@link place_heatmap}, which validates it first. The
+ * page holds the placement, so it doesn't place the graph again.
+ *
  * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
  * and its placement are checked as {@link to_wire} checks them, and the fonts of a standalone page as
  * {@link show_graph} checks them. The page validates the graph when it shows it.
@@ -135,17 +142,21 @@ export interface GraphToHtmlOptions {
  * @param assets The files of the page. A small page needs only the template.
  * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
- * @throws {InvalidGraphError} If a font of a standalone page is invalid.
+ * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {Error} If a standalone page lacks an asset (a script, or the bytes of a `file:` font), a script of the
  * assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
- * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity.
+ * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity. Also if the memory of
+ * WebAssembly can't grow to place a heatmap graph.
  */
 export async function graph_to_html(
     graph: DrawnGraph,
     assets: PageAssets,
     options: GraphToHtmlOptions = {},
 ): Promise<string> {
-    const placement = options.placement;
+    const placement =
+        graph instanceof HeatmapGraph && options.placement === undefined
+            ? await place_heatmap(graph)
+            : options.placement;
     const is_standalone = options.is_standalone ?? true;
     const values: Partial<Record<PlaceholderName, string>> = {
         TITLE: escaped_html(options.title ?? graph_title(graph)),

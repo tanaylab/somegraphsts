@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
+import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import {
     FONTS_ELEMENT_ID,
     GRAPH_MESSAGE_ID,
@@ -22,7 +23,7 @@ import {
     plain_text,
 } from "../src/render/pages.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { FontSpec, from_wire, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { FontSpec, from_wire, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import type { Wire } from "../src/wire.ts";
 import { fetch_event, font_events, install_font_stubs, LATO_BYTES, remove_font_stubs } from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, wire_case_value } from "./parity_fixtures.ts";
@@ -127,6 +128,24 @@ describe("graph_to_html", () => {
         assert.deepEqual(wire_contents(placement_wire), wire_contents(to_wire(placement, "placement")));
         const read_graph = from_wire("Graph", graph_wire.json, graph_wire.buffers);
         assert.deepEqual(wire_contents(to_wire(read_graph, "graph")), wire_contents(to_wire(graph, "graph")));
+    });
+
+    it("places a heatmap graph without a given placement, and holds the placement", async () => {
+        const graph = fixture_graph("heatmap.hclust");
+        assert.ok(graph instanceof HeatmapGraph);
+        const page = await graph_to_html(graph, ASSETS);
+        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
+        assert.deepEqual(
+            wire_contents(placement_wire),
+            wire_contents(to_wire(await place_heatmap(graph), "placement")),
+        );
+    });
+
+    it("rejects a heatmap graph to place which can't be drawn", async () => {
+        const graph = fixture_graph("heatmap.hclust");
+        assert.ok(graph instanceof HeatmapGraph);
+        graph.configuration.rows.dendogram_size = -1;
+        await assert.rejects(graph_to_html(graph, ASSETS), InvalidGraphError);
     });
 
     it("holds null for the placement of a graph without one", async () => {

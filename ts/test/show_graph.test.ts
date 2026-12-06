@@ -11,6 +11,7 @@ import {
     graph_to_labeled_figure,
     point_labels_offsets,
 } from "../src/render/graphs.ts";
+import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { place_point_labels } from "../src/render/label_placement.ts";
 import type { PointLabelsPlacer } from "../src/render/scatters.ts";
 import { type PlotlyLibrary, show_graph, show_graph_placing_labels } from "../src/render/show_graph.ts";
@@ -923,6 +924,24 @@ describe("show_graph", () => {
                 calls.map(([call_name]) => call_name),
                 ["newPlot", "purge"],
             );
+        });
+
+        it("places the heatmap without a given placement, as place_heatmap does", async () => {
+            const graph = fixture_graph(name);
+            assert.ok(graph instanceof HeatmapGraph);
+            const placed_calls: PlotlyCall[] = [];
+            const placed_element = new StubElement(640, 480);
+            await show_graph(placed_element.element, graph, { plotly: stub_plotly(placed_calls) });
+            const given_calls: PlotlyCall[] = [];
+            const given_element = new StubElement(640, 480);
+            const placement = await place_heatmap(graph);
+            await show_graph(given_element.element, graph, { placement, plotly: stub_plotly(given_calls) });
+            assert.deepEqual(placed_calls, given_calls);
+            // The hovers use the computed placement.
+            placed_element.emit("plotly_hover", cell_hover_event(0, 0));
+            given_element.emit("plotly_hover", cell_hover_event(0, 0));
+            assert.equal(placed_calls.length, 3);
+            assert.deepEqual(placed_calls[2]?.[1], given_calls[2]?.[1]);
         });
     });
 });

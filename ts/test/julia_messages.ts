@@ -17,6 +17,16 @@ const NO_FIELD_REASON =
 
 /** Our messages which differ from those of SomeGraphs.jl by more than their paths, by the names of their fixtures. */
 export const MESSAGE_DIFFERENCES: Readonly<Record<string, MessageDifference>> = {
+    "heatmaps.invalid.layout.metric": {
+        message:
+            "can't specify heatmap graph.configuration.columns.metric\n" +
+            "without graph.configuration.columns.tree_source: ClusteredTree or OrderTree\n" +
+            "or graph.configuration.columns.order_source: GruvaeusWainerTreeReorder",
+        path: "graph.configuration.columns.metric",
+        reason:
+            "A Gruvaeus-Wainer order of a given or copied tree uses the metric too. SomeGraphs.jl rejects such an " +
+            "order, so its message names only the built trees.",
+    },
     "points.edges.continuous": {
         message: "continuous colors for graph.data.edges.colors.vector are not implemented",
         path: "graph.data.edges.colors.vector",

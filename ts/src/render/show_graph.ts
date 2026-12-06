@@ -13,6 +13,7 @@ import {
     point_labels_offsets,
     validate_graph,
 } from "./graphs.ts";
+import { place_heatmap } from "./heatmap_placement.ts";
 import { heatmap_cell_hover } from "./heatmaps.ts";
 import { place_point_labels } from "./label_placement.ts";
 import { are_same_ranges, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
@@ -77,7 +78,10 @@ export interface PlotlyLibrary {
 
 /** The options of {@link show_graph}. */
 export interface ShowGraphOptions {
-    /** The placement of the rows and the columns of a heatmap graph (see {@link GraphToFigureOptions}). */
+    /**
+     * The placement of the rows and the columns of a heatmap graph (see {@link GraphToFigureOptions}). Without it, a
+     * heatmap graph is placed by {@link place_heatmap}.
+     */
     placement?: HeatmapGraphPlacement;
     /** The plotly.js which draws the figure. By default, the global `Plotly`. */
     plotly?: PlotlyLibrary;
@@ -146,8 +150,8 @@ const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
  * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
  * bundles (see `FigureConfiguration.fonts`) are loaded into the page: from their bytes if the options give them, else
  * from their URLs. An `https:` font is fetched, and checked against its integrity. A `file:` font is loaded from its
- * file, without a check, since a page can't fetch a `file:` URL. Then the graph is drawn, measuring its texts in these
- * fonts.
+ * file, without a check, since a page can't fetch a `file:` URL. A heatmap graph without a placement in the options is
+ * placed by {@link place_heatmap}. Then the graph is drawn, measuring its texts in these fonts.
  *
  * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
  * the element's client size (inside its borders), but never less than the graph needs (see the `size` of
@@ -173,8 +177,9 @@ const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
  * @returns The shown graph, to close when it is no longer shown.
- * @throws {InvalidGraphError} If the graph can't be drawn.
- * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
+ * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
+ * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity). Also if
+ *     the memory of WebAssembly can't grow to place a heatmap graph.
  */
 export async function show_graph(
     element: HTMLElement,
@@ -183,7 +188,11 @@ export async function show_graph(
 ): Promise<ShownGraph> {
     validate_graph(graph);
     await load_fonts(graph.configuration.figure.fonts, options.fonts);
-    return show_graph_placing_labels(element, graph, options, place_point_labels);
+    const placed_options =
+        graph instanceof HeatmapGraph && options.placement === undefined
+            ? { ...options, placement: await place_heatmap(graph) }
+            : options;
+    return show_graph_placing_labels(element, graph, placed_options, place_point_labels);
 }
 
 /**

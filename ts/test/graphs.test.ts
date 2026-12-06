@@ -69,6 +69,12 @@ const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
     "series_bars.vertical.gap.minimal_size": DRAWN_SIZE_REASON,
 };
 
+// The invalid graphs of SomeGraphs.jl which ours accepts, with why.
+const ACCEPTED_INVALID_FIXTURES: Readonly<Record<string, string>> = {
+    "heatmaps.invalid.layout.tree_reorder.given":
+        "A tree-reorder of a given tree reorders the branches of the given tree. SomeGraphs.jl rejects it.",
+};
+
 for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {
     // The fixtures of the graphs of the kind.
     const graph_fixtures = graph_fixture_names().filter((name) => read_graph_input(name).type === graph_class.name);
@@ -129,6 +135,12 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             const graph = wire_case_value(fixture);
             assert.ok(graph instanceof graph_class);
             bundle_lato(graph);
+            if (ACCEPTED_INVALID_FIXTURES[name] !== undefined) {
+                it(`accept ${name}`, () => {
+                    validate_graph(graph);
+                });
+                continue;
+            }
             // SomeGraphs.jl rejected an invalid heatmap graph before it placed it. Only the heatmaps rejected for their
             // size are drawn. Their columns are in the order of their entries (`EntryOrder`), and their rows have no
             // groups, so the order of the rows doesn't change their size.
@@ -171,6 +183,15 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
         });
     });
 }
+
+describe("the invalid graphs of SomeGraphs.jl which ours accepts", () => {
+    it("are fixtures", () => {
+        const names = invalid_fixture_names();
+        for (const name of Object.keys(ACCEPTED_INVALID_FIXTURES)) {
+            assert.ok(names.includes(name), name);
+        }
+    });
+});
 
 describe("the paths of SomeGraphs.jl's messages", () => {
     it("use every listed rename", () => {
