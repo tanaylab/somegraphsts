@@ -90,6 +90,9 @@ READ_JULIA = julia --project=scripts/reference scripts/reference/read_julia.jl
 READ_PYTHON = PYTHONDONTWRITEBYTECODE=1 python scripts/reference/read_python.py
 # The parity fixtures: each graph of the tests of SomeGraphs.jl, with its figure (see `make capture`).
 PARITY = scripts/test/parity
+# The placement fixtures: each heatmap of scripts/parity/placement_cases.jl, with its placement (see
+# `make capture_placements`).
+PLACEMENT_PARITY = scripts/test/placement_parity
 CAPTURE_COMMIT ?= HEAD
 # The expected offsets of the random cases of the placement of point labels (see `make label_placement_fixture`).
 LABEL_PLACEMENT_FIXTURE = ts/test/label_placement.json
@@ -105,7 +108,7 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
-    clean reference capture label_placement_fixture
+    clean reference capture capture_placements label_placement_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -446,6 +449,12 @@ reference: $(REFERENCE_ENV)
 capture: $(JULIA_SCHEMA) $(JULIA_FORMAT_ENV)
 	scripts/parity/capture.sh $(SOMEGRAPHS_JL) $(CAPTURE_COMMIT) $(PARITY)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PARITY)
+
+# Capture the placement fixtures from SomeGraphs.jl at a commit (`make capture_placements CAPTURE_COMMIT=<commit>`, by
+# default its HEAD), in a detached worktree of it (see scripts/parity/capture_placements.sh). The gate never runs this.
+capture_placements: $(JULIA_SCHEMA) $(JULIA_FORMAT_ENV)
+	scripts/parity/capture_placements.sh $(SOMEGRAPHS_JL) $(CAPTURE_COMMIT) $(PLACEMENT_PARITY)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PLACEMENT_PARITY)
 
 # Record the offsets which the current placement of point labels gives the labels of its random cases (see
 # ts/test/label_placement_cases.ts), which its tests expect. The gate never runs this.

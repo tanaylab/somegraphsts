@@ -1,7 +1,8 @@
 # Capture a graph of SomeGraphs.jl's tests as the parity fixtures of SomeGraphs.js: the graph as the wire JSON of the
 # schema's structs, its Plotly figure as JSON, and a heatmap's placement as wire JSON. The tests' `test_html` calls
 # `capture_graph` (see `test_html_hook.jl`). A graph which fails to validate or to draw is captured with its error by
-# `capture_invalid_graph`, which the patched SomeGraphs.jl calls (see `src.patch`).
+# `capture_invalid_graph`, which the patched SomeGraphs.jl calls (see `src.patch`). The placement cases call
+# `capture_placement`, which writes a heatmap and its placement, without its figure (see `placement_cases.jl`).
 #
 # The converter maps SomeGraphs.jl's structs to the schema's structs of the same names, field by field. The fields which
 # `differences.json` lists as missing from the schema (the caches of drawing) are skipped. The schema fields which it
@@ -14,6 +15,7 @@ module ParityCapture
 
 export capture_graph
 export capture_invalid_graph
+export capture_placement
 
 import Distances
 import JSON
@@ -50,9 +52,10 @@ const SCHEMA_METRICS = (
     (Distances.Cityblock(), SomeGraphsSchema.ManhattanMetric),
 )
 
-# The values of SomeGraphs.jl's enums which the schema names differently, with their schema names. A fixture may still
-# hold SomeGraphs.jl's names (e.g. in its message). The TypeScript tests rename them as they read the fixtures (see
-# `JULIA_VALUE_RENAMES` in ts/test/parity_fixtures.ts).
+# The values of SomeGraphs.jl's enums which the schema names differently, with their schema names. SomeGraphs.jl named
+# them so before bb7c1cce, where the parity fixtures were captured. A fixture may still hold SomeGraphs.jl's names
+# (e.g. in its message). The TypeScript tests rename them as they read the fixtures (see `JULIA_VALUE_RENAMES` in
+# ts/test/parity_fixtures.ts).
 const RENAMED_VALUES = Dict(:OptimalTreeReorder => :GruvaeusWainerTreeReorder)
 
 # The fields of SomeGraphs.jl's structs whose vectors of tuples are vectors of the schema's structs, as the names of the
@@ -121,6 +124,20 @@ function capture_graph(graph::SomeGraphs.Graph, page_path::AbstractString)::Noth
             write_json("$(name_path).placement.json", placement_case)
         end
     end
+    return nothing
+end
+
+"""
+    capture_placement(graph::SomeGraphs.HeatmapGraph, name_path::AbstractString)::Nothing
+
+Write the placement fixtures of a heatmap `graph`: `<name_path>.input.json` (the graph, before it is placed) and
+`<name_path>.placement.json` (its placement). The graph is validated, but not drawn. Fails if the graph is invalid, or
+if it or its placement can't be converted.
+"""
+function capture_placement(graph::SomeGraphs.HeatmapGraph, name_path::AbstractString)::Nothing
+    SomeGraphs.Validations.validate(SomeGraphs.Validations.ValidationContext(["graph"]), graph)
+    write_json("$(name_path).input.json", graph_case(graph))
+    write_json("$(name_path).placement.json", wire_case("HeatmapGraphPlacement", schema_value(graph.placement)))
     return nothing
 end
 

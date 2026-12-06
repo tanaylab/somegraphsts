@@ -1,5 +1,6 @@
 // The parity fixtures, which `make capture` captures from the tests of SomeGraphs.jl: each graph's wire case with the
-// figure SomeGraphs.jl drew for it, and each invalid graph's wire case with the error SomeGraphs.jl gave for it.
+// figure SomeGraphs.jl drew for it, and each invalid graph's wire case with the error SomeGraphs.jl gave for it. Also
+// the placement fixtures, which `make capture_placements` captures: each heatmap's wire case with its placement.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +19,9 @@ export const GRAPH_FIXTURES = join(import.meta.dirname, "..", "..", "scripts", "
 
 /** The directory of the fixtures of the invalid graphs. */
 export const INVALID_FIXTURES = join(GRAPH_FIXTURES, "invalid");
+
+/** The directory of the placement fixtures: heatmaps with placement options and sizes the graph fixtures lack. */
+export const PLACEMENT_FIXTURES = join(import.meta.dirname, "..", "..", "scripts", "test", "placement_parity");
 
 /** A buffer of a wire case: its dtype, its values, and a matrix's rows, columns and layout. */
 interface CaseBuffer {
@@ -46,12 +50,14 @@ export interface InvalidFixture extends WireCase {
 }
 
 /**
- * The names of the fixtures of the graphs, which are the paths of their pages in the tests of SomeGraphs.jl.
+ * The names of the fixtures of the graphs, which are the paths of their pages in the tests of SomeGraphs.jl, or the
+ * names of the placement cases.
  *
+ * @param directory The directory of the fixtures.
  * @returns The names, sorted.
  */
-export function graph_fixture_names(): string[] {
-    return readdirSync(GRAPH_FIXTURES)
+export function graph_fixture_names(directory: string = GRAPH_FIXTURES): string[] {
+    return readdirSync(directory)
         .filter((file) => file.endsWith(".input.json"))
         .map((file) => file.slice(0, -".input.json".length))
         .sort();
@@ -73,8 +79,9 @@ export const JULIA_VALUE_RENAMES: readonly JuliaValueRename[] = [
         julia: "OptimalTreeReorder",
         ours: "GruvaeusWainerTreeReorder",
         reason:
-            "The order is the heuristic of Gruvaeus and Wainer (1972), not the optimal leaf order. SomeGraphs.jl's " +
-            "name follows Clustering.jl's `branchorder = :optimal`.",
+            "The order is the heuristic of Gruvaeus and Wainer (1972), not the optimal leaf order. Until bb7c1cce, " +
+            "SomeGraphs.jl named it after Clustering.jl's `branchorder = :optimal`, and the graph fixtures keep " +
+            "that name.",
     },
 ];
 
@@ -104,30 +111,33 @@ export function parsed_fixture(path: string): unknown {
  * Read the wire case of the fixture of a graph.
  *
  * @param name The name of the fixture.
+ * @param directory The directory of the fixture.
  * @returns The wire case of the graph.
  */
-export function read_graph_input(name: string): WireCase {
-    return parsed_fixture(join(GRAPH_FIXTURES, `${name}.input.json`)) as WireCase;
+export function read_graph_input(name: string, directory: string = GRAPH_FIXTURES): WireCase {
+    return parsed_fixture(join(directory, `${name}.input.json`)) as WireCase;
 }
 
 /**
  * Read the wire case of the placement of the fixture of a heatmap graph.
  *
  * @param name The name of the fixture.
+ * @param directory The directory of the fixture.
  * @returns The wire case of the placement.
  */
-export function read_placement_input(name: string): WireCase {
-    return parsed_fixture(join(GRAPH_FIXTURES, `${name}.placement.json`)) as WireCase;
+export function read_placement_input(name: string, directory: string = GRAPH_FIXTURES): WireCase {
+    return parsed_fixture(join(directory, `${name}.placement.json`)) as WireCase;
 }
 
 /**
  * Read the placement of the fixture of a heatmap graph, as SomeGraphs.jl computed it.
  *
  * @param name The name of the fixture.
+ * @param directory The directory of the fixture.
  * @returns The placement of the rows and the columns.
  */
-export function read_graph_placement(name: string): HeatmapGraphPlacement {
-    const placement = wire_case_value(read_placement_input(name));
+export function read_graph_placement(name: string, directory: string = GRAPH_FIXTURES): HeatmapGraphPlacement {
+    const placement = wire_case_value(read_placement_input(name, directory));
     if (!(placement instanceof HeatmapGraphPlacement)) {
         throw new Error(`the placement of the fixture ${name} isn't a HeatmapGraphPlacement`);
     }

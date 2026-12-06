@@ -1,0 +1,157 @@
+{
+    "type": "HeatmapGraph",
+    "value": {
+        "kind": "HeatmapGraph",
+        "data": {
+            "kind": "HeatmapGraphData",
+            "cells": { "hover_lines": [] },
+            "rows": {
+                "annotations": [],
+                "entities": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+                "arrangement": {
+                    "groups": { "vector": null, "title": null },
+                    "hclust": null,
+                    "order_by": { "vector": null, "title": null },
+                    "subgroups": { "vector": null, "title": null },
+                    "arrange_by": null
+                },
+                "annotations_order": null
+            },
+            "figure_title": null,
+            "entries": { "matrix": { "$buffer": 0 }, "title": null },
+            "columns": {
+                "annotations": [],
+                "entities": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+                "arrangement": {
+                    "groups": { "vector": null, "title": null },
+                    "hclust": null,
+                    "order_by": { "vector": null, "title": null },
+                    "subgroups": { "vector": null, "title": null },
+                    "arrange_by": null
+                },
+                "annotations_order": null
+            }
+        },
+        "configuration": {
+            "figure": {
+                "title_font_size": 17,
+                "paper_color": "white",
+                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
+                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "background_color": "white",
+                "fonts": [],
+                "data_size": { "height": null, "width": null },
+                "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
+                "size": { "height": null, "width": null },
+                "legends_gap": 10
+            },
+            "kind": "HeatmapGraphConfiguration",
+            "rows": {
+                "title_font_size": 14,
+                "dendogram_line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                "metric": "EuclideanMetric",
+                "include_hidden": true,
+                "annotations": { "gap": 2, "size": 16 },
+                "groups_gap": 5,
+                "max_entries_per_pixel": 10,
+                "dendogram_size": 0,
+                "ticks_font_size": 12,
+                "subgroups_gap": 0,
+                "order_source": "RCompatibleTreeReorder",
+                "show_ticks": true,
+                "linkage": "AverageLinkage",
+                "title": null,
+                "alternate_names": false,
+                "ticks_angle": null,
+                "tree_source": "ClusteredTree"
+            },
+            "entries": {
+                "colors": {
+                    "fixed": null,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "palette": null,
+                    "legend": {
+                        "title_font_size": 14,
+                        "height": null,
+                        "column": null,
+                        "font_size": 12,
+                        "show": false,
+                        "order": null,
+                        "width": null
+                    }
+                }
+            },
+            "columns": {
+                "title_font_size": 14,
+                "dendogram_line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                "metric": "EuclideanMetric",
+                "include_hidden": true,
+                "annotations": { "gap": 2, "size": 16 },
+                "groups_gap": 5,
+                "max_entries_per_pixel": 10,
+                "dendogram_size": 0,
+                "ticks_font_size": 12,
+                "subgroups_gap": 0,
+                "order_source": "RCompatibleTreeReorder",
+                "show_ticks": true,
+                "linkage": "AverageLinkage",
+                "title": null,
+                "alternate_names": false,
+                "ticks_angle": null,
+                "tree_source": "ClusteredTree"
+            },
+            "origin": "HeatmapBottomLeft"
+        }
+    },
+    "buffers": [
+        {
+            "dtype": "float64",
+            "rows": 24,
+            "columns": 18,
+            "layout": "column_major",
+            "values": [
+                -3.174, 0.103, -3.113, -2.225, 0.974, -0.061, -3.115, -3.187, -4.125, -3.448, 0.545, -3.966, -2.642,
+                -3.465, -2.859, -2.744, -3.536, 1.667, -3.53, -0.539, 0.536, -2.032, 0.568, -4.187, -3.409, -0.24,
+                -4.338, -2.561, 0.553, 0.266, -3.777, -3.384, -4.286, -1.513, -1.084, -5.06, -4.321, -2.508, -2.154,
+                -2.587, -2.087, -1.219, -1.687, -0.683, 3.561, -2.317, 0.136, -3.857, -1.451, -1.205, -2.442, -2.401,
+                -0.062, -0.799, -2.478, -2.681, -5.955, -2.118, -0.003, -3.434, -3.783, -3.014, -2.843, -4.752, -0.954,
+                -0.041, -3.358, -0.338, 1.654, -2.642, 0.244, -2.212, -3.413, -0.581, -1.604, -3.012, -1.045, 0.41,
+                -2.73, -2.514, -3.046, -2.829, 0.733, -2.927, -2.266, -2.562, -3.05, -4.127, -3.954, 1.165, -2.425,
+                1.32, 1.104, -1.598, 0.517, -4.473, -2.296, 1.237, -5.033, -5.179, 0.773, 0.806, -3.969, -3.961, -3.001,
+                -2.282, 0.302, -1.738, -1.705, -3.367, -3.144, -4.73, -2.155, 1.577, -2.325, -0.425, 1.778, -4.291,
+                0.797, -2.992, 0.948, -0.636, 0.365, 0.016, 0.554, -0.83, -0.114, 0.772, 0.446, 2.353, 0.172, 0.759,
+                3.167, 2.687, 1.258, 0.557, -0.416, 3.165, 0.504, 0.015, 5.569, 0.031, 3.797, 1.725, -4.956, -1.359,
+                -4.15, -2.248, 1.05, -0.621, -3.932, -2.821, -4.06, -3.761, 1.067, -4.045, -3.282, -0.295, -3.017,
+                -2.283, -4.638, 0.836, -2.603, -1.507, 0.314, -1.996, -0.215, -3.005, -3.223, -0.412, -2.418, -0.105,
+                -2.538, 1.001, -2.602, -2.802, -3.945, -3.275, 0.876, -3.512, -2.046, -3.626, -2.449, -2.6, -3.728,
+                -0.21, -2.522, 0.7, 0.161, -2.574, 1.574, -3.299, -0.54, -1.658, 0.245, 1.18, -1.368, 0.082, 0.244,
+                1.944, 0.311, 1.053, 1.157, -0.288, -1.602, -0.738, 0.935, -0.987, 0.75, 2.59, 0.887, -0.639, 1.921,
+                1.398, 0.904, -0.197, 0.755, -0.583, -2.107, 1.81, -0.088, 1.403, 1.129, -0.798, -0.703, 0.395, -1.52,
+                1.164, -0.921, -1.434, 1.119, -2.112, 0.711, 1.752, 0.124, -1.597, 2.2, 4.095, 2.611, 0.686, 1.228,
+                -2.792, 0.888, -0.525, -1.163, -1.323, 2.933, 3.609, -1.176, 0.309, 0.543, -0.561, -0.714, -0.18, 1.41,
+                0.11, 1.613, 3.532, 0.611, 1.172, 2.276, 0.175, 2.005, -0.013, 0.886, 0.515, 0.687, 0.056, 2.126, 0.486,
+                0.531, 0.646, 2.106, 2.442, 1.355, 1.442, 0.92, 1.156, -0.523, 2.138, 0.974, 2.852, 2.728, -0.326,
+                4.203, 0.866, 5.251, 1.486, 0.05, -0.229, 1.791, 0.861, -0.489, 0.757, 1.079, 1.387, 1.149, 1.005,
+                0.892, 1.39, 2.494, 0.999, -0.555, 1.056, 0.031, 6.549, 0.641, 0.993, 4.541, 0.486, 1.742, 0.879, 2.314,
+                0.256, 0.02, 3.32, -0.631, -0.832, 2.754, 1.353, 2.003, 3.678, 0.497, 1.294, 1.341, 0.919, -0.179,
+                2.263, 0.818, 4.262, 1.006, -0.867, 2.015, 0.119, 3.444, 0.915, 2.04, 0.543, 2.029, 3.065, 0.1, 1.658,
+                -0.661, 0.48, 3.279, 1.984, 2.341, 1.211, 0.997, 3.016, 2.139, 1.773, 0.91, 4.993, -0.015, 0.999, 5.25,
+                1.095, 5.552, 0.295, -1.43, -1.699, -0.956, -2.851, -3.419, -0.257, -1.739, -1.323, -1.658, -0.728,
+                -2.359, -2.061, -2.266, -3.069, -1.91, -1.879, -3.223, -0.493, -3.135, -1.896, -0.201, -2.088, 1.074,
+                -1.457, 1.032, 0.7, 1.324, 1.272, -1.14, 0.788, 2.4, 0.089, 1.436, 0.645, -0.124, -0.393, -0.049,
+                -1.548, 1.743, -0.632, 2.459, 1.667, 0.584, 0.434, 2.061, 0.552, 1.704, -0.339, -0.534, -0.509, 1.419,
+                -0.947, -0.835, -0.609, 1.716, 0.118, 2.308, 0.454, -0.401, 1.325, 0.627, 0.192, 0.571, -2.616, 0.726,
+                4.607, 0.061, 1.49, 4.633, -0.205, 2.928, 2.061
+            ]
+        }
+    ]
+}
