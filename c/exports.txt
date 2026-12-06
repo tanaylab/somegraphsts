@@ -1,3 +1,4 @@
+function somegraphs_cluster_f32
 function somegraphs_pairwise_distances_f32
 function somegraphs_sum_f32
 memory memory

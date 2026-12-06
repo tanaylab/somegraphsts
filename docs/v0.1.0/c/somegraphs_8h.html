@@ -125,6 +125,21 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a9163c464af338d6de1eca7eca17236ada21e420fad1cc348e18f9b45b384c63a8">SOMEGRAPHS_MANHATTAN_METRIC</a> = 3
  }</td></tr>
 <tr class="memdesc:a9163c464af338d6de1eca7eca17236ad"><td class="mdescLeft">&#160;</td><td class="mdescRight">The metrics of the distances between the entries of a heatmap side.  <a href="#a9163c464af338d6de1eca7eca17236ad">More...</a><br /></td></tr>
+<tr class="memitem:a8dc515709f9c20acd58e0c387ee1a79c" id="r_a8dc515709f9c20acd58e0c387ee1a79c"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79c">somegraphs_linkage</a> { <br />
+&#160;&#160;<a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79cab59af5b4163fc114dd8f891c8617c3f8">SOMEGRAPHS_SINGLE_LINKAGE</a> = 0
+, <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79ca2767db9933db6e998a67678887c283bd">SOMEGRAPHS_AVERAGE_LINKAGE</a> = 1
+, <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79cace4ddcace0e405660a550ba066324b8e">SOMEGRAPHS_COMPLETE_LINKAGE</a> = 2
+, <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79ca413aa2c39a195b12294dfc9537e20855">SOMEGRAPHS_WARD_LINKAGE</a> = 3
+, <br />
+&#160;&#160;<a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79ca27c82144b3c77bb77aea51ce8229e7b9">SOMEGRAPHS_WARD_PRESQUARED_LINKAGE</a> = 4
+<br />
+ }</td></tr>
+<tr class="memdesc:a8dc515709f9c20acd58e0c387ee1a79c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The linkages of a hierarchical clustering.  <a href="#a8dc515709f9c20acd58e0c387ee1a79c">More...</a><br /></td></tr>
+<tr class="memitem:a574a56715044de6e40e668d786f71dd7" id="r_a574a56715044de6e40e668d786f71dd7"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> { <a class="el" href="#a574a56715044de6e40e668d786f71dd7a3fd1662b7083ec9b57e1a2a08d7029fa">SOMEGRAPHS_NO_LEVEL</a> = 0
+, <a class="el" href="#a574a56715044de6e40e668d786f71dd7a85f1db963f55e1935e10e6584eac5c61">SOMEGRAPHS_NAMED_LEVEL</a> = 1
+, <a class="el" href="#a574a56715044de6e40e668d786f71dd7a06bbf38615f5a9306e8a755d9455c704">SOMEGRAPHS_NUMBERED_LEVEL</a> = 2
+ }</td></tr>
+<tr class="memdesc:a574a56715044de6e40e668d786f71dd7"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a level of groups of the entries constrains a hierarchical clustering.  <a href="#a574a56715044de6e40e668d786f71dd7">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -132,11 +147,66 @@ Functions</h2></td></tr>
 <tr class="memdesc:a1bdade8a91f6b4aa2f936f09766d4673"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sum Float32 values.  <br /></td></tr>
 <tr class="memitem:a6967b98129b02ad519af853874f3f667" id="r_a6967b98129b02ad519af853874f3f667"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a6967b98129b02ad519af853874f3f667">somegraphs_pairwise_distances_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, double *workspace, float *distances)</td></tr>
 <tr class="memdesc:a6967b98129b02ad519af853874f3f667"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute the distance between each pair of entries.  <br /></td></tr>
+<tr class="memitem:aab3f4b49ea8d83fcaa574ce1a571d02e" id="r_aab3f4b49ea8d83fcaa574ce1a571d02e"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aab3f4b49ea8d83fcaa574ce1a571d02e">somegraphs_cluster_f32</a> (float *distances, unsigned n_entries, enum <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79c">somegraphs_linkage</a> linkage, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *lefts, unsigned *rights, float *heights, unsigned *sizes)</td></tr>
+<tr class="memdesc:aab3f4b49ea8d83fcaa574ce1a571d02e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cluster entries hierarchically, given the distances between them.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
 <p>All functions are single-threaded and allocate no memory. The caller owns every buffer. Under WebAssembly, pointers are byte offsets into the module's linear memory. </p>
 </div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="a574a56715044de6e40e668d786f71dd7" name="a574a56715044de6e40e668d786f71dd7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a574a56715044de6e40e668d786f71dd7">&#9670;&#160;</a></span>somegraphs_level</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How a level of groups of the entries constrains a hierarchical clustering. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a574a56715044de6e40e668d786f71dd7a3fd1662b7083ec9b57e1a2a08d7029fa" name="a574a56715044de6e40e668d786f71dd7a3fd1662b7083ec9b57e1a2a08d7029fa"></a>SOMEGRAPHS_NO_LEVEL&#160;</td><td class="fielddoc"><p>There are no groups. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a574a56715044de6e40e668d786f71dd7a85f1db963f55e1935e10e6584eac5c61" name="a574a56715044de6e40e668d786f71dd7a85f1db963f55e1935e10e6584eac5c61"></a>SOMEGRAPHS_NAMED_LEVEL&#160;</td><td class="fielddoc"><p>Named groups, which the clustering places. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a574a56715044de6e40e668d786f71dd7a06bbf38615f5a9306e8a755d9455c704" name="a574a56715044de6e40e668d786f71dd7a06bbf38615f5a9306e8a755d9455c704"></a>SOMEGRAPHS_NUMBERED_LEVEL&#160;</td><td class="fielddoc"><p>Numbered groups, which are placed in the ascending order of their codes. </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a id="a8dc515709f9c20acd58e0c387ee1a79c" name="a8dc515709f9c20acd58e0c387ee1a79c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8dc515709f9c20acd58e0c387ee1a79c">&#9670;&#160;</a></span>somegraphs_linkage</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79c">somegraphs_linkage</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The linkages of a hierarchical clustering. </p>
+<p>These are the values of the schema's <span class="tt">HeatmapLinkage</span>. Each is the same linkage as one of Clustering.jl's. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a8dc515709f9c20acd58e0c387ee1a79cab59af5b4163fc114dd8f891c8617c3f8" name="a8dc515709f9c20acd58e0c387ee1a79cab59af5b4163fc114dd8f891c8617c3f8"></a>SOMEGRAPHS_SINGLE_LINKAGE&#160;</td><td class="fielddoc"><p>The distance between 2 trees is the least distance between their entries (Clustering.jl's <span class="tt">:single</span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8dc515709f9c20acd58e0c387ee1a79ca2767db9933db6e998a67678887c283bd" name="a8dc515709f9c20acd58e0c387ee1a79ca2767db9933db6e998a67678887c283bd"></a>SOMEGRAPHS_AVERAGE_LINKAGE&#160;</td><td class="fielddoc"><p>The distance between 2 trees is the mean distance between their entries (Clustering.jl's <span class="tt">:average</span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8dc515709f9c20acd58e0c387ee1a79cace4ddcace0e405660a550ba066324b8e" name="a8dc515709f9c20acd58e0c387ee1a79cace4ddcace0e405660a550ba066324b8e"></a>SOMEGRAPHS_COMPLETE_LINKAGE&#160;</td><td class="fielddoc"><p>The distance between 2 trees is the greatest distance between their entries (Clustering.jl's <span class="tt">:complete</span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8dc515709f9c20acd58e0c387ee1a79ca413aa2c39a195b12294dfc9537e20855" name="a8dc515709f9c20acd58e0c387ee1a79ca413aa2c39a195b12294dfc9537e20855"></a>SOMEGRAPHS_WARD_LINKAGE&#160;</td><td class="fielddoc"><p>Ward's linkage of the squared distances, whose heights are square roots again (Clustering.jl's <span class="tt">:ward</span>). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8dc515709f9c20acd58e0c387ee1a79ca27c82144b3c77bb77aea51ce8229e7b9" name="a8dc515709f9c20acd58e0c387ee1a79ca27c82144b3c77bb77aea51ce8229e7b9"></a>SOMEGRAPHS_WARD_PRESQUARED_LINKAGE&#160;</td><td class="fielddoc"><p>Ward's linkage of distances which are already squared (Clustering.jl's <span class="tt">:ward_presquared</span>). </p>
+</td></tr>
+</table>
+
+</div>
+</div>
 <a id="a9163c464af338d6de1eca7eca17236ad" name="a9163c464af338d6de1eca7eca17236ad"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9163c464af338d6de1eca7eca17236ad">&#9670;&#160;</a></span>somegraphs_metric</h2>
 
@@ -165,6 +235,101 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="aab3f4b49ea8d83fcaa574ce1a571d02e" name="aab3f4b49ea8d83fcaa574ce1a571d02e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aab3f4b49ea8d83fcaa574ce1a571d02e">&#9670;&#160;</a></span>somegraphs_cluster_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void somegraphs_cluster_f32 </td>
+          <td>(</td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>distances</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79c">somegraphs_linkage</a></td>          <td class="paramname"><span class="paramname"><em>linkage</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>groups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>subgroups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>subgroups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>lefts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>rights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>heights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>sizes</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Cluster entries hierarchically, given the distances between them. </p>
+<p>The result is the merges of the clustering, in the layout of the schema's <span class="tt">Tree</span> (SciPy's linkage). The leaf <span class="tt">i</span> is the node <span class="tt">i</span>, and the merge <span class="tt">k</span> is the node <span class="tt">n_entries + k</span>. The merges are in the order they were made. The left node of a merge is the one whose lowest leaf is lower. The order of the leaves isn't computed here.</p>
+<p>The distance between a merged tree and each other tree is updated by the Lance-Williams formula of the linkage, in Float32. This formula gives the linkage's own distance between the trees, whatever the order of the merges. Unlike Clustering.jl, an updated distance isn't raised to the lesser of the 2 distances it replaces. The height of a merge is the distance between the trees it joins, raised if needed to the height of each of them (a leaf's is 0). The trees to merge are found by a nearest-neighbour chain. Without groups, the single linkage is computed from a minimum spanning tree instead.</p>
+<p>Of equally near trees, the nearest is the one whose lowest leaf is lowest. Of equally near adjacent trees (see below), the first pair is merged.</p>
+<p>Groups constrain the clustering. The entries of each group are clustered into one tree first. Then the trees of the groups are clustered. Trees of named groups merge like any trees. A tree of numbered groups merges only with an adjacent one, in the ascending order of the codes of the groups. Subgroups are nested in the groups. The entries of each subgroup are clustered first. Then the trees of the subgroups of each group are clustered, as above. Then the trees of the groups are. The same code of a subgroup in 2 groups is 2 different subgroups. To keep the entries in a given order, give each its own numbered group, whose code is the entry's position in the order.</p>
+<p>The distances are the workspace of the clustering, so the call destroys them.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">distances</td><td>The entries by entries matrix of the distances, which must be symmetric, finite and non-negative. The call destroys it. </td></tr>
+    <tr><td class="paramname">n_entries</td><td>The number of entries. </td></tr>
+    <tr><td class="paramname">linkage</td><td>The linkage of the clustering. Any other value traps (in WebAssembly, an <span class="tt">unreachable</span>). </td></tr>
+    <tr><td class="paramname">groups_level</td><td>How groups constrain the clustering. Any other value traps. </td></tr>
+    <tr><td class="paramname">groups</td><td>The code of the group of each entry. Without groups, it isn't used. </td></tr>
+    <tr><td class="paramname">subgroups_level</td><td>How subgroups constrain the clustering. Any other value, or subgroups without groups, traps. </td></tr>
+    <tr><td class="paramname">subgroups</td><td>The code of the subgroup of each entry. Without subgroups, it isn't used. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">10 * n_entries</span> 32-bit values. </td></tr>
+    <tr><td class="paramname">lefts</td><td>The left node of each of the <span class="tt">n_entries - 1</span> merges (none for no entries). </td></tr>
+    <tr><td class="paramname">rights</td><td>The right node of each merge. </td></tr>
+    <tr><td class="paramname">heights</td><td>The height of each merge. </td></tr>
+    <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a6967b98129b02ad519af853874f3f667" name="a6967b98129b02ad519af853874f3f667"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6967b98129b02ad519af853874f3f667">&#9670;&#160;</a></span>somegraphs_pairwise_distances_f32()</h2>
 
