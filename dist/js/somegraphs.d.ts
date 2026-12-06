@@ -3917,9 +3917,9 @@ export type TreeSource = "GivenTree" | "ClusteredTree" | "OrderTree" | "SameTree
  *   - `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree
  *     and use its leaves.
  *   - `GruvaeusWainerTreeReorder` uses the heuristic of Gruvaeus and Wainer (1972), as R's `gclus::reorder.hclust`
- *     does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices.
- *     This is the order of Julia's `Clustering.hclust` with `branchorder = :optimal`, without its bug of losing track
- *     of a branch's ends after flipping it next to a single leaf. It is not the exact optimal leaf order.
+ *     does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices. It
+ *     starts from the order `RCompatibleTreeReorder` gives, so switching between the two never mirrors the side. This
+ *     is the order of Slanter's `ehclust` with `branchorder = :optimal`. It is not the exact optimal leaf order.
  *   - `RCompatibleTreeReorder` orders the branches the way R's `hclust` does. The tighter branch of each merge goes
  *     first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also
  *     Julia's `Clustering.hclust` with `branchorder = :r`.

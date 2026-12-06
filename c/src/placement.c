@@ -705,8 +705,8 @@ static void order_numbered_levels(struct heatmap *heatmap, unsigned index) {
 }
 
 // Order the branches of the built tree of a side by its order source. On a clustered side, numbered levels come in the
-// order of their codes. Before a Gruvaeus-Wainer order they come in that order too: it keeps the first node of each
-// merge first, so it then joins the nodes of each numbered merge where they meet in their final order.
+// order of their codes. A Gruvaeus-Wainer order starts from the R-compatible order, as Slanter's does, so it depends
+// only on the tree.
 static enum somegraphs_placement_failure order_branches(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct somegraphs_heatmap_side *side = state->side;
@@ -717,19 +717,18 @@ static enum somegraphs_placement_failure order_branches(struct heatmap *heatmap,
     switch (side->order_source) {
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
         return SOMEGRAPHS_PLACED;
-    case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER: {
-        order_numbered_levels(heatmap, index);
-        int bad_entry =
-            somegraphs_gruvaeus_wainer_order_f32(state->features, n_kept, state->n_features, side->metric, side->lefts,
-                                                 side->rights, side->sizes, heatmap->scratch, side->order);
-        if (bad_entry >= 0) {
-            return failure(heatmap, SOMEGRAPHS_BAD_ENTRY_FAILURE, index, kept_entry(state, (unsigned)bad_entry));
-        }
-        break;
-    }
+    case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_kept, side->lefts, side->rights, side->heights, side->sizes,
                                           heatmap->scratch, side->order);
+        if (side->order_source == SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER) {
+            int bad_entry = somegraphs_gruvaeus_wainer_order_f32(state->features, n_kept, state->n_features,
+                                                                 side->metric, side->lefts, side->rights, side->sizes,
+                                                                 heatmap->scratch, side->order);
+            if (bad_entry >= 0) {
+                return failure(heatmap, SOMEGRAPHS_BAD_ENTRY_FAILURE, index, kept_entry(state, (unsigned)bad_entry));
+            }
+        }
         break;
     case SOMEGRAPHS_GIVEN_ORDER:
     case SOMEGRAPHS_ENTRY_ORDER:

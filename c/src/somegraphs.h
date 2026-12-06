@@ -266,6 +266,10 @@ void somegraphs_r_compatible_order_f32(unsigned n_entries, unsigned *lefts, unsi
  * `Clustering.hclust` with `branchorder = :optimal`, without its bug of losing track of the leaves of a node after
  * reversing it next to a single leaf. It isn't the exact optimal leaf order.
  *
+ * Apart from ties, the current orientation of the root is the only one which matters. It chooses between an order and
+ * its reverse. Slanter's `ehclust` with `branchorder = :optimal` starts from the order of
+ * `somegraphs_r_compatible_order_f32`, and so does `somegraphs_place_heatmap_f32`.
+ *
  * Only the distances between the leaves which meet are computed, at most 4 per merge. Each is bit-identical to the
  * entry of the matrix of `somegraphs_pairwise_distances_f32`. Ward's linkage uses the same unsquared distances, since
  * squaring them keeps their order. The merges are reoriented to the new order (see `somegraphs_left_first_order`). A
@@ -348,7 +352,10 @@ enum somegraphs_tree_source {
 enum somegraphs_order_source {
     /** The order of the tree, as it is. */
     SOMEGRAPHS_GIVEN_TREE_ORDER = 0,
-    /** The tree's branches, ordered by `somegraphs_gruvaeus_wainer_order_f32`. */
+    /**
+     * The tree's branches, ordered by `somegraphs_r_compatible_order_f32`, then by
+     * `somegraphs_gruvaeus_wainer_order_f32`.
+     */
     SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER = 1,
     /** The tree's branches, ordered by `somegraphs_r_compatible_order_f32`. */
     SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER = 2,

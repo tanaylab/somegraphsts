@@ -25,8 +25,17 @@ import {
 // about 6e-5 off, since they are computed in the form |a|^2 + |b|^2 - 2 a.b.
 const HEIGHT_TOLERANCE = 1e-4;
 
+// Why a side of a fixture is in the exact reverse of the captured order. Its tree is the same, as is the other side.
+const REVERSED_CAUSE =
+    "captured at SomeGraphs.jl 6b2a868f, before JULIA_BUGS 18 (Slanter 777c056) started Gruvaeus-Wainer from R's " +
+    "orientation; the order is the exact reverse";
+
 // The fixtures whose placement differs from the one SomeGraphs.jl captured, with why.
 const EXPECTED_DIFFERENCES: Readonly<Record<string, string>> = {
+    "heatmap.annotations.dendogram": REVERSED_CAUSE,
+    "heatmap.hclust.dendogram": REVERSED_CAUSE,
+    "heatmap.names.alternate.dendogram": REVERSED_CAUSE,
+    "heatmap.reorder.ward": REVERSED_CAUSE,
     "heatmap.subgroups.gaps":
         "The fixture was captured with Slanter's clamp of the Lance-Williams distances to the lesser of the 2 they " +
         "replace, which merges the farthest subgroups (S1 with S3, and S4 with S6). Our clustering keeps the exact " +
@@ -98,6 +107,27 @@ function placement_difference(placed: HeatmapGraphPlacement, captured: HeatmapGr
     );
 }
 
+// The first difference between a placement and the captured one, other than a side in the exact reverse of the captured
+// order with the same tree (see `REVERSED_CAUSE`). It is `null` if some side is reversed and there is no other
+// difference.
+function reversal_difference(placed: HeatmapGraphPlacement, captured: HeatmapGraphPlacement): string | null {
+    let is_any_reversed = false;
+    for (const side of ["rows", "columns"] as const) {
+        const reversed_order = Array.from(captured[side].order).reverse().join(",");
+        const is_reversed =
+            order_difference(side, placed[side], captured[side]) !== null &&
+            Array.from(placed[side].order).join(",") === reversed_order;
+        const difference = is_reversed
+            ? tree_difference(side, placed[side], captured[side])
+            : side_difference(side, placed[side], captured[side]);
+        if (difference !== null) {
+            return difference;
+        }
+        is_any_reversed ||= is_reversed;
+    }
+    return is_any_reversed ? null : "no side is reversed";
+}
+
 describe("place_heatmap of the heatmap graphs of SomeGraphs.jl", () => {
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
 
@@ -109,11 +139,14 @@ describe("place_heatmap of the heatmap graphs of SomeGraphs.jl", () => {
         it(`places ${name} as SomeGraphs.jl did, unless listed`, async () => {
             const graph = wire_case_value(read_graph_input(name));
             assert.ok(graph instanceof HeatmapGraph);
-            const difference = placement_difference(await place_heatmap(graph), read_graph_placement(name));
+            const placed = await place_heatmap(graph);
+            const captured = read_graph_placement(name);
             if (EXPECTED_DIFFERENCES[name] === undefined) {
-                assert.equal(difference, null);
+                assert.equal(placement_difference(placed, captured), null);
+            } else if (EXPECTED_DIFFERENCES[name] === REVERSED_CAUSE) {
+                assert.equal(reversal_difference(placed, captured), null);
             } else {
-                assert.notEqual(difference, null);
+                assert.notEqual(placement_difference(placed, captured), null);
             }
         });
     }

@@ -296,8 +296,8 @@ static void reference_numbered_levels(unsigned n_entries, const struct somegraph
     }
 }
 
-// Order the branches of a tree as a side's order source does, toward its target if it has one. A clustered side's
-// numbered levels come first, also before a Gruvaeus-Wainer order.
+// Order the branches of a tree as a side's order source does, toward its target if it has one. A Gruvaeus-Wainer order
+// starts from the R-compatible order. A clustered side's numbered levels come last.
 static void reference_branches(const float *values, unsigned n_entries, unsigned n_features,
                                const struct somegraphs_heatmap_side *side, const unsigned *target,
                                struct placement *placement) {
@@ -308,7 +308,8 @@ static void reference_branches(const float *values, unsigned n_entries, unsigned
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
         return;
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
-        reference_numbered_levels(n_entries, side, placement);
+        somegraphs_r_compatible_order_f32(n_entries, placement->lefts, placement->rights, placement->heights,
+                                          placement->sizes, reference_workspace, placement->order);
         somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, side->metric, placement->lefts,
                                              placement->rights, placement->sizes, reference_workspace,
                                              placement->order);
@@ -871,11 +872,12 @@ static void test_groups(void) {
     }
 }
 
-// The numbered groups of a clustered side come in the order of their codes before its Gruvaeus-Wainer order, so it
-// joins the groups where they meet in the final order. These rows are those of SomeGraphs.jl's subgroups gaps heatmap:
-// pairs of rows on a line, in 6 named subgroups, 3 in each of 2 numbered groups (numbered 2, then 1). Every merge of
-// the subgroups ties (an exact tie of their Ward distances), so the trees of the subgroups are joined by the tie rule.
-// The order is SomeGraphs.jl's (with Slanter 7989314), whose clustering puts the group numbered 1 first.
+// The numbered groups of a clustered side come in the order of their codes after its Gruvaeus-Wainer order. These rows
+// are those of SomeGraphs.jl's subgroups gaps heatmap: pairs of rows on a line, in 6 named subgroups, 3 in each of 2
+// numbered groups (numbered 2, then 1). Every merge of the subgroups ties (an exact tie of their Ward distances), so
+// the trees of the subgroups are joined by the tie rule. The order is that of the steps of Slanter's `:optimal` (with
+// Slanter 777c056) applied to our tree: R's order, Gruvaeus and Wainer, then the numbered groups. Slanter's clustering
+// breaks the ties of the second group by another rule, so the order of SomeGraphs.jl differs.
 static void test_numbered_reorder(void) {
     static const unsigned EXPECTED_ORDER[N_GROUPED_ROWS] = {10, 11, 9, 8, 6, 7, 1, 0, 2, 3, 5, 4};
     for (unsigned row = 0; row < N_GROUPED_ROWS; row += 1) {
@@ -894,7 +896,34 @@ static void test_numbered_reorder(void) {
     sides[ROWS].subgroups = subgroups;
     place_or_fail("NumberedReorder SubgroupsGaps", N_GROUPED_ROWS, 2);
     if (memcmp(placed[ROWS].order, EXPECTED_ORDER, sizeof(EXPECTED_ORDER)) != 0) {
-        fail("NumberedReorder SubgroupsGaps", "the order isn't SomeGraphs.jl's");
+        fail("NumberedReorder SubgroupsGaps", "the order isn't Slanter's");
+    }
+}
+
+// A Gruvaeus-Wainer order starts from R's order, as Slanter's `:optimal` does (with Slanter 777c056). These are
+// Slanter's cases, with each point a row. The points 0, 2, 10 and 11 by single linkage are the tree ((0, 1), (2, 3)).
+// Its lower merge (2, 3) starts first. The nearest ends of its nodes are 2 and 1, so both nodes are reversed. The
+// points (0, 0), (1, 0), (-1.5, 0) and (-0.5, 5) by Ward's linkage are the tree (((0, 1), 2), 3). R's order puts each
+// leaf before the node it joins, and Gruvaeus and Wainer keep this order.
+static void test_gruvaeus_wainer_start(void) {
+    static const float LINE_POINTS[4] = {0.0F, 2.0F, 10.0F, 11.0F};
+    static const unsigned LINE_ORDER[4] = {3, 2, 1, 0};
+    static const float PLANE_POINTS[8] = {0.0F, 0.0F, 1.0F, 0.0F, -1.5F, 0.0F, -0.5F, 5.0F};
+    static const unsigned PLANE_ORDER[4] = {3, 2, 0, 1};
+    reset_side(ROWS, SOMEGRAPHS_CLUSTERED_TREE, SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER);
+    reset_side(COLUMNS, SOMEGRAPHS_NO_TREE, SOMEGRAPHS_ENTRY_ORDER);
+    sides[ROWS].linkage = SOMEGRAPHS_SINGLE_LINKAGE;
+    memcpy(entries, LINE_POINTS, sizeof(LINE_POINTS));
+    place_or_fail("GruvaeusWainerStart Line", 4, 1);
+    if (memcmp(placed[ROWS].order, LINE_ORDER, sizeof(LINE_ORDER)) != 0) {
+        fail("GruvaeusWainerStart Line", "the order isn't Slanter's");
+    }
+
+    sides[ROWS].linkage = SOMEGRAPHS_WARD_LINKAGE;
+    memcpy(entries, PLANE_POINTS, sizeof(PLANE_POINTS));
+    place_or_fail("GruvaeusWainerStart Plane", 4, 2);
+    if (memcmp(placed[ROWS].order, PLANE_ORDER, sizeof(PLANE_ORDER)) != 0) {
+        fail("GruvaeusWainerStart Plane", "the order isn't Slanter's");
     }
 }
 
@@ -1181,6 +1210,7 @@ int main(int argc, char **argv) {
     test_masked_same();
     test_groups();
     test_numbered_reorder();
+    test_gruvaeus_wainer_start();
     test_slants();
     test_failures();
     test_huge_sides();
