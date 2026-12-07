@@ -147,6 +147,37 @@ function text_widths_differences(fixture: string, values: Readonly<Record<string
     return Object.entries(values).map(([path, value]) => ({ fixture, path, value, reason: TEXT_WIDTHS_REASON }));
 }
 
+// Why a label of a point has a hover.
+const LABEL_HOVERS_REASON =
+    "SomeGraphs.jl 21e0bc40 gives each label of a point its point's hover text, on its point's color, so hovering " +
+    "the label shows what hovering the point shows. The fixture was captured from SomeGraphs.jl 6b2a868f, before it.";
+
+// The names of the labeled points of the fixtures of labels, in the order of their annotations. Their points have no
+// hover lines, so these are also their hover texts.
+const LABELED_POINTS_NAMES = ["A", "C", "E", "I", "K"];
+
+// The deliberate differences of a fixture of labels, whose annotations are the labels of the `LABELED_POINTS_NAMES`:
+// the hover text of each label, and the color of its hover label (by the order of the labels).
+function label_hovers_differences(fixture: string, colors: readonly string[]): DeliberateDifference[] {
+    return LABELED_POINTS_NAMES.flatMap((name, label_index) => [
+        {
+            fixture,
+            path: `layout.annotations[${String(label_index)}].hovertext`,
+            value: name,
+            reason: LABEL_HOVERS_REASON,
+        },
+        {
+            fixture,
+            path: `layout.annotations[${String(label_index)}].hoverlabel`,
+            value: { bgcolor: colors[label_index] },
+            reason: LABEL_HOVERS_REASON,
+        },
+    ]);
+}
+
+// The color of every point of the fixtures of labels whose points are in Plotly's first default color.
+const DEFAULT_LABEL_COLORS = ["#1f77b4", "#1f77b4", "#1f77b4", "#1f77b4", "#1f77b4"];
+
 // The deliberate differences of our figures from SomeGraphs.jl's.
 export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     { fixture: "lines.values", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
@@ -307,6 +338,14 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     ...text_widths_differences("series_bars.vertical.values.categorical.legend", {
         "layout.bargap": 0.03914590747330961,
     }),
+    ...label_hovers_differences("points.labels", DEFAULT_LABEL_COLORS),
+    ...label_hovers_differences("points.labels.!line", DEFAULT_LABEL_COLORS),
+    ...label_hovers_differences("points.labels.any", DEFAULT_LABEL_COLORS),
+    ...label_hovers_differences("points.labels.boxed", DEFAULT_LABEL_COLORS),
+    ...label_hovers_differences("points.labels.categorical", ["red", "red", "red", "red", "red"]),
+    ...label_hovers_differences("points.labels.continuous", ["#dcdcdc", "#f5c39d", "#f5a069", "#c83c36", "#b20a1c"]),
+    ...label_hovers_differences("points.labels.named", ["#440154", "#414387", "#2a788e", "#7bd151", "#fde725"]),
+    ...label_hovers_differences("points.labels.strings", ["red", "blue", "orange", "purple", "brown"]),
 ];
 
 // A field which our figures add to every figure of a fixture, and SomeGraphs.jl's figures don't have: its path (the

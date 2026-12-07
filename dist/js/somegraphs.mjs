@@ -70112,13 +70112,13 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
-    if (data.net_data === void 0) {
+    if (data.used_data === void 0) {
       const err3 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "net_data" },
-        message: "must have required property 'net_data'"
+        params: { missingProperty: "used_data" },
+        message: "must have required property 'used_data'"
       };
       if (vErrors === null) {
         vErrors = [err3];
@@ -70127,13 +70127,13 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
-    if (data.minimal === void 0) {
+    if (data.net_data === void 0) {
       const err4 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "minimal" },
-        message: "must have required property 'minimal'"
+        params: { missingProperty: "net_data" },
+        message: "must have required property 'net_data'"
       };
       if (vErrors === null) {
         vErrors = [err4];
@@ -70142,9 +70142,24 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
+    if (data.minimal === void 0) {
+      const err5 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "minimal" },
+        message: "must have required property 'minimal'"
+      };
+      if (vErrors === null) {
+        vErrors = [err5];
+      } else {
+        vErrors.push(err5);
+      }
+      errors++;
+    }
     for (const key0 in data) {
-      if (!(key0 === "figure" || key0 === "plot" || key0 === "data" || key0 === "net_data" || key0 === "minimal")) {
-        const err5 = {
+      if (!(key0 === "figure" || key0 === "plot" || key0 === "data" || key0 === "used_data" || key0 === "net_data" || key0 === "minimal")) {
+        const err6 = {
           instancePath,
           schemaPath: "#/additionalProperties",
           keyword: "additionalProperties",
@@ -70152,9 +70167,9 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
           message: "must NOT have additional properties"
         };
         if (vErrors === null) {
-          vErrors = [err5];
+          vErrors = [err6];
         } else {
-          vErrors.push(err5);
+          vErrors.push(err6);
         }
         errors++;
       }
@@ -70195,6 +70210,18 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
         errors = vErrors.length;
       }
     }
+    if (data.used_data !== void 0) {
+      if (!validate702(data.used_data, {
+        instancePath: instancePath + "/used_data",
+        parentData: data,
+        parentDataProperty: "used_data",
+        rootData,
+        dynamicAnchors
+      })) {
+        vErrors = vErrors === null ? validate702.errors : vErrors.concat(validate702.errors);
+        errors = vErrors.length;
+      }
+    }
     if (data.net_data !== void 0) {
       if (!validate404(data.net_data, {
         instancePath: instancePath + "/net_data",
@@ -70220,7 +70247,7 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
   } else {
-    const err6 = {
+    const err7 = {
       instancePath,
       schemaPath: "#/type",
       keyword: "type",
@@ -70228,9 +70255,9 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
       message: "must be object"
     };
     if (vErrors === null) {
-      vErrors = [err6];
+      vErrors = [err7];
     } else {
-      vErrors.push(err6);
+      vErrors.push(err7);
     }
     errors++;
   }
@@ -70238,11 +70265,11 @@ function validate703(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 validate703.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_side_placement = validate709;
-function validate710(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+var check_side_placement = validate710;
+function validate711(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate710.evaluated;
+  const evaluated0 = validate711.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -70281,14 +70308,14 @@ function validate710(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
   }
-  validate710.errors = vErrors;
+  validate711.errors = vErrors;
   return errors === 0;
 }
-validate710.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate712(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate711.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate713(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate712.evaluated;
+  const evaluated0 = validate713.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -70670,14 +70697,14 @@ function validate712(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate712.errors = vErrors;
+  validate713.errors = vErrors;
   return errors === 0;
 }
-validate712.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate709(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate713.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate710(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate709.evaluated;
+  const evaluated0 = validate710.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -70752,14 +70779,14 @@ function validate709(data, { instancePath = "", parentData, parentDataProperty, 
         }
         const len0 = data0.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate710(data0[i0], {
+          if (!validate711(data0[i0], {
             instancePath: instancePath + "/order/" + i0,
             parentData: data0,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate710.errors : vErrors.concat(validate710.errors);
+            vErrors = vErrors === null ? validate711.errors : vErrors.concat(validate711.errors);
             errors = vErrors.length;
           }
         }
@@ -70785,14 +70812,14 @@ function validate709(data, { instancePath = "", parentData, parentDataProperty, 
       let valid3 = false;
       let passing0 = null;
       const _errs7 = errors;
-      if (!validate712(data2, {
+      if (!validate713(data2, {
         instancePath: instancePath + "/hclust",
         parentData: data,
         parentDataProperty: "hclust",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate712.errors : vErrors.concat(validate712.errors);
+        vErrors = vErrors === null ? validate713.errors : vErrors.concat(validate713.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs7 === errors;
@@ -70866,15 +70893,15 @@ function validate709(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate709.errors = vErrors;
+  validate710.errors = vErrors;
   return errors === 0;
 }
-validate709.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_heatmap_graph_placement = validate715;
-function validate715(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate710.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_heatmap_graph_placement = validate716;
+function validate716(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate715.evaluated;
+  const evaluated0 = validate716.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -70930,26 +70957,26 @@ function validate715(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.rows !== void 0) {
-      if (!validate709(data.rows, {
+      if (!validate710(data.rows, {
         instancePath: instancePath + "/rows",
         parentData: data,
         parentDataProperty: "rows",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate709.errors : vErrors.concat(validate709.errors);
+        vErrors = vErrors === null ? validate710.errors : vErrors.concat(validate710.errors);
         errors = vErrors.length;
       }
     }
     if (data.columns !== void 0) {
-      if (!validate709(data.columns, {
+      if (!validate710(data.columns, {
         instancePath: instancePath + "/columns",
         parentData: data,
         parentDataProperty: "columns",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate709.errors : vErrors.concat(validate709.errors);
+        vErrors = vErrors === null ? validate710.errors : vErrors.concat(validate710.errors);
         errors = vErrors.length;
       }
     }
@@ -70968,10 +70995,10 @@ function validate715(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate715.errors = vErrors;
+  validate716.errors = vErrors;
   return errors === 0;
 }
-validate715.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate716.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
 
 // src/schema/types.ts
 var SCHEMA_VERSION = "1.0";
@@ -77139,6 +77166,7 @@ var GraphSizes = class {
   #figure;
   #plot;
   #data;
+  #used_data;
   #net_data;
   #minimal;
   /**
@@ -77147,10 +77175,11 @@ var GraphSizes = class {
    * @param options The fields.
    */
   constructor(options) {
-    check_options(options, "GraphSizes", ["figure", "plot", "data", "net_data", "minimal"]);
+    check_options(options, "GraphSizes", ["figure", "plot", "data", "used_data", "net_data", "minimal"]);
     this.#figure = to_struct(options.figure, "GraphSizes.figure", PIXEL_SIZE_STRUCT);
     this.#plot = to_struct(options.plot, "GraphSizes.plot", PIXEL_RECTANGLE_STRUCT);
     this.#data = to_struct(options.data, "GraphSizes.data", PIXEL_RECTANGLE_STRUCT);
+    this.#used_data = to_struct(options.used_data, "GraphSizes.used_data", PIXEL_RECTANGLE_STRUCT);
     this.#net_data = to_struct(options.net_data, "GraphSizes.net_data", PIXEL_SIZE_STRUCT);
     this.#minimal = to_struct(options.minimal, "GraphSizes.minimal", PIXEL_SIZE_STRUCT);
   }
@@ -77175,13 +77204,26 @@ var GraphSizes = class {
   /**
    * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
    * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-   * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+   * mirrored series bars graph are such a gap. A configured `data_size` (see {@link FigureConfiguration}) is the size
+   * of this area.
    */
   get data() {
     return this.#data;
   }
   set data(value) {
     this.#data = to_struct(value, "GraphSizes.data", PIXEL_RECTANGLE_STRUCT);
+  }
+  /**
+   * The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+   * `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+   * always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
+   * part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
+   */
+  get used_data() {
+    return this.#used_data;
+  }
+  set used_data(value) {
+    this.#used_data = to_struct(value, "GraphSizes.used_data", PIXEL_RECTANGLE_STRUCT);
   }
   /** The size of the net data area, which is the data area less these gaps. */
   get net_data() {
@@ -77210,6 +77252,7 @@ var GraphSizes = class {
     walk_struct(this.#figure, `${path}.figure`, PIXEL_SIZE_STRUCT);
     walk_struct(this.#plot, `${path}.plot`, PIXEL_RECTANGLE_STRUCT);
     walk_struct(this.#data, `${path}.data`, PIXEL_RECTANGLE_STRUCT);
+    walk_struct(this.#used_data, `${path}.used_data`, PIXEL_RECTANGLE_STRUCT);
     walk_struct(this.#net_data, `${path}.net_data`, PIXEL_SIZE_STRUCT);
     walk_struct(this.#minimal, `${path}.minimal`, PIXEL_SIZE_STRUCT);
   }
@@ -80075,6 +80118,11 @@ function write_graph_sizes(value, writer, path) {
       writer,
       `${path}.data`
     ),
+    used_data: write_pixel_rectangle(
+      check_instance(value.used_data, `${path}.used_data`, PixelRectangle, "PixelRectangle"),
+      writer,
+      `${path}.used_data`
+    ),
     net_data: write_pixel_size(
       check_instance(value.net_data, `${path}.net_data`, PixelSize, "PixelSize"),
       writer,
@@ -80093,6 +80141,7 @@ function read_graph_sizes(json, reader, path) {
     figure: read_pixel_size(fields.figure, reader, `${path}.figure`),
     plot: read_pixel_rectangle(fields.plot, reader, `${path}.plot`),
     data: read_pixel_rectangle(fields.data, reader, `${path}.data`),
+    used_data: read_pixel_rectangle(fields.used_data, reader, `${path}.used_data`),
     net_data: read_pixel_size(fields.net_data, reader, `${path}.net_data`),
     minimal: read_pixel_size(fields.minimal, reader, `${path}.minimal`)
   });
@@ -87430,7 +87479,7 @@ function validate_pre_squared_values(graph, side) {
         value_where,
         `too low ${location(value_where)}: ${number_text2(value, type)}
 is not at least: 0
-for ${source_text(side, "order_source", "SlantedPreSquaredOrder")}`
+when using ${source_text(side, "order_source", "SlantedPreSquaredOrder")}`
       );
     }
   });
@@ -89163,7 +89212,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
     }
     place_side_panel(layout2, configuration.figure, side_panel_items, { sides_content });
     set_layout_margins(layout2, configuration.figure, sides_content);
-    fit_same_scale_domains(layout2, configuration);
+    fit_same_scale_domains(layout2, configuration, { plot_size, free_size });
     return layout2;
   });
   if (color_per_point !== null) {
@@ -89208,7 +89257,9 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
       standoff_per_label: placement_inputs.standoff_per_label,
       ax_per_label,
       ay_per_label,
-      color_per_label: point_label_colors(configured_points, color_per_point, label_indices)
+      color_per_label: point_label_colors(configured_points, color_per_point, label_indices),
+      // Labeled points have names, so they have hovers.
+      point_hover
     });
   }
   return plotly_figure([...traces, ...sizes_legends_traces], layout);
@@ -89722,7 +89773,7 @@ function line_graph_to_figure(graph, free_size, hover_per_trace) {
       markers
     });
     set_layout_margins(layout2, configuration.figure, sides_content);
-    fit_same_scale_domains(layout2, configuration);
+    fit_same_scale_domains(layout2, configuration, { plot_size, free_size });
     return layout2;
   });
   return plotly_figure(traces, layout);
@@ -89910,7 +89961,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace) {
       place_side_panel(layout2, configuration.figure, [item], { sides_content });
     }
     set_layout_margins(layout2, configuration.figure, sides_content);
-    fit_same_scale_domains(layout2, configuration);
+    fit_same_scale_domains(layout2, configuration, { plot_size, free_size });
     return layout2;
   });
   return plotly_figure(traces, layout);
@@ -90185,17 +90236,16 @@ function set_layout_same_scale(layout, configuration, scaled_xs_range, scaled_ys
   y_axis_layout.scaleanchor = "x";
   y_axis_layout.scaleratio = 1;
 }
-function fit_same_scale_domains(layout, configuration) {
-  const figure_width = configuration.figure.size.width;
-  const figure_height = configuration.figure.size.height;
+function fit_same_scale_domains(layout, configuration, options) {
+  const figure_size = configuration.figure.size;
+  const is_size_known = options.free_size !== null || figure_size.width !== null && figure_size.height !== null;
   const x_scale = configuration.x_axis.scale;
   const y_scale = configuration.y_axis.scale;
-  if (!configuration.same_scale || figure_width === null || figure_height === null || x_scale.minimum === null || x_scale.maximum === null || y_scale.minimum === null || y_scale.maximum === null) {
+  if (!configuration.same_scale || !is_size_known || x_scale.minimum === null || x_scale.maximum === null || y_scale.minimum === null || y_scale.maximum === null) {
     return;
   }
-  const margin = layout.margin;
-  const plot_width = figure_width - margin.l - margin.r;
-  const plot_height = figure_height - margin.t - margin.b;
+  const plot_width = options.plot_size.width;
+  const plot_height = options.plot_size.height;
   const x_axis_layout = layout.xaxis;
   const y_axis_layout = layout.yaxis;
   const [x_low, x_high] = x_axis_layout.range;
@@ -90408,6 +90458,8 @@ function push_point_labels_annotations(layout, graph, options) {
       annotation.arrowwidth = line.width ?? 1;
       annotation.arrowcolor = line.color ?? point_color;
     }
+    annotation.hovertext = options.point_hover(point_index);
+    annotation.hoverlabel = { bgcolor: point_color };
     annotations.push(annotation);
   });
 }

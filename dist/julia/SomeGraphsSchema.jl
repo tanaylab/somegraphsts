@@ -5161,6 +5161,7 @@ end
         figure::PixelSize
         plot::PixelRectangle
         data::PixelRectangle
+        used_data::PixelRectangle
         net_data::PixelSize
         minimal::PixelSize
     end
@@ -5175,7 +5176,12 @@ holds the margins, the plot's area they leave, and within it the data area, besi
     and the bottom margin the rest of its height.
   - `data`: The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms.
     It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-    mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+    mirrored series bars graph are such a gap. A configured `data_size` (see [`FigureConfiguration`](@ref)) is the size
+    of this area.
+  - `used_data`: The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with
+    the `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+    always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This part
+    starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
   - `net_data`: The size of the net data area, which is the data area less these gaps.
   - `minimal`: The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of
     the [`FigureConfiguration`](@ref), and the `max_entries_per_pixel` of the sides of a heatmap).
@@ -5194,9 +5200,17 @@ holds the margins, the plot's area they leave, and within it the data area, besi
     """
     The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
     includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-    mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+    mirrored series bars graph are such a gap. A configured `data_size` (see [`FigureConfiguration`](@ref)) is the size
+    of this area.
     """
     data::PixelRectangle
+    """
+    The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+    `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's always
+    is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This part starts
+    at the data area's left and top. SVG and PNG images and HTML pages hold it.
+    """
+    used_data::PixelRectangle
     """
     The size of the net data area, which is the data area less these gaps.
     """
@@ -5890,8 +5904,15 @@ function Base.convert(::Type{PixelRectangle}, value::Tuple{Any, Any, Any, Any}):
     return PixelRectangle(; left = value[1], top = value[2], width = value[3], height = value[4])
 end
 
-function Base.convert(::Type{GraphSizes}, value::Tuple{Any, Any, Any, Any, Any})::GraphSizes
-    return GraphSizes(; figure = value[1], plot = value[2], data = value[3], net_data = value[4], minimal = value[5])
+function Base.convert(::Type{GraphSizes}, value::Tuple{Any, Any, Any, Any, Any, Any})::GraphSizes
+    return GraphSizes(;
+        figure = value[1],
+        plot = value[2],
+        data = value[3],
+        used_data = value[4],
+        net_data = value[5],
+        minimal = value[6],
+    )
 end
 
 function Base.convert(::Type{SidePlacement}, value::Tuple{Any, Any})::SidePlacement
@@ -10252,17 +10273,19 @@ function write_struct(value::GraphSizes, writer::WireWriter, path::AbstractStrin
         "figure" => write_struct(value.figure, writer, "$(path).figure"),
         "plot" => write_struct(value.plot, writer, "$(path).plot"),
         "data" => write_struct(value.data, writer, "$(path).data"),
+        "used_data" => write_struct(value.used_data, writer, "$(path).used_data"),
         "net_data" => write_struct(value.net_data, writer, "$(path).net_data"),
         "minimal" => write_struct(value.minimal, writer, "$(path).minimal"),
     )
 end
 
 function read_struct(::Type{GraphSizes}, @nospecialize(json), reader::WireReader, path::AbstractString)::GraphSizes
-    object = read_object(json, path, ("figure", "plot", "data", "net_data", "minimal"), nothing)
+    object = read_object(json, path, ("figure", "plot", "data", "used_data", "net_data", "minimal"), nothing)
     return GraphSizes(
         read_struct(PixelSize, object["figure"], reader, "$(path).figure"),
         read_struct(PixelRectangle, object["plot"], reader, "$(path).plot"),
         read_struct(PixelRectangle, object["data"], reader, "$(path).data"),
+        read_struct(PixelRectangle, object["used_data"], reader, "$(path).used_data"),
         read_struct(PixelSize, object["net_data"], reader, "$(path).net_data"),
         read_struct(PixelSize, object["minimal"], reader, "$(path).minimal"),
     )

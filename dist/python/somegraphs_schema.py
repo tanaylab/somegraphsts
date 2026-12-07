@@ -9150,9 +9150,9 @@ class GraphSizes(SchemaStruct):
     dendrogram (if any).
     """
 
-    __slots__ = ("_figure", "_plot", "_data", "_net_data", "_minimal")
+    __slots__ = ("_figure", "_plot", "_data", "_used_data", "_net_data", "_minimal")
 
-    _FIELD_NAMES = ("figure", "plot", "data", "net_data", "minimal")
+    _FIELD_NAMES = ("figure", "plot", "data", "used_data", "net_data", "minimal")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -9162,6 +9162,7 @@ class GraphSizes(SchemaStruct):
         ("figure", _write_struct(PixelSize), _read_struct(PixelSize)),
         ("plot", _write_struct(PixelRectangle), _read_struct(PixelRectangle)),
         ("data", _write_struct(PixelRectangle), _read_struct(PixelRectangle)),
+        ("used_data", _write_struct(PixelRectangle), _read_struct(PixelRectangle)),
         ("net_data", _write_struct(PixelSize), _read_struct(PixelSize)),
         ("minimal", _write_struct(PixelSize), _read_struct(PixelSize)),
     )
@@ -9172,12 +9173,14 @@ class GraphSizes(SchemaStruct):
         figure: PixelSize | tuple[Any, ...],
         plot: PixelRectangle | tuple[Any, ...],
         data: PixelRectangle | tuple[Any, ...],
+        used_data: PixelRectangle | tuple[Any, ...],
         net_data: PixelSize | tuple[Any, ...],
         minimal: PixelSize | tuple[Any, ...],
     ) -> None:
         setattr(self, "figure", figure)
         setattr(self, "plot", plot)
         setattr(self, "data", data)
+        setattr(self, "used_data", used_data)
         setattr(self, "net_data", net_data)
         setattr(self, "minimal", minimal)
 
@@ -9218,7 +9221,8 @@ class GraphSizes(SchemaStruct):
         """
         The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
         includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-        mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+        mirrored series bars graph are such a gap. A configured `data_size` (see :py:obj:`FigureConfiguration`) is the
+        size of this area.
         """
         return self._data
 
@@ -9227,9 +9231,30 @@ class GraphSizes(SchemaStruct):
         """
         The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
         includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-        mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+        mirrored series bars graph are such a gap. A configured `data_size` (see :py:obj:`FigureConfiguration`) is the
+        size of this area.
         """
         self._data = _to_struct(value, "GraphSizes.data", PixelRectangle)
+
+    @property
+    def used_data(self) -> PixelRectangle:
+        """
+        The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+        `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+        always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
+        part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
+        """
+        return self._used_data
+
+    @used_data.setter
+    def used_data(self, value: PixelRectangle | tuple[Any, ...]) -> None:
+        """
+        The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+        `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+        always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
+        part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
+        """
+        self._used_data = _to_struct(value, "GraphSizes.used_data", PixelRectangle)
 
     @property
     def net_data(self) -> PixelSize:

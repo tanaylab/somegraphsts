@@ -4,6 +4,7 @@
         "figure": { "width": 800, "height": 600 },
         "plot": { "left": 50, "top": 40, "width": 680, "height": 500 },
         "data": { "left": 90, "top": 40, "width": 640, "height": 460 },
+        "used_data": { "left": 90, "top": 40, "width": 460, "height": 460 },
         "net_data": { "width": 630, "height": 460 },
         "minimal": { "width": 410, "height": 340 }
     },

@@ -774,6 +774,38 @@ describe("show_graph", () => {
             ]);
         });
 
+        it("keeps the hover texts of the labels when it places them again", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            show_counted(element, graph, calls);
+            // The hover text and the hover label of each annotation which Plotly shows.
+            const shown_hovers = (): unknown[] =>
+                (element.layout["annotations"] as readonly PlotlyObject[]).map((annotation) => [
+                    annotation["hovertext"],
+                    annotation["hoverlabel"],
+                ]);
+            const label_hovers = ["A", "C", "E", "I", "K"].map((name) => [name, { bgcolor: "#1f77b4" }]);
+            assert.deepEqual(shown_hovers(), label_hovers);
+
+            zoom_middle(element, graph_to_figure(graph, { size }));
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot", "relayout"],
+            );
+            assert.deepEqual(shown_hovers(), label_hovers);
+
+            element.client_width = other_size.width;
+            the_observer().trigger();
+            const [, n_placements] = counting_placements(run_frames);
+            assert.equal(n_placements, 1);
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot", "relayout", "react"],
+            );
+            assert.deepEqual(shown_hovers(), label_hovers);
+        });
+
         it("keeps the ranges which the axes of a graph without labels show", async () => {
             const calls: PlotlyCall[] = [];
             const graph = points_graph("points");

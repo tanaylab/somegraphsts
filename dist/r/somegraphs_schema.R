@@ -5598,16 +5598,21 @@ PixelRectangle <- function(left, top, width, height) {
 #' width, and the bottom margin the rest of its height.
 #' @param data The data area, which is the plot's area less what the graph spends beside it on annotations and
 #' dendrograms. It includes the gaps between groups of entries or between sub-graphs. The annotations between the two
-#' sides of a mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+#' sides of a mirrored series bars graph are such a gap. A configured `data_size` (see \link{FigureConfiguration}) is
+#' the size of this area.
+#' @param used_data The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph
+#' with the `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+#' always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This part
+#' starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
 #' @param net_data The size of the net data area, which is the data area less these gaps.
 #' @param minimal The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size`
 #' of the \link{FigureConfiguration}, and the `max_entries_per_pixel` of the sides of a heatmap).
 #' @return A new \code{GraphSizes}.
 #' @export
-GraphSizes <- function(figure, plot, data, net_data, minimal) {
+GraphSizes <- function(figure, plot, data, used_data, net_data, minimal) {
     .new_struct(
         c("GraphSizes", "SchemaStruct"),
-        list(figure = figure, plot = plot, data = data, net_data = net_data, minimal = minimal)
+        list(figure = figure, plot = plot, data = data, used_data = used_data, net_data = net_data, minimal = minimal)
     )
 }
 
@@ -5615,6 +5620,7 @@ GraphSizes <- function(figure, plot, data, net_data, minimal) {
     figure = .to_struct("PixelSize"),
     plot = .to_struct("PixelRectangle"),
     data = .to_struct("PixelRectangle"),
+    used_data = .to_struct("PixelRectangle"),
     net_data = .to_struct("PixelSize"),
     minimal = .to_struct("PixelSize")
 )
@@ -5625,6 +5631,7 @@ GraphSizes <- function(figure, plot, data, net_data, minimal) {
         figure = list(write = .write_struct, read = .read_struct("PixelSize")),
         plot = list(write = .write_struct, read = .read_struct("PixelRectangle")),
         data = list(write = .write_struct, read = .read_struct("PixelRectangle")),
+        used_data = list(write = .write_struct, read = .read_struct("PixelRectangle")),
         net_data = list(write = .write_struct, read = .read_struct("PixelSize")),
         minimal = list(write = .write_struct, read = .read_struct("PixelSize"))
     )

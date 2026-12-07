@@ -67,6 +67,13 @@
     },
     {
         "language": "julia",
+        "name": "GraphSizes",
+        "field": "used_data",
+        "aspect": "extra field",
+        "reason": "SomeGraphs.jl 85bbcf99 adds used_data. The snapshot was read from SomeGraphs.jl 6b2a868f, before it."
+    },
+    {
+        "language": "julia",
         "name": "ColorsConfiguration",
         "field": "palette",
         "aspect": "type",
@@ -757,6 +764,13 @@
         "reference": "GenericSize",
         "ours": "PixelSize",
         "reason": "somegraphspy types every size read from Julia as GenericSize."
+    },
+    {
+        "language": "python",
+        "name": "GraphSizes",
+        "field": "used_data",
+        "aspect": "extra field",
+        "reason": "The snapshot was read from somegraphspy 12f2ea36, before it followed SomeGraphs.jl 85bbcf99."
     },
     {
         "language": "python",

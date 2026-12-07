@@ -58092,11 +58092,12 @@ export const check_graph_sizes = validate703;
 const schema208 = {
     type: "object",
     additionalProperties: false,
-    required: ["figure", "plot", "data", "net_data", "minimal"],
+    required: ["figure", "plot", "data", "used_data", "net_data", "minimal"],
     properties: {
         figure: { $ref: "somegraphs.schema.json#/$defs/PixelSize" },
         plot: { $ref: "#/$defs/PixelRectangle" },
         data: { $ref: "#/$defs/PixelRectangle" },
+        used_data: { $ref: "#/$defs/PixelRectangle" },
         net_data: { $ref: "somegraphs.schema.json#/$defs/PixelSize" },
         minimal: { $ref: "somegraphs.schema.json#/$defs/PixelSize" },
     },
@@ -58160,13 +58161,13 @@ function validate703(
             }
             errors++;
         }
-        if (data.net_data === undefined) {
+        if (data.used_data === undefined) {
             const err3 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "net_data" },
-                message: "must have required property '" + "net_data" + "'",
+                params: { missingProperty: "used_data" },
+                message: "must have required property '" + "used_data" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err3];
@@ -58175,13 +58176,13 @@ function validate703(
             }
             errors++;
         }
-        if (data.minimal === undefined) {
+        if (data.net_data === undefined) {
             const err4 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "minimal" },
-                message: "must have required property '" + "minimal" + "'",
+                params: { missingProperty: "net_data" },
+                message: "must have required property '" + "net_data" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err4];
@@ -58190,15 +58191,31 @@ function validate703(
             }
             errors++;
         }
+        if (data.minimal === undefined) {
+            const err5 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "minimal" },
+                message: "must have required property '" + "minimal" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err5];
+            } else {
+                vErrors.push(err5);
+            }
+            errors++;
+        }
         for (const key0 in data) {
             if (!(
                 key0 === "figure" ||
                 key0 === "plot" ||
                 key0 === "data" ||
+                key0 === "used_data" ||
                 key0 === "net_data" ||
                 key0 === "minimal"
             )) {
-                const err5 = {
+                const err6 = {
                     instancePath,
                     schemaPath: "#/additionalProperties",
                     keyword: "additionalProperties",
@@ -58206,9 +58223,9 @@ function validate703(
                     message: "must NOT have additional properties",
                 };
                 if (vErrors === null) {
-                    vErrors = [err5];
+                    vErrors = [err6];
                 } else {
-                    vErrors.push(err5);
+                    vErrors.push(err6);
                 }
                 errors++;
             }
@@ -58255,6 +58272,20 @@ function validate703(
                 errors = vErrors.length;
             }
         }
+        if (data.used_data !== undefined) {
+            if (
+                !validate702(data.used_data, {
+                    instancePath: instancePath + "/used_data",
+                    parentData: data,
+                    parentDataProperty: "used_data",
+                    rootData,
+                    dynamicAnchors,
+                })
+            ) {
+                vErrors = vErrors === null ? validate702.errors : vErrors.concat(validate702.errors);
+                errors = vErrors.length;
+            }
+        }
         if (data.net_data !== undefined) {
             if (
                 !validate404(data.net_data, {
@@ -58284,7 +58315,7 @@ function validate703(
             }
         }
     } else {
-        const err6 = {
+        const err7 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -58292,9 +58323,9 @@ function validate703(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err6];
+            vErrors = [err7];
         } else {
-            vErrors.push(err6);
+            vErrors.push(err7);
         }
         errors++;
     }
@@ -58302,7 +58333,7 @@ function validate703(
     return errors === 0;
 }
 validate703.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-export const check_side_placement = validate709;
+export const check_side_placement = validate710;
 const schema209 = {
     type: "object",
     additionalProperties: false,
@@ -58312,13 +58343,13 @@ const schema209 = {
         hclust: { oneOf: [{ $ref: "somegraphs.schema.json#/$defs/Tree" }, { type: "null" }] },
     },
 };
-function validate710(
+function validate711(
     data,
     { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {},
 ) {
     let vErrors = null;
     let errors = 0;
-    const evaluated0 = validate710.evaluated;
+    const evaluated0 = validate711.evaluated;
     if (evaluated0.dynamicProps) {
         evaluated0.props = undefined;
     }
@@ -58357,17 +58388,17 @@ function validate710(
             errors++;
         }
     }
-    validate710.errors = vErrors;
+    validate711.errors = vErrors;
     return errors === 0;
 }
-validate710.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate712(
+validate711.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate713(
     data,
     { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {},
 ) {
     let vErrors = null;
     let errors = 0;
-    const evaluated0 = validate712.evaluated;
+    const evaluated0 = validate713.evaluated;
     if (evaluated0.dynamicProps) {
         evaluated0.props = undefined;
     }
@@ -58758,17 +58789,17 @@ function validate712(
         }
         errors++;
     }
-    validate712.errors = vErrors;
+    validate713.errors = vErrors;
     return errors === 0;
 }
-validate712.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate709(
+validate713.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate710(
     data,
     { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {},
 ) {
     let vErrors = null;
     let errors = 0;
-    const evaluated0 = validate709.evaluated;
+    const evaluated0 = validate710.evaluated;
     if (evaluated0.dynamicProps) {
         evaluated0.props = undefined;
     }
@@ -58844,7 +58875,7 @@ function validate709(
                 const len0 = data0.length;
                 for (let i0 = 0; i0 < len0; i0++) {
                     if (
-                        !validate710(data0[i0], {
+                        !validate711(data0[i0], {
                             instancePath: instancePath + "/order/" + i0,
                             parentData: data0,
                             parentDataProperty: i0,
@@ -58852,7 +58883,7 @@ function validate709(
                             dynamicAnchors,
                         })
                     ) {
-                        vErrors = vErrors === null ? validate710.errors : vErrors.concat(validate710.errors);
+                        vErrors = vErrors === null ? validate711.errors : vErrors.concat(validate711.errors);
                         errors = vErrors.length;
                     }
                 }
@@ -58879,7 +58910,7 @@ function validate709(
             let passing0 = null;
             const _errs7 = errors;
             if (
-                !validate712(data2, {
+                !validate713(data2, {
                     instancePath: instancePath + "/hclust",
                     parentData: data,
                     parentDataProperty: "hclust",
@@ -58887,7 +58918,7 @@ function validate709(
                     dynamicAnchors,
                 })
             ) {
-                vErrors = vErrors === null ? validate712.errors : vErrors.concat(validate712.errors);
+                vErrors = vErrors === null ? validate713.errors : vErrors.concat(validate713.errors);
                 errors = vErrors.length;
             }
             var _valid0 = _errs7 === errors;
@@ -58961,24 +58992,24 @@ function validate709(
         }
         errors++;
     }
-    validate709.errors = vErrors;
+    validate710.errors = vErrors;
     return errors === 0;
 }
-validate709.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-export const check_heatmap_graph_placement = validate715;
+validate710.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+export const check_heatmap_graph_placement = validate716;
 const schema212 = {
     type: "object",
     additionalProperties: false,
     required: ["rows", "columns"],
     properties: { rows: { $ref: "#/$defs/SidePlacement" }, columns: { $ref: "#/$defs/SidePlacement" } },
 };
-function validate715(
+function validate716(
     data,
     { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {},
 ) {
     let vErrors = null;
     let errors = 0;
-    const evaluated0 = validate715.evaluated;
+    const evaluated0 = validate716.evaluated;
     if (evaluated0.dynamicProps) {
         evaluated0.props = undefined;
     }
@@ -59035,7 +59066,7 @@ function validate715(
         }
         if (data.rows !== undefined) {
             if (
-                !validate709(data.rows, {
+                !validate710(data.rows, {
                     instancePath: instancePath + "/rows",
                     parentData: data,
                     parentDataProperty: "rows",
@@ -59043,13 +59074,13 @@ function validate715(
                     dynamicAnchors,
                 })
             ) {
-                vErrors = vErrors === null ? validate709.errors : vErrors.concat(validate709.errors);
+                vErrors = vErrors === null ? validate710.errors : vErrors.concat(validate710.errors);
                 errors = vErrors.length;
             }
         }
         if (data.columns !== undefined) {
             if (
-                !validate709(data.columns, {
+                !validate710(data.columns, {
                     instancePath: instancePath + "/columns",
                     parentData: data,
                     parentDataProperty: "columns",
@@ -59057,7 +59088,7 @@ function validate715(
                     dynamicAnchors,
                 })
             ) {
-                vErrors = vErrors === null ? validate709.errors : vErrors.concat(validate709.errors);
+                vErrors = vErrors === null ? validate710.errors : vErrors.concat(validate710.errors);
                 errors = vErrors.length;
             }
         }
@@ -59076,7 +59107,7 @@ function validate715(
         }
         errors++;
     }
-    validate715.errors = vErrors;
+    validate716.errors = vErrors;
     return errors === 0;
 }
-validate715.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate716.evaluated = { props: true, dynamicProps: false, dynamicItems: false };

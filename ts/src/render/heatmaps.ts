@@ -548,7 +548,7 @@ function validate_pre_squared_values(graph: HeatmapGraph, side: HeatmapSide): vo
             throw new InvalidGraphError(
                 value_where,
                 `too low ${location(value_where)}: ${number_text(value, type)}\nis not at least: 0\n` +
-                    `for ${source_text(side, "order_source", "SlantedPreSquaredOrder")}`,
+                    `when using ${source_text(side, "order_source", "SlantedPreSquaredOrder")}`,
             );
         }
     });

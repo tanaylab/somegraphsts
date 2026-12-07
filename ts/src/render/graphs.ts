@@ -79,12 +79,14 @@ function not_drawn_graph_error(): Error {
  * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
  * panel, right of the plot.
  *
- * The figure has no hovers: Plotly draws no hover label (the `hoverinfo` of every trace is `none`), and the figure
- * holds no hover texts. A page which shows the graph by {@link show_graph} shows the hover of the hovered point, bar
- * or cell, as described below.
+ * The traces have no hovers: Plotly draws no hover label for them (the `hoverinfo` of every trace is `none`), and the
+ * figure holds no hover texts for them. A page which shows the graph by {@link show_graph} shows the hover of the
+ * hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
+ * (see below).
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
- * axes.
+ * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
+ * the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
  *
  * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
  * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
@@ -100,7 +102,8 @@ function not_drawn_graph_error(): Error {
  * A selection is a Plotly selection, which outlines it and highlights the points inside it.
  *
  * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
- * are placed so they hide each other and the markers as little as possible.
+ * are placed so they hide each other and the markers as little as possible. A label hovers as its point does. Its
+ * annotation holds its point's hover text, which Plotly shows on the point's color when the label is hovered.
  *
  * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
  * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point

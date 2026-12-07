@@ -170,10 +170,11 @@ const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
  * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
  * placed again only when the size of the data area or the ranges differ from those of their last placement.
  *
- * The figure has no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell closest to the
- * mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it for the point.
- * The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a hover shows
- * no label.
+ * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
+ * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
+ * for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a
+ * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
+ * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
  * @param element The element.
  * @param graph The graph.

@@ -9332,6 +9332,8 @@ export class GraphSizes {
 
     #data: PixelRectangle;
 
+    #used_data: PixelRectangle;
+
     #net_data: PixelSize;
 
     #minimal: PixelSize;
@@ -9342,10 +9344,11 @@ export class GraphSizes {
      * @param options The fields.
      */
     constructor(options: GraphSizesOptions) {
-        check_options(options, "GraphSizes", ["figure", "plot", "data", "net_data", "minimal"]);
+        check_options(options, "GraphSizes", ["figure", "plot", "data", "used_data", "net_data", "minimal"]);
         this.#figure = to_struct(options.figure, "GraphSizes.figure", PIXEL_SIZE_STRUCT);
         this.#plot = to_struct(options.plot, "GraphSizes.plot", PIXEL_RECTANGLE_STRUCT);
         this.#data = to_struct(options.data, "GraphSizes.data", PIXEL_RECTANGLE_STRUCT);
+        this.#used_data = to_struct(options.used_data, "GraphSizes.used_data", PIXEL_RECTANGLE_STRUCT);
         this.#net_data = to_struct(options.net_data, "GraphSizes.net_data", PIXEL_SIZE_STRUCT);
         this.#minimal = to_struct(options.minimal, "GraphSizes.minimal", PIXEL_SIZE_STRUCT);
     }
@@ -9375,7 +9378,8 @@ export class GraphSizes {
     /**
      * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
      * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-     * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+     * mirrored series bars graph are such a gap. A configured `data_size` (see {@link FigureConfiguration}) is the size
+     * of this area.
      */
     get data(): PixelRectangle {
         return this.#data;
@@ -9383,6 +9387,20 @@ export class GraphSizes {
 
     set data(value: PixelRectangleInput) {
         this.#data = to_struct(value, "GraphSizes.data", PIXEL_RECTANGLE_STRUCT);
+    }
+
+    /**
+     * The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+     * `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+     * always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
+     * part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
+     */
+    get used_data(): PixelRectangle {
+        return this.#used_data;
+    }
+
+    set used_data(value: PixelRectangleInput) {
+        this.#used_data = to_struct(value, "GraphSizes.used_data", PIXEL_RECTANGLE_STRUCT);
     }
 
     /** The size of the net data area, which is the data area less these gaps. */
@@ -9416,6 +9434,7 @@ export class GraphSizes {
         walk_struct(this.#figure, `${path}.figure`, PIXEL_SIZE_STRUCT);
         walk_struct(this.#plot, `${path}.plot`, PIXEL_RECTANGLE_STRUCT);
         walk_struct(this.#data, `${path}.data`, PIXEL_RECTANGLE_STRUCT);
+        walk_struct(this.#used_data, `${path}.used_data`, PIXEL_RECTANGLE_STRUCT);
         walk_struct(this.#net_data, `${path}.net_data`, PIXEL_SIZE_STRUCT);
         walk_struct(this.#minimal, `${path}.minimal`, PIXEL_SIZE_STRUCT);
     }
@@ -9434,9 +9453,17 @@ export interface GraphSizesOptions {
     /**
      * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
      * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-     * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+     * mirrored series bars graph are such a gap. A configured `data_size` (see {@link FigureConfiguration}) is the size
+     * of this area.
      */
     data: PixelRectangleInput;
+    /**
+     * The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+     * `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+     * always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
+     * part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
+     */
+    used_data: PixelRectangleInput;
     /** The size of the net data area, which is the data area less these gaps. */
     net_data: PixelSizeInput;
     /**
@@ -12969,6 +12996,11 @@ function write_graph_sizes(value: GraphSizes, writer: WireWriter, path: string):
             writer,
             `${path}.data`,
         ),
+        used_data: write_pixel_rectangle(
+            check_instance(value.used_data, `${path}.used_data`, PixelRectangle, "PixelRectangle"),
+            writer,
+            `${path}.used_data`,
+        ),
         net_data: write_pixel_size(
             check_instance(value.net_data, `${path}.net_data`, PixelSize, "PixelSize"),
             writer,
@@ -12989,6 +13021,7 @@ function read_graph_sizes(json: unknown, reader: WireReader, path: string): Grap
         figure: read_pixel_size(fields.figure, reader, `${path}.figure`),
         plot: read_pixel_rectangle(fields.plot, reader, `${path}.plot`),
         data: read_pixel_rectangle(fields.data, reader, `${path}.data`),
+        used_data: read_pixel_rectangle(fields.used_data, reader, `${path}.used_data`),
         net_data: read_pixel_size(fields.net_data, reader, `${path}.net_data`),
         minimal: read_pixel_size(fields.minimal, reader, `${path}.minimal`),
     });

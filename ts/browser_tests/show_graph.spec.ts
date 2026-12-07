@@ -1030,6 +1030,54 @@ test("show_graph places the labels again for the ranges which a zoom, a pan or a
     ]);
 });
 
+// Move the mouse to the center of the text of the label of a point, as Plotly draws it, by the label's text.
+async function hover_point_label(page: Page, text: string): Promise<void> {
+    const place = await page.evaluate((label_text) => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const drawn_text = [...element.querySelectorAll("g.annotation text.annotation-text")].find(
+            (annotation_text) => annotation_text.textContent === label_text,
+        );
+        if (drawn_text === undefined) {
+            throw new Error(`no label ${label_text}`);
+        }
+        const box = drawn_text.getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }, text);
+    await page.mouse.move(place.x, place.y);
+}
+
+// The hover text of each annotation which Plotly shows (`null` if it has none).
+async function shown_hover_texts(page: Page): Promise<readonly unknown[]> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const layout = (element as unknown as { readonly layout: unknown }).layout as {
+            readonly annotations: readonly Record<string, unknown>[];
+        };
+        return layout.annotations.map((annotation) => annotation["hovertext"] ?? null);
+    });
+}
+
+test("show_graph shows the hover of a label of a point on the point's color, also after placing it again", async ({
+    page,
+}) => {
+    await show_fixture(page, "points.labels", { width: 640, height: 480 });
+    await hover_point_label(page, "E");
+    await wait_label(page, true);
+    const label = await shown_label(page);
+    expect(label.html).toContain('data-unformatted="E"');
+    expect(label.parts.find((part) => part.tag === "path")?.computed).toContain("fill: rgb(31, 119, 180)");
+    await page.mouse.move(0, 0);
+    await wait_label(page, false);
+
+    const full = await shown_labels(page);
+    await relayout_shown(page, {
+        "xaxis.range": middle_half(full.xs_range),
+        "yaxis.range": middle_half(full.ys_range),
+    });
+    await wait_calls(page, 2);
+    expect(await shown_hover_texts(page)).toEqual(["A", "C", "E", "I", "K"]);
+});
+
 test("show_graph keeps the ranges which the axes show, and places the labels for them, on a resize", async ({
     page,
 }) => {

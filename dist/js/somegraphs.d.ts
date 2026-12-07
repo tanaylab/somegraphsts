@@ -4478,10 +4478,19 @@ export declare class GraphSizes {
 	/**
 	 * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
 	 * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-	 * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+	 * mirrored series bars graph are such a gap. A configured `data_size` (see {@link FigureConfiguration}) is the size
+	 * of this area.
 	 */
 	get data(): PixelRectangle;
 	set data(value: PixelRectangleInput);
+	/**
+	 * The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+	 * `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+	 * always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
+	 * part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
+	 */
+	get used_data(): PixelRectangle;
+	set used_data(value: PixelRectangleInput);
 	/** The size of the net data area, which is the data area less these gaps. */
 	get net_data(): PixelSize;
 	set net_data(value: PixelSizeInput);
@@ -4512,9 +4521,17 @@ export interface GraphSizesOptions {
 	/**
 	 * The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
 	 * includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-	 * mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.
+	 * mirrored series bars graph are such a gap. A configured `data_size` (see {@link FigureConfiguration}) is the size
+	 * of this area.
 	 */
 	data: PixelRectangleInput;
+	/**
+	 * The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
+	 * `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+	 * always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
+	 * part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
+	 */
+	used_data: PixelRectangleInput;
 	/** The size of the net data area, which is the data area less these gaps. */
 	net_data: PixelSizeInput;
 	/**
@@ -5376,12 +5393,14 @@ export interface GraphToFigureOptions {
  * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
  * panel, right of the plot.
  *
- * The figure has no hovers: Plotly draws no hover label (the `hoverinfo` of every trace is `none`), and the figure
- * holds no hover texts. A page which shows the graph by {@link show_graph} shows the hover of the hovered point, bar
- * or cell, as described below.
+ * The traces have no hovers: Plotly draws no hover label for them (the `hoverinfo` of every trace is `none`), and the
+ * figure holds no hover texts for them. A page which shows the graph by {@link show_graph} shows the hover of the
+ * hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
+ * (see below).
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
- * axes.
+ * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
+ * the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
  *
  * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
  * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
@@ -5397,7 +5416,8 @@ export interface GraphToFigureOptions {
  * A selection is a Plotly selection, which outlines it and highlights the points inside it.
  *
  * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
- * are placed so they hide each other and the markers as little as possible.
+ * are placed so they hide each other and the markers as little as possible. A label hovers as its point does. Its
+ * annotation holds its point's hover text, which Plotly shows on the point's color when the label is hovered.
  *
  * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
  * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
@@ -5674,10 +5694,11 @@ export interface ShownGraph {
  * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
  * placed again only when the size of the data area or the ranges differ from those of their last placement.
  *
- * The figure has no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell closest to the
- * mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it for the point.
- * The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a hover shows
- * no label.
+ * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
+ * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
+ * for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a
+ * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
+ * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
  * @param element The element.
  * @param graph The graph.

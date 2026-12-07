@@ -11,7 +11,7 @@ import {
     point_labels_offsets,
     validate_graph,
 } from "../src/render/graphs.ts";
-import { same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
+import { type PointLabels, same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     Box,
@@ -628,6 +628,56 @@ describe("graph_to_figure of a points graph", () => {
                 }),
             ),
         );
+    });
+
+    it("lays out a graph with the same scale and explicit ranges for a free size, as for a configured size", () => {
+        const graph = wire_case_value(read_graph_input("points.labels"));
+        assert.ok(graph instanceof PointsGraph);
+        graph.configuration.same_scale = true;
+        for (const axis of [graph.configuration.x_axis, graph.configuration.y_axis]) {
+            axis.scale.minimum = 0;
+            axis.scale.maximum = 100;
+        }
+        graph.configuration.figure.size.width = null;
+        graph.configuration.figure.size.height = null;
+        // Without a known size, Plotly shrinks the plot area itself.
+        assert.equal((graph_to_figure(graph).layout.xaxis as PlotlyObject)["domain"], undefined);
+
+        const free_layout = graph_to_figure(graph, { size: { width: 900, height: 400 } }).layout;
+        const free_x_domain = (free_layout.xaxis as PlotlyObject)["domain"] as readonly [number, number];
+        assert.ok(free_x_domain[1] < 1);
+        graph.configuration.figure.size.width = free_layout.width as number;
+        graph.configuration.figure.size.height = free_layout.height as number;
+        const sized_layout = graph_to_figure(graph).layout;
+        for (const key of ["xaxis", "yaxis", "annotations"]) {
+            assert.deepEqual(free_layout[key], sized_layout[key], key);
+        }
+    });
+
+    it("gives each label its point's hover text, on its point's color", () => {
+        const graph = wire_case_value(read_graph_input("points.labels"));
+        assert.ok(graph instanceof PointsGraph);
+        graph.data.points.entities.hover_lines = [
+            new VectorHoverTexts({ texts: Array.from({ length: 11 }, (_value, index) => `H: ${String(index)}`) }),
+        ];
+        graph.configuration.labels.color = null;
+        const labels: PointLabels = { shown_ranges: [null, null], placed: null, trace_per_label_annotation: new Map() };
+        const hover_per_trace = new Map<number, TraceHover>();
+        const annotations = graph_to_labeled_figure(graph, {}, labels, hover_per_trace).layout.annotations as Record<
+            string,
+            unknown
+        >[];
+        const names = graph.data.points.entities.names as readonly string[];
+        assert.equal(labels.trace_per_label_annotation.size, 5);
+        for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
+            const annotation = annotations[annotation_index] as Record<string, unknown>;
+            const trace_hover = hover_per_trace.get(trace_index);
+            assert.ok(trace_hover !== undefined);
+            const point_index = names.indexOf(annotation.text as string);
+            assert.equal(annotation.hovertext, trace_hover(point_index).text);
+            assert.equal(annotation.hovertext, `${annotation.text as string}<br>H: ${String(point_index)}`);
+            assert.deepEqual(annotation.hoverlabel, { bgcolor: (annotation.font as Record<string, unknown>).color });
+        }
     });
 });
 

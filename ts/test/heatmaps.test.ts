@@ -312,7 +312,7 @@ describe("validate_graph of a heatmap graph", () => {
                 },
                 "graph.data.entries.matrix[1, 2]",
                 "too low graph.data.entries.matrix[1, 2]: -5.0\nis not at least: 0\n" +
-                    "for graph.configuration.rows.order_source: SlantedPreSquaredOrder",
+                    "when using graph.configuration.rows.order_source: SlantedPreSquaredOrder",
             );
             // The columns slant their own values, so the negative entries don't matter.
             assert_valid((graph) => {
@@ -331,7 +331,7 @@ describe("validate_graph of a heatmap graph", () => {
                 },
                 "graph.data.columns.arrangement.arrange_by[0, 2]",
                 "too low graph.data.columns.arrangement.arrange_by[0, 2]: -2.0\nis not at least: 0\n" +
-                    "for graph.configuration.columns.order_source: SlantedPreSquaredOrder",
+                    "when using graph.configuration.columns.order_source: SlantedPreSquaredOrder",
             );
         });
 

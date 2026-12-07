@@ -1041,7 +1041,7 @@ function points_graph_to_figure(
 
         place_side_panel(layout, configuration.figure, side_panel_items, { sides_content });
         set_layout_margins(layout, configuration.figure, sides_content);
-        fit_same_scale_domains(layout, configuration);
+        fit_same_scale_domains(layout, configuration, { plot_size, free_size });
         return layout;
     });
 
@@ -1090,6 +1090,8 @@ function points_graph_to_figure(
             ax_per_label,
             ay_per_label,
             color_per_label: point_label_colors(configured_points, color_per_point, label_indices),
+            // Labeled points have names, so they have hovers.
+            point_hover: point_hover as EntityHover,
         });
     }
 
@@ -1881,7 +1883,7 @@ function line_graph_to_figure(
             markers,
         });
         set_layout_margins(layout, configuration.figure, sides_content);
-        fit_same_scale_domains(layout, configuration);
+        fit_same_scale_domains(layout, configuration, { plot_size, free_size });
         return layout;
     });
 
@@ -2102,7 +2104,7 @@ function lines_graph_to_figure(
             place_side_panel(layout, configuration.figure, [item], { sides_content });
         }
         set_layout_margins(layout, configuration.figure, sides_content);
-        fit_same_scale_domains(layout, configuration);
+        fit_same_scale_domains(layout, configuration, { plot_size, free_size });
         return layout;
     });
 
@@ -2516,19 +2518,24 @@ function set_layout_same_scale(
     y_axis_layout.scaleratio = 1;
 }
 
-// With the same scale, explicit ranges on both axes, and a known figure size, lay out the plot area in the size Plotly
-// would shrink it to, at the left (and the top), and move the side panel to right after it, so the excess width ends up
-// past the side panel. Without a known size, Plotly shrinks the plot area itself when it draws the figure. This must be
-// called after the margins are set. In a scatter graph, only the side panel is anchored at the plot's right edge.
-function fit_same_scale_domains(layout: PlotlyLayout, configuration: ScattersGraphConfiguration): void {
-    const figure_width = configuration.figure.size.width;
-    const figure_height = configuration.figure.size.height;
+// With the same scale, explicit ranges on both axes, and a known figure size, lay out the plot area of the `plot_size`
+// in the size Plotly would shrink it to, at the left (and the top), and move the side panel to right after it, so the
+// excess width ends up past the side panel. The size is known when the figure configuration gives it. It is also known
+// when the figure is drawn at the `free_size` of the dimensions which the configuration leaves free. Without a known
+// size, Plotly shrinks the plot area itself when it draws the figure. This must be called after the side panel is
+// placed. In a scatter graph, only the side panel is anchored at the plot's right edge.
+function fit_same_scale_domains(
+    layout: PlotlyLayout,
+    configuration: ScattersGraphConfiguration,
+    options: { readonly plot_size: Size; readonly free_size: Size | null },
+): void {
+    const figure_size = configuration.figure.size;
+    const is_size_known = options.free_size !== null || (figure_size.width !== null && figure_size.height !== null);
     const x_scale = configuration.x_axis.scale;
     const y_scale = configuration.y_axis.scale;
     if (
         !configuration.same_scale ||
-        figure_width === null ||
-        figure_height === null ||
+        !is_size_known ||
         x_scale.minimum === null ||
         x_scale.maximum === null ||
         y_scale.minimum === null ||
@@ -2537,9 +2544,8 @@ function fit_same_scale_domains(layout: PlotlyLayout, configuration: ScattersGra
         return;
     }
 
-    const margin = layout.margin;
-    const plot_width = figure_width - margin.l - margin.r;
-    const plot_height = figure_height - margin.t - margin.b;
+    const plot_width = options.plot_size.width;
+    const plot_height = options.plot_size.height;
     const x_axis_layout = layout.xaxis as PlotlyObject;
     const y_axis_layout = layout.yaxis as PlotlyObject;
     const [x_low, x_high] = x_axis_layout.range as readonly [number, number];
@@ -2790,7 +2796,9 @@ function point_label_colors(
 // Add to the `layout` an annotation for each of the `label_indices` points: the point's name in a box, whose center is
 // `ax_per_label` and `ay_per_label` pixels from the point. The label's line goes from `standoff_per_label` pixels from
 // the point to the box. Without a line, the box is shifted by the same pixels. A `null` color of the text, the border
-// or the line is the point's color (`color_per_label`).
+// or the line is the point's color (`color_per_label`). A label hovers as its point does: its point's hover text (by
+// the `point_hover`) on its point's color. Plotly shows this hover itself, so unlike the hovers of the traces, its text
+// is in the figure.
 function push_point_labels_annotations(
     layout: PlotlyLayout,
     graph: PointsGraph,
@@ -2802,6 +2810,7 @@ function push_point_labels_annotations(
         readonly ax_per_label: readonly number[];
         readonly ay_per_label: readonly number[];
         readonly color_per_label: readonly string[];
+        readonly point_hover: EntityHover;
     },
 ): void {
     const { scaled_points_xs, scaled_points_ys, label_indices, standoff_per_label, ax_per_label, ay_per_label } =
@@ -2847,6 +2856,10 @@ function push_point_labels_annotations(
             annotation.arrowwidth = line.width ?? 1;
             annotation.arrowcolor = line.color ?? point_color;
         }
+        // Plotly draws the border and the text of the hover label in a color which contrasts with its fill, as it does
+        // for a point.
+        annotation.hovertext = options.point_hover(point_index);
+        annotation.hoverlabel = { bgcolor: point_color };
         annotations.push(annotation);
     });
 }

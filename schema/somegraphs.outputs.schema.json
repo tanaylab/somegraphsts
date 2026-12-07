@@ -20,7 +20,7 @@
             "description": "The sizes of the figure of a graph, in pixels, as the figure was laid out when it was drawn. Along each axis the figure holds the margins, the plot's area they leave, and within it the data area, beside the annotations and the dendrogram (if any).",
             "type": "object",
             "additionalProperties": false,
-            "required": ["figure", "plot", "data", "net_data", "minimal"],
+            "required": ["figure", "plot", "data", "used_data", "net_data", "minimal"],
             "properties": {
                 "figure": {
                     "description": "The size of the whole figure.",
@@ -31,7 +31,11 @@
                     "$ref": "#/$defs/PixelRectangle"
                 },
                 "data": {
-                    "description": "The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a mirrored series bars graph are such a gap. SVG and PNG images and HTML pages hold it.",
+                    "description": "The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a mirrored series bars graph are such a gap. A configured `data_size` (see {FigureConfiguration}) is the size of this area.",
+                    "$ref": "#/$defs/PixelRectangle"
+                },
+                "used_data": {
+                    "description": "The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.",
                     "$ref": "#/$defs/PixelRectangle"
                 },
                 "net_data": {
