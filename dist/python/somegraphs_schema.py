@@ -2816,26 +2816,37 @@ class BandsData(SchemaStruct):
 
 class AutomaticColors(Palette):
     """
-    A marker for the `palette` of a :py:obj:`ColorsConfiguration` specifying that string color values are categorical
-    keys (rather than explicit color names), to be shown as separate series whose colors are picked automatically (the
-    same way colors are picked for any other series). This is the only way to have separate auto-colored series without
-    specifying the colors at all.
+    The `palette` of a :py:obj:`ColorsConfiguration` specifying that string color values are categorical keys (rather
+    than explicit color names), to be shown as separate series whose colors are picked automatically (the same way
+    colors are picked for any other series). This is the only way to have separate auto-colored series without
+    specifying the colors at all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes
+    none of the automatic colors. The legend has no entry for it.
     """
 
-    __slots__ = ()
+    __slots__ = ("empty_color",)
 
-    _FIELD_NAMES = ()
+    _FIELD_NAMES = ("empty_color",)
 
-    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "empty_color": _check_maybe_str,
+    }
 
     _KIND = "AutomaticColors"
 
     _IS_ABSTRACT = False
 
-    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("empty_color", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
 
-    def __init__(self) -> None:
-        pass
+    empty_color: str | None
+    """
+    The color of the entities whose value is empty. The default `grey` is none of the automatic colors. If it is
+    ``None``, the value of a shown entity can't be empty.
+    """
+
+    def __init__(self, *, empty_color: str | None = "grey") -> None:
+        setattr(self, "empty_color", empty_color)
 
 
 class NamedPalette(Palette):
@@ -3270,9 +3281,9 @@ class ColorsConfiguration(SchemaStruct):
     has no entry for the empty value.
 
     **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
-    :py:obj:`AutomaticColors`). The legend has no entry for the empty value. Points and borders whose value is empty are
-    drawn in an automatic color of their own. Edges, bars and annotation entries whose value is empty get no color, so
-    they aren't visible.
+    :py:obj:`AutomaticColors`). An entity whose value is empty is drawn in the `empty_color` of the
+    :py:obj:`AutomaticColors`, which is `grey` by default. The empty value takes none of the automatic colors. The
+    legend has no entry for it. A ``None`` `empty_color` rejects an empty value of a shown entity.
 
     If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
     be shown in a color scale. Either takes its place in the side panel (see :py:obj:`FigureConfiguration`). A color

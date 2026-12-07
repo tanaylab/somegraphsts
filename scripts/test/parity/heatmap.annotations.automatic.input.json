@@ -22,7 +22,7 @@
                                 "maximum": null,
                                 "log_base": null
                             },
-                            "palette": { "kind": "AutomaticColors" },
+                            "palette": { "kind": "AutomaticColors", "empty_color": "grey" },
                             "legend": {
                                 "height": null,
                                 "column": null,

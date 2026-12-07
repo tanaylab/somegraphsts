@@ -4,11 +4,12 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PointHover, TraceHover } from "../src/render/common.ts";
+import { EMPTY_CATEGORY_COLOR, type PointHover, type TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AnnotationData,
+    AutomaticColors,
     BarsGraph,
     CategoricalPalette,
     NumberFormat,
@@ -782,6 +783,100 @@ describe("graph_to_figure of a bars graph", () => {
         // An annotation of only the empty key has no legend.
         const empty_values = ["", "", "", ""];
         assert.deepEqual(figure_of(empty_values, [""]), figure_of(empty_values, [""], false));
+    });
+
+    it("draws the bars and annotation entries of the empty value of automatic colors in its color", () => {
+        // The figure of bars, and of an annotation shown in a legend, both of some values, of automatic colors, and the
+        // colors and the hover texts of the bars, then of the entries of the annotation.
+        const drawn_of = (
+            values: string[],
+            palette: AutomaticColors,
+        ): [ReturnType<typeof graph_to_figure>, [unknown[], unknown[]], [unknown[], unknown[]]] => {
+            const graph = bars_graph();
+            graph.data.bars.names = ["w", "x", "y", "z"];
+            graph.data.colors.vector = values;
+            graph.configuration.colors.palette = palette;
+            const answers = annotation(values, "Answer");
+            answers.colors.palette = palette;
+            answers.colors.legend.show = true;
+            graph.data.annotations = [answers];
+            const hover_per_trace = new Map<number, TraceHover>();
+            const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+            // The colors and the hover texts of the bars of a trace.
+            const drawn = (trace_index: number): [unknown[], unknown[]] => {
+                const colors = (figure.data[trace_index]?.marker as { color: unknown[] }).color;
+                return [colors, colors.map((_color, bar_index) => hover_per_trace.get(trace_index)?.(bar_index).text)];
+            };
+            // The bars are the first trace, and the entries of the annotation are the last.
+            return [figure, drawn(0), drawn(figure.data.length - 1)];
+        };
+        // Both have the same non-empty values, so the same automatic colors. The empty value takes none of them.
+        const [, [[foo_color, , bar_color]]] = drawn_of(["Foo", "Foo", "Bar", "Foo"], new AutomaticColors());
+        for (const [palette, empty_color] of [
+            [new AutomaticColors(), EMPTY_CATEGORY_COLOR],
+            [new AutomaticColors({ empty_color: "black" }), "black"],
+        ] as const) {
+            const [figure, ...drawn] = drawn_of(["", "Foo", "Bar", ""], palette);
+            const expected: [unknown[], unknown[]] = [
+                [empty_color, foo_color, bar_color, empty_color],
+                ["w", "x", "y", "z"],
+            ];
+            assert.deepEqual(drawn, [expected, expected]);
+            assert.deepEqual(
+                figure.data.filter((trace) => trace.showlegend === true).map((trace) => trace.name),
+                ["Bar", "Foo"],
+            );
+        }
+    });
+
+    it("draws the annotation entries of series bars of the empty value of automatic colors in its color", () => {
+        const graph = series_bars_graph();
+        graph.data.bars.names = ["w", "x", "y", "z"];
+        const answers = annotation(["", "Foo", "Bar", ""]);
+        answers.colors.palette = new AutomaticColors();
+        graph.data.annotations = [answers];
+        const hover_per_trace = new Map<number, TraceHover>();
+        const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+        const trace_index = figure.data.length - 1;
+        const colors = (figure.data[trace_index]?.marker as { color: unknown[] }).color;
+        assert.deepEqual(
+            colors.map((color) => color === EMPTY_CATEGORY_COLOR),
+            [true, false, false, true],
+        );
+        assert.deepEqual(
+            colors.map((_color, bar_index) => hover_per_trace.get(trace_index)?.(bar_index).text),
+            ["w", "x", "y", "z"],
+        );
+    });
+
+    it("rejects a shown bar or annotation entry of the empty value of automatic colors without an empty color", () => {
+        const palette = new AutomaticColors({ empty_color: null });
+        assert_valid((graph) => {
+            graph.data.colors.vector = ["", "Foo", "Bar", ""];
+            graph.configuration.colors.palette = palette;
+            const answers = annotation(["", "Foo", "Bar", ""]);
+            answers.colors.palette = palette;
+            graph.data.annotations = [answers];
+            graph.data.bars.mask = [false, true, true, false];
+        });
+        assert_invalid(
+            (graph) => {
+                graph.data.colors.vector = ["Foo", "Foo", "Bar", ""];
+                graph.configuration.colors.palette = palette;
+            },
+            "graph.data.colors.vector[3]",
+            "empty graph.data.colors.vector[3]\nfor graph.configuration.colors.palette.empty_color: null",
+        );
+        assert_invalid(
+            (graph) => {
+                const answers = annotation(["Foo", "Foo", "Bar", ""]);
+                answers.colors.palette = palette;
+                graph.data.annotations = [answers];
+            },
+            "graph.data.annotations[0].values.vector[3]",
+            "empty graph.data.annotations[0].values.vector[3]\n" +
+                "for graph.data.annotations[0].colors.palette.empty_color: null",
+        );
     });
 
     it("slants the titles of the annotations as the ticks of the value axis", () => {

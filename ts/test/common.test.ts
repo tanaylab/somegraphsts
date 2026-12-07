@@ -9,6 +9,7 @@ import {
     continuous_colors_scale,
     type ContinuousColors,
     cosd,
+    EMPTY_CATEGORY_COLOR,
     ensure_cached_scale,
     float32_text,
     hover_lines_text,
@@ -43,6 +44,7 @@ import {
     type ColorsConfigurationOptions,
     ContinuousPalette,
     FigureConfiguration,
+    from_wire,
     LegendConfiguration,
     LineConfiguration,
     LogFormat,
@@ -54,6 +56,7 @@ import {
     ScaleConfiguration,
     ScientificFormat,
     SizesConfiguration,
+    to_wire,
     VectorEntitiesData,
     type VectorHoverLine,
     VectorHoverTexts,
@@ -205,6 +208,34 @@ describe("categorical_palette", () => {
                 ["b", "#FF0000"],
             ],
         );
+    });
+
+    it("colors the empty value by its own color, which takes none of the scale's colors", () => {
+        const colors = [...categorical_palette(["b", "a"])];
+        assert.deepEqual([...categorical_palette(["b", "", "a", ""])], [...colors, ["", EMPTY_CATEGORY_COLOR]]);
+        assert.deepEqual([...categorical_palette(["b", "", "a"], "black")], [...colors, ["", "black"]]);
+        assert.deepEqual([...categorical_palette([""])], [["", EMPTY_CATEGORY_COLOR]]);
+        assert.deepEqual([...categorical_palette(["b", "a"], null)], colors);
+        assert.throws(
+            () => categorical_palette(["b", ""], null),
+            new Error("an empty value of a categorical palette without an empty color"),
+        );
+    });
+});
+
+describe("AutomaticColors", () => {
+    // The automatic colors after a round trip through the wire, of colors configuration.
+    function round_trip(palette: AutomaticColors): AutomaticColors {
+        const wire = to_wire(new ColorsConfiguration({ palette }));
+        return from_wire("ColorsConfiguration", wire.json, wire.buffers).palette as AutomaticColors;
+    }
+
+    it("has an empty color, grey by default, which goes through the wire", () => {
+        assert.equal(new AutomaticColors().empty_color, EMPTY_CATEGORY_COLOR);
+        assert.deepEqual(round_trip(new AutomaticColors()), new AutomaticColors());
+        for (const empty_color of ["black", null]) {
+            assert.deepEqual(round_trip(new AutomaticColors({ empty_color })), new AutomaticColors({ empty_color }));
+        }
     });
 });
 
@@ -760,6 +791,17 @@ describe("validate_colors_configuration", () => {
             },
             ".fixed",
             `invalid ${PART}.fixed: Oobleck`,
+        );
+    });
+
+    it("requires a valid empty color of automatic colors, if any", () => {
+        validate_colors({ palette: new AutomaticColors({ empty_color: null }) });
+        assert_invalid(
+            () => {
+                validate_colors({ palette: new AutomaticColors({ empty_color: "Oobleck" }) });
+            },
+            ".palette.empty_color",
+            `invalid ${PART}.palette.empty_color: Oobleck`,
         );
     });
 

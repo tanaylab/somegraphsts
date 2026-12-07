@@ -3,7 +3,12 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { ContinuousColors, MaybeRange, PlotlyObject } from "../src/render/common.ts";
+import {
+    type ContinuousColors,
+    EMPTY_CATEGORY_COLOR,
+    type MaybeRange,
+    type PlotlyObject,
+} from "../src/render/common.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import {
     add_markers,
@@ -320,6 +325,18 @@ describe("validate_colors", () => {
             { palette: CATEGORICAL_PALETTE },
             "graph.data.colors.vector[1]",
             "invalid graph.data.colors.vector[1]: c\ndoes not exist in graph.configuration.colors.palette",
+        );
+    });
+
+    it("requires a shown value of automatic colors without an empty color to be non-empty", () => {
+        const palette = new AutomaticColors({ empty_color: null });
+        check_colors(["a", ""], { palette }, [true, false]);
+        check_colors(["a", ""], { palette: new AutomaticColors() });
+        assert_invalid_colors(
+            ["a", ""],
+            { palette },
+            "graph.data.colors.vector[1]",
+            "empty graph.data.colors.vector[1]\nfor graph.configuration.colors.palette.empty_color: null",
         );
     });
 
@@ -1346,6 +1363,30 @@ describe("configured_colors", () => {
             NO_COLOR,
             "red",
         ]);
+    });
+
+    it("colors the empty values of automatic colors by their empty color", () => {
+        const values = ["b", "", "a", ""];
+        const mask = [true, true, true, false];
+        const [b_color, , a_color] = configured({ palette: new AutomaticColors() }, ["b", "b", "a", "a"])
+            .final_colors_values as string[];
+        assert.deepEqual(configured({ palette: new AutomaticColors() }, values, mask).final_colors_values, [
+            b_color,
+            EMPTY_CATEGORY_COLOR,
+            a_color,
+            NO_COLOR,
+        ]);
+        assert.deepEqual(
+            configured({ palette: new AutomaticColors({ empty_color: "black" }) }, values, mask).final_colors_values,
+            [b_color, "black", a_color, NO_COLOR],
+        );
+        // Without an empty color, only a hidden value may be empty.
+        assert.deepEqual(
+            configured({ palette: new AutomaticColors({ empty_color: null }) }, values, [true, false, true, false])
+                .final_colors_values,
+            [b_color, NO_COLOR, a_color, NO_COLOR],
+        );
+        assert.deepEqual(categorical_legend_labels(configured({ palette: new AutomaticColors() }, values)), ["a", "b"]);
     });
 
     it("fail on categorical colors of a numeric palette", () => {

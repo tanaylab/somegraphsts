@@ -10994,31 +10994,29 @@ function validate82(data, { instancePath = "", parentData, parentDataProperty, r
       }
       errors++;
     }
+    if (data.empty_color === void 0) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "empty_color" },
+        message: "must have required property 'empty_color'"
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
     for (const key0 in data) {
-      if (!(key0 === "kind")) {
-        const err1 = {
+      if (!(key0 === "kind" || key0 === "empty_color")) {
+        const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
           keyword: "additionalProperties",
           params: { additionalProperty: key0 },
           message: "must NOT have additional properties"
-        };
-        if (vErrors === null) {
-          vErrors = [err1];
-        } else {
-          vErrors.push(err1);
-        }
-        errors++;
-      }
-    }
-    if (data.kind !== void 0) {
-      if ("AutomaticColors" !== data.kind) {
-        const err2 = {
-          instancePath: instancePath + "/kind",
-          schemaPath: "#/properties/kind/const",
-          keyword: "const",
-          params: { allowedValue: "AutomaticColors" },
-          message: "must be equal to constant"
         };
         if (vErrors === null) {
           vErrors = [err2];
@@ -11028,8 +11026,102 @@ function validate82(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
+    if (data.kind !== void 0) {
+      if ("AutomaticColors" !== data.kind) {
+        const err3 = {
+          instancePath: instancePath + "/kind",
+          schemaPath: "#/properties/kind/const",
+          keyword: "const",
+          params: { allowedValue: "AutomaticColors" },
+          message: "must be equal to constant"
+        };
+        if (vErrors === null) {
+          vErrors = [err3];
+        } else {
+          vErrors.push(err3);
+        }
+        errors++;
+      }
+    }
+    if (data.empty_color !== void 0) {
+      let data1 = data.empty_color;
+      const _errs4 = errors;
+      let valid1 = false;
+      let passing0 = null;
+      const _errs5 = errors;
+      if (typeof data1 !== "string") {
+        const err4 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/0/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+      var _valid0 = _errs5 === errors;
+      if (_valid0) {
+        valid1 = true;
+        passing0 = 0;
+      }
+      const _errs7 = errors;
+      if (data1 !== null) {
+        const err5 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null"
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+      var _valid0 = _errs7 === errors;
+      if (_valid0 && valid1) {
+        valid1 = false;
+        passing0 = [passing0, 1];
+      } else {
+        if (_valid0) {
+          valid1 = true;
+          passing0 = 1;
+        }
+      }
+      if (!valid1) {
+        const err6 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf",
+          keyword: "oneOf",
+          params: { passingSchemas: passing0 },
+          message: "must match exactly one schema in oneOf"
+        };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      } else {
+        errors = _errs4;
+        if (vErrors !== null) {
+          if (_errs4) {
+            vErrors.length = _errs4;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
   } else {
-    const err3 = {
+    const err7 = {
       instancePath,
       schemaPath: "#/type",
       keyword: "type",
@@ -11037,9 +11129,9 @@ function validate82(data, { instancePath = "", parentData, parentDataProperty, r
       message: "must be object"
     };
     if (vErrors === null) {
-      vErrors = [err3];
+      vErrors = [err7];
     } else {
-      vErrors.push(err3);
+      vErrors.push(err7);
     }
     errors++;
   }
@@ -41443,31 +41535,29 @@ function validate449(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
+    if (data.empty_color === void 0) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "empty_color" },
+        message: "must have required property 'empty_color'"
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
     for (const key0 in data) {
-      if (!(key0 === "kind")) {
-        const err1 = {
+      if (!(key0 === "kind" || key0 === "empty_color")) {
+        const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
           keyword: "additionalProperties",
           params: { additionalProperty: key0 },
           message: "must NOT have additional properties"
-        };
-        if (vErrors === null) {
-          vErrors = [err1];
-        } else {
-          vErrors.push(err1);
-        }
-        errors++;
-      }
-    }
-    if (data.kind !== void 0) {
-      if ("AutomaticColors" !== data.kind) {
-        const err2 = {
-          instancePath: instancePath + "/kind",
-          schemaPath: "#/properties/kind/const",
-          keyword: "const",
-          params: { allowedValue: "AutomaticColors" },
-          message: "must be equal to constant"
         };
         if (vErrors === null) {
           vErrors = [err2];
@@ -41477,8 +41567,102 @@ function validate449(data, { instancePath = "", parentData, parentDataProperty, 
         errors++;
       }
     }
+    if (data.kind !== void 0) {
+      if ("AutomaticColors" !== data.kind) {
+        const err3 = {
+          instancePath: instancePath + "/kind",
+          schemaPath: "#/properties/kind/const",
+          keyword: "const",
+          params: { allowedValue: "AutomaticColors" },
+          message: "must be equal to constant"
+        };
+        if (vErrors === null) {
+          vErrors = [err3];
+        } else {
+          vErrors.push(err3);
+        }
+        errors++;
+      }
+    }
+    if (data.empty_color !== void 0) {
+      let data1 = data.empty_color;
+      const _errs4 = errors;
+      let valid1 = false;
+      let passing0 = null;
+      const _errs5 = errors;
+      if (typeof data1 !== "string") {
+        const err4 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/0/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+      var _valid0 = _errs5 === errors;
+      if (_valid0) {
+        valid1 = true;
+        passing0 = 0;
+      }
+      const _errs7 = errors;
+      if (data1 !== null) {
+        const err5 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null"
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+      var _valid0 = _errs7 === errors;
+      if (_valid0 && valid1) {
+        valid1 = false;
+        passing0 = [passing0, 1];
+      } else {
+        if (_valid0) {
+          valid1 = true;
+          passing0 = 1;
+        }
+      }
+      if (!valid1) {
+        const err6 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf",
+          keyword: "oneOf",
+          params: { passingSchemas: passing0 },
+          message: "must match exactly one schema in oneOf"
+        };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      } else {
+        errors = _errs4;
+        if (vErrors !== null) {
+          if (_errs4) {
+            vErrors.length = _errs4;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
   } else {
-    const err3 = {
+    const err7 = {
       instancePath,
       schemaPath: "#/type",
       keyword: "type",
@@ -41486,9 +41670,9 @@ function validate449(data, { instancePath = "", parentData, parentDataProperty, 
       message: "must be object"
     };
     if (vErrors === null) {
-      vErrors = [err3];
+      vErrors = [err7];
     } else {
-      vErrors.push(err3);
+      vErrors.push(err7);
     }
     errors++;
   }
@@ -65120,15 +65304,31 @@ var AutomaticColors = class {
   /** Identifies this member of {@link Palette}. */
   kind = "AutomaticColors";
   /**
+   * The color of the entities whose value is empty. The default `grey` is none of the automatic colors. If it is
+   * `null`, the value of a shown entity can't be empty.
+   */
+  empty_color;
+  /**
    * Construct an {@link AutomaticColors} from its fields. Each field is checked (and converted) as when it is set.
    *
-   * @param options The fields.
+   * @param options The fields. A field which isn't given has its default.
    */
   constructor(options = {}) {
-    check_options(options, "AutomaticColors", []);
+    check_options(options, "AutomaticColors", ["empty_color"]);
+    this.empty_color = check_maybe(
+      options.empty_color === void 0 ? "grey" : options.empty_color,
+      "AutomaticColors.empty_color",
+      (value_1, path_1) => check_string(value_1, path_1)
+    );
   }
-  /** Check this value. It has no fields, so there is nothing to check. */
-  check() {
+  /**
+   * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+   * or in an array in place. It fails at the first wrong value, naming its path.
+   *
+   * @param path The path of this value, in the errors.
+   */
+  check(path = "value") {
+    check_maybe(this.empty_color, `${path}.empty_color`, (value_1, path_1) => check_string(value_1, path_1));
   }
 };
 var NamedPalette = class {
@@ -70977,11 +71177,25 @@ function read_bands_data(json, _reader, path) {
     )
   });
 }
-function write_automatic_colors(_value, _writer, _path) {
-  return { kind: "AutomaticColors" };
+function write_automatic_colors(value, _writer, path) {
+  return {
+    kind: "AutomaticColors",
+    empty_color: check_maybe(
+      value.empty_color,
+      `${path}.empty_color`,
+      (value_1, path_1) => check_string(value_1, path_1)
+    )
+  };
 }
-function read_automatic_colors(_json, _reader, _path) {
-  return new AutomaticColors({});
+function read_automatic_colors(json, _reader, path) {
+  const fields = json;
+  return new AutomaticColors({
+    empty_color: check_maybe(
+      fields.empty_color,
+      `${path}.empty_color`,
+      (value_1, path_1) => check_string(value_1, path_1)
+    )
+  });
 }
 function write_named_palette(value, _writer, path) {
   return { kind: "NamedPalette", name: check_string(value.name, `${path}.name`) };
@@ -75484,11 +75698,23 @@ function with_ends(scale) {
 function categorical_colors_dict(palette) {
   return new Map(palette.keys.map((key, index) => [key, palette.colors[index]]));
 }
-function categorical_palette(values) {
-  const sorted_values = [...new Set(values)].sort();
+var EMPTY_CATEGORY_COLOR = "grey";
+function categorical_palette(values, empty_color = EMPTY_CATEGORY_COLOR) {
+  const unique_values = new Set(values);
+  const has_empty = unique_values.delete("");
+  if (has_empty && empty_color === null) {
+    throw new Error("an empty value of a categorical palette without an empty color");
+  }
+  const sorted_values = [...unique_values].sort();
   const fraction = 1 / sorted_values.length;
   const scale = ensure_cached_scale("HSV");
-  return new Map(sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)]));
+  const palette = new Map(
+    sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)])
+  );
+  if (has_empty) {
+    palette.set("", empty_color);
+  }
+  return palette;
 }
 function interpolate_color(scale, value) {
   const [low_color, high_color, fraction] = palette_segment(scale, value);
@@ -75833,7 +76059,11 @@ and any of ${numeric_scale_text(where)}`
   }
   switch (palette?.kind) {
     case void 0:
+      break;
     case "AutomaticColors":
+      if (palette.empty_color !== null) {
+        validate_is_color([...palette_where, "empty_color"], palette.empty_color);
+      }
       break;
     case "NamedPalette":
       validate_named_palette([...palette_where, "name"], palette.name);
@@ -76011,16 +76241,16 @@ function validate_entities_order(where, entities, base_where, n_entities, option
     throw new InvalidGraphError(order_where, `no effect for specified ${location(order_where)}`);
   }
 }
-function validate_annotations(where, data, base_where, n_entries) {
+function validate_annotations(where, data, base_where, n_entries, mask) {
   const annotations_where = [...where, "annotations"];
   validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
-    validate_annotation_data(annotation_where, annotation, base_where, n_entries);
+    validate_annotation_data(annotation_where, annotation, base_where, n_entries, mask);
   });
   const order_where = [...where, "annotations_order"];
   validate_vector_length(order_where, data.annotations_order, annotations_where, data.annotations.length);
   validate_order_is_permutation(order_where, data.annotations_order);
 }
-function validate_annotation_data(where, annotation, base_where, n_entries) {
+function validate_annotation_data(where, annotation, base_where, n_entries, mask) {
   validate_colors_configuration([...where, "colors"], annotation.colors);
   const fixed_where = [...where, "colors", "fixed"];
   if (annotation.colors.fixed !== null) {
@@ -76033,9 +76263,21 @@ function validate_annotation_data(where, annotation, base_where, n_entries) {
   }
   validate_vector_length(values_where, values, base_where, n_entries);
   validate_vector_is_finite(values_where, values);
-  if (annotation.colors.palette === null && is_string_vector(values)) {
+  const palette = annotation.colors.palette;
+  if (palette === null && is_string_vector(values)) {
     validate_vector_entries(values_where, values, null, (color, color_where) => {
       validate_is_color(color_where, color);
+    });
+  } else if (palette?.kind === "AutomaticColors" && palette.empty_color === null && is_string_vector(values)) {
+    validate_vector_entries(values_where, values, mask, (value, value_where) => {
+      if (value === "") {
+        const empty_color_where = [...where, "colors", "palette", "empty_color"];
+        throw new InvalidGraphError(
+          value_where,
+          `empty ${location(value_where)}
+for ${location(empty_color_where)}: null`
+        );
+      }
     });
   }
 }
@@ -76308,6 +76550,17 @@ does not exist in ${configuration_text}.palette`
     case "AutomaticColors":
       if (strings === null) {
         validate_kind_of_data(data_where, numbers, "automatic", configuration_where);
+      }
+      if (palette.empty_color === null) {
+        validate_vector_entries(data_where, strings, mask, (key, key_where) => {
+          if (key === "") {
+            throw new InvalidGraphError(
+              key_where,
+              `empty ${location(key_where)}
+for ${configuration_text}.palette.empty_color: null`
+            );
+          }
+        });
       }
       break;
     case "ContinuousPalette":
@@ -78401,7 +78654,10 @@ function configured_colors(options) {
         final_colors_values = colors_values;
         break;
       case "AutomaticColors":
-        final_categorical_palette = categorical_palette(non_empty_strings(colors_values));
+        final_categorical_palette = categorical_palette(
+          palette.empty_color === null ? non_empty_strings(colors_values) : colors_values,
+          palette.empty_color
+        );
         break;
       case "CategoricalPalette":
         final_categorical_palette = categorical_colors_dict(palette);
@@ -78649,7 +78905,7 @@ function validate_bars_graph_data(where, data) {
   const colors_where = [...where, "colors", "vector"];
   validate_vector_length(colors_where, data.colors.vector, values_where, n_bars);
   validate_vector_is_finite(colors_where, data.colors.vector);
-  validate_annotations(where, data, values_where, n_bars);
+  validate_annotations(where, data, values_where, n_bars, data.bars.mask);
 }
 function validate_bars_graph(graph) {
   const data = graph.data;
@@ -78974,7 +79230,7 @@ function validate_series_bars_graph_data(where, data) {
     }
   });
   validate_entities_order(bars_where, data.bars, first_values_where, n_bars, { is_ordered: true });
-  validate_annotations(where, data, first_values_where, n_bars);
+  validate_annotations(where, data, first_values_where, n_bars, data.bars.mask);
   shared_values_title(
     series_where,
     "values",
@@ -80805,7 +81061,7 @@ function validate_heatmap_side_data(where, side, side_data, n_entries) {
   const arrange_by_where = [...arrangement_where, "arrange_by"];
   validate_matrix_dimension(arrange_by_where, arrangement.arrange_by, side, base_where, n_entries);
   validate_matrix_is_finite(arrange_by_where, arrangement.arrange_by);
-  validate_annotations(side_where, side_data, base_where, n_entries);
+  validate_annotations(side_where, side_data, base_where, n_entries, side_data.entities.mask);
 }
 function validate_numbered_groups(where, vector) {
   if (vector === null || is_string_vector(vector)) {
@@ -82540,8 +82796,16 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
     }
   }
   const traces = [];
+  const n_empty_value_traces = { value: 0 };
   if (edges_points !== null && configured_edges !== null && !configuration.edges_over_points) {
-    push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+    push_edge_traces(traces, {
+      graph,
+      edges_points,
+      scaled_points_xs,
+      scaled_points_ys,
+      configured_edges,
+      n_empty_value_traces
+    });
   }
   if (configured_borders !== null) {
     push_points_traces(traces, {
@@ -82551,7 +82815,8 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
       point_hover,
       hover_per_trace,
       color_per_point: null,
-      trace_per_point: null
+      trace_per_point: null,
+      n_empty_value_traces
     });
   }
   const has_labels = points.label_directions?.some((direction) => direction !== null) ?? false;
@@ -82565,10 +82830,18 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
     point_hover,
     hover_per_trace,
     color_per_point,
-    trace_per_point
+    trace_per_point,
+    n_empty_value_traces
   });
   if (edges_points !== null && configured_edges !== null && configuration.edges_over_points) {
-    push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+    push_edge_traces(traces, {
+      graph,
+      edges_points,
+      scaled_points_xs,
+      scaled_points_ys,
+      configured_edges,
+      n_empty_value_traces
+    });
   }
   const shapes = [];
   push_vertical_bands_shapes(
@@ -82876,6 +83149,9 @@ function push_edge_traces(traces, options) {
       // A two points line is hovered only at its ends, where its points hide it, so edges have no hovers.
       hoverinfo: "skip"
     });
+    if (is_automatic_empty(colors, edge_index)) {
+      options.n_empty_value_traces.value += configured_edges.outline_width > 0 ? 2 : 1;
+    }
   }
 }
 function scaled_data(axis_configuration, values, mask) {
@@ -82956,6 +83232,9 @@ function configured_scatters(scatters_configuration, options) {
 function is_any_entry_shown(mask) {
   return mask === null || mask.includes(true);
 }
+function is_automatic_empty(colors, index) {
+  return colors.colors_configuration.palette?.kind === "AutomaticColors" && colors.original_color_values[index] === "";
+}
 function configured_pixel_size(configured, index) {
   return configured.pixel_size ?? configured.pixel_sizes?.[index];
 }
@@ -83012,7 +83291,7 @@ function push_points_traces(traces, options) {
     return;
   }
   const color_values = colors.original_color_values;
-  const name_color_pairs = palette.kind === "AutomaticColors" ? [...new Set(color_values)].map((name) => [name, null]) : [...categorical_colors_dict(palette)];
+  const name_color_pairs = palette.kind === "AutomaticColors" ? [...new Set(color_values)].map((name) => [name, name === "" ? palette.empty_color : null]) : [...categorical_colors_dict(palette)];
   const order = configured_points.order;
   let position_per_point = null;
   if (order !== null) {
@@ -83036,7 +83315,11 @@ function push_points_traces(traces, options) {
   }
   for (const { name, color, mask } of categories) {
     if (mask.includes(true)) {
+      const n_traces = traces.length;
       push_points_trace(traces, { ...options, mask, name, color, legend_group_suffix: name });
+      if (palette.kind === "AutomaticColors" && name === "") {
+        options.n_empty_value_traces.value += traces.length - n_traces;
+      }
     }
   }
 }
@@ -83053,11 +83336,12 @@ function push_points_trace(traces, options) {
     (x_clamping, index) => (x_clamping !== "NotClamped" || y_clamping_per_point[index] !== "NotClamped") && (mask?.[index] ?? true)
   );
   const has_clamped = is_clamped_per_point.includes(true);
-  const trace_color = color === null || typeof color === "string" ? pinned_trace_color(color, traces.length + 1, color === null && fixed_color === null && has_clamped) : color;
-  const first_trace_index = traces.length;
+  const default_color_index = traces.length - options.n_empty_value_traces.value;
+  const is_pinned = color === null && fixed_color === null && (has_clamped || default_color_index !== traces.length);
+  const trace_color = color === null || typeof color === "string" ? pinned_trace_color(color, default_color_index + 1, is_pinned) : color;
   const color_per_point = options.color_per_point;
   if (color_per_point !== null) {
-    const default_color = fixed_color ?? plotly_default_color(first_trace_index);
+    const default_color = fixed_color ?? plotly_default_color(default_color_index);
     color_per_point.forEach((_color, index) => {
       if (mask?.[index] ?? true) {
         if (trace_color === null || typeof trace_color === "string") {
@@ -83127,7 +83411,7 @@ function push_points_trace(traces, options) {
           text: point_hover(point_index),
           color: scatter_label_color({
             mode: "markers",
-            marker_color: drawn_color(trace_color ?? fixed_color, point_index, first_trace_index, colors),
+            marker_color: drawn_color(trace_color ?? fixed_color, point_index, default_color_index, colors),
             outline_color: configured_points.outline_color,
             outline_width: configured_points.outline_width,
             line_color: null,

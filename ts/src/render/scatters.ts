@@ -883,8 +883,16 @@ function points_graph_to_figure(
     }
 
     const traces: PlotlyObject[] = [];
+    const n_empty_value_traces = { value: 0 };
     if (edges_points !== null && configured_edges !== null && !configuration.edges_over_points) {
-        push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+        push_edge_traces(traces, {
+            graph,
+            edges_points,
+            scaled_points_xs,
+            scaled_points_ys,
+            configured_edges,
+            n_empty_value_traces,
+        });
     }
 
     if (configured_borders !== null) {
@@ -896,6 +904,7 @@ function points_graph_to_figure(
             hover_per_trace,
             color_per_point: null,
             trace_per_point: null,
+            n_empty_value_traces,
         });
     }
 
@@ -912,10 +921,18 @@ function points_graph_to_figure(
         hover_per_trace,
         color_per_point,
         trace_per_point,
+        n_empty_value_traces,
     });
 
     if (edges_points !== null && configured_edges !== null && configuration.edges_over_points) {
-        push_edge_traces(traces, { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges });
+        push_edge_traces(traces, {
+            graph,
+            edges_points,
+            scaled_points_xs,
+            scaled_points_ys,
+            configured_edges,
+            n_empty_value_traces,
+        });
     }
 
     const shapes: PlotlyObject[] = [];
@@ -1212,7 +1229,8 @@ function add_pixel_sizes(configured_points: ConfiguredScatters, configured_borde
 // Push the traces of the edges between the `edges_points`, in their order (if any). Each edge is a line between its
 // points, of its own width, color and style. Plotly lines have no outline, so an outline is a wider solid line drawn
 // just before its edge. The edges of a category are shown in the legend by their first edge, except the edges of the
-// empty category, which aren't shown in it.
+// empty category, which aren't shown in it. The traces of the edges of the empty value of `AutomaticColors` are counted
+// in the `n_empty_value_traces` (see `push_points_traces`).
 function push_edge_traces(
     traces: PlotlyObject[],
     options: {
@@ -1221,6 +1239,7 @@ function push_edge_traces(
         readonly scaled_points_xs: ScaledData;
         readonly scaled_points_ys: ScaledData;
         readonly configured_edges: ConfiguredScatters;
+        readonly n_empty_value_traces: { value: number };
     },
 ): void {
     const { graph, edges_points, scaled_points_xs, scaled_points_ys, configured_edges } = options;
@@ -1290,6 +1309,10 @@ function push_edge_traces(
             // A two points line is hovered only at its ends, where its points hide it, so edges have no hovers.
             hoverinfo: "skip",
         });
+
+        if (is_automatic_empty(colors, edge_index)) {
+            options.n_empty_value_traces.value += configured_edges.outline_width > 0 ? 2 : 1;
+        }
     }
 }
 
@@ -1438,6 +1461,15 @@ function is_any_entry_shown(mask: readonly boolean[] | null): boolean {
     return mask === null || mask.includes(true);
 }
 
+// Whether the value of the `index`-th entity of some `colors` is the empty value of `AutomaticColors`.
+function is_automatic_empty(colors: ConfiguredColors, index: number): boolean {
+    // Automatic colors data holds strings.
+    return (
+        colors.colors_configuration.palette?.kind === "AutomaticColors" &&
+        (colors.original_color_values as readonly string[])[index] === ""
+    );
+}
+
 // The size in pixels of the `index`-th of the `configured` points, borders or edges.
 function configured_pixel_size(configured: ConfiguredScatters, index: number): number {
     // Without a pixel size, there is one per entity.
@@ -1530,10 +1562,14 @@ function pinned_trace_color(color: string | null, position: number, is_pinned: b
 
 // Push the traces of the points, or of their borders. Categorical colors are a trace per category (with points), in the
 // order of their palette, or by the mean position of their points if the points have an order. The categories of
-// automatic colors are the colors data in order of appearance, which Plotly colors. Other colors are a single trace.
-// The hover of each trace (by the `point_hover`, if any) is in the `hover_per_trace`. If `color_per_point` is given,
-// it gets the color which Plotly draws for each shown point, unless the point's color is a number on a color scale
-// (see `point_label_colors`). If `trace_per_point` is given, it gets the (0-based) index of the trace which draws each
+// automatic colors are the colors data in order of appearance, which Plotly colors. The empty one is in the palette's
+// `empty_color` instead. Other colors are a single trace. Plotly gives a trace without a color the next of its default
+// colors, counting all the traces before it. The traces of the empty value of `AutomaticColors` (of edges, borders or
+// points) take none of these colors. The `n_empty_value_traces` counts them so far, and this adds to it. A trace whose
+// default color they would shift gets the color it would have without them, explicitly (see `push_points_trace`). The
+// hover of each trace (by the `point_hover`, if any) is in the `hover_per_trace`. If `color_per_point` is given, it
+// gets the color which Plotly draws for each shown point, unless the point's color is a number on a color scale (see
+// `point_label_colors`). If `trace_per_point` is given, it gets the (0-based) index of the trace which draws each
 // shown point.
 function push_points_traces(
     traces: PlotlyObject[],
@@ -1545,6 +1581,7 @@ function push_points_traces(
         readonly hover_per_trace: Map<number, TraceHover>;
         readonly color_per_point: (string | null)[] | null;
         readonly trace_per_point: number[] | null;
+        readonly n_empty_value_traces: { value: number };
     },
 ): void {
     const configured_points = options.configured_points;
@@ -1568,7 +1605,7 @@ function push_points_traces(
     const color_values = colors.original_color_values as readonly string[];
     const name_color_pairs: readonly (readonly [string, string | null])[] =
         palette.kind === "AutomaticColors"
-            ? [...new Set(color_values)].map((name) => [name, null] as const)
+            ? [...new Set(color_values)].map((name) => [name, name === "" ? palette.empty_color : null] as const)
             : [...categorical_colors_dict(palette)];
 
     // The (1-based) position of each point in the order, if any.
@@ -1600,7 +1637,11 @@ function push_points_traces(
 
     for (const { name, color, mask } of categories) {
         if (mask.includes(true)) {
+            const n_traces = traces.length;
             push_points_trace(traces, { ...options, mask, name, color, legend_group_suffix: name });
+            if (palette.kind === "AutomaticColors" && name === "") {
+                options.n_empty_value_traces.value += traces.length - n_traces;
+            }
         }
     }
 }
@@ -1612,7 +1653,8 @@ function push_points_traces(
 // `point_hover`, the `hover_per_trace` gets the hover of each trace of points instead, whose label is in the color of
 // the hovered point (see `scatter_label_color`). The `color_per_point` (if any) gets the color which Plotly draws for
 // each point of the trace, unless it is a number. The `trace_per_point` (if any) gets the (0-based) index of the trace
-// which draws each point.
+// which draws each point. The `n_empty_value_traces` is the number of the traces before it which take no default color
+// (see `push_points_traces`).
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
@@ -1623,6 +1665,7 @@ function push_points_trace(
         readonly hover_per_trace: Map<number, TraceHover>;
         readonly color_per_point: (string | null)[] | null;
         readonly trace_per_point: number[] | null;
+        readonly n_empty_value_traces: { readonly value: number };
         readonly mask: readonly boolean[] | null;
         readonly name: string | null;
         readonly color: string | readonly (string | number)[] | null;
@@ -1647,18 +1690,20 @@ function push_points_trace(
     );
     const has_clamped = is_clamped_per_point.includes(true);
 
-    // Without a color, Plotly gives each trace the next of its default colors. The clamped points are a trace of their
-    // own, so both traces get the color which the first would have had.
+    // Without a color, Plotly gives each trace the next of its default colors. These points get the default color they
+    // would have without the traces of the empty value of `AutomaticColors` (see `push_points_traces`). If these traces
+    // shift it, it is given explicitly. The clamped points are a trace of their own, so both traces get the color which
+    // the first would have had, explicitly.
+    const default_color_index = traces.length - options.n_empty_value_traces.value;
+    const is_pinned = color === null && fixed_color === null && (has_clamped || default_color_index !== traces.length);
     const trace_color =
         color === null || typeof color === "string"
-            ? pinned_trace_color(color, traces.length + 1, color === null && fixed_color === null && has_clamped)
+            ? pinned_trace_color(color, default_color_index + 1, is_pinned)
             : color;
 
-    // Without any color, Plotly gives the (first) trace of these points the next of its default colors.
-    const first_trace_index = traces.length;
     const color_per_point = options.color_per_point;
     if (color_per_point !== null) {
-        const default_color = fixed_color ?? plotly_default_color(first_trace_index);
+        const default_color = fixed_color ?? plotly_default_color(default_color_index);
         color_per_point.forEach((_color, index) => {
             if (mask?.[index] ?? true) {
                 if (trace_color === null || typeof trace_color === "string") {
@@ -1748,7 +1793,7 @@ function push_points_trace(
                     text: point_hover(point_index),
                     color: scatter_label_color({
                         mode: "markers",
-                        marker_color: drawn_color(trace_color ?? fixed_color, point_index, first_trace_index, colors),
+                        marker_color: drawn_color(trace_color ?? fixed_color, point_index, default_color_index, colors),
                         outline_color: configured_points.outline_color,
                         outline_width: configured_points.outline_width,
                         line_color: null,

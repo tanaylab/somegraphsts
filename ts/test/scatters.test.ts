@@ -4,7 +4,14 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyFigure, PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
+import {
+    EMPTY_CATEGORY_COLOR,
+    type PlotlyFigure,
+    type PlotlyObject,
+    type Range,
+    type Size,
+    type TraceHover,
+} from "../src/render/common.ts";
 import {
     graph_to_figure,
     graph_to_labeled_figure,
@@ -12,6 +19,7 @@ import {
     validate_graph,
 } from "../src/render/graphs.ts";
 import { type PointLabels, same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
+import { plotly_default_color } from "../src/render/utilities.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AutomaticColors,
@@ -81,6 +89,38 @@ function assert_valid(change: (graph: PointsGraph) => void): void {
 describe("validate_graph of a points graph", () => {
     it("accepts a valid graph", () => {
         validate_graph(points_graph());
+    });
+
+    it("rejects a shown point, border or edge of the empty value of automatic colors without an empty color", () => {
+        for (const kind of ["points", "borders", "edges"] as const) {
+            // Give the points, the borders or the edges the `EMPTY_VALUE_CATEGORIES`, without an empty color, hidden
+            // by a mask (if any).
+            const change = (mask: boolean[] | null) => (graph: PointsGraph) => {
+                graph.configuration[kind].colors.palette = new AutomaticColors({ empty_color: null });
+                if (kind === "borders") {
+                    graph.data.borders.colors.vector = EMPTY_VALUE_CATEGORIES;
+                    graph.data.borders.mask = mask;
+                    return;
+                }
+                const data = kind === "points" ? graph.data.points : graph.data.edges;
+                if (kind === "edges") {
+                    graph.data.edges.points = Array.from(
+                        { length: 10 },
+                        (_value, index) => new Edge({ source: index, target: index + 1 }),
+                    );
+                }
+                data.colors.vector = kind === "points" ? EMPTY_VALUE_CATEGORIES : EMPTY_VALUE_CATEGORIES.slice(1);
+                data.entities.mask = mask === null || kind === "points" ? mask : mask.slice(1);
+            };
+            assert_valid(change(EMPTY_VALUE_HIDDEN_MASK));
+            const index = kind === "edges" ? 4 : 0;
+            assert_invalid(
+                change(null),
+                `graph.data.${kind}.colors.vector[${String(index)}]`,
+                `empty graph.data.${kind}.colors.vector[${String(index)}]\n` +
+                    `for graph.configuration.${kind}.colors.palette.empty_color: null`,
+            );
+        }
     });
 
     describe("of the data", () => {
@@ -408,6 +448,65 @@ function points_categories(category: string | null = null): string[] {
 // The mask of the 11 points of the tests of categorical legends, which hides the last 2.
 const LAST_HIDDEN_MASK = Array.from({ length: 11 }, (_value, index) => index < 9);
 
+// The categories of the 11 points of the tests of the empty value of automatic colors: those of `points_categories`,
+// except that the first and the sixth points are of the empty value.
+const EMPTY_VALUE_CATEGORIES = points_categories().map((category, index) =>
+    index === 0 || index === 5 ? "" : category,
+);
+
+// The mask which hides the points (or borders) of the `EMPTY_VALUE_CATEGORIES` which are of the empty value.
+const EMPTY_VALUE_HIDDEN_MASK = EMPTY_VALUE_CATEGORIES.map((category) => category !== "");
+
+// Check that the traces of a `figure`, except those of the empty value, are those of the `hidden_figure`, which hides
+// the empty value. Plotly colors the markers of the hidden figure's traces by their indices. The figure's traces have
+// the same colors, given explicitly.
+function assert_same_default_colors(figure: PlotlyFigure, hidden_figure: PlotlyFigure): void {
+    const traces = figure.data.filter((trace) => trace.name !== "");
+    assert.deepEqual(
+        traces.map((trace) => (trace.marker as PlotlyObject).color),
+        hidden_figure.data.map((_trace, trace_index) => plotly_default_color(trace_index)),
+    );
+    assert.deepEqual(traces.map(uncolored_trace), hidden_figure.data);
+}
+
+// A `trace` without the color of its markers.
+function uncolored_trace(trace: PlotlyObject): PlotlyObject {
+    const marker = { ...(trace.marker as PlotlyObject) };
+    Reflect.deleteProperty(marker, "color");
+    return { ...trace, marker };
+}
+
+// Check that a `figure` of 4 outlined edges under the points, of which the first and the third are of the empty value,
+// is the `hidden_figure`, which hides these 2 edges, with these edges drawn in the `empty_color`. The trace of the
+// points is last. Plotly colors its markers in the hidden figure by its index. The figure's trace has the same color,
+// given explicitly.
+function assert_same_edges_colors(figure: PlotlyFigure, hidden_figure: PlotlyFigure, empty_color: string): void {
+    // The color of the line of each trace (if any).
+    const line_colors = (some_figure: PlotlyFigure): unknown[] =>
+        some_figure.data.map((trace) => (trace.line as PlotlyObject | undefined)?.color);
+    const [outline_color, foo_color, , bar_color, points_line_color] = line_colors(hidden_figure);
+    assert.deepEqual(line_colors(figure), [
+        outline_color,
+        empty_color,
+        outline_color,
+        foo_color,
+        outline_color,
+        empty_color,
+        outline_color,
+        bar_color,
+        points_line_color,
+    ]);
+    const points_trace = figure.data[figure.data.length - 1] as PlotlyObject;
+    assert.equal((points_trace.marker as PlotlyObject).color, plotly_default_color(hidden_figure.data.length - 1));
+    assert.deepEqual(uncolored_trace(points_trace), hidden_figure.data[hidden_figure.data.length - 1]);
+}
+
+// The automatic colors of the tests of the empty value, each with the color it draws the empty value in.
+const EMPTY_COLOR_CASES = [
+    [new AutomaticColors(), EMPTY_CATEGORY_COLOR],
+    [new AutomaticColors({ empty_color: "black" }), "black"],
+] as const;
+
 describe("graph_to_figure of a points graph", () => {
     it("titles the figure above the plot", () => {
         const layout = changed_layout((graph) => {
@@ -534,6 +633,72 @@ describe("graph_to_figure of a points graph", () => {
             [false],
         );
         assert.deepEqual(empty_figure.layout, figure.layout);
+    });
+
+    it("draws the points of the empty value of automatic colors in its color, keeping the other colors", () => {
+        for (const [palette, empty_color] of EMPTY_COLOR_CASES) {
+            // The points graph of the `EMPTY_VALUE_CATEGORIES`, with names, shown in a legend, hidden by a mask (if
+            // any).
+            const graph_of = (mask: boolean[] | null): PointsGraph => {
+                const graph = points_graph();
+                graph.data.points.entities.names = Array.from({ length: 11 }, (_value, index) => `p${String(index)}`);
+                graph.data.points.entities.mask = mask;
+                graph.data.points.colors.vector = EMPTY_VALUE_CATEGORIES;
+                graph.configuration.points.colors.palette = palette;
+                graph.configuration.points.colors.legend.show = true;
+                return graph;
+            };
+            const graph = graph_of(null);
+            const figure = graph_to_figure(graph);
+            // The empty value is the first category, so its trace is the first.
+            const empty_trace = figure.data[0] as PlotlyObject;
+            assert.equal(empty_trace.name, "");
+            assert.equal((empty_trace.marker as PlotlyObject).color, empty_color);
+            assert.equal(empty_trace.showlegend, false);
+            assert.deepEqual(trace_hover_texts(graph, 0), ["p0", "p5"]);
+            assert_same_default_colors(figure, graph_to_figure(graph_of(EMPTY_VALUE_HIDDEN_MASK)));
+        }
+    });
+
+    it("draws the borders of the empty value of automatic colors in its color, keeping the other colors", () => {
+        for (const [palette, empty_color] of EMPTY_COLOR_CASES) {
+            // The figure of the points, with borders of the `EMPTY_VALUE_CATEGORIES`, hidden by a mask (if any).
+            const figure_of = (mask: boolean[] | null): PlotlyFigure => {
+                const graph = points_graph();
+                graph.data.borders.colors.vector = EMPTY_VALUE_CATEGORIES;
+                graph.data.borders.mask = mask;
+                graph.configuration.borders.colors.palette = palette;
+                return graph_to_figure(graph);
+            };
+            const figure = figure_of(null);
+            const empty_trace = figure.data[0] as PlotlyObject;
+            assert.equal(empty_trace.name, "");
+            assert.equal((empty_trace.marker as PlotlyObject).color, empty_color);
+            assert.equal(empty_trace.showlegend, false);
+            // The trace of the points comes after those of the borders, so it keeps its color too.
+            assert_same_default_colors(figure, figure_of(EMPTY_VALUE_HIDDEN_MASK));
+        }
+    });
+
+    it("draws the edges of the empty value of automatic colors in its color, keeping the other colors", () => {
+        for (const [palette, empty_color] of EMPTY_COLOR_CASES) {
+            // The figure of the points, over 4 outlined edges, of which the first and the third are of the empty
+            // value, hidden by a mask (if any).
+            const figure_of = (mask: boolean[] | null): PlotlyFigure => {
+                const graph = points_graph();
+                graph.data.edges.points = Array.from(
+                    { length: 4 },
+                    (_value, index) => new Edge({ source: index, target: index + 1 }),
+                );
+                graph.data.edges.colors.vector = ["", "Foo", "", "Bar"];
+                graph.data.edges.entities.mask = mask;
+                graph.configuration.edges.colors.palette = palette;
+                graph.configuration.edges.outline_width = 1;
+                graph.configuration.edges_over_points = false;
+                return graph_to_figure(graph);
+            };
+            assert_same_edges_colors(figure_of(null), figure_of([false, true, false, true]), empty_color);
+        }
     });
 
     it("gives each trace of points or of borders the hover and the color of each of its points", () => {

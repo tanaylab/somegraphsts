@@ -1364,14 +1364,25 @@ end
 
 """
     @kwdef mutable struct AutomaticColors <: Palette
+        empty_color::Maybe{String} = "grey"
     end
 
-A marker for the `palette` of a [`ColorsConfiguration`](@ref) specifying that string color values are categorical keys
-(rather than explicit color names), to be shown as separate series whose colors are picked automatically (the same way
-colors are picked for any other series). This is the only way to have separate auto-colored series without specifying
-the colors at all.
+The `palette` of a [`ColorsConfiguration`](@ref) specifying that string color values are categorical keys (rather than
+explicit color names), to be shown as separate series whose colors are picked automatically (the same way colors are
+picked for any other series). This is the only way to have separate auto-colored series without specifying the colors at
+all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes none of the automatic colors.
+The legend has no entry for it.
+
+  - `empty_color`: The color of the entities whose value is empty. The default `grey` is none of the automatic colors.
+    If it is `nothing`, the value of a shown entity can't be empty.
 """
-@kwdef mutable struct AutomaticColors <: Palette end
+@kwdef mutable struct AutomaticColors <: Palette
+    """
+    The color of the entities whose value is empty. The default `grey` is none of the automatic colors. If it is
+    `nothing`, the value of a shown entity can't be empty.
+    """
+    empty_color::Maybe{String} = "grey"
+end
 
 """
     @kwdef mutable struct NamedPalette <: Palette
@@ -1740,9 +1751,9 @@ key of the palette. An entity whose value is empty is drawn in the color of the 
 entry for the empty value.
 
 **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
-[`AutomaticColors`](@ref)). The legend has no entry for the empty value. Points and borders whose value is empty are
-drawn in an automatic color of their own. Edges, bars and annotation entries whose value is empty get no color, so they
-aren't visible.
+[`AutomaticColors`](@ref)). An entity whose value is empty is drawn in the `empty_color` of the
+[`AutomaticColors`](@ref), which is `grey` by default. The empty value takes none of the automatic colors. The legend
+has no entry for it. A `nothing` `empty_color` rejects an empty value of a shown entity.
 
 If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will be
 shown in a color scale. Either takes its place in the side panel (see [`FigureConfiguration`](@ref)). A color scale is
@@ -5493,6 +5504,10 @@ function Base.convert(::Type{BandsData}, value::Tuple{Any, Any, Any})::BandsData
     return BandsData(; low_offset = value[1], middle_offset = value[2], high_offset = value[3])
 end
 
+function Base.convert(::Type{AutomaticColors}, value::Tuple{Any})::AutomaticColors
+    return AutomaticColors(; empty_color = value[1])
+end
+
 function Base.convert(::Type{NamedPalette}, value::Tuple{Any})::NamedPalette
     return NamedPalette(; name = value[1])
 end
@@ -7899,13 +7914,22 @@ function read_struct(::Type{Palette}, @nospecialize(json), reader::WireReader, p
     end
 end
 
-function write_struct(::AutomaticColors, ::WireWriter, ::AbstractString)::Dict{String, Any}
-    return Dict{String, Any}("kind" => "AutomaticColors")
+function write_struct(value::AutomaticColors, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "kind" => "AutomaticColors",
+        "empty_color" => (
+            let maybe_0 = value.empty_color
+                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).empty_color")
+            end
+        ),
+    )
 end
 
 function read_struct(::Type{AutomaticColors}, @nospecialize(json), ::WireReader, path::AbstractString)::AutomaticColors
-    read_object(json, path, (), "AutomaticColors")
-    return AutomaticColors()
+    object = read_object(json, path, ("empty_color",), "AutomaticColors")
+    return AutomaticColors((
+        object["empty_color"] === nothing ? nothing : read_string(object["empty_color"], "$(path).empty_color")
+    ),)
 end
 
 function write_struct(value::NamedPalette, ::WireWriter, path::AbstractString)::Dict{String, Any}

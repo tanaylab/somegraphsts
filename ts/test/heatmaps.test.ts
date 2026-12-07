@@ -4,8 +4,8 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyFigure, PlotlyObject } from "../src/render/common.ts";
-import { graph_to_figure, validate_graph } from "../src/render/graphs.ts";
+import { EMPTY_CATEGORY_COLOR, type PlotlyFigure, type PlotlyObject, type TraceHover } from "../src/render/common.ts";
+import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
 import {
     affine_values_at,
     binary_cells,
@@ -17,6 +17,7 @@ import { text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AnnotationData,
+    AutomaticColors,
     HeatmapGraph,
     type HeatmapGraphPlacement,
     MatrixHoverTexts,
@@ -901,6 +902,25 @@ describe("graph_to_figure of a heatmap graph", () => {
         assert.equal(trace.text, undefined);
         assert.equal(trace.meta, undefined);
         assert.equal(figure.layout.meta, undefined);
+    });
+
+    it("draws the annotation entries of the empty value of automatic colors in its color, with hovers", () => {
+        // The colors and the hover texts of the entries of an annotation of the rows, of some values.
+        const drawn_of = (values: string[]): [unknown[], unknown[]] => {
+            const graph = named_heatmap_graph();
+            const annotation = new AnnotationData({ values: { vector: values } });
+            annotation.colors.palette = new AutomaticColors();
+            graph.data.rows.annotations = [annotation];
+            const hover_per_trace = new Map<number, TraceHover>();
+            const placement = entries_order_placement(graph);
+            const figure = graph_to_labeled_figure(graph, { placement }, null, hover_per_trace);
+            const trace_index = figure.data.length - 1;
+            const colors = (figure.data[trace_index]?.marker as { color: unknown[] }).color;
+            return [colors, colors.map((_color, entry_index) => hover_per_trace.get(trace_index)?.(entry_index).text)];
+        };
+        // Both have the same non-empty values, so the same automatic colors. The empty value takes none of them.
+        const [colors, hovers] = drawn_of(["yes", "no", "no"]);
+        assert.deepEqual(drawn_of(["yes", "", "no"]), [[colors[0], EMPTY_CATEGORY_COLOR, colors[2]], hovers]);
     });
 });
 

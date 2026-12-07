@@ -106,9 +106,9 @@ values must not be empty.</p>
 <p><strong>Categorical (7):</strong> The colors data contains values of the categorical palette. Each value of a shown entity must be
 a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend has
 no entry for the empty value.</p>
-<p><strong>Automatic (8):</strong> The colors data contains categorical keys, whose colors are picked automatically (see <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>). The legend has no entry for the empty value. Points and borders whose value is empty are drawn in
-an automatic color of their own. Edges, bars and annotation entries whose value is empty get no color, so they aren't
-visible.</p>
+<p><strong>Automatic (8):</strong> The colors data contains categorical keys, whose colors are picked automatically (see <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>). An entity whose value is empty is drawn in the <code>empty_color</code> of the <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>, which
+is <code>grey</code> by default. The empty value takes none of the automatic colors. The legend has no entry for it. A <code>null</code>
+<code>empty_color</code> rejects an empty value of a shown entity.</p>
 <p>If the <code>legend</code> is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
 be shown in a color scale. Either takes its place in the side panel (see <a href="FigureConfiguration.html" class="tsd-kind-class">FigureConfiguration</a>). A color scale
 is half the plot's height by default.</p>

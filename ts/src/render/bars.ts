@@ -233,7 +233,7 @@ function validate_bars_graph_data(where: Where, data: BarsGraphData): void {
     validate_vector_length(colors_where, data.colors.vector, values_where, n_bars);
     validate_vector_is_finite(colors_where, data.colors.vector);
 
-    validate_annotations(where, data, values_where, n_bars);
+    validate_annotations(where, data, values_where, n_bars, data.bars.mask);
 }
 
 // Validate the combination of the data and the configuration of a bars graph. Along a log scale value axis, the values
@@ -652,7 +652,7 @@ function validate_series_bars_graph_data(where: Where, data: SeriesBarsGraphData
     });
     validate_entities_order(bars_where, data.bars, first_values_where, n_bars, { is_ordered: true });
 
-    validate_annotations(where, data, first_values_where, n_bars);
+    validate_annotations(where, data, first_values_where, n_bars, data.bars.mask);
 
     shared_values_title(
         series_where,

@@ -312,7 +312,7 @@ function validate_heatmap_side_data(
     validate_matrix_dimension(arrange_by_where, arrangement.arrange_by, side, base_where, n_entries);
     validate_matrix_is_finite(arrange_by_where, arrangement.arrange_by);
 
-    validate_annotations(side_where, side_data, base_where, n_entries);
+    validate_annotations(side_where, side_data, base_where, n_entries, side_data.entities.mask);
 }
 
 // Validate that numbered groups (or subgroups) are integers, so the same group is exactly the same number.

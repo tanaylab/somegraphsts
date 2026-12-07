@@ -127,9 +127,9 @@ export function validate_graph_bands(
 
 /**
  * Validate that colors data (if any) is valid and consistent with its configuration. Color names must be colors, and
- * the keys of a categorical palette must be in it. A palette and a numeric scale require the kind of data they apply
- * to. Entries which the mask (if any) hides aren't validated, except that along a log scale every value at least the
- * scale's `minimum` must have a log.
+ * the keys of a categorical palette must be in it. A value of automatic colors without an `empty_color` can't be
+ * empty. A palette and a numeric scale require the kind of data they apply to. Entries which the mask (if any) hides
+ * aren't validated, except that along a log scale every value at least the scale's `minimum` must have a log.
  *
  * @param data_where Where the colors data is.
  * @param colors_data The colors data.
@@ -206,6 +206,16 @@ export function validate_colors(
         case "AutomaticColors":
             if (strings === null) {
                 validate_kind_of_data(data_where, numbers, "automatic", configuration_where);
+            }
+            if (palette.empty_color === null) {
+                validate_vector_entries(data_where, strings, mask, (key, key_where) => {
+                    if (key === "") {
+                        throw new InvalidGraphError(
+                            key_where,
+                            `empty ${location(key_where)}\nfor ${configuration_text}.palette.empty_color: null`,
+                        );
+                    }
+                });
             }
             break;
         case "ContinuousPalette":
@@ -4218,9 +4228,10 @@ export const NO_COLOR = "rgba(0,0,0,0)";
 /**
  * Apply the colors configuration to the colors data. The mask (if any) marks the shown entities. The hidden ones get no
  * categorical color, and are left out of the implicit range of the color scale unless the scale `include_hidden` is
- * set. An empty categorical value gets the color of the empty value in the palette. If the palette has none, it gets
- * no color. Numeric colors take the next index of a Plotly color axis. They are clamped to the explicit range of the
- * scale, unless they are the entries of a heatmap, whose color axis caps them at its range itself.
+ * set. An empty categorical value gets the color of the empty value in the palette, which is the `empty_color` of
+ * `AutomaticColors`. If the palette has none, it gets no color. Numeric colors take the next index of a Plotly color
+ * axis. They are clamped to the explicit range of the scale, unless they are the entries of a heatmap, whose color axis
+ * caps them at its range itself.
  *
  * @param options The configuration of the colors, their title (if any), the colors data (if any), the (1-based) index
  * of the next Plotly color axis (which this advances if it takes it), the mask of the entities (if any), and whether
@@ -4257,7 +4268,11 @@ export function configured_colors(options: {
                 final_colors_values = colors_values;
                 break;
             case "AutomaticColors":
-                final_categorical_palette = categorical_palette(non_empty_strings(colors_values));
+                // Without an empty color, only the hidden entities may have an empty value, which needs no color.
+                final_categorical_palette = categorical_palette(
+                    palette.empty_color === null ? non_empty_strings(colors_values) : colors_values,
+                    palette.empty_color,
+                );
                 break;
             case "CategoricalPalette":
                 final_categorical_palette = categorical_colors_dict(palette);

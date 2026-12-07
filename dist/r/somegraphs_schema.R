@@ -2136,20 +2136,26 @@ NULL
 
 .union_members$Palette <- c("AutomaticColors", "NamedPalette", "ContinuousPalette", "CategoricalPalette")
 
-#' A marker for the `palette` of a \link{ColorsConfiguration} specifying that string color values are categorical keys
-#' (rather than explicit color names), to be shown as separate series whose colors are picked automatically (the same
-#' way colors are picked for any other series). This is the only way to have separate auto-colored series without
-#' specifying the colors at all.
+#' The `palette` of a \link{ColorsConfiguration} specifying that string color values are categorical keys (rather than
+#' explicit color names), to be shown as separate series whose colors are picked automatically (the same way colors are
+#' picked for any other series). This is the only way to have separate auto-colored series without specifying the colors
+#' at all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes none of the automatic
+#' colors. The legend has no entry for it.
 #'
+#' @param empty_color The color of the entities whose value is empty. The default `grey` is none of the automatic
+#' colors. If it is \code{NULL}, the value of a shown entity can't be empty.
 #' @return A new \code{AutomaticColors}.
 #' @export
-AutomaticColors <- function() {
-    .new_struct(c("AutomaticColors", "Palette", "SchemaStruct"), list())
+AutomaticColors <- function(empty_color = "grey") {
+    .new_struct(c("AutomaticColors", "Palette", "SchemaStruct"), list(empty_color = empty_color))
 }
 
-.struct_fields$AutomaticColors <- list()
+.struct_fields$AutomaticColors <- list(empty_color = .check_maybe(.check_str))
 
-.struct_wire$AutomaticColors <- list(kind = "AutomaticColors", fields = list())
+.struct_wire$AutomaticColors <- list(
+    kind = "AutomaticColors",
+    fields = list(empty_color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)))
+)
 
 #' A named color scale. The builtin color scales are from [Plotly](https://plotly.com/python/builtin-colorscales/), both
 #' linear: `Blackbody`, `Bluered`, `Blues`, `Cividis`, `Earth`, `Electric`, `Greens`, `Greys`, `Hot`, `Jet`, `Picnic`,
@@ -2406,9 +2412,9 @@ SizesConfiguration <- function(
 #' no entry for the empty value.
 #'
 #' **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
-#' \link{AutomaticColors}). The legend has no entry for the empty value. Points and borders whose value is empty are
-#' drawn in an automatic color of their own. Edges, bars and annotation entries whose value is empty get no color, so
-#' they aren't visible.
+#' \link{AutomaticColors}). An entity whose value is empty is drawn in the `empty_color` of the \link{AutomaticColors},
+#' which is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A
+#' \code{NULL} `empty_color` rejects an empty value of a shown entity.
 #'
 #' If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
 #' be shown in a color scale. Either takes its place in the side panel (see \link{FigureConfiguration}). A color scale

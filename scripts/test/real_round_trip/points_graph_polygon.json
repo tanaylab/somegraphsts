@@ -117,7 +117,7 @@
             "same_scale": false,
             "points": {
                 "colors": {
-                    "palette": { "kind": "AutomaticColors" },
+                    "palette": { "kind": "AutomaticColors", "empty_color": "grey" },
                     "fixed": null,
                     "scale": {
                         "minimum": null,

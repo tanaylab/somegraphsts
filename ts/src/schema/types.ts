@@ -1590,32 +1590,55 @@ export interface BandsDataOptions {
 export type Palette = AutomaticColors | NamedPalette | ContinuousPalette | CategoricalPalette;
 
 /**
- * A marker for the `palette` of a {@link ColorsConfiguration} specifying that string color values are categorical keys
- * (rather than explicit color names), to be shown as separate series whose colors are picked automatically (the same
- * way colors are picked for any other series). This is the only way to have separate auto-colored series without
- * specifying the colors at all.
+ * The `palette` of a {@link ColorsConfiguration} specifying that string color values are categorical keys (rather than
+ * explicit color names), to be shown as separate series whose colors are picked automatically (the same way colors are
+ * picked for any other series). This is the only way to have separate auto-colored series without specifying the colors
+ * at all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes none of the automatic
+ * colors. The legend has no entry for it.
  */
 export class AutomaticColors {
     /** Identifies this member of {@link Palette}. */
     readonly kind = "AutomaticColors";
 
     /**
+     * The color of the entities whose value is empty. The default `grey` is none of the automatic colors. If it is
+     * `null`, the value of a shown entity can't be empty.
+     */
+    empty_color: string | null;
+
+    /**
      * Construct an {@link AutomaticColors} from its fields. Each field is checked (and converted) as when it is set.
      *
-     * @param options The fields.
+     * @param options The fields. A field which isn't given has its default.
      */
     constructor(options: AutomaticColorsOptions = {}) {
-        check_options(options, "AutomaticColors", []);
+        check_options(options, "AutomaticColors", ["empty_color"]);
+        this.empty_color = check_maybe(
+            options.empty_color === undefined ? "grey" : options.empty_color,
+            "AutomaticColors.empty_color",
+            (value_1, path_1) => check_string(value_1, path_1),
+        );
     }
 
-    /** Check this value. It has no fields, so there is nothing to check. */
-    check(): void {
-        // It has no fields.
+    /**
+     * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+     * or in an array in place. It fails at the first wrong value, naming its path.
+     *
+     * @param path The path of this value, in the errors.
+     */
+    check(path = "value"): void {
+        check_maybe(this.empty_color, `${path}.empty_color`, (value_1, path_1) => check_string(value_1, path_1));
     }
 }
 
-/** The fields of a new {@link AutomaticColors}, which has none. */
-export type AutomaticColorsOptions = Record<string, never>;
+/** The fields of a new {@link AutomaticColors}. A field which isn't given has its default. */
+export interface AutomaticColorsOptions {
+    /**
+     * The color of the entities whose value is empty. The default `grey` is none of the automatic colors. If it is
+     * `null`, the value of a shown entity can't be empty.
+     */
+    empty_color?: string | null;
+}
 
 /**
  * A named color scale. The builtin color scales are from [Plotly](https://plotly.com/python/builtin-colorscales/), both
@@ -2148,9 +2171,9 @@ export interface SizesConfigurationOptions {
  * no entry for the empty value.
  *
  * **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see {@link
- * AutomaticColors}). The legend has no entry for the empty value. Points and borders whose value is empty are drawn in
- * an automatic color of their own. Edges, bars and annotation entries whose value is empty get no color, so they aren't
- * visible.
+ * AutomaticColors}). An entity whose value is empty is drawn in the `empty_color` of the {@link AutomaticColors}, which
+ * is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A `null`
+ * `empty_color` rejects an empty value of a shown entity.
  *
  * If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
  * be shown in a color scale. Either takes its place in the side panel (see {@link FigureConfiguration}). A color scale
@@ -10803,15 +10826,23 @@ function read_bands_data(json: unknown, _reader: WireReader, path: string): Band
 }
 
 // Write an AutomaticColors to the wire, checking each field and each value it holds.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- every writer and reader takes them.
-function write_automatic_colors(_value: AutomaticColors, _writer: WireWriter, _path: string): Json {
-    return { kind: "AutomaticColors" };
+function write_automatic_colors(value: AutomaticColors, _writer: WireWriter, path: string): Json {
+    return {
+        kind: "AutomaticColors",
+        empty_color: check_maybe(value.empty_color, `${path}.empty_color`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    };
 }
 
 // Read an AutomaticColors from the wire, converting each field at its path.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- every writer and reader takes them.
-function read_automatic_colors(_json: unknown, _reader: WireReader, _path: string): AutomaticColors {
-    return new AutomaticColors({});
+function read_automatic_colors(json: unknown, _reader: WireReader, path: string): AutomaticColors {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new AutomaticColors({
+        empty_color: check_maybe(fields.empty_color, `${path}.empty_color`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    });
 }
 
 // Write a NamedPalette to the wire, checking each field and each value it holds.

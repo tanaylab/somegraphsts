@@ -618,18 +618,41 @@ export function categorical_colors_dict(palette: CategoricalPalette): ReadonlyMa
 }
 
 /**
- * A categorical palette of some values: each of the (unique) values, in sorted order, gets its color from the `HSV`
- * color scale. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of the scale, so the
- * colors of a cyclical scale don't repeat.
+ * The color of the entities whose categorical value is empty, by default. The `HSV` color scale of a computed palette
+ * holds only fully saturated colors, and this isn't one of them.
+ */
+export const EMPTY_CATEGORY_COLOR = "grey";
+
+/**
+ * A categorical palette of some values: each of the (unique) non-empty values, in sorted order, gets its color from the
+ * `HSV` color scale. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of the scale, so
+ * the colors of a cyclical scale don't repeat. The empty value takes none of these colors. If it is one of the values,
+ * it gets the `empty_color`, after the others.
  *
  * @param values The values.
+ * @param empty_color The color of the empty value. If it is `null`, the values can't be empty.
  * @returns The color of each value.
+ * @throws {Error} If a value is empty, without an `empty_color`.
  */
-export function categorical_palette(values: readonly string[]): ReadonlyMap<string, string> {
-    const sorted_values = [...new Set(values)].sort();
+export function categorical_palette(
+    values: readonly string[],
+    empty_color: string | null = EMPTY_CATEGORY_COLOR,
+): ReadonlyMap<string, string> {
+    const unique_values = new Set(values);
+    const has_empty = unique_values.delete("");
+    if (has_empty && empty_color === null) {
+        throw new Error("an empty value of a categorical palette without an empty color");
+    }
+    const sorted_values = [...unique_values].sort();
     const fraction = 1 / sorted_values.length;
     const scale = ensure_cached_scale("HSV");
-    return new Map(sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)]));
+    const palette = new Map(
+        sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)]),
+    );
+    if (has_empty) {
+        palette.set("", empty_color as string);
+    }
+    return palette;
 }
 
 // The color at a `value` (from 0 to 1) of a continuous color `scale`, blended in the XYZ color space.
@@ -1199,7 +1222,11 @@ export function validate_colors_configuration(where: Where, colors: ColorsConfig
 
     switch (palette?.kind) {
         case undefined:
+            break;
         case "AutomaticColors":
+            if (palette.empty_color !== null) {
+                validate_is_color([...palette_where, "empty_color"], palette.empty_color);
+            }
             break;
         case "NamedPalette":
             validate_named_palette([...palette_where, "name"], palette.name);
@@ -1475,16 +1502,18 @@ export function validate_entities_order(
  * @param data The annotations and their order.
  * @param base_where Where the vector which has an entry per entry of the axis is.
  * @param n_entries The number of entries of the axis.
+ * @param mask The mask of the shown entries of the axis, if any.
  */
 export function validate_annotations(
     where: Where,
     data: { readonly annotations: readonly AnnotationData[]; readonly annotations_order: ArrayLike<number> | null },
     base_where: Where,
     n_entries: number,
+    mask: readonly boolean[] | null,
 ): void {
     const annotations_where = [...where, "annotations"];
     validate_vector_entries(annotations_where, data.annotations, null, (annotation, annotation_where) => {
-        validate_annotation_data(annotation_where, annotation, base_where, n_entries);
+        validate_annotation_data(annotation_where, annotation, base_where, n_entries, mask);
     });
     const order_where = [...where, "annotations_order"];
     validate_vector_length(order_where, data.annotations_order, annotations_where, data.annotations.length);
@@ -1493,12 +1522,14 @@ export function validate_annotations(
 
 // Validate an annotation (at `where`) of the `n_entries` of an axis. The vector at `base_where` has that many entries.
 // The annotation's colors are part of its data, and can't be `fixed`. It has a finite value per entry. Without a
-// palette, string values are colors.
+// palette, string values are colors. A value of a shown entry (by the `mask`, if any) of automatic colors without an
+// `empty_color` can't be empty.
 function validate_annotation_data(
     where: Where,
     annotation: AnnotationData,
     base_where: Where,
     n_entries: number,
+    mask: readonly boolean[] | null,
 ): void {
     validate_colors_configuration([...where, "colors"], annotation.colors);
 
@@ -1517,9 +1548,20 @@ function validate_annotation_data(
     validate_vector_is_finite(values_where, values);
 
     // Plotly silently draws an invalid color name black.
-    if (annotation.colors.palette === null && is_string_vector(values)) {
+    const palette = annotation.colors.palette;
+    if (palette === null && is_string_vector(values)) {
         validate_vector_entries(values_where, values, null, (color, color_where) => {
             validate_is_color(color_where, color);
+        });
+    } else if (palette?.kind === "AutomaticColors" && palette.empty_color === null && is_string_vector(values)) {
+        validate_vector_entries(values_where, values, mask, (value, value_where) => {
+            if (value === "") {
+                const empty_color_where = [...where, "colors", "palette", "empty_color"];
+                throw new InvalidGraphError(
+                    value_where,
+                    `empty ${location(value_where)}\nfor ${location(empty_color_where)}: null`,
+                );
+            }
         });
     }
 }

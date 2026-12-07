@@ -3,7 +3,13 @@ import "../test/plotly_globals.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
-import type { PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
+import {
+    EMPTY_CATEGORY_COLOR,
+    type PlotlyObject,
+    type Range,
+    type Size,
+    type TraceHover,
+} from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, point_labels_annotations } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
@@ -73,10 +79,11 @@ interface PlotlyInternals {
     >;
 }
 
-// The group of a trace which Plotly drew, which holds the trace's calculated points. The first one has the trace.
+// The group of a trace which Plotly drew, which holds the trace's calculated points. The first one has the trace, with
+// its index and its name.
 interface PlotlyTraceGroup {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
-    readonly __data__: readonly { readonly trace: { readonly index: number } }[];
+    readonly __data__: readonly { readonly trace: { readonly index: number; readonly name: string } }[];
 }
 
 // An element which Plotly drew a figure in, with the internals of Plotly which size its first legend: the legend's
@@ -1085,6 +1092,49 @@ test("show_graph keeps a place for a categorical legend as tall as the entries w
         expect(scroll_bar).toBe(0);
         expect(kept - box).toBeCloseTo(1, 0);
     }
+});
+
+// Edit the wire case of the points.automatic fixture: its automatic colors have the default empty color, and its first
+// and fifth points are of the empty value, and are hidden if `is_empty_hidden`.
+function edit_empty_points(is_empty_hidden: boolean): (input: ReturnType<typeof read_graph_input>) => void {
+    return (input) => {
+        const value = input.value as {
+            data: { points: { entities: { mask: unknown } } };
+            configuration: { points: { colors: { palette: unknown } } };
+        };
+        value.configuration.points.colors.palette = { kind: "AutomaticColors", empty_color: EMPTY_CATEGORY_COLOR };
+        const categories = (input.buffers as unknown as { values: string[] }[])[2]?.values as string[];
+        categories[0] = "";
+        categories[4] = "";
+        if (is_empty_hidden) {
+            value.data.points.entities.mask = categories.map((category) => category !== "");
+        }
+    };
+}
+
+// The fill of the markers of each trace which Plotly drew, by the trace's name.
+async function drawn_trace_fills(page: Page): Promise<Record<string, string[]>> {
+    return page.evaluate((): Record<string, string[]> => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return Object.fromEntries(
+            [...element.querySelectorAll("g.trace")].map((group): [string, string[]] => [
+                (group as unknown as PlotlyTraceGroup).__data__[0]?.trace.name as string,
+                [...group.querySelectorAll(".point")].map((point) => getComputedStyle(point).fill),
+            ]),
+        );
+    });
+}
+
+test("show_graph draws the empty value of automatic colors in grey, and the other categories in their colors", async ({
+    page,
+}) => {
+    await show_fixture(page, "points.automatic", { width: 640, height: 480 }, { edit_input: edit_empty_points(true) });
+    const hidden_fills = await drawn_trace_fills(page);
+    await show_fixture(page, "points.automatic", { width: 640, height: 480 }, { edit_input: edit_empty_points(false) });
+    expect(await drawn_trace_fills(page)).toEqual({
+        ...hidden_fills,
+        "": ["rgb(128, 128, 128)", "rgb(128, 128, 128)"],
+    });
 });
 
 test("show_graph shows the labels of a trace only while the legend shows the trace", async ({ page }) => {

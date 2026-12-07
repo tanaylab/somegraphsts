@@ -3178,8 +3178,8 @@ const schema34 = {
 const schema35 = {
     type: "object",
     additionalProperties: false,
-    required: ["kind"],
-    properties: { kind: { const: "AutomaticColors" } },
+    required: ["kind", "empty_color"],
+    properties: { kind: { const: "AutomaticColors" }, empty_color: { oneOf: [{ type: "string" }, { type: "null" }] } },
 };
 function validate82(
     data,
@@ -3210,31 +3210,29 @@ function validate82(
             }
             errors++;
         }
+        if (data.empty_color === undefined) {
+            const err1 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "empty_color" },
+                message: "must have required property '" + "empty_color" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err1];
+            } else {
+                vErrors.push(err1);
+            }
+            errors++;
+        }
         for (const key0 in data) {
-            if (!(key0 === "kind")) {
-                const err1 = {
+            if (!(key0 === "kind" || key0 === "empty_color")) {
+                const err2 = {
                     instancePath,
                     schemaPath: "#/additionalProperties",
                     keyword: "additionalProperties",
                     params: { additionalProperty: key0 },
                     message: "must NOT have additional properties",
-                };
-                if (vErrors === null) {
-                    vErrors = [err1];
-                } else {
-                    vErrors.push(err1);
-                }
-                errors++;
-            }
-        }
-        if (data.kind !== undefined) {
-            if ("AutomaticColors" !== data.kind) {
-                const err2 = {
-                    instancePath: instancePath + "/kind",
-                    schemaPath: "#/properties/kind/const",
-                    keyword: "const",
-                    params: { allowedValue: "AutomaticColors" },
-                    message: "must be equal to constant",
                 };
                 if (vErrors === null) {
                     vErrors = [err2];
@@ -3244,8 +3242,102 @@ function validate82(
                 errors++;
             }
         }
+        if (data.kind !== undefined) {
+            if ("AutomaticColors" !== data.kind) {
+                const err3 = {
+                    instancePath: instancePath + "/kind",
+                    schemaPath: "#/properties/kind/const",
+                    keyword: "const",
+                    params: { allowedValue: "AutomaticColors" },
+                    message: "must be equal to constant",
+                };
+                if (vErrors === null) {
+                    vErrors = [err3];
+                } else {
+                    vErrors.push(err3);
+                }
+                errors++;
+            }
+        }
+        if (data.empty_color !== undefined) {
+            let data1 = data.empty_color;
+            const _errs4 = errors;
+            let valid1 = false;
+            let passing0 = null;
+            const _errs5 = errors;
+            if (typeof data1 !== "string") {
+                const err4 = {
+                    instancePath: instancePath + "/empty_color",
+                    schemaPath: "#/properties/empty_color/oneOf/0/type",
+                    keyword: "type",
+                    params: { type: "string" },
+                    message: "must be string",
+                };
+                if (vErrors === null) {
+                    vErrors = [err4];
+                } else {
+                    vErrors.push(err4);
+                }
+                errors++;
+            }
+            var _valid0 = _errs5 === errors;
+            if (_valid0) {
+                valid1 = true;
+                passing0 = 0;
+            }
+            const _errs7 = errors;
+            if (data1 !== null) {
+                const err5 = {
+                    instancePath: instancePath + "/empty_color",
+                    schemaPath: "#/properties/empty_color/oneOf/1/type",
+                    keyword: "type",
+                    params: { type: "null" },
+                    message: "must be null",
+                };
+                if (vErrors === null) {
+                    vErrors = [err5];
+                } else {
+                    vErrors.push(err5);
+                }
+                errors++;
+            }
+            var _valid0 = _errs7 === errors;
+            if (_valid0 && valid1) {
+                valid1 = false;
+                passing0 = [passing0, 1];
+            } else {
+                if (_valid0) {
+                    valid1 = true;
+                    passing0 = 1;
+                }
+            }
+            if (!valid1) {
+                const err6 = {
+                    instancePath: instancePath + "/empty_color",
+                    schemaPath: "#/properties/empty_color/oneOf",
+                    keyword: "oneOf",
+                    params: { passingSchemas: passing0 },
+                    message: "must match exactly one schema in oneOf",
+                };
+                if (vErrors === null) {
+                    vErrors = [err6];
+                } else {
+                    vErrors.push(err6);
+                }
+                errors++;
+            } else {
+                errors = _errs4;
+                if (vErrors !== null) {
+                    if (_errs4) {
+                        vErrors.length = _errs4;
+                    } else {
+                        vErrors = null;
+                    }
+                }
+            }
+        }
     } else {
-        const err3 = {
+        const err7 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -3253,9 +3345,9 @@ function validate82(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err3];
+            vErrors = [err7];
         } else {
-            vErrors.push(err3);
+            vErrors.push(err7);
         }
         errors++;
     }
@@ -35536,31 +35628,29 @@ function validate449(
             }
             errors++;
         }
+        if (data.empty_color === undefined) {
+            const err1 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "empty_color" },
+                message: "must have required property '" + "empty_color" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err1];
+            } else {
+                vErrors.push(err1);
+            }
+            errors++;
+        }
         for (const key0 in data) {
-            if (!(key0 === "kind")) {
-                const err1 = {
+            if (!(key0 === "kind" || key0 === "empty_color")) {
+                const err2 = {
                     instancePath,
                     schemaPath: "#/additionalProperties",
                     keyword: "additionalProperties",
                     params: { additionalProperty: key0 },
                     message: "must NOT have additional properties",
-                };
-                if (vErrors === null) {
-                    vErrors = [err1];
-                } else {
-                    vErrors.push(err1);
-                }
-                errors++;
-            }
-        }
-        if (data.kind !== undefined) {
-            if ("AutomaticColors" !== data.kind) {
-                const err2 = {
-                    instancePath: instancePath + "/kind",
-                    schemaPath: "#/properties/kind/const",
-                    keyword: "const",
-                    params: { allowedValue: "AutomaticColors" },
-                    message: "must be equal to constant",
                 };
                 if (vErrors === null) {
                     vErrors = [err2];
@@ -35570,8 +35660,102 @@ function validate449(
                 errors++;
             }
         }
+        if (data.kind !== undefined) {
+            if ("AutomaticColors" !== data.kind) {
+                const err3 = {
+                    instancePath: instancePath + "/kind",
+                    schemaPath: "#/properties/kind/const",
+                    keyword: "const",
+                    params: { allowedValue: "AutomaticColors" },
+                    message: "must be equal to constant",
+                };
+                if (vErrors === null) {
+                    vErrors = [err3];
+                } else {
+                    vErrors.push(err3);
+                }
+                errors++;
+            }
+        }
+        if (data.empty_color !== undefined) {
+            let data1 = data.empty_color;
+            const _errs4 = errors;
+            let valid1 = false;
+            let passing0 = null;
+            const _errs5 = errors;
+            if (typeof data1 !== "string") {
+                const err4 = {
+                    instancePath: instancePath + "/empty_color",
+                    schemaPath: "#/properties/empty_color/oneOf/0/type",
+                    keyword: "type",
+                    params: { type: "string" },
+                    message: "must be string",
+                };
+                if (vErrors === null) {
+                    vErrors = [err4];
+                } else {
+                    vErrors.push(err4);
+                }
+                errors++;
+            }
+            var _valid0 = _errs5 === errors;
+            if (_valid0) {
+                valid1 = true;
+                passing0 = 0;
+            }
+            const _errs7 = errors;
+            if (data1 !== null) {
+                const err5 = {
+                    instancePath: instancePath + "/empty_color",
+                    schemaPath: "#/properties/empty_color/oneOf/1/type",
+                    keyword: "type",
+                    params: { type: "null" },
+                    message: "must be null",
+                };
+                if (vErrors === null) {
+                    vErrors = [err5];
+                } else {
+                    vErrors.push(err5);
+                }
+                errors++;
+            }
+            var _valid0 = _errs7 === errors;
+            if (_valid0 && valid1) {
+                valid1 = false;
+                passing0 = [passing0, 1];
+            } else {
+                if (_valid0) {
+                    valid1 = true;
+                    passing0 = 1;
+                }
+            }
+            if (!valid1) {
+                const err6 = {
+                    instancePath: instancePath + "/empty_color",
+                    schemaPath: "#/properties/empty_color/oneOf",
+                    keyword: "oneOf",
+                    params: { passingSchemas: passing0 },
+                    message: "must match exactly one schema in oneOf",
+                };
+                if (vErrors === null) {
+                    vErrors = [err6];
+                } else {
+                    vErrors.push(err6);
+                }
+                errors++;
+            } else {
+                errors = _errs4;
+                if (vErrors !== null) {
+                    if (_errs4) {
+                        vErrors.length = _errs4;
+                    } else {
+                        vErrors = null;
+                    }
+                }
+            }
+        }
     } else {
-        const err3 = {
+        const err7 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -35579,9 +35763,9 @@ function validate449(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err3];
+            vErrors = [err7];
         } else {
-            vErrors.push(err3);
+            vErrors.push(err7);
         }
         errors++;
     }
