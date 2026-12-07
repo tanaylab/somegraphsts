@@ -1160,52 +1160,87 @@ static void check_failure(const char *case_name, unsigned n_rows, unsigned n_col
     }
 }
 
-// The failures: an entry which is bad for its metric (constant for the correlation, all zeros for the cosine), only
-// among the kept entries of the other side, or in a tree-reorder; and a negative pre-squared weight of each slant, at
-// its index among all the entries.
-static void test_failures(void) {
-    static const unsigned HIDDEN[1] = {0};
-    uint32_t state = 8U;
+// Whether a merge of a side's tree joins 2 entries at the height 0.
+static bool has_flat_merge(unsigned index, unsigned n_entries, unsigned entry, unsigned other_entry) {
+    const struct placement *placement = &placed[index];
+    for (unsigned merge = 0; merge + 1 < n_entries; merge += 1) {
+        unsigned left = placement->lefts[merge];
+        unsigned right = placement->rights[merge];
+        if (((left == entry && right == other_entry) || (left == other_entry && right == entry)) &&
+            placement->heights[merge] == 0.0F) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The flat entries of a side (constant for the correlation, all zeros for the cosine) are at distance 0 from each
+// other, so a clustered side merges them at the height 0. A tree around a target and a tree-reorder use them too.
+// Whether an entry is flat depends only on the kept entries of the other side.
+static void test_flat_entries(void) {
+    static const unsigned HIDDEN[2] = {0, 1};
+    uint32_t state = 9U;
     fill_random(entries, N_SQUARE * N_SQUARE, &state);
     for (unsigned column = 0; column < N_SQUARE; column += 1) {
         entries[(2 * N_SQUARE) + column] = 0.5F;
+        entries[(5 * N_SQUARE) + column] = 0.75F;
     }
     reset_side(ROWS, SOMEGRAPHS_CLUSTERED_TREE, SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER);
     reset_side(COLUMNS, SOMEGRAPHS_NO_TREE, SOMEGRAPHS_ENTRY_ORDER);
     sides[ROWS].metric = SOMEGRAPHS_CORRELATION_METRIC;
-    check_failure("Failures ConstantRow", N_SQUARE, N_SQUARE, SOMEGRAPHS_BAD_ENTRY_FAILURE, ROWS, 2);
+    place_or_fail("Flat ConstantRows", N_SQUARE, N_SQUARE);
+    if (!has_flat_merge(ROWS, N_SQUARE, 2, 5)) {
+        fail("Flat ConstantRows", "the constant rows aren't merged at the height 0");
+    }
 
     reset_side(ROWS, SOMEGRAPHS_ORDER_TREE, SOMEGRAPHS_ENTRY_ORDER);
     sides[ROWS].metric = SOMEGRAPHS_CORRELATION_METRIC;
-    check_failure("Failures ConstantRowAroundTarget", N_SQUARE, N_SQUARE, SOMEGRAPHS_BAD_ENTRY_FAILURE, ROWS, 2);
+    place_or_fail("Flat ConstantRowsAroundTarget", N_SQUARE, N_SQUARE);
 
     reset_side(ROWS, SOMEGRAPHS_GIVEN_TREE, SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER);
     give_tree(ROWS);
     sides[ROWS].metric = SOMEGRAPHS_CORRELATION_METRIC;
-    check_failure("Failures ConstantRowReorder", N_SQUARE, N_SQUARE, SOMEGRAPHS_BAD_ENTRY_FAILURE, ROWS, 2);
+    place_or_fail("Flat ConstantRowsReorder", N_SQUARE, N_SQUARE);
 
     fill_random(entries, N_SQUARE * N_SQUARE, &state);
     for (unsigned row = 0; row < N_SQUARE; row += 1) {
-        entries[(row * N_SQUARE) + 5] = 0.0F;
+        entries[(row * N_SQUARE) + 3] = 0.0F;
+        entries[(row * N_SQUARE) + 6] = 0.0F;
     }
     reset_side(ROWS, SOMEGRAPHS_NO_TREE, SOMEGRAPHS_ENTRY_ORDER);
     reset_side(COLUMNS, SOMEGRAPHS_CLUSTERED_TREE, SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER);
     sides[COLUMNS].metric = SOMEGRAPHS_COSINE_METRIC;
-    check_failure("Failures ZeroColumn", N_SQUARE, N_SQUARE, SOMEGRAPHS_BAD_ENTRY_FAILURE, COLUMNS, 5);
+    place_or_fail("Flat ZeroColumns", N_SQUARE, N_SQUARE);
+    if (!has_flat_merge(COLUMNS, N_SQUARE, 3, 6)) {
+        fail("Flat ZeroColumns", "the all-zero columns aren't merged at the height 0");
+    }
 
-    // The row 3 is constant only without the hidden column 0.
+    // The rows 1 and 4 are constant only without the hidden columns 0 and 1.
     fill_random(entries, N_SQUARE * N_SQUARE, &state);
-    for (unsigned column = 1; column < N_SQUARE; column += 1) {
-        entries[(3 * N_SQUARE) + column] = 0.25F;
+    for (unsigned column = 2; column < N_SQUARE; column += 1) {
+        entries[(1 * N_SQUARE) + column] = 0.25F;
+        entries[(4 * N_SQUARE) + column] = 0.5F;
     }
     reset_side(ROWS, SOMEGRAPHS_CLUSTERED_TREE, SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER);
     reset_side(COLUMNS, SOMEGRAPHS_NO_TREE, SOMEGRAPHS_ENTRY_ORDER);
     sides[ROWS].metric = SOMEGRAPHS_CORRELATION_METRIC;
-    hide(COLUMNS, N_SQUARE, 1, HIDDEN);
+    hide(COLUMNS, N_SQUARE, 2, HIDDEN);
     sides[COLUMNS].is_hidden_included = true;
-    place_or_fail("Failures ConstantShownRowIncluded", N_SQUARE, N_SQUARE);
+    place_or_fail("Flat ConstantShownRowsIncluded", N_SQUARE, N_SQUARE);
+    if (has_flat_merge(ROWS, N_SQUARE, 1, 4)) {
+        fail("Flat ConstantShownRowsIncluded", "rows which aren't constant are merged at the height 0");
+    }
     sides[COLUMNS].is_hidden_included = false;
-    check_failure("Failures ConstantShownRow", N_SQUARE, N_SQUARE, SOMEGRAPHS_BAD_ENTRY_FAILURE, ROWS, 3);
+    place_or_fail("Flat ConstantShownRows", N_SQUARE, N_SQUARE);
+    if (!has_flat_merge(ROWS, N_SQUARE, 1, 4)) {
+        fail("Flat ConstantShownRows", "the rows constant over the shown columns aren't merged at the height 0");
+    }
+}
+
+// The failures: a negative pre-squared weight of each slant, at its index among all the entries.
+static void test_failures(void) {
+    static const unsigned HIDDEN[1] = {0};
+    uint32_t state = 8U;
 
     // A negative weight at row 2, column 3 of the entries, and at the same place of the `arrange_by` matrices.
     fill_random(entries, N_SQUARE * N_SQUARE, &state);
@@ -1369,6 +1404,7 @@ int main(int argc, char **argv) {
     test_numbered_reorder();
     test_gruvaeus_wainer_start();
     test_slants();
+    test_flat_entries();
     test_failures();
     test_huge_sides();
 

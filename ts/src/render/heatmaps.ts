@@ -455,9 +455,6 @@ function validate_heatmap_combination(graph: HeatmapGraph): void {
             validate_pre_squared_values(graph, side);
         }
     }
-    for (const side of HEATMAP_SIDES) {
-        validate_distanced_entries(graph, sources_per_side, side);
-    }
 }
 
 /**
@@ -471,77 +468,6 @@ export function heatmap_sides_sources(graph: HeatmapGraph): Readonly<Record<Heat
         rows: side_sources(graph.data.rows, graph.configuration.rows),
         columns: side_sources(graph.data.columns, graph.configuration.columns),
     };
-}
-
-// The side whose mask and `include_hidden` cut a side: the other side, if the side copies it, or else the side itself.
-function mask_owner(sources_per_side: Readonly<Record<HeatmapSide, SideSources>>, side: HeatmapSide): HeatmapSide {
-    return is_copy(sources_per_side[side]) ? other_side(side) : side;
-}
-
-// The mask which leaves the hidden entries of a side out of the placement, or `null` if they take part (see
-// `HeatmapSideConfiguration.include_hidden`). A side which copies the other side is cut as the other side is. If it has
-// a given tree, the tree still keeps all the entries, and is ordered toward the other side's full final order. A side
-// which doesn't copy is cut by its own mask, unless it has a given tree.
-function placement_mask(
-    graph: HeatmapGraph,
-    sources_per_side: Readonly<Record<HeatmapSide, SideSources>>,
-    side: HeatmapSide,
-): readonly boolean[] | null {
-    const owner = mask_owner(sources_per_side, side);
-    if (graph.configuration[owner].include_hidden || sources_per_side[owner].tree_source === "GivenTree") {
-        return null;
-    }
-    return graph.data[owner].entities.mask;
-}
-
-// Validate that each entry whose distances a side computes has them in the side's metric: it isn't constant for the
-// correlation, nor all zeros for the cosine. The entries are seen as Float32 values, as the distances see them. The
-// entries hidden by either side, whose hidden entries don't take part in the placement, are left out.
-function validate_distanced_entries(
-    graph: HeatmapGraph,
-    sources_per_side: Readonly<Record<HeatmapSide, SideSources>>,
-    side: HeatmapSide,
-): void {
-    const metric = graph.configuration[side].metric;
-    if (!is_distanced(sources_per_side[side]) || (metric !== "CorrelationMetric" && metric !== "CosineMetric")) {
-        return;
-    }
-    const other = other_side(side);
-    const arrange_by = graph.data[side].arrangement.arrange_by;
-    const matrix = arrange_by ?? entries_matrix(graph);
-    const mask = placement_mask(graph, sources_per_side, side);
-    const features_mask = arrange_by === null ? placement_mask(graph, sources_per_side, other) : null;
-    for (let entry = 0; entry < matrix[side]; entry += 1) {
-        if (mask?.[entry] === false) {
-            continue;
-        }
-        let first_value: number | null = null;
-        let is_bad = true;
-        for (let feature = 0; feature < matrix[other] && is_bad; feature += 1) {
-            if (features_mask?.[feature] !== false) {
-                const value = Math.fround(
-                    side === "rows" ? matrix_entry(matrix, entry, feature) : matrix_entry(matrix, feature, entry),
-                );
-                first_value ??= value;
-                is_bad = metric === "CosineMetric" ? value === 0 : value === first_value;
-            }
-        }
-        if (is_bad) {
-            const where: Where =
-                arrange_by === null ? ["data", "entries", "matrix"] : ["data", side, "arrangement", "arrange_by"];
-            const without_hidden =
-                features_mask === null
-                    ? ""
-                    : `\nwithout the ${other} hidden by ` +
-                      location(["data", mask_owner(sources_per_side, other), "entities", "mask"]);
-            throw new InvalidGraphError(
-                where,
-                `${metric === "CosineMetric" ? "all-zero" : "constant"} ${side === "rows" ? "row" : "column"} ` +
-                    `${String(entry)} of ${location(where)}\n` +
-                    `for ${location(["configuration", side, "metric"])}: ${metric}${without_hidden}`,
-            );
-        }
-    }
 }
 
 // Validate that the values which a side slants as pre-squared (its `arrange_by`, or the entries) are at least 0, since

@@ -229,17 +229,14 @@ static enum choice nearest_choice(const struct entries *entries, const struct en
 // parent is visited. The reversals are flags, which writing the order applies, so the whole is linear in the number of
 // entries (beyond the distances).
 SOMEGRAPHS_EXPORT(somegraphs_gruvaeus_wainer_order_f32)
-int somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entries, unsigned n_features,
-                                         enum somegraphs_metric metric, unsigned *lefts, unsigned *rights,
-                                         const unsigned *sizes, void *workspace, unsigned *order) {
-    double *entries_workspace = workspace;
-    int bad_entry = prepare_entries(values, n_entries, n_features, metric, entries_workspace);
-    if (bad_entry >= 0) {
-        return bad_entry;
-    }
+void somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entries, unsigned n_features,
+                                          enum somegraphs_metric metric, unsigned *lefts, unsigned *rights,
+                                          const unsigned *sizes, void *workspace, unsigned *order) {
     if (n_entries < 2) {
-        return -1;
+        return;
     }
+    double *entries_workspace = workspace;
+    prepare_entries(values, n_entries, n_features, metric, entries_workspace);
     unsigned *positions = (unsigned *)(void *)(entries_workspace + ((size_t)n_entries * (n_features + 1)));
     unsigned *firsts = positions + n_entries;
     unsigned *flags = firsts + n_entries;
@@ -262,7 +259,6 @@ int somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entries
         ends.lasts[merge] = last_end(&ends, second_node);
     }
     write_reoriented_order(n_entries, lefts, rights, sizes, flags, firsts, order);
-    return -1;
 }
 
 // The codes which order the leaves before their base positions: the numbered groups and subgroups (each `NULL` if not

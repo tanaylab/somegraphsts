@@ -131,31 +131,44 @@ static void centred_dots(const double *left, const double *const *rights, unsign
     }
 }
 
+// Whether all the values are equal to the first one.
+static bool is_constant(const float *values, unsigned n_values) {
+    for (unsigned index = 1; index < n_values; index += 1) {
+        if (values[index] != values[0]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Fill the entries centred on their means (if centred, otherwise as they are) in Float64, and their norms. Each entry
-// is centred once, so each pair needs only a dot product. Return the index of the first entry whose norm is 0, or -1 if
-// there is none.
-static int centre_entries(const float *values, unsigned n_entries, unsigned n_features, bool is_centred, double *norms,
-                          double *centred) {
+// is centred once, so each pair needs only a dot product. A constant entry is centred on its first value, so its
+// centred values and its norm are exactly 0.
+static void centre_entries(const float *values, unsigned n_entries, unsigned n_features, bool is_centred, double *norms,
+                           double *centred) {
     for (unsigned entry = 0; entry < n_entries; entry += 1) {
         const float *entry_values = values + ((size_t)entry * n_features);
         double *entry_centred = centred + ((size_t)entry * n_features);
         double mean = 0.0;
         if (is_centred && n_features > 0) {
-            mean = somegraphs_sum_f32(entry_values, n_features) / (double)n_features;
+            mean = is_constant(entry_values, n_features)
+                       ? (double)entry_values[0]
+                       : somegraphs_sum_f32(entry_values, n_features) / (double)n_features;
         }
         for (unsigned feature = 0; feature < n_features; feature += 1) {
             entry_centred[feature] = (double)entry_values[feature] - mean;
         }
         norms[entry] = __builtin_sqrt(centred_dot(entry_centred, entry_centred, n_features));
-        if (norms[entry] == 0.0) {
-            return (int)entry;
-        }
     }
-    return -1;
 }
 
-// The cosine distance given the dot product and the norms of 2 entries, at least 0.
+// The cosine distance given the dot product and the norms of 2 entries, at least 0. The norm of a flat entry is exactly
+// 0: a constant one for the correlation, an all-zero one for the cosine. Every other entry has a positive norm. Two
+// flat entries are at distance 0, and a flat entry is at distance 1 from any other entry.
 static inline float cosine_distance(double dot, double left_norm, double right_norm) {
+    if (left_norm == 0.0 || right_norm == 0.0) {
+        return left_norm == right_norm ? 0.0F : 1.0F;
+    }
     double distance = 1.0 - (dot / (left_norm * right_norm));
     return (float)(distance < 0.0 ? 0.0 : distance);
 }
@@ -190,16 +203,17 @@ static void cosine_distances(const double *norms, const double *centred, unsigne
 }
 
 // The workspace holds the norm of each entry, then the centred entries.
-int prepare_entries(const float *values, unsigned n_entries, unsigned n_features, enum somegraphs_metric metric,
-                    double *workspace) {
+void prepare_entries(const float *values, unsigned n_entries, unsigned n_features, enum somegraphs_metric metric,
+                     double *workspace) {
     switch (metric) {
     case SOMEGRAPHS_EUCLIDEAN_METRIC:
     case SOMEGRAPHS_MANHATTAN_METRIC:
-        return -1;
+        return;
     case SOMEGRAPHS_CORRELATION_METRIC:
     case SOMEGRAPHS_COSINE_METRIC:
-        return centre_entries(values, n_entries, n_features, metric == SOMEGRAPHS_CORRELATION_METRIC, workspace,
-                              workspace + n_entries);
+        centre_entries(values, n_entries, n_features, metric == SOMEGRAPHS_CORRELATION_METRIC, workspace,
+                       workspace + n_entries);
+        return;
     }
     __builtin_trap(); // UNTESTED
 }
@@ -226,16 +240,12 @@ float entries_distance(const float *values, unsigned n_entries, unsigned n_featu
 
 // Each distance is computed once, for the upper triangle, and mirrored to the lower one as it is written.
 SOMEGRAPHS_EXPORT(somegraphs_pairwise_distances_f32)
-int somegraphs_pairwise_distances_f32(const float *values, unsigned n_entries, unsigned n_features,
-                                      enum somegraphs_metric metric, double *workspace, float *distances) {
-    int bad_entry = prepare_entries(values, n_entries, n_features, metric, workspace);
-    if (bad_entry >= 0) {
-        return bad_entry;
-    }
+void somegraphs_pairwise_distances_f32(const float *values, unsigned n_entries, unsigned n_features,
+                                       enum somegraphs_metric metric, double *workspace, float *distances) {
+    prepare_entries(values, n_entries, n_features, metric, workspace);
     if (metric == SOMEGRAPHS_CORRELATION_METRIC || metric == SOMEGRAPHS_COSINE_METRIC) {
         cosine_distances(workspace, workspace + n_entries, n_entries, n_features, distances);
     } else {
         difference_distances(values, n_entries, n_features, metric == SOMEGRAPHS_EUCLIDEAN_METRIC, distances);
     }
-    return -1;
 }

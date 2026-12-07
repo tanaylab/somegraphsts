@@ -26,7 +26,8 @@ double somegraphs_sum_f32(const float *values, unsigned n_values);
 /**
  * @brief The metrics of the distances between the entries of a heatmap side.
  *
- * These are the values of the schema's `HeatmapMetric`. Each is the same metric as one of Distances.jl's.
+ * These are the values of the schema's `HeatmapMetric`. Each is the same metric as one of Distances.jl's. Only the
+ * distances of a flat entry differ (see `somegraphs_pairwise_distances_f32`), which Distances.jl gives as NaN.
  */
 enum somegraphs_metric {
     /** The square root of the sum of the squared differences (Distances.jl's `Euclidean`). */
@@ -54,9 +55,10 @@ enum somegraphs_metric {
  * distances may cancel, so their products and sums are all in Float64. Only the distances are rounded to Float32.
  *
  * The correlation centres each entry on its mean, then takes the cosine distance of the centred entries. A constant
- * entry has no correlation, and an all-zero entry has no cosine similarity. Such an entry is a bad entry for its
- * metric. If there is one, nothing is written to the distances, and the result is the index of the first bad entry. The
- * caller must check the result.
+ * entry has no correlation, and an all-zero entry has no cosine similarity. Such an entry is flat for its metric. Two
+ * flat entries are at distance 0, and a flat entry is at distance 1 from any other entry, so the flat entries cluster
+ * together. Whether an entry is flat is decided exactly: a constant entry's values are all equal, and an all-zero
+ * entry's values are all 0.
  *
  * @param values The entries by features matrix of the values, which must be finite.
  * @param n_entries The number of entries.
@@ -65,10 +67,9 @@ enum somegraphs_metric {
  * @param workspace Room for `n_entries * (n_features + 1)` Float64 values: the norm of each entry, and the entries
  *     centred in Float64. Only the correlation and cosine metrics use it.
  * @param distances The entries by entries matrix to fill with the distances.
- * @return -1 if the distances were computed, otherwise the index of the first bad entry.
  */
-int somegraphs_pairwise_distances_f32(const float *values, unsigned n_entries, unsigned n_features,
-                                      enum somegraphs_metric metric, double *workspace, float *distances);
+void somegraphs_pairwise_distances_f32(const float *values, unsigned n_entries, unsigned n_features,
+                                       enum somegraphs_metric metric, double *workspace, float *distances);
 
 /**
  * @brief The linkages of a hierarchical clustering.
@@ -272,9 +273,7 @@ void somegraphs_r_compatible_order_f32(unsigned n_entries, unsigned *lefts, unsi
  *
  * Only the distances between the leaves which meet are computed, at most 4 per merge. Each is bit-identical to the
  * entry of the matrix of `somegraphs_pairwise_distances_f32`. Ward's linkage uses the same unsquared distances, since
- * squaring them keeps their order. The merges are reoriented to the new order (see `somegraphs_left_first_order`). A
- * bad entry for the metric (see `somegraphs_pairwise_distances_f32`) leaves the order and the merges unchanged, and the
- * result is its index. The caller must check the result.
+ * squaring them keeps their order. The merges are reoriented to the new order (see `somegraphs_left_first_order`).
  *
  * @param values The entries by features matrix of the values, which must be finite.
  * @param n_entries The number of entries (leaves).
@@ -286,12 +285,11 @@ void somegraphs_r_compatible_order_f32(unsigned n_entries, unsigned *lefts, unsi
  * @param workspace Room for `n_entries * (n_features + 4)` Float64 values: the entries centred in Float64 and their
  *     norms (only for the correlation and cosine metrics), then the state of the nodes.
  * @param order The current order of the leaves, which says which node of each merge is first. It is replaced by the new
- *     order, unless there is a bad entry.
- * @return -1 if the order was replaced, otherwise the index of the first bad entry.
+ *     order.
  */
-int somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entries, unsigned n_features,
-                                         enum somegraphs_metric metric, unsigned *lefts, unsigned *rights,
-                                         const unsigned *sizes, void *workspace, unsigned *order);
+void somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entries, unsigned n_features,
+                                          enum somegraphs_metric metric, unsigned *lefts, unsigned *rights,
+                                          const unsigned *sizes, void *workspace, unsigned *order);
 
 /**
  * @brief Order the branches of a tree toward target positions of its leaves.
@@ -451,15 +449,10 @@ enum somegraphs_placement_failure {
     /** The heatmap was placed. */
     SOMEGRAPHS_PLACED = 0,
     /**
-     * An entry is bad for the metric of its side (see `somegraphs_pairwise_distances_f32`). The index is of the entry,
-     * along its side.
-     */
-    SOMEGRAPHS_BAD_ENTRY_FAILURE = 1,
-    /**
      * A pre-squared value of a slant is negative. The index is of the value in the slanted matrix, row by row: the
      * side's `arrange_by` matrix, or the entries.
      */
-    SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE = 2,
+    SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE = 1,
 };
 
 /**

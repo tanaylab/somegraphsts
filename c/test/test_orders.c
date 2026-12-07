@@ -89,9 +89,9 @@ static void fill_values(unsigned n_entries, unsigned n_features, bool is_integra
     }
 }
 
-// Fill the distances of the entries in a metric. Return -1, or the index of the first bad entry.
-static int fill_distances(unsigned n_entries, unsigned n_features, enum somegraphs_metric metric) {
-    return somegraphs_pairwise_distances_f32(values, n_entries, n_features, metric, distances_workspace, distances);
+// Fill the distances of the entries in a metric.
+static void fill_distances(unsigned n_entries, unsigned n_features, enum somegraphs_metric metric) {
+    somegraphs_pairwise_distances_f32(values, n_entries, n_features, metric, distances_workspace, distances);
 }
 
 // Cluster the entries by their Euclidean distances, with levels of groups.
@@ -424,33 +424,22 @@ static size_t gruvaeus_wainer_workspace_size(unsigned n_entries, unsigned n_feat
     return (size_t)n_entries * (n_features + 4);
 }
 
-// Order the current order by Gruvaeus-Wainer, checking it against the reference, or the bad entry against that of the
-// distances. The distances must be those of the metric.
-static void check_gruvaeus_wainer(unsigned metric_index, unsigned n_entries, unsigned n_features, int bad_entry,
+// Order the current order by Gruvaeus-Wainer, checking it against the reference. The distances must be those of the
+// metric.
+static void check_gruvaeus_wainer(unsigned metric_index, unsigned n_entries, unsigned n_features,
                                   const char *case_name) {
     size_t workspace_size = gruvaeus_wainer_workspace_size(n_entries, n_features);
     memcpy(order, current, sizeof(unsigned) * n_entries);
     mark_ends(n_entries, workspace_size);
-    int result = somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts,
-                                                      rights, sizes, workspace, order);
-    if (result != bad_entry) {
-        char problem[64];
-        snprintf(problem, sizeof(problem), "%s: expected the result %d, got %d", METRIC_NAMES[metric_index], bad_entry,
-                 result);
-        fail("GruvaeusWainer", case_name, n_entries, problem);
-        return;
-    }
-    if (bad_entry >= 0) {
-        memcpy(expected, current, sizeof(unsigned) * n_entries);
-    } else {
-        reference_gruvaeus_wainer(n_entries);
-    }
-    check_order("GruvaeusWainer", case_name, n_entries, workspace_size, bad_entry < 0);
+    somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts, rights, sizes,
+                                         workspace, order);
+    reference_gruvaeus_wainer(n_entries);
+    check_order("GruvaeusWainer", case_name, n_entries, workspace_size, true);
 }
 
 // The Gruvaeus-Wainer order of every kind of tree, in every metric, against the plain one (from the matrix of the
 // distances, so each distance must be bit-identical to the matrix's). The integral values have many equal distances,
-// which check the order of the choices. Bad entries give the same result as for the distances.
+// which check the order of the choices. With few features, many of them are flat for the correlation or the cosine.
 static void test_gruvaeus_wainer(void) {
     uint32_t state = 3U;
     for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
@@ -462,19 +451,20 @@ static void test_gruvaeus_wainer(void) {
                     unsigned kind = case_index % N_TREE_KINDS;
                     fill_values(n_entries, n_features, case_index >= N_TREE_KINDS, &state);
                     make_tree((enum tree_kind)kind, n_entries, n_features, &state);
-                    int bad_entry = fill_distances(n_entries, n_features, METRICS[metric_index]);
+                    fill_distances(n_entries, n_features, METRICS[metric_index]);
                     left_first_current(n_entries);
-                    check_gruvaeus_wainer(metric_index, n_entries, n_features, bad_entry, TREE_NAMES[kind]);
+                    check_gruvaeus_wainer(metric_index, n_entries, n_features, TREE_NAMES[kind]);
                     random_current(n_entries, &state);
-                    check_gruvaeus_wainer(metric_index, n_entries, n_features, bad_entry, TREE_NAMES[kind]);
+                    check_gruvaeus_wainer(metric_index, n_entries, n_features, TREE_NAMES[kind]);
                 }
             }
         }
     }
 }
 
-// The first constant entry is bad for the correlation, and the first all-zero entry for the cosine. The order stays.
-static void test_gruvaeus_wainer_bad_entries(void) {
+// The constant entries 2 and 3 are flat for the correlation, and the all-zero entry 3 for the cosine. The leaves meet
+// by the same distances as in the matrix.
+static void test_gruvaeus_wainer_flat_entries(void) {
     const unsigned n_entries = 6;
     const unsigned n_features = 5;
     uint32_t state = 4U;
@@ -485,10 +475,9 @@ static void test_gruvaeus_wainer_bad_entries(void) {
     }
     make_tree(RANDOM_TREE, n_entries, n_features, &state);
     random_current(n_entries, &state);
-    const int bad_entries[N_METRICS] = {-1, 2, 3, -1};
     for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
         fill_distances(n_entries, n_features, METRICS[metric_index]);
-        check_gruvaeus_wainer(metric_index, n_entries, n_features, bad_entries[metric_index], "BadEntries");
+        check_gruvaeus_wainer(metric_index, n_entries, n_features, "FlatEntries");
     }
 }
 
@@ -512,7 +501,7 @@ static void relabel_entries(unsigned n_entries, unsigned n_features, const unsig
 }
 
 // Relabelling the entries relabels the Gruvaeus-Wainer order, even with equal distances. Without equal distances,
-// reversing the current order reverses the Gruvaeus-Wainer order. There are enough features for no entry to be bad.
+// reversing the current order reverses the Gruvaeus-Wainer order.
 static void test_gruvaeus_wainer_invariance(void) {
     const unsigned n_entries = MAX_ENTRIES;
     const unsigned n_features = MAX_FEATURES;
@@ -529,10 +518,8 @@ static void test_gruvaeus_wainer_invariance(void) {
             memcpy(given_rights, rights, sizeof(unsigned) * (n_entries - 1));
             memcpy(given_order, current, sizeof(unsigned) * n_entries);
             memcpy(order, current, sizeof(unsigned) * n_entries);
-            if (somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts,
-                                                     rights, sizes, workspace, order) != -1) {
-                fail("GruvaeusWainer", "RelabelledEntries", n_entries, "a bad entry");
-            }
+            somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts, rights,
+                                                 sizes, workspace, order);
             unsigned given_result[MAX_ENTRIES];
             memcpy(given_result, order, sizeof(unsigned) * n_entries);
 
@@ -798,17 +785,17 @@ static void cluster_determinism(unsigned n_entries, unsigned n_features, const s
     cluster_entries(n_entries, n_features, SOMEGRAPHS_WARD_LINKAGE, levels->groups_level, levels->subgroups_level);
 }
 
-// Print the Gruvaeus-Wainer order (or the bad entry) of each metric for each size of the determinism inputs.
+// Print the Gruvaeus-Wainer order of each metric for each size of the determinism inputs.
 static void print_gruvaeus_wainer(unsigned n_entries) {
     for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
         for (unsigned features_index = 0; features_index < DETERMINISM_N_FEATURES_SIZES; features_index += 1) {
             unsigned n_features = DETERMINISM_N_FEATURES[features_index];
             cluster_determinism(n_entries, n_features, &LEVELS[0]);
             somegraphs_left_first_order(n_entries, lefts, rights, sizes, workspace, order);
-            int result = somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index],
-                                                              lefts, rights, sizes, workspace, order);
-            printf("GruvaeusWainer %s %u %u %d", METRIC_NAMES[metric_index], n_entries, n_features, result);
-            print_order(result == -1 ? n_entries : 0);
+            somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts, rights,
+                                                 sizes, workspace, order);
+            printf("GruvaeusWainer %s %u %u", METRIC_NAMES[metric_index], n_entries, n_features);
+            print_order(n_entries);
         }
     }
 }
@@ -847,7 +834,7 @@ int main(int argc, char **argv) {
     test_left_first();
     test_r_compatible();
     test_gruvaeus_wainer();
-    test_gruvaeus_wainer_bad_entries();
+    test_gruvaeus_wainer_flat_entries();
     test_gruvaeus_wainer_invariance();
     test_positions();
     test_positions_ties();

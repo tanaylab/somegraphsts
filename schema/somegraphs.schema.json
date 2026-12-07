@@ -2287,7 +2287,7 @@
             "enum": ["SingleLinkage", "AverageLinkage", "CompleteLinkage", "WardLinkage", "WardPreSquaredLinkage"]
         },
         "HeatmapMetric": {
-            "description": "Specify the distance metric to use when clustering a heatmap side:\n\n  - `EuclideanMetric` is the straight-line distance (the default).\n  - `CorrelationMetric` is 1 minus the Pearson correlation.\n  - `CosineMetric` is 1 minus the cosine similarity.\n  - `ManhattanMetric` is the sum of the absolute differences.",
+            "description": "Specify the distance metric to use when clustering a heatmap side:\n\n  - `EuclideanMetric` is the straight-line distance (the default).\n  - `CorrelationMetric` is 1 minus the Pearson correlation.\n  - `CosineMetric` is 1 minus the cosine similarity.\n  - `ManhattanMetric` is the sum of the absolute differences.\n\nA constant entry has no correlation, and an all-zero entry has no cosine similarity. Two constant entries (for `CorrelationMetric`), or two all-zero entries (for `CosineMetric`), are at distance 0. Such an entry is at distance 1 from any other entry. So these entries cluster together. Only the values which take part in the placement count: when the other side is cut, its hidden entries are left out (see {HeatmapSideConfiguration}).",
             "type": "string",
             "enum": ["EuclideanMetric", "CorrelationMetric", "CosineMetric", "ManhattanMetric"]
         },

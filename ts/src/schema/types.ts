@@ -8425,6 +8425,11 @@ export type HeatmapLinkage =
  *   - `CorrelationMetric` is 1 minus the Pearson correlation.
  *   - `CosineMetric` is 1 minus the cosine similarity.
  *   - `ManhattanMetric` is the sum of the absolute differences.
+ *
+ * A constant entry has no correlation, and an all-zero entry has no cosine similarity. Two constant entries (for
+ * `CorrelationMetric`), or two all-zero entries (for `CosineMetric`), are at distance 0. Such an entry is at distance 1
+ * from any other entry. So these entries cluster together. Only the values which take part in the placement count: when
+ * the other side is cut, its hidden entries are left out (see {@link HeatmapSideConfiguration}).
  */
 export type HeatmapMetric = "EuclideanMetric" | "CorrelationMetric" | "CosineMetric" | "ManhattanMetric";
 

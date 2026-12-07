@@ -17,7 +17,7 @@ interface SomeGraphsExports {
         metric: number,
         workspace: number,
         distances: number,
-    ): number;
+    ): void;
     somegraphs_cluster_f32(
         distances: number,
         n_entries: number,
@@ -71,7 +71,7 @@ interface SomeGraphsExports {
         sizes: number,
         workspace: number,
         order: number,
-    ): number;
+    ): void;
     somegraphs_positions_order(
         n_entries: number,
         lefts: number,
@@ -163,12 +163,6 @@ const GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY = 4;
 // The number of 64-bit values of the workspace of `somegraphs_positions_order` per entry.
 const POSITIONS_WORKSPACE_PER_ENTRY = 4;
 
-// What makes an entry bad for each metric which can have bad entries.
-const BAD_ENTRIES: ReadonlyMap<HeatmapMetric, string> = new Map([
-    ["CorrelationMetric", "constant"],
-    ["CosineMetric", "all zeros"],
-]);
-
 // The module's exports, and the offset of the scratch region past the module's own data, which every call reuses.
 interface SomeGraphsModule {
     exports: SomeGraphsExports;
@@ -230,14 +224,15 @@ export async function sum_float32(values: Float32Array): Promise<number> {
  * of a column-major matrix are such entries. The distances are the full symmetric matrix of entries by entries, with a
  * zero diagonal. Each distance is computed directly from the features of its 2 entries, in a fixed order, so it is the
  * same in every browser and on every server (see `somegraphs_pairwise_distances_f32` in the C API for the precision).
+ * An entry which is constant (for the correlation) or all zeros (for the cosine) is flat. Two flat entries are at
+ * distance 0, and a flat entry is at distance 1 from any other entry.
  *
  * @param values The entries by features matrix of the values, which must be finite.
  * @param n_entries The number of entries.
  * @param n_features The number of features of each entry.
  * @param metric The metric of the distances.
  * @returns The entries by entries matrix of the distances.
- * @throws If there aren't `n_entries` times `n_features` values. Also if an entry is constant (for the correlation) or
- *     all zeros (for the cosine), since it has no distance in that metric.
+ * @throws If there aren't `n_entries` times `n_features` values.
  */
 export async function pairwise_distances(
     values: Float32Array,
@@ -267,7 +262,7 @@ export async function pairwise_distances(
     const values_offset = workspace_offset + workspace_bytes;
     const distances_offset = values_offset + values.byteLength;
     new Float32Array(module.exports.memory.buffer, values_offset, values.length).set(values);
-    const bad_entry = module.exports.somegraphs_pairwise_distances_f32(
+    module.exports.somegraphs_pairwise_distances_f32(
         values_offset,
         n_entries,
         n_features,
@@ -275,19 +270,7 @@ export async function pairwise_distances(
         workspace_offset,
         distances_offset,
     );
-    if (bad_entry >= 0) {
-        throw bad_entry_error(metric, bad_entry);
-    }
     return new Float32Array(module.exports.memory.buffer, distances_offset, distances_length).slice();
-}
-
-// The error of a bad entry for a metric.
-function bad_entry_error(metric: HeatmapMetric, bad_entry: number): Error {
-    const problem = BAD_ENTRIES.get(metric);
-    if (problem === undefined) {
-        return new Error(`internal error: a bad entry for the ${metric} distances`); // UNTESTED
-    }
-    return new Error(`can't compute the ${metric} distances: the entry at index ${String(bad_entry)} is ${problem}`);
 }
 
 /**
@@ -728,7 +711,7 @@ export async function r_compatible_order(merges: TreeMerges, n_entries: number):
  * @param metric The metric of the distances.
  * @returns The tree with the node of each merge which comes first on its left, and its order.
  * @throws If there aren't `n_entries - 1` merges (none for no entries), `n_entries` leaves in the order, or `n_entries`
- *     times `n_features` values. Also if an entry is constant (for the correlation) or all zeros (for the cosine).
+ *     times `n_features` values.
  */
 export async function gruvaeus_wainer_order(
     merges: TreeMerges,
@@ -752,7 +735,7 @@ export async function gruvaeus_wainer_order(
     const offsets = copy_tree(module, workspace_offset + workspace_bytes, merges, n_entries, order);
     const values_offset = workspace_offset + workspace_bytes + tree_bytes(n_entries);
     new Float32Array(module.exports.memory.buffer, values_offset, values.length).set(values);
-    const bad_entry = module.exports.somegraphs_gruvaeus_wainer_order_f32(
+    module.exports.somegraphs_gruvaeus_wainer_order_f32(
         values_offset,
         n_entries,
         n_features,
@@ -763,9 +746,6 @@ export async function gruvaeus_wainer_order(
         workspace_offset,
         offsets.order,
     );
-    if (bad_entry >= 0) {
-        throw bad_entry_error(metric, bad_entry);
-    }
     return written_tree(module, offsets, merges, n_entries);
 }
 
@@ -901,8 +881,7 @@ const SIDE_FIELDS = {
 const SIDE_FIELDS_COUNT = 23;
 
 // The values of the C `enum somegraphs_placement_failure`.
-const BAD_ENTRY_FAILURE = 1;
-const NEGATIVE_WEIGHT_FAILURE = 2;
+const NEGATIVE_WEIGHT_FAILURE = 1;
 
 // The most bytes of the memory of a WebAssembly module, whose addresses are 32 bits.
 const MAX_MEMORY_BYTES = 2 ** 32;
@@ -1016,8 +995,7 @@ interface SideOffsets {
  *     grows.
  * @returns The placements of the rows and the columns.
  * @throws If the data of a side doesn't fit its number of entries. Also if the placement needs more memory than the
- *     module can have, or the memory can't grow. Also if an entry is bad for its side's metric (constant for the
- *     correlation, all zeros for the cosine), or a pre-squared value of a slant is negative.
+ *     module can have, or the memory can't grow. Also if a pre-squared value of a slant is negative.
  */
 export async function place_heatmap_arrays(
     inputs: HeatmapInputs,
@@ -1099,7 +1077,7 @@ export async function place_heatmap_arrays(
     );
     if (failure !== 0) {
         const [side_index = 0, index = 0] = new Uint32Array(module.exports.memory.buffer, failure_offset, 2);
-        throw placement_failure_error(inputs, failure, HEATMAP_SIDES[side_index] ?? "rows", index);
+        throw placement_failure_error(failure, HEATMAP_SIDES[side_index] ?? "rows", index);
     }
     return {
         rows: written_side(module, inputs.rows, offsets.rows, entries.rows),
@@ -1275,14 +1253,7 @@ function written_side(
 }
 
 // The error of a failure of `somegraphs_place_heatmap_f32` of a side, at an index.
-function placement_failure_error(inputs: HeatmapInputs, failure: number, side: HeatmapSide, index: number): Error {
-    if (failure === BAD_ENTRY_FAILURE) {
-        const metric = inputs[side].metric;
-        return new Error(
-            `can't compute the ${metric} distances of the heatmap ${side}: ` +
-                `the entry at index ${String(index)} is ${BAD_ENTRIES.get(metric) ?? "bad"}`,
-        );
-    }
+function placement_failure_error(failure: number, side: HeatmapSide, index: number): Error {
     if (failure === NEGATIVE_WEIGHT_FAILURE) {
         return new Error(
             `can't slant the pre-squared values of the heatmap ${side}: ` +

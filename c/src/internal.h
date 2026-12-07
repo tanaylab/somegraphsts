@@ -48,18 +48,17 @@ void merge_sort(unsigned *items, unsigned n_items, unsigned *buffer, is_before_f
 /**
  * @brief Prepare the entries for computing their distances one pair at a time (see `entries_distance`).
  *
- * The correlation and cosine metrics fill the workspace, as `somegraphs_pairwise_distances_f32` does. They find the
- * same bad entry, if there is one. The other metrics need nothing.
+ * The correlation and cosine metrics fill the workspace, as `somegraphs_pairwise_distances_f32` does. The other metrics
+ * need nothing.
  *
  * @param values The entries by features matrix of the values.
  * @param n_entries The number of entries.
  * @param n_features The number of features of each entry.
  * @param metric The metric of the distances. Any other value traps.
  * @param workspace Room for `n_entries * (n_features + 1)` Float64 values.
- * @return -1 if the entries are ready, otherwise the index of the first bad entry.
  */
-int prepare_entries(const float *values, unsigned n_entries, unsigned n_features, enum somegraphs_metric metric,
-                    double *workspace);
+void prepare_entries(const float *values, unsigned n_entries, unsigned n_features, enum somegraphs_metric metric,
+                     double *workspace);
 
 /**
  * @brief The distance between 2 entries.

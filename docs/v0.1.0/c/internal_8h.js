@@ -6,6 +6,6 @@ var internal_8h =
     [ "entries_distance", "internal_8h.html#a08010735c591a98352ea58f4b44e8896", null ],
     [ "is_segment_over_circle", "internal_8h.html#a5c4c5bd633d8acc74723f7f9f126d7b5", null ],
     [ "merge_sort", "internal_8h.html#a6a67004da6c0aa511878fbbb36c1bda2", null ],
-    [ "prepare_entries", "internal_8h.html#a49af4f0423eaa03271fabe369512df0c", null ],
+    [ "prepare_entries", "internal_8h.html#a9fac03573bbad76c96211c68cae8acb7", null ],
     [ "take", "internal_8h.html#a41de593487a3f5b29631050d5fe7bef9", null ]
 ];

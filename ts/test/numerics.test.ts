@@ -123,14 +123,14 @@ describe("pairwise_distances", () => {
         });
     });
 
-    it("rejects the first constant entry for a correlation, and the first all-zero entry for a cosine", async () => {
+    it("puts flat entries at distance 0 from each other, and at distance 1 from any other entry", async () => {
         const values = new Float32Array([1, 2, 3, 5, 5, 5, 0, 0, 0, 3, 2, 1]);
-        await assert.rejects(pairwise_distances(values, 4, 3, "CorrelationMetric"), {
-            message: "can't compute the CorrelationMetric distances: the entry at index 1 is constant",
-        });
-        await assert.rejects(pairwise_distances(values, 4, 3, "CosineMetric"), {
-            message: "can't compute the CosineMetric distances: the entry at index 2 is all zeros",
-        });
+        assert.deepEqual(
+            upper_triangle(await pairwise_distances(values, 4, 3, "CorrelationMetric"), 4),
+            [1, 1, 2, 0, 1, 1],
+        );
+        const cosine_triangle = upper_triangle(await pairwise_distances(values, 4, 3, "CosineMetric"), 4);
+        assert.deepEqual([cosine_triangle[1], cosine_triangle[3], cosine_triangle[5]], [1, 1, 1]);
         assert.deepEqual(
             upper_triangle(await pairwise_distances(values, 4, 3, "ManhattanMetric"), 4),
             [9, 6, 4, 15, 9, 6],
@@ -493,16 +493,15 @@ describe("gruvaeus_wainer_order", () => {
         assert.deepEqual(await checked_order(reordered, merges), [3, 2, 0, 1]);
     });
 
-    it("rejects the first constant entry for a correlation, and the first all-zero entry for a cosine", async () => {
+    it("joins flat entries, which are at distance 0 from each other", async () => {
         const values = new Float32Array([1, 2, 3, 5, 5, 5, 0, 0, 0, 3, 2, 1]);
         const merges = tree_merges([0, 2, 4], [1, 3, 5], [1, 1, 2], [2, 2, 4]);
         const order = new Uint32Array([0, 1, 2, 3]);
-        await assert.rejects(gruvaeus_wainer_order(merges, 4, order, values, 3, "CorrelationMetric"), {
-            message: "can't compute the CorrelationMetric distances: the entry at index 1 is constant",
-        });
-        await assert.rejects(gruvaeus_wainer_order(merges, 4, order, values, 3, "CosineMetric"), {
-            message: "can't compute the CosineMetric distances: the entry at index 2 is all zeros",
-        });
+        // The constant entries 1 and 2 meet in the middle.
+        assert.deepEqual(
+            await checked_order(gruvaeus_wainer_order(merges, 4, order, values, 3, "CorrelationMetric"), merges),
+            [0, 1, 2, 3],
+        );
         assert.deepEqual(
             await checked_order(gruvaeus_wainer_order(merges, 4, order, values, 3, "ManhattanMetric"), merges),
             [1, 0, 3, 2],
@@ -650,20 +649,7 @@ describe("place_heatmap_arrays", () => {
         assert.equal(placed.columns.tree?.lefts.length, 3);
     });
 
-    it("fails for an entry which is bad for its side's metric, or a negative pre-squared value", async () => {
-        const entries = Matrix.from_rows(HEATMAP_ROWS);
-        await assert.rejects(
-            place_heatmap_arrays({
-                entries,
-                rows: { ...heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder"), metric: "CorrelationMetric" },
-                columns: heatmap_side(null, "EntryOrder"),
-            }),
-            {
-                message:
-                    "can't compute the CorrelationMetric distances of the heatmap rows: " +
-                    "the entry at index 1 is constant",
-            },
-        );
+    it("fails for a negative pre-squared value", async () => {
         await assert.rejects(
             place_heatmap_arrays({
                 entries: Matrix.from_rows(HEATMAP_ROWS.map((row) => row.map((value) => (value === 5 ? -5 : value)))),

@@ -33,9 +33,6 @@ const DETERMINISM_N_FEATURES: readonly number[] = [1, 2, 3, 4, 5, 37, 100];
 // The metrics, in the order of the C `enum somegraphs_metric`.
 const METRICS: readonly HeatmapMetric[] = ["EuclideanMetric", "CorrelationMetric", "CosineMetric", "ManhattanMetric"];
 
-// The index of the bad entry, in the message of the error of `pairwise_distances`.
-const BAD_ENTRY = /: the entry at index (\d+) is /;
-
 // A 32-bit linear congruential generator (Numerical Recipes constants). Each value uses the top 24 bits, which a
 // Float32 holds exactly, scaled to [-1, 1).
 export function determinism_inputs(n_values: number): Float32Array {
@@ -69,25 +66,15 @@ async function print_sums(): Promise<void> {
     }
 }
 
-// Print the result and the bit patterns of the distances of each metric for each size, as `test_distances --print`
-// does. The result is -1, or the index of the bad entry.
+// Print the bit patterns of the distances of each metric for each size, as `test_distances --print` does.
 async function print_distances(): Promise<void> {
     for (const metric of METRICS) {
         for (const n_entries of DETERMINISM_N_ENTRIES) {
             for (const n_features of DETERMINISM_N_FEATURES) {
                 const values = determinism_inputs(n_entries * n_features);
-                let line = `${metric} ${String(n_entries)} ${String(n_features)}`;
-                try {
-                    const distances = await pairwise_distances(values, n_entries, n_features, metric);
-                    line += ` -1${Array.from(distances, (distance) => ` ${float32_bits_hex(distance)}`).join("")}`;
-                } catch (error) {
-                    const bad_entry = error instanceof Error ? BAD_ENTRY.exec(error.message)?.[1] : undefined;
-                    if (bad_entry === undefined) {
-                        throw error;
-                    }
-                    line += ` ${bad_entry}`;
-                }
-                console.log(line);
+                const distances = await pairwise_distances(values, n_entries, n_features, metric);
+                const bits = Array.from(distances, (distance) => ` ${float32_bits_hex(distance)}`).join("");
+                console.log(`${metric} ${String(n_entries)} ${String(n_features)}${bits}`);
             }
         }
     }
@@ -277,26 +264,18 @@ function order_text(order: Uint32Array): string {
     return Array.from(order, (leaf) => ` ${String(leaf)}`).join("");
 }
 
-// Print the Gruvaeus-Wainer order (or the bad entry) of each metric for each size of the determinism inputs, as
-// `test_orders --print` does.
+// Print the Gruvaeus-Wainer order of each metric for each size of the determinism inputs, as `test_orders --print`
+// does.
 async function print_gruvaeus_wainer(n_entries: number): Promise<void> {
     for (const metric of METRICS) {
         for (const n_features of DETERMINISM_N_FEATURES) {
             const merges = await determinism_tree(n_entries, n_features, LEVELS[0] as Levels);
             const order = await left_first_order(merges, n_entries);
             const values = determinism_inputs(n_entries * n_features);
-            let line = `GruvaeusWainer ${metric} ${String(n_entries)} ${String(n_features)}`;
-            try {
-                const reordered = await gruvaeus_wainer_order(merges, n_entries, order, values, n_features, metric);
-                line += ` -1${order_text(reordered.order)}`;
-            } catch (error) {
-                const bad_entry = error instanceof Error ? BAD_ENTRY.exec(error.message)?.[1] : undefined;
-                if (bad_entry === undefined) {
-                    throw error;
-                }
-                line += ` ${bad_entry}`;
-            }
-            console.log(line);
+            const reordered = await gruvaeus_wainer_order(merges, n_entries, order, values, n_features, metric);
+            console.log(
+                `GruvaeusWainer ${metric} ${String(n_entries)} ${String(n_features)}${order_text(reordered.order)}`,
+            );
         }
     }
 }
@@ -409,9 +388,12 @@ function placed_side_text(placed: SidePlacementArrays): string {
     return text;
 }
 
-// The failure of a placement, in the message of the error of `place_heatmap_arrays`: the side, whether it is of an
-// entry (or of a value), and the index.
-const PLACEMENT_FAILURE = /of the heatmap (rows|columns): the (entry|value) at index (\d+) is /;
+// The failure of a placement, in the message of the error of `place_heatmap_arrays`: the side, and the index of the
+// negative value.
+const PLACEMENT_FAILURE = /of the heatmap (rows|columns): the value at index (\d+) is negative$/;
+
+// The value of `SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE` of the C `enum somegraphs_placement_failure`.
+const NEGATIVE_WEIGHT_FAILURE = 1;
 
 // Print the result and the placement of each printed case of each size of the determinism inputs, as
 // `test_placement --print` does. A failure is the C `enum somegraphs_placement_failure`, the side and the index.
@@ -443,8 +425,9 @@ async function print_placements(): Promise<void> {
                 if (match === null) {
                     throw error;
                 }
-                const kind = match[2] === "entry" ? 1 : 2;
-                console.log(`${line} ${String(kind)} ${match[1] === "rows" ? "0" : "1"} ${String(match[3])}`);
+                console.log(
+                    `${line} ${String(NEGATIVE_WEIGHT_FAILURE)} ${match[1] === "rows" ? "0" : "1"} ${String(match[2])}`,
+                );
             }
         }
     }

@@ -1,6 +1,6 @@
-// The native tests of somegraphs_pairwise_distances_f32. With --print, also print the result and the bit pattern of
-// the distances of each metric for each size of the fixed determinism inputs (see determinism_inputs.h), for comparing
-// with the WebAssembly build.
+// The native tests of somegraphs_pairwise_distances_f32. With --print, also print the bit pattern of the distances of
+// each metric for each size of the fixed determinism inputs (see determinism_inputs.h), for comparing with the
+// WebAssembly build.
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -110,34 +110,51 @@ static void unwrite_distances(void) {
     }
 }
 
-// Whether all the distances are still unwritten.
-static bool is_unwritten(void) {
-    for (unsigned index = 0; index < DISTANCES_SIZE; index += 1) {
-        if (distances[index] != UNWRITTEN) {
+// Whether an entry is flat for a metric: constant for the correlation, or all zeros for the cosine.
+static bool is_flat(enum somegraphs_metric metric, const float *entry_values, unsigned n_features) {
+    if (metric != SOMEGRAPHS_CORRELATION_METRIC && metric != SOMEGRAPHS_COSINE_METRIC) {
+        return false;
+    }
+    for (unsigned feature = 0; feature < n_features; feature += 1) {
+        float flat_value = metric == SOMEGRAPHS_CORRELATION_METRIC ? entry_values[0] : 0.0F;
+        if (entry_values[feature] != flat_value) {
             return false;
         }
     }
     return true;
 }
 
-// Check the result and the distances of a metric for the values, whose bad entry (if any) is given.
-static void check_distances(unsigned metric_index, unsigned n_entries, unsigned n_features, int bad_entry) {
+// Check the distance between 2 different entries. A distance from a flat entry is exactly 0 to a flat entry, and
+// exactly 1 to any other one. Any other distance is the reference's.
+static void check_distance(unsigned metric_index, unsigned n_entries, unsigned n_features, unsigned row,
+                           unsigned column) {
     enum somegraphs_metric metric = METRICS[metric_index];
+    const float *row_values = values + ((size_t)row * n_features);
+    const float *column_values = values + ((size_t)column * n_features);
+    bool is_row_flat = is_flat(metric, row_values, n_features);
+    bool is_column_flat = is_flat(metric, column_values, n_features);
+    double expected = 0.0;
+    double tolerance = 0.0;
+    if (is_row_flat || is_column_flat) {
+        expected = is_row_flat && is_column_flat ? 0.0 : 1.0;
+    } else {
+        expected = reference_distance(metric, row_values, column_values, n_features);
+        tolerance = (RELATIVE_TOLERANCE * fabs(expected)) + ABSOLUTE_TOLERANCE;
+    }
+    float distance = distances[(row * n_entries) + column];
+    if (fabs((double)distance - expected) > tolerance) {
+        char problem[96];
+        snprintf(problem, sizeof(problem), "at (%u, %u) expected %.9g, got %.9g", row, column, expected,
+                 (double)distance);
+        fail(METRIC_NAMES[metric_index], n_entries, n_features, problem);
+    }
+}
+
+// Check the distances of a metric for the values (see `check_distance`).
+static void check_distances(unsigned metric_index, unsigned n_entries, unsigned n_features) {
     const char *metric_name = METRIC_NAMES[metric_index];
     unwrite_distances();
-    int result = somegraphs_pairwise_distances_f32(values, n_entries, n_features, metric, workspace, distances);
-    if (result != bad_entry) {
-        char problem[64];
-        snprintf(problem, sizeof(problem), "expected the result %d, got %d", bad_entry, result);
-        fail(metric_name, n_entries, n_features, problem);
-        return;
-    }
-    if (bad_entry >= 0) {
-        if (!is_unwritten()) {
-            fail(metric_name, n_entries, n_features, "wrote distances despite a bad entry");
-        }
-        return;
-    }
+    somegraphs_pairwise_distances_f32(values, n_entries, n_features, METRICS[metric_index], workspace, distances);
     for (unsigned row = 0; row < n_entries; row += 1) {
         for (unsigned column = 0; column < n_entries; column += 1) {
             float distance = distances[(row * n_entries) + column];
@@ -148,14 +165,7 @@ static void check_distances(unsigned metric_index, unsigned n_entries, unsigned 
             } else if (distance != distances[(column * n_entries) + row]) {
                 fail(metric_name, n_entries, n_features, "not symmetric");
             } else {
-                double expected = reference_distance(metric, values + ((size_t)row * n_features),
-                                                     values + ((size_t)column * n_features), n_features);
-                if (fabs((double)distance - expected) > (RELATIVE_TOLERANCE * fabs(expected)) + ABSOLUTE_TOLERANCE) {
-                    char problem[96];
-                    snprintf(problem, sizeof(problem), "at (%u, %u) expected %.9g, got %.9g", row, column, expected,
-                             (double)distance);
-                    fail(metric_name, n_entries, n_features, problem);
-                }
+                check_distance(metric_index, n_entries, n_features, row, column);
             }
         }
     }
@@ -164,42 +174,49 @@ static void check_distances(unsigned metric_index, unsigned n_entries, unsigned 
     }
 }
 
-// Each metric for each size against the reference. A correlation needs at least 2 features (1 is constant), and a
-// cosine at least 1 (0 is all zeros).
+// Each metric for each size against the reference. Under the correlation, every entry of fewer than 2 features is
+// constant, and under the cosine, every entry of no features is all zeros.
 static void test_sizes(void) {
     for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
-        unsigned min_features = 0;
-        if (METRICS[metric_index] == SOMEGRAPHS_CORRELATION_METRIC) {
-            min_features = 2;
-        } else if (METRICS[metric_index] == SOMEGRAPHS_COSINE_METRIC) {
-            min_features = 1;
-        }
         for (unsigned entries_index = 0; entries_index < N_SIZES; entries_index += 1) {
             for (unsigned features_index = 0; features_index < N_SIZES; features_index += 1) {
                 unsigned n_entries = ENTRIES_SIZES[entries_index];
                 unsigned n_features = FEATURES_SIZES[features_index];
                 fill_values(n_entries, n_features);
-                check_distances(metric_index, n_entries, n_features,
-                                n_entries > 0 && n_features < min_features ? 0 : -1);
+                check_distances(metric_index, n_entries, n_features);
             }
         }
     }
 }
 
-// The first constant entry is bad for the correlation, and the first all-zero entry for the cosine.
-static void test_bad_entries(void) {
-    const unsigned n_entries = 6;
+// The flat entries among 9 entries of 5 features, so the rows' 4 columns at a time leave a remainder, and so do the
+// pairs of features. The entries 1, 4, 7 and 8 are constant, at different values, and 4 and 8 are all zeros. The
+// constant entries are flat for the correlation, and the all-zero ones for the cosine. The other metrics have no flat
+// entries.
+static void test_flat_entries(void) {
+    const unsigned n_entries = 9;
     const unsigned n_features = 5;
+    const float constants[4] = {0.1F, 0.0F, -1.0F, 0.0F};
+    const unsigned flat_entries[4] = {1, 4, 7, 8};
     fill_values(n_entries, n_features);
-    for (unsigned feature = 0; feature < n_features; feature += 1) {
-        values[(2 * n_features) + feature] = 3.0F;
-        values[(3 * n_features) + feature] = 0.0F;
-        values[(5 * n_features) + feature] = -1.0F;
+    for (unsigned index = 0; index < 4; index += 1) {
+        for (unsigned feature = 0; feature < n_features; feature += 1) {
+            values[(flat_entries[index] * n_features) + feature] = constants[index];
+        }
     }
-    check_distances(0, n_entries, n_features, -1);
-    check_distances(1, n_entries, n_features, 2);
-    check_distances(2, n_entries, n_features, 3);
-    check_distances(3, n_entries, n_features, -1);
+    for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
+        check_distances(metric_index, n_entries, n_features);
+    }
+    somegraphs_pairwise_distances_f32(values, n_entries, n_features, SOMEGRAPHS_CORRELATION_METRIC, workspace,
+                                      distances);
+    if (distances[(1 * n_entries) + 7] != 0.0F || distances[(1 * n_entries) + 2] != 1.0F) {
+        fail("CorrelationMetric", n_entries, n_features, "the constant entries aren't flat");
+    }
+    somegraphs_pairwise_distances_f32(values, n_entries, n_features, SOMEGRAPHS_COSINE_METRIC, workspace, distances);
+    if (distances[(4 * n_entries) + 8] != 0.0F || distances[(1 * n_entries) + 4] != 1.0F ||
+        distances[(1 * n_entries) + 7] == 0.0F) {
+        fail("CosineMetric", n_entries, n_features, "the all-zero entries aren't flat");
+    }
 }
 
 // The correlation and cosine distances between parallel entries are 0 (but for rounding), never negative.
@@ -212,11 +229,7 @@ static void test_parallel_entries(void) {
         }
     }
     for (unsigned metric_index = 1; metric_index <= 2; metric_index += 1) {
-        if (somegraphs_pairwise_distances_f32(values, MAX_ENTRIES, n_features, METRICS[metric_index], workspace,
-                                              distances) != -1) {
-            fail(METRIC_NAMES[metric_index], MAX_ENTRIES, n_features, "parallel entries are bad");
-            continue;
-        }
+        somegraphs_pairwise_distances_f32(values, MAX_ENTRIES, n_features, METRICS[metric_index], workspace, distances);
         for (unsigned index = 0; index < MAX_ENTRIES * MAX_ENTRIES; index += 1) {
             if (distances[index] < 0.0F || distances[index] > PARALLEL_TOLERANCE) {
                 fail(METRIC_NAMES[metric_index], MAX_ENTRIES, n_features, "parallel entries aren't at distance 0");
@@ -226,7 +239,7 @@ static void test_parallel_entries(void) {
     }
 }
 
-// Print the result and the bit pattern of the distances of each metric for each size of the determinism inputs.
+// Print the bit pattern of the distances of each metric for each size of the determinism inputs.
 static void print_determinism(void) {
     for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
         for (unsigned entries_index = 0; entries_index < DETERMINISM_N_ENTRIES_SIZES; entries_index += 1) {
@@ -234,15 +247,13 @@ static void print_determinism(void) {
                 unsigned n_entries = DETERMINISM_N_ENTRIES[entries_index];
                 unsigned n_features = DETERMINISM_N_FEATURES[features_index];
                 determinism_inputs(values, n_entries * n_features);
-                int result = somegraphs_pairwise_distances_f32(values, n_entries, n_features, METRICS[metric_index],
-                                                               workspace, distances);
-                printf("%s %u %u %d", METRIC_NAMES[metric_index], n_entries, n_features, result);
-                if (result == -1) {
-                    for (unsigned index = 0; index < n_entries * n_entries; index += 1) {
-                        uint32_t bits;
-                        memcpy(&bits, &distances[index], sizeof(bits));
-                        printf(" %08x", (unsigned)bits);
-                    }
+                somegraphs_pairwise_distances_f32(values, n_entries, n_features, METRICS[metric_index], workspace,
+                                                  distances);
+                printf("%s %u %u", METRIC_NAMES[metric_index], n_entries, n_features);
+                for (unsigned index = 0; index < n_entries * n_entries; index += 1) {
+                    uint32_t bits;
+                    memcpy(&bits, &distances[index], sizeof(bits));
+                    printf(" %08x", (unsigned)bits);
                 }
                 printf("\n");
             }
@@ -252,7 +263,7 @@ static void print_determinism(void) {
 
 int main(int argc, char **argv) {
     test_sizes();
-    test_bad_entries();
+    test_flat_entries();
     test_parallel_entries();
 
     if (argc > 1 && strcmp(argv[1], "--print") == 0) {

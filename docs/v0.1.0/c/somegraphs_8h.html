@@ -177,8 +177,7 @@ Enumerations</h2></td></tr>
  }</td></tr>
 <tr class="memdesc:a8e04b9c90df3ba2fdcd93afd6f09d5b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the order of a side of a heatmap comes from.  <a href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5">More...</a><br /></td></tr>
 <tr class="memitem:aedc8a8d7c10480659dbaad585cc94706" id="r_aedc8a8d7c10480659dbaad585cc94706"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#aedc8a8d7c10480659dbaad585cc94706">somegraphs_placement_failure</a> { <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351">SOMEGRAPHS_PLACED</a> = 0
-, <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a58fe721d098114f83b14e26650c488da">SOMEGRAPHS_BAD_ENTRY_FAILURE</a> = 1
-, <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3">SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE</a> = 2
+, <a class="el" href="#aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3">SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE</a> = 1
  }</td></tr>
 <tr class="memdesc:aedc8a8d7c10480659dbaad585cc94706"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span> didn't place a heatmap.  <a href="#aedc8a8d7c10480659dbaad585cc94706">More...</a><br /></td></tr>
 </table><table class="memberdecls">
@@ -186,8 +185,8 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a1bdade8a91f6b4aa2f936f09766d4673" id="r_a1bdade8a91f6b4aa2f936f09766d4673"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a1bdade8a91f6b4aa2f936f09766d4673">somegraphs_sum_f32</a> (const float *values, unsigned n_values)</td></tr>
 <tr class="memdesc:a1bdade8a91f6b4aa2f936f09766d4673"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sum Float32 values.  <br /></td></tr>
-<tr class="memitem:a6967b98129b02ad519af853874f3f667" id="r_a6967b98129b02ad519af853874f3f667"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a6967b98129b02ad519af853874f3f667">somegraphs_pairwise_distances_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, double *workspace, float *distances)</td></tr>
-<tr class="memdesc:a6967b98129b02ad519af853874f3f667"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute the distance between each pair of entries.  <br /></td></tr>
+<tr class="memitem:a771d73555f9605a91cbc341929ffe135" id="r_a771d73555f9605a91cbc341929ffe135"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a771d73555f9605a91cbc341929ffe135">somegraphs_pairwise_distances_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, double *workspace, float *distances)</td></tr>
+<tr class="memdesc:a771d73555f9605a91cbc341929ffe135"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute the distance between each pair of entries.  <br /></td></tr>
 <tr class="memitem:aab3f4b49ea8d83fcaa574ce1a571d02e" id="r_aab3f4b49ea8d83fcaa574ce1a571d02e"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aab3f4b49ea8d83fcaa574ce1a571d02e">somegraphs_cluster_f32</a> (float *distances, unsigned n_entries, enum <a class="el" href="#a8dc515709f9c20acd58e0c387ee1a79c">somegraphs_linkage</a> linkage, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *lefts, unsigned *rights, float *heights, unsigned *sizes)</td></tr>
 <tr class="memdesc:aab3f4b49ea8d83fcaa574ce1a571d02e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cluster entries hierarchically, given the distances between them.  <br /></td></tr>
 <tr class="memitem:a938f53c78ffc5a6e0ffb98624f6a6677" id="r_a938f53c78ffc5a6e0ffb98624f6a6677"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a938f53c78ffc5a6e0ffb98624f6a6677">somegraphs_slant_f32</a> (const float *values, unsigned n_rows, unsigned n_columns, enum <a class="el" href="#aa700edb6524d340a0cf813afcfe599f7">somegraphs_slant</a> slant, bool is_pre_squared, const unsigned *other_positions, double *workspace, unsigned *rows_order, unsigned *columns_order, unsigned *n_spins)</td></tr>
@@ -196,8 +195,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a0e79e5a18df5fe2633226d5845d3f980"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the leaves of a tree with the left node of each merge first.  <br /></td></tr>
 <tr class="memitem:a752b82806a81a209ece5d8b090b8ac16" id="r_a752b82806a81a209ece5d8b090b8ac16"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16">somegraphs_r_compatible_order_f32</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const float *heights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
 <tr class="memdesc:a752b82806a81a209ece5d8b090b8ac16"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree as R's <span class="tt">hclust</span> does.  <br /></td></tr>
-<tr class="memitem:acad14ffe69054fc894de072ad64e8025" id="r_acad14ffe69054fc894de072ad64e8025"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#acad14ffe69054fc894de072ad64e8025">somegraphs_gruvaeus_wainer_order_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, unsigned *lefts, unsigned *rights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
-<tr class="memdesc:acad14ffe69054fc894de072ad64e8025"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).  <br /></td></tr>
+<tr class="memitem:aa93ba9c6650ccda71ddb800ec7169181" id="r_aa93ba9c6650ccda71ddb800ec7169181"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa93ba9c6650ccda71ddb800ec7169181">somegraphs_gruvaeus_wainer_order_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, unsigned *lefts, unsigned *rights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
+<tr class="memdesc:aa93ba9c6650ccda71ddb800ec7169181"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).  <br /></td></tr>
 <tr class="memitem:a5f5bfb77ef9ff9b31fd651edd87f6e78" id="r_a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5f5bfb77ef9ff9b31fd651edd87f6e78">somegraphs_positions_order</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const unsigned *sizes, const unsigned *targets, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
 <tr class="memdesc:a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree toward target positions of its leaves.  <br /></td></tr>
 <tr class="memitem:acbc54c81576c5173ebbe4d555947559e" id="r_acbc54c81576c5173ebbe4d555947559e"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#acbc54c81576c5173ebbe4d555947559e">somegraphs_heatmap_workspace_size</a> (unsigned n_rows, unsigned n_columns, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *rows, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *columns, unsigned *n_placed_entries)</td></tr>
@@ -279,7 +278,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The metrics of the distances between the entries of a heatmap side. </p>
-<p>These are the values of the schema's <span class="tt">HeatmapMetric</span>. Each is the same metric as one of Distances.jl's. </p>
+<p>These are the values of the schema's <span class="tt">HeatmapMetric</span>. Each is the same metric as one of Distances.jl's. Only the distances of a flat entry differ (see <span class="tt"><a class="el" href="#a771d73555f9605a91cbc341929ffe135" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>), which Distances.jl gives as NaN. </p>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a9163c464af338d6de1eca7eca17236adab8a1b4e4a2439dc2942624b7e192feab" name="a9163c464af338d6de1eca7eca17236adab8a1b4e4a2439dc2942624b7e192feab"></a>SOMEGRAPHS_EUCLIDEAN_METRIC&#160;</td><td class="fielddoc"><p>The square root of the sum of the squared differences (Distances.jl's <span class="tt">Euclidean</span>). </p>
 </td></tr>
@@ -310,7 +309,7 @@ Functions</h2></td></tr>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3"></a>SOMEGRAPHS_GIVEN_TREE_ORDER&#160;</td><td class="fielddoc"><p>The order of the tree, as it is. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc"></a>SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, then by <span class="tt"><a class="el" href="#acad14ffe69054fc894de072ad64e8025" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>. </p>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc"></a>SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, then by <span class="tt"><a class="el" href="#aa93ba9c6650ccda71ddb800ec7169181" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969"></a>SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>. </p>
 </td></tr>
@@ -343,8 +342,6 @@ Functions</h2></td></tr>
 <p>Why <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span> didn't place a heatmap. </p>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351" name="aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351"></a>SOMEGRAPHS_PLACED&#160;</td><td class="fielddoc"><p>The heatmap was placed. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="aedc8a8d7c10480659dbaad585cc94706a58fe721d098114f83b14e26650c488da" name="aedc8a8d7c10480659dbaad585cc94706a58fe721d098114f83b14e26650c488da"></a>SOMEGRAPHS_BAD_ENTRY_FAILURE&#160;</td><td class="fielddoc"><p>An entry is bad for the metric of its side (see <span class="tt"><a class="el" href="#a6967b98129b02ad519af853874f3f667" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>). The index is of the entry, along its side. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3" name="aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3"></a>SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE&#160;</td><td class="fielddoc"><p>A pre-squared value of a slant is negative. The index is of the value in the slanted matrix, row by row: the side's <span class="tt">arrange_by</span> matrix, or the entries. </p>
 </td></tr>
@@ -503,14 +500,14 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="acad14ffe69054fc894de072ad64e8025" name="acad14ffe69054fc894de072ad64e8025"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acad14ffe69054fc894de072ad64e8025">&#9670;&#160;</a></span>somegraphs_gruvaeus_wainer_order_f32()</h2>
+<a id="aa93ba9c6650ccda71ddb800ec7169181" name="aa93ba9c6650ccda71ddb800ec7169181"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa93ba9c6650ccda71ddb800ec7169181">&#9670;&#160;</a></span>somegraphs_gruvaeus_wainer_order_f32()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">int somegraphs_gruvaeus_wainer_order_f32 </td>
+          <td class="memname">void somegraphs_gruvaeus_wainer_order_f32 </td>
           <td>(</td>
           <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>values</em></span>, </td>
         </tr>
@@ -560,7 +557,7 @@ Functions</h2></td></tr>
 <p>Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972). </p>
 <p>The merges are visited in the order they were made, so a merge's nodes are visited before it. Each node keeps its first and last leaves. At each merge, its first node stays first, and each of its nodes may be reversed. Of the 4 choices, the one whose 2 leaves meeting in the middle are the nearest wins. The choices are, in this order: (the first node's last leaf, the second node's first leaf) keeps both; (first, first) reverses the first node; (last, last) reverses the second node; and (first, last) reverses both. Of equally near choices, the earliest wins. Reversing a leaf changes nothing, so its choices aren't tried. This is R's <span class="tt">gclus::reorder.hclust</span>, and Julia's <span class="tt">Clustering.hclust</span> with <span class="tt">branchorder = :optimal</span>, without its bug of losing track of the leaves of a node after reversing it next to a single leaf. It isn't the exact optimal leaf order.</p>
 <p>Apart from ties, the current orientation of the root is the only one which matters. It chooses between an order and its reverse. Slanter's <span class="tt">ehclust</span> with <span class="tt">branchorder = :optimal</span> starts from the order of <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, and so does <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span>.</p>
-<p>Only the distances between the leaves which meet are computed, at most 4 per merge. Each is bit-identical to the entry of the matrix of <span class="tt"><a class="el" href="#a6967b98129b02ad519af853874f3f667" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>. Ward's linkage uses the same unsquared distances, since squaring them keeps their order. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>). A bad entry for the metric (see <span class="tt"><a class="el" href="#a6967b98129b02ad519af853874f3f667" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>) leaves the order and the merges unchanged, and the result is its index. The caller must check the result.</p>
+<p>Only the distances between the leaves which meet are computed, at most 4 per merge. Each is bit-identical to the entry of the matrix of <span class="tt"><a class="el" href="#a771d73555f9605a91cbc341929ffe135" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>. Ward's linkage uses the same unsquared distances, since squaring them keeps their order. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>).</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">values</td><td>The entries by features matrix of the values, which must be finite. </td></tr>
@@ -571,11 +568,10 @@ Functions</h2></td></tr>
     <tr><td class="paramname">rights</td><td>The right node of each merge, which becomes the node which comes second. </td></tr>
     <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
     <tr><td class="paramname">workspace</td><td>Room for <span class="tt">n_entries * (n_features + 4)</span> Float64 values: the entries centred in Float64 and their norms (only for the correlation and cosine metrics), then the state of the nodes. </td></tr>
-    <tr><td class="paramname">order</td><td>The current order of the leaves, which says which node of each merge is first. It is replaced by the new order, unless there is a bad entry. </td></tr>
+    <tr><td class="paramname">order</td><td>The current order of the leaves, which says which node of each merge is first. It is replaced by the new order. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>-1 if the order was replaced, otherwise the index of the first bad entry. </dd></dl>
 
 </div>
 </div>
@@ -685,14 +681,14 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a6967b98129b02ad519af853874f3f667" name="a6967b98129b02ad519af853874f3f667"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a6967b98129b02ad519af853874f3f667">&#9670;&#160;</a></span>somegraphs_pairwise_distances_f32()</h2>
+<a id="a771d73555f9605a91cbc341929ffe135" name="a771d73555f9605a91cbc341929ffe135"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a771d73555f9605a91cbc341929ffe135">&#9670;&#160;</a></span>somegraphs_pairwise_distances_f32()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">int somegraphs_pairwise_distances_f32 </td>
+          <td class="memname">void somegraphs_pairwise_distances_f32 </td>
           <td>(</td>
           <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>values</em></span>, </td>
         </tr>
@@ -728,7 +724,7 @@ Functions</h2></td></tr>
 <p>The values are a row-major matrix of entries by features, so the features of each entry are contiguous. The columns of a column-major matrix are such entries. A caller whose entries are laid out otherwise transposes them first.</p>
 <p>The distances are the full symmetric matrix of entries by entries, with a zero diagonal. Each distance is computed directly from the features of its 2 entries. It never uses the form |a|^2 + |b|^2 - 2 a.b, which loses precision for near entries. The order of the additions is fixed, so the result is the same on every platform.</p>
 <p>The Euclidean and Manhattan distances sum non-negative terms, so nothing cancels. Their terms are Float32, summed in Float32 within blocks of up to 32 features, and the blocks' sums are summed in Float64. The correlation and cosine distances may cancel, so their products and sums are all in Float64. Only the distances are rounded to Float32.</p>
-<p>The correlation centres each entry on its mean, then takes the cosine distance of the centred entries. A constant entry has no correlation, and an all-zero entry has no cosine similarity. Such an entry is a bad entry for its metric. If there is one, nothing is written to the distances, and the result is the index of the first bad entry. The caller must check the result.</p>
+<p>The correlation centres each entry on its mean, then takes the cosine distance of the centred entries. A constant entry has no correlation, and an all-zero entry has no cosine similarity. Such an entry is flat for its metric. Two flat entries are at distance 0, and a flat entry is at distance 1 from any other entry, so the flat entries cluster together. Whether an entry is flat is decided exactly: a constant entry's values are all equal, and an all-zero entry's values are all 0.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">values</td><td>The entries by features matrix of the values, which must be finite. </td></tr>
@@ -740,7 +736,6 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>-1 if the distances were computed, otherwise the index of the first bad entry. </dd></dl>
 
 </div>
 </div>

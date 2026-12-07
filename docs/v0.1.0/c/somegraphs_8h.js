@@ -31,7 +31,6 @@ var somegraphs_8h =
     ] ],
     [ "somegraphs_placement_failure", "somegraphs_8h.html#aedc8a8d7c10480659dbaad585cc94706", [
       [ "SOMEGRAPHS_PLACED", "somegraphs_8h.html#aedc8a8d7c10480659dbaad585cc94706a634c94aadc4bb0f3fc424c21535ad351", null ],
-      [ "SOMEGRAPHS_BAD_ENTRY_FAILURE", "somegraphs_8h.html#aedc8a8d7c10480659dbaad585cc94706a58fe721d098114f83b14e26650c488da", null ],
       [ "SOMEGRAPHS_NEGATIVE_WEIGHT_FAILURE", "somegraphs_8h.html#aedc8a8d7c10480659dbaad585cc94706a3c452c2078894755abd44916b63e16d3", null ]
     ] ],
     [ "somegraphs_slant", "somegraphs_8h.html#aa700edb6524d340a0cf813afcfe599f7", [
@@ -48,10 +47,10 @@ var somegraphs_8h =
       [ "SOMEGRAPHS_SAME_TREE", "somegraphs_8h.html#a82533b7ec93b9605516d1610262d779ea11f2015780547f700422aa266082e441", null ]
     ] ],
     [ "somegraphs_cluster_f32", "somegraphs_8h.html#aab3f4b49ea8d83fcaa574ce1a571d02e", null ],
-    [ "somegraphs_gruvaeus_wainer_order_f32", "somegraphs_8h.html#acad14ffe69054fc894de072ad64e8025", null ],
+    [ "somegraphs_gruvaeus_wainer_order_f32", "somegraphs_8h.html#aa93ba9c6650ccda71ddb800ec7169181", null ],
     [ "somegraphs_heatmap_workspace_size", "somegraphs_8h.html#acbc54c81576c5173ebbe4d555947559e", null ],
     [ "somegraphs_left_first_order", "somegraphs_8h.html#a0e79e5a18df5fe2633226d5845d3f980", null ],
-    [ "somegraphs_pairwise_distances_f32", "somegraphs_8h.html#a6967b98129b02ad519af853874f3f667", null ],
+    [ "somegraphs_pairwise_distances_f32", "somegraphs_8h.html#a771d73555f9605a91cbc341929ffe135", null ],
     [ "somegraphs_place_heatmap_f32", "somegraphs_8h.html#a51ab0b31de703a26ee663d005c0ff0b2", null ],
     [ "somegraphs_place_point_labels", "somegraphs_8h.html#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4", null ],
     [ "somegraphs_point_labels_workspace_size", "somegraphs_8h.html#a4588f80a9c6311edb531a81ed13e50af", null ],

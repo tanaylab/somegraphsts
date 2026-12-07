@@ -67,21 +67,6 @@ test("pairwise_distances gives the same distances in the browser as in Node", as
     }
 });
 
-test("pairwise_distances rejects a constant entry for the correlation in the browser", async ({ page }) => {
-    await load_numerics(page);
-    const message = await page.evaluate(async () => {
-        const { pairwise_distances } = (window as unknown as { numerics: { pairwise_distances: PairwiseDistances } })
-            .numerics;
-        try {
-            await pairwise_distances(new Float32Array([1, 2, 3, 4, 4, 4]), 2, 3, "CorrelationMetric");
-            return "no error";
-        } catch (error) {
-            return error instanceof Error ? error.message : "not an Error";
-        }
-    });
-    expect(message).toBe("can't compute the CorrelationMetric distances: the entry at index 1 is constant");
-});
-
 // The type of `cluster`, which the page calls (with numbered groups, whose codes are given).
 type Cluster = (
     distances: Float32Array,
@@ -254,33 +239,6 @@ test("the orders of the branches of a tree are the same in the browser as in Nod
     node_trees.push(await positions_order(merges, n_entries, start, targets));
     node_trees.push(await positions_order(merges, n_entries, start, null, { codes, is_numbered: true }));
     expect(browser_orders).toEqual([Array.from(start), ...plain_trees(node_trees)]);
-});
-
-test("gruvaeus_wainer_order rejects an all-zero entry for the cosine in the browser", async ({ page }) => {
-    await load_numerics(page);
-    const message = await page.evaluate(async () => {
-        const orders = (window as unknown as { numerics: Orders }).numerics;
-        const tree = {
-            lefts: new Uint32Array([0]),
-            rights: new Uint32Array([1]),
-            heights: new Float32Array([1]),
-            sizes: new Uint32Array([2]),
-        };
-        try {
-            await orders.gruvaeus_wainer_order(
-                tree,
-                2,
-                new Uint32Array([0, 1]),
-                new Float32Array([1, 2, 0, 0]),
-                2,
-                "CosineMetric",
-            );
-            return "no error";
-        } catch (error) {
-            return error instanceof Error ? error.message : "not an Error";
-        }
-    });
-    expect(message).toBe("can't compute the CosineMetric distances: the entry at index 1 is all zeros");
 });
 
 test("the published bundle sums Float32 values in the browser", async ({ page }) => {

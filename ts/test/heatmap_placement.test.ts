@@ -521,6 +521,34 @@ describe("place_heatmap", () => {
         );
     });
 
+    it("clusters the constant rows of a correlation together, at the height 0", async () => {
+        const graph = new HeatmapGraph({
+            data: {
+                entries: {
+                    matrix: [
+                        [1, 2, 3, 4],
+                        [5, 5, 5, 5],
+                        [4, 1, 3, 2],
+                        [0, 0, 0, 0],
+                        [2, 4, 1, 3],
+                        [-2, -2, -2, -2],
+                    ],
+                },
+            },
+        });
+        graph.configuration.rows.tree_source = "ClusteredTree";
+        graph.configuration.rows.metric = "CorrelationMetric";
+        const placement = await place_heatmap(graph);
+        const tree = placement.rows.hclust;
+        assert.ok(tree !== null);
+        const clusters = tree_clusters(tree);
+        assert.equal(clusters.get("1,3"), 0);
+        assert.equal(clusters.get("1,3,5"), 0);
+        const order = Array.from(placement.rows.order);
+        const positions = [1, 3, 5].map((row) => order.indexOf(row)).sort((left, right) => left - right);
+        assert.equal((positions[2] as number) - (positions[0] as number), 2);
+    });
+
     it("refuses a side to cluster which needs more memory than WebAssembly has", async () => {
         const n_rows = 32768;
         const graph = new HeatmapGraph({

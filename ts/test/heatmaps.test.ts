@@ -536,106 +536,18 @@ describe("validate_graph of a heatmap graph", () => {
             }, square_heatmap_graph());
         });
 
-        it("rejects an entry without distances in its side's metric, among the entries which take part", () => {
-            const correlated_rows = (graph: HeatmapGraph): void => {
+        it("accepts a constant entry for the correlation, and an all-zero entry for the cosine", () => {
+            assert_valid((graph) => {
                 graph.data.entries.matrix = [
-                    [0, 1, 2, 3],
-                    [5, 5, 5, 9],
-                    [8, 9, 10, 11],
+                    [0, 1, 0, 3],
+                    [5, 5, 0, 5],
+                    [8, 9, 0, 11],
                 ];
                 graph.configuration.rows.tree_source = "ClusteredTree";
                 graph.configuration.rows.metric = "CorrelationMetric";
-            };
-            assert_valid(correlated_rows);
-            const hidden_last_column = (graph: HeatmapGraph): void => {
-                correlated_rows(graph);
-                graph.data.columns.entities.mask = [true, true, true, false];
-            };
-            assert_valid(hidden_last_column);
-            assert_invalid(
-                (graph) => {
-                    hidden_last_column(graph);
-                    graph.configuration.columns.include_hidden = false;
-                },
-                "graph.data.entries.matrix",
-                "constant row 1 of graph.data.entries.matrix\n" +
-                    "for graph.configuration.rows.metric: CorrelationMetric\n" +
-                    "without the columns hidden by graph.data.columns.entities.mask",
-            );
-            // A hidden row which doesn't take part needs no distances.
-            assert_valid((graph) => {
-                hidden_last_column(graph);
-                graph.configuration.columns.include_hidden = false;
-                graph.data.rows.entities.mask = [true, false, true];
-                graph.configuration.rows.include_hidden = false;
+                graph.configuration.columns.tree_source = "ClusteredTree";
+                graph.configuration.columns.metric = "CosineMetric";
             });
-            // Columns which copy the rows are hidden by the rows' mask.
-            assert_invalid(
-                (graph) => {
-                    graph.data.entries.matrix = [
-                        [0, 1, 2],
-                        [5, 5, 9],
-                        [8, 9, 10],
-                    ];
-                    graph.configuration.rows.tree_source = "ClusteredTree";
-                    graph.configuration.rows.metric = "CorrelationMetric";
-                    graph.data.rows.entities.mask = [true, true, false];
-                    graph.configuration.rows.include_hidden = false;
-                    graph.configuration.columns.order_source = "SameOrder";
-                },
-                "graph.data.entries.matrix",
-                "constant row 1 of graph.data.entries.matrix\n" +
-                    "for graph.configuration.rows.metric: CorrelationMetric\n" +
-                    "without the columns hidden by graph.data.rows.entities.mask",
-                square_heatmap_graph(),
-            );
-            // The values are seen as Float32 values, so these are equal.
-            assert_invalid(
-                (graph) => {
-                    correlated_rows(graph);
-                    graph.data.entries.matrix = new Matrix({
-                        values: new Float64Array([0, 1, 2, 3, 1, 1 + 1e-9, 1, 1, 8, 9, 10, 11]),
-                        rows: 3,
-                        columns: 4,
-                    });
-                },
-                "graph.data.entries.matrix",
-                "constant row 1 of graph.data.entries.matrix\nfor graph.configuration.rows.metric: CorrelationMetric",
-            );
-            assert_invalid(
-                (graph) => {
-                    graph.data.entries.matrix = [
-                        [0, 1, 0, 3],
-                        [7, 6, 0, 4],
-                        [8, 9, 0, 11],
-                    ];
-                    graph.data.columns.arrangement.hclust = new Tree({
-                        lefts: [0, 2, 5],
-                        rights: [1, 3, 4],
-                        heights: [1, 1, 2],
-                        sizes: [2, 2, 4],
-                        order: [2, 3, 0, 1],
-                        linkage: "single",
-                    });
-                    graph.configuration.columns.order_source = "GruvaeusWainerTreeReorder";
-                    graph.configuration.columns.metric = "CosineMetric";
-                },
-                "graph.data.entries.matrix",
-                "all-zero column 2 of graph.data.entries.matrix\nfor graph.configuration.columns.metric: CosineMetric",
-            );
-            assert_invalid(
-                (graph) => {
-                    graph.data.columns.arrangement.arrange_by = [
-                        [1, 2, 3, 4],
-                        [1, 2, 3, 4],
-                    ];
-                    graph.configuration.columns.tree_source = "ClusteredTree";
-                    graph.configuration.columns.metric = "CorrelationMetric";
-                },
-                "graph.data.columns.arrangement.arrange_by",
-                "constant column 0 of graph.data.columns.arrangement.arrange_by\n" +
-                    "for graph.configuration.columns.metric: CorrelationMetric",
-            );
         });
 
         it("requires numbered groups and subgroups to be integers", () => {

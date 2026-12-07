@@ -476,11 +476,6 @@ static void fill_kept(struct heatmap *heatmap) {
     }
 }
 
-// The entry of a kept index.
-static unsigned kept_entry(const struct side_state *state, unsigned kept_index) {
-    return state->is_cut ? state->kept_entries[kept_index] : kept_index;
-}
-
 // Write the kept indices of an order of all the entries, in that order.
 static void restrict_order(const struct side_state *state, const unsigned *order, unsigned *kept_order) {
     unsigned position = 0;
@@ -641,7 +636,7 @@ static void copy_tree(unsigned n_entries, const unsigned *lefts, const unsigned 
 
 // Cluster the kept entries of a side into its outputs, with its levels, or around its target. The order is the
 // left-first order of the merges, or the target.
-static enum somegraphs_placement_failure cluster_side(struct heatmap *heatmap, unsigned index) {
+static void cluster_side(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct somegraphs_heatmap_side *side = state->side;
     unsigned n_kept = state->n_kept;
@@ -650,11 +645,8 @@ static enum somegraphs_placement_failure cluster_side(struct heatmap *heatmap, u
     uint64_t workspace_bytes =
         distances_workspace_bytes > cluster_workspace_bytes ? distances_workspace_bytes : cluster_workspace_bytes;
     float *distances = (float *)(void *)((char *)heatmap->scratch + ((workspace_bytes + 7U) & ~(uint64_t)7U));
-    int bad_entry = somegraphs_pairwise_distances_f32(state->features, n_kept, state->n_features, side->metric,
-                                                      heatmap->scratch, distances);
-    if (bad_entry >= 0) {
-        return failure(heatmap, SOMEGRAPHS_BAD_ENTRY_FAILURE, index, kept_entry(state, (unsigned)bad_entry));
-    }
+    somegraphs_pairwise_distances_f32(state->features, n_kept, state->n_features, side->metric, heatmap->scratch,
+                                      distances);
     if (side->tree_source == SOMEGRAPHS_ORDER_TREE) {
         // The position of each kept entry in the target is both its numbered group and its target.
         write_positions(state->target, n_kept, heatmap->positions);
@@ -670,7 +662,6 @@ static enum somegraphs_placement_failure cluster_side(struct heatmap *heatmap, u
                                side->heights, side->sizes);
         somegraphs_left_first_order(n_kept, side->lefts, side->rights, side->sizes, heatmap->scratch, side->order);
     }
-    return SOMEGRAPHS_PLACED;
 }
 
 // Copy the tree of a side, of its kept entries, into the other side, if it copies it.
@@ -687,7 +678,7 @@ static void share_tree(struct heatmap *heatmap, unsigned index) {
 // Build the tree of a side in its outputs, of its leaves (see `n_tree_leaves`): given, or clustered. A side which
 // copies it gets it as built only if this side's slant follows that side's final order. Otherwise it gets the final
 // tree (see `finalize_side`).
-static enum somegraphs_placement_failure build_tree(struct heatmap *heatmap, unsigned index) {
+static void build_tree(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct side_state *other = &heatmap->sides[1 - index];
     const struct somegraphs_heatmap_side *side = state->side;
@@ -695,16 +686,12 @@ static enum somegraphs_placement_failure build_tree(struct heatmap *heatmap, uns
         copy_tree(n_tree_leaves(state), side->given_lefts, side->given_rights, side->given_heights, side->given_sizes,
                   side->given_tree_order, side);
     } else {
-        enum somegraphs_placement_failure kind = cluster_side(heatmap, index);
-        if (kind != SOMEGRAPHS_PLACED) {
-            return kind;
-        }
+        cluster_side(heatmap, index);
     }
     state->is_built = true;
     if (is_entries_slant_following(side, other->side)) {
         share_tree(heatmap, index);
     }
-    return SOMEGRAPHS_PLACED;
 }
 
 // Whether a side's tree is clustered with a numbered level.
@@ -733,7 +720,7 @@ static void order_numbered_levels(struct heatmap *heatmap, unsigned index) {
 // Order the branches of the built tree of a side by its order source. On a clustered side, numbered levels come in the
 // order of their codes. A Gruvaeus-Wainer order starts from the R-compatible order, as Slanter's does, so it depends
 // only on the tree.
-static enum somegraphs_placement_failure order_branches(struct heatmap *heatmap, unsigned index) {
+static void order_branches(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct somegraphs_heatmap_side *side = state->side;
     unsigned n_leaves = n_tree_leaves(state);
@@ -742,18 +729,14 @@ static enum somegraphs_placement_failure order_branches(struct heatmap *heatmap,
     enum somegraphs_level subgroups_level = is_clustered ? side->subgroups_level : SOMEGRAPHS_NO_LEVEL;
     switch (side->order_source) {
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
-        return SOMEGRAPHS_PLACED;
+        return;
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_leaves, side->lefts, side->rights, side->heights, side->sizes,
                                           heatmap->scratch, side->order);
         if (side->order_source == SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER) {
-            int bad_entry = somegraphs_gruvaeus_wainer_order_f32(state->features, n_leaves, state->n_features,
-                                                                 side->metric, side->lefts, side->rights, side->sizes,
-                                                                 heatmap->scratch, side->order);
-            if (bad_entry >= 0) {
-                return failure(heatmap, SOMEGRAPHS_BAD_ENTRY_FAILURE, index, kept_entry(state, (unsigned)bad_entry));
-            }
+            somegraphs_gruvaeus_wainer_order_f32(state->features, n_leaves, state->n_features, side->metric,
+                                                 side->lefts, side->rights, side->sizes, heatmap->scratch, side->order);
         }
         break;
     case SOMEGRAPHS_GIVEN_ORDER:
@@ -767,10 +750,9 @@ static enum somegraphs_placement_failure order_branches(struct heatmap *heatmap,
                                        groups_level, state->groups, subgroups_level, state->subgroups, heatmap->scratch,
                                        side->order);
         }
-        return SOMEGRAPHS_PLACED;
+        return;
     }
     order_numbered_levels(heatmap, index);
-    return SOMEGRAPHS_PLACED;
 }
 
 // The node of all the entries of a node of the kept entries.
@@ -821,15 +803,12 @@ static void extend_to_hidden(const struct side_state *state) {
 
 // Write the final order and tree of a side whose tree (if any) is built and whose target is known. A side which copies
 // the tree and didn't get it as built gets the final tree (of the kept entries).
-static enum somegraphs_placement_failure finalize_side(struct heatmap *heatmap, unsigned index) {
+static void finalize_side(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct side_state *other = &heatmap->sides[1 - index];
     const struct somegraphs_heatmap_side *side = state->side;
     if (side->tree_source != SOMEGRAPHS_NO_TREE) {
-        enum somegraphs_placement_failure kind = order_branches(heatmap, index);
-        if (kind != SOMEGRAPHS_PLACED) {
-            return kind;
-        }
+        order_branches(heatmap, index);
         if (!other->is_built) {
             share_tree(heatmap, index);
         }
@@ -850,7 +829,6 @@ static enum somegraphs_placement_failure finalize_side(struct heatmap *heatmap, 
         extend_to_hidden(state);
     }
     state->is_placed = true;
-    return SOMEGRAPHS_PLACED;
 }
 
 // Set the target of a side which copies the other side's order, which is placed: its final order. A given tree is
@@ -875,15 +853,11 @@ static enum somegraphs_placement_failure advance_side(struct heatmap *heatmap, u
     const struct side_state *other = &heatmap->sides[1 - index];
     const struct somegraphs_heatmap_side *side = state->side;
     enum somegraphs_tree_source tree_source = side->tree_source;
-    enum somegraphs_placement_failure kind = SOMEGRAPHS_PLACED;
     if (state->is_placed) {
         return SOMEGRAPHS_PLACED;
     }
     if ((tree_source == SOMEGRAPHS_GIVEN_TREE || tree_source == SOMEGRAPHS_CLUSTERED_TREE) && !state->is_built) {
-        kind = build_tree(heatmap, index);
-        if (kind != SOMEGRAPHS_PLACED) {
-            return kind;
-        }
+        build_tree(heatmap, index);
     }
     if (!state->has_target) {
         if (!other->is_placed) {
@@ -892,22 +866,20 @@ static enum somegraphs_placement_failure advance_side(struct heatmap *heatmap, u
         if (side->order_source == SOMEGRAPHS_SAME_ORDER) {
             copy_target(heatmap, index);
         } else {
-            kind = slant_side(heatmap, index);
+            enum somegraphs_placement_failure kind = slant_side(heatmap, index);
             if (kind != SOMEGRAPHS_PLACED) {
                 return kind;
             }
         }
     }
     if (tree_source == SOMEGRAPHS_ORDER_TREE && !state->is_built) {
-        kind = build_tree(heatmap, index);
-        if (kind != SOMEGRAPHS_PLACED) {
-            return kind;
-        }
+        build_tree(heatmap, index);
     }
     if (tree_source != SOMEGRAPHS_NO_TREE && !state->is_built) {
         return SOMEGRAPHS_PLACED;
     }
-    return finalize_side(heatmap, index);
+    finalize_side(heatmap, index);
+    return SOMEGRAPHS_PLACED;
 }
 
 SOMEGRAPHS_EXPORT(somegraphs_place_heatmap_f32)
