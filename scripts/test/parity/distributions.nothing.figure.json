@@ -83,7 +83,7 @@
         "annotations": [
             {
                 "automargin": true,
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "normal" },
                 "showarrow": false,
                 "text": "Foo",
                 "textangle": -90,
@@ -108,7 +108,7 @@
             "range": [0.75, 23.25],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": { "automargin": true, "domain": [0.0, 0.48783454950898886], "showticklabels": false },

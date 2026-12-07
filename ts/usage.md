@@ -43,10 +43,12 @@ numbers, and to an `Int32Array` for integers and indices. Booleans are `boolean[
 {@link InvalidGraphError}. Its message says what is wrong, and its `path` names the field of the problem.
 
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
-`font_family` of the figure's configuration (see {@link FigureConfiguration}). In a browser, a canvas measures them
-(`measureText`) in the font the browser draws this family with, so the layout fits whatever font the machine has.
-Without a browser (e.g. in Node), give a measurer first with {@link set_text_measurer}. It measures a text at a font
-size in a font family (a CSS font-family list), and must pick the font of the family as a browser would.
+`font_family` of the figure's configuration (see {@link FigureConfiguration}). Each text also has its own font: its
+size, and whether it is bold and whether it is italic (see {@link FontConfiguration}). In a browser, a canvas measures
+the texts (`measureText`) in the face the browser draws them with, so the layout fits whatever font the machine has.
+Without a browser (e.g. in Node), give a measurer first with {@link set_text_measurer}. It measures a text in a font
+(its size, bold and italic) in a font family (a CSS font-family list). It must pick the face of the family as a
+browser would.
 
 {@includeCode test/consumer/consumer.ts#figure}
 

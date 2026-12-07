@@ -8,7 +8,7 @@ import { graph_to_figure, graph_to_labeled_figure, point_labels_offsets } from "
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
-import { BundledFont, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { BundledFont, type FontConfiguration, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import {
     graph_fixture_names,
     read_graph_input,
@@ -118,10 +118,10 @@ const TEST_ELEMENT_ID = "test-graph";
 // The width of each character of a text which is measured by its length, in units of the font size.
 const LENGTH_WIDTH = 0.6;
 
-// The width of a text, measured by its length. A page and the tests in Node both measure with it, so the renderer lays
-// out the same figure in both.
-function length_text_width(text: string, font_size: number): number {
-    return text.length * font_size * LENGTH_WIDTH;
+// The width of a text in a font, measured by its length. A page and the tests in Node both measure with it, so the
+// renderer lays out the same figure in both.
+function length_text_width(text: string, font: FontConfiguration): number {
+    return text.length * font.size * LENGTH_WIDTH;
 }
 
 // The page's message of the value of a wire case.
@@ -160,7 +160,7 @@ async function show_fixture(
             const test_window = window as unknown as TestWindow;
             const { somegraphs, Plotly: plotly } = test_window;
             if (length_width !== null) {
-                somegraphs.set_text_measurer((text, font_size) => text.length * font_size * length_width);
+                somegraphs.set_text_measurer((text, font) => text.length * font.size * length_width);
             }
             const value_of = (message: PageMessage) =>
                 somegraphs.from_wire(
@@ -1201,7 +1201,7 @@ test("graph_to_figure places the labels of points in a page as in Node, compilin
     const annotations = await page.evaluate(
         ({ graph_message, length_width }) => {
             const { somegraphs } = window as unknown as TestWindow;
-            somegraphs.set_text_measurer((text, font_size) => text.length * font_size * length_width);
+            somegraphs.set_text_measurer((text, font) => text.length * font.size * length_width);
             const graph = somegraphs.from_wire(
                 graph_message.type,
                 graph_message.json,
@@ -1457,7 +1457,7 @@ test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in No
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
-    expect(names.length).toBe(75);
+    expect(names.length).toBe(77);
     for (const name of names) {
         const graph = wire_case_value(read_graph_input(name));
         if (!(graph instanceof HeatmapGraph)) {

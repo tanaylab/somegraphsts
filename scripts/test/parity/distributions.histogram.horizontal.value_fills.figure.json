@@ -202,7 +202,7 @@
             "range": [0.75, 23.25],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -211,7 +211,7 @@
             "gridcolor": "lightgrey",
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis2": {
@@ -220,7 +220,7 @@
             "gridcolor": "lightgrey",
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

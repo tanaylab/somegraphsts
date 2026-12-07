@@ -75,8 +75,9 @@ expect(dtype_of(json, "y") === "float32", "y written as float32");
 
 // #region figure
 // In a browser, a canvas measures the texts of the figure. Elsewhere, a measurer must be set first. This one counts
-// each character as half the font size wide. A real one would shape the texts in the figures' font.
-set_text_measurer((text, font_size) => (text.length * font_size) / 2);
+// each character as half the font size wide. A real one would shape the texts in the figures' font, in the face of the
+// text's font (bold, italic, both or neither).
+set_text_measurer((text, font) => (text.length * font.size) / 2);
 // The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames.
 const figure = graph_to_figure(graph);
 // An invalid graph throws an InvalidGraphError, whose path names the problem.

@@ -21,8 +21,8 @@
                 "len": 0.5,
                 "lenmode": "fraction",
                 "thickness": 30,
-                "tickfont": { "size": 12 },
-                "title": { "font": { "size": 14 }, "text": "Colors" },
+                "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+                "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "text": "Colors" },
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 10.0,
@@ -46,7 +46,7 @@
             "range": [-1.0, 2.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

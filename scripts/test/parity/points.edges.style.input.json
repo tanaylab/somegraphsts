@@ -53,12 +53,12 @@
                     },
                     "palette": null,
                     "legend": {
-                        "title_font_size": 14,
                         "height": null,
                         "column": null,
-                        "font_size": 12,
                         "show": false,
                         "order": null,
+                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                        "font": { "is_bold": false, "size": 12, "is_italic": false },
                         "width": null
                     }
                 },
@@ -77,12 +77,12 @@
                         "log_base": null
                     },
                     "legend": {
-                        "title_font_size": 14,
                         "height": null,
                         "column": null,
-                        "font_size": 12,
                         "show": false,
                         "order": null,
+                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                        "font": { "is_bold": false, "size": 12, "is_italic": false },
                         "width": null
                     }
                 },
@@ -105,12 +105,12 @@
                     },
                     "palette": null,
                     "legend": {
-                        "title_font_size": 14,
                         "height": null,
                         "column": null,
-                        "font_size": 12,
                         "show": false,
                         "order": null,
+                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                        "font": { "is_bold": false, "size": 12, "is_italic": false },
                         "width": null
                     }
                 },
@@ -129,12 +129,12 @@
                         "log_base": null
                     },
                     "legend": {
-                        "title_font_size": 14,
                         "height": null,
                         "column": null,
-                        "font_size": 12,
                         "show": false,
                         "order": null,
+                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                        "font": { "is_bold": false, "size": 12, "is_italic": false },
                         "width": null
                     }
                 },
@@ -156,11 +156,11 @@
             },
             "y_axis": {
                 "grid_color": "lightgrey",
-                "title_font_size": 14,
-                "ticks_font_size": 12,
                 "position_value": null,
                 "show_ticks": true,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "MinimumPosition",
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,
@@ -190,13 +190,13 @@
             },
             "same_scale": false,
             "figure": {
-                "title_font_size": 17,
                 "paper_color": "white",
                 "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
                 "minimal_net_data_size": { "height": 100, "width": 100 },
                 "background_color": "white",
                 "fonts": [],
                 "data_size": { "height": null, "width": null },
+                "title_font": { "is_bold": true, "size": 17, "is_italic": false },
                 "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
                 "size": { "height": null, "width": null },
                 "legends_gap": 10
@@ -205,19 +205,19 @@
             "points_title": null,
             "labels": {
                 "line": { "style": "SolidLine", "is_filled": false, "color": "grey", "width": 1.0 },
-                "font_size": 12,
                 "border": { "style": null, "is_filled": false, "color": null, "width": null },
                 "background_color": null,
+                "font": { "is_bold": true, "size": 12, "is_italic": false },
                 "color": "black"
             },
             "edges_style": "DashLine",
             "x_axis": {
                 "grid_color": "lightgrey",
-                "title_font_size": 14,
-                "ticks_font_size": 12,
                 "position_value": null,
                 "show_ticks": true,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "MinimumPosition",
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,
@@ -261,12 +261,12 @@
                     },
                     "palette": null,
                     "legend": {
-                        "title_font_size": 14,
                         "height": null,
                         "column": null,
-                        "font_size": 12,
                         "show": false,
                         "order": null,
+                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                        "font": { "is_bold": false, "size": 12, "is_italic": false },
                         "width": null
                     }
                 },
@@ -285,12 +285,12 @@
                         "log_base": null
                     },
                     "legend": {
-                        "title_font_size": 14,
                         "height": null,
                         "column": null,
-                        "font_size": 12,
                         "show": false,
                         "order": null,
+                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                        "font": { "is_bold": false, "size": 12, "is_italic": false },
                         "width": null
                     }
                 },

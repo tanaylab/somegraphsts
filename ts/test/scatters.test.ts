@@ -375,7 +375,7 @@ describe("graph_to_figure of a points graph", () => {
             y: 1,
             yanchor: "top",
             pad: { t: 10 },
-            font: { size: 17 },
+            font: { size: 17, weight: "bold", style: "normal" },
         });
         assert.equal((layout.margin as Record<string, unknown>).t, 10 + 17 + 10);
     });

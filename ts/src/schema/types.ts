@@ -442,6 +442,72 @@ export interface MarginsConfigurationOptions {
 }
 
 /**
+ * Configure the font of some text of the graph: its `size` in pixels (1/96th of an inch), and whether it `is_bold` and
+ * whether it `is_italic`. Every text is written in the figure's `font_family` (see {@link FigureConfiguration}). Its
+ * width is measured in the face it is drawn in. Each field holding a font has its own default `size`. By default the
+ * titles (of the figure, the axes, the legends and the annotations) and the labels of points are bold, and the tick
+ * labels, the names of entries and the entries of legends are not.
+ */
+export class FontConfiguration {
+    #size: number;
+
+    /** Whether the text is bold. */
+    is_bold: boolean;
+
+    /** Whether the text is italic. */
+    is_italic: boolean;
+
+    /**
+     * Construct a {@link FontConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+     *
+     * @param options The fields. A field which isn't given has its default.
+     */
+    constructor(options: FontConfigurationOptions = {}) {
+        check_options(options, "FontConfiguration", ["size", "is_bold", "is_italic"]);
+        this.#size = check_integer(options.size === undefined ? 12 : options.size, "FontConfiguration.size");
+        this.is_bold = check_boolean(
+            options.is_bold === undefined ? false : options.is_bold,
+            "FontConfiguration.is_bold",
+        );
+        this.is_italic = check_boolean(
+            options.is_italic === undefined ? false : options.is_italic,
+            "FontConfiguration.is_italic",
+        );
+    }
+
+    /** The size of the text, in pixels. */
+    get size(): number {
+        return this.#size;
+    }
+
+    set size(value: number) {
+        this.#size = check_integer(value, "FontConfiguration.size");
+    }
+
+    /**
+     * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+     * or in an array in place. It fails at the first wrong value, naming its path.
+     *
+     * @param path The path of this value, in the errors.
+     */
+    check(path = "value"): void {
+        check_integer(this.#size, `${path}.size`);
+        check_boolean(this.is_bold, `${path}.is_bold`);
+        check_boolean(this.is_italic, `${path}.is_italic`);
+    }
+}
+
+/** The fields of a new {@link FontConfiguration}. A field which isn't given has its default. */
+export interface FontConfigurationOptions {
+    /** The size of the text, in pixels. */
+    size?: number;
+    /** Whether the text is bold. */
+    is_bold?: boolean;
+    /** Whether the text is italic. */
+    is_italic?: boolean;
+}
+
+/**
  * A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
  * `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
  * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
@@ -512,7 +578,7 @@ export interface BundledFontOptions {
  * You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
  * area, that is, the margins).
  *
- * The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+ * The `title_font` is the font of the figure's title (if the graph's data has one).
  *
  * All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
  * comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
@@ -547,7 +613,7 @@ export class FigureConfiguration {
     /** The color of the area around the graph. */
     paper_color: string;
 
-    #title_font_size: number;
+    #title_font: FontConfiguration;
 
     #legends_gap: number;
 
@@ -569,7 +635,7 @@ export class FigureConfiguration {
             "minimal_net_data_size",
             "background_color",
             "paper_color",
-            "title_font_size",
+            "title_font",
             "legends_gap",
             "font_family",
             "fonts",
@@ -604,9 +670,10 @@ export class FigureConfiguration {
             options.paper_color === undefined ? "white" : options.paper_color,
             "FigureConfiguration.paper_color",
         );
-        this.#title_font_size = check_integer(
-            options.title_font_size === undefined ? 17 : options.title_font_size,
-            "FigureConfiguration.title_font_size",
+        this.#title_font = to_struct(
+            options.title_font === undefined ? new FontConfiguration({ size: 17, is_bold: true }) : options.title_font,
+            "FigureConfiguration.title_font",
+            FONT_CONFIGURATION_STRUCT,
         );
         this.#legends_gap = check_integer(
             options.legends_gap === undefined ? 10 : options.legends_gap,
@@ -663,13 +730,13 @@ export class FigureConfiguration {
         this.#minimal_net_data_size = to_struct(value, "FigureConfiguration.minimal_net_data_size", PIXEL_SIZE_STRUCT);
     }
 
-    /** The font size of the figure's title, in pixels. */
-    get title_font_size(): number {
-        return this.#title_font_size;
+    /** The font of the figure's title. */
+    get title_font(): FontConfiguration {
+        return this.#title_font;
     }
 
-    set title_font_size(value: number) {
-        this.#title_font_size = check_integer(value, "FigureConfiguration.title_font_size");
+    set title_font(value: FontConfigurationInput) {
+        this.#title_font = to_struct(value, "FigureConfiguration.title_font", FONT_CONFIGURATION_STRUCT);
     }
 
     /**
@@ -708,7 +775,7 @@ export class FigureConfiguration {
         walk_struct(this.#minimal_net_data_size, `${path}.minimal_net_data_size`, PIXEL_SIZE_STRUCT);
         check_string(this.background_color, `${path}.background_color`);
         check_string(this.paper_color, `${path}.paper_color`);
-        check_integer(this.#title_font_size, `${path}.title_font_size`);
+        walk_struct(this.#title_font, `${path}.title_font`, FONT_CONFIGURATION_STRUCT);
         check_integer(this.#legends_gap, `${path}.legends_gap`);
         check_string(this.font_family, `${path}.font_family`);
         check_array(this.#fonts, `${path}.fonts`, (value_1, path_1) =>
@@ -733,8 +800,8 @@ export interface FigureConfigurationOptions {
     background_color?: string;
     /** The color of the area around the graph. */
     paper_color?: string;
-    /** The font size of the figure's title, in pixels. */
-    title_font_size?: number;
+    /** The font of the figure's title. */
+    title_font?: FontConfigurationInput;
     /**
      * The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends
      * of a column.
@@ -976,11 +1043,11 @@ export type AxisPosition = "EdgePosition" | "MinimumPosition" | "ZeroPosition" |
  * labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles
  * of neighbouring annotations don't overlap.
  *
- * The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
- * (in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.
+ * The `ticks_font` is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of its
+ * size.
  *
- * If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
- * correct title depends on the data set, so you can override this in the data.
+ * If `title` is specified, it will be shown next to the axis, in the `title_font`. However, in some cases the correct
+ * title depends on the data set, so you can override this in the data.
  */
 export class AxisConfiguration {
     #scale: ScaleConfiguration;
@@ -995,7 +1062,7 @@ export class AxisConfiguration {
 
     #ticks_angle: number | null;
 
-    #ticks_font_size: number;
+    #ticks_font: FontConfiguration;
 
     /** Show the grid lines. */
     show_grid: boolean;
@@ -1006,7 +1073,7 @@ export class AxisConfiguration {
     /** The title of the axis. */
     title: string | null;
 
-    #title_font_size: number;
+    #title_font: FontConfiguration;
 
     /**
      * Construct an {@link AxisConfiguration} from its fields. Each field is checked (and converted) as when it is set.
@@ -1020,11 +1087,11 @@ export class AxisConfiguration {
             "position_value",
             "show_ticks",
             "ticks_angle",
-            "ticks_font_size",
+            "ticks_font",
             "show_grid",
             "grid_color",
             "title",
-            "title_font_size",
+            "title_font",
         ]);
         this.#scale = to_struct(
             options.scale === undefined ? new ScaleConfiguration({}) : options.scale,
@@ -1051,9 +1118,10 @@ export class AxisConfiguration {
             "AxisConfiguration.ticks_angle",
             (value_1, path_1) => check_number(value_1, path_1),
         );
-        this.#ticks_font_size = check_integer(
-            options.ticks_font_size === undefined ? 12 : options.ticks_font_size,
-            "AxisConfiguration.ticks_font_size",
+        this.#ticks_font = to_struct(
+            options.ticks_font === undefined ? new FontConfiguration({ size: 12 }) : options.ticks_font,
+            "AxisConfiguration.ticks_font",
+            FONT_CONFIGURATION_STRUCT,
         );
         this.show_grid = check_boolean(
             options.show_grid === undefined ? true : options.show_grid,
@@ -1068,9 +1136,10 @@ export class AxisConfiguration {
             "AxisConfiguration.title",
             (value_1, path_1) => check_string(value_1, path_1),
         );
-        this.#title_font_size = check_integer(
-            options.title_font_size === undefined ? 14 : options.title_font_size,
-            "AxisConfiguration.title_font_size",
+        this.#title_font = to_struct(
+            options.title_font === undefined ? new FontConfiguration({ size: 14, is_bold: true }) : options.title_font,
+            "AxisConfiguration.title_font",
+            FONT_CONFIGURATION_STRUCT,
         );
     }
 
@@ -1105,22 +1174,22 @@ export class AxisConfiguration {
         );
     }
 
-    /** The font size of the tick labels, in pixels. */
-    get ticks_font_size(): number {
-        return this.#ticks_font_size;
+    /** The font of the tick labels. */
+    get ticks_font(): FontConfiguration {
+        return this.#ticks_font;
     }
 
-    set ticks_font_size(value: number) {
-        this.#ticks_font_size = check_integer(value, "AxisConfiguration.ticks_font_size");
+    set ticks_font(value: FontConfigurationInput) {
+        this.#ticks_font = to_struct(value, "AxisConfiguration.ticks_font", FONT_CONFIGURATION_STRUCT);
     }
 
-    /** The font size of the title, in pixels. */
-    get title_font_size(): number {
-        return this.#title_font_size;
+    /** The font of the title. */
+    get title_font(): FontConfiguration {
+        return this.#title_font;
     }
 
-    set title_font_size(value: number) {
-        this.#title_font_size = check_integer(value, "AxisConfiguration.title_font_size");
+    set title_font(value: FontConfigurationInput) {
+        this.#title_font = to_struct(value, "AxisConfiguration.title_font", FONT_CONFIGURATION_STRUCT);
     }
 
     /**
@@ -1135,11 +1204,11 @@ export class AxisConfiguration {
         check_maybe(this.#position_value, `${path}.position_value`, (value_1, path_1) => check_number(value_1, path_1));
         check_boolean(this.show_ticks, `${path}.show_ticks`);
         check_maybe(this.#ticks_angle, `${path}.ticks_angle`, (value_1, path_1) => check_number(value_1, path_1));
-        check_integer(this.#ticks_font_size, `${path}.ticks_font_size`);
+        walk_struct(this.#ticks_font, `${path}.ticks_font`, FONT_CONFIGURATION_STRUCT);
         check_boolean(this.show_grid, `${path}.show_grid`);
         check_string(this.grid_color, `${path}.grid_color`);
         check_maybe(this.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1));
-        check_integer(this.#title_font_size, `${path}.title_font_size`);
+        walk_struct(this.#title_font, `${path}.title_font`, FONT_CONFIGURATION_STRUCT);
     }
 }
 
@@ -1155,16 +1224,16 @@ export interface AxisConfigurationOptions {
     show_ticks?: boolean;
     /** Rotate the tick labels by this angle, in degrees. */
     ticks_angle?: number | null;
-    /** The font size of the tick labels, in pixels. */
-    ticks_font_size?: number;
+    /** The font of the tick labels. */
+    ticks_font?: FontConfigurationInput;
     /** Show the grid lines. */
     show_grid?: boolean;
     /** The color of the grid lines. */
     grid_color?: string;
     /** The title of the axis. */
     title?: string | null;
-    /** The font size of the title, in pixels. */
-    title_font_size?: number;
+    /** The font of the title. */
+    title_font?: FontConfigurationInput;
 }
 
 /**
@@ -1729,9 +1798,8 @@ export interface CategoricalPaletteOptions {
  * For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
  * the color scales.
  *
- * The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
- * `title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the
- * `font_size`.
+ * The `font` is the font of the legend's entries (or of the color scale's tick labels), and the `title_font` is the
+ * font of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the `font`'s size.
  */
 export class LegendConfiguration {
     /** Show the legend. */
@@ -1745,9 +1813,9 @@ export class LegendConfiguration {
 
     #order: number | null;
 
-    #font_size: number;
+    #font: FontConfiguration;
 
-    #title_font_size: number;
+    #title_font: FontConfiguration;
 
     /**
      * Construct a {@link LegendConfiguration} from its fields. Each field is checked (and converted) as when it is set.
@@ -1761,8 +1829,8 @@ export class LegendConfiguration {
             "height",
             "column",
             "order",
-            "font_size",
-            "title_font_size",
+            "font",
+            "title_font",
         ]);
         this.show = check_boolean(options.show === undefined ? false : options.show, "LegendConfiguration.show");
         this.#width = check_maybe(
@@ -1785,13 +1853,15 @@ export class LegendConfiguration {
             "LegendConfiguration.order",
             (value_1, path_1) => check_number(value_1, path_1),
         );
-        this.#font_size = check_integer(
-            options.font_size === undefined ? 12 : options.font_size,
-            "LegendConfiguration.font_size",
+        this.#font = to_struct(
+            options.font === undefined ? new FontConfiguration({ size: 12 }) : options.font,
+            "LegendConfiguration.font",
+            FONT_CONFIGURATION_STRUCT,
         );
-        this.#title_font_size = check_integer(
-            options.title_font_size === undefined ? 14 : options.title_font_size,
-            "LegendConfiguration.title_font_size",
+        this.#title_font = to_struct(
+            options.title_font === undefined ? new FontConfiguration({ size: 14, is_bold: true }) : options.title_font,
+            "LegendConfiguration.title_font",
+            FONT_CONFIGURATION_STRUCT,
         );
     }
 
@@ -1839,22 +1909,22 @@ export class LegendConfiguration {
         );
     }
 
-    /** The font size of the entries (or of the tick labels of a color scale), in pixels. */
-    get font_size(): number {
-        return this.#font_size;
+    /** The font of the entries (or of the tick labels of a color scale). */
+    get font(): FontConfiguration {
+        return this.#font;
     }
 
-    set font_size(value: number) {
-        this.#font_size = check_integer(value, "LegendConfiguration.font_size");
+    set font(value: FontConfigurationInput) {
+        this.#font = to_struct(value, "LegendConfiguration.font", FONT_CONFIGURATION_STRUCT);
     }
 
-    /** The font size of the title, in pixels. */
-    get title_font_size(): number {
-        return this.#title_font_size;
+    /** The font of the title. */
+    get title_font(): FontConfiguration {
+        return this.#title_font;
     }
 
-    set title_font_size(value: number) {
-        this.#title_font_size = check_integer(value, "LegendConfiguration.title_font_size");
+    set title_font(value: FontConfigurationInput) {
+        this.#title_font = to_struct(value, "LegendConfiguration.title_font", FONT_CONFIGURATION_STRUCT);
     }
 
     /**
@@ -1869,8 +1939,8 @@ export class LegendConfiguration {
         check_maybe(this.#height, `${path}.height`, (value_1, path_1) => check_number(value_1, path_1));
         check_maybe(this.#column, `${path}.column`, (value_1, path_1) => check_integer(value_1, path_1));
         check_maybe(this.#order, `${path}.order`, (value_1, path_1) => check_number(value_1, path_1));
-        check_integer(this.#font_size, `${path}.font_size`);
-        check_integer(this.#title_font_size, `${path}.title_font_size`);
+        walk_struct(this.#font, `${path}.font`, FONT_CONFIGURATION_STRUCT);
+        walk_struct(this.#title_font, `${path}.title_font`, FONT_CONFIGURATION_STRUCT);
     }
 }
 
@@ -1886,10 +1956,10 @@ export interface LegendConfigurationOptions {
     column?: number | null;
     /** The order of the legend in its column. */
     order?: number | null;
-    /** The font size of the entries (or of the tick labels of a color scale), in pixels. */
-    font_size?: number;
-    /** The font size of the title, in pixels. */
-    title_font_size?: number;
+    /** The font of the entries (or of the tick labels of a color scale). */
+    font?: FontConfigurationInput;
+    /** The font of the title. */
+    title_font?: FontConfigurationInput;
 }
 
 /**
@@ -3580,7 +3650,7 @@ export type LabelDirection =
  * points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels of
  * points outside the shown range of a zoomed figure are hidden.
  *
- * The text is `font_size` pixels, in the `color`. If the `color` is `null`, each label is in the color of its point.
+ * The text is in the `font`, in the `color`. If the `color` is `null`, each label is in the color of its point.
  *
  * If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
  * around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is `null`, each
@@ -3590,7 +3660,7 @@ export type LabelDirection =
  * The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
  */
 export class LabelsConfiguration {
-    #font_size: number;
+    #font: FontConfiguration;
 
     /** The color of the labels' text, or `null` for the color of each point. */
     color: string | null;
@@ -3608,10 +3678,11 @@ export class LabelsConfiguration {
      * @param options The fields. A field which isn't given has its default.
      */
     constructor(options: LabelsConfigurationOptions = {}) {
-        check_options(options, "LabelsConfiguration", ["font_size", "color", "background_color", "border", "line"]);
-        this.#font_size = check_integer(
-            options.font_size === undefined ? 12 : options.font_size,
-            "LabelsConfiguration.font_size",
+        check_options(options, "LabelsConfiguration", ["font", "color", "background_color", "border", "line"]);
+        this.#font = to_struct(
+            options.font === undefined ? new FontConfiguration({ size: 12, is_bold: true }) : options.font,
+            "LabelsConfiguration.font",
+            FONT_CONFIGURATION_STRUCT,
         );
         this.color = check_maybe(
             options.color === undefined ? "black" : options.color,
@@ -3635,13 +3706,13 @@ export class LabelsConfiguration {
         );
     }
 
-    /** The font size of the labels, in pixels. */
-    get font_size(): number {
-        return this.#font_size;
+    /** The font of the labels. */
+    get font(): FontConfiguration {
+        return this.#font;
     }
 
-    set font_size(value: number) {
-        this.#font_size = check_integer(value, "LabelsConfiguration.font_size");
+    set font(value: FontConfigurationInput) {
+        this.#font = to_struct(value, "LabelsConfiguration.font", FONT_CONFIGURATION_STRUCT);
     }
 
     /** The border around the box of each label. */
@@ -3669,7 +3740,7 @@ export class LabelsConfiguration {
      * @param path The path of this value, in the errors.
      */
     check(path = "value"): void {
-        check_integer(this.#font_size, `${path}.font_size`);
+        walk_struct(this.#font, `${path}.font`, FONT_CONFIGURATION_STRUCT);
         check_maybe(this.color, `${path}.color`, (value_1, path_1) => check_string(value_1, path_1));
         check_maybe(this.background_color, `${path}.background_color`, (value_1, path_1) =>
             check_string(value_1, path_1),
@@ -3681,8 +3752,8 @@ export class LabelsConfiguration {
 
 /** The fields of a new {@link LabelsConfiguration}. A field which isn't given has its default. */
 export interface LabelsConfigurationOptions {
-    /** The font size of the labels, in pixels. */
-    font_size?: number;
+    /** The font of the labels. */
+    font?: FontConfigurationInput;
     /** The color of the labels' text, or `null` for the color of each point. */
     color?: string | null;
     /** The color filling the box of each label. */
@@ -6187,7 +6258,7 @@ export interface BarsConfigurationOptions {
  * BarsConfiguration}). The `colors` is used to control the color of the bars (if not specified, chosen automatically by
  * Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors' `legend` can
  * only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations shown next
- * to the bars.
+ * to the bars, and the `annotations_font` is the font of their titles.
  *
  * The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
  * the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see {@link
@@ -6219,6 +6290,8 @@ export class BarsGraphConfiguration {
 
     #annotations: AnnotationSize;
 
+    #annotations_font: FontConfiguration;
+
     /**
      * Construct a {@link BarsGraphConfiguration} from its fields. Each field is checked (and converted) as when it is
      * set.
@@ -6235,6 +6308,7 @@ export class BarsGraphConfiguration {
             "colors",
             "bars",
             "annotations",
+            "annotations_font",
         ]);
         this.#figure = to_struct(
             options.figure === undefined ? new FigureConfiguration({}) : options.figure,
@@ -6276,6 +6350,13 @@ export class BarsGraphConfiguration {
             options.annotations === undefined ? new AnnotationSize({}) : options.annotations,
             "BarsGraphConfiguration.annotations",
             ANNOTATION_SIZE_STRUCT,
+        );
+        this.#annotations_font = to_struct(
+            options.annotations_font === undefined
+                ? new FontConfiguration({ size: 12, is_bold: true })
+                : options.annotations_font,
+            "BarsGraphConfiguration.annotations_font",
+            FONT_CONFIGURATION_STRUCT,
         );
     }
 
@@ -6342,6 +6423,15 @@ export class BarsGraphConfiguration {
         this.#annotations = to_struct(value, "BarsGraphConfiguration.annotations", ANNOTATION_SIZE_STRUCT);
     }
 
+    /** The font of the titles of the annotations. */
+    get annotations_font(): FontConfiguration {
+        return this.#annotations_font;
+    }
+
+    set annotations_font(value: FontConfigurationInput) {
+        this.#annotations_font = to_struct(value, "BarsGraphConfiguration.annotations_font", FONT_CONFIGURATION_STRUCT);
+    }
+
     /**
      * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
      * or in an array in place. It fails at the first wrong value, naming its path.
@@ -6362,6 +6452,7 @@ export class BarsGraphConfiguration {
         walk_struct(this.#colors, `${path}.colors`, COLORS_CONFIGURATION_STRUCT);
         walk_struct(this.#bars, `${path}.bars`, BARS_CONFIGURATION_STRUCT);
         walk_struct(this.#annotations, `${path}.annotations`, ANNOTATION_SIZE_STRUCT);
+        walk_struct(this.#annotations_font, `${path}.annotations_font`, FONT_CONFIGURATION_STRUCT);
     }
 }
 
@@ -6383,6 +6474,8 @@ export interface BarsGraphConfigurationOptions {
     bars?: BarsConfigurationInput;
     /** The size of the annotations shown next to the bars. */
     annotations?: AnnotationSizeInput;
+    /** The font of the titles of the annotations. */
+    annotations_font?: FontConfigurationInput;
 }
 
 /**
@@ -6667,6 +6760,8 @@ export class SeriesBarsGraphConfiguration {
 
     #annotations: AnnotationSize;
 
+    #annotations_font: FontConfiguration;
+
     #sub_graphs: SubGraphsConfiguration;
 
     /** Stack the series on top of each other. */
@@ -6689,6 +6784,7 @@ export class SeriesBarsGraphConfiguration {
             "values_orientation",
             "bars",
             "annotations",
+            "annotations_font",
             "sub_graphs",
             "stacking",
             "mirrored",
@@ -6723,6 +6819,13 @@ export class SeriesBarsGraphConfiguration {
             options.annotations === undefined ? new AnnotationSize({}) : options.annotations,
             "SeriesBarsGraphConfiguration.annotations",
             ANNOTATION_SIZE_STRUCT,
+        );
+        this.#annotations_font = to_struct(
+            options.annotations_font === undefined
+                ? new FontConfiguration({ size: 12, is_bold: true })
+                : options.annotations_font,
+            "SeriesBarsGraphConfiguration.annotations_font",
+            FONT_CONFIGURATION_STRUCT,
         );
         this.#sub_graphs = to_struct(
             options.sub_graphs === undefined ? new SubGraphsConfiguration({}) : options.sub_graphs,
@@ -6785,6 +6888,19 @@ export class SeriesBarsGraphConfiguration {
         this.#annotations = to_struct(value, "SeriesBarsGraphConfiguration.annotations", ANNOTATION_SIZE_STRUCT);
     }
 
+    /** The font of the titles of the annotations. */
+    get annotations_font(): FontConfiguration {
+        return this.#annotations_font;
+    }
+
+    set annotations_font(value: FontConfigurationInput) {
+        this.#annotations_font = to_struct(
+            value,
+            "SeriesBarsGraphConfiguration.annotations_font",
+            FONT_CONFIGURATION_STRUCT,
+        );
+    }
+
     /**
      * Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
      */
@@ -6814,6 +6930,7 @@ export class SeriesBarsGraphConfiguration {
         );
         walk_struct(this.#bars, `${path}.bars`, BARS_CONFIGURATION_STRUCT);
         walk_struct(this.#annotations, `${path}.annotations`, ANNOTATION_SIZE_STRUCT);
+        walk_struct(this.#annotations_font, `${path}.annotations_font`, FONT_CONFIGURATION_STRUCT);
         walk_struct(this.#sub_graphs, `${path}.sub_graphs`, SUB_GRAPHS_CONFIGURATION_STRUCT);
         check_maybe(this.stacking, `${path}.stacking`, (value_1, path_1) =>
             check_enum(value_1, path_1, STACKING_VALUES, "Stacking"),
@@ -6836,6 +6953,8 @@ export interface SeriesBarsGraphConfigurationOptions {
     bars?: BarsConfigurationInput;
     /** The size of the annotations shown next to the bars. */
     annotations?: AnnotationSizeInput;
+    /** The font of the titles of the annotations. */
+    annotations_font?: FontConfigurationInput;
     /**
      * Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
      */
@@ -8313,8 +8432,9 @@ export type HeatmapMetric = "EuclideanMetric" | "CorrelationMetric" | "CosineMet
 export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBottomLeft" | "HeatmapBottomRight";
 
 /**
- * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
- * `title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
+ * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
+ * `title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the
+ * `annotations_font` is the font of their titles.
  *
  * A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see {@link
  * GraphSizes}). A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
@@ -8324,8 +8444,7 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
  * the axis, as in {@link AxisConfiguration}). The titles of the other side's annotations line up with these labels, so
  * they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring
- * annotations don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles have the same
- * size. A smaller size fits more labels.
+ * annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
  *
  * If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
  * 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
@@ -8433,19 +8552,21 @@ export class HeatmapSideConfiguration {
     /** The title of the axis. */
     title: string | null;
 
-    #title_font_size: number;
+    #title_font: FontConfiguration;
 
     /** Show the tick labels (the names of the entries). */
     show_ticks: boolean;
 
     #ticks_angle: number | null;
 
-    #ticks_font_size: number;
+    #ticks_font: FontConfiguration;
 
     /** Show every other tick label on the opposite side of the heatmap. */
     alternate_names: boolean;
 
     #annotations: AnnotationSize;
+
+    #annotations_font: FontConfiguration;
 
     /** Where the tree of the entries comes from, if one is needed; by default, inferred from what is given. */
     tree_source: TreeSource | null;
@@ -8488,12 +8609,13 @@ export class HeatmapSideConfiguration {
     constructor(options: HeatmapSideConfigurationOptions = {}) {
         check_options(options, "HeatmapSideConfiguration", [
             "title",
-            "title_font_size",
+            "title_font",
             "show_ticks",
             "ticks_angle",
-            "ticks_font_size",
+            "ticks_font",
             "alternate_names",
             "annotations",
+            "annotations_font",
             "tree_source",
             "order_source",
             "linkage",
@@ -8510,9 +8632,10 @@ export class HeatmapSideConfiguration {
             "HeatmapSideConfiguration.title",
             (value_1, path_1) => check_string(value_1, path_1),
         );
-        this.#title_font_size = check_integer(
-            options.title_font_size === undefined ? 14 : options.title_font_size,
-            "HeatmapSideConfiguration.title_font_size",
+        this.#title_font = to_struct(
+            options.title_font === undefined ? new FontConfiguration({ size: 14, is_bold: true }) : options.title_font,
+            "HeatmapSideConfiguration.title_font",
+            FONT_CONFIGURATION_STRUCT,
         );
         this.show_ticks = check_boolean(
             options.show_ticks === undefined ? true : options.show_ticks,
@@ -8523,9 +8646,10 @@ export class HeatmapSideConfiguration {
             "HeatmapSideConfiguration.ticks_angle",
             (value_1, path_1) => check_number(value_1, path_1),
         );
-        this.#ticks_font_size = check_integer(
-            options.ticks_font_size === undefined ? 12 : options.ticks_font_size,
-            "HeatmapSideConfiguration.ticks_font_size",
+        this.#ticks_font = to_struct(
+            options.ticks_font === undefined ? new FontConfiguration({ size: 12 }) : options.ticks_font,
+            "HeatmapSideConfiguration.ticks_font",
+            FONT_CONFIGURATION_STRUCT,
         );
         this.alternate_names = check_boolean(
             options.alternate_names === undefined ? false : options.alternate_names,
@@ -8535,6 +8659,13 @@ export class HeatmapSideConfiguration {
             options.annotations === undefined ? new AnnotationSize({}) : options.annotations,
             "HeatmapSideConfiguration.annotations",
             ANNOTATION_SIZE_STRUCT,
+        );
+        this.#annotations_font = to_struct(
+            options.annotations_font === undefined
+                ? new FontConfiguration({ size: 12, is_bold: true })
+                : options.annotations_font,
+            "HeatmapSideConfiguration.annotations_font",
+            FONT_CONFIGURATION_STRUCT,
         );
         this.tree_source = check_maybe(
             options.tree_source === undefined ? null : options.tree_source,
@@ -8583,13 +8714,13 @@ export class HeatmapSideConfiguration {
         );
     }
 
-    /** The font size of the title, in pixels. */
-    get title_font_size(): number {
-        return this.#title_font_size;
+    /** The font of the title. */
+    get title_font(): FontConfiguration {
+        return this.#title_font;
     }
 
-    set title_font_size(value: number) {
-        this.#title_font_size = check_integer(value, "HeatmapSideConfiguration.title_font_size");
+    set title_font(value: FontConfigurationInput) {
+        this.#title_font = to_struct(value, "HeatmapSideConfiguration.title_font", FONT_CONFIGURATION_STRUCT);
     }
 
     /** Rotate the tick labels by this angle, in degrees. */
@@ -8603,13 +8734,13 @@ export class HeatmapSideConfiguration {
         );
     }
 
-    /** The font size of the tick labels, in pixels. */
-    get ticks_font_size(): number {
-        return this.#ticks_font_size;
+    /** The font of the tick labels. */
+    get ticks_font(): FontConfiguration {
+        return this.#ticks_font;
     }
 
-    set ticks_font_size(value: number) {
-        this.#ticks_font_size = check_integer(value, "HeatmapSideConfiguration.ticks_font_size");
+    set ticks_font(value: FontConfigurationInput) {
+        this.#ticks_font = to_struct(value, "HeatmapSideConfiguration.ticks_font", FONT_CONFIGURATION_STRUCT);
     }
 
     /** The size of the annotations shown next to the entries. */
@@ -8619,6 +8750,19 @@ export class HeatmapSideConfiguration {
 
     set annotations(value: AnnotationSizeInput) {
         this.#annotations = to_struct(value, "HeatmapSideConfiguration.annotations", ANNOTATION_SIZE_STRUCT);
+    }
+
+    /** The font of the titles of the annotations. */
+    get annotations_font(): FontConfiguration {
+        return this.#annotations_font;
+    }
+
+    set annotations_font(value: FontConfigurationInput) {
+        this.#annotations_font = to_struct(
+            value,
+            "HeatmapSideConfiguration.annotations_font",
+            FONT_CONFIGURATION_STRUCT,
+        );
     }
 
     /** The gap between groups of entries, in pixels; 0 is no gap. */
@@ -8674,12 +8818,13 @@ export class HeatmapSideConfiguration {
      */
     check(path = "value"): void {
         check_maybe(this.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1));
-        check_integer(this.#title_font_size, `${path}.title_font_size`);
+        walk_struct(this.#title_font, `${path}.title_font`, FONT_CONFIGURATION_STRUCT);
         check_boolean(this.show_ticks, `${path}.show_ticks`);
         check_maybe(this.#ticks_angle, `${path}.ticks_angle`, (value_1, path_1) => check_number(value_1, path_1));
-        check_integer(this.#ticks_font_size, `${path}.ticks_font_size`);
+        walk_struct(this.#ticks_font, `${path}.ticks_font`, FONT_CONFIGURATION_STRUCT);
         check_boolean(this.alternate_names, `${path}.alternate_names`);
         walk_struct(this.#annotations, `${path}.annotations`, ANNOTATION_SIZE_STRUCT);
+        walk_struct(this.#annotations_font, `${path}.annotations_font`, FONT_CONFIGURATION_STRUCT);
         check_maybe(this.tree_source, `${path}.tree_source`, (value_1, path_1) =>
             check_enum(value_1, path_1, TREE_SOURCE_VALUES, "TreeSource"),
         );
@@ -8705,18 +8850,20 @@ export class HeatmapSideConfiguration {
 export interface HeatmapSideConfigurationOptions {
     /** The title of the axis. */
     title?: string | null;
-    /** The font size of the title, in pixels. */
-    title_font_size?: number;
+    /** The font of the title. */
+    title_font?: FontConfigurationInput;
     /** Show the tick labels (the names of the entries). */
     show_ticks?: boolean;
     /** Rotate the tick labels by this angle, in degrees. */
     ticks_angle?: number | null;
-    /** The font size of the tick labels, in pixels. */
-    ticks_font_size?: number;
+    /** The font of the tick labels. */
+    ticks_font?: FontConfigurationInput;
     /** Show every other tick label on the opposite side of the heatmap. */
     alternate_names?: boolean;
     /** The size of the annotations shown next to the entries. */
     annotations?: AnnotationSizeInput;
+    /** The font of the titles of the annotations. */
+    annotations_font?: FontConfigurationInput;
     /** Where the tree of the entries comes from, if one is needed; by default, inferred from what is given. */
     tree_source?: TreeSource | null;
     /** Where the order of the entries comes from; by default, inferred from what is given. */
@@ -9604,6 +9751,10 @@ export type MarginsConfigurationInput =
     | readonly [left: number, bottom: number, right: number, top: number]
     | MarginsConfigurationOptions;
 
+/** A {@link FontConfiguration}, an array of its fields in order, or an object of them. */
+export type FontConfigurationInput =
+    FontConfiguration | readonly [size: number, is_bold: boolean, is_italic: boolean] | FontConfigurationOptions;
+
 /** A {@link BundledFont}, an array of its fields in order, or an object of them. */
 export type BundledFontInput =
     BundledFont | readonly [family: string, url: string, integrity: string | null] | BundledFontOptions;
@@ -9618,7 +9769,7 @@ export type FigureConfigurationInput =
           minimal_net_data_size: PixelSizeInput,
           background_color: string,
           paper_color: string,
-          title_font_size: number,
+          title_font: FontConfigurationInput,
           legends_gap: number,
           font_family: string,
           fonts: readonly BundledFontInput[],
@@ -9648,11 +9799,11 @@ export type AxisConfigurationInput =
           position_value: number | null,
           show_ticks: boolean,
           ticks_angle: number | null,
-          ticks_font_size: number,
+          ticks_font: FontConfigurationInput,
           show_grid: boolean,
           grid_color: string,
           title: string | null,
-          title_font_size: number,
+          title_font: FontConfigurationInput,
       ]
     | AxisConfigurationOptions;
 
@@ -9695,8 +9846,8 @@ export type LegendConfigurationInput =
           height: number | null,
           column: number | null,
           order: number | null,
-          font_size: number,
-          title_font_size: number,
+          font: FontConfigurationInput,
+          title_font: FontConfigurationInput,
       ]
     | LegendConfigurationOptions;
 
@@ -9806,7 +9957,7 @@ export type ScattersConfigurationInput =
 export type LabelsConfigurationInput =
     | LabelsConfiguration
     | readonly [
-          font_size: number,
+          font: FontConfigurationInput,
           color: string | null,
           background_color: string | null,
           border: LineConfigurationInput,
@@ -9994,6 +10145,7 @@ export type BarsGraphConfigurationInput =
           colors: ColorsConfigurationInput,
           bars: BarsConfigurationInput,
           annotations: AnnotationSizeInput,
+          annotations_font: FontConfigurationInput,
       ]
     | BarsGraphConfigurationOptions;
 
@@ -10021,6 +10173,7 @@ export type SeriesBarsGraphConfigurationInput =
           values_orientation: ValuesOrientation,
           bars: BarsConfigurationInput,
           annotations: AnnotationSizeInput,
+          annotations_font: FontConfigurationInput,
           sub_graphs: SubGraphsConfigurationInput,
           stacking: Stacking | null,
           mirrored: boolean,
@@ -10135,12 +10288,13 @@ export type HeatmapSideConfigurationInput =
     | HeatmapSideConfiguration
     | readonly [
           title: string | null,
-          title_font_size: number,
+          title_font: FontConfigurationInput,
           show_ticks: boolean,
           ticks_angle: number | null,
-          ticks_font_size: number,
+          ticks_font: FontConfigurationInput,
           alternate_names: boolean,
           annotations: AnnotationSizeInput,
+          annotations_font: FontConfigurationInput,
           tree_source: TreeSource | null,
           order_source: OrderSource | null,
           linkage: HeatmapLinkage | null,
@@ -10285,6 +10439,25 @@ function read_margins_configuration(json: unknown, _reader: WireReader, path: st
     });
 }
 
+// Write a FontConfiguration to the wire, checking each field and each value it holds.
+function write_font_configuration(value: FontConfiguration, _writer: WireWriter, path: string): Json {
+    return {
+        size: check_integer(value.size, `${path}.size`),
+        is_bold: check_boolean(value.is_bold, `${path}.is_bold`),
+        is_italic: check_boolean(value.is_italic, `${path}.is_italic`),
+    };
+}
+
+// Read a FontConfiguration from the wire, converting each field at its path.
+function read_font_configuration(json: unknown, _reader: WireReader, path: string): FontConfiguration {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new FontConfiguration({
+        size: check_integer(fields.size, `${path}.size`),
+        is_bold: check_boolean(fields.is_bold, `${path}.is_bold`),
+        is_italic: check_boolean(fields.is_italic, `${path}.is_italic`),
+    });
+}
+
 // Write a BundledFont to the wire, checking each field and each value it holds.
 function write_bundled_font(value: BundledFont, _writer: WireWriter, path: string): Json {
     return {
@@ -10333,7 +10506,11 @@ function write_figure_configuration(value: FigureConfiguration, writer: WireWrit
         ),
         background_color: check_string(value.background_color, `${path}.background_color`),
         paper_color: check_string(value.paper_color, `${path}.paper_color`),
-        title_font_size: check_integer(value.title_font_size, `${path}.title_font_size`),
+        title_font: write_font_configuration(
+            check_instance(value.title_font, `${path}.title_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.title_font`,
+        ),
         legends_gap: check_integer(value.legends_gap, `${path}.legends_gap`),
         font_family: check_string(value.font_family, `${path}.font_family`),
         fonts: to_array(value.fonts, `${path}.fonts`, (value_1, path_1) =>
@@ -10352,7 +10529,7 @@ function read_figure_configuration(json: unknown, reader: WireReader, path: stri
         minimal_net_data_size: read_pixel_size(fields.minimal_net_data_size, reader, `${path}.minimal_net_data_size`),
         background_color: check_string(fields.background_color, `${path}.background_color`),
         paper_color: check_string(fields.paper_color, `${path}.paper_color`),
-        title_font_size: check_integer(fields.title_font_size, `${path}.title_font_size`),
+        title_font: read_font_configuration(fields.title_font, reader, `${path}.title_font`),
         legends_gap: check_integer(fields.legends_gap, `${path}.legends_gap`),
         font_family: check_string(fields.font_family, `${path}.font_family`),
         fonts: to_array(fields.fonts, `${path}.fonts`, (value_1, path_1) => read_bundled_font(value_1, reader, path_1)),
@@ -10417,11 +10594,19 @@ function write_axis_configuration(value: AxisConfiguration, writer: WireWriter, 
         ticks_angle: check_maybe(value.ticks_angle, `${path}.ticks_angle`, (value_1, path_1) =>
             finite_number(check_number(value_1, path_1), path_1),
         ),
-        ticks_font_size: check_integer(value.ticks_font_size, `${path}.ticks_font_size`),
+        ticks_font: write_font_configuration(
+            check_instance(value.ticks_font, `${path}.ticks_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.ticks_font`,
+        ),
         show_grid: check_boolean(value.show_grid, `${path}.show_grid`),
         grid_color: check_string(value.grid_color, `${path}.grid_color`),
         title: check_maybe(value.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1)),
-        title_font_size: check_integer(value.title_font_size, `${path}.title_font_size`),
+        title_font: write_font_configuration(
+            check_instance(value.title_font, `${path}.title_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.title_font`,
+        ),
     };
 }
 
@@ -10438,11 +10623,11 @@ function read_axis_configuration(json: unknown, reader: WireReader, path: string
         ticks_angle: check_maybe(fields.ticks_angle, `${path}.ticks_angle`, (value_1, path_1) =>
             check_number(value_1, path_1),
         ),
-        ticks_font_size: check_integer(fields.ticks_font_size, `${path}.ticks_font_size`),
+        ticks_font: read_font_configuration(fields.ticks_font, reader, `${path}.ticks_font`),
         show_grid: check_boolean(fields.show_grid, `${path}.show_grid`),
         grid_color: check_string(fields.grid_color, `${path}.grid_color`),
         title: check_maybe(fields.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1)),
-        title_font_size: check_integer(fields.title_font_size, `${path}.title_font_size`),
+        title_font: read_font_configuration(fields.title_font, reader, `${path}.title_font`),
     });
 }
 
@@ -10633,7 +10818,7 @@ function read_categorical_palette(json: unknown, reader: WireReader, path: strin
 }
 
 // Write a LegendConfiguration to the wire, checking each field and each value it holds.
-function write_legend_configuration(value: LegendConfiguration, _writer: WireWriter, path: string): Json {
+function write_legend_configuration(value: LegendConfiguration, writer: WireWriter, path: string): Json {
     return {
         show: check_boolean(value.show, `${path}.show`),
         width: check_maybe(value.width, `${path}.width`, (value_1, path_1) => check_integer(value_1, path_1)),
@@ -10644,13 +10829,21 @@ function write_legend_configuration(value: LegendConfiguration, _writer: WireWri
         order: check_maybe(value.order, `${path}.order`, (value_1, path_1) =>
             finite_number(check_number(value_1, path_1), path_1),
         ),
-        font_size: check_integer(value.font_size, `${path}.font_size`),
-        title_font_size: check_integer(value.title_font_size, `${path}.title_font_size`),
+        font: write_font_configuration(
+            check_instance(value.font, `${path}.font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.font`,
+        ),
+        title_font: write_font_configuration(
+            check_instance(value.title_font, `${path}.title_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.title_font`,
+        ),
     };
 }
 
 // Read a LegendConfiguration from the wire, converting each field at its path.
-function read_legend_configuration(json: unknown, _reader: WireReader, path: string): LegendConfiguration {
+function read_legend_configuration(json: unknown, reader: WireReader, path: string): LegendConfiguration {
     const fields = json as Readonly<Record<string, unknown>>;
     return new LegendConfiguration({
         show: check_boolean(fields.show, `${path}.show`),
@@ -10658,8 +10851,8 @@ function read_legend_configuration(json: unknown, _reader: WireReader, path: str
         height: check_maybe(fields.height, `${path}.height`, (value_1, path_1) => check_number(value_1, path_1)),
         column: check_maybe(fields.column, `${path}.column`, (value_1, path_1) => check_integer(value_1, path_1)),
         order: check_maybe(fields.order, `${path}.order`, (value_1, path_1) => check_number(value_1, path_1)),
-        font_size: check_integer(fields.font_size, `${path}.font_size`),
-        title_font_size: check_integer(fields.title_font_size, `${path}.title_font_size`),
+        font: read_font_configuration(fields.font, reader, `${path}.font`),
+        title_font: read_font_configuration(fields.title_font, reader, `${path}.title_font`),
     });
 }
 
@@ -11153,7 +11346,11 @@ function read_scatters_configuration(json: unknown, reader: WireReader, path: st
 // Write a LabelsConfiguration to the wire, checking each field and each value it holds.
 function write_labels_configuration(value: LabelsConfiguration, writer: WireWriter, path: string): Json {
     return {
-        font_size: check_integer(value.font_size, `${path}.font_size`),
+        font: write_font_configuration(
+            check_instance(value.font, `${path}.font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.font`,
+        ),
         color: check_maybe(value.color, `${path}.color`, (value_1, path_1) => check_string(value_1, path_1)),
         background_color: check_maybe(value.background_color, `${path}.background_color`, (value_1, path_1) =>
             check_string(value_1, path_1),
@@ -11175,7 +11372,7 @@ function write_labels_configuration(value: LabelsConfiguration, writer: WireWrit
 function read_labels_configuration(json: unknown, reader: WireReader, path: string): LabelsConfiguration {
     const fields = json as Readonly<Record<string, unknown>>;
     return new LabelsConfiguration({
-        font_size: check_integer(fields.font_size, `${path}.font_size`),
+        font: read_font_configuration(fields.font, reader, `${path}.font`),
         color: check_maybe(fields.color, `${path}.color`, (value_1, path_1) => check_string(value_1, path_1)),
         background_color: check_maybe(fields.background_color, `${path}.background_color`, (value_1, path_1) =>
             check_string(value_1, path_1),
@@ -12045,6 +12242,11 @@ function write_bars_graph_configuration(value: BarsGraphConfiguration, writer: W
             writer,
             `${path}.annotations`,
         ),
+        annotations_font: write_font_configuration(
+            check_instance(value.annotations_font, `${path}.annotations_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.annotations_font`,
+        ),
     };
 }
 
@@ -12065,6 +12267,7 @@ function read_bars_graph_configuration(json: unknown, reader: WireReader, path: 
         colors: read_colors_configuration(fields.colors, reader, `${path}.colors`),
         bars: read_bars_configuration(fields.bars, reader, `${path}.bars`),
         annotations: read_annotation_size(fields.annotations, reader, `${path}.annotations`),
+        annotations_font: read_font_configuration(fields.annotations_font, reader, `${path}.annotations_font`),
     });
 }
 
@@ -12194,6 +12397,11 @@ function write_series_bars_graph_configuration(
             writer,
             `${path}.annotations`,
         ),
+        annotations_font: write_font_configuration(
+            check_instance(value.annotations_font, `${path}.annotations_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.annotations_font`,
+        ),
         sub_graphs: write_sub_graphs_configuration(
             check_instance(value.sub_graphs, `${path}.sub_graphs`, SubGraphsConfiguration, "SubGraphsConfiguration"),
             writer,
@@ -12225,6 +12433,7 @@ function read_series_bars_graph_configuration(
         ),
         bars: read_bars_configuration(fields.bars, reader, `${path}.bars`),
         annotations: read_annotation_size(fields.annotations, reader, `${path}.annotations`),
+        annotations_font: read_font_configuration(fields.annotations_font, reader, `${path}.annotations_font`),
         sub_graphs: read_sub_graphs_configuration(fields.sub_graphs, reader, `${path}.sub_graphs`),
         stacking: check_maybe(fields.stacking, `${path}.stacking`, (value_1, path_1) =>
             check_enum(value_1, path_1, STACKING_VALUES, "Stacking"),
@@ -12720,17 +12929,30 @@ function read_distributions_graph(json: unknown, reader: WireReader, path: strin
 function write_heatmap_side_configuration(value: HeatmapSideConfiguration, writer: WireWriter, path: string): Json {
     return {
         title: check_maybe(value.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1)),
-        title_font_size: check_integer(value.title_font_size, `${path}.title_font_size`),
+        title_font: write_font_configuration(
+            check_instance(value.title_font, `${path}.title_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.title_font`,
+        ),
         show_ticks: check_boolean(value.show_ticks, `${path}.show_ticks`),
         ticks_angle: check_maybe(value.ticks_angle, `${path}.ticks_angle`, (value_1, path_1) =>
             finite_number(check_number(value_1, path_1), path_1),
         ),
-        ticks_font_size: check_integer(value.ticks_font_size, `${path}.ticks_font_size`),
+        ticks_font: write_font_configuration(
+            check_instance(value.ticks_font, `${path}.ticks_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.ticks_font`,
+        ),
         alternate_names: check_boolean(value.alternate_names, `${path}.alternate_names`),
         annotations: write_annotation_size(
             check_instance(value.annotations, `${path}.annotations`, AnnotationSize, "AnnotationSize"),
             writer,
             `${path}.annotations`,
+        ),
+        annotations_font: write_font_configuration(
+            check_instance(value.annotations_font, `${path}.annotations_font`, FontConfiguration, "FontConfiguration"),
+            writer,
+            `${path}.annotations_font`,
         ),
         tree_source: check_maybe(value.tree_source, `${path}.tree_source`, (value_1, path_1) =>
             check_enum(value_1, path_1, TREE_SOURCE_VALUES, "TreeSource"),
@@ -12762,14 +12984,15 @@ function read_heatmap_side_configuration(json: unknown, reader: WireReader, path
     const fields = json as Readonly<Record<string, unknown>>;
     return new HeatmapSideConfiguration({
         title: check_maybe(fields.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1)),
-        title_font_size: check_integer(fields.title_font_size, `${path}.title_font_size`),
+        title_font: read_font_configuration(fields.title_font, reader, `${path}.title_font`),
         show_ticks: check_boolean(fields.show_ticks, `${path}.show_ticks`),
         ticks_angle: check_maybe(fields.ticks_angle, `${path}.ticks_angle`, (value_1, path_1) =>
             check_number(value_1, path_1),
         ),
-        ticks_font_size: check_integer(fields.ticks_font_size, `${path}.ticks_font_size`),
+        ticks_font: read_font_configuration(fields.ticks_font, reader, `${path}.ticks_font`),
         alternate_names: check_boolean(fields.alternate_names, `${path}.alternate_names`),
         annotations: read_annotation_size(fields.annotations, reader, `${path}.annotations`),
+        annotations_font: read_font_configuration(fields.annotations_font, reader, `${path}.annotations_font`),
         tree_source: check_maybe(fields.tree_source, `${path}.tree_source`, (value_1, path_1) =>
             check_enum(value_1, path_1, TREE_SOURCE_VALUES, "TreeSource"),
         ),
@@ -13254,6 +13477,9 @@ function write_value(value: unknown, writer: WireWriter, path: string): Json {
     if (value instanceof MarginsConfiguration) {
         return write_margins_configuration(value, writer, path);
     }
+    if (value instanceof FontConfiguration) {
+        return write_font_configuration(value, writer, path);
+    }
     if (value instanceof BundledFont) {
         return write_bundled_font(value, writer, path);
     }
@@ -13494,6 +13720,8 @@ export interface SchemaTypes {
     MaybePixelSize: MaybePixelSize;
     /** A {@link MarginsConfiguration}. */
     MarginsConfiguration: MarginsConfiguration;
+    /** A {@link FontConfiguration}. */
+    FontConfiguration: FontConfiguration;
     /** A {@link BundledFont}. */
     BundledFont: BundledFont;
     /** A {@link FigureConfiguration}. */
@@ -13672,6 +13900,7 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
     PixelSize: { check: checks.check_pixel_size, read: read_pixel_size },
     MaybePixelSize: { check: checks.check_maybe_pixel_size, read: read_maybe_pixel_size },
     MarginsConfiguration: { check: checks.check_margins_configuration, read: read_margins_configuration },
+    FontConfiguration: { check: checks.check_font_configuration, read: read_font_configuration },
     BundledFont: { check: checks.check_bundled_font, read: read_bundled_font },
     FigureConfiguration: { check: checks.check_figure_configuration, read: read_figure_configuration },
     ScaleConfiguration: { check: checks.check_scale_configuration, read: read_scale_configuration },
@@ -13862,6 +14091,14 @@ const MARGINS_CONFIGURATION_STRUCT: StructShape<MarginsConfiguration> = {
     build: (fields) => new MarginsConfiguration(options_of(fields)),
 };
 
+// The shape of FontConfiguration.
+const FONT_CONFIGURATION_STRUCT: StructShape<FontConfiguration> = {
+    name: "FontConfiguration",
+    type: FontConfiguration,
+    fields: ["size", "is_bold", "is_italic"],
+    build: (fields) => new FontConfiguration(options_of(fields)),
+};
+
 // The shape of BundledFont.
 const BUNDLED_FONT_STRUCT: StructShape<BundledFont> = {
     name: "BundledFont",
@@ -13881,7 +14118,7 @@ const FIGURE_CONFIGURATION_STRUCT: StructShape<FigureConfiguration> = {
         "minimal_net_data_size",
         "background_color",
         "paper_color",
-        "title_font_size",
+        "title_font",
         "legends_gap",
         "font_family",
         "fonts",
@@ -13921,11 +14158,11 @@ const AXIS_CONFIGURATION_STRUCT: StructShape<AxisConfiguration> = {
         "position_value",
         "show_ticks",
         "ticks_angle",
-        "ticks_font_size",
+        "ticks_font",
         "show_grid",
         "grid_color",
         "title",
-        "title_font_size",
+        "title_font",
     ],
     build: (fields) => new AxisConfiguration(options_of(fields)),
 };
@@ -13979,7 +14216,7 @@ const PALETTE_UNION: UnionShape<Palette> = {
 const LEGEND_CONFIGURATION_STRUCT: StructShape<LegendConfiguration> = {
     name: "LegendConfiguration",
     type: LegendConfiguration,
-    fields: ["show", "width", "height", "column", "order", "font_size", "title_font_size"],
+    fields: ["show", "width", "height", "column", "order", "font", "title_font"],
     build: (fields) => new LegendConfiguration(options_of(fields)),
 };
 
@@ -14145,7 +14382,7 @@ const LABEL_DIRECTION_VALUES: readonly LabelDirection[] = [
 const LABELS_CONFIGURATION_STRUCT: StructShape<LabelsConfiguration> = {
     name: "LabelsConfiguration",
     type: LabelsConfiguration,
-    fields: ["font_size", "color", "background_color", "border", "line"],
+    fields: ["font", "color", "background_color", "border", "line"],
     build: (fields) => new LabelsConfiguration(options_of(fields)),
 };
 
@@ -14327,7 +14564,17 @@ const BARS_CONFIGURATION_STRUCT: StructShape<BarsConfiguration> = {
 const BARS_GRAPH_CONFIGURATION_STRUCT: StructShape<BarsGraphConfiguration> = {
     name: "BarsGraphConfiguration",
     type: BarsGraphConfiguration,
-    fields: ["figure", "value_axis", "bar_axis", "value_bands", "values_orientation", "colors", "bars", "annotations"],
+    fields: [
+        "figure",
+        "value_axis",
+        "bar_axis",
+        "value_bands",
+        "values_orientation",
+        "colors",
+        "bars",
+        "annotations",
+        "annotations_font",
+    ],
     build: (fields) => new BarsGraphConfiguration(options_of(fields)),
 };
 
@@ -14350,6 +14597,7 @@ const SERIES_BARS_GRAPH_CONFIGURATION_STRUCT: StructShape<SeriesBarsGraphConfigu
         "values_orientation",
         "bars",
         "annotations",
+        "annotations_font",
         "sub_graphs",
         "stacking",
         "mirrored",
@@ -14479,12 +14727,13 @@ const HEATMAP_SIDE_CONFIGURATION_STRUCT: StructShape<HeatmapSideConfiguration> =
     type: HeatmapSideConfiguration,
     fields: [
         "title",
-        "title_font_size",
+        "title_font",
         "show_ticks",
         "ticks_angle",
-        "ticks_font_size",
+        "ticks_font",
         "alternate_names",
         "annotations",
+        "annotations_font",
         "tree_source",
         "order_source",
         "linkage",

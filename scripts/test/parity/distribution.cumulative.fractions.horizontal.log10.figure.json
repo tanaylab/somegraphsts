@@ -79,7 +79,7 @@
             "showgrid": true,
             "showticklabels": true,
             "side": "bottom",
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickmode": "auto",
             "type": "log",
             "zeroline": false
@@ -90,7 +90,7 @@
             "range": [0.0, 1.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

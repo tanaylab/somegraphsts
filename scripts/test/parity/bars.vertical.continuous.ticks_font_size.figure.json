@@ -25,7 +25,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 20 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "score",
                 "x": 0,
@@ -36,11 +36,11 @@
                 "yref": "y domain"
             }
         ],
-        "bargap": 0.012678288854658604,
+        "bargap": 0.012598425149917603,
         "coloraxis": { "cmax": 1.0, "cmin": 0.0, "showscale": false },
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 18, "l": 59, "r": 10, "t": 20 },
+        "margin": { "autoexpand": false, "b": 14, "l": 55, "r": 10, "t": 20 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,
@@ -48,7 +48,7 @@
         "xaxis": { "automargin": true, "showgrid": false, "showticklabels": false },
         "yaxis": {
             "automargin": true,
-            "domain": [0.0, 0.03883495181798935],
+            "domain": [0.0, 0.03846153989434242],
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
             "showgrid": true,
@@ -57,12 +57,12 @@
         },
         "yaxis2": {
             "automargin": true,
-            "domain": [0.07281553465873003, 1.0],
+            "domain": [0.06250000232830644, 1.0],
             "gridcolor": "lightgrey",
             "range": [-1.0, 2.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 20 },
+            "tickfont": { "size": 20, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

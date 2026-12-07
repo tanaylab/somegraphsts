@@ -13,6 +13,7 @@ import {
     type BandsData,
     type ColorsConfiguration,
     type FigureConfiguration,
+    FontConfiguration,
     LegendConfiguration,
     type LineStyle,
     MaybePixelSize,
@@ -476,9 +477,9 @@ export function plotly_layout(
             y: 1,
             yanchor: "top",
             pad: { t: figure.margins.top },
-            font: { size: figure.title_font_size },
+            font: plotly_font(figure.title_font),
         };
-        sides_content.title_band = figure.title_font_size + FIGURE_TITLE_GAP;
+        sides_content.title_band = figure.title_font.size + FIGURE_TITLE_GAP;
     }
 
     // The margins are exactly as computed (see `set_layout_margins`), so the plot's area is known.
@@ -515,6 +516,16 @@ export function plotly_layout(
  */
 export function plotly_title(title: string | null): PlotlyObject | null {
     return title === null ? null : { text: title };
+}
+
+/**
+ * The Plotly font of a text: its size, and always its weight and its style. The family is the layout's.
+ *
+ * @param font The configuration of the font.
+ * @returns The Plotly font.
+ */
+export function plotly_font(font: FontConfiguration): PlotlyObject {
+    return { size: font.size, weight: font.is_bold ? "bold" : "normal", style: font.is_italic ? "italic" : "normal" };
 }
 
 /**
@@ -699,7 +710,7 @@ export function set_layout_axis(
     const is_log_axis = (options.is_plotly_log ?? true) && scale.log_base === "Log10Base";
     const is_vertical_axis = axis.startsWith("y");
     const screen_ticks_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
-    const font_size = axis_configuration.ticks_font_size;
+    const ticks_font = axis_configuration.ticks_font;
 
     let labels: { readonly widths: readonly number[]; readonly positions: readonly number[] } = {
         widths: [],
@@ -710,7 +721,7 @@ export function set_layout_axis(
             throw new Error(`internal error: the tick labels of ${axis} without a range`); // UNTESTED
         }
         if (ticks_labels === null) {
-            labels = axis_ticks_candidates(scale, labels_range, font_size, font_family);
+            labels = axis_ticks_candidates(scale, labels_range, ticks_font, font_family);
         } else {
             // Plotly shows the labels only at their values, and the range places these.
             if (ticks_values === null) {
@@ -718,7 +729,7 @@ export function set_layout_axis(
             }
             const { minimum, maximum } = labels_range;
             labels = {
-                widths: ticks_labels.map((label) => text_width(label, font_size, font_family)),
+                widths: ticks_labels.map((label) => text_width(label, ticks_font, font_family)),
                 positions: ticks_values.map((value) => (value - minimum) / (maximum - minimum)),
             };
         }
@@ -729,11 +740,11 @@ export function set_layout_axis(
         positions: labels.positions.map(
             (position) => domain_start + (is_reversed ? 1 - position : position) * (domain_end - domain_start),
         ),
-        height: show_ticks ? font_size : 0,
+        height: show_ticks ? ticks_font.size : 0,
         screen_angle: screen_ticks_angle,
         is_vertical_axis,
-        gap: show_ticks ? tick_labels_gap(font_size, is_vertical_axis) : 0,
-        title_height: title === null ? 0 : axis_configuration.title_font_size,
+        gap: show_ticks ? tick_labels_gap(ticks_font.size, is_vertical_axis) : 0,
+        title_height: title === null ? 0 : axis_configuration.title_font.size,
         standoff: AXIS_TITLE_STANDOFF,
         line_offset: line_place === null ? 0 : line_place.least_offset,
         is_far_side,
@@ -745,13 +756,13 @@ export function set_layout_axis(
             plotly_axis_title = {
                 text: title,
                 standoff: AXIS_TITLE_STANDOFF,
-                font: { size: axis_configuration.title_font_size },
+                font: plotly_font(axis_configuration.title_font),
             };
         } else {
             push_edge_axis_title(layout, {
                 axis,
                 title,
-                font_size: axis_configuration.title_font_size,
+                font: axis_configuration.title_font,
                 domain,
                 is_vertical_axis,
                 shift: labels_depth + AXIS_TITLE_STANDOFF,
@@ -776,7 +787,7 @@ export function set_layout_axis(
         tickvals: show_ticks ? ticks_values : null,
         ticktext: show_ticks ? ticks_labels : null,
         tickangle: show_ticks && screen_ticks_angle !== 0 ? screen_ticks_angle : null,
-        tickfont: show_ticks ? { size: font_size } : null,
+        tickfont: show_ticks ? plotly_font(ticks_font) : null,
         zeroline: false,
         domain,
         anchor: line_place === null ? null : "free",
@@ -786,26 +797,26 @@ export function set_layout_axis(
     };
 }
 
-// Add the `title` of an `axis` to the `layout` as a text label of `font_size` pixels at the edge of the plot, `shift`
-// pixels beyond it, centered along the axis' `domain` (if any, else the whole plot). The label is named after the axis
-// (e.g. `xaxis title`), so it can be found again.
+// Add the `title` of an `axis` to the `layout` as a text label in the `font` at the edge of the plot, `shift` pixels
+// beyond it, centered along the axis' `domain` (if any, else the whole plot). The label is named after the axis (e.g.
+// `xaxis title`), so it can be found again.
 function push_edge_axis_title(
     layout: PlotlyLayout,
     options: {
         readonly axis: string;
         readonly title: string;
-        readonly font_size: number;
+        readonly font: FontConfiguration;
         readonly domain: readonly [number, number] | null;
         readonly is_vertical_axis: boolean;
         readonly shift: number;
     },
 ): void {
-    const { axis, title, font_size, domain, is_vertical_axis, shift } = options;
+    const { axis, title, font, domain, is_vertical_axis, shift } = options;
     const center = domain === null ? 0.5 : (domain[0] + domain[1]) / 2;
     (layout.annotations ??= []).push({
         name: `${axis} title`,
         text: title,
-        font: { size: font_size },
+        font: plotly_font(font),
         textangle: is_vertical_axis ? -90 : null,
         x: is_vertical_axis ? 0 : center,
         y: is_vertical_axis ? center : 0,
@@ -930,10 +941,10 @@ export interface SidePanelItem {
     readonly color_axis: string | null;
     /** The title, if any. */
     readonly title: string | null;
-    /** The font size of a legend's entries, in pixels (a color bar's fonts are set with it). */
-    readonly font_size: number;
-    /** The font size of a legend's title, in pixels. */
-    readonly title_font_size: number;
+    /** The font of a legend's entries (a color bar's fonts are set with it). */
+    readonly font: FontConfiguration;
+    /** The font of a legend's title. */
+    readonly title_font: FontConfiguration;
 }
 
 /**
@@ -1002,15 +1013,15 @@ export function set_layout_colorscale(options: {
         const scale = colors_configuration.scale;
         const plotly_colorbar_title = plotly_title(title);
         if (plotly_colorbar_title !== null) {
-            plotly_colorbar_title.font = { size: legend_configuration.title_font_size };
+            plotly_colorbar_title.font = plotly_font(legend_configuration.title_font);
         }
-        colorbar = { title: plotly_colorbar_title, tickfont: { size: legend_configuration.font_size } };
+        colorbar = { title: plotly_colorbar_title, tickfont: plotly_font(legend_configuration.font) };
         if (scale.log_base === "Log10Base") {
             const ticks = log10_plotly_ticks(
                 range,
                 colors_scale_n_ticks(colors_configuration, sides_content),
                 scale.ticks_digits,
-                legend_configuration.font_size,
+                legend_configuration.font.size,
             );
             const ticks_suffix = axis_ticks_suffix(scale);
             colorbar.tickmode = "array";
@@ -1136,14 +1147,19 @@ function is_minor_log_tick_label(label: string): boolean {
     return label.endsWith(MINOR_LOG_TICK_SUFFIX);
 }
 
-// The width in pixels of a tick `label` of `font_size` pixels in the `font_family`, at its own font size (a digit
-// between the powers of 10 on a log axis is smaller).
-function tick_label_pixel_width(label: string, font_size: number, font_family: string): number {
+// The width in pixels of a tick `label` in the `font` of the `font_family`, at its own font size (a digit between the
+// powers of 10 on a log axis is smaller).
+function tick_label_pixel_width(label: string, font: FontConfiguration, font_family: string): number {
     if (is_minor_log_tick_label(label)) {
         const digit = label.slice(-MINOR_LOG_TICK_SUFFIX.length - 1, -MINOR_LOG_TICK_SUFFIX.length);
-        return text_width(digit, minor_log_tick_font_size(font_size), font_family);
+        const minor_font = new FontConfiguration({
+            size: minor_log_tick_font_size(font.size),
+            is_bold: font.is_bold,
+            is_italic: font.is_italic,
+        });
+        return text_width(digit, minor_font, font_family);
     }
-    return text_width(label, font_size, font_family);
+    return text_width(label, font, font_family);
 }
 
 /** Where a part of the side panel is placed (see {@link pack_side_panel_parts}). */
@@ -1436,8 +1452,8 @@ const PLOTLY_COLORS_SCALE_THICKNESS = 30;
 const PLOTLY_COLORS_SCALE_TICKS_EXTRA_WIDTH = 2;
 const PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH = 2;
 
-// The width in pixels of a Plotly legend of entries with these `labels` and the `title` (if any), with the font sizes
-// of the `legend_configuration`, in the `font_family`.
+// The width in pixels of a Plotly legend of entries with these `labels` and the `title` (if any), with the fonts of
+// the `legend_configuration`, in the `font_family`.
 function legend_pixel_width(
     labels: readonly string[],
     title: string | null,
@@ -1445,12 +1461,12 @@ function legend_pixel_width(
     font_family: string,
 ): number {
     let width =
-        Math.max(0, ...labels.map((label) => text_width(label, legend_configuration.font_size, font_family))) +
+        Math.max(0, ...labels.map((label) => text_width(label, legend_configuration.font, font_family))) +
         PLOTLY_LEGEND_LABEL_EXTRA_WIDTH;
     if (title !== null) {
         width = Math.max(
             width,
-            text_width(title, legend_configuration.title_font_size, font_family) + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH,
+            text_width(title, legend_configuration.title_font, font_family) + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH,
         );
     }
     // Plotly rounds the legend's box up to whole pixels.
@@ -1461,31 +1477,30 @@ function legend_pixel_width(
 // sizes of the `legend_configuration`.
 function legend_pixel_height(n_entries: number, has_title: boolean, legend_configuration: LegendConfiguration): number {
     const row_height =
-        Math.max(PLOTLY_LINE_HEIGHT * legend_configuration.font_size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) +
+        Math.max(PLOTLY_LINE_HEIGHT * legend_configuration.font.size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) +
         PLOTLY_LEGEND_ROW_EXTRA_HEIGHT;
-    const title_height = has_title ? PLOTLY_LINE_HEIGHT * legend_configuration.title_font_size : 0;
+    const title_height = has_title ? PLOTLY_LINE_HEIGHT * legend_configuration.title_font.size : 0;
     return Math.ceil(row_height * n_entries + title_height + PLOTLY_LEGEND_EXTRA_HEIGHT);
 }
 
-// The width in pixels of a Plotly color bar with these `tick_labels` and the `title` (if any), with the font sizes of
-// the `legend_configuration`, in the `font_family`.
+// The width in pixels of a Plotly color bar with these `tick_labels` and the `title` (if any), with the fonts of the
+// `legend_configuration`, in the `font_family`.
 function colors_scale_pixel_width(
     tick_labels: readonly string[],
     title: string | null,
     legend_configuration: LegendConfiguration,
     font_family: string,
 ): number {
-    const font_size = legend_configuration.font_size;
+    const font = legend_configuration.font;
     let width =
         PLOTLY_COLORS_SCALE_THICKNESS +
-        Math.max(0, ...tick_labels.map((label) => tick_label_pixel_width(label, font_size, font_family))) +
+        Math.max(0, ...tick_labels.map((label) => tick_label_pixel_width(label, font, font_family))) +
         PLOTLY_COLORS_SCALE_TICKS_EXTRA_WIDTH;
     if (title !== null) {
-        const title_font_size = legend_configuration.title_font_size;
+        const title_font = legend_configuration.title_font;
         width = Math.max(
             width,
-            text_width(title, title_font_size, font_family) +
-                (PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font_size) / 14,
+            text_width(title, title_font, font_family) + (PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font.size) / 14,
         );
     }
     return width;
@@ -1523,7 +1538,7 @@ function plain_ticks_affix(affix: string | null): string {
  * @param scale The configuration of the scale.
  * @param scaled_range The (scaled) range of the values.
  * @param n_ticks The number of ticks Plotly aims at.
- * @param font_size The font size of the labels, in pixels.
+ * @param font The font of the labels.
  * @param font_family The font family of the labels.
  * @returns The ticks.
  */
@@ -1531,12 +1546,12 @@ export function plotly_ticks(
     scale: ScaleConfiguration,
     scaled_range: Range,
     n_ticks: number,
-    font_size: number,
+    font: FontConfiguration,
     font_family: string,
 ): PlotlyTicks {
     const suffix = plain_ticks_affix(axis_ticks_suffix(scale));
     if (scale.log_base === "Log10Base") {
-        const log10_ticks = log10_plotly_ticks(scaled_range, n_ticks, scale.ticks_digits, font_size);
+        const log10_ticks = log10_plotly_ticks(scaled_range, n_ticks, scale.ticks_digits, font.size);
         return {
             values: log10_ticks.values,
             labels: log10_ticks.labels.map((label) => (is_minor_log_tick_label(label) ? label : label + suffix)),
@@ -1576,7 +1591,7 @@ export function plotly_ticks(
                 const mantissa_places = fewest_places(mantissa, Math.max(0, places + 3 * si_thousands));
                 si = decimal_text(mantissa, mantissa_places) + (LINEAR_SI_SUFFIXES[si_thousands - 1] as string);
             }
-            label = text_width(si, font_size, font_family) > text_width(plain, font_size, font_family) ? si : plain;
+            label = text_width(si, font, font_family) > text_width(plain, font, font_family) ? si : plain;
         } else {
             label = decimal_text(value, ticks_digits);
         }
@@ -1621,7 +1636,7 @@ function linear_ticks(
  * @param scale The configuration of the scale.
  * @param scaled_range The (scaled) range of the values.
  * @param n_ticks The number of ticks Plotly aims at.
- * @param font_size The font size of the labels, in pixels.
+ * @param font The font of the labels.
  * @param font_family The font family of the labels.
  * @returns The labels.
  */
@@ -1629,29 +1644,29 @@ export function plotly_tick_labels(
     scale: ScaleConfiguration,
     scaled_range: Range,
     n_ticks: number,
-    font_size: number,
+    font: FontConfiguration,
     font_family: string,
 ): string[] {
-    return plotly_ticks(scale, scaled_range, n_ticks, font_size, font_family).labels;
+    return plotly_ticks(scale, scaled_range, n_ticks, font, font_family).labels;
 }
 
 // Every tick label Plotly could draw on an axis of the `scale` whose (scaled) values are in the `scaled_range`,
-// whatever the axis' length: the width of each in pixels (in `font_size` pixels of the `font_family`), and its position
-// as a fraction of the range (0 at its minimum). Plotly aims at between 5 and 10 ticks (one per 40 pixels of a vertical
+// whatever the axis' length: the width of each in pixels (in the `font` of the `font_family`), and its position as a
+// fraction of the range (0 at its minimum). Plotly aims at between 5 and 10 ticks (one per 40 pixels of a vertical
 // axis, or 80 of a horizontal one, clamped to 4..9, plus 1). Every step it can pick for a count in that range, it also
 // picks for a whole count, so trying those covers them all.
 function axis_ticks_candidates(
     scale: ScaleConfiguration,
     scaled_range: Range,
-    font_size: number,
+    font: FontConfiguration,
     font_family: string,
 ): { readonly widths: number[]; readonly positions: number[] } {
     const span = scaled_range.maximum - scaled_range.minimum;
     const widths: number[] = [];
     const positions: number[] = [];
     for (let n_ticks = 5; n_ticks <= 10; n_ticks += 1) {
-        const { values, labels } = plotly_ticks(scale, scaled_range, n_ticks, font_size, font_family);
-        widths.push(...labels.map((label) => tick_label_pixel_width(label, font_size, font_family)));
+        const { values, labels } = plotly_ticks(scale, scaled_range, n_ticks, font, font_family);
+        widths.push(...labels.map((label) => tick_label_pixel_width(label, font, font_family)));
         positions.push(...values.map((value) => (span === 0 ? 0.5 : (value - scaled_range.minimum) / span)));
     }
     return { widths, positions };
@@ -1720,12 +1735,17 @@ export function tick_labels_reach_before_start(
     if (!axis_configuration.show_ticks) {
         return 0;
     }
-    const font_size = axis_configuration.ticks_font_size;
-    const { widths, positions } = axis_ticks_candidates(axis_configuration.scale, scaled_range, font_size, font_family);
+    const ticks_font = axis_configuration.ticks_font;
+    const { widths, positions } = axis_ticks_candidates(
+        axis_configuration.scale,
+        scaled_range,
+        ticks_font,
+        font_family,
+    );
     const screen_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
     let reach = 0;
     widths.forEach((width, index) => {
-        const extent = rotated_label_extent({ width, height: font_size, screen_angle, is_vertical_axis });
+        const extent = rotated_label_extent({ width, height: ticks_font.size, screen_angle, is_vertical_axis });
         const reach_toward_start = is_vertical_axis ? extent.after : extent.before;
         reach = Math.max(reach, reach_toward_start - (positions[index] as number) * least_length);
     });
@@ -1839,13 +1859,13 @@ export function slanted_tick_labels_overlap_shifts(
     const { is_vertical_axis, least_length, label_center, label_width, clearance, font_family } = options;
     const overlap_shifts: (readonly [number, number])[] = [];
     if (axis_configuration.show_ticks) {
-        const font_size = axis_configuration.ticks_font_size;
+        const font_size = axis_configuration.ticks_font.size;
         const screen_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
         const step: ScreenPoint = is_vertical_axis ? [0, -1] : [1, 0];
         const { widths, positions } = axis_ticks_candidates(
             axis_configuration.scale,
             scaled_range,
-            font_size,
+            axis_configuration.ticks_font,
             font_family,
         );
         widths.forEach((width, index) => {
@@ -2044,8 +2064,8 @@ export function legend_side_panel_item(options: {
         legend,
         color_axis: null,
         title,
-        font_size: legend_configuration.font_size,
-        title_font_size: legend_configuration.title_font_size,
+        font: legend_configuration.font,
+        title_font: legend_configuration.title_font,
     };
 }
 
@@ -2065,7 +2085,7 @@ function colors_scale_side_panel_item(options: {
         colors_configuration.scale,
         ticks_range,
         colors_scale_n_ticks(colors_configuration, sides_content),
-        legend_configuration.font_size,
+        legend_configuration.font,
         font_family,
     );
     return {
@@ -2080,8 +2100,8 @@ function colors_scale_side_panel_item(options: {
         legend: null,
         color_axis,
         title,
-        font_size: legend_configuration.font_size,
-        title_font_size: legend_configuration.title_font_size,
+        font: legend_configuration.font,
+        title_font: legend_configuration.title_font,
     };
 }
 
@@ -2131,10 +2151,11 @@ export function place_side_panel(
             legend.yanchor = "top";
             legend.indentation = panel_offset + place.x_offset;
             legend.bgcolor = NO_COLOR;
-            legend.font = { size: item.font_size };
+            legend.font = plotly_font(item.font);
             legend.maxheight = item.part.height;
             if (item.title !== null) {
-                legend.title = { text: item.title, font: { color: NO_COLOR, size: item.title_font_size } };
+                // The transparent title is in the visible label's font, so Plotly sizes the legend for that label.
+                legend.title = { text: item.title, font: { ...plotly_font(item.title_font), color: NO_COLOR } };
                 annotations.push({
                     text: item.title,
                     showarrow: false,
@@ -2146,7 +2167,7 @@ export function place_side_panel(
                     yref: "paper",
                     yanchor: "top",
                     yshift: LEGEND_TITLE_Y_SHIFT,
-                    font: { size: item.title_font_size },
+                    font: plotly_font(item.title_font),
                 });
             }
         } else {

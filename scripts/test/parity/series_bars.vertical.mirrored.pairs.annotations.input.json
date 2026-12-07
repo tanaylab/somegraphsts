@@ -22,12 +22,12 @@
                         },
                         "palette": null,
                         "legend": {
-                            "title_font_size": 14,
                             "height": null,
                             "column": null,
-                            "font_size": 12,
                             "show": false,
                             "order": null,
+                            "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                            "font": { "is_bold": false, "size": 12, "is_italic": false },
                             "width": null
                         }
                     }
@@ -77,27 +77,13 @@
             "annotations_order": null
         },
         "configuration": {
-            "figure": {
-                "title_font_size": 17,
-                "paper_color": "white",
-                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
-                "minimal_net_data_size": { "height": 100, "width": 100 },
-                "background_color": "white",
-                "fonts": [],
-                "data_size": { "height": null, "width": null },
-                "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
-                "size": { "height": null, "width": null },
-                "legends_gap": 10
-            },
-            "kind": "SeriesBarsGraphConfiguration",
-            "values_orientation": "VerticalValues",
             "bar_axis": {
                 "grid_color": "lightgrey",
-                "title_font_size": 14,
-                "ticks_font_size": 12,
                 "position_value": null,
                 "show_ticks": true,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "ZeroPosition",
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,
@@ -111,18 +97,33 @@
                 "ticks_angle": null,
                 "show_grid": true
             },
-            "sub_graphs": { "separate": false, "gap": 10, "minimal_size": 10 },
-            "mirrored": true,
             "annotations": { "gap": 2, "size": 16 },
             "stacking": null,
             "bars": { "gap": 2 },
+            "annotations_font": { "is_bold": true, "size": 12, "is_italic": false },
+            "figure": {
+                "paper_color": "white",
+                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
+                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "background_color": "white",
+                "fonts": [],
+                "data_size": { "height": null, "width": null },
+                "title_font": { "is_bold": true, "size": 17, "is_italic": false },
+                "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
+                "size": { "height": null, "width": null },
+                "legends_gap": 10
+            },
+            "kind": "SeriesBarsGraphConfiguration",
+            "values_orientation": "VerticalValues",
+            "sub_graphs": { "separate": false, "gap": 10, "minimal_size": 10 },
+            "mirrored": true,
             "value_axis": {
                 "grid_color": "lightgrey",
-                "title_font_size": 14,
-                "ticks_font_size": 12,
                 "position_value": null,
                 "show_ticks": true,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "EdgePosition",
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,

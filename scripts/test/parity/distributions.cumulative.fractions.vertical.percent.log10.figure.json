@@ -93,7 +93,7 @@
             "range": [0.0, 1.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "xaxis2": {
@@ -103,7 +103,7 @@
             "range": [0.0, 1.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -122,7 +122,7 @@
             "showgrid": true,
             "showticklabels": true,
             "side": "left",
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickmode": "auto",
             "ticksuffix": "<sub>%</sub>",
             "type": "log",

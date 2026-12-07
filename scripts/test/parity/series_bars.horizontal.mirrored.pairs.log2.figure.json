@@ -130,7 +130,7 @@
             "range": [6.658211708068848, 0.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickprefix": "<sub>2</sub>",
             "zeroline": false
         },
@@ -141,7 +141,7 @@
             "range": [0.0, 6.658211708068848],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickprefix": "<sub>2</sub>",
             "zeroline": false
         },
@@ -150,7 +150,7 @@
             "showgrid": false,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 }
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" }
         }
     }
 }

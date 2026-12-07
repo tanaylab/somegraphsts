@@ -35,7 +35,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickprefix": "<sub>2</sub>",
             "zeroline": false
         },
@@ -48,7 +48,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickprefix": "<sub>2</sub>",
             "zeroline": false
         }

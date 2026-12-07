@@ -120,7 +120,7 @@
             "showgrid": false,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 }
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" }
         },
         "yaxis": {
             "automargin": true,
@@ -130,7 +130,7 @@
             "range": [2.004321336746216, 0.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "type": "log",
             "zeroline": false
         },
@@ -142,7 +142,7 @@
             "range": [0.0, 2.004321336746216],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "type": "log",
             "zeroline": false
         }

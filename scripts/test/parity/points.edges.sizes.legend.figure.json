@@ -162,7 +162,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Edges",
                 "x": 1,
@@ -178,13 +178,16 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemclick": false,
             "itemdoubleclick": false,
             "itemsizing": "trace",
             "maxheight": 0.30940595269203186,
-            "title": { "font": { "color": "rgba(0,0,0,0)", "size": 14 }, "text": "Edges" },
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
+                "text": "Edges"
+            },
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
@@ -205,7 +208,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -217,7 +220,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

@@ -57,7 +57,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "score",
                 "x": 0,
@@ -68,7 +68,7 @@
                 "yref": "y domain"
             },
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "other score",
                 "x": 0,
@@ -79,7 +79,7 @@
                 "yref": "y2 domain"
             },
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "is",
                 "textangle": -90,
@@ -97,14 +97,14 @@
         "coloraxis3": { "cmax": 0.75, "cmin": 0.25, "showscale": false },
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 21, "l": 72, "r": 10, "t": 10 },
+        "margin": { "autoexpand": false, "b": 21, "l": 73, "r": 10, "t": 10 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
         "xaxis": {
             "automargin": true,
-            "domain": [0.0, 0.025889968499541283],
+            "domain": [0.0, 0.02593192830681801],
             "range": [0.0, 1.0],
             "showgrid": false,
             "showticklabels": false,
@@ -112,7 +112,7 @@
         },
         "xaxis2": {
             "automargin": true,
-            "domain": [0.029126214561983943, 1.0],
+            "domain": [0.02917341934517026, 1.0],
             "range": [0.5, 4.5],
             "showgrid": false,
             "showticklabels": false,

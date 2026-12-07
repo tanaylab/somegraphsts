@@ -29,10 +29,10 @@ or -90 stands it perpendicular, positive being clockwise. By default (<code>null
 readable orientation for numbers regardless of the axis direction. The titles of the annotations next to the tick
 labels (in a bars graph) follow a set <code>ticks_angle</code>. By default, a title below an annotation stands up, so the titles
 of neighbouring annotations don't overlap.</p>
-<p>The <code>ticks_font_size</code> is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
-(in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.</p>
-<p>If <code>title</code> is specified, it will be shown next to the axis, in <code>title_font_size</code> pixels. However, in some cases the
-correct title depends on the data set, so you can override this in the data.</p>
+<p>The <code>ticks_font</code> is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of its
+size.</p>
+<p>If <code>title</code> is specified, it will be shown next to the axis, in the <code>title_font</code>. However, in some cases the correct
+title depends on the data set, so you can override this in the data.</p>
 </div></section>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
@@ -56,8 +56,8 @@ correct title depends on the data set, so you can override this in the data.</p>
 <div class="tsd-index-list"><a href="#position_value" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>position_<wbr/>value</span></a>
 <a href="#scale" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>scale</span></a>
 <a href="#ticks_angle" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>ticks_<wbr/>angle</span></a>
-<a href="#ticks_font_size" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>ticks_<wbr/>font_<wbr/>size</span></a>
-<a href="#title_font_size" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font_<wbr/>size</span></a>
+<a href="#ticks_font" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>ticks_<wbr/>font</span></a>
+<a href="#title_font" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font</span></a>
 </div></section>
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -164,38 +164,38 @@ correct title depends on the data set, so you can override this in the data.</p>
 <li><span><span class="tsd-kind-parameter">value</span>: <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></div></li></ul></section>
 <section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="ticks_font_size"><span>ticks_<wbr/>font_<wbr/>size</span><a href="#ticks_font_size" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<h3 class="tsd-anchor-link" id="ticks_font"><span>ticks_<wbr/>font</span><a href="#ticks_font" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li>
-<div class="tsd-signature" id="ticks_font_sizeticks_font_size"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">ticks_font_size</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
+<div class="tsd-signature" id="ticks_fontticks_font"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">ticks_font</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The font size of the tick labels, in pixels.</p>
+<div class="tsd-comment tsd-typography"><p>The font of the tick labels.</p>
 </div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span></h4></div></li>
+<h4 class="tsd-returns-title">Returns <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></h4></div></li>
 <li>
-<div class="tsd-signature" id="ticks_font_sizeticks_font_size-1"><span class="tsd-signature-keyword">set</span> <span class="tsd-kind-set-signature">ticks_font_size</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span></div>
+<div class="tsd-signature" id="ticks_fontticks_font-1"><span class="tsd-signature-keyword">set</span> <span class="tsd-kind-set-signature">ticks_font</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span></div>
 <div class="tsd-description">
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">value</span>: <span class="tsd-signature-type">number</span></span></li></ul></div>
+<li><span><span class="tsd-kind-parameter">value</span>: <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></div></li></ul></section>
 <section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="title_font_size"><span>title_<wbr/>font_<wbr/>size</span><a href="#title_font_size" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<h3 class="tsd-anchor-link" id="title_font"><span>title_<wbr/>font</span><a href="#title_font" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li>
-<div class="tsd-signature" id="title_font_sizetitle_font_size"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">title_font_size</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
+<div class="tsd-signature" id="title_fonttitle_font"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">title_font</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The font size of the title, in pixels.</p>
+<div class="tsd-comment tsd-typography"><p>The font of the title.</p>
 </div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span></h4></div></li>
+<h4 class="tsd-returns-title">Returns <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></h4></div></li>
 <li>
-<div class="tsd-signature" id="title_font_sizetitle_font_size-1"><span class="tsd-signature-keyword">set</span> <span class="tsd-kind-set-signature">title_font_size</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span></div>
+<div class="tsd-signature" id="title_fonttitle_font-1"><span class="tsd-signature-keyword">set</span> <span class="tsd-kind-set-signature">title_font</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span></div>
 <div class="tsd-description">
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">value</span>: <span class="tsd-signature-type">number</span></span></li></ul></div>
+<li><span><span class="tsd-kind-parameter">value</span>: <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
@@ -236,7 +236,7 @@ or in an array in place. It fails at the first wrong value, naming its path.</p>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
 <div><a href="#grid_color"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>grid_<wbr/>color</span></a><a href="#position"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>position</span></a><a href="#show_grid"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>show_<wbr/>grid</span></a><a href="#show_ticks"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>show_<wbr/>ticks</span></a><a href="#title"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>title</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Accessors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Accessors</summary>
-<div><a href="#position_value"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>position_<wbr/>value</span></a><a href="#scale"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>scale</span></a><a href="#ticks_angle"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>ticks_<wbr/>angle</span></a><a href="#ticks_font_size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>ticks_<wbr/>font_<wbr/>size</span></a><a href="#title_font_size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font_<wbr/>size</span></a></div></details>
+<div><a href="#position_value"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>position_<wbr/>value</span></a><a href="#scale"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>scale</span></a><a href="#ticks_angle"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>ticks_<wbr/>angle</span></a><a href="#ticks_font"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>ticks_<wbr/>font</span></a><a href="#title_font"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
 <div><a href="#check"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>check</span></a></div></details></div></details></div>
 <div class="site-menu">

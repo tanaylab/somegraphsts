@@ -2,11 +2,13 @@
 // the texts in whatever font the browser draws the family with, fallbacks included. Elsewhere (e.g. in Node), a text
 // measurer must be set first.
 
+import type { FontConfiguration } from "../schema/types.ts";
+
 /**
- * A function which measures the width in pixels of a text, at a font size in pixels, in a font family (a CSS
- * font-family list, as the `font_family` of a figure's configuration).
+ * A function which measures the width in pixels of a text, in a font (its size in pixels, and whether it is bold and
+ * whether it is italic), in a font family (a CSS font-family list, as the `font_family` of a figure's configuration).
  */
-export type TextMeasurer = (text: string, font_size: number, font_family: string) => number;
+export type TextMeasurer = (text: string, font: FontConfiguration, font_family: string) => number;
 
 // The most widths the cache holds. A full cache is emptied.
 const MAX_CACHED_WIDTHS = 100_000;
@@ -14,7 +16,7 @@ const MAX_CACHED_WIDTHS = 100_000;
 // The measurer of the texts, once it is chosen.
 let text_measurer: TextMeasurer | null = null;
 
-// The widths measured so far, by the font size, the font family and the text.
+// The widths measured so far, by the font, the font family and the text.
 const cached_widths = new Map<string, number>();
 
 /**
@@ -38,22 +40,24 @@ export function forget_text_widths(): void {
 }
 
 /**
- * The width in pixels of a text, at a font size in pixels, in a font family (a CSS font-family list). The width of
- * each text, size and family is measured once (see {@link set_text_measurer}).
+ * The width in pixels of a text, in a font (its size, and whether it is bold and whether it is italic), in a font
+ * family (a CSS font-family list). The width of each text, font and family is measured once (see
+ * {@link set_text_measurer}).
  *
  * @param text The text to measure.
- * @param font_size The font size in pixels.
+ * @param font The font.
  * @param font_family The font family.
  * @returns The width of the text in pixels.
  * @throws {Error} If no measurer is set, and there is no canvas to measure with.
  */
-export function text_width(text: string, font_size: number, font_family: string): number {
+export function text_width(text: string, font: FontConfiguration, font_family: string): number {
+    const style = `${font.is_bold ? "b" : "-"}${font.is_italic ? "i" : "-"}`;
     // The family is quoted as JSON, so it ends where its closing quote is, whatever it holds.
-    const key = `${String(font_size)} ${JSON.stringify(font_family)} ${text}`;
+    const key = `${String(font.size)} ${style} ${JSON.stringify(font_family)} ${text}`;
     let width = cached_widths.get(key);
     if (width === undefined) {
         text_measurer ??= canvas_text_measurer();
-        width = text_measurer(text, font_size, font_family);
+        width = text_measurer(text, font, font_family);
         if (cached_widths.size >= MAX_CACHED_WIDTHS) {
             cached_widths.clear();
         }
@@ -149,7 +153,8 @@ export function font_family_names(font_family: string): FontFamilyName[] | null 
 }
 
 // A measurer which uses the `measureText` of a canvas: one of the page's document if there is one, else an
-// `OffscreenCanvas`. Fail if there is neither.
+// `OffscreenCanvas`. Fail if there is neither. The canvas font is the CSS `font` of the text (e.g.
+// `italic bold 12px Lato`).
 function canvas_text_measurer(): TextMeasurer {
     let canvas_context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
     if (typeof document !== "undefined") {
@@ -161,8 +166,10 @@ function canvas_text_measurer(): TextMeasurer {
         throw new Error("can't measure texts without a canvas: set a text measurer first (see set_text_measurer)");
     }
     const context = canvas_context;
-    return (text, font_size, font_family) => {
-        context.font = `${String(font_size)}px ${font_family}`;
+    return (text, font, font_family) => {
+        const style = font.is_italic ? "italic " : "";
+        const weight = font.is_bold ? "bold " : "";
+        context.font = `${style}${weight}${String(font.size)}px ${font_family}`;
         return context.measureText(text).width;
     };
 }

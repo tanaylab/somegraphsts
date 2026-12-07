@@ -36,6 +36,9 @@ export declare const check_maybe_pixel_size: SchemaCheck;
 /** Check a complete `MarginsConfiguration` value. */
 export declare const check_margins_configuration: SchemaCheck;
 
+/** Check a complete `FontConfiguration` value. */
+export declare const check_font_configuration: SchemaCheck;
+
 /** Check a complete `BundledFont` value. */
 export declare const check_bundled_font: SchemaCheck;
 

@@ -59,7 +59,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 24 },
+                "font": { "size": 24, "style": "normal", "weight": "bold" },
                 "name": "xaxis title",
                 "showarrow": false,
                 "text": "X",
@@ -72,7 +72,7 @@
                 "yshift": -41.666666984558105
             },
             {
-                "font": { "size": 10 },
+                "font": { "size": 10, "style": "normal", "weight": "bold" },
                 "name": "yaxis title",
                 "showarrow": false,
                 "text": "Y",
@@ -86,7 +86,7 @@
                 "yref": "paper"
             },
             {
-                "font": { "size": 24 },
+                "font": { "size": 24, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Borders",
                 "x": 1,
@@ -106,9 +106,9 @@
                 "len": 0.5,
                 "lenmode": "fraction",
                 "thickness": 30,
-                "tickfont": { "size": 16 },
+                "tickfont": { "size": 16, "style": "normal", "weight": "normal" },
                 "tickprefix": "<sub>2</sub>",
-                "title": { "font": { "size": 8 }, "text": "Colors" },
+                "title": { "font": { "size": 8, "style": "normal", "weight": "bold" }, "text": "Colors" },
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 10.0,
@@ -121,18 +121,21 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 20 },
+            "font": { "size": 20, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemdoubleclick": false,
             "maxheight": 0.283707857131958,
-            "title": { "font": { "color": "rgba(0,0,0,0)", "size": 24 }, "text": "Borders" },
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 24, "style": "normal", "weight": "bold" },
+                "text": "Borders"
+            },
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
             "y": 1.0,
             "yanchor": "top"
         },
-        "margin": { "autoexpand": false, "b": 76, "l": 49, "r": 109, "t": 18 },
+        "margin": { "autoexpand": false, "b": 76, "l": 49, "r": 110, "t": 18 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": true,
@@ -146,7 +149,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 20 },
+            "tickfont": { "size": 20, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -158,7 +161,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 8 },
+            "tickfont": { "size": 8, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

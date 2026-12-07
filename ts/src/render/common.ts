@@ -7,7 +7,7 @@ import plotly_color from "plotly.js/src/components/color/index.js";
 import {
     type AnnotationData,
     type AnnotationSize,
-    type AxisConfiguration,
+    AxisConfiguration,
     type BandConfiguration,
     type BandsConfiguration,
     type BundledFont,
@@ -15,8 +15,9 @@ import {
     type ColorsConfiguration,
     type ContinuousPalette,
     type FigureConfiguration,
+    type FontConfiguration,
     type HoverFormat,
-    type LegendConfiguration,
+    LegendConfiguration,
     type LineConfiguration,
     type MarginsConfiguration,
     type MatrixHoverLine,
@@ -725,6 +726,31 @@ export function validate_margins_configuration(where: Where, margins: MarginsCon
 }
 
 /**
+ * Validate the configuration of the font of a text. Its `size` is positive.
+ *
+ * @param where Where the configuration is.
+ * @param font The configuration.
+ */
+export function validate_font_configuration(where: Where, font: FontConfiguration): void {
+    validate_is_above([...where, "size"], font.size, 0, "integer");
+}
+
+/**
+ * Whether the configuration of the font of a text is left at the default of its field.
+ *
+ * @param font The configuration.
+ * @param default_font The default of its field.
+ * @returns Whether it is.
+ */
+export function is_default_font(font: FontConfiguration, default_font: FontConfiguration): boolean {
+    return (
+        font.size === default_font.size &&
+        font.is_bold === default_font.is_bold &&
+        font.is_italic === default_font.is_italic
+    );
+}
+
+/**
  * Validate the configuration of a figure. A dimension may be given by its `size` or its `data_size`, not both. The
  * `font_family` is a CSS font-family list, and each of the `fonts` is valid (see {@link validate_bundled_font}).
  *
@@ -749,7 +775,7 @@ export function validate_figure_configuration(where: Where, figure: FigureConfig
         }
     }
     validate_size([...where, "minimal_net_data_size"], figure.minimal_net_data_size);
-    validate_is_above([...where, "title_font_size"], figure.title_font_size, 0, "integer");
+    validate_font_configuration([...where, "title_font"], figure.title_font);
     validate_is_at_least([...where, "legends_gap"], figure.legends_gap, 0, "integer");
     validate_is_color([...where, "background_color"], figure.background_color);
     validate_is_color([...where, "paper_color"], figure.paper_color);
@@ -892,9 +918,9 @@ export function validate_axis_configuration(where: Where, axis: AxisConfiguratio
 
     validate_ticks_angle([...where, "ticks_angle"], axis.ticks_angle);
 
-    validate_is_above([...where, "ticks_font_size"], axis.ticks_font_size, 0, "integer");
+    validate_font_configuration([...where, "ticks_font"], axis.ticks_font);
     validate_is_color([...where, "grid_color"], axis.grid_color);
-    validate_is_above([...where, "title_font_size"], axis.title_font_size, 0, "integer");
+    validate_font_configuration([...where, "title_font"], axis.title_font);
 }
 
 /**
@@ -911,8 +937,8 @@ export function validate_ticks_angle(where: Where, ticks_angle: number | null): 
 
 /**
  * Whether the configuration of an axis only uses the fields which apply to an axis of names: `show_ticks`,
- * `ticks_angle`, `ticks_font_size`, `title`, `title_font_size` and `position`. Its `scale`, `show_grid` and
- * `grid_color` are left at their defaults.
+ * `ticks_angle`, `ticks_font`, `title`, `title_font` and `position`. Its `scale`, `show_grid` and `grid_color` are left
+ * at their defaults.
  *
  * @param axis The configuration.
  * @returns Whether it does.
@@ -920,6 +946,9 @@ export function validate_ticks_angle(where: Where, ticks_angle: number | null): 
 export function is_categorical_axis(axis: AxisConfiguration): boolean {
     return is_default_scale(axis.scale) && axis.show_grid && axis.grid_color === "lightgrey";
 }
+
+// The configuration of an axis left at its defaults.
+const DEFAULT_AXIS = new AxisConfiguration();
 
 /**
  * Whether the configuration of an axis is left at its defaults, other than its `position` (which is validated on its
@@ -933,9 +962,9 @@ export function is_default_axis(axis: AxisConfiguration): boolean {
         is_categorical_axis(axis) &&
         axis.show_ticks &&
         axis.ticks_angle === null &&
-        axis.ticks_font_size === 12 &&
+        is_default_font(axis.ticks_font, DEFAULT_AXIS.ticks_font) &&
         axis.title === null &&
-        axis.title_font_size === 14
+        is_default_font(axis.title_font, DEFAULT_AXIS.title_font)
     );
 }
 
@@ -1020,15 +1049,12 @@ export function validate_bands_configuration(
     }
 }
 
-// The default font sizes of a legend, which can be changed only if it is shown.
-const LEGEND_FONT_SIZES = [
-    ["font_size", 12],
-    ["title_font_size", 14],
-] as const;
+// The configuration of a legend left at its defaults. Its fonts can be changed only if it is shown.
+const DEFAULT_LEGEND = new LegendConfiguration();
 
 /**
  * Validate the configuration of a legend. Only a legend which is shown may specify its fields, or change the defaults
- * of its font sizes.
+ * of its fonts.
  *
  * @param where Where the configuration is.
  * @param legend The configuration.
@@ -1050,12 +1076,12 @@ export function validate_legend_configuration(where: Where, legend: LegendConfig
         }
     }
 
-    for (const [field, default_size] of LEGEND_FONT_SIZES) {
-        const size = legend[field];
-        if (size !== default_size && !legend.show) {
+    for (const field of ["font", "title_font"] as const) {
+        const font = legend[field];
+        if (!is_default_font(font, DEFAULT_LEGEND[field]) && !legend.show) {
             throw unless_shown(field);
         }
-        validate_is_above([...where, field], size, 0, "integer");
+        validate_font_configuration([...where, field], font);
     }
 
     validate_is_above([...where, "width"], legend.width, 0, "integer");

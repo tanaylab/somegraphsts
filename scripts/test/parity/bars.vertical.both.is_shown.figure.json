@@ -27,7 +27,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "is",
                 "x": 0,
@@ -47,7 +47,12 @@
         "plot_bgcolor": "white",
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
-        "xaxis": { "automargin": true, "showgrid": false, "showticklabels": true, "tickfont": { "size": 12 } },
+        "xaxis": {
+            "automargin": true,
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" }
+        },
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.03950617462396622],
@@ -64,7 +69,7 @@
             "range": [-1.0, 2.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

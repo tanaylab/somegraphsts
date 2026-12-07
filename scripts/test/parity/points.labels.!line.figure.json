@@ -20,7 +20,7 @@
             {
                 "borderpad": 1,
                 "borderwidth": 0,
-                "font": { "color": "black", "size": 12 },
+                "font": { "color": "black", "size": 12, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "A",
                 "showarrow": false,
@@ -35,14 +35,14 @@
             {
                 "borderpad": 1,
                 "borderwidth": 0,
-                "font": { "color": "black", "size": 12 },
+                "font": { "color": "black", "size": 12, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "C",
                 "showarrow": false,
                 "text": "C",
                 "x": 20.0,
                 "xref": "x",
-                "xshift": 24,
+                "xshift": 23,
                 "y": 4.0,
                 "yref": "y",
                 "yshift": -7
@@ -50,7 +50,7 @@
             {
                 "borderpad": 1,
                 "borderwidth": 0,
-                "font": { "color": "black", "size": 12 },
+                "font": { "color": "black", "size": 12, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "E",
                 "showarrow": false,
@@ -65,7 +65,7 @@
             {
                 "borderpad": 1,
                 "borderwidth": 0,
-                "font": { "color": "black", "size": 12 },
+                "font": { "color": "black", "size": 12, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "I",
                 "showarrow": false,
@@ -80,14 +80,14 @@
             {
                 "borderpad": 1,
                 "borderwidth": 0,
-                "font": { "color": "black", "size": 12 },
+                "font": { "color": "black", "size": 12, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "K",
                 "showarrow": false,
                 "text": "K",
                 "x": 100.0,
                 "xref": "x",
-                "xshift": -21,
+                "xshift": -22,
                 "y": 100.0,
                 "yref": "y",
                 "yshift": -7
@@ -112,7 +112,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -124,7 +124,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

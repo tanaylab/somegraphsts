@@ -4,6 +4,7 @@
 import {
     type AxisConfiguration,
     type Edge,
+    type FontConfiguration,
     type LabelDirection,
     type LabelsConfiguration,
     type LineData,
@@ -40,6 +41,7 @@ import {
     validate_colors_configuration,
     validate_entities_order,
     validate_figure_configuration,
+    validate_font_configuration,
     validate_hover_formats,
     validate_hover_lines_length,
     validate_legend_configuration,
@@ -85,6 +87,7 @@ import {
     plotly_axis_values,
     plotly_default_color,
     plotly_figure,
+    plotly_font,
     plotly_layout,
     plotly_legend,
     plotly_line_dash,
@@ -177,7 +180,7 @@ function validate_scatters_configuration(where: Where, scatters: ScattersConfigu
 
 // Validate the configuration of the labels of the points. Their border and line can only be solid, and not filled.
 function validate_labels_configuration(where: Where, labels: LabelsConfiguration): void {
-    validate_is_above([...where, "font_size"], labels.font_size, 0, "integer");
+    validate_font_configuration([...where, "font"], labels.font);
     validate_is_color([...where, "color"], labels.color);
     validate_is_color([...where, "background_color"], labels.background_color);
     for (const [field, line] of [
@@ -2627,20 +2630,21 @@ function set_layout_selection(layout: PlotlyLayout, graph: PointsGraph): void {
 // The padding (in pixels) inside the box of a label, between its text and its border (Plotly's default).
 const LABEL_BORDER_PAD = 1;
 
-// The width and height (in pixels) of the box Plotly draws for a label of some `text` in the `font_family`. The height
-// is exact. The width rounds the text's width up, so it is at most 1 pixel wider than Plotly's.
+// The width and height (in pixels) of the box Plotly draws for a label of some `text` in the `font` of the
+// `font_family`. The height is exact. The width rounds the text's width up, so it is at most 1 pixel wider than
+// Plotly's.
 function label_box_size(
     text: string,
     options: {
-        readonly font_size: number;
+        readonly font: FontConfiguration;
         readonly font_family: string;
         readonly borderpad: number;
         readonly borderwidth: number;
     },
 ): readonly [number, number] {
-    const { font_size, font_family, borderpad, borderwidth } = options;
+    const { font, font_family, borderpad, borderwidth } = options;
     const frame = 2 * (borderpad + borderwidth);
-    return [Math.ceil(text_width(text, font_size, font_family)) + frame, font_size + frame];
+    return [Math.ceil(text_width(text, font, font_family)) + frame, font.size + frame];
 }
 
 // The labels of a points graph, and what `place_point_labels` needs to place them. The labeled points are those which
@@ -2690,7 +2694,6 @@ function point_labels_inputs(
     }
 
     const labels_configuration = graph.configuration.labels;
-    const font_size = labels_configuration.font_size;
     const border = labels_configuration.border;
     const borderwidth = border.style === null ? 0 : (border.width ?? 1);
 
@@ -2707,7 +2710,7 @@ function point_labels_inputs(
     const direction_per_label = label_indices.map((index) => label_directions[index] as LabelDirection);
     const box_size_per_label = label_indices.map((index) =>
         label_box_size((names as readonly string[])[index] as string, {
-            font_size,
+            font: labels_configuration.font,
             font_family: graph.configuration.figure.font_family,
             borderpad: LABEL_BORDER_PAD,
             borderwidth,
@@ -2832,7 +2835,7 @@ function push_point_labels_annotations(
             xref: "x",
             yref: "y",
             text: names[point_index],
-            font: { size: labels_configuration.font_size, color: labels_configuration.color ?? point_color },
+            font: { ...plotly_font(labels_configuration.font), color: labels_configuration.color ?? point_color },
             bgcolor: labels_configuration.background_color,
             borderpad: LABEL_BORDER_PAD,
         };

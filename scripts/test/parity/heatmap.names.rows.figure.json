@@ -40,7 +40,7 @@
             "range": [0.5, 3.5],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["X", "Y", "Z"],
             "tickvals": [1, 2, 3],
             "zeroline": false

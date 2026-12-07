@@ -45,13 +45,13 @@
             "range": [43.0, 150.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
             "automargin": true,
             "showticklabels": false,
-            "title": { "font": { "size": 14 }, "standoff": 10, "text": "Foo" }
+            "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "standoff": 10, "text": "Foo" }
         }
     }
 }

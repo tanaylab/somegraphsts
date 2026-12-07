@@ -16,7 +16,7 @@
 can specify bands for this axis using <code>value_bands</code>. The <code>bars</code> configure the bars themselves (see <a href="BarsConfiguration.html" class="tsd-kind-class">BarsConfiguration</a>). The <code>colors</code> is used to control the color of the bars (if not specified, chosen automatically by
 Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors' <code>legend</code> can
 only be shown for continuous colors (in a color scale). The <code>annotations</code> are the sizes of the annotations shown next
-to the bars.</p>
+to the bars, and the <code>annotations_font</code> is the font of their titles.</p>
 <p>The <code>bar_axis</code> shows the names of the bars. Only its <code>show_ticks</code>, <code>ticks_angle</code>, <code>title</code> and <code>position</code> apply, as
 the rest have no meaning for an axis of names. The names are always at the plot's edge. Its <code>position</code> (see <a href="../types/AxisPosition.html" class="tsd-kind-type-alias">AxisPosition</a>) draws a line across the bars: by default (<code>ZeroPosition</code>) at the zero of the values, which is where a
 bar is measured from. Then the <code>value_axis</code> always shows zero, however far from it the values are, so the bars show
@@ -42,6 +42,7 @@ there. A <code>MinimumPosition</code> draws the line at the plot's edge, under t
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="accessors">Accessors<a href="#accessors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-index-list"><a href="#annotations" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>annotations</span></a>
+<a href="#annotations_font" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>annotations_<wbr/>font</span></a>
 <a href="#bar_axis" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>bar_<wbr/>axis</span></a>
 <a href="#bars" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>bars</span></a>
 <a href="#colors" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>colors</span></a>
@@ -104,6 +105,23 @@ set.</p>
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
 <li><span><span class="tsd-kind-parameter">value</span>: <a href="../types/AnnotationSizeInput.html" class="tsd-signature-type tsd-kind-type-alias">AnnotationSizeInput</a></span></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="annotations_font"><span>annotations_<wbr/>font</span><a href="#annotations_font" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li>
+<div class="tsd-signature" id="annotations_fontannotations_font"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">annotations_font</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>The font of the titles of the annotations.</p>
+</div>
+<h4 class="tsd-returns-title">Returns <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></h4></div></li>
+<li>
+<div class="tsd-signature" id="annotations_fontannotations_font-1"><span class="tsd-signature-keyword">set</span> <span class="tsd-kind-set-signature">annotations_font</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span></div>
+<div class="tsd-description">
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">value</span>: <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="bar_axis"><span>bar_<wbr/>axis</span><a href="#bar_axis" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -246,7 +264,7 @@ or in an array in place. It fails at the first wrong value, naming its path.</p>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
 <div><a href="#kind"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>kind</span></a><a href="#values_orientation"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>values_<wbr/>orientation</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Accessors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Accessors</summary>
-<div><a href="#annotations"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>annotations</span></a><a href="#bar_axis"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>bar_<wbr/>axis</span></a><a href="#bars"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>bars</span></a><a href="#colors"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>colors</span></a><a href="#figure"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>figure</span></a><a href="#value_axis"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>value_<wbr/>axis</span></a><a href="#value_bands"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>value_<wbr/>bands</span></a></div></details>
+<div><a href="#annotations"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>annotations</span></a><a href="#annotations_font"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>annotations_<wbr/>font</span></a><a href="#bar_axis"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>bar_<wbr/>axis</span></a><a href="#bars"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>bars</span></a><a href="#colors"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>colors</span></a><a href="#figure"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>figure</span></a><a href="#value_axis"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>value_<wbr/>axis</span></a><a href="#value_bands"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>value_<wbr/>bands</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
 <div><a href="#check"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>check</span></a></div></details></div></details></div>
 <div class="site-menu">

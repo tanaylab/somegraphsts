@@ -296,6 +296,45 @@ export interface MarginsConfigurationOptions {
 	top?: number;
 }
 /**
+ * Configure the font of some text of the graph: its `size` in pixels (1/96th of an inch), and whether it `is_bold` and
+ * whether it `is_italic`. Every text is written in the figure's `font_family` (see {@link FigureConfiguration}). Its
+ * width is measured in the face it is drawn in. Each field holding a font has its own default `size`. By default the
+ * titles (of the figure, the axes, the legends and the annotations) and the labels of points are bold, and the tick
+ * labels, the names of entries and the entries of legends are not.
+ */
+export declare class FontConfiguration {
+	#private;
+	/** Whether the text is bold. */
+	is_bold: boolean;
+	/** Whether the text is italic. */
+	is_italic: boolean;
+	/**
+	 * Construct a {@link FontConfiguration} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: FontConfigurationOptions);
+	/** The size of the text, in pixels. */
+	get size(): number;
+	set size(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link FontConfiguration}. A field which isn't given has its default. */
+export interface FontConfigurationOptions {
+	/** The size of the text, in pixels. */
+	size?: number;
+	/** Whether the text is bold. */
+	is_bold?: boolean;
+	/** Whether the text is italic. */
+	is_italic?: boolean;
+}
+/**
  * A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
  * `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
  * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
@@ -347,7 +386,7 @@ export interface BundledFontOptions {
  * You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
  * area, that is, the margins).
  *
- * The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+ * The `title_font` is the font of the figure's title (if the graph's data has one).
  *
  * All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
  * comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
@@ -395,9 +434,9 @@ export declare class FigureConfiguration {
 	/** The least size of the net data area in pixels. */
 	get minimal_net_data_size(): PixelSize;
 	set minimal_net_data_size(value: PixelSizeInput);
-	/** The font size of the figure's title, in pixels. */
-	get title_font_size(): number;
-	set title_font_size(value: number);
+	/** The font of the figure's title. */
+	get title_font(): FontConfiguration;
+	set title_font(value: FontConfigurationInput);
 	/**
 	 * The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends
 	 * of a column.
@@ -431,8 +470,8 @@ export interface FigureConfigurationOptions {
 	background_color?: string;
 	/** The color of the area around the graph. */
 	paper_color?: string;
-	/** The font size of the figure's title, in pixels. */
-	title_font_size?: number;
+	/** The font of the figure's title. */
+	title_font?: FontConfigurationInput;
 	/**
 	 * The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends
 	 * of a column.
@@ -575,11 +614,11 @@ export type AxisPosition = "EdgePosition" | "MinimumPosition" | "ZeroPosition" |
  * labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles
  * of neighbouring annotations don't overlap.
  *
- * The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
- * (in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.
+ * The `ticks_font` is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of its
+ * size.
  *
- * If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
- * correct title depends on the data set, so you can override this in the data.
+ * If `title` is specified, it will be shown next to the axis, in the `title_font`. However, in some cases the correct
+ * title depends on the data set, so you can override this in the data.
  */
 export declare class AxisConfiguration {
 	#private;
@@ -608,12 +647,12 @@ export declare class AxisConfiguration {
 	/** Rotate the tick labels by this angle, in degrees. */
 	get ticks_angle(): number | null;
 	set ticks_angle(value: number | null);
-	/** The font size of the tick labels, in pixels. */
-	get ticks_font_size(): number;
-	set ticks_font_size(value: number);
-	/** The font size of the title, in pixels. */
-	get title_font_size(): number;
-	set title_font_size(value: number);
+	/** The font of the tick labels. */
+	get ticks_font(): FontConfiguration;
+	set ticks_font(value: FontConfigurationInput);
+	/** The font of the title. */
+	get title_font(): FontConfiguration;
+	set title_font(value: FontConfigurationInput);
 	/**
 	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
 	 * or in an array in place. It fails at the first wrong value, naming its path.
@@ -634,16 +673,16 @@ export interface AxisConfigurationOptions {
 	show_ticks?: boolean;
 	/** Rotate the tick labels by this angle, in degrees. */
 	ticks_angle?: number | null;
-	/** The font size of the tick labels, in pixels. */
-	ticks_font_size?: number;
+	/** The font of the tick labels. */
+	ticks_font?: FontConfigurationInput;
 	/** Show the grid lines. */
 	show_grid?: boolean;
 	/** The color of the grid lines. */
 	grid_color?: string;
 	/** The title of the axis. */
 	title?: string | null;
-	/** The font size of the title, in pixels. */
-	title_font_size?: number;
+	/** The font of the title. */
+	title_font?: FontConfigurationInput;
 }
 /**
  * Styles of drawing a line:
@@ -969,9 +1008,8 @@ export interface CategoricalPaletteOptions {
  * For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
  * the color scales.
  *
- * The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
- * `title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the
- * `font_size`.
+ * The `font` is the font of the legend's entries (or of the color scale's tick labels), and the `title_font` is the
+ * font of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the `font`'s size.
  */
 export declare class LegendConfiguration {
 	#private;
@@ -995,12 +1033,12 @@ export declare class LegendConfiguration {
 	/** The order of the legend in its column. */
 	get order(): number | null;
 	set order(value: number | null);
-	/** The font size of the entries (or of the tick labels of a color scale), in pixels. */
-	get font_size(): number;
-	set font_size(value: number);
-	/** The font size of the title, in pixels. */
-	get title_font_size(): number;
-	set title_font_size(value: number);
+	/** The font of the entries (or of the tick labels of a color scale). */
+	get font(): FontConfiguration;
+	set font(value: FontConfigurationInput);
+	/** The font of the title. */
+	get title_font(): FontConfiguration;
+	set title_font(value: FontConfigurationInput);
 	/**
 	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
 	 * or in an array in place. It fails at the first wrong value, naming its path.
@@ -1021,10 +1059,10 @@ export interface LegendConfigurationOptions {
 	column?: number | null;
 	/** The order of the legend in its column. */
 	order?: number | null;
-	/** The font size of the entries (or of the tick labels of a color scale), in pixels. */
-	font_size?: number;
-	/** The font size of the title, in pixels. */
-	title_font_size?: number;
+	/** The font of the entries (or of the tick labels of a color scale). */
+	font?: FontConfigurationInput;
+	/** The font of the title. */
+	title_font?: FontConfigurationInput;
 }
 /**
  * Configure how to map sizes data to a size in pixels (1/96th of an inch). If `fixed` is specified, it is the size to
@@ -1941,7 +1979,7 @@ export type LabelDirection = "AnyDirection" | "UpDirection" | "UpRightDirection"
  * points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels of
  * points outside the shown range of a zoomed figure are hidden.
  *
- * The text is `font_size` pixels, in the `color`. If the `color` is `null`, each label is in the color of its point.
+ * The text is in the `font`, in the `color`. If the `color` is `null`, each label is in the color of its point.
  *
  * If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
  * around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is `null`, each
@@ -1962,9 +2000,9 @@ export declare class LabelsConfiguration {
 	 * @param options The fields. A field which isn't given has its default.
 	 */
 	constructor(options?: LabelsConfigurationOptions);
-	/** The font size of the labels, in pixels. */
-	get font_size(): number;
-	set font_size(value: number);
+	/** The font of the labels. */
+	get font(): FontConfiguration;
+	set font(value: FontConfigurationInput);
 	/** The border around the box of each label. */
 	get border(): LineConfiguration;
 	set border(value: LineConfigurationInput);
@@ -1981,8 +2019,8 @@ export declare class LabelsConfiguration {
 }
 /** The fields of a new {@link LabelsConfiguration}. A field which isn't given has its default. */
 export interface LabelsConfigurationOptions {
-	/** The font size of the labels, in pixels. */
-	font_size?: number;
+	/** The font of the labels. */
+	font?: FontConfigurationInput;
 	/** The color of the labels' text, or `null` for the color of each point. */
 	color?: string | null;
 	/** The color filling the box of each label. */
@@ -3025,7 +3063,7 @@ export interface BarsConfigurationOptions {
  * BarsConfiguration}). The `colors` is used to control the color of the bars (if not specified, chosen automatically by
  * Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors' `legend` can
  * only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations shown next
- * to the bars.
+ * to the bars, and the `annotations_font` is the font of their titles.
  *
  * The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
  * the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see {@link
@@ -3070,6 +3108,9 @@ export declare class BarsGraphConfiguration {
 	/** The size of the annotations shown next to the bars. */
 	get annotations(): AnnotationSize;
 	set annotations(value: AnnotationSizeInput);
+	/** The font of the titles of the annotations. */
+	get annotations_font(): FontConfiguration;
+	set annotations_font(value: FontConfigurationInput);
 	/**
 	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
 	 * or in an array in place. It fails at the first wrong value, naming its path.
@@ -3096,6 +3137,8 @@ export interface BarsGraphConfigurationOptions {
 	bars?: BarsConfigurationInput;
 	/** The size of the annotations shown next to the bars. */
 	annotations?: AnnotationSizeInput;
+	/** The font of the titles of the annotations. */
+	annotations_font?: FontConfigurationInput;
 }
 /**
  * The data for a graph of a single series of bars.
@@ -3247,6 +3290,9 @@ export declare class SeriesBarsGraphConfiguration {
 	/** The size of the annotations shown next to the bars. */
 	get annotations(): AnnotationSize;
 	set annotations(value: AnnotationSizeInput);
+	/** The font of the titles of the annotations. */
+	get annotations_font(): FontConfiguration;
+	set annotations_font(value: FontConfigurationInput);
 	/**
 	 * Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
 	 */
@@ -3274,6 +3320,8 @@ export interface SeriesBarsGraphConfigurationOptions {
 	bars?: BarsConfigurationInput;
 	/** The size of the annotations shown next to the bars. */
 	annotations?: AnnotationSizeInput;
+	/** The font of the titles of the annotations. */
+	annotations_font?: FontConfigurationInput;
 	/**
 	 * Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
 	 */
@@ -3955,8 +4003,9 @@ export type HeatmapMetric = "EuclideanMetric" | "CorrelationMetric" | "CosineMet
 /** Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`. */
 export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBottomLeft" | "HeatmapBottomRight";
 /**
- * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
- * `title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
+ * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
+ * `title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the
+ * `annotations_font` is the font of their titles.
  *
  * A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see {@link
  * GraphSizes}). A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
@@ -3966,8 +4015,7 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
  * the axis, as in {@link AxisConfiguration}). The titles of the other side's annotations line up with these labels, so
  * they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring
- * annotations don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles have the same
- * size. A smaller size fits more labels.
+ * annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
  *
  * If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
  * 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
@@ -4103,18 +4151,21 @@ export declare class HeatmapSideConfiguration {
 	 * @param options The fields. A field which isn't given has its default.
 	 */
 	constructor(options?: HeatmapSideConfigurationOptions);
-	/** The font size of the title, in pixels. */
-	get title_font_size(): number;
-	set title_font_size(value: number);
+	/** The font of the title. */
+	get title_font(): FontConfiguration;
+	set title_font(value: FontConfigurationInput);
 	/** Rotate the tick labels by this angle, in degrees. */
 	get ticks_angle(): number | null;
 	set ticks_angle(value: number | null);
-	/** The font size of the tick labels, in pixels. */
-	get ticks_font_size(): number;
-	set ticks_font_size(value: number);
+	/** The font of the tick labels. */
+	get ticks_font(): FontConfiguration;
+	set ticks_font(value: FontConfigurationInput);
 	/** The size of the annotations shown next to the entries. */
 	get annotations(): AnnotationSize;
 	set annotations(value: AnnotationSizeInput);
+	/** The font of the titles of the annotations. */
+	get annotations_font(): FontConfiguration;
+	set annotations_font(value: FontConfigurationInput);
 	/** The gap between groups of entries, in pixels; 0 is no gap. */
 	get groups_gap(): number;
 	set groups_gap(value: number);
@@ -4142,18 +4193,20 @@ export declare class HeatmapSideConfiguration {
 export interface HeatmapSideConfigurationOptions {
 	/** The title of the axis. */
 	title?: string | null;
-	/** The font size of the title, in pixels. */
-	title_font_size?: number;
+	/** The font of the title. */
+	title_font?: FontConfigurationInput;
 	/** Show the tick labels (the names of the entries). */
 	show_ticks?: boolean;
 	/** Rotate the tick labels by this angle, in degrees. */
 	ticks_angle?: number | null;
-	/** The font size of the tick labels, in pixels. */
-	ticks_font_size?: number;
+	/** The font of the tick labels. */
+	ticks_font?: FontConfigurationInput;
 	/** Show every other tick label on the opposite side of the heatmap. */
 	alternate_names?: boolean;
 	/** The size of the annotations shown next to the entries. */
 	annotations?: AnnotationSizeInput;
+	/** The font of the titles of the annotations. */
+	annotations_font?: FontConfigurationInput;
 	/** Where the tree of the entries comes from, if one is needed; by default, inferred from what is given. */
 	tree_source?: TreeSource | null;
 	/** Where the order of the entries comes from; by default, inferred from what is given. */
@@ -4628,6 +4681,12 @@ export type MarginsConfigurationInput = MarginsConfiguration | readonly [
 	right: number,
 	top: number
 ] | MarginsConfigurationOptions;
+/** A {@link FontConfiguration}, an array of its fields in order, or an object of them. */
+export type FontConfigurationInput = FontConfiguration | readonly [
+	size: number,
+	is_bold: boolean,
+	is_italic: boolean
+] | FontConfigurationOptions;
 /** A {@link BundledFont}, an array of its fields in order, or an object of them. */
 export type BundledFontInput = BundledFont | readonly [
 	family: string,
@@ -4642,7 +4701,7 @@ export type FigureConfigurationInput = FigureConfiguration | readonly [
 	minimal_net_data_size: PixelSizeInput,
 	background_color: string,
 	paper_color: string,
-	title_font_size: number,
+	title_font: FontConfigurationInput,
 	legends_gap: number,
 	font_family: string,
 	fonts: readonly BundledFontInput[]
@@ -4664,11 +4723,11 @@ export type AxisConfigurationInput = AxisConfiguration | readonly [
 	position_value: number | null,
 	show_ticks: boolean,
 	ticks_angle: number | null,
-	ticks_font_size: number,
+	ticks_font: FontConfigurationInput,
 	show_grid: boolean,
 	grid_color: string,
 	title: string | null,
-	title_font_size: number
+	title_font: FontConfigurationInput
 ] | AxisConfigurationOptions;
 /** A {@link LineConfiguration}, an array of its fields in order, or an object of them. */
 export type LineConfigurationInput = LineConfiguration | readonly [
@@ -4706,8 +4765,8 @@ export type LegendConfigurationInput = LegendConfiguration | readonly [
 	height: number | null,
 	column: number | null,
 	order: number | null,
-	font_size: number,
-	title_font_size: number
+	font: FontConfigurationInput,
+	title_font: FontConfigurationInput
 ] | LegendConfigurationOptions;
 /** A {@link SizesConfiguration}, an array of its fields in order, or an object of them. */
 export type SizesConfigurationInput = SizesConfiguration | readonly [
@@ -4789,7 +4848,7 @@ export type ScattersConfigurationInput = ScattersConfiguration | readonly [
 ] | ScattersConfigurationOptions;
 /** A {@link LabelsConfiguration}, an array of its fields in order, or an object of them. */
 export type LabelsConfigurationInput = LabelsConfiguration | readonly [
-	font_size: number,
+	font: FontConfigurationInput,
 	color: string | null,
 	background_color: string | null,
 	border: LineConfigurationInput,
@@ -4946,7 +5005,8 @@ export type BarsGraphConfigurationInput = BarsGraphConfiguration | readonly [
 	values_orientation: ValuesOrientation,
 	colors: ColorsConfigurationInput,
 	bars: BarsConfigurationInput,
-	annotations: AnnotationSizeInput
+	annotations: AnnotationSizeInput,
+	annotations_font: FontConfigurationInput
 ] | BarsGraphConfigurationOptions;
 /** A {@link BarsGraphData}, an array of its fields in order, or an object of them. */
 export type BarsGraphDataInput = BarsGraphData | readonly [
@@ -4966,6 +5026,7 @@ export type SeriesBarsGraphConfigurationInput = SeriesBarsGraphConfiguration | r
 	values_orientation: ValuesOrientation,
 	bars: BarsConfigurationInput,
 	annotations: AnnotationSizeInput,
+	annotations_font: FontConfigurationInput,
 	sub_graphs: SubGraphsConfigurationInput,
 	stacking: Stacking | null,
 	mirrored: boolean
@@ -5044,12 +5105,13 @@ export type DistributionsGraphDataInput = DistributionsGraphData | readonly [
 /** A {@link HeatmapSideConfiguration}, an array of its fields in order, or an object of them. */
 export type HeatmapSideConfigurationInput = HeatmapSideConfiguration | readonly [
 	title: string | null,
-	title_font_size: number,
+	title_font: FontConfigurationInput,
 	show_ticks: boolean,
 	ticks_angle: number | null,
-	ticks_font_size: number,
+	ticks_font: FontConfigurationInput,
 	alternate_names: boolean,
 	annotations: AnnotationSizeInput,
+	annotations_font: FontConfigurationInput,
 	tree_source: TreeSource | null,
 	order_source: OrderSource | null,
 	linkage: HeatmapLinkage | null,
@@ -5108,6 +5170,8 @@ export interface SchemaTypes {
 	MaybePixelSize: MaybePixelSize;
 	/** A {@link MarginsConfiguration}. */
 	MarginsConfiguration: MarginsConfiguration;
+	/** A {@link FontConfiguration}. */
+	FontConfiguration: FontConfiguration;
 	/** A {@link BundledFont}. */
 	BundledFont: BundledFont;
 	/** A {@link FigureConfiguration}. */
@@ -5780,10 +5844,10 @@ export declare function show_error(element: HTMLElement, error: unknown): void;
  */
 export declare function show_page(): Promise<ShownGraph>;
 /**
- * A function which measures the width in pixels of a text, at a font size in pixels, in a font family (a CSS
- * font-family list, as the `font_family` of a figure's configuration).
+ * A function which measures the width in pixels of a text, in a font (its size in pixels, and whether it is bold and
+ * whether it is italic), in a font family (a CSS font-family list, as the `font_family` of a figure's configuration).
  */
-export type TextMeasurer = (text: string, font_size: number, font_family: string) => number;
+export type TextMeasurer = (text: string, font: FontConfiguration, font_family: string) => number;
 /**
  * Set the function which measures the widths of texts, which lay out the figures. By default, a browser's canvas
  * measures them (`measureText`), in the font the browser draws them with. Without a browser (e.g. in Node), set a

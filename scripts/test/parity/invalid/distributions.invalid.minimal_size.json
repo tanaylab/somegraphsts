@@ -32,13 +32,13 @@
         },
         "configuration": {
             "figure": {
-                "title_font_size": 17,
                 "paper_color": "white",
                 "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
                 "minimal_net_data_size": { "height": 100, "width": 100 },
                 "background_color": "white",
                 "fonts": [],
                 "data_size": { "height": null, "width": null },
+                "title_font": { "is_bold": true, "size": 17, "is_italic": false },
                 "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
                 "size": { "height": 450, "width": null },
                 "legends_gap": 10
@@ -47,11 +47,11 @@
             "sub_graphs": { "separate": true, "gap": 10, "minimal_size": 400 },
             "series_axis": {
                 "grid_color": "lightgrey",
-                "title_font_size": 14,
-                "ticks_font_size": 12,
                 "position_value": null,
                 "show_ticks": true,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "EdgePosition",
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,
@@ -89,11 +89,11 @@
             },
             "value_axis": {
                 "grid_color": "lightgrey",
-                "title_font_size": 14,
-                "ticks_font_size": 12,
                 "position_value": null,
                 "show_ticks": true,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "EdgePosition",
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,
@@ -109,11 +109,11 @@
             },
             "density_axis": {
                 "grid_color": "lightgrey",
-                "title_font_size": 14,
-                "ticks_font_size": 12,
                 "position_value": null,
                 "show_ticks": true,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "EdgePosition",
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,

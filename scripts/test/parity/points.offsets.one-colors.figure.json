@@ -174,7 +174,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "name": "xaxis title",
                 "showarrow": false,
                 "text": "X Axis",
@@ -187,7 +187,7 @@
                 "yshift": -29.0
             },
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "name": "yaxis title",
                 "showarrow": false,
                 "text": "Y Axis",
@@ -201,7 +201,7 @@
                 "yref": "paper"
             },
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Borders",
                 "x": 1,
@@ -214,7 +214,7 @@
                 "yshift": -5
             },
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Edges",
                 "x": 1,
@@ -234,8 +234,8 @@
                 "len": 0.5,
                 "lenmode": "fraction",
                 "thickness": 30,
-                "tickfont": { "size": 12 },
-                "title": { "font": { "size": 14 }, "text": "Points" },
+                "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+                "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "text": "Points" },
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 99.0,
@@ -252,11 +252,14 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemdoubleclick": false,
             "maxheight": 0.24166665971279144,
-            "title": { "font": { "color": "rgba(0,0,0,0)", "size": 14 }, "text": "Borders" },
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
+                "text": "Borders"
+            },
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
@@ -265,11 +268,14 @@
         },
         "legend2": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemdoubleclick": false,
             "maxheight": 0.24166665971279144,
-            "title": { "font": { "color": "rgba(0,0,0,0)", "size": 14 }, "text": "Edges" },
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
+                "text": "Edges"
+            },
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
@@ -282,7 +288,7 @@
         "showlegend": true,
         "template": { "data": {}, "layout": {} },
         "title": {
-            "font": { "size": 17 },
+            "font": { "size": 17, "style": "normal", "weight": "bold" },
             "pad": { "t": 10 },
             "text": "Figure",
             "y": 1,
@@ -298,7 +304,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -310,7 +316,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

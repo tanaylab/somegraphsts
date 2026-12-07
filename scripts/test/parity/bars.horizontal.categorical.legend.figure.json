@@ -67,7 +67,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "is",
                 "textangle": -90,
@@ -79,7 +79,7 @@
                 "yref": "y domain"
             },
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "is",
                 "x": 1,
@@ -96,11 +96,14 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemdoubleclick": false,
             "maxheight": 0.21167883276939392,
-            "title": { "font": { "color": "rgba(0,0,0,0)", "size": 14 }, "text": "is" },
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
+                "text": "is"
+            },
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
@@ -128,7 +131,7 @@
             "range": [-1.0, 2.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "xaxis99": { "domain": [0.0, 0.001], "showgrid": false, "showticklabels": false },

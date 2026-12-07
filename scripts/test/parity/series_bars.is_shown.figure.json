@@ -17,7 +17,7 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemdoubleclick": false,
             "maxheight": 0.0717703327536583,
@@ -39,7 +39,7 @@
             "range": [0.0, 100.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

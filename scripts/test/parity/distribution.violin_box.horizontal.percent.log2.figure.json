@@ -82,7 +82,7 @@
             "range": [12.070120811462402, 13.872674942016602],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickprefix": "<sub>2</sub>",
             "ticksuffix": "<sub>%</sub>",
             "zeroline": false

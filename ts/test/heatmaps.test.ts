@@ -215,6 +215,18 @@ describe("validate_graph of a heatmap graph", () => {
             );
         });
 
+        it("requires positive font sizes of a side", () => {
+            for (const field of ["title_font", "ticks_font", "annotations_font"] as const) {
+                assert_invalid(
+                    (graph) => {
+                        graph.configuration.columns[field].size = 0;
+                    },
+                    `graph.configuration.columns.${field}.size`,
+                    `too low graph.configuration.columns.${field}.size: 0\nis not above: 0`,
+                );
+            }
+        });
+
         it("configures the line of a dendrogram only for a dendrogram", () => {
             assert_valid((graph) => {
                 graph.configuration.rows.dendogram_size = 40;
@@ -813,7 +825,8 @@ describe("graph_to_figure of a heatmap graph", () => {
         const margin = layout_object(heatmap_figure(graph), "margin");
         // The configured margin, then the far names beyond their gap of 5 pixels from the axis.
         const font_family = graph.configuration.figure.font_family;
-        assert.equal(margin.r, 10 + Math.ceil(text_width("Yellowstone Park", 12, font_family) + 5));
+        const ticks_font = graph.configuration.rows.ticks_font;
+        assert.equal(margin.r, 10 + Math.ceil(text_width("Yellowstone Park", ticks_font, font_family) + 5));
     });
 
     it("has no far axis of names for a single shown entry", () => {

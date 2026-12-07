@@ -31,7 +31,7 @@
                 "minimal_net_data_size": { "width": 100, "height": 100 },
                 "background_color": "ivory",
                 "paper_color": "white",
-                "title_font_size": 17,
+                "title_font": { "size": 17, "is_bold": true, "is_italic": false },
                 "legends_gap": 10,
                 "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
                 "fonts": []
@@ -58,11 +58,11 @@
                 "position_value": null,
                 "show_ticks": true,
                 "ticks_angle": null,
-                "ticks_font_size": 14,
+                "ticks_font": { "size": 14, "is_bold": true, "is_italic": false },
                 "show_grid": true,
                 "grid_color": "lightgrey",
                 "title": "Values",
-                "title_font_size": 18
+                "title_font": { "size": 18, "is_bold": false, "is_italic": true }
             },
             "value_bands": {
                 "low": {
@@ -92,11 +92,11 @@
                 "position_value": null,
                 "show_ticks": true,
                 "ticks_angle": null,
-                "ticks_font_size": 12,
+                "ticks_font": { "size": 12, "is_bold": false, "is_italic": false },
                 "show_grid": true,
                 "grid_color": "lightgrey",
                 "title": "Fraction",
-                "title_font_size": 14
+                "title_font": { "size": 14, "is_bold": true, "is_italic": false }
             },
             "cumulative_bands": {
                 "low": {

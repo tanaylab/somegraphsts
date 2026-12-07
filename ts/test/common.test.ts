@@ -574,9 +574,13 @@ describe("is_default_axis", () => {
             new AxisConfiguration({ scale: { percent: true } }),
             new AxisConfiguration({ show_ticks: false }),
             new AxisConfiguration({ ticks_angle: 0 }),
-            new AxisConfiguration({ ticks_font_size: 10 }),
+            new AxisConfiguration({ ticks_font: { size: 10 } }),
+            new AxisConfiguration({ ticks_font: { is_bold: true } }),
+            new AxisConfiguration({ ticks_font: { is_italic: true } }),
             new AxisConfiguration({ title: "Title" }),
-            new AxisConfiguration({ title_font_size: 10 }),
+            new AxisConfiguration({ title_font: { size: 10, is_bold: true } }),
+            new AxisConfiguration({ title_font: { size: 14 } }),
+            new AxisConfiguration({ title_font: { size: 14, is_bold: true, is_italic: true } }),
         ]) {
             assert.equal(is_default_axis(axis), false);
         }
@@ -593,8 +597,8 @@ describe("validate_legend_configuration", () => {
                 height: 1,
                 column: 1,
                 order: -1,
-                font_size: 8,
-                title_font_size: 20,
+                font: { size: 8, is_italic: true },
+                title_font: { size: 20, is_bold: false },
             }),
         );
     });
@@ -609,10 +613,28 @@ describe("validate_legend_configuration", () => {
         );
         assert_invalid(
             () => {
-                validate_legend_configuration(WHERE, new LegendConfiguration({ title_font_size: 10 }));
+                validate_legend_configuration(WHERE, new LegendConfiguration({ title_font: { size: 10 } }));
             },
-            ".title_font_size",
-            `can't specify ${PART}.title_font_size w/o ${PART}.show`,
+            ".title_font",
+            `can't specify ${PART}.title_font w/o ${PART}.show`,
+        );
+        assert_invalid(
+            () => {
+                validate_legend_configuration(WHERE, new LegendConfiguration({ font: { is_bold: true } }));
+            },
+            ".font",
+            `can't specify ${PART}.font w/o ${PART}.show`,
+        );
+        validate_legend_configuration(WHERE, new LegendConfiguration({ title_font: { size: 14, is_bold: true } }));
+    });
+
+    it("requires positive font sizes", () => {
+        assert_invalid(
+            () => {
+                validate_legend_configuration(WHERE, new LegendConfiguration({ show: true, font: { size: 0 } }));
+            },
+            ".font.size",
+            `too low ${PART}.font.size: 0\nis not above: 0`,
         );
     });
 

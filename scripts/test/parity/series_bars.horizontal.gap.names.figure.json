@@ -40,8 +40,8 @@
             "range": [0.0, 50.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
-            "title": { "font": { "size": 14 }, "standoff": 10, "text": "Foo" },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "standoff": 10, "text": "Foo" },
             "zeroline": true
         },
         "xaxis2": {
@@ -51,8 +51,8 @@
             "range": [0.0, 100.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
-            "title": { "font": { "size": 14 }, "standoff": 10, "text": "Bar" },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "standoff": 10, "text": "Bar" },
             "zeroline": true
         },
         "yaxis": { "automargin": true, "showgrid": false, "showticklabels": false }

@@ -52,7 +52,7 @@
             "range": [43.0, 150.0],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -60,7 +60,7 @@
             "range": [0.0, 100.0],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticksuffix": "<sub>%</sub>",
             "zeroline": false
         }

@@ -104,7 +104,12 @@
         "plot_bgcolor": "white",
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
-        "xaxis": { "automargin": true, "showgrid": false, "showticklabels": true, "tickfont": { "size": 12 } },
+        "xaxis": {
+            "automargin": true,
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" }
+        },
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.23765432089567184],
@@ -112,7 +117,7 @@
             "range": [50.0, 0.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "yaxis2": {
@@ -122,7 +127,7 @@
             "range": [0.0, 50.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "yaxis3": {
@@ -132,7 +137,7 @@
             "range": [100.0, 0.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "yaxis4": {
@@ -142,7 +147,7 @@
             "range": [0.0, 100.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

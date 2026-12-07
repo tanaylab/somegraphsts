@@ -24,14 +24,14 @@
                 "len": 0.5,
                 "lenmode": "fraction",
                 "thickness": 30,
-                "tickfont": { "size": 12 },
+                "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
                 "tickmode": "array",
                 "ticktext": ["1.0", "1.5", "2.0", "2.5", "3.0", "3.5", "4.0"],
                 "tickvals": [
                     0.0, 0.17609125905568124, 0.3010299956639812, 0.3979400086720376, 0.47712125471966244,
                     0.5440680443502757, 0.6020599913279624
                 ],
-                "title": { "font": { "size": 14 }, "text": "Colors" },
+                "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "text": "Colors" },
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 10.0,
@@ -54,7 +54,7 @@
             "range": [-1.0, 2.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "yaxis": { "automargin": true, "showgrid": false, "showticklabels": false }

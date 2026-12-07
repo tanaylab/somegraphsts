@@ -88,7 +88,7 @@
             "range": [50.0, 0.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "xaxis2": {
@@ -98,7 +98,7 @@
             "range": [0.0, 50.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "xaxis3": {
@@ -108,7 +108,7 @@
             "range": [100.0, 0.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "xaxis4": {
@@ -118,9 +118,14 @@
             "range": [0.0, 100.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
-        "yaxis": { "automargin": true, "showgrid": false, "showticklabels": true, "tickfont": { "size": 12 } }
+        "yaxis": {
+            "automargin": true,
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" }
+        }
     }
 }

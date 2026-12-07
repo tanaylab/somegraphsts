@@ -36,7 +36,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "score",
                 "x": 0,
@@ -47,7 +47,7 @@
                 "yref": "y domain"
             },
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "other score",
                 "x": 0,
@@ -58,12 +58,12 @@
                 "yref": "y2 domain"
             }
         ],
-        "bargap": 0.012944984249770641,
+        "bargap": 0.012965964153409004,
         "coloraxis": { "cmax": 0.75, "cmin": 0.25, "showscale": false },
         "coloraxis2": { "cmax": 0.75, "cmin": 0.25, "showscale": false },
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 14, "l": 72, "r": 10, "t": 16 },
+        "margin": { "autoexpand": false, "b": 14, "l": 73, "r": 10, "t": 16 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,
@@ -94,7 +94,7 @@
             "range": [-1.0, 2.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

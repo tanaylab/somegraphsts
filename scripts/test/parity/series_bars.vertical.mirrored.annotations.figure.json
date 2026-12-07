@@ -75,7 +75,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "score",
                 "x": 0,
@@ -101,7 +101,7 @@
             "automargin": true,
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 }
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" }
         },
         "yaxis": {
             "automargin": true,
@@ -119,7 +119,7 @@
             "range": [100.0, 0.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
         "yaxis3": {
@@ -129,7 +129,7 @@
             "range": [0.0, 100.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

@@ -65,7 +65,7 @@
                 "minimal_net_data_size": { "width": 100, "height": 100 },
                 "background_color": "ivory",
                 "paper_color": "white",
-                "title_font_size": 20,
+                "title_font": { "size": 20, "is_bold": false, "is_italic": true },
                 "legends_gap": 10,
                 "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
                 "fonts": []
@@ -84,11 +84,11 @@
                 "position_value": null,
                 "show_ticks": true,
                 "ticks_angle": null,
-                "ticks_font_size": 10,
+                "ticks_font": { "size": 10, "is_bold": true, "is_italic": true },
                 "show_grid": true,
                 "grid_color": "lightgrey",
                 "title": "The X",
-                "title_font_size": 16
+                "title_font": { "size": 16, "is_bold": true, "is_italic": false }
             },
             "y_axis": {
                 "scale": {
@@ -104,11 +104,11 @@
                 "position_value": 1.5,
                 "show_ticks": true,
                 "ticks_angle": null,
-                "ticks_font_size": 12,
+                "ticks_font": { "size": 12, "is_bold": false, "is_italic": false },
                 "show_grid": true,
                 "grid_color": "lightgrey",
                 "title": null,
-                "title_font_size": 14
+                "title_font": { "size": 14, "is_bold": true, "is_italic": false }
             },
             "same_scale": true,
             "points": {
@@ -130,8 +130,8 @@
                         "height": null,
                         "column": null,
                         "order": null,
-                        "font_size": 12,
-                        "title_font_size": 14
+                        "font": { "size": 12, "is_bold": false, "is_italic": false },
+                        "title_font": { "size": 14, "is_bold": true, "is_italic": false }
                     },
                     "title": null
                 },
@@ -154,8 +154,8 @@
                         "height": null,
                         "column": null,
                         "order": null,
-                        "font_size": 12,
-                        "title_font_size": 14
+                        "font": { "size": 12, "is_bold": false, "is_italic": false },
+                        "title_font": { "size": 14, "is_bold": true, "is_italic": false }
                     },
                     "title": null
                 },
@@ -164,7 +164,7 @@
             },
             "points_title": "Point",
             "labels": {
-                "font_size": 11,
+                "font": { "size": 11, "is_bold": false, "is_italic": false },
                 "color": null,
                 "background_color": "white",
                 "border": { "width": 1, "style": "SolidLine", "is_filled": false, "color": "black" },
@@ -189,8 +189,8 @@
                         "height": null,
                         "column": null,
                         "order": null,
-                        "font_size": 12,
-                        "title_font_size": 14
+                        "font": { "size": 12, "is_bold": false, "is_italic": false },
+                        "title_font": { "size": 14, "is_bold": true, "is_italic": false }
                     },
                     "title": null
                 },
@@ -213,8 +213,8 @@
                         "height": null,
                         "column": null,
                         "order": null,
-                        "font_size": 12,
-                        "title_font_size": 14
+                        "font": { "size": 12, "is_bold": false, "is_italic": false },
+                        "title_font": { "size": 14, "is_bold": true, "is_italic": false }
                     },
                     "title": null
                 },
@@ -240,8 +240,8 @@
                         "height": null,
                         "column": null,
                         "order": null,
-                        "font_size": 12,
-                        "title_font_size": 14
+                        "font": { "size": 12, "is_bold": false, "is_italic": false },
+                        "title_font": { "size": 14, "is_bold": true, "is_italic": false }
                     },
                     "title": null
                 },
@@ -264,8 +264,8 @@
                         "height": null,
                         "column": null,
                         "order": null,
-                        "font_size": 12,
-                        "title_font_size": 14
+                        "font": { "size": 12, "is_bold": false, "is_italic": false },
+                        "title_font": { "size": 14, "is_bold": true, "is_italic": false }
                     },
                     "title": null
                 },

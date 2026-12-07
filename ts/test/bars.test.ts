@@ -278,6 +278,16 @@ describe("validate_graph of a bars graph", () => {
             );
         });
 
+        it("requires a positive size of the font of the annotations' titles", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.annotations_font.size = 0;
+                },
+                "graph.configuration.annotations_font.size",
+                "too low graph.configuration.annotations_font.size: 0\nis not above: 0",
+            );
+        });
+
         it("requires a bar axis of names", () => {
             assert_valid((graph) => {
                 graph.configuration.bar_axis.title = "Bars";

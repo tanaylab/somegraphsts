@@ -1,0 +1,69 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "hoverinfo": "none",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4"],
+            "y": [-1.0, 0.0, 1.0, 2.0],
+            "yaxis": "y2"
+        },
+        {
+            "hoverinfo": "none",
+            "marker": { "color": [1.0, 0.5, 0.0, 1.0], "coloraxis": "coloraxis" },
+            "name": "score",
+            "orientation": "v",
+            "showlegend": false,
+            "type": "bar",
+            "x": ["1", "2", "3", "4"],
+            "y": [1.0, 1.0, 1.0, 1.0]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "annotations": [
+            {
+                "font": { "size": 20, "style": "italic", "weight": "normal" },
+                "showarrow": false,
+                "text": "score",
+                "x": 0,
+                "xanchor": "right",
+                "xref": "x domain",
+                "y": 0.5,
+                "yanchor": "middle",
+                "yref": "y domain"
+            }
+        ],
+        "bargap": 0.012618296779692173,
+        "coloraxis": { "cmax": 1.0, "cmin": 0.0, "showscale": false },
+        "font": { "family": "Lato, sans-serif" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 18, "l": 56, "r": 10, "t": 16 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": { "automargin": true, "showgrid": false, "showticklabels": false },
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.03846153989434242],
+            "gridcolor": "lightgrey",
+            "range": [0.0, 1.0],
+            "showgrid": true,
+            "showticklabels": false,
+            "zeroline": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.06250000232830644, 1.0],
+            "gridcolor": "lightgrey",
+            "range": [-1.0, 2.0],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "zeroline": true
+        }
+    }
+}

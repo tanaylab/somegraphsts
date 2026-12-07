@@ -82,7 +82,7 @@
             "range": [5.426264762878418, 7.228818893432617],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickprefix": "<sub>2</sub>",
             "zeroline": false
         },
@@ -91,7 +91,7 @@
             "gridcolor": "lightgrey",
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

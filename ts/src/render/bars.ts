@@ -8,6 +8,7 @@ import {
     BarsGraph,
     type BarsGraphConfiguration,
     type BarsGraphData,
+    type FontConfiguration,
     type LegendConfiguration,
     type MaybePixelSize,
     ScaleConfiguration,
@@ -38,6 +39,7 @@ import {
     validate_colors_configuration,
     validate_entities_order,
     validate_figure_configuration,
+    validate_font_configuration,
     validate_hover_formats,
     validate_hover_lines_length,
     validate_some_are_shown,
@@ -75,6 +77,7 @@ import {
     plotly_axis,
     plotly_axis_values,
     plotly_figure,
+    plotly_font,
     plotly_layout,
     plotly_legend,
     plotly_sub_graph_axes,
@@ -199,6 +202,7 @@ function validate_bars_graph_configuration(where: Where, configuration: BarsGrap
     validate_colors_configuration([...where, "colors"], configuration.colors);
     validate_bars_configuration([...where, "bars"], configuration.bars);
     validate_annotation_size([...where, "annotations"], configuration.annotations);
+    validate_font_configuration([...where, "annotations_font"], configuration.annotations_font);
 
     if (configuration.colors.legend.show && configuration.colors.palette?.kind === "CategoricalPalette") {
         const show_where = [...where, "colors", "legend", "show"];
@@ -454,7 +458,8 @@ function annotations_extra_gap(graph: AnyBarsGraph): number {
         least_length /= ranges.specific.length;
     }
 
-    const font_size = value_axis.ticks_font_size;
+    const annotations_font = configuration.annotations_font;
+    const font_size = annotations_font.size;
     const screen_angle = annotation_label_screen_angle(value_axis.ticks_angle, is_vertical_axis);
     const is_straight = screen_angle === -90 || screen_angle === 0 || screen_angle === 90;
     const ticks_reach = is_straight
@@ -469,7 +474,7 @@ function annotations_extra_gap(graph: AnyBarsGraph): number {
         if (title === null) {
             return;
         }
-        const width = text_width(title, font_size, font_family);
+        const width = text_width(title, annotations_font, font_family);
         // How far the data starts from the middle of the annotation's strip, before any extra gap.
         const distance =
             (n_annotations - annotation_index) * (annotation_size.size + annotation_size.gap) -
@@ -560,6 +565,7 @@ function validate_series_bars_graph_configuration(where: Where, configuration: S
     validate_bar_axis(where, configuration.bar_axis);
     validate_bars_configuration([...where, "bars"], configuration.bars);
     validate_annotation_size([...where, "annotations"], configuration.annotations);
+    validate_font_configuration([...where, "annotations_font"], configuration.annotations_font);
     validate_sub_graphs_configuration([...where, "sub_graphs"], configuration.sub_graphs);
 
     const stacking_where = [...where, "stacking"];
@@ -1532,13 +1538,13 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     const bar_axis_title = plotly_title(bar_axis.title);
     if (bar_axis_title !== null) {
         bar_axis_title.standoff = AXIS_TITLE_STANDOFF;
-        bar_axis_title.font = { size: bar_axis.title_font_size };
+        bar_axis_title.font = plotly_font(bar_axis.title_font);
     }
     layout[`${bar_axis_letter}axis`] = {
         showgrid: false,
         showticklabels: show_tick_names,
         tickangle: show_tick_names && bar_axis_screen_ticks_angle !== 0 ? bar_axis_screen_ticks_angle : null,
-        tickfont: show_tick_names ? { size: bar_axis.ticks_font_size } : null,
+        tickfont: show_tick_names ? plotly_font(bar_axis.ticks_font) : null,
         title: bar_axis_title,
         automargin: true,
         anchor: bar_axis_anchor,
@@ -1548,9 +1554,12 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     // The bars may be in any order, so each place may hold the widest name.
     const bars_names = data.bars.names;
     const is_names_shown = show_tick_names && bars_names !== null;
-    const font_size = bar_axis.ticks_font_size;
+    const font_size = bar_axis.ticks_font.size;
     const widest = is_names_shown
-        ? bars_names.reduce((width, name) => Math.max(width, text_width(name, font_size, figure.font_family)), 0)
+        ? bars_names.reduce(
+              (width, name) => Math.max(width, text_width(name, bar_axis.ticks_font, figure.font_family)),
+              0,
+          )
         : 0;
     const n_names = is_names_shown ? bars_names.length : 0;
     add_labels(sides_content, {
@@ -1560,7 +1569,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         screen_angle: bar_axis_screen_ticks_angle,
         is_vertical_axis: is_vertical_bar_axis,
         gap: is_names_shown ? tick_labels_gap(font_size, is_vertical_bar_axis) : 0,
-        title_height: bar_axis.title === null ? 0 : bar_axis.title_font_size,
+        title_height: bar_axis.title === null ? 0 : bar_axis.title_font.size,
         standoff: AXIS_TITLE_STANDOFF,
     });
 
@@ -1570,6 +1579,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         sub_graphs,
         values_orientation: configuration.values_orientation,
         axis_configuration: value_axis,
+        annotations_font: configuration.annotations_font,
         sides_content,
         font_family: figure.font_family,
         pixel_length,
@@ -1634,8 +1644,9 @@ export function annotations_legends(
  *
  * @param layout The layout.
  * @param options The data of the annotations, the sub-graphs along the values axis, the orientation of the values, the
- * configuration of the axes of the annotations (whose ticks angle and font size are also of their titles), the content
- * of the sides of the plot, the figure's font family, and the length of the plot along the values axis in pixels.
+ * configuration of the axes of the annotations (whose ticks angle is also of their titles), the font of their titles,
+ * the content of the sides of the plot, the figure's font family, and the length of the plot along the values axis in
+ * pixels.
  */
 export function set_layout_annotations(
     layout: PlotlyLayout,
@@ -1644,12 +1655,14 @@ export function set_layout_annotations(
         readonly sub_graphs: SubGraphs;
         readonly values_orientation: ValuesOrientation;
         readonly axis_configuration: AxisConfiguration;
+        readonly annotations_font: FontConfiguration;
         readonly sides_content: SidesContent;
         readonly font_family: string;
         readonly pixel_length: number;
     },
 ): void {
-    const { values_orientation, axis_configuration, sides_content, font_family, pixel_length } = options;
+    const { values_orientation, axis_configuration, annotations_font, sides_content, font_family, pixel_length } =
+        options;
     const values_letter = values_orientation === "VerticalValues" ? "y" : "x";
     options.annotations_data.forEach((annotation_data, annotation_index) => {
         const annotation_axis_name = plotly_axis(values_letter, annotation_index + 1) as string;
@@ -1659,7 +1672,7 @@ export function set_layout_annotations(
             values_orientation,
             title: annotation_data.values.title ?? annotation_data.colors.title,
             ticks_angle: axis_configuration.ticks_angle,
-            font_size: axis_configuration.ticks_font_size,
+            font: annotations_font,
             sides_content,
             font_family,
             pixel_length,
@@ -1762,7 +1775,8 @@ export function set_layout_legend_only_axes(layout: PlotlyLayout): void {
 // `values_sub_graph` along the values axis (which is vertical for `VerticalValues`), of `pixel_length` pixels. The
 // label lines up with the tick labels of the vertical axis (left of a horizontal strip) or of the horizontal axis
 // (below a vertical strip), so it is rotated and anchored like them, by the `ticks_angle` of the value axis (see
-// `annotation_label_screen_angle`). The label is added to the `sides_content`, measured in the `font_family`.
+// `annotation_label_screen_angle`). The label is in the `font`. It is added to the `sides_content`, measured in the
+// `font_family`.
 function push_plotly_annotation(
     plotly_annotations: PlotlyObject[],
     options: {
@@ -1770,13 +1784,13 @@ function push_plotly_annotation(
         readonly values_orientation: ValuesOrientation;
         readonly title: string | null;
         readonly ticks_angle: number | null;
-        readonly font_size: number;
+        readonly font: FontConfiguration;
         readonly sides_content: SidesContent;
         readonly font_family: string;
         readonly pixel_length: number;
     },
 ): void {
-    const { values_sub_graph, values_orientation, title, ticks_angle, font_size, font_family } = options;
+    const { values_sub_graph, values_orientation, title, ticks_angle, font, font_family } = options;
     if (title === null) {
         return;
     }
@@ -1791,9 +1805,9 @@ function push_plotly_annotation(
     // The label is at the middle of its annotation, along the values axis.
     const [domain_start, domain_end] = plotly_sub_graph_domain(values_sub_graph, options.pixel_length) ?? [0, 1];
     add_labels(options.sides_content, {
-        widths: [text_width(title, font_size, font_family)],
+        widths: [text_width(title, font, font_family)],
         positions: [(domain_start + domain_end) / 2],
-        height: font_size,
+        height: font.size,
         screen_angle,
         is_vertical_axis,
         gap: PLOTLY_ANNOTATION_PADDING,
@@ -1801,7 +1815,7 @@ function push_plotly_annotation(
 
     plotly_annotations.push({
         text: title,
-        font: { size: font_size },
+        font: plotly_font(font),
         textangle: screen_angle === 0 ? null : screen_angle,
         x: is_vertical_axis ? 0 : 0.5,
         y: is_vertical_axis ? 0.5 : 0,

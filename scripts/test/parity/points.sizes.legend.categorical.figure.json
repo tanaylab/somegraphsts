@@ -129,7 +129,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Colors",
                 "x": 1,
@@ -142,7 +142,7 @@
                 "yshift": -5
             },
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Sizes",
                 "x": 1,
@@ -158,11 +158,14 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemdoubleclick": false,
             "maxheight": 0.21695759892463684,
-            "title": { "font": { "color": "rgba(0,0,0,0)", "size": 14 }, "text": "Colors" },
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
+                "text": "Colors"
+            },
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
@@ -171,13 +174,16 @@
         },
         "legend2": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemclick": false,
             "itemdoubleclick": false,
             "itemsizing": "trace",
             "maxheight": 0.3591022491455078,
-            "title": { "font": { "color": "rgba(0,0,0,0)", "size": 14 }, "text": "Sizes" },
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
+                "text": "Sizes"
+            },
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
@@ -198,7 +204,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -210,7 +216,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

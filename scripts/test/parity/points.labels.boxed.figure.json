@@ -27,7 +27,7 @@
                 "bordercolor": "black",
                 "borderpad": 1,
                 "borderwidth": 1,
-                "font": { "color": "black", "size": 16 },
+                "font": { "color": "black", "size": 16, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "A",
                 "showarrow": true,
@@ -48,7 +48,7 @@
                 "bordercolor": "black",
                 "borderpad": 1,
                 "borderwidth": 1,
-                "font": { "color": "black", "size": 16 },
+                "font": { "color": "black", "size": 16, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "C",
                 "showarrow": true,
@@ -69,7 +69,7 @@
                 "bordercolor": "black",
                 "borderpad": 1,
                 "borderwidth": 1,
-                "font": { "color": "black", "size": 16 },
+                "font": { "color": "black", "size": 16, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "E",
                 "showarrow": true,
@@ -90,7 +90,7 @@
                 "bordercolor": "black",
                 "borderpad": 1,
                 "borderwidth": 1,
-                "font": { "color": "black", "size": 16 },
+                "font": { "color": "black", "size": 16, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "I",
                 "showarrow": true,
@@ -111,7 +111,7 @@
                 "bordercolor": "black",
                 "borderpad": 1,
                 "borderwidth": 1,
-                "font": { "color": "black", "size": 16 },
+                "font": { "color": "black", "size": 16, "style": "normal", "weight": "bold" },
                 "hoverlabel": { "bgcolor": "#1f77b4" },
                 "hovertext": "K",
                 "showarrow": true,
@@ -142,7 +142,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -154,7 +154,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

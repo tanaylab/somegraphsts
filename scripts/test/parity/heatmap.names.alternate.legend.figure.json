@@ -28,7 +28,7 @@
                 "len": 0.5,
                 "lenmode": "fraction",
                 "thickness": 30,
-                "tickfont": { "size": 12 },
+                "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 22.487998962402344,
@@ -51,7 +51,7 @@
             "range": [0.5, 4.5],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["A", "C"],
             "tickvals": [1, 3],
             "zeroline": false
@@ -65,7 +65,7 @@
             "showgrid": false,
             "showticklabels": true,
             "side": "top",
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["B", "D"],
             "tickvals": [2, 4],
             "zeroline": false
@@ -75,7 +75,7 @@
             "range": [0.5, 3.5],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["X", "Z"],
             "tickvals": [1, 3],
             "zeroline": false
@@ -89,7 +89,7 @@
             "showgrid": false,
             "showticklabels": true,
             "side": "right",
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["Y"],
             "tickvals": [2],
             "zeroline": false

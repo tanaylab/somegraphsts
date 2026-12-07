@@ -28,7 +28,7 @@
             "range": [0.0, 3.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "type": "log",
             "zeroline": false
         }

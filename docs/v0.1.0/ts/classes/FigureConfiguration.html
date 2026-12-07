@@ -22,7 +22,7 @@ size, so they can be compared on the same page. Specifying both the <code>size</
 is an error.</p>
 <p>You can also manually change the <code>background_color</code> (inside the graph's area) and <code>paper_color</code> (outside the graph's
 area, that is, the margins).</p>
-<p>The <code>title_font_size</code> is the size in pixels of the figure's title (if the graph's data has one).</p>
+<p>The <code>title_font</code> is the font of the figure's title (if the graph's data has one).</p>
 <p>All the figure's texts, hover labels included, are in the <code>font_family</code>. This is a CSS font-family list:
 comma-separated names, each quoted or a sequence of plain words, or a generic family such as <code>sans-serif</code>. The
 browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
@@ -62,7 +62,7 @@ isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to
 <a href="#margins" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>margins</span></a>
 <a href="#minimal_net_data_size" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>minimal_<wbr/>net_<wbr/>data_<wbr/>size</span></a>
 <a href="#size" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>size</span></a>
-<a href="#title_font_size" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font_<wbr/>size</span></a>
+<a href="#title_font" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font</span></a>
 </div></section>
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -211,21 +211,21 @@ of a column.</p>
 <li><span><span class="tsd-kind-parameter">value</span>: <a href="../types/MaybePixelSizeInput.html" class="tsd-signature-type tsd-kind-type-alias">MaybePixelSizeInput</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></div></li></ul></section>
 <section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="title_font_size"><span>title_<wbr/>font_<wbr/>size</span><a href="#title_font_size" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<h3 class="tsd-anchor-link" id="title_font"><span>title_<wbr/>font</span><a href="#title_font" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li>
-<div class="tsd-signature" id="title_font_sizetitle_font_size"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">title_font_size</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
+<div class="tsd-signature" id="title_fonttitle_font"><span class="tsd-signature-keyword">get</span> <span class="tsd-kind-get-signature">title_font</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The font size of the figure's title, in pixels.</p>
+<div class="tsd-comment tsd-typography"><p>The font of the figure's title.</p>
 </div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span></h4></div></li>
+<h4 class="tsd-returns-title">Returns <a href="FontConfiguration.html" class="tsd-signature-type tsd-kind-class">FontConfiguration</a></h4></div></li>
 <li>
-<div class="tsd-signature" id="title_font_sizetitle_font_size-1"><span class="tsd-signature-keyword">set</span> <span class="tsd-kind-set-signature">title_font_size</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span></div>
+<div class="tsd-signature" id="title_fonttitle_font-1"><span class="tsd-signature-keyword">set</span> <span class="tsd-kind-set-signature">title_font</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span></div>
 <div class="tsd-description">
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">value</span>: <span class="tsd-signature-type">number</span></span></li></ul></div>
+<li><span><span class="tsd-kind-parameter">value</span>: <a href="../types/FontConfigurationInput.html" class="tsd-signature-type tsd-kind-type-alias">FontConfigurationInput</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
@@ -266,7 +266,7 @@ or in an array in place. It fails at the first wrong value, naming its path.</p>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
 <div><a href="#background_color"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>background_<wbr/>color</span></a><a href="#font_family"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>font_<wbr/>family</span></a><a href="#paper_color"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>paper_<wbr/>color</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Accessors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Accessors</summary>
-<div><a href="#data_size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>data_<wbr/>size</span></a><a href="#fonts"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>fonts</span></a><a href="#legends_gap"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>legends_<wbr/>gap</span></a><a href="#margins"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>margins</span></a><a href="#minimal_net_data_size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>minimal_<wbr/>net_<wbr/>data_<wbr/>size</span></a><a href="#size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>size</span></a><a href="#title_font_size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font_<wbr/>size</span></a></div></details>
+<div><a href="#data_size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>data_<wbr/>size</span></a><a href="#fonts"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>fonts</span></a><a href="#legends_gap"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>legends_<wbr/>gap</span></a><a href="#margins"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>margins</span></a><a href="#minimal_net_data_size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>minimal_<wbr/>net_<wbr/>data_<wbr/>size</span></a><a href="#size"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>size</span></a><a href="#title_font"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>title_<wbr/>font</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
 <div><a href="#check"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>check</span></a></div></details></div></details></div>
 <div class="site-menu">

@@ -29,7 +29,7 @@
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
         "title": {
-            "font": { "size": 30 },
+            "font": { "size": 30, "style": "normal", "weight": "bold" },
             "pad": { "t": 10 },
             "text": "Fonts",
             "y": 1,
@@ -41,10 +41,10 @@
             "range": [0.5, 4.5],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 20 },
+            "tickfont": { "size": 20, "style": "normal", "weight": "normal" },
             "ticktext": ["A", "B", "C", "D"],
             "tickvals": [1, 2, 3, 4],
-            "title": { "font": { "size": 24 }, "standoff": 10, "text": "Columns" },
+            "title": { "font": { "size": 24, "style": "normal", "weight": "bold" }, "standoff": 10, "text": "Columns" },
             "zeroline": false
         },
         "yaxis": {
@@ -52,10 +52,10 @@
             "range": [0.5, 3.5],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 8 },
+            "tickfont": { "size": 8, "style": "normal", "weight": "normal" },
             "ticktext": ["X", "Y", "Z"],
             "tickvals": [1, 2, 3],
-            "title": { "font": { "size": 10 }, "standoff": 10, "text": "Rows" },
+            "title": { "font": { "size": 10, "style": "normal", "weight": "bold" }, "standoff": 10, "text": "Rows" },
             "zeroline": false
         }
     }

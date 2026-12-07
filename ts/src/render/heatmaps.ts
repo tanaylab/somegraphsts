@@ -42,6 +42,7 @@ import {
     validate_colors_configuration,
     validate_entities_order,
     validate_figure_configuration,
+    validate_font_configuration,
     validate_hover_formats,
     validate_hover_lines_length,
     validate_hover_lines_size,
@@ -368,6 +369,7 @@ function validate_entries_configuration(where: Where, entries: EntriesConfigurat
 // dendrogram's line isn't filled, and is configured only for a dendrogram.
 function validate_heatmap_side_configuration(where: Where, side_configuration: HeatmapSideConfiguration): void {
     validate_annotation_size([...where, "annotations"], side_configuration.annotations);
+    validate_font_configuration([...where, "annotations_font"], side_configuration.annotations_font);
     const line_where = [...where, "dendogram_line"];
     const dendogram_line = side_configuration.dendogram_line;
     validate_line_configuration(line_where, dendogram_line);
@@ -381,8 +383,8 @@ function validate_heatmap_side_configuration(where: Where, side_configuration: H
         );
     }
 
-    validate_is_above([...where, "title_font_size"], side_configuration.title_font_size, 0, "integer");
-    validate_is_above([...where, "ticks_font_size"], side_configuration.ticks_font_size, 0, "integer");
+    validate_font_configuration([...where, "title_font"], side_configuration.title_font);
+    validate_font_configuration([...where, "ticks_font"], side_configuration.ticks_font);
     validate_is_at_least([...where, "groups_gap"], side_configuration.groups_gap, 0, "integer");
     validate_is_at_least([...where, "subgroups_gap"], side_configuration.subgroups_gap, 0, "integer");
     validate_is_at_least([...where, "dendogram_size"], side_configuration.dendogram_size, 0, "integer");
@@ -1456,9 +1458,9 @@ function heatmap_layout(
 
 // Add to the layout what is across the axis of a side of a heatmap, for a plot of a size: the strips of its
 // annotations, each with its title (see `set_layout_annotations`), and the axis of its dendrogram (if any), whose range
-// is from 0 to the dendrogram's highest point. Their titles line up with the tick labels of the other side. A
-// dendrogram whose points are all at 0 (or which has none) has a range from 0 to 1, since Plotly would widen a range of
-// no length around 0, which would lift the lines off the dendrogram's base.
+// is from 0 to the dendrogram's highest point. Their titles are in the side's `annotations_font`, and line up with the
+// tick labels of the other side. A dendrogram whose points are all at 0 (or which has none) has a range from 0 to 1,
+// since Plotly would widen a range of no length around 0, which would lift the lines off the dendrogram's base.
 function set_layout_side_strips(
     layout: PlotlyLayout,
     graph: HeatmapGraph,
@@ -1482,8 +1484,8 @@ function set_layout_side_strips(
             show_grid: false,
             show_ticks: false,
             ticks_angle: across_configuration.ticks_angle,
-            ticks_font_size: across_configuration.ticks_font_size,
         }),
+        annotations_font: graph.configuration[side].annotations_font,
         sides_content,
         font_family: graph.configuration.figure.font_family,
         pixel_length,
@@ -1545,7 +1547,7 @@ function set_layout_side_axes(
     const { plot_size, sides_content } = options;
     const { side, letter, names } = drawing;
     const side_configuration = graph.configuration[side];
-    const { alternate_names, ticks_angle, ticks_font_size } = side_configuration;
+    const { alternate_names, ticks_angle, ticks_font } = side_configuration;
     const centers = affine_values_at(drawing.centers, side_units_per_pixel(graph, drawing, plot_size));
     const range = { minimum: 0.5, maximum: (centers[centers.length - 1] as number) + 0.5 };
     const domain = plotly_sub_graph_domain(heatmap_sub_graph(graph, side, 1), plot_size[SIDE_DIMENSIONS[side]]);
@@ -1558,8 +1560,8 @@ function set_layout_side_axes(
             show_grid: false,
             show_ticks: names !== null && side_configuration.show_ticks,
             ticks_angle,
-            ticks_font_size,
-            title_font_size: side_configuration.title_font_size,
+            ticks_font,
+            title_font: side_configuration.title_font,
         }),
         {
             sides_content,
@@ -1578,7 +1580,7 @@ function set_layout_side_axes(
     }
     const far_axes = far_names_axes(graph, side);
     const far_axis = plotly_axis(letter, far_axes.index) as string;
-    set_layout_axis(layout, far_axis, new AxisConfiguration({ show_grid: false, ticks_angle, ticks_font_size }), {
+    set_layout_axis(layout, far_axis, new AxisConfiguration({ show_grid: false, ticks_angle, ticks_font }), {
         sides_content,
         font_family: graph.configuration.figure.font_family,
         title: null,

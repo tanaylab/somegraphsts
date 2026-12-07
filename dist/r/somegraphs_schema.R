@@ -1607,6 +1607,32 @@ MarginsConfiguration <- function(left = 10L, bottom = 10L, right = 10L, top = 10
     )
 )
 
+#' Configure the font of some text of the graph: its `size` in pixels (1/96th of an inch), and whether it `is_bold` and
+#' whether it `is_italic`. Every text is written in the figure's `font_family` (see \link{FigureConfiguration}). Its
+#' width is measured in the face it is drawn in. Each field holding a font has its own default `size`. By default the
+#' titles (of the figure, the axes, the legends and the annotations) and the labels of points are bold, and the tick
+#' labels, the names of entries and the entries of legends are not.
+#'
+#' @param size The size of the text, in pixels.
+#' @param is_bold Whether the text is bold.
+#' @param is_italic Whether the text is italic.
+#' @return A new \code{FontConfiguration}.
+#' @export
+FontConfiguration <- function(size = 12L, is_bold = FALSE, is_italic = FALSE) {
+    .new_struct(c("FontConfiguration", "SchemaStruct"), list(size = size, is_bold = is_bold, is_italic = is_italic))
+}
+
+.struct_fields$FontConfiguration <- list(size = .check_int, is_bold = .check_bool, is_italic = .check_bool)
+
+.struct_wire$FontConfiguration <- list(
+    kind = NULL,
+    fields = list(
+        size = list(write = .write_value, read = .read_int),
+        is_bold = list(write = .write_value, read = .read_bool),
+        is_italic = list(write = .write_value, read = .read_bool)
+    )
+)
+
 #' A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
 #' `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
 #' file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
@@ -1647,7 +1673,7 @@ BundledFont <- function(family, url, integrity = NULL) {
 #' You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
 #' area, that is, the margins).
 #'
-#' The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+#' The `title_font` is the font of the figure's title (if the graph's data has one).
 #'
 #' All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
 #' comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
@@ -1674,7 +1700,7 @@ BundledFont <- function(family, url, integrity = NULL) {
 #' @param minimal_net_data_size The least size of the net data area in pixels.
 #' @param background_color The color of the area behind the graph itself.
 #' @param paper_color The color of the area around the graph.
-#' @param title_font_size The font size of the figure's title, in pixels.
+#' @param title_font The font of the figure's title.
 #' @param legends_gap The gap in pixels between the graph and the side panel of legends, between its columns, and
 #' between the legends of a column.
 #' @param font_family The CSS font-family list of all the figure's texts.
@@ -1688,7 +1714,7 @@ FigureConfiguration <- function(
     minimal_net_data_size = PixelSize(width = 100L, height = 100L),
     background_color = "white",
     paper_color = "white",
-    title_font_size = 17L,
+    title_font = FontConfiguration(size = 17L, is_bold = TRUE),
     legends_gap = 10L,
     font_family = "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
     fonts = list()
@@ -1702,7 +1728,7 @@ FigureConfiguration <- function(
             minimal_net_data_size = minimal_net_data_size,
             background_color = background_color,
             paper_color = paper_color,
-            title_font_size = title_font_size,
+            title_font = title_font,
             legends_gap = legends_gap,
             font_family = font_family,
             fonts = fonts
@@ -1717,7 +1743,7 @@ FigureConfiguration <- function(
     minimal_net_data_size = .to_struct("PixelSize"),
     background_color = .check_str,
     paper_color = .check_str,
-    title_font_size = .check_int,
+    title_font = .to_struct("FontConfiguration"),
     legends_gap = .check_int,
     font_family = .check_str,
     fonts = .check_list(.to_struct("BundledFont"))
@@ -1732,7 +1758,7 @@ FigureConfiguration <- function(
         minimal_net_data_size = list(write = .write_struct, read = .read_struct("PixelSize")),
         background_color = list(write = .write_value, read = .read_str),
         paper_color = list(write = .write_value, read = .read_str),
-        title_font_size = list(write = .write_value, read = .read_int),
+        title_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         legends_gap = list(write = .write_value, read = .read_int),
         font_family = list(write = .write_value, read = .read_str),
         fonts = list(write = .write_list(.write_struct), read = .read_list(.read_struct("BundledFont")))
@@ -1880,22 +1906,22 @@ NULL
 #' tick labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the
 #' titles of neighbouring annotations don't overlap.
 #'
-#' The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
-#' (in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.
+#' The `ticks_font` is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of its
+#' size.
 #'
-#' If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
-#' correct title depends on the data set, so you can override this in the data.
+#' If `title` is specified, it will be shown next to the axis, in the `title_font`. However, in some cases the correct
+#' title depends on the data set, so you can override this in the data.
 #'
 #' @param scale How to scale the values shown in the axis.
 #' @param position Where the line of the axis is drawn, across the other axis.
 #' @param position_value The value of the other axis where the line of the axis is drawn, for a `ValuePosition`.
 #' @param show_ticks Show the tick labels.
 #' @param ticks_angle Rotate the tick labels by this angle, in degrees.
-#' @param ticks_font_size The font size of the tick labels, in pixels.
+#' @param ticks_font The font of the tick labels.
 #' @param show_grid Show the grid lines.
 #' @param grid_color The color of the grid lines.
 #' @param title The title of the axis.
-#' @param title_font_size The font size of the title, in pixels.
+#' @param title_font The font of the title.
 #' @return A new \code{AxisConfiguration}.
 #' @export
 AxisConfiguration <- function(
@@ -1904,11 +1930,11 @@ AxisConfiguration <- function(
     position_value = NULL,
     show_ticks = TRUE,
     ticks_angle = NULL,
-    ticks_font_size = 12L,
+    ticks_font = FontConfiguration(size = 12L),
     show_grid = TRUE,
     grid_color = "lightgrey",
     title = NULL,
-    title_font_size = 14L
+    title_font = FontConfiguration(size = 14L, is_bold = TRUE)
 ) {
     .new_struct(
         c("AxisConfiguration", "SchemaStruct"),
@@ -1918,11 +1944,11 @@ AxisConfiguration <- function(
             position_value = position_value,
             show_ticks = show_ticks,
             ticks_angle = ticks_angle,
-            ticks_font_size = ticks_font_size,
+            ticks_font = ticks_font,
             show_grid = show_grid,
             grid_color = grid_color,
             title = title,
-            title_font_size = title_font_size
+            title_font = title_font
         )
     )
 }
@@ -1933,11 +1959,11 @@ AxisConfiguration <- function(
     position_value = .check_maybe(.check_float),
     show_ticks = .check_bool,
     ticks_angle = .check_maybe(.check_float),
-    ticks_font_size = .check_int,
+    ticks_font = .to_struct("FontConfiguration"),
     show_grid = .check_bool,
     grid_color = .check_str,
     title = .check_maybe(.check_str),
-    title_font_size = .check_int
+    title_font = .to_struct("FontConfiguration")
 )
 
 .struct_wire$AxisConfiguration <- list(
@@ -1951,11 +1977,11 @@ AxisConfiguration <- function(
         position_value = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         show_ticks = list(write = .write_value, read = .read_bool),
         ticks_angle = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
-        ticks_font_size = list(write = .write_value, read = .read_int),
+        ticks_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         show_grid = list(write = .write_value, read = .read_bool),
         grid_color = list(write = .write_value, read = .read_str),
         title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
-        title_font_size = list(write = .write_value, read = .read_int)
+        title_font = list(write = .write_struct, read = .read_struct("FontConfiguration"))
     )
 )
 
@@ -2222,17 +2248,16 @@ CategoricalPalette <- function(keys, colors) {
 #' For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
 #' the color scales.
 #'
-#' The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
-#' `title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the
-#' `font_size`.
+#' The `font` is the font of the legend's entries (or of the color scale's tick labels), and the `title_font` is the
+#' font of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the `font`'s size.
 #'
 #' @param show Show the legend.
 #' @param width The width of the legend in pixels (computed from its content by default).
 #' @param height The height of the legend as a fraction of the plot's height.
 #' @param column The (1-based) column of the side panel the legend is in.
 #' @param order The order of the legend in its column.
-#' @param font_size The font size of the entries (or of the tick labels of a color scale), in pixels.
-#' @param title_font_size The font size of the title, in pixels.
+#' @param font The font of the entries (or of the tick labels of a color scale).
+#' @param title_font The font of the title.
 #' @return A new \code{LegendConfiguration}.
 #' @export
 LegendConfiguration <- function(
@@ -2241,8 +2266,8 @@ LegendConfiguration <- function(
     height = NULL,
     column = NULL,
     order = NULL,
-    font_size = 12L,
-    title_font_size = 14L
+    font = FontConfiguration(size = 12L),
+    title_font = FontConfiguration(size = 14L, is_bold = TRUE)
 ) {
     .new_struct(
         c("LegendConfiguration", "SchemaStruct"),
@@ -2252,8 +2277,8 @@ LegendConfiguration <- function(
             height = height,
             column = column,
             order = order,
-            font_size = font_size,
-            title_font_size = title_font_size
+            font = font,
+            title_font = title_font
         )
     )
 }
@@ -2264,8 +2289,8 @@ LegendConfiguration <- function(
     height = .check_maybe(.check_float),
     column = .check_maybe(.check_int),
     order = .check_maybe(.check_float),
-    font_size = .check_int,
-    title_font_size = .check_int
+    font = .to_struct("FontConfiguration"),
+    title_font = .to_struct("FontConfiguration")
 )
 
 .struct_wire$LegendConfiguration <- list(
@@ -2276,8 +2301,8 @@ LegendConfiguration <- function(
         height = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         column = list(write = .write_maybe(.write_value), read = .read_maybe(.read_int)),
         order = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
-        font_size = list(write = .write_value, read = .read_int),
-        title_font_size = list(write = .write_value, read = .read_int)
+        font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
+        title_font = list(write = .write_struct, read = .read_struct("FontConfiguration"))
     )
 )
 
@@ -3083,8 +3108,7 @@ NULL
 #' points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels of
 #' points outside the shown range of a zoomed figure are hidden.
 #'
-#' The text is `font_size` pixels, in the `color`. If the `color` is \code{NULL}, each label is in the color of its
-#' point.
+#' The text is in the `font`, in the `color`. If the `color` is \code{NULL}, each label is in the color of its point.
 #'
 #' If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
 #' around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is \code{NULL},
@@ -3093,7 +3117,7 @@ NULL
 #'
 #' The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
 #'
-#' @param font_size The font size of the labels, in pixels.
+#' @param font The font of the labels.
 #' @param color The color of the labels' text, or \code{NULL} for the color of each point.
 #' @param background_color The color filling the box of each label.
 #' @param border The border around the box of each label.
@@ -3101,7 +3125,7 @@ NULL
 #' @return A new \code{LabelsConfiguration}.
 #' @export
 LabelsConfiguration <- function(
-    font_size = 12L,
+    font = FontConfiguration(size = 12L, is_bold = TRUE),
     color = "black",
     background_color = NULL,
     border = LineConfiguration(style = NULL),
@@ -3109,12 +3133,12 @@ LabelsConfiguration <- function(
 ) {
     .new_struct(
         c("LabelsConfiguration", "SchemaStruct"),
-        list(font_size = font_size, color = color, background_color = background_color, border = border, line = line)
+        list(font = font, color = color, background_color = background_color, border = border, line = line)
     )
 }
 
 .struct_fields$LabelsConfiguration <- list(
-    font_size = .check_int,
+    font = .to_struct("FontConfiguration"),
     color = .check_maybe(.check_str),
     background_color = .check_maybe(.check_str),
     border = .to_struct("LineConfiguration"),
@@ -3124,7 +3148,7 @@ LabelsConfiguration <- function(
 .struct_wire$LabelsConfiguration <- list(
     kind = NULL,
     fields = list(
-        font_size = list(write = .write_value, read = .read_int),
+        font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
         background_color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
         border = list(write = .write_struct, read = .read_struct("LineConfiguration")),
@@ -4150,7 +4174,7 @@ BarsConfiguration <- function(gap = 2L) {
 #' \link{BarsConfiguration}). The `colors` is used to control the color of the bars (if not specified, chosen
 #' automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the
 #' colors' `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the
-#' annotations shown next to the bars.
+#' annotations shown next to the bars, and the `annotations_font` is the font of their titles.
 #'
 #' The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
 #' the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see
@@ -4170,6 +4194,7 @@ BarsConfiguration <- function(gap = 2L) {
 #' @param colors How to color the bars.
 #' @param bars How to show the bars.
 #' @param annotations The size of the annotations shown next to the bars.
+#' @param annotations_font The font of the titles of the annotations.
 #' @return A new \code{BarsGraphConfiguration}.
 #' @export
 BarsGraphConfiguration <- function(
@@ -4180,7 +4205,8 @@ BarsGraphConfiguration <- function(
     values_orientation = "VerticalValues",
     colors = ColorsConfiguration(),
     bars = BarsConfiguration(),
-    annotations = AnnotationSize()
+    annotations = AnnotationSize(),
+    annotations_font = FontConfiguration(size = 12L, is_bold = TRUE)
 ) {
     .new_struct(
         c("BarsGraphConfiguration", "AbstractGraphConfiguration", "SchemaStruct"),
@@ -4192,7 +4218,8 @@ BarsGraphConfiguration <- function(
             values_orientation = values_orientation,
             colors = colors,
             bars = bars,
-            annotations = annotations
+            annotations = annotations,
+            annotations_font = annotations_font
         )
     )
 }
@@ -4205,7 +4232,8 @@ BarsGraphConfiguration <- function(
     values_orientation = .check_enum(c("HorizontalValues", "VerticalValues")),
     colors = .to_struct("ColorsConfiguration"),
     bars = .to_struct("BarsConfiguration"),
-    annotations = .to_struct("AnnotationSize")
+    annotations = .to_struct("AnnotationSize"),
+    annotations_font = .to_struct("FontConfiguration")
 )
 
 .struct_wire$BarsGraphConfiguration <- list(
@@ -4221,7 +4249,8 @@ BarsGraphConfiguration <- function(
         ),
         colors = list(write = .write_struct, read = .read_struct("ColorsConfiguration")),
         bars = list(write = .write_struct, read = .read_struct("BarsConfiguration")),
-        annotations = list(write = .write_struct, read = .read_struct("AnnotationSize"))
+        annotations = list(write = .write_struct, read = .read_struct("AnnotationSize")),
+        annotations_font = list(write = .write_struct, read = .read_struct("FontConfiguration"))
     )
 )
 
@@ -4338,6 +4367,7 @@ BarsGraph <- function(data = BarsGraphData(), configuration = BarsGraphConfigura
 #' @param values_orientation Whether the values are shown in the vertical or the horizontal axis.
 #' @param bars How to show the bars.
 #' @param annotations The size of the annotations shown next to the bars.
+#' @param annotations_font The font of the titles of the annotations.
 #' @param sub_graphs Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their
 #' minimal size.
 #' @param stacking Stack the series on top of each other.
@@ -4352,6 +4382,7 @@ SeriesBarsGraphConfiguration <- function(
     values_orientation = "VerticalValues",
     bars = BarsConfiguration(),
     annotations = AnnotationSize(),
+    annotations_font = FontConfiguration(size = 12L, is_bold = TRUE),
     sub_graphs = SubGraphsConfiguration(),
     stacking = NULL,
     mirrored = FALSE
@@ -4365,6 +4396,7 @@ SeriesBarsGraphConfiguration <- function(
             values_orientation = values_orientation,
             bars = bars,
             annotations = annotations,
+            annotations_font = annotations_font,
             sub_graphs = sub_graphs,
             stacking = stacking,
             mirrored = mirrored
@@ -4379,6 +4411,7 @@ SeriesBarsGraphConfiguration <- function(
     values_orientation = .check_enum(c("HorizontalValues", "VerticalValues")),
     bars = .to_struct("BarsConfiguration"),
     annotations = .to_struct("AnnotationSize"),
+    annotations_font = .to_struct("FontConfiguration"),
     sub_graphs = .to_struct("SubGraphsConfiguration"),
     stacking = .check_maybe(.check_enum(c("StackValues", "StackFractions"))),
     mirrored = .check_bool
@@ -4396,6 +4429,7 @@ SeriesBarsGraphConfiguration <- function(
         ),
         bars = list(write = .write_struct, read = .read_struct("BarsConfiguration")),
         annotations = list(write = .write_struct, read = .read_struct("AnnotationSize")),
+        annotations_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         sub_graphs = list(write = .write_struct, read = .read_struct("SubGraphsConfiguration")),
         stacking = list(
             write = .write_maybe(.write_value),
@@ -5086,8 +5120,9 @@ NULL
 #' @name HeatmapOrigin
 NULL
 
-#' Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
-#' `title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
+#' Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
+#' `title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the
+#' `annotations_font` is the font of their titles.
 #'
 #' A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see \link{GraphSizes}).
 #' A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
@@ -5097,8 +5132,7 @@ NULL
 #' the first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative
 #' to the axis, as in \link{AxisConfiguration}). The titles of the other side's annotations line up with these labels,
 #' so they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
-#' neighbouring annotations don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles
-#' have the same size. A smaller size fits more labels.
+#' neighbouring annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
 #'
 #' If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
 #' 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
@@ -5204,12 +5238,13 @@ NULL
 #' `is_filled` field shouldn't be set as it has no meaning here.
 #'
 #' @param title The title of the axis.
-#' @param title_font_size The font size of the title, in pixels.
+#' @param title_font The font of the title.
 #' @param show_ticks Show the tick labels (the names of the entries).
 #' @param ticks_angle Rotate the tick labels by this angle, in degrees.
-#' @param ticks_font_size The font size of the tick labels, in pixels.
+#' @param ticks_font The font of the tick labels.
 #' @param alternate_names Show every other tick label on the opposite side of the heatmap.
 #' @param annotations The size of the annotations shown next to the entries.
+#' @param annotations_font The font of the titles of the annotations.
 #' @param tree_source Where the tree of the entries comes from, if one is needed; by default, inferred from what is
 #' given.
 #' @param order_source Where the order of the entries comes from; by default, inferred from what is given.
@@ -5228,12 +5263,13 @@ NULL
 #' @export
 HeatmapSideConfiguration <- function(
     title = NULL,
-    title_font_size = 14L,
+    title_font = FontConfiguration(size = 14L, is_bold = TRUE),
     show_ticks = TRUE,
     ticks_angle = NULL,
-    ticks_font_size = 12L,
+    ticks_font = FontConfiguration(size = 12L),
     alternate_names = FALSE,
     annotations = AnnotationSize(),
+    annotations_font = FontConfiguration(size = 12L, is_bold = TRUE),
     tree_source = NULL,
     order_source = NULL,
     linkage = NULL,
@@ -5249,12 +5285,13 @@ HeatmapSideConfiguration <- function(
         c("HeatmapSideConfiguration", "SchemaStruct"),
         list(
             title = title,
-            title_font_size = title_font_size,
+            title_font = title_font,
             show_ticks = show_ticks,
             ticks_angle = ticks_angle,
-            ticks_font_size = ticks_font_size,
+            ticks_font = ticks_font,
             alternate_names = alternate_names,
             annotations = annotations,
+            annotations_font = annotations_font,
             tree_source = tree_source,
             order_source = order_source,
             linkage = linkage,
@@ -5271,12 +5308,13 @@ HeatmapSideConfiguration <- function(
 
 .struct_fields$HeatmapSideConfiguration <- list(
     title = .check_maybe(.check_str),
-    title_font_size = .check_int,
+    title_font = .to_struct("FontConfiguration"),
     show_ticks = .check_bool,
     ticks_angle = .check_maybe(.check_float),
-    ticks_font_size = .check_int,
+    ticks_font = .to_struct("FontConfiguration"),
     alternate_names = .check_bool,
     annotations = .to_struct("AnnotationSize"),
+    annotations_font = .to_struct("FontConfiguration"),
     tree_source = .check_maybe(.check_enum(c("GivenTree", "ClusteredTree", "OrderTree", "SameTree"))),
     order_source = .check_maybe(
         .check_enum(
@@ -5308,12 +5346,13 @@ HeatmapSideConfiguration <- function(
     kind = NULL,
     fields = list(
         title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
-        title_font_size = list(write = .write_value, read = .read_int),
+        title_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         show_ticks = list(write = .write_value, read = .read_bool),
         ticks_angle = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
-        ticks_font_size = list(write = .write_value, read = .read_int),
+        ticks_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         alternate_names = list(write = .write_value, read = .read_bool),
         annotations = list(write = .write_struct, read = .read_struct("AnnotationSize")),
+        annotations_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         tree_source = list(
             write = .write_maybe(.write_value),
             read = .read_maybe(.read_enum("TreeSource", c("GivenTree", "ClusteredTree", "OrderTree", "SameTree")))

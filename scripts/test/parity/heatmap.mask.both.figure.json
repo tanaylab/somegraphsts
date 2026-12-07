@@ -49,7 +49,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "is",
                 "x": 0,
@@ -60,7 +60,7 @@
                 "yref": "y domain"
             },
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "score",
                 "textangle": -90,
@@ -135,7 +135,7 @@
             "range": [0.5, 3.5469484329223633],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["A", "C", "D"],
             "tickvals": [1.0, 2.0234742164611816, 3.0469484329223633],
             "zeroline": false
@@ -154,7 +154,7 @@
             "range": [0.5, 2.5265955924987793],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["X", "Z"],
             "tickvals": [1.0, 2.0265955924987793],
             "zeroline": false

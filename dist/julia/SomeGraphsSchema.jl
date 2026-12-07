@@ -68,6 +68,7 @@ export EntriesConfiguration
 export EntryOrder
 export EuclideanMetric
 export FigureConfiguration
+export FontConfiguration
 export GivenOrder
 export GivenTree
 export GivenTreeOrder
@@ -696,6 +697,49 @@ function Base.setproperty!(value::MarginsConfiguration, name::Symbol, field_valu
 end
 
 """
+    @kwdef mutable struct FontConfiguration
+        size::Int = 12
+        is_bold::Bool = false
+        is_italic::Bool = false
+    end
+
+Configure the font of some text of the graph: its `size` in pixels (1/96th of an inch), and whether it `is_bold` and
+whether it `is_italic`. Every text is written in the figure's `font_family` (see [`FigureConfiguration`](@ref)). Its
+width is measured in the face it is drawn in. Each field holding a font has its own default `size`. By default the
+titles (of the figure, the axes, the legends and the annotations) and the labels of points are bold, and the tick
+labels, the names of entries and the entries of legends are not.
+
+  - `size`: The size of the text, in pixels.
+  - `is_bold`: Whether the text is bold.
+  - `is_italic`: Whether the text is italic.
+"""
+@kwdef mutable struct FontConfiguration
+    """
+    The size of the text, in pixels.
+    """
+    size::Int = 12
+    """
+    Whether the text is bold.
+    """
+    is_bold::Bool = false
+    """
+    Whether the text is italic.
+    """
+    is_italic::Bool = false
+
+    function FontConfiguration(size, is_bold, is_italic)
+        return new(checked_integer(size, "FontConfiguration.size"), is_bold, is_italic)
+    end
+end
+
+function Base.setproperty!(value::FontConfiguration, name::Symbol, field_value)
+    if name === :size
+        return setfield!(value, :size, checked_integer(field_value, "FontConfiguration.size"))
+    end
+    return setfield!(value, name, convert(fieldtype(FontConfiguration, name), field_value))
+end
+
+"""
     @kwdef mutable struct BundledFont
         family::String
         url::String
@@ -734,7 +778,7 @@ end
         minimal_net_data_size::PixelSize = PixelSize(; width = 100, height = 100)
         background_color::String = "white"
         paper_color::String = "white"
-        title_font_size::Int = 17
+        title_font::FontConfiguration = FontConfiguration(; size = 17, is_bold = true)
         legends_gap::Int = 10
         font_family::String = "Arial, \\"Liberation Sans\\", Arimo, Helvetica, \\"Nimbus Sans\\", sans-serif"
         fonts::AbstractVector{<:BundledFont} = BundledFont[]
@@ -754,7 +798,7 @@ compared on the same page. Specifying both the `size` and the `data_size` of the
 You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
 area, that is, the margins).
 
-The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+The `title_font` is the font of the figure's title (if the graph's data has one).
 
 All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list: comma-separated
 names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The browser draws each text
@@ -781,7 +825,7 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
   - `minimal_net_data_size`: The least size of the net data area in pixels.
   - `background_color`: The color of the area behind the graph itself.
   - `paper_color`: The color of the area around the graph.
-  - `title_font_size`: The font size of the figure's title, in pixels.
+  - `title_font`: The font of the figure's title.
   - `legends_gap`: The gap in pixels between the graph and the side panel of legends, between its columns, and between
     the legends of a column.
   - `font_family`: The CSS font-family list of all the figure's texts.
@@ -813,9 +857,9 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     """
     paper_color::String = "white"
     """
-    The font size of the figure's title, in pixels.
+    The font of the figure's title.
     """
-    title_font_size::Int = 17
+    title_font::FontConfiguration = FontConfiguration(; size = 17, is_bold = true)
     """
     The gap in pixels between the graph and the side panel of legends, between its columns, and between the legends of a
     column.
@@ -837,7 +881,7 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
         minimal_net_data_size,
         background_color,
         paper_color,
-        title_font_size,
+        title_font,
         legends_gap,
         font_family,
         fonts,
@@ -849,7 +893,7 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
             minimal_net_data_size,
             background_color,
             paper_color,
-            checked_integer(title_font_size, "FigureConfiguration.title_font_size"),
+            title_font,
             checked_integer(legends_gap, "FigureConfiguration.legends_gap"),
             font_family,
             fonts,
@@ -858,9 +902,6 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
 end
 
 function Base.setproperty!(value::FigureConfiguration, name::Symbol, field_value)
-    if name === :title_font_size
-        return setfield!(value, :title_font_size, checked_integer(field_value, "FigureConfiguration.title_font_size"))
-    end
     if name === :legends_gap
         return setfield!(value, :legends_gap, checked_integer(field_value, "FigureConfiguration.legends_gap"))
     end
@@ -991,11 +1032,11 @@ end
         position_value::Maybe{Float32} = nothing
         show_ticks::Bool = true
         ticks_angle::Maybe{Float32} = nothing
-        ticks_font_size::Int = 12
+        ticks_font::FontConfiguration = FontConfiguration(; size = 12)
         show_grid::Bool = true
         grid_color::String = "lightgrey"
         title::Maybe{String} = nothing
-        title_font_size::Int = 14
+        title_font::FontConfiguration = FontConfiguration(; size = 14, is_bold = true)
     end
 
 Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown in
@@ -1018,22 +1059,22 @@ readable orientation for numbers regardless of the axis direction. The titles of
 (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the titles of
 neighbouring annotations don't overlap.
 
-The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick labels
-(in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this size.
+The `ticks_font` is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of its
+size.
 
-If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
-correct title depends on the data set, so you can override this in the data.
+If `title` is specified, it will be shown next to the axis, in the `title_font`. However, in some cases the correct
+title depends on the data set, so you can override this in the data.
 
   - `scale`: How to scale the values shown in the axis.
   - `position`: Where the line of the axis is drawn, across the other axis.
   - `position_value`: The value of the other axis where the line of the axis is drawn, for a `ValuePosition`.
   - `show_ticks`: Show the tick labels.
   - `ticks_angle`: Rotate the tick labels by this angle, in degrees.
-  - `ticks_font_size`: The font size of the tick labels, in pixels.
+  - `ticks_font`: The font of the tick labels.
   - `show_grid`: Show the grid lines.
   - `grid_color`: The color of the grid lines.
   - `title`: The title of the axis.
-  - `title_font_size`: The font size of the title, in pixels.
+  - `title_font`: The font of the title.
 """
 @kwdef mutable struct AxisConfiguration
     """
@@ -1057,9 +1098,9 @@ correct title depends on the data set, so you can override this in the data.
     """
     ticks_angle::Maybe{Float32} = nothing
     """
-    The font size of the tick labels, in pixels.
+    The font of the tick labels.
     """
-    ticks_font_size::Int = 12
+    ticks_font::FontConfiguration = FontConfiguration(; size = 12)
     """
     Show the grid lines.
     """
@@ -1073,9 +1114,9 @@ correct title depends on the data set, so you can override this in the data.
     """
     title::Maybe{String} = nothing
     """
-    The font size of the title, in pixels.
+    The font of the title.
     """
-    title_font_size::Int = 14
+    title_font::FontConfiguration = FontConfiguration(; size = 14, is_bold = true)
 
     function AxisConfiguration(
         scale,
@@ -1083,11 +1124,11 @@ correct title depends on the data set, so you can override this in the data.
         position_value,
         show_ticks,
         ticks_angle,
-        ticks_font_size,
+        ticks_font,
         show_grid,
         grid_color,
         title,
-        title_font_size,
+        title_font,
     )
         return new(
             scale,
@@ -1095,11 +1136,11 @@ correct title depends on the data set, so you can override this in the data.
             (position_value === nothing ? nothing : checked_number(position_value, "AxisConfiguration.position_value")),
             show_ticks,
             (ticks_angle === nothing ? nothing : checked_number(ticks_angle, "AxisConfiguration.ticks_angle")),
-            checked_integer(ticks_font_size, "AxisConfiguration.ticks_font_size"),
+            ticks_font,
             show_grid,
             grid_color,
             title,
-            checked_integer(title_font_size, "AxisConfiguration.title_font_size"),
+            title_font,
         )
     end
 end
@@ -1118,12 +1159,6 @@ function Base.setproperty!(value::AxisConfiguration, name::Symbol, field_value)
             :ticks_angle,
             (field_value === nothing ? nothing : checked_number(field_value, "AxisConfiguration.ticks_angle")),
         )
-    end
-    if name === :ticks_font_size
-        return setfield!(value, :ticks_font_size, checked_integer(field_value, "AxisConfiguration.ticks_font_size"))
-    end
-    if name === :title_font_size
-        return setfield!(value, :title_font_size, checked_integer(field_value, "AxisConfiguration.title_font_size"))
     end
     return setfield!(value, name, convert(fieldtype(AxisConfiguration, name), field_value))
 end
@@ -1460,8 +1495,8 @@ end
         height::Maybe{Float32} = nothing
         column::Maybe{Int} = nothing
         order::Maybe{Float32} = nothing
-        font_size::Int = 12
-        title_font_size::Int = 14
+        font::FontConfiguration = FontConfiguration(; size = 12)
+        title_font::FontConfiguration = FontConfiguration(; size = 14, is_bold = true)
     end
 
 Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other fields
@@ -1477,17 +1512,16 @@ color scale and 3 for a legend of sizes, and legends of the same `order` keep th
 example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and the color
 scales.
 
-The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
-`title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the
-`font_size`.
+The `font` is the font of the legend's entries (or of the color scale's tick labels), and the `title_font` is the font
+of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the `font`'s size.
 
   - `show`: Show the legend.
   - `width`: The width of the legend in pixels (computed from its content by default).
   - `height`: The height of the legend as a fraction of the plot's height.
   - `column`: The (1-based) column of the side panel the legend is in.
   - `order`: The order of the legend in its column.
-  - `font_size`: The font size of the entries (or of the tick labels of a color scale), in pixels.
-  - `title_font_size`: The font size of the title, in pixels.
+  - `font`: The font of the entries (or of the tick labels of a color scale).
+  - `title_font`: The font of the title.
 """
 @kwdef mutable struct LegendConfiguration
     """
@@ -1511,23 +1545,23 @@ The `font_size` is the size in pixels of the legend's entries (or of the color s
     """
     order::Maybe{Float32} = nothing
     """
-    The font size of the entries (or of the tick labels of a color scale), in pixels.
+    The font of the entries (or of the tick labels of a color scale).
     """
-    font_size::Int = 12
+    font::FontConfiguration = FontConfiguration(; size = 12)
     """
-    The font size of the title, in pixels.
+    The font of the title.
     """
-    title_font_size::Int = 14
+    title_font::FontConfiguration = FontConfiguration(; size = 14, is_bold = true)
 
-    function LegendConfiguration(show, width, height, column, order, font_size, title_font_size)
+    function LegendConfiguration(show, width, height, column, order, font, title_font)
         return new(
             show,
             (width === nothing ? nothing : checked_integer(width, "LegendConfiguration.width")),
             (height === nothing ? nothing : checked_number(height, "LegendConfiguration.height")),
             (column === nothing ? nothing : checked_integer(column, "LegendConfiguration.column")),
             (order === nothing ? nothing : checked_number(order, "LegendConfiguration.order")),
-            checked_integer(font_size, "LegendConfiguration.font_size"),
-            checked_integer(title_font_size, "LegendConfiguration.title_font_size"),
+            font,
+            title_font,
         )
     end
 end
@@ -1560,12 +1594,6 @@ function Base.setproperty!(value::LegendConfiguration, name::Symbol, field_value
             :order,
             (field_value === nothing ? nothing : checked_number(field_value, "LegendConfiguration.order")),
         )
-    end
-    if name === :font_size
-        return setfield!(value, :font_size, checked_integer(field_value, "LegendConfiguration.font_size"))
-    end
-    if name === :title_font_size
-        return setfield!(value, :title_font_size, checked_integer(field_value, "LegendConfiguration.title_font_size"))
     end
     return setfield!(value, name, convert(fieldtype(LegendConfiguration, name), field_value))
 end
@@ -2570,7 +2598,7 @@ end
 
 """
     @kwdef mutable struct LabelsConfiguration
-        font_size::Int = 12
+        font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
         color::Maybe{String} = "black"
         background_color::Maybe{String} = nothing
         border::LineConfiguration = LineConfiguration(; style = nothing)
@@ -2583,7 +2611,7 @@ label is the name of its point, shown next to the point in the general direction
 points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels of points
 outside the shown range of a zoomed figure are hidden.
 
-The text is `font_size` pixels, in the `color`. If the `color` is `nothing`, each label is in the color of its point.
+The text is in the `font`, in the `color`. If the `color` is `nothing`, each label is in the color of its point.
 
 If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
 around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is `nothing`, each
@@ -2592,7 +2620,7 @@ be solid, and their `is_filled` must not be set.
 
 The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
 
-  - `font_size`: The font size of the labels, in pixels.
+  - `font`: The font of the labels.
   - `color`: The color of the labels' text, or `nothing` for the color of each point.
   - `background_color`: The color filling the box of each label.
   - `border`: The border around the box of each label.
@@ -2600,9 +2628,9 @@ The labels are drawn over the plot. Unlike the points, they are not hidden by cl
 """
 @kwdef mutable struct LabelsConfiguration
     """
-    The font size of the labels, in pixels.
+    The font of the labels.
     """
-    font_size::Int = 12
+    font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
     """
     The color of the labels' text, or `nothing` for the color of each point.
     """
@@ -2619,17 +2647,6 @@ The labels are drawn over the plot. Unlike the points, they are not hidden by cl
     The line connecting each label to its point.
     """
     line::LineConfiguration = LineConfiguration(; width = 1, color = "grey")
-
-    function LabelsConfiguration(font_size, color, background_color, border, line)
-        return new(checked_integer(font_size, "LabelsConfiguration.font_size"), color, background_color, border, line)
-    end
-end
-
-function Base.setproperty!(value::LabelsConfiguration, name::Symbol, field_value)
-    if name === :font_size
-        return setfield!(value, :font_size, checked_integer(field_value, "LabelsConfiguration.font_size"))
-    end
-    return setfield!(value, name, convert(fieldtype(LabelsConfiguration, name), field_value))
 end
 
 """
@@ -3747,6 +3764,7 @@ end
         colors::ColorsConfiguration = ColorsConfiguration()
         bars::BarsConfiguration = BarsConfiguration()
         annotations::AnnotationSize = AnnotationSize()
+        annotations_font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
     end
 
 Configure a graph for showing a single series of bars.
@@ -3756,7 +3774,7 @@ specify bands for this axis using `value_bands`. The `bars` configure the bars t
 [`BarsConfiguration`](@ref)). The `colors` is used to control the color of the bars (if not specified, chosen
 automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors'
 `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations
-shown next to the bars.
+shown next to the bars, and the `annotations_font` is the font of their titles.
 
 The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as the
 rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see
@@ -3775,6 +3793,7 @@ there. A `MinimumPosition` draws the line at the plot's edge, under the bars, an
   - `colors`: How to color the bars.
   - `bars`: How to show the bars.
   - `annotations`: The size of the annotations shown next to the bars.
+  - `annotations_font`: The font of the titles of the annotations.
 """
 @kwdef mutable struct BarsGraphConfiguration <: AbstractGraphConfiguration
     """
@@ -3809,6 +3828,10 @@ there. A `MinimumPosition` draws the line at the plot's edge, under the bars, an
     The size of the annotations shown next to the bars.
     """
     annotations::AnnotationSize = AnnotationSize()
+    """
+    The font of the titles of the annotations.
+    """
+    annotations_font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
 end
 
 """
@@ -3925,6 +3948,7 @@ end
         values_orientation::ValuesOrientation = VerticalValues
         bars::BarsConfiguration = BarsConfiguration()
         annotations::AnnotationSize = AnnotationSize()
+        annotations_font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
         sub_graphs::SubGraphsConfiguration = SubGraphsConfiguration()
         stacking::Maybe{Stacking} = nothing
         mirrored::Bool = false
@@ -3954,6 +3978,7 @@ With them, each pair is a sub-graph, with two value axes of its own, and the `su
   - `values_orientation`: Whether the values are shown in the vertical or the horizontal axis.
   - `bars`: How to show the bars.
   - `annotations`: The size of the annotations shown next to the bars.
+  - `annotations_font`: The font of the titles of the annotations.
   - `sub_graphs`: Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their
     minimal size.
   - `stacking`: Stack the series on top of each other.
@@ -3984,6 +4009,10 @@ With them, each pair is a sub-graph, with two value axes of its own, and the `su
     The size of the annotations shown next to the bars.
     """
     annotations::AnnotationSize = AnnotationSize()
+    """
+    The font of the titles of the annotations.
+    """
+    annotations_font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
     """
     Whether each series (or mirrored pair) has a sub-graph of its own, the gap between them, and their minimal size.
     """
@@ -4575,12 +4604,13 @@ end
 """
     @kwdef mutable struct HeatmapSideConfiguration
         title::Maybe{String} = nothing
-        title_font_size::Int = 14
+        title_font::FontConfiguration = FontConfiguration(; size = 14, is_bold = true)
         show_ticks::Bool = true
         ticks_angle::Maybe{Float32} = nothing
-        ticks_font_size::Int = 12
+        ticks_font::FontConfiguration = FontConfiguration(; size = 12)
         alternate_names::Bool = false
         annotations::AnnotationSize = AnnotationSize()
+        annotations_font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
         tree_source::Maybe{TreeSource} = nothing
         order_source::Maybe{OrderSource} = nothing
         linkage::Maybe{HeatmapLinkage} = nothing
@@ -4593,8 +4623,9 @@ end
         max_entries_per_pixel::Int = 10
     end
 
-Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
-`title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
+Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
+`title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the `annotations_font`
+is the font of their titles.
 
 A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see [`GraphSizes`](@ref)).
 A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
@@ -4604,8 +4635,7 @@ The entries are labelled by their names from the [`HeatmapSideData`](@ref), if t
 line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the axis,
 as in [`AxisConfiguration`](@ref)). The titles of the other side's annotations line up with these labels, so they follow
 a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring annotations
-don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles have the same size. A smaller
-size fits more labels.
+don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
 
 If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st, 3rd,
 ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side (right of
@@ -4709,12 +4739,13 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
 `is_filled` field shouldn't be set as it has no meaning here.
 
   - `title`: The title of the axis.
-  - `title_font_size`: The font size of the title, in pixels.
+  - `title_font`: The font of the title.
   - `show_ticks`: Show the tick labels (the names of the entries).
   - `ticks_angle`: Rotate the tick labels by this angle, in degrees.
-  - `ticks_font_size`: The font size of the tick labels, in pixels.
+  - `ticks_font`: The font of the tick labels.
   - `alternate_names`: Show every other tick label on the opposite side of the heatmap.
   - `annotations`: The size of the annotations shown next to the entries.
+  - `annotations_font`: The font of the titles of the annotations.
   - `tree_source`: Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.
   - `order_source`: Where the order of the entries comes from; by default, inferred from what is given.
   - `linkage`: The linkage used when clustering the entries.
@@ -4735,9 +4766,9 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     """
     title::Maybe{String} = nothing
     """
-    The font size of the title, in pixels.
+    The font of the title.
     """
-    title_font_size::Int = 14
+    title_font::FontConfiguration = FontConfiguration(; size = 14, is_bold = true)
     """
     Show the tick labels (the names of the entries).
     """
@@ -4747,9 +4778,9 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     """
     ticks_angle::Maybe{Float32} = nothing
     """
-    The font size of the tick labels, in pixels.
+    The font of the tick labels.
     """
-    ticks_font_size::Int = 12
+    ticks_font::FontConfiguration = FontConfiguration(; size = 12)
     """
     Show every other tick label on the opposite side of the heatmap.
     """
@@ -4758,6 +4789,10 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     The size of the annotations shown next to the entries.
     """
     annotations::AnnotationSize = AnnotationSize()
+    """
+    The font of the titles of the annotations.
+    """
+    annotations_font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
     """
     Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.
     """
@@ -4803,12 +4838,13 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
 
     function HeatmapSideConfiguration(
         title,
-        title_font_size,
+        title_font,
         show_ticks,
         ticks_angle,
-        ticks_font_size,
+        ticks_font,
         alternate_names,
         annotations,
+        annotations_font,
         tree_source,
         order_source,
         linkage,
@@ -4822,12 +4858,13 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     )
         return new(
             title,
-            checked_integer(title_font_size, "HeatmapSideConfiguration.title_font_size"),
+            title_font,
             show_ticks,
             (ticks_angle === nothing ? nothing : checked_number(ticks_angle, "HeatmapSideConfiguration.ticks_angle")),
-            checked_integer(ticks_font_size, "HeatmapSideConfiguration.ticks_font_size"),
+            ticks_font,
             alternate_names,
             annotations,
+            annotations_font,
             tree_source,
             order_source,
             linkage,
@@ -4843,25 +4880,11 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
 end
 
 function Base.setproperty!(value::HeatmapSideConfiguration, name::Symbol, field_value)
-    if name === :title_font_size
-        return setfield!(
-            value,
-            :title_font_size,
-            checked_integer(field_value, "HeatmapSideConfiguration.title_font_size"),
-        )
-    end
     if name === :ticks_angle
         return setfield!(
             value,
             :ticks_angle,
             (field_value === nothing ? nothing : checked_number(field_value, "HeatmapSideConfiguration.ticks_angle")),
-        )
-    end
-    if name === :ticks_font_size
-        return setfield!(
-            value,
-            :ticks_font_size,
-            checked_integer(field_value, "HeatmapSideConfiguration.ticks_font_size"),
         )
     end
     if name === :groups_gap
@@ -5341,6 +5364,10 @@ function Base.convert(::Type{MarginsConfiguration}, value::Tuple{Any, Any, Any, 
     return MarginsConfiguration(; left = value[1], bottom = value[2], right = value[3], top = value[4])
 end
 
+function Base.convert(::Type{FontConfiguration}, value::Tuple{Any, Any, Any})::FontConfiguration
+    return FontConfiguration(; size = value[1], is_bold = value[2], is_italic = value[3])
+end
+
 function Base.convert(::Type{BundledFont}, value::Tuple{Any, Any, Any})::BundledFont
     return BundledFont(; family = value[1], url = value[2], integrity = value[3])
 end
@@ -5356,7 +5383,7 @@ function Base.convert(
         minimal_net_data_size = value[4],
         background_color = value[5],
         paper_color = value[6],
-        title_font_size = value[7],
+        title_font = value[7],
         legends_gap = value[8],
         font_family = value[9],
         fonts = value[10],
@@ -5385,11 +5412,11 @@ function Base.convert(
         position_value = value[3],
         show_ticks = value[4],
         ticks_angle = value[5],
-        ticks_font_size = value[6],
+        ticks_font = value[6],
         show_grid = value[7],
         grid_color = value[8],
         title = value[9],
-        title_font_size = value[10],
+        title_font = value[10],
     )
 end
 
@@ -5428,8 +5455,8 @@ function Base.convert(::Type{LegendConfiguration}, value::Tuple{Any, Any, Any, A
         height = value[3],
         column = value[4],
         order = value[5],
-        font_size = value[6],
-        title_font_size = value[7],
+        font = value[6],
+        title_font = value[7],
     )
 end
 
@@ -5535,7 +5562,7 @@ end
 
 function Base.convert(::Type{LabelsConfiguration}, value::Tuple{Any, Any, Any, Any, Any})::LabelsConfiguration
     return LabelsConfiguration(;
-        font_size = value[1],
+        font = value[1],
         color = value[2],
         background_color = value[3],
         border = value[4],
@@ -5698,7 +5725,7 @@ end
 
 function Base.convert(
     ::Type{BarsGraphConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::BarsGraphConfiguration
     return BarsGraphConfiguration(;
         figure = value[1],
@@ -5709,6 +5736,7 @@ function Base.convert(
         colors = value[6],
         bars = value[7],
         annotations = value[8],
+        annotations_font = value[9],
     )
 end
 
@@ -5726,7 +5754,7 @@ end
 
 function Base.convert(
     ::Type{SeriesBarsGraphConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::SeriesBarsGraphConfiguration
     return SeriesBarsGraphConfiguration(;
         figure = value[1],
@@ -5735,9 +5763,10 @@ function Base.convert(
         values_orientation = value[4],
         bars = value[5],
         annotations = value[6],
-        sub_graphs = value[7],
-        stacking = value[8],
-        mirrored = value[9],
+        annotations_font = value[7],
+        sub_graphs = value[8],
+        stacking = value[9],
+        mirrored = value[10],
     )
 end
 
@@ -5842,26 +5871,27 @@ end
 
 function Base.convert(
     ::Type{HeatmapSideConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::HeatmapSideConfiguration
     return HeatmapSideConfiguration(;
         title = value[1],
-        title_font_size = value[2],
+        title_font = value[2],
         show_ticks = value[3],
         ticks_angle = value[4],
-        ticks_font_size = value[5],
+        ticks_font = value[5],
         alternate_names = value[6],
         annotations = value[7],
-        tree_source = value[8],
-        order_source = value[9],
-        linkage = value[10],
-        metric = value[11],
-        include_hidden = value[12],
-        groups_gap = value[13],
-        subgroups_gap = value[14],
-        dendogram_size = value[15],
-        dendogram_line = value[16],
-        max_entries_per_pixel = value[17],
+        annotations_font = value[8],
+        tree_source = value[9],
+        order_source = value[10],
+        linkage = value[11],
+        metric = value[12],
+        include_hidden = value[13],
+        groups_gap = value[14],
+        subgroups_gap = value[15],
+        dendogram_size = value[16],
+        dendogram_line = value[17],
+        max_entries_per_pixel = value[18],
     )
 end
 
@@ -7447,6 +7477,28 @@ function read_struct(
     )
 end
 
+function write_struct(value::FontConfiguration, ::WireWriter, path::AbstractString)::Dict{String, Any}
+    return Dict{String, Any}(
+        "size" => write_integer(value.size, "$(path).size"),
+        "is_bold" => write_boolean(value.is_bold, "$(path).is_bold"),
+        "is_italic" => write_boolean(value.is_italic, "$(path).is_italic"),
+    )
+end
+
+function read_struct(
+    ::Type{FontConfiguration},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::FontConfiguration
+    object = read_object(json, path, ("size", "is_bold", "is_italic"), nothing)
+    return FontConfiguration(
+        read_field_integer(object["size"], "$(path).size"),
+        read_boolean(object["is_bold"], "$(path).is_bold"),
+        read_boolean(object["is_italic"], "$(path).is_italic"),
+    )
+end
+
 function write_struct(value::BundledFont, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "family" => write_string(value.family, "$(path).family"),
@@ -7476,7 +7528,7 @@ function write_struct(value::FigureConfiguration, writer::WireWriter, path::Abst
         "minimal_net_data_size" => write_struct(value.minimal_net_data_size, writer, "$(path).minimal_net_data_size"),
         "background_color" => write_string(value.background_color, "$(path).background_color"),
         "paper_color" => write_string(value.paper_color, "$(path).paper_color"),
-        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
+        "title_font" => write_struct(value.title_font, writer, "$(path).title_font"),
         "legends_gap" => write_integer(value.legends_gap, "$(path).legends_gap"),
         "font_family" => write_string(value.font_family, "$(path).font_family"),
         "fonts" => Core.invokelatest(
@@ -7505,7 +7557,7 @@ function read_struct(
             "minimal_net_data_size",
             "background_color",
             "paper_color",
-            "title_font_size",
+            "title_font",
             "legends_gap",
             "font_family",
             "fonts",
@@ -7519,7 +7571,7 @@ function read_struct(
         read_struct(PixelSize, object["minimal_net_data_size"], reader, "$(path).minimal_net_data_size"),
         read_string(object["background_color"], "$(path).background_color"),
         read_string(object["paper_color"], "$(path).paper_color"),
-        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
+        read_struct(FontConfiguration, object["title_font"], reader, "$(path).title_font"),
         read_field_integer(object["legends_gap"], "$(path).legends_gap"),
         read_string(object["font_family"], "$(path).font_family"),
         read_vector(
@@ -7603,7 +7655,7 @@ function write_struct(value::AxisConfiguration, writer::WireWriter, path::Abstra
                 maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).ticks_angle")
             end
         ),
-        "ticks_font_size" => write_integer(value.ticks_font_size, "$(path).ticks_font_size"),
+        "ticks_font" => write_struct(value.ticks_font, writer, "$(path).ticks_font"),
         "show_grid" => write_boolean(value.show_grid, "$(path).show_grid"),
         "grid_color" => write_string(value.grid_color, "$(path).grid_color"),
         "title" => (
@@ -7611,7 +7663,7 @@ function write_struct(value::AxisConfiguration, writer::WireWriter, path::Abstra
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).title")
             end
         ),
-        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
+        "title_font" => write_struct(value.title_font, writer, "$(path).title_font"),
     )
 end
 
@@ -7630,11 +7682,11 @@ function read_struct(
             "position_value",
             "show_ticks",
             "ticks_angle",
-            "ticks_font_size",
+            "ticks_font",
             "show_grid",
             "grid_color",
             "title",
-            "title_font_size",
+            "title_font",
         ),
         nothing,
     )
@@ -7650,11 +7702,11 @@ function read_struct(
         ),
         read_boolean(object["show_ticks"], "$(path).show_ticks"),
         (object["ticks_angle"] === nothing ? nothing : read_float32(object["ticks_angle"], "$(path).ticks_angle")),
-        read_field_integer(object["ticks_font_size"], "$(path).ticks_font_size"),
+        read_struct(FontConfiguration, object["ticks_font"], reader, "$(path).ticks_font"),
         read_boolean(object["show_grid"], "$(path).show_grid"),
         read_string(object["grid_color"], "$(path).grid_color"),
         (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
-        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
+        read_struct(FontConfiguration, object["title_font"], reader, "$(path).title_font"),
     )
 end
 
@@ -7852,7 +7904,7 @@ function read_struct(
     )::CategoricalPalette
 end
 
-function write_struct(value::LegendConfiguration, ::WireWriter, path::AbstractString)::Dict{String, Any}
+function write_struct(value::LegendConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "show" => write_boolean(value.show, "$(path).show"),
         "width" => (
@@ -7875,27 +7927,26 @@ function write_struct(value::LegendConfiguration, ::WireWriter, path::AbstractSt
                 maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).order")
             end
         ),
-        "font_size" => write_integer(value.font_size, "$(path).font_size"),
-        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
+        "font" => write_struct(value.font, writer, "$(path).font"),
+        "title_font" => write_struct(value.title_font, writer, "$(path).title_font"),
     )
 end
 
 function read_struct(
     ::Type{LegendConfiguration},
     @nospecialize(json),
-    ::WireReader,
+    reader::WireReader,
     path::AbstractString,
 )::LegendConfiguration
-    object =
-        read_object(json, path, ("show", "width", "height", "column", "order", "font_size", "title_font_size"), nothing)
+    object = read_object(json, path, ("show", "width", "height", "column", "order", "font", "title_font"), nothing)
     return LegendConfiguration(
         read_boolean(object["show"], "$(path).show"),
         (object["width"] === nothing ? nothing : read_field_integer(object["width"], "$(path).width")),
         (object["height"] === nothing ? nothing : read_float32(object["height"], "$(path).height")),
         (object["column"] === nothing ? nothing : read_field_integer(object["column"], "$(path).column")),
         (object["order"] === nothing ? nothing : read_float32(object["order"], "$(path).order")),
-        read_field_integer(object["font_size"], "$(path).font_size"),
-        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
+        read_struct(FontConfiguration, object["font"], reader, "$(path).font"),
+        read_struct(FontConfiguration, object["title_font"], reader, "$(path).title_font"),
     )
 end
 
@@ -8580,7 +8631,7 @@ end
 
 function write_struct(value::LabelsConfiguration, writer::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
-        "font_size" => write_integer(value.font_size, "$(path).font_size"),
+        "font" => write_struct(value.font, writer, "$(path).font"),
         "color" => (
             let maybe_0 = value.color
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).color")
@@ -8602,9 +8653,9 @@ function read_struct(
     reader::WireReader,
     path::AbstractString,
 )::LabelsConfiguration
-    object = read_object(json, path, ("font_size", "color", "background_color", "border", "line"), nothing)
+    object = read_object(json, path, ("font", "color", "background_color", "border", "line"), nothing)
     return LabelsConfiguration(
-        read_field_integer(object["font_size"], "$(path).font_size"),
+        read_struct(FontConfiguration, object["font"], reader, "$(path).font"),
         (object["color"] === nothing ? nothing : read_string(object["color"], "$(path).color")),
         (
             if object["background_color"] === nothing
@@ -9372,6 +9423,7 @@ function write_struct(value::BarsGraphConfiguration, writer::WireWriter, path::A
         "colors" => write_struct(value.colors, writer, "$(path).colors"),
         "bars" => write_struct(value.bars, writer, "$(path).bars"),
         "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
+        "annotations_font" => write_struct(value.annotations_font, writer, "$(path).annotations_font"),
     )
 end
 
@@ -9384,7 +9436,17 @@ function read_struct(
     object = read_object(
         json,
         path,
-        ("figure", "value_axis", "bar_axis", "value_bands", "values_orientation", "colors", "bars", "annotations"),
+        (
+            "figure",
+            "value_axis",
+            "bar_axis",
+            "value_bands",
+            "values_orientation",
+            "colors",
+            "bars",
+            "annotations",
+            "annotations_font",
+        ),
         "BarsGraphConfiguration",
     )
     return BarsGraphConfiguration(
@@ -9396,6 +9458,7 @@ function read_struct(
         read_struct(ColorsConfiguration, object["colors"], reader, "$(path).colors"),
         read_struct(BarsConfiguration, object["bars"], reader, "$(path).bars"),
         read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
+        read_struct(FontConfiguration, object["annotations_font"], reader, "$(path).annotations_font"),
     )
 end
 
@@ -9496,6 +9559,7 @@ function write_struct(value::SeriesBarsGraphConfiguration, writer::WireWriter, p
         "values_orientation" => string(value.values_orientation),
         "bars" => write_struct(value.bars, writer, "$(path).bars"),
         "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
+        "annotations_font" => write_struct(value.annotations_font, writer, "$(path).annotations_font"),
         "sub_graphs" => write_struct(value.sub_graphs, writer, "$(path).sub_graphs"),
         "stacking" => (
             let maybe_0 = value.stacking
@@ -9522,6 +9586,7 @@ function read_struct(
             "values_orientation",
             "bars",
             "annotations",
+            "annotations_font",
             "sub_graphs",
             "stacking",
             "mirrored",
@@ -9535,6 +9600,7 @@ function read_struct(
         read_enum(ValuesOrientation, object["values_orientation"], "$(path).values_orientation"),
         read_struct(BarsConfiguration, object["bars"], reader, "$(path).bars"),
         read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
+        read_struct(FontConfiguration, object["annotations_font"], reader, "$(path).annotations_font"),
         read_struct(SubGraphsConfiguration, object["sub_graphs"], reader, "$(path).sub_graphs"),
         (object["stacking"] === nothing ? nothing : read_enum(Stacking, object["stacking"], "$(path).stacking")),
         read_boolean(object["mirrored"], "$(path).mirrored"),
@@ -10004,16 +10070,17 @@ function write_struct(value::HeatmapSideConfiguration, writer::WireWriter, path:
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).title")
             end
         ),
-        "title_font_size" => write_integer(value.title_font_size, "$(path).title_font_size"),
+        "title_font" => write_struct(value.title_font, writer, "$(path).title_font"),
         "show_ticks" => write_boolean(value.show_ticks, "$(path).show_ticks"),
         "ticks_angle" => (
             let maybe_0 = value.ticks_angle
                 maybe_0 === nothing ? nothing : write_number(maybe_0, "$(path).ticks_angle")
             end
         ),
-        "ticks_font_size" => write_integer(value.ticks_font_size, "$(path).ticks_font_size"),
+        "ticks_font" => write_struct(value.ticks_font, writer, "$(path).ticks_font"),
         "alternate_names" => write_boolean(value.alternate_names, "$(path).alternate_names"),
         "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
+        "annotations_font" => write_struct(value.annotations_font, writer, "$(path).annotations_font"),
         "tree_source" => (
             let maybe_0 = value.tree_source
                 maybe_0 === nothing ? nothing : string(maybe_0)
@@ -10054,12 +10121,13 @@ function read_struct(
         path,
         (
             "title",
-            "title_font_size",
+            "title_font",
             "show_ticks",
             "ticks_angle",
-            "ticks_font_size",
+            "ticks_font",
             "alternate_names",
             "annotations",
+            "annotations_font",
             "tree_source",
             "order_source",
             "linkage",
@@ -10075,12 +10143,13 @@ function read_struct(
     )
     return HeatmapSideConfiguration(
         (object["title"] === nothing ? nothing : read_string(object["title"], "$(path).title")),
-        read_field_integer(object["title_font_size"], "$(path).title_font_size"),
+        read_struct(FontConfiguration, object["title_font"], reader, "$(path).title_font"),
         read_boolean(object["show_ticks"], "$(path).show_ticks"),
         (object["ticks_angle"] === nothing ? nothing : read_float32(object["ticks_angle"], "$(path).ticks_angle")),
-        read_field_integer(object["ticks_font_size"], "$(path).ticks_font_size"),
+        read_struct(FontConfiguration, object["ticks_font"], reader, "$(path).ticks_font"),
         read_boolean(object["alternate_names"], "$(path).alternate_names"),
         read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
+        read_struct(FontConfiguration, object["annotations_font"], reader, "$(path).annotations_font"),
         (
             if object["tree_source"] === nothing
                 nothing

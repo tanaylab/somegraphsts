@@ -24,7 +24,7 @@ import {
 } from "../src/render/show_graph.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { BundledFont, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import { BundledFont, FontConfiguration, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
 import { create_stub_element, stub_computed_style, StubNode } from "./dom_stubs.ts";
 import {
     BROKEN_FAMILY,
@@ -717,17 +717,18 @@ describe("show_graph", () => {
 
         it("forgets the widths measured so far when it loads fonts, and only then", async () => {
             let n_measured = 0;
-            set_text_measurer((text, font_size, font_family) => {
+            set_text_measurer((text, font, font_family) => {
                 n_measured += 1;
-                return harfbuzz_text_width(text, font_size, font_family);
+                return harfbuzz_text_width(text, font, font_family);
             });
             try {
                 // Measure a probe, and count its measurements after showing a graph.
+                const probe_font = new FontConfiguration();
                 const probe_measurements = async (graph: PointsGraph): Promise<number> => {
-                    text_width("probe", 12, "sans-serif");
+                    text_width("probe", probe_font, "sans-serif");
                     await show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) });
                     const n_measured_before = n_measured;
-                    text_width("probe", 12, "sans-serif");
+                    text_width("probe", probe_font, "sans-serif");
                     return n_measured - n_measured_before;
                 };
                 assert.equal(await probe_measurements(fonts_graph([])), 0);

@@ -36,7 +36,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "score",
                 "x": 0,
@@ -56,8 +56,8 @@
                 "len": 0.5,
                 "lenmode": "fraction",
                 "thickness": 30,
-                "tickfont": { "size": 12 },
-                "title": { "font": { "size": 14 }, "text": "score" },
+                "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+                "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "text": "score" },
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 10.0,
@@ -70,7 +70,7 @@
         "font": { "family": "Lato, sans-serif" },
         "legend": {
             "bgcolor": "rgba(0,0,0,0)",
-            "font": { "size": 12 },
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
             "itemdoubleclick": false,
             "maxheight": 0.11666666716337204,
@@ -102,7 +102,7 @@
             "range": [0.0, 150.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

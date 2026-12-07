@@ -46,7 +46,7 @@
             "range": [0.5, 4.530211448669434],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["A", "B", "C", "D"],
             "tickvals": [1.0, 2.0, 3.0302114486694336, 4.030211448669434],
             "zeroline": false
@@ -56,7 +56,7 @@
             "range": [0.5, 3.5],
             "showgrid": false,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "ticktext": ["X", "Y", "Z"],
             "tickvals": [1, 2, 3],
             "zeroline": false

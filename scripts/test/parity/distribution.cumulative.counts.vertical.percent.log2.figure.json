@@ -54,8 +54,8 @@
             "range": [0.0, 274.0],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
-            "title": { "font": { "size": 14 }, "standoff": 10, "text": "Counts" },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "title": { "font": { "size": 14, "style": "normal", "weight": "bold" }, "standoff": 10, "text": "Counts" },
             "zeroline": false
         },
         "yaxis": {
@@ -64,7 +64,7 @@
             "range": [12.070120811462402, 13.872674942016602],
             "showgrid": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickprefix": "<sub>2</sub>",
             "ticksuffix": "<sub>%</sub>",
             "zeroline": false

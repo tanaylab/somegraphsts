@@ -1,5 +1,5 @@
 {
-    "commit": "1dc18e0ff94919a20d60832d7670f7b5e83d5856",
+    "commit": "a7700808f3e953ee8da4b73f565a501eede61350",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -112,6 +112,7 @@
             "EdgesData",
             "EntriesConfiguration",
             "FigureConfiguration",
+            "FontConfiguration",
             "GenericSize",
             "Graph",
             "GraphSizes",
@@ -341,8 +342,8 @@
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "ticks_font_size",
-                    "type": "int"
+                    "name": "ticks_font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",
@@ -361,8 +362,8 @@
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "title_font_size",
-                    "type": "int"
+                    "name": "title_font",
+                    "type": "FontConfiguration"
                 }
             ],
             "AxisConfigurationFields": [
@@ -477,6 +478,11 @@
                     "default": "DEFAULT",
                     "name": "annotations",
                     "type": "AnnotationSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations_font",
+                    "type": "FontConfiguration"
                 }
             ],
             "BarsGraphData": [
@@ -850,8 +856,8 @@
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "title_font_size",
-                    "type": "int"
+                    "name": "title_font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",
@@ -862,6 +868,23 @@
                     "default": "DEFAULT",
                     "name": "final_sizes",
                     "type": "GraphSizes | None"
+                }
+            ],
+            "FontConfiguration": [
+                {
+                    "default": "DEFAULT",
+                    "name": "size",
+                    "type": "int"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "is_bold",
+                    "type": "bool"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "is_italic",
+                    "type": "bool"
                 }
             ],
             "GenericSize": [
@@ -1063,8 +1086,8 @@
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "title_font_size",
-                    "type": "int"
+                    "name": "title_font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",
@@ -1078,8 +1101,8 @@
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "ticks_font_size",
-                    "type": "int"
+                    "name": "ticks_font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",
@@ -1090,6 +1113,11 @@
                     "default": "DEFAULT",
                     "name": "annotations",
                     "type": "AnnotationSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations_font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",
@@ -1175,8 +1203,8 @@
             "LabelsConfiguration": [
                 {
                     "default": "DEFAULT",
-                    "name": "font_size",
-                    "type": "int"
+                    "name": "font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",
@@ -1227,13 +1255,13 @@
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "font_size",
-                    "type": "int"
+                    "name": "font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",
-                    "name": "title_font_size",
-                    "type": "int"
+                    "name": "title_font",
+                    "type": "FontConfiguration"
                 }
             ],
             "LineConfiguration": [
@@ -2013,6 +2041,11 @@
                     "default": "DEFAULT",
                     "name": "annotations",
                     "type": "AnnotationSize"
+                },
+                {
+                    "default": "DEFAULT",
+                    "name": "annotations_font",
+                    "type": "FontConfiguration"
                 },
                 {
                     "default": "DEFAULT",

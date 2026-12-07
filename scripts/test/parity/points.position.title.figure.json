@@ -17,7 +17,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "name": "xaxis title",
                 "showarrow": false,
                 "text": "X",
@@ -30,7 +30,7 @@
                 "yshift": -29.0
             },
             {
-                "font": { "size": 14 },
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "name": "yaxis title",
                 "showarrow": false,
                 "text": "Y",
@@ -60,7 +60,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
         "yaxis": {
@@ -72,7 +72,7 @@
             "showgrid": true,
             "showline": true,
             "showticklabels": true,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         }
     }

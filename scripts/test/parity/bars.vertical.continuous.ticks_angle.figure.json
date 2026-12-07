@@ -25,7 +25,7 @@
     "layout": {
         "annotations": [
             {
-                "font": { "size": 12 },
+                "font": { "size": 12, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "score",
                 "textangle": -45.0,
@@ -41,7 +41,7 @@
         "coloraxis": { "cmax": 1.0, "cmin": 0.0, "showscale": false },
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 36, "l": 41, "r": 10, "t": 10 },
+        "margin": { "autoexpand": false, "b": 37, "l": 41, "r": 10, "t": 10 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,
@@ -64,7 +64,7 @@
             "showgrid": true,
             "showticklabels": true,
             "tickangle": -45.0,
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         }
     }

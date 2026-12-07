@@ -64,6 +64,7 @@ __all__ = [
     "EdgesData",
     "EntriesConfiguration",
     "FigureConfiguration",
+    "FontConfiguration",
     "Graph",
     "GraphSizes",
     "HeatmapGraph",
@@ -1943,6 +1944,54 @@ class MarginsConfiguration(SchemaStruct):
         setattr(self, "top", top)
 
 
+class FontConfiguration(SchemaStruct):
+    """
+    Configure the font of some text of the graph: its `size` in pixels (1/96th of an inch), and whether it `is_bold` and
+    whether it `is_italic`. Every text is written in the figure's `font_family` (see :py:obj:`FigureConfiguration`). Its
+    width is measured in the face it is drawn in. Each field holding a font has its own default `size`. By default the
+    titles (of the figure, the axes, the legends and the annotations) and the labels of points are bold, and the tick
+    labels, the names of entries and the entries of legends are not.
+    """
+
+    __slots__ = ("size", "is_bold", "is_italic")
+
+    _FIELD_NAMES = ("size", "is_bold", "is_italic")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "size": _check_scalar_int,
+        "is_bold": _check_bool,
+        "is_italic": _check_bool,
+    }
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("size", _write_int, _read_scalar_int),
+        ("is_bold", _write_bool, _read_bool),
+        ("is_italic", _write_bool, _read_bool),
+    )
+
+    size: int
+    """
+    The size of the text, in pixels.
+    """
+
+    is_bold: bool
+    """
+    Whether the text is bold.
+    """
+
+    is_italic: bool
+    """
+    Whether the text is italic.
+    """
+
+    def __init__(self, *, size: int = 12, is_bold: bool = False, is_italic: bool = False) -> None:
+        setattr(self, "size", size)
+        setattr(self, "is_bold", is_bold)
+        setattr(self, "is_italic", is_italic)
+
+
 class BundledFont(SchemaStruct):
     """
     A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
@@ -2007,7 +2056,7 @@ class FigureConfiguration(SchemaStruct):
     You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
     area, that is, the margins).
 
-    The `title_font_size` is the size in pixels of the figure's title (if the graph's data has one).
+    The `title_font` is the font of the figure's title (if the graph's data has one).
 
     All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
     comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
@@ -2031,7 +2080,6 @@ class FigureConfiguration(SchemaStruct):
     __slots__ = (
         "background_color",
         "paper_color",
-        "title_font_size",
         "legends_gap",
         "font_family",
         "fonts",
@@ -2039,6 +2087,7 @@ class FigureConfiguration(SchemaStruct):
         "_size",
         "_data_size",
         "_minimal_net_data_size",
+        "_title_font",
     )
 
     _FIELD_NAMES = (
@@ -2048,7 +2097,7 @@ class FigureConfiguration(SchemaStruct):
         "minimal_net_data_size",
         "background_color",
         "paper_color",
-        "title_font_size",
+        "title_font",
         "legends_gap",
         "font_family",
         "fonts",
@@ -2057,7 +2106,6 @@ class FigureConfiguration(SchemaStruct):
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "background_color": _check_str,
         "paper_color": _check_str,
-        "title_font_size": _check_scalar_int,
         "legends_gap": _check_scalar_int,
         "font_family": _check_str,
         "fonts": _check_sequence(_check_instance(BundledFont)),
@@ -2072,7 +2120,7 @@ class FigureConfiguration(SchemaStruct):
         ("minimal_net_data_size", _write_struct(PixelSize), _read_struct(PixelSize)),
         ("background_color", _write_str, _read_str),
         ("paper_color", _write_str, _read_str),
-        ("title_font_size", _write_int, _read_scalar_int),
+        ("title_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("legends_gap", _write_int, _read_scalar_int),
         ("font_family", _write_str, _read_str),
         ("fonts", _write_sequence(_write_struct(BundledFont)), _read_sequence(_read_struct(BundledFont))),
@@ -2086,11 +2134,6 @@ class FigureConfiguration(SchemaStruct):
     paper_color: str
     """
     The color of the area around the graph.
-    """
-
-    title_font_size: int
-    """
-    The font size of the figure's title, in pixels.
     """
 
     legends_gap: int
@@ -2118,7 +2161,7 @@ class FigureConfiguration(SchemaStruct):
         minimal_net_data_size: PixelSize | tuple[Any, ...] | EllipsisType = ...,
         background_color: str = "white",
         paper_color: str = "white",
-        title_font_size: int = 17,
+        title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         legends_gap: int = 10,
         font_family: str = 'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif',
         fonts: Sequence[BundledFont] = (),
@@ -2137,7 +2180,11 @@ class FigureConfiguration(SchemaStruct):
         )
         setattr(self, "background_color", background_color)
         setattr(self, "paper_color", paper_color)
-        setattr(self, "title_font_size", title_font_size)
+        setattr(
+            self,
+            "title_font",
+            FontConfiguration(size=17, is_bold=True) if isinstance(title_font, EllipsisType) else title_font,
+        )
         setattr(self, "legends_gap", legends_gap)
         setattr(self, "font_family", font_family)
         setattr(self, "fonts", fonts)
@@ -2197,6 +2244,20 @@ class FigureConfiguration(SchemaStruct):
         The least size of the net data area in pixels.
         """
         self._minimal_net_data_size = _to_struct(value, "FigureConfiguration.minimal_net_data_size", PixelSize)
+
+    @property
+    def title_font(self) -> FontConfiguration:
+        """
+        The font of the figure's title.
+        """
+        return self._title_font
+
+    @title_font.setter
+    def title_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the figure's title.
+        """
+        self._title_font = _to_struct(value, "FigureConfiguration.title_font", FontConfiguration)
 
 
 class ScaleConfiguration(SchemaStruct):
@@ -2329,12 +2390,11 @@ class AxisConfiguration(SchemaStruct):
     tick labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the
     titles of neighbouring annotations don't overlap.
 
-    The `ticks_font_size` is the size of the tick labels in pixels. The titles of the annotations next to the tick
-    labels (in a bars graph) have the same size. A small digit between the powers of 10 of a log scale is 3/4 of this
+    The `ticks_font` is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of its
     size.
 
-    If `title` is specified, it will be shown next to the axis, in `title_font_size` pixels. However, in some cases the
-    correct title depends on the data set, so you can override this in the data.
+    If `title` is specified, it will be shown next to the axis, in the `title_font`. However, in some cases the correct
+    title depends on the data set, so you can override this in the data.
     """
 
     __slots__ = (
@@ -2342,12 +2402,12 @@ class AxisConfiguration(SchemaStruct):
         "position_value",
         "show_ticks",
         "ticks_angle",
-        "ticks_font_size",
         "show_grid",
         "grid_color",
         "title",
-        "title_font_size",
         "_scale",
+        "_ticks_font",
+        "_title_font",
     )
 
     _FIELD_NAMES = (
@@ -2356,11 +2416,11 @@ class AxisConfiguration(SchemaStruct):
         "position_value",
         "show_ticks",
         "ticks_angle",
-        "ticks_font_size",
+        "ticks_font",
         "show_grid",
         "grid_color",
         "title",
-        "title_font_size",
+        "title_font",
     )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
@@ -2368,11 +2428,9 @@ class AxisConfiguration(SchemaStruct):
         "position_value": _check_maybe(_check_scalar_float),
         "show_ticks": _check_bool,
         "ticks_angle": _check_maybe(_check_scalar_float),
-        "ticks_font_size": _check_scalar_int,
         "show_grid": _check_bool,
         "grid_color": _check_str,
         "title": _check_maybe_str,
-        "title_font_size": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
@@ -2383,11 +2441,11 @@ class AxisConfiguration(SchemaStruct):
         ("position_value", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("show_ticks", _write_bool, _read_bool),
         ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
-        ("ticks_font_size", _write_int, _read_scalar_int),
+        ("ticks_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("show_grid", _write_bool, _read_bool),
         ("grid_color", _write_str, _read_str),
         ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
-        ("title_font_size", _write_int, _read_scalar_int),
+        ("title_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
     )
 
     position: AxisPosition
@@ -2410,11 +2468,6 @@ class AxisConfiguration(SchemaStruct):
     Rotate the tick labels by this angle, in degrees.
     """
 
-    ticks_font_size: int
-    """
-    The font size of the tick labels, in pixels.
-    """
-
     show_grid: bool
     """
     Show the grid lines.
@@ -2430,11 +2483,6 @@ class AxisConfiguration(SchemaStruct):
     The title of the axis.
     """
 
-    title_font_size: int
-    """
-    The font size of the title, in pixels.
-    """
-
     def __init__(
         self,
         *,
@@ -2443,22 +2491,26 @@ class AxisConfiguration(SchemaStruct):
         position_value: float | None = None,
         show_ticks: bool = True,
         ticks_angle: float | None = None,
-        ticks_font_size: int = 12,
+        ticks_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         show_grid: bool = True,
         grid_color: str = "lightgrey",
         title: str | None = None,
-        title_font_size: int = 14,
+        title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
         setattr(self, "position", position)
         setattr(self, "position_value", position_value)
         setattr(self, "show_ticks", show_ticks)
         setattr(self, "ticks_angle", ticks_angle)
-        setattr(self, "ticks_font_size", ticks_font_size)
+        setattr(self, "ticks_font", FontConfiguration(size=12) if isinstance(ticks_font, EllipsisType) else ticks_font)
         setattr(self, "show_grid", show_grid)
         setattr(self, "grid_color", grid_color)
         setattr(self, "title", title)
-        setattr(self, "title_font_size", title_font_size)
+        setattr(
+            self,
+            "title_font",
+            FontConfiguration(size=14, is_bold=True) if isinstance(title_font, EllipsisType) else title_font,
+        )
 
     @property
     def scale(self) -> ScaleConfiguration:
@@ -2473,6 +2525,34 @@ class AxisConfiguration(SchemaStruct):
         How to scale the values shown in the axis.
         """
         self._scale = _to_struct(value, "AxisConfiguration.scale", ScaleConfiguration)
+
+    @property
+    def ticks_font(self) -> FontConfiguration:
+        """
+        The font of the tick labels.
+        """
+        return self._ticks_font
+
+    @ticks_font.setter
+    def ticks_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the tick labels.
+        """
+        self._ticks_font = _to_struct(value, "AxisConfiguration.ticks_font", FontConfiguration)
+
+    @property
+    def title_font(self) -> FontConfiguration:
+        """
+        The font of the title.
+        """
+        return self._title_font
+
+    @title_font.setter
+    def title_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the title.
+        """
+        self._title_font = _to_struct(value, "AxisConfiguration.title_font", FontConfiguration)
 
 
 class LineConfiguration(SchemaStruct):
@@ -2930,14 +3010,13 @@ class LegendConfiguration(SchemaStruct):
     For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
     the color scales.
 
-    The `font_size` is the size in pixels of the legend's entries (or of the color scale's tick labels), and the
-    `title_font_size` is the size of its title. A small digit between the powers of 10 of a log color scale is 3/4 of
-    the `font_size`.
+    The `font` is the font of the legend's entries (or of the color scale's tick labels), and the `title_font` is the
+    font of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the `font`'s size.
     """
 
-    __slots__ = ("show", "width", "height", "column", "order", "font_size", "title_font_size")
+    __slots__ = ("show", "width", "height", "column", "order", "_font", "_title_font")
 
-    _FIELD_NAMES = ("show", "width", "height", "column", "order", "font_size", "title_font_size")
+    _FIELD_NAMES = ("show", "width", "height", "column", "order", "font", "title_font")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "show": _check_bool,
@@ -2945,8 +3024,6 @@ class LegendConfiguration(SchemaStruct):
         "height": _check_maybe(_check_scalar_float),
         "column": _check_maybe(_check_scalar_int),
         "order": _check_maybe(_check_scalar_float),
-        "font_size": _check_scalar_int,
-        "title_font_size": _check_scalar_int,
     }
 
     _IS_ABSTRACT = False
@@ -2957,8 +3034,8 @@ class LegendConfiguration(SchemaStruct):
         ("height", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("column", _write_maybe(_write_int), _read_maybe(_read_scalar_int)),
         ("order", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
-        ("font_size", _write_int, _read_scalar_int),
-        ("title_font_size", _write_int, _read_scalar_int),
+        ("font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
+        ("title_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
     )
 
     show: bool
@@ -2986,16 +3063,6 @@ class LegendConfiguration(SchemaStruct):
     The order of the legend in its column.
     """
 
-    font_size: int
-    """
-    The font size of the entries (or of the tick labels of a color scale), in pixels.
-    """
-
-    title_font_size: int
-    """
-    The font size of the title, in pixels.
-    """
-
     def __init__(
         self,
         *,
@@ -3004,16 +3071,48 @@ class LegendConfiguration(SchemaStruct):
         height: float | None = None,
         column: int | None = None,
         order: float | None = None,
-        font_size: int = 12,
-        title_font_size: int = 14,
+        font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "show", show)
         setattr(self, "width", width)
         setattr(self, "height", height)
         setattr(self, "column", column)
         setattr(self, "order", order)
-        setattr(self, "font_size", font_size)
-        setattr(self, "title_font_size", title_font_size)
+        setattr(self, "font", FontConfiguration(size=12) if isinstance(font, EllipsisType) else font)
+        setattr(
+            self,
+            "title_font",
+            FontConfiguration(size=14, is_bold=True) if isinstance(title_font, EllipsisType) else title_font,
+        )
+
+    @property
+    def font(self) -> FontConfiguration:
+        """
+        The font of the entries (or of the tick labels of a color scale).
+        """
+        return self._font
+
+    @font.setter
+    def font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the entries (or of the tick labels of a color scale).
+        """
+        self._font = _to_struct(value, "LegendConfiguration.font", FontConfiguration)
+
+    @property
+    def title_font(self) -> FontConfiguration:
+        """
+        The font of the title.
+        """
+        return self._title_font
+
+    @title_font.setter
+    def title_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the title.
+        """
+        self._title_font = _to_struct(value, "LegendConfiguration.title_font", FontConfiguration)
 
 
 class SizesConfiguration(SchemaStruct):
@@ -4326,7 +4425,7 @@ class LabelsConfiguration(SchemaStruct):
     the points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels
     of points outside the shown range of a zoomed figure are hidden.
 
-    The text is `font_size` pixels, in the `color`. If the `color` is ``None``, each label is in the color of its point.
+    The text is in the `font`, in the `color`. If the `color` is ``None``, each label is in the color of its point.
 
     If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
     around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is ``None``,
@@ -4336,12 +4435,11 @@ class LabelsConfiguration(SchemaStruct):
     The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
     """
 
-    __slots__ = ("font_size", "color", "background_color", "_border", "_line")
+    __slots__ = ("color", "background_color", "_font", "_border", "_line")
 
-    _FIELD_NAMES = ("font_size", "color", "background_color", "border", "line")
+    _FIELD_NAMES = ("font", "color", "background_color", "border", "line")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "font_size": _check_scalar_int,
         "color": _check_maybe_str,
         "background_color": _check_maybe_str,
     }
@@ -4349,17 +4447,12 @@ class LabelsConfiguration(SchemaStruct):
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("font_size", _write_int, _read_scalar_int),
+        ("font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("color", _write_maybe(_write_str), _read_maybe(_read_str)),
         ("background_color", _write_maybe(_write_str), _read_maybe(_read_str)),
         ("border", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
         ("line", _write_struct(LineConfiguration), _read_struct(LineConfiguration)),
     )
-
-    font_size: int
-    """
-    The font size of the labels, in pixels.
-    """
 
     color: str | None
     """
@@ -4374,17 +4467,31 @@ class LabelsConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        font_size: int = 12,
+        font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         color: str | None = "black",
         background_color: str | None = None,
         border: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
         line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "font_size", font_size)
+        setattr(self, "font", FontConfiguration(size=12, is_bold=True) if isinstance(font, EllipsisType) else font)
         setattr(self, "color", color)
         setattr(self, "background_color", background_color)
         setattr(self, "border", LineConfiguration(style=None) if isinstance(border, EllipsisType) else border)
         setattr(self, "line", LineConfiguration(width=1, color="grey") if isinstance(line, EllipsisType) else line)
+
+    @property
+    def font(self) -> FontConfiguration:
+        """
+        The font of the labels.
+        """
+        return self._font
+
+    @font.setter
+    def font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the labels.
+        """
+        self._font = _to_struct(value, "LabelsConfiguration.font", FontConfiguration)
 
     @property
     def border(self) -> LineConfiguration:
@@ -6607,7 +6714,7 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
     :py:obj:`BarsConfiguration`). The `colors` is used to control the color of the bars (if not specified, chosen
     automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the
     colors' `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the
-    annotations shown next to the bars.
+    annotations shown next to the bars, and the `annotations_font` is the font of their titles.
 
     The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
     the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see
@@ -6629,6 +6736,7 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         "_colors",
         "_bars",
         "_annotations",
+        "_annotations_font",
     )
 
     _FIELD_NAMES = (
@@ -6640,6 +6748,7 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         "colors",
         "bars",
         "annotations",
+        "annotations_font",
     )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
@@ -6659,6 +6768,7 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         ("colors", _write_struct(ColorsConfiguration), _read_struct(ColorsConfiguration)),
         ("bars", _write_struct(BarsConfiguration), _read_struct(BarsConfiguration)),
         ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
+        ("annotations_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
     )
 
     values_orientation: ValuesOrientation
@@ -6677,6 +6787,7 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         colors: ColorsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         bars: BarsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
+        annotations_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
         setattr(self, "value_axis", AxisConfiguration() if isinstance(value_axis, EllipsisType) else value_axis)
@@ -6690,6 +6801,15 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
         setattr(self, "bars", BarsConfiguration() if isinstance(bars, EllipsisType) else bars)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
+        setattr(
+            self,
+            "annotations_font",
+            (
+                FontConfiguration(size=12, is_bold=True)
+                if isinstance(annotations_font, EllipsisType)
+                else annotations_font
+            ),
+        )
 
     @property
     def figure(self) -> FigureConfiguration:
@@ -6788,6 +6908,20 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         The size of the annotations shown next to the bars.
         """
         self._annotations = _to_struct(value, "BarsGraphConfiguration.annotations", AnnotationSize)
+
+    @property
+    def annotations_font(self) -> FontConfiguration:
+        """
+        The font of the titles of the annotations.
+        """
+        return self._annotations_font
+
+    @annotations_font.setter
+    def annotations_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the titles of the annotations.
+        """
+        self._annotations_font = _to_struct(value, "BarsGraphConfiguration.annotations_font", FontConfiguration)
 
 
 class BarsGraphData(AbstractGraphData):
@@ -7021,6 +7155,7 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         "_bar_axis",
         "_bars",
         "_annotations",
+        "_annotations_font",
         "_sub_graphs",
     )
 
@@ -7031,6 +7166,7 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         "values_orientation",
         "bars",
         "annotations",
+        "annotations_font",
         "sub_graphs",
         "stacking",
         "mirrored",
@@ -7053,6 +7189,7 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         ("values_orientation", _write_enum(ValuesOrientation), _read_enum(ValuesOrientation)),
         ("bars", _write_struct(BarsConfiguration), _read_struct(BarsConfiguration)),
         ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
+        ("annotations_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("sub_graphs", _write_struct(SubGraphsConfiguration), _read_struct(SubGraphsConfiguration)),
         ("stacking", _write_maybe(_write_enum(Stacking)), _read_maybe(_read_enum(Stacking))),
         ("mirrored", _write_bool, _read_bool),
@@ -7082,6 +7219,7 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         values_orientation: ValuesOrientation = ValuesOrientation.VerticalValues,
         bars: BarsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
+        annotations_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         sub_graphs: SubGraphsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         stacking: Stacking | None = None,
         mirrored: bool = False,
@@ -7096,6 +7234,15 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         setattr(self, "values_orientation", values_orientation)
         setattr(self, "bars", BarsConfiguration() if isinstance(bars, EllipsisType) else bars)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
+        setattr(
+            self,
+            "annotations_font",
+            (
+                FontConfiguration(size=12, is_bold=True)
+                if isinstance(annotations_font, EllipsisType)
+                else annotations_font
+            ),
+        )
         setattr(self, "sub_graphs", SubGraphsConfiguration() if isinstance(sub_graphs, EllipsisType) else sub_graphs)
         setattr(self, "stacking", stacking)
         setattr(self, "mirrored", mirrored)
@@ -7169,6 +7316,20 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         The size of the annotations shown next to the bars.
         """
         self._annotations = _to_struct(value, "SeriesBarsGraphConfiguration.annotations", AnnotationSize)
+
+    @property
+    def annotations_font(self) -> FontConfiguration:
+        """
+        The font of the titles of the annotations.
+        """
+        return self._annotations_font
+
+    @annotations_font.setter
+    def annotations_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the titles of the annotations.
+        """
+        self._annotations_font = _to_struct(value, "SeriesBarsGraphConfiguration.annotations_font", FontConfiguration)
 
     @property
     def sub_graphs(self) -> SubGraphsConfiguration:
@@ -8327,8 +8488,9 @@ class DistributionsGraph(Graph):
 
 class HeatmapSideConfiguration(SchemaStruct):
     """
-    Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in
-    `title_font_size` pixels. The `annotations` are the sizes of the annotations shown next to the entries.
+    Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
+    `title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the
+    `annotations_font` is the font of their titles.
 
     A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see
     :py:obj:`GraphSizes`). A figure too small for this is an error, and a figure whose size isn't specified grows to fit
@@ -8339,8 +8501,7 @@ class HeatmapSideConfiguration(SchemaStruct):
     first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
     the axis, as in :py:obj:`AxisConfiguration`). The titles of the other side's annotations line up with these labels,
     so they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
-    neighbouring annotations don't overlap. The `ticks_font_size` is the size of the labels in pixels, and these titles
-    have the same size. A smaller size fits more labels.
+    neighbouring annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
 
     If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
     3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
@@ -8449,10 +8610,8 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     __slots__ = (
         "title",
-        "title_font_size",
         "show_ticks",
         "ticks_angle",
-        "ticks_font_size",
         "alternate_names",
         "tree_source",
         "order_source",
@@ -8463,18 +8622,22 @@ class HeatmapSideConfiguration(SchemaStruct):
         "subgroups_gap",
         "dendogram_size",
         "max_entries_per_pixel",
+        "_title_font",
+        "_ticks_font",
         "_annotations",
+        "_annotations_font",
         "_dendogram_line",
     )
 
     _FIELD_NAMES = (
         "title",
-        "title_font_size",
+        "title_font",
         "show_ticks",
         "ticks_angle",
-        "ticks_font_size",
+        "ticks_font",
         "alternate_names",
         "annotations",
+        "annotations_font",
         "tree_source",
         "order_source",
         "linkage",
@@ -8489,10 +8652,8 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_maybe_str,
-        "title_font_size": _check_scalar_int,
         "show_ticks": _check_bool,
         "ticks_angle": _check_maybe(_check_scalar_float),
-        "ticks_font_size": _check_scalar_int,
         "alternate_names": _check_bool,
         "tree_source": _check_maybe(_check_instance(TreeSource)),
         "order_source": _check_maybe(_check_instance(OrderSource)),
@@ -8509,12 +8670,13 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("title", _write_maybe(_write_str), _read_maybe(_read_str)),
-        ("title_font_size", _write_int, _read_scalar_int),
+        ("title_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("show_ticks", _write_bool, _read_bool),
         ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
-        ("ticks_font_size", _write_int, _read_scalar_int),
+        ("ticks_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("alternate_names", _write_bool, _read_bool),
         ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
+        ("annotations_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("tree_source", _write_maybe(_write_enum(TreeSource)), _read_maybe(_read_enum(TreeSource))),
         ("order_source", _write_maybe(_write_enum(OrderSource)), _read_maybe(_read_enum(OrderSource))),
         ("linkage", _write_maybe(_write_enum(HeatmapLinkage)), _read_maybe(_read_enum(HeatmapLinkage))),
@@ -8532,11 +8694,6 @@ class HeatmapSideConfiguration(SchemaStruct):
     The title of the axis.
     """
 
-    title_font_size: int
-    """
-    The font size of the title, in pixels.
-    """
-
     show_ticks: bool
     """
     Show the tick labels (the names of the entries).
@@ -8545,11 +8702,6 @@ class HeatmapSideConfiguration(SchemaStruct):
     ticks_angle: float | None
     """
     Rotate the tick labels by this angle, in degrees.
-    """
-
-    ticks_font_size: int
-    """
-    The font size of the tick labels, in pixels.
     """
 
     alternate_names: bool
@@ -8608,12 +8760,13 @@ class HeatmapSideConfiguration(SchemaStruct):
         self,
         *,
         title: str | None = None,
-        title_font_size: int = 14,
+        title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         show_ticks: bool = True,
         ticks_angle: float | None = None,
-        ticks_font_size: int = 12,
+        ticks_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         alternate_names: bool = False,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
+        annotations_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         tree_source: TreeSource | None = None,
         order_source: OrderSource | None = None,
         linkage: HeatmapLinkage | None = None,
@@ -8626,12 +8779,25 @@ class HeatmapSideConfiguration(SchemaStruct):
         max_entries_per_pixel: int = 10,
     ) -> None:
         setattr(self, "title", title)
-        setattr(self, "title_font_size", title_font_size)
+        setattr(
+            self,
+            "title_font",
+            FontConfiguration(size=14, is_bold=True) if isinstance(title_font, EllipsisType) else title_font,
+        )
         setattr(self, "show_ticks", show_ticks)
         setattr(self, "ticks_angle", ticks_angle)
-        setattr(self, "ticks_font_size", ticks_font_size)
+        setattr(self, "ticks_font", FontConfiguration(size=12) if isinstance(ticks_font, EllipsisType) else ticks_font)
         setattr(self, "alternate_names", alternate_names)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
+        setattr(
+            self,
+            "annotations_font",
+            (
+                FontConfiguration(size=12, is_bold=True)
+                if isinstance(annotations_font, EllipsisType)
+                else annotations_font
+            ),
+        )
         setattr(self, "tree_source", tree_source)
         setattr(self, "order_source", order_source)
         setattr(self, "linkage", linkage)
@@ -8646,6 +8812,34 @@ class HeatmapSideConfiguration(SchemaStruct):
         setattr(self, "max_entries_per_pixel", max_entries_per_pixel)
 
     @property
+    def title_font(self) -> FontConfiguration:
+        """
+        The font of the title.
+        """
+        return self._title_font
+
+    @title_font.setter
+    def title_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the title.
+        """
+        self._title_font = _to_struct(value, "HeatmapSideConfiguration.title_font", FontConfiguration)
+
+    @property
+    def ticks_font(self) -> FontConfiguration:
+        """
+        The font of the tick labels.
+        """
+        return self._ticks_font
+
+    @ticks_font.setter
+    def ticks_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the tick labels.
+        """
+        self._ticks_font = _to_struct(value, "HeatmapSideConfiguration.ticks_font", FontConfiguration)
+
+    @property
     def annotations(self) -> AnnotationSize:
         """
         The size of the annotations shown next to the entries.
@@ -8658,6 +8852,20 @@ class HeatmapSideConfiguration(SchemaStruct):
         The size of the annotations shown next to the entries.
         """
         self._annotations = _to_struct(value, "HeatmapSideConfiguration.annotations", AnnotationSize)
+
+    @property
+    def annotations_font(self) -> FontConfiguration:
+        """
+        The font of the titles of the annotations.
+        """
+        return self._annotations_font
+
+    @annotations_font.setter
+    def annotations_font(self, value: FontConfiguration | tuple[Any, ...]) -> None:
+        """
+        The font of the titles of the annotations.
+        """
+        self._annotations_font = _to_struct(value, "HeatmapSideConfiguration.annotations_font", FontConfiguration)
 
     @property
     def dendogram_line(self) -> LineConfiguration:

@@ -114,7 +114,7 @@
             "showgrid": true,
             "showticklabels": true,
             "side": "left",
-            "tickfont": { "size": 12 },
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "tickmode": "auto",
             "type": "log",
             "zeroline": false
