@@ -309,6 +309,35 @@ describe("validate_graph of a heatmap graph", () => {
             );
         });
 
+        it("rejects an include_hidden of a side which copies the other side, which takes the other side's", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.columns.order_source = "SameOrder";
+                    graph.configuration.columns.include_hidden = false;
+                },
+                "graph.configuration.columns.include_hidden",
+                "can't specify heatmap graph.configuration.columns.include_hidden\n" +
+                    "for graph.configuration.columns.order_source: SameOrder",
+                square_heatmap_graph(),
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.rows.tree_source = "ClusteredTree";
+                    graph.configuration.columns.tree_source = "SameTree";
+                    graph.configuration.columns.include_hidden = false;
+                },
+                "graph.configuration.columns.include_hidden",
+                "can't specify heatmap graph.configuration.columns.include_hidden\n" +
+                    "for graph.configuration.columns.tree_source: SameTree",
+                square_heatmap_graph(),
+            );
+            // The other side's include_hidden applies to both sides.
+            assert_valid((graph) => {
+                graph.configuration.columns.order_source = "SameOrder";
+                graph.configuration.rows.include_hidden = false;
+            }, square_heatmap_graph());
+        });
+
         it("requires the values of a pre-squared slant to be at least 0, the first negative one row by row", () => {
             assert_valid((graph) => {
                 graph.configuration.rows.order_source = "SlantedPreSquaredOrder";
@@ -540,6 +569,26 @@ describe("validate_graph of a heatmap graph", () => {
                 graph.data.rows.entities.mask = [true, false, true];
                 graph.configuration.rows.include_hidden = false;
             });
+            // Columns which copy the rows are hidden by the rows' mask.
+            assert_invalid(
+                (graph) => {
+                    graph.data.entries.matrix = [
+                        [0, 1, 2],
+                        [5, 5, 9],
+                        [8, 9, 10],
+                    ];
+                    graph.configuration.rows.tree_source = "ClusteredTree";
+                    graph.configuration.rows.metric = "CorrelationMetric";
+                    graph.data.rows.entities.mask = [true, true, false];
+                    graph.configuration.rows.include_hidden = false;
+                    graph.configuration.columns.order_source = "SameOrder";
+                },
+                "graph.data.entries.matrix",
+                "constant row 1 of graph.data.entries.matrix\n" +
+                    "for graph.configuration.rows.metric: CorrelationMetric\n" +
+                    "without the columns hidden by graph.data.rows.entities.mask",
+                square_heatmap_graph(),
+            );
             // The values are seen as Float32 values, so these are equal.
             assert_invalid(
                 (graph) => {

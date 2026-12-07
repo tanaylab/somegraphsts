@@ -473,15 +473,21 @@ export function heatmap_sides_sources(graph: HeatmapGraph): Readonly<Record<Heat
     };
 }
 
+// The side whose mask and `include_hidden` cut a side: the other side, if the side copies it, or else the side itself.
+function mask_owner(sources_per_side: Readonly<Record<HeatmapSide, SideSources>>, side: HeatmapSide): HeatmapSide {
+    return is_copy(sources_per_side[side]) ? other_side(side) : side;
+}
+
 // The mask which leaves the hidden entries of a side out of the placement, or `null` if they take part (see
-// `HeatmapSideConfiguration.include_hidden`). A side with a given tree is never cut, and a side which copies the other
-// side is cut as the other side is.
+// `HeatmapSideConfiguration.include_hidden`). A side which copies the other side is cut as the other side is. If it has
+// a given tree, the tree still keeps all the entries, and is ordered toward the other side's full final order. A side
+// which doesn't copy is cut by its own mask, unless it has a given tree.
 function placement_mask(
     graph: HeatmapGraph,
     sources_per_side: Readonly<Record<HeatmapSide, SideSources>>,
     side: HeatmapSide,
 ): readonly boolean[] | null {
-    const owner = is_copy(sources_per_side[side]) ? other_side(side) : side;
+    const owner = mask_owner(sources_per_side, side);
     if (graph.configuration[owner].include_hidden || sources_per_side[owner].tree_source === "GivenTree") {
         return null;
     }
@@ -526,7 +532,8 @@ function validate_distanced_entries(
             const without_hidden =
                 features_mask === null
                     ? ""
-                    : `\nwithout the ${other} hidden by ${location(["data", other, "entities", "mask"])}`;
+                    : `\nwithout the ${other} hidden by ` +
+                      location(["data", mask_owner(sources_per_side, other), "entities", "mask"]);
             throw new InvalidGraphError(
                 where,
                 `${metric === "CosineMetric" ? "all-zero" : "constant"} ${side === "rows" ? "row" : "column"} ` +
@@ -829,6 +836,17 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
             `with ${source_text(inputs.side, "order_source", inputs.sources.order_source)}\n` +
             `for ${source_text(other_side(inputs.side), "tree_source", inputs.other_sources.tree_source)}\n` +
             `with ${source_text(other_side(inputs.side), "order_source", inputs.other_sources.order_source)}`,
+    },
+    // A side which copies the other side takes the other side's `include_hidden`.
+    {
+        kind: "forbidden",
+        field: ["configuration", "include_hidden"],
+        is_specified: ({ side_configuration }) => !side_configuration.include_hidden,
+        applies: ({ sources }) => is_copy(sources),
+        reason: ({ side, side_configuration }) => {
+            const same = same_source(side_configuration);
+            return `for ${source_text(side, same?.field ?? "order_source", same?.value ?? null)}`;
+        },
     },
     {
         kind: "pointless",

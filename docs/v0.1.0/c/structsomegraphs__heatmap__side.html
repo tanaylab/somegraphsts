@@ -310,7 +310,7 @@ Data Fields</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Whether the hidden entries take part in the placement. If they don't, they are left out of the side's clustering or slant, and out of the data of the other side, unless the side has a given tree. A side which copies the other side (by <span class="tt"><a class="el" href="somegraphs_8h.html#a82533b7ec93b9605516d1610262d779ea11f2015780547f700422aa266082e441">SOMEGRAPHS_SAME_TREE</a></span> or <span class="tt"><a class="el" href="somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5a34e2fba2fa2adbef16883bf8b0595b76">SOMEGRAPHS_SAME_ORDER</a></span>) takes the other side's mask and choice instead of its own. </p>
+<p>Whether the hidden entries take part in the placement. If they don't, they are left out of the side's clustering or slant, and out of the data of the other side. A side with a given tree keeps them, unless it copies the other side. A side which copies the other side (by <span class="tt"><a class="el" href="somegraphs_8h.html#a82533b7ec93b9605516d1610262d779ea11f2015780547f700422aa266082e441">SOMEGRAPHS_SAME_TREE</a></span> or <span class="tt"><a class="el" href="somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5a34e2fba2fa2adbef16883bf8b0595b76">SOMEGRAPHS_SAME_ORDER</a></span>) takes the other side's mask and choice instead of its own, so it is cut as the other side is. Its given tree, if any, still has all the entries, and is ordered toward the other side's final order of all the entries. </p>
 
 </div>
 </div>

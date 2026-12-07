@@ -5574,11 +5574,13 @@ export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigu
  *
  * A side whose `include_hidden` is `false` leaves its hidden entries out of the placement: out of its own clustering or
  * slant, and out of the other side's data. Its hidden entries then come last in its order, each joining the root of
- * its tree at the height of the root. A given order (with no tree) and a given tree aren't changed by hiding. A side
- * which copies the other side (by `SameOrder` or `SameTree`) takes the other side's mask and `include_hidden`. A
- * copied tree is the other side's final tree, whose branches the copying side orders by its own order source. If the
- * other side's slant of the entries follows the copying side's final order, the copied tree is the other side's tree
- * as it was built (clustered or given) instead.
+ * its tree at the height of the root. A given order (with no tree) isn't changed by hiding. A side which doesn't copy
+ * the other side keeps its given tree as it is. A side which copies the other side (by `SameOrder` or `SameTree`) takes
+ * the other side's mask and `include_hidden`, so it is cut as the other side is. Its given tree, if any, still has all
+ * the entries, and is ordered toward the other side's final order of all the entries. A copied tree is the other
+ * side's final tree, whose branches the copying side orders by its own order source. If the other side's slant of the
+ * entries follows the copying side's final order, the copied tree is the other side's tree as it was built (clustered
+ * or given) instead.
  *
  * When both sides slant the entries with the same kind of weights, they are slanted together. A slant of a side whose
  * other side copies its order slants the entries in the same mode. Otherwise a slant of the entries follows the other

@@ -760,27 +760,184 @@ static void test_masked_given(void) {
     check_expected("MaskedGiven OneKept", ROWS, N_SQUARE);
 }
 
-// A side which copies the other side takes the other side's mask, not its own. A copied layout is the other side's.
-static void test_masked_same(void) {
+// The kept indices of an order of all the entries of a side, without its hidden ones, in that order.
+static void restrict_to_kept(unsigned index, unsigned n_entries, const unsigned *order, unsigned *kept_order) {
+    unsigned kept_index_of[MAX_ENTRIES];
+    unsigned n_kept = 0;
+    for (unsigned entry = 0; entry < n_entries; entry += 1) {
+        kept_index_of[entry] = n_kept;
+        n_kept += masks[index][entry] ? 1 : 0;
+    }
+    unsigned kept_position = 0;
+    for (unsigned position = 0; position < n_entries; position += 1) {
+        if (masks[index][order[position]]) {
+            kept_order[kept_position] = kept_index_of[order[position]];
+            kept_position += 1;
+        }
+    }
+}
+
+// The sources of the rows, which copy the columns, and of the columns, in a masks case of copies.
+struct copy_sources {
+    const char *name;
+    enum somegraphs_tree_source tree_source;
+    enum somegraphs_order_source order_source;
+    enum somegraphs_tree_source copied_tree_source;
+    enum somegraphs_order_source copied_order_source;
+};
+
+// Set the rows to copy the columns of the square entries, by the sources of a masks case of copies.
+static void reset_copy(const struct copy_sources *sources) {
+    reset_side(ROWS, sources->tree_source, sources->order_source);
+    reset_side(COLUMNS, sources->copied_tree_source, sources->copied_order_source);
+    sides[ROWS].given_order = given_order;
+    if (sources->tree_source == SOMEGRAPHS_GIVEN_TREE) {
+        give_tree(ROWS);
+    }
+}
+
+// Place the square entries, whose rows copy the columns, with the columns' hidden entries left out. The rows' own mask
+// is set too, and changes nothing. The rows are cut by the columns' mask: the placement is that of the heatmap without
+// the hidden entries on both sides, extended to them. Only a given tree of the rows isn't cut: it keeps all the rows,
+// and is ordered toward the columns' final order.
+static void check_masked_copy(const struct copy_sources *sources) {
     static const unsigned HIDDEN[2] = {0, 5};
+    static const unsigned OWN_HIDDEN[1] = {2};
+    const unsigned n_kept = N_SQUARE - 2;
+    bool is_given_tree = sources->tree_source == SOMEGRAPHS_GIVEN_TREE;
+    float all_entries[MAX_VALUES];
+    float kept_entries[MAX_VALUES];
+    unsigned kept_given_order[MAX_ENTRIES];
+    struct placement kept_placements[2];
+    char case_name[64];
+    memcpy(all_entries, entries, sizeof(float) * N_SQUARE * N_SQUARE);
+    hide(ROWS, N_SQUARE, 2, HIDDEN);
+    hide(COLUMNS, N_SQUARE, 2, HIDDEN);
+    remove_hidden(ROWS, N_SQUARE, N_SQUARE, kept_entries);
+    memcpy(entries, kept_entries, sizeof(float) * n_kept * N_SQUARE);
+    remove_hidden(COLUMNS, n_kept, N_SQUARE, kept_entries);
+    memcpy(entries, kept_entries, sizeof(float) * n_kept * n_kept);
+    if (is_given_tree) {
+        reset_side(ROWS, SOMEGRAPHS_NO_TREE, SOMEGRAPHS_SAME_ORDER);
+    } else {
+        restrict_to_kept(ROWS, N_SQUARE, given_order, kept_given_order);
+        sides[ROWS].given_order = kept_given_order;
+        sides[ROWS].mask = NULL;
+    }
+    sides[COLUMNS].mask = NULL;
+    snprintf(case_name, sizeof(case_name), "MaskedSame %s Removed", sources->name);
+    place_or_fail(case_name, n_kept, n_kept);
+    memcpy(kept_placements, placed, sizeof(kept_placements));
+    memcpy(entries, all_entries, sizeof(float) * N_SQUARE * N_SQUARE);
+
+    reset_copy(sources);
+    expect_extended(COLUMNS, N_SQUARE, &kept_placements[COLUMNS], sources->copied_tree_source != SOMEGRAPHS_NO_TREE);
+    if (is_given_tree) {
+        expected[ROWS] = given_tree;
+        reference_branches(square_features(ROWS), N_SQUARE, N_SQUARE, &sides[ROWS], expected[COLUMNS].order,
+                           &expected[ROWS]);
+    } else {
+        expect_extended(ROWS, N_SQUARE, &kept_placements[ROWS], sources->tree_source != SOMEGRAPHS_NO_TREE);
+    }
+    hide(ROWS, N_SQUARE, 1, OWN_HIDDEN);
+    hide(COLUMNS, N_SQUARE, 2, HIDDEN);
+    snprintf(case_name, sizeof(case_name), "MaskedSame %s Excluded", sources->name);
+    place_or_fail(case_name, N_SQUARE, N_SQUARE);
+    check_expected(case_name, ROWS, N_SQUARE);
+    check_expected(case_name, COLUMNS, N_SQUARE);
+}
+
+// The number of masks cases of copies.
+#define N_COPY_CASES 9
+
+// A side which copies the other side takes the other side's mask and choice, not its own (see `check_masked_copy`).
+static void test_masked_same(void) {
+    static const struct copy_sources CASES[N_COPY_CASES] = {
+        {
+            .name = "Order",
+            .tree_source = SOMEGRAPHS_NO_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .copied_order_source = SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER,
+        },
+        {
+            .name = "Tree",
+            .tree_source = SOMEGRAPHS_SAME_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .copied_order_source = SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER,
+        },
+        {
+            .name = "TreeGivenOrder",
+            .tree_source = SOMEGRAPHS_SAME_TREE,
+            .order_source = SOMEGRAPHS_GIVEN_ORDER,
+            .copied_tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .copied_order_source = SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER,
+        },
+        {
+            .name = "Clustered",
+            .tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .copied_order_source = SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER,
+        },
+        {
+            .name = "OrderTree",
+            .tree_source = SOMEGRAPHS_ORDER_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .copied_order_source = SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER,
+        },
+        {
+            .name = "GivenTree",
+            .tree_source = SOMEGRAPHS_GIVEN_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .copied_order_source = SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER,
+        },
+        {
+            .name = "SlantOrder",
+            .tree_source = SOMEGRAPHS_NO_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_NO_TREE,
+            .copied_order_source = SOMEGRAPHS_SLANTED_ORDER,
+        },
+        {
+            .name = "SlantClustered",
+            .tree_source = SOMEGRAPHS_CLUSTERED_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_NO_TREE,
+            .copied_order_source = SOMEGRAPHS_SLANTED_ORDER,
+        },
+        {
+            .name = "SlantGivenTree",
+            .tree_source = SOMEGRAPHS_GIVEN_TREE,
+            .order_source = SOMEGRAPHS_SAME_ORDER,
+            .copied_tree_source = SOMEGRAPHS_NO_TREE,
+            .copied_order_source = SOMEGRAPHS_SLANTED_ORDER,
+        },
+    };
     static const unsigned OWN_HIDDEN[1] = {2};
     uint32_t state = 5U;
     struct placement whole[2];
+    char case_name[64];
     fill_random(entries, N_SQUARE * N_SQUARE, &state);
-    for (unsigned tree_source = SOMEGRAPHS_NO_TREE; tree_source <= SOMEGRAPHS_SAME_TREE;
-         tree_source += SOMEGRAPHS_SAME_TREE) {
-        const char *case_name = tree_source == SOMEGRAPHS_NO_TREE ? "MaskedSame Order" : "MaskedSame Tree";
-        reset_side(ROWS, tree_source, SOMEGRAPHS_SAME_ORDER);
-        reset_side(COLUMNS, SOMEGRAPHS_CLUSTERED_TREE, SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER);
-        hide(COLUMNS, N_SQUARE, 2, HIDDEN);
+    for (unsigned entry = 0; entry < N_SQUARE; entry += 1) {
+        given_order[entry] = ((3 * entry) + 2) % N_SQUARE;
+    }
+    for (unsigned case_index = 0; case_index < N_COPY_CASES; case_index += 1) {
+        const struct copy_sources *sources = &CASES[case_index];
+        reset_copy(sources);
+        snprintf(case_name, sizeof(case_name), "MaskedSame %s Whole", sources->name);
         place_or_fail(case_name, N_SQUARE, N_SQUARE);
         memcpy(whole, placed, sizeof(whole));
         hide(ROWS, N_SQUARE, 1, OWN_HIDDEN);
+        snprintf(case_name, sizeof(case_name), "MaskedSame %s Own", sources->name);
         place_or_fail(case_name, N_SQUARE, N_SQUARE);
         memcpy(expected, whole, sizeof(whole));
-        check_expected(case_name, COLUMNS, N_SQUARE);
-        expected[ROWS] = whole[COLUMNS];
         check_expected(case_name, ROWS, N_SQUARE);
+        check_expected(case_name, COLUMNS, N_SQUARE);
+        check_masked_copy(sources);
     }
 }
 

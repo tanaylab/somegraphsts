@@ -436,9 +436,10 @@ struct somegraphs_heatmap_side {
     enum somegraphs_level subgroups_level;
     /**
      * Whether the hidden entries take part in the placement. If they don't, they are left out of the side's
-     * clustering or slant, and out of the data of the other side, unless the side has a given tree. A side which
-     * copies the other side (by `SOMEGRAPHS_SAME_TREE` or `SOMEGRAPHS_SAME_ORDER`) takes the other side's mask and
-     * choice instead of its own.
+     * clustering or slant, and out of the data of the other side. A side with a given tree keeps them, unless it
+     * copies the other side. A side which copies the other side (by `SOMEGRAPHS_SAME_TREE` or `SOMEGRAPHS_SAME_ORDER`)
+     * takes the other side's mask and choice instead of its own, so it is cut as the other side is. Its given tree, if
+     * any, still has all the entries, and is ordered toward the other side's final order of all the entries.
      */
     bool is_hidden_included;
 };

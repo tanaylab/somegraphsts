@@ -461,6 +461,40 @@ describe("place_heatmap", () => {
         assert.deepEqual(Array.from((await place_heatmap(graph)).rows.order), [2, 0, 3, 1]);
     });
 
+    it("keeps all the entries of a given tree whose side copies a side without its hidden entries", async () => {
+        // The rows 0 and 1, then 2, then 3, so no two branches tie toward any target.
+        const chain_tree = (): Tree =>
+            new Tree({
+                lefts: [0, 4, 5],
+                rights: [1, 2, 3],
+                heights: new Float64Array([0.1, 0.2, 0.30000000000000004]),
+                sizes: [2, 3, 4],
+                order: [0, 1, 2, 3],
+                linkage: "single",
+            });
+        const masked = (is_hidden_included: boolean, columns_tree_source: "ClusteredTree" | null): HeatmapGraph => {
+            const graph = square_heatmap_graph();
+            graph.data.rows.arrangement.hclust = chain_tree();
+            graph.configuration.rows.order_source = "SameOrder";
+            graph.configuration.columns.tree_source = columns_tree_source;
+            graph.data.columns.entities.mask = [true, true, false, true];
+            graph.configuration.columns.include_hidden = is_hidden_included;
+            return graph;
+        };
+        // The columns' own order isn't moved by hiding.
+        assert.deepEqual(
+            placement_arrays(await place_heatmap(masked(false, null))),
+            placement_arrays(await place_heatmap(masked(true, null))),
+        );
+        // The hidden column comes last in the clustered order, and the given tree of all the rows is ordered toward it.
+        const placement = await place_heatmap(masked(false, "ClusteredTree"));
+        assert.deepEqual(Array.from(placement.columns.order), [3, 1, 0, 2]);
+        assert.deepEqual(Array.from(placement.rows.order), [3, 1, 0, 2]);
+        const tree = placement.rows.hclust;
+        assert.ok(tree !== null);
+        assert.deepEqual(tree_clusters(tree), tree_clusters(chain_tree()));
+    });
+
     it("orders the entries by their order_by values, stably", async () => {
         const graph = heatmap_graph();
         graph.data.rows.arrangement.order_by.vector = new Float32Array([2, 1, 2, 0]);
