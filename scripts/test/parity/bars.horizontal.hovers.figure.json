@@ -17,7 +17,7 @@
         "font": { "family": "Lato, sans-serif" },
         "hoverlabel": { "align": "left" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 35, "r": 19, "t": 10 },
+        "margin": { "autoexpand": false, "b": 29, "l": 35, "r": 14, "t": 10 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

@@ -612,7 +612,10 @@ export function tick_labels_gap(font_size: number, is_vertical_axis: boolean): n
     return is_vertical_axis ? PLOTLY_Y_TICK_LABELS_GAP : (PLOTLY_X_TICK_LABELS_GAP * font_size) / 12;
 }
 
-/** How far the text of a Plotly annotation is from its anchor, in pixels: its `borderpad` plus its `borderwidth`. */
+/**
+ * How far the text of a Plotly annotation is from its anchor, in pixels: its `borderpad` plus its `borderwidth` (1 each
+ * in Plotly 4.1.1).
+ */
 export const PLOTLY_ANNOTATION_PADDING = 2;
 
 /** The pixels between an axis' tick labels and its title. */
@@ -1511,9 +1514,11 @@ function plain_ticks_affix(affix: string | null): string {
  * The ticks Plotly draws for a `scale` whose (scaled) values are in the `scaled_range`, when it aims at a number of
  * ticks: their scaled values, and their labels as far as their widths are concerned. This holds for a color bar and
  * for an axis. For a `Log10Base` scale they follow Plotly's rules for a log axis (see `log10_plotly_ticks`). For the
- * rest, Plotly picks the ticks of a linear axis (a step of 2, 5 or 10 times a power of 10), and each label is the wider
- * of its plain and its SI form, since the form Plotly picks isn't known. With `ticks_digits`, each label is the value
- * with these digits instead. Negative values have Plotly's minus sign.
+ * rest, Plotly picks the ticks of a linear axis (a step of 2, 5 or 10 times a power of 10). It shows each value with 2
+ * more decimals than the step's leading digit needs, less any trailing zeros. In its SI form, every label of the axis
+ * has the same power of 1000, from the larger end of the range (see `LINEAR_SI_SUFFIXES`). Each label is the wider of
+ * its plain and its SI form. With `ticks_digits`, each label is the value with these digits instead. Negative values
+ * have Plotly's minus sign.
  *
  * @param scale The configuration of the scale.
  * @param scaled_range The (scaled) range of the values.
@@ -1547,15 +1552,30 @@ export function plotly_ticks(
         places = single_value_places(scaled_range.minimum);
     } else {
         const ticks_range = plotly_ticks_range(scaled_range);
-        ({ values, places } = linear_ticks(ticks_range.minimum, ticks_range.maximum, span / n_ticks));
+        const ticks = linear_ticks(ticks_range.minimum, ticks_range.maximum, span / n_ticks);
+        values = ticks.values;
+        // Plotly's `tickround`, which may be negative.
+        places = 2 - Math.floor(Math.log10(ticks.step) + 0.01);
+    }
+
+    const largest = Math.max(Math.abs(scaled_range.minimum), Math.abs(scaled_range.maximum));
+    const range_exponent = largest === 0 ? 0 : Math.floor(Math.log10(largest) + 0.01);
+    let si_thousands = range_exponent > 3 ? Math.round((range_exponent - 1) / 3) : 0;
+    if (si_thousands > LINEAR_SI_SUFFIXES.length) {
+        si_thousands = 0;
     }
 
     const ticks_digits = scale.ticks_digits;
     const labels = values.map((value) => {
         let label: string;
         if (ticks_digits === null) {
-            const plain = decimal_text(value, places);
-            const si = Math.abs(value) >= 1000 ? scale_value_label(SI_SCALE, value, places) : plain;
+            const plain = decimal_text(value, fewest_places(value, Math.max(0, places)));
+            let si = plain;
+            if (si_thousands > 0 && value !== 0) {
+                const mantissa = value / 10 ** (3 * si_thousands);
+                const mantissa_places = fewest_places(mantissa, Math.max(0, places + 3 * si_thousands));
+                si = decimal_text(mantissa, mantissa_places) + (LINEAR_SI_SUFFIXES[si_thousands - 1] as string);
+            }
             label = text_width(si, font_size, font_family) > text_width(plain, font_size, font_family) ? si : plain;
         } else {
             label = decimal_text(value, ticks_digits);
@@ -1577,12 +1597,12 @@ function plotly_ticks_range(range: Range): Range {
 
 // The ticks Plotly picks between a `minimum` and a `maximum` (of a range already widened by `plotly_ticks_range`) for
 // a `rough_step`: the multiples of a step of 2, 5 or 10 times a power of 10 (rounding the rough step up, as Plotly's
-// `roundUp`), and the decimal places the step needs.
+// `roundUp`), the step, and the decimal places the step needs.
 function linear_ticks(
     minimum: number,
     maximum: number,
     rough_step: number,
-): { readonly values: number[]; readonly places: number } {
+): { readonly values: number[]; readonly step: number; readonly places: number } {
     const power = Math.floor(Math.log10(rough_step));
     const multiplier = rough_step / 10 ** power;
     const step = (multiplier < 2 ? 2 : multiplier < 5 ? 5 : 10) * 10 ** power;
@@ -1592,7 +1612,7 @@ function linear_ticks(
     for (let index = first_index; index <= last_index; index += 1) {
         values.push(index * step);
     }
-    return { values, places: Math.max(0, -Math.floor(Math.log10(step))) };
+    return { values, step, places: Math.max(0, -Math.floor(Math.log10(step))) };
 }
 
 /**
@@ -1677,6 +1697,181 @@ export function rotated_label_extent(options: {
     } else {
         return { depth, before: along / 2, after: along / 2 };
     }
+}
+
+/**
+ * How far the tick labels of an axis showing a scaled range reach back past the start of its data (left of an x axis,
+ * below a y axis), in pixels: the most that any label Plotly may pick reaches from its tick toward the start, at the
+ * axis' angle, less its tick's distance from the start along the least length of the data (a lower bound, as for
+ * {@link add_labels}). It is 0 if none reaches past the start.
+ *
+ * @param axis_configuration The configuration of the axis.
+ * @param scaled_range The (scaled) range the axis shows.
+ * @param options Whether the axis is vertical, the least length of its data in pixels, and the font family of its tick
+ * labels.
+ * @returns The reach in pixels.
+ */
+export function tick_labels_reach_before_start(
+    axis_configuration: AxisConfiguration,
+    scaled_range: Range,
+    options: { readonly is_vertical_axis: boolean; readonly least_length: number; readonly font_family: string },
+): number {
+    const { is_vertical_axis, least_length, font_family } = options;
+    if (!axis_configuration.show_ticks) {
+        return 0;
+    }
+    const font_size = axis_configuration.ticks_font_size;
+    const { widths, positions } = axis_ticks_candidates(axis_configuration.scale, scaled_range, font_size, font_family);
+    const screen_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
+    let reach = 0;
+    widths.forEach((width, index) => {
+        const extent = rotated_label_extent({ width, height: font_size, screen_angle, is_vertical_axis });
+        const reach_toward_start = is_vertical_axis ? extent.after : extent.before;
+        reach = Math.max(reach, reach_toward_start - (positions[index] as number) * least_length);
+    });
+    return reach;
+}
+
+/** A point in screen pixels: x to the right, and y down. */
+export type ScreenPoint = readonly [number, number];
+
+// How far the baseline of an x tick label is from the axis' line beyond the label's font size, in pixels (measured
+// with Plotly 4.1.1).
+const PLOTLY_X_TICK_LABELS_BASELINE = 1;
+
+// How far the end of a y tick label is from the axis' line, in pixels: half the line's width (Plotly's
+// `labelStandoff`).
+const PLOTLY_Y_TICK_LABELS_END = 0.5;
+
+// How far the baseline of a y tick label is below its tick, as a fraction of the label's font size (Plotly's
+// `MID_SHIFT`).
+const PLOTLY_Y_TICK_LABELS_BASELINE = 0.35;
+
+// The center of the box of a tick label `width` pixels wide and `font_size` tall, drawn at a slanted `screen_angle`
+// (not 0, 90 or -90) beside an axis (vertical if `is_vertical_axis`). It is relative to the label's tick on the axis'
+// line. Plotly puts a point of the label's baseline at a fixed offset from its tick. This point is the start of the
+// text for a positive angle on an x axis, and its end otherwise. Plotly then rotates the label about the point half a
+// font above this one.
+function slanted_tick_label_center(options: {
+    readonly width: number;
+    readonly font_size: number;
+    readonly screen_angle: number;
+    readonly is_vertical_axis: boolean;
+}): ScreenPoint {
+    const { width, font_size, screen_angle, is_vertical_axis } = options;
+    if (screen_angle === -90 || screen_angle === 0 || screen_angle === 90) {
+        throw new Error(`internal error: a slanted tick label at ${String(screen_angle)}`); // UNTESTED
+    }
+    let pivot: ScreenPoint;
+    let text_sign: number;
+    if (is_vertical_axis) {
+        pivot = [-PLOTLY_Y_TICK_LABELS_END, (PLOTLY_Y_TICK_LABELS_BASELINE - 0.5) * font_size];
+        text_sign = -1;
+    } else {
+        pivot = [0, PLOTLY_X_TICK_LABELS_BASELINE + font_size / 2];
+        text_sign = screen_angle > 0 ? 1 : -1;
+    }
+    const half_text = (text_sign * width) / 2;
+    return [pivot[0] + half_text * cosd(screen_angle), pivot[1] + half_text * sind(screen_angle)];
+}
+
+// The shifts of a second box along the `step` (a unit vector in screen pixels) during which it is closer than the
+// `clearance` to a first box. Both boxes are `height` tall and drawn at the same slanted `screen_angle`. The first is
+// `first_width` wide around its `first_center`, and the second is `second_width` wide around its `second_center`. The
+// shifts form an open interval. This is `null` if the boxes are never that close.
+function slanted_boxes_overlap_shifts(options: {
+    readonly first_center: ScreenPoint;
+    readonly first_width: number;
+    readonly second_center: ScreenPoint;
+    readonly second_width: number;
+    readonly height: number;
+    readonly screen_angle: number;
+    readonly step: ScreenPoint;
+    readonly clearance: number;
+}): readonly [number, number] | null {
+    const { first_center, second_center, screen_angle, step, clearance } = options;
+    const along: ScreenPoint = [cosd(screen_angle), sind(screen_angle)];
+    const across: ScreenPoint = [-sind(screen_angle), cosd(screen_angle)];
+    const delta: ScreenPoint = [second_center[0] - first_center[0], second_center[1] - first_center[1]];
+    let low = -Infinity;
+    let high = Infinity;
+    for (const [direction, half_size] of [
+        [along, (options.first_width + options.second_width) / 2 + clearance],
+        [across, options.height + clearance],
+    ] as const) {
+        const slope = step[0] * direction[0] + step[1] * direction[1];
+        if (slope === 0) {
+            throw new Error(`internal error: a step along the side of a box at ${String(screen_angle)}`); // UNTESTED
+        }
+        const position = delta[0] * direction[0] + delta[1] * direction[1];
+        const first_end = (-half_size - position) / slope;
+        const second_end = (half_size - position) / slope;
+        low = Math.max(low, Math.min(first_end, second_end));
+        high = Math.min(high, Math.max(first_end, second_end));
+    }
+    return low < high ? [low, high] : null;
+}
+
+/**
+ * The shifts of the data of an axis during which a slanted tick label is closer than a clearance to a label beside the
+ * start of the data. A shift moves the data away from the label. The label is drawn at the same angle as the tick
+ * labels. Its center is relative to the start of the data on the axis' line. Each tick label Plotly may pick is placed
+ * along the least length of the data (a lower bound, as for {@link add_labels}).
+ *
+ * @param axis_configuration The configuration of the axis.
+ * @param scaled_range The (scaled) range the axis shows.
+ * @param options Whether the axis is vertical, the least length of its data in pixels, the center of the label, its
+ * width in pixels, the clearance in pixels, and the font family of the tick labels.
+ * @returns The intervals of the shifts (each open), one per tick label which may come that close.
+ */
+export function slanted_tick_labels_overlap_shifts(
+    axis_configuration: AxisConfiguration,
+    scaled_range: Range,
+    options: {
+        readonly is_vertical_axis: boolean;
+        readonly least_length: number;
+        readonly label_center: ScreenPoint;
+        readonly label_width: number;
+        readonly clearance: number;
+        readonly font_family: string;
+    },
+): (readonly [number, number])[] {
+    const { is_vertical_axis, least_length, label_center, label_width, clearance, font_family } = options;
+    const overlap_shifts: (readonly [number, number])[] = [];
+    if (axis_configuration.show_ticks) {
+        const font_size = axis_configuration.ticks_font_size;
+        const screen_angle = axis_screen_ticks_angle(axis_configuration.ticks_angle, is_vertical_axis);
+        const step: ScreenPoint = is_vertical_axis ? [0, -1] : [1, 0];
+        const { widths, positions } = axis_ticks_candidates(
+            axis_configuration.scale,
+            scaled_range,
+            font_size,
+            font_family,
+        );
+        widths.forEach((width, index) => {
+            const tick_distance = (positions[index] as number) * least_length;
+            const [center_x, center_y] = slanted_tick_label_center({
+                width,
+                font_size,
+                screen_angle,
+                is_vertical_axis,
+            });
+            const overlap = slanted_boxes_overlap_shifts({
+                first_center: label_center,
+                first_width: label_width,
+                second_center: [center_x + tick_distance * step[0], center_y + tick_distance * step[1]],
+                second_width: width,
+                height: font_size,
+                screen_angle,
+                step,
+                clearance,
+            });
+            if (overlap !== null) {
+                overlap_shifts.push(overlap);
+            }
+        });
+    }
+    return overlap_shifts;
 }
 
 /**
@@ -2637,6 +2832,10 @@ function linear_candidates_of(minimum_value: number, maximum_value: number): Sca
 // The SI suffixes for the powers of 1000, as Plotly log axes use them (with `exponentformat = "SI"`).
 const SI_SUFFIXES = ["k", "M", "G", "T", "P", "E"] as const;
 
+// The SI suffixes for the powers of 1000, as Plotly linear axes use them, up to 10^12. Their default `exponentformat`
+// is "B", which writes "B" for 10^9. Beyond 10^14 they write powers of 10 instead.
+const LINEAR_SI_SUFFIXES = ["k", "M", "B", "T"] as const;
+
 /**
  * The label of a value of a scale with a number of decimal places: with SI suffixes for a `Log10Base` scale, and with
  * the base as a prefix for a `Log2Base` scale.
@@ -2712,11 +2911,17 @@ function log10_candidates(scaled_minimum: number, scaled_maximum: number): Scale
  * @returns The number of decimal places.
  */
 export function single_value_places(value: number): number {
-    let places = value === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(Math.abs(value))));
-    while (places > 0 && rounded(value, places - 1) === rounded(value, places)) {
-        places -= 1;
+    return fewest_places(value, value === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(Math.abs(value)))));
+}
+
+// The fewest decimal places, up to `places`, which show a `value` as rounding it to `places` would. These are the
+// `places` less the trailing zeros of the rounded value.
+function fewest_places(value: number, places: number): number {
+    let fewest = places;
+    while (fewest > 0 && rounded(value, fewest - 1) === rounded(value, fewest)) {
+        fewest -= 1;
     }
-    return places;
+    return fewest;
 }
 
 // A value rounded to a number of decimal places.
@@ -3509,7 +3714,9 @@ export function collect_hidden_range(
  * even.
  *
  * The `n_annotations` (of the other axis) are each `annotation_size` along this axis. A negative `index` is the negated
- * (1-based) index of an annotation, rather than of a sub-graph.
+ * (1-based) index of an annotation, rather than of a sub-graph. The `extra_data_gap` widens the gap between the
+ * annotations and the data beyond the annotations' own gap (e.g. so a tick label of the data's axis doesn't reach the
+ * annotations).
  *
  * The `dendogram_size` (of the other axis, if any) is along this axis, at the far end of it. An `index` of 0 is the
  * dendrogram, rather than a sub-graph.
@@ -3527,6 +3734,8 @@ export interface SubGraph {
     readonly n_annotations: number;
     /** The size of each annotation, and the gap after it, in pixels (if there are annotations). */
     readonly annotation_size: AnnotationSize | null;
+    /** The extra pixels between the annotations and the data (by default, 0). */
+    readonly extra_data_gap?: number;
     /** The size of the dendrogram, in pixels (by default, 0 for none). */
     readonly dendogram_size?: number;
 }
@@ -3551,15 +3760,17 @@ export function n_sub_graph_gaps(n_graphs: number, is_mirrored: boolean): number
  * each with what it is (see {@link DataSizing}).
  *
  * @param options The number of annotations, the size of each annotation and the gap after it (if there are
- * annotations), and the size of the dendrogram (0, the default, for none).
+ * annotations), the extra gap between the annotations and the data (0, the default, for none), and the size of the
+ * dendrogram (0, the default, for none).
  * @returns The pixels spent.
  */
 export function sub_graphs_overheads(options: {
     readonly n_annotations: number;
     readonly annotation_size: AnnotationSize | null;
+    readonly extra_data_gap?: number;
     readonly dendogram_size?: number;
 }): PixelsSpent {
-    const { n_annotations, annotation_size, dendogram_size = 0 } = options;
+    const { n_annotations, annotation_size, extra_data_gap = 0, dendogram_size = 0 } = options;
     const overheads: (readonly [string, number])[] = [];
     if (n_annotations > 0 && annotation_size !== null) {
         const { size, gap } = annotation_size;
@@ -3567,6 +3778,9 @@ export function sub_graphs_overheads(options: {
             `${String(n_annotations)} annotations of ${String(size)} + ${String(gap)}`,
             n_annotations * (size + gap),
         ]);
+        if (extra_data_gap > 0) {
+            overheads.push(["gap of the annotations from the first tick label", extra_data_gap]);
+        }
     }
     if (dendogram_size > 0) {
         overheads.push(["dendogram", dendogram_size]);
@@ -3645,7 +3859,8 @@ function sub_graph_offsets(sub_graph: SubGraph, whole: number, pixel: number): [
     }
 
     if (index > 0) {
-        let start_offset = n_annotations === 0 || is_spine ? 0 : annotations_length;
+        let start_offset =
+            n_annotations === 0 || is_spine ? 0 : annotations_length + (sub_graph.extra_data_gap ?? 0) * pixel;
         let graphs_total_length =
             whole - start_offset - n_sub_graph_gaps(n_graphs, is_mirrored) * graphs_gap - dendogram_length;
         if (is_spine) {

@@ -63,14 +63,14 @@
     "layout": {
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 53, "r": 19, "t": 10 },
+        "margin": { "autoexpand": false, "b": 29, "l": 53, "r": 14, "t": 10 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
         "xaxis": {
             "automargin": true,
-            "domain": [0.0, 0.49203821644186974],
+            "domain": [0.0, 0.4921011058613658],
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
             "showgrid": true,
@@ -80,7 +80,7 @@
         },
         "xaxis2": {
             "automargin": true,
-            "domain": [0.5079617835581303, 1.0],
+            "domain": [0.5078988941386342, 1.0],
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
             "showgrid": true,

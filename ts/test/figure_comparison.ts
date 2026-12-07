@@ -39,6 +39,12 @@ export const COLOR_PATHS: readonly ColorPath[] = [
             "Float32, so a blend which lands on an exact rounding tie may round the other way. Ours is the color " +
             "which Plotly's own `makeColorScaleFunc` draws.",
     },
+    {
+        path: "layout.annotations[*].hoverlabel.bgcolor",
+        reason:
+            "A label hovers in the color of its point. This color may differ by the same rounding tie as the color " +
+            "of its font.",
+    },
 ];
 
 // A deliberate difference of our figure of a fixture from SomeGraphs.jl's: the fixture, the path (written as
@@ -142,41 +148,15 @@ const TEXT_WIDTHS_REASON =
     "padding holds the legend's width. And `\u2264 3` is 7 pixels narrower: SomeGraphs.jl's table lacks `\u2264`, " +
     "so it counted as its widest character.";
 
+// Why the size of a figure drawn at the size of an image is stated.
+const DRAWN_SIZE_REASON =
+    "SomeGraphs.jl drew the figure as an image (`StaticFigure`) at Plotly's default size, which its layout leaves " +
+    "implicit. The test gives ours the same size (see `DRAWN_SIZES`), which its layout states.";
+
 // The deliberate differences of a fixture whose texts have other widths: our value at each path.
 function text_widths_differences(fixture: string, values: Readonly<Record<string, number>>): DeliberateDifference[] {
     return Object.entries(values).map(([path, value]) => ({ fixture, path, value, reason: TEXT_WIDTHS_REASON }));
 }
-
-// Why a label of a point has a hover.
-const LABEL_HOVERS_REASON =
-    "SomeGraphs.jl 21e0bc40 gives each label of a point its point's hover text, on its point's color, so hovering " +
-    "the label shows what hovering the point shows. The fixture was captured from SomeGraphs.jl 6b2a868f, before it.";
-
-// The names of the labeled points of the fixtures of labels, in the order of their annotations. Their points have no
-// hover lines, so these are also their hover texts.
-const LABELED_POINTS_NAMES = ["A", "C", "E", "I", "K"];
-
-// The deliberate differences of a fixture of labels, whose annotations are the labels of the `LABELED_POINTS_NAMES`:
-// the hover text of each label, and the color of its hover label (by the order of the labels).
-function label_hovers_differences(fixture: string, colors: readonly string[]): DeliberateDifference[] {
-    return LABELED_POINTS_NAMES.flatMap((name, label_index) => [
-        {
-            fixture,
-            path: `layout.annotations[${String(label_index)}].hovertext`,
-            value: name,
-            reason: LABEL_HOVERS_REASON,
-        },
-        {
-            fixture,
-            path: `layout.annotations[${String(label_index)}].hoverlabel`,
-            value: { bgcolor: colors[label_index] },
-            reason: LABEL_HOVERS_REASON,
-        },
-    ]);
-}
-
-// The color of every point of the fixtures of labels whose points are in Plotly's first default color.
-const DEFAULT_LABEL_COLORS = ["#1f77b4", "#1f77b4", "#1f77b4", "#1f77b4", "#1f77b4"];
 
 // The deliberate differences of our figures from SomeGraphs.jl's.
 export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
@@ -298,15 +278,26 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         value: {
             dtype: "f4",
             bdata:
-                "MzMDQDMzg0BmZoY/ZmYGQAAAwH8AAMB/CteDPwrXA0CF6wFAheuBQAAAwH8AAMB/XI8CQFyPgkC4HoU/uB4FQAAAwH8" +
-                "AAMB/rkeBP65HAUDXowBA16OAQAAAwH8AAMB/rkcBQK5HgUBcj4I/XI8CQAAAwH8AAMB/AACAPwAAAEAAAABAAACAQA==",
+                "MzMDQDMzg0BmZoY/ZmYGQAAAwH8AAMB/uB6FP7geBUBcjwJAXI+CQAAAwH8AAMB/hesBQIXrgUAK14M/CtcDQAAAwH8" +
+                "AAMB/XI+CP1yPAkCuRwFArkeBQAAAwH8AAMB/16MAQNejgECuR4E/rkcBQAAAwH8AAMB/AACAPwAAAEAAAABAAACAQA==",
             shape: "17,2",
         },
         reason: FLOAT32_CELLS_REASON,
     },
+    ...(
+        [
+            ["width", 700],
+            ["height", 450],
+        ] as const
+    ).map(([field, value]) => ({
+        fixture: "points.same_scale.page",
+        path: `layout.${field}`,
+        value,
+        reason: DRAWN_SIZE_REASON,
+    })),
     ...text_widths_differences("bars.horizontal.categorical.legend", {
-        "layout.xaxis.domain[1]": 0.027633851468048358,
-        "layout.xaxis2.domain[0]": 0.031088082901554404,
+        "layout.xaxis.domain[1]": 0.0274442538593482,
+        "layout.xaxis2.domain[0]": 0.03945111492281304,
     }),
     ...text_widths_differences("bars.vertical.categorical.legend", { "layout.bargap": 0.014311270125223614 }),
     ...text_widths_differences("heatmap.annotations.automatic", {
@@ -321,31 +312,22 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     ...text_widths_differences("points.sizes.legend.minimum", { "layout.margin.r": 83 }),
     ...text_widths_differences("series_bars.horizontal.categorical.legend", {
         "layout.xaxis.domain[1]": 0.0274442538593482,
-        "layout.xaxis2.domain[0]": 0.030874785591766724,
+        "layout.xaxis2.domain[0]": 0.03430531732418525,
     }),
     ...text_widths_differences("series_bars.horizontal.gap.categorical.legend", {
         "layout.xaxis.domain[1]": 0.0274442538593482,
-        "layout.xaxis2.domain[0]": 0.030874785591766724,
-        "layout.xaxis2.domain[1]": 0.4982847341337907,
-        "layout.xaxis3.domain[0]": 0.532590051457976,
+        "layout.xaxis2.domain[0]": 0.03430531732418525,
+        "layout.xaxis3.domain[0]": 0.5343053173241852,
     }),
     ...text_widths_differences("series_bars.horizontal.values.categorical.legend", {
         "layout.xaxis.domain[1]": 0.0274442538593482,
-        "layout.xaxis2.domain[0]": 0.030874785591766724,
+        "layout.xaxis2.domain[0]": 0.03430531732418525,
     }),
     ...text_widths_differences("series_bars.vertical.categorical.legend", { "layout.bargap": 0.03914590747330961 }),
     ...text_widths_differences("series_bars.vertical.gap.categorical.legend", { "layout.bargap": 0.03914590747330961 }),
     ...text_widths_differences("series_bars.vertical.values.categorical.legend", {
         "layout.bargap": 0.03914590747330961,
     }),
-    ...label_hovers_differences("points.labels", DEFAULT_LABEL_COLORS),
-    ...label_hovers_differences("points.labels.!line", DEFAULT_LABEL_COLORS),
-    ...label_hovers_differences("points.labels.any", DEFAULT_LABEL_COLORS),
-    ...label_hovers_differences("points.labels.boxed", DEFAULT_LABEL_COLORS),
-    ...label_hovers_differences("points.labels.categorical", ["red", "red", "red", "red", "red"]),
-    ...label_hovers_differences("points.labels.continuous", ["#dcdcdc", "#f5c39d", "#f5a069", "#c83c36", "#b20a1c"]),
-    ...label_hovers_differences("points.labels.named", ["#440154", "#414387", "#2a788e", "#7bd151", "#fde725"]),
-    ...label_hovers_differences("points.labels.strings", ["red", "blue", "orange", "purple", "brown"]),
 ];
 
 // A field which our figures add to every figure of a fixture, and SomeGraphs.jl's figures don't have: its path (the

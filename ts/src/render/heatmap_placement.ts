@@ -42,8 +42,9 @@ const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
  * slant, and out of the other side's data. Its hidden entries then come last in its order, each joining the root of
  * its tree at the height of the root. A given order (with no tree) and a given tree aren't changed by hiding. A side
  * which copies the other side (by `SameOrder` or `SameTree`) takes the other side's mask and `include_hidden`. A
- * copied tree is the other side's tree as it was built (clustered, around its target, or given), whose branches each
- * side orders by its own order source.
+ * copied tree is the other side's final tree, whose branches the copying side orders by its own order source. If the
+ * other side's slant of the entries follows the copying side's final order, the copied tree is the other side's tree
+ * as it was built (clustered or given) instead.
  *
  * When both sides slant the entries with the same kind of weights, they are slanted together. A slant of a side whose
  * other side copies its order slants the entries in the same mode. Otherwise a slant of the entries follows the other

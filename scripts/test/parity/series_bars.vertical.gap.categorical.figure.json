@@ -81,7 +81,7 @@
         },
         "yaxis2": {
             "automargin": true,
-            "domain": [0.04285714449360967, 0.4976190479937941],
+            "domain": [0.05238095438107848, 0.5023809529375285],
             "gridcolor": "lightgrey",
             "range": [0.0, 50.0],
             "showgrid": true,
@@ -91,7 +91,7 @@
         },
         "yaxis3": {
             "automargin": true,
-            "domain": [0.5452380964998156, 1.0],
+            "domain": [0.55000000144355, 1.0],
             "gridcolor": "lightgrey",
             "range": [0.0, 100.0],
             "showgrid": true,

@@ -608,14 +608,14 @@ interface SourcedSide {
 }
 
 // Whether a side slants the entries alone, so it follows the other side's final order: they aren't slanted jointly
-// with the other side (with the same weights), nor in the same mode (when the other side copies this side's order).
+// with the other side (which slants the entries too), nor in the same mode (when the other side copies this side's
+// order).
 function is_entries_slant_following(side: SourcedSide, other: SourcedSide): boolean {
-    const order_source = side.sources.order_source;
     return (
-        is_slanted_order(order_source) &&
+        is_slanted_order(side.sources.order_source) &&
         side.side_data.arrangement.arrange_by === null &&
         other.sources.order_source !== "SameOrder" &&
-        (other.sources.order_source !== order_source || other.side_data.arrangement.arrange_by !== null)
+        !(is_slanted_order(other.sources.order_source) && other.side_data.arrangement.arrange_by === null)
     );
 }
 
@@ -813,18 +813,19 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
         applies: ({ other_sources }) => other_sources.tree_source === null,
         reason: ({ side }) => `without a tree for the ${other_side(side)}`,
     },
-    // The other side's tree is built around its slant, which follows this side's final order, which needs that tree.
+    // The other side's slant follows this side's final order, so the other side's final tree depends on it. This is a
+    // cycle if the other side builds its tree around its slant, or if this side's order is the leaves of the tree.
     {
         kind: "forbidden",
         field: ["configuration", "tree_source"],
         value: () => "SameTree",
         is_specified: ({ sources }) => sources.tree_source === "SameTree" && sources.order_source !== "SameOrder",
         applies: ({ side_data, sources, other_side_data, other_sources }) =>
-            other_sources.tree_source === "OrderTree" &&
+            (other_sources.tree_source === "OrderTree" || sources.order_source === "GivenTreeOrder") &&
             is_entries_slant_following({ sources: other_sources, side_data: other_side_data }, { sources, side_data }),
         reason: (inputs) =>
             `with ${source_text(inputs.side, "order_source", inputs.sources.order_source)}\n` +
-            `for ${source_text(other_side(inputs.side), "tree_source", "OrderTree")}\n` +
+            `for ${source_text(other_side(inputs.side), "tree_source", inputs.other_sources.tree_source)}\n` +
             `with ${source_text(other_side(inputs.side), "order_source", inputs.other_sources.order_source)}`,
     },
     {

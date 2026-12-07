@@ -8362,10 +8362,11 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
  * builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
  *
- * A `SameTree` is the other side's tree as it was built (given, clustered, or around the target), before the other side
- * reordered its branches. Each side reorders the branches by its own order source. A `SameTree` with any order source
- * other than `SameOrder` can't copy an `OrderTree` built around a slant of the entries of the other side alone, since
- * that slant follows this side's final order.
+ * A `SameTree` is the other side's final tree, after the other side reordered its branches. This side then reorders the
+ * branches by its own order source. A slant of the entries of the other side alone follows this side's final order.
+ * Then a `SameTree` with any order source other than `SameOrder` is circular if the other side builds an `OrderTree`
+ * around that slant, or if this side's order source is `GivenTreeOrder`. Otherwise it copies the other side's tree as
+ * it was built (given or clustered).
  *
  * Both sources default to `null`, which infers them from what is given:
  *

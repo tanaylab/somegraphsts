@@ -1,5 +1,5 @@
 {
-    "commit": "12f2ea36d6e82642d45eb956ef76a1ca74954ab4",
+    "commit": "1dc18e0ff94919a20d60832d7670f7b5e83d5856",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -51,7 +51,7 @@
             "LogBase": ["Log10Base", "Log2Base"],
             "OrderSource": [
                 "GivenTreeOrder",
-                "OptimalTreeReorder",
+                "GruvaeusWainerTreeReorder",
                 "RCompatibleTreeReorder",
                 "GivenOrder",
                 "EntryOrder",
@@ -153,6 +153,7 @@
             "MatrixHoverLine",
             "MatrixHoverValues",
             "MatrixValuesData",
+            "MaybeFloatSize",
             "MaybePixelSize",
             "NAMED_COLOR_SCALES",
             "NUMBER_TEXTS_JAVASCRIPT",
@@ -945,6 +946,11 @@
                 },
                 {
                     "default": null,
+                    "name": "used_data",
+                    "type": "PixelRectangle"
+                },
+                {
+                    "default": null,
                     "name": "net_data",
                     "type": "GenericSize"
                 },
@@ -1638,6 +1644,18 @@
                     "default": "DEFAULT",
                     "name": "title",
                     "type": "str | None"
+                }
+            ],
+            "MaybeFloatSize": [
+                {
+                    "default": "None",
+                    "name": "width",
+                    "type": "float | None"
+                },
+                {
+                    "default": "None",
+                    "name": "height",
+                    "type": "float | None"
                 }
             ],
             "MaybePixelSize": [

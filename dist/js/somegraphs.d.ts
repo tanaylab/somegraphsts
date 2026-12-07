@@ -4006,10 +4006,11 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
  * builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
  *
- * A `SameTree` is the other side's tree as it was built (given, clustered, or around the target), before the other side
- * reordered its branches. Each side reorders the branches by its own order source. A `SameTree` with any order source
- * other than `SameOrder` can't copy an `OrderTree` built around a slant of the entries of the other side alone, since
- * that slant follows this side's final order.
+ * A `SameTree` is the other side's final tree, after the other side reordered its branches. This side then reorders the
+ * branches by its own order source. A slant of the entries of the other side alone follows this side's final order.
+ * Then a `SameTree` with any order source other than `SameOrder` is circular if the other side builds an `OrderTree`
+ * around that slant, or if this side's order source is `GivenTreeOrder`. Otherwise it copies the other side's tree as
+ * it was built (given or clustered).
  *
  * Both sources default to `null`, which infers them from what is given:
  *
@@ -5499,8 +5500,9 @@ export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigu
  * slant, and out of the other side's data. Its hidden entries then come last in its order, each joining the root of
  * its tree at the height of the root. A given order (with no tree) and a given tree aren't changed by hiding. A side
  * which copies the other side (by `SameOrder` or `SameTree`) takes the other side's mask and `include_hidden`. A
- * copied tree is the other side's tree as it was built (clustered, around its target, or given), whose branches each
- * side orders by its own order source.
+ * copied tree is the other side's final tree, whose branches the copying side orders by its own order source. If the
+ * other side's slant of the entries follows the copying side's final order, the copied tree is the other side's tree
+ * as it was built (clustered or given) instead.
  *
  * When both sides slant the entries with the same kind of weights, they are slanted together. A slant of a side whose
  * other side copies its order slants the entries in the same mode. Otherwise a slant of the entries follows the other

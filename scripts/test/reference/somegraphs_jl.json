@@ -1,5 +1,5 @@
 {
-    "commit": "6b2a868fdc13c3389f61c1861ceec47eeb794670",
+    "commit": "21e0bc40161d1eb7c08bbcaa29284e9c2d26f467",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -52,7 +52,7 @@
             "LogBase": ["Log10Base", "Log2Base"],
             "OrderSource": [
                 "GivenTreeOrder",
-                "OptimalTreeReorder",
+                "GruvaeusWainerTreeReorder",
                 "RCompatibleTreeReorder",
                 "GivenOrder",
                 "EntryOrder",
@@ -147,6 +147,7 @@
             "GivenTreeOrder",
             "Graph",
             "GraphSizes",
+            "GruvaeusWainerTreeReorder",
             "HeatmapBottomLeft",
             "HeatmapBottomRight",
             "HeatmapGraph",
@@ -194,7 +195,6 @@
             "MinimumPosition",
             "NAMED_COLOR_SCALES",
             "NUMBER_TEXTS_JAVASCRIPT",
-            "OptimalTreeReorder",
             "OrderSource",
             "OrderTree",
             "PartFields",
@@ -307,6 +307,8 @@
             "graph_to_html",
             "graph_to_image",
             "graph_to_json",
+            "heatmap_cell_size",
+            "heatmap_data_size",
             "heatmap_graph",
             "heatmap_placement",
             "line_graph",
@@ -1127,6 +1129,11 @@
                 {
                     "default": null,
                     "name": "data",
+                    "type": "PixelRectangle"
+                },
+                {
+                    "default": null,
+                    "name": "used_data",
                     "type": "PixelRectangle"
                 },
                 {
@@ -2602,6 +2609,11 @@
                     "default": "nothing",
                     "name": "annotation_size",
                     "type": "Maybe{AnnotationSize}"
+                },
+                {
+                    "default": "0",
+                    "name": "extra_data_gap",
+                    "type": "Int"
                 },
                 {
                     "default": "nothing",

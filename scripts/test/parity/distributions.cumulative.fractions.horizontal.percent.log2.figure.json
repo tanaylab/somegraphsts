@@ -80,7 +80,7 @@
     "layout": {
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 32, "r": 27, "t": 16 },
+        "margin": { "autoexpand": false, "b": 29, "l": 32, "r": 22, "t": 16 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

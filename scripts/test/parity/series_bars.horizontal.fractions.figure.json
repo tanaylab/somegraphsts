@@ -30,7 +30,7 @@
         "barmode": "relative",
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 19, "r": 19, "t": 10 },
+        "margin": { "autoexpand": false, "b": 29, "l": 14, "r": 14, "t": 10 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

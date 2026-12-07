@@ -161,7 +161,7 @@
         },
         "xaxis2": {
             "automargin": true,
-            "domain": [0.030821917578577995, 1.0],
+            "domain": [0.034246575087308884, 1.0],
             "gridcolor": "lightgrey",
             "range": [0.0, 150.0],
             "showgrid": true,

@@ -15,6 +15,12 @@ export interface MessageDifference {
 const NO_FIELD_REASON =
     "SomeGraphs.jl's message names no field. Ours names the field where it belongs in the sentence.";
 
+// Why a message of a value of an integer matrix differs.
+const INTEGER_MATRIX_REASON =
+    "SomeGraphs.jl's test gives an Int64 matrix, whose value its message writes as an integer. The wire has no " +
+    "64-bit integer dtype, so the fixture holds the matrix as float64. Ours writes its value as SomeGraphs.jl " +
+    "writes a Float64.";
+
 /** Our messages which differ from those of SomeGraphs.jl by more than their paths, by the names of their fixtures. */
 export const MESSAGE_DIFFERENCES: Readonly<Record<string, MessageDifference>> = {
     "heatmaps.invalid.layout.metric": {
@@ -26,6 +32,22 @@ export const MESSAGE_DIFFERENCES: Readonly<Record<string, MessageDifference>> = 
         reason:
             "A Gruvaeus-Wainer order of a given or copied tree uses the metric too. SomeGraphs.jl rejects such an " +
             "order, so its message names only the built trees.",
+    },
+    "heatmaps.invalid.slant.pre_squared.arrange_by": {
+        message:
+            "too low graph.data.rows.arrangement.arrange_by[1, 1]: -4.0\n" +
+            "is not at least: 0\n" +
+            "when using graph.configuration.rows.order_source: SlantedPreSquaredOrder",
+        path: "graph.data.rows.arrangement.arrange_by[1, 1]",
+        reason: INTEGER_MATRIX_REASON,
+    },
+    "heatmaps.invalid.slant.pre_squared.entries": {
+        message:
+            "too low graph.data.entries.matrix[1, 1]: -6.0\n" +
+            "is not at least: 0\n" +
+            "when using graph.configuration.rows.order_source: SlantedPreSquaredOrder",
+        path: "graph.data.entries.matrix[1, 1]",
+        reason: INTEGER_MATRIX_REASON,
     },
     "points.edges.continuous": {
         message: "continuous colors for graph.data.edges.colors.vector are not implemented",

@@ -65,10 +65,12 @@ import {
     SidesContent,
     single_value_places,
     sizes_legend_entries,
+    slanted_tick_labels_overlap_shifts,
     sub_graph_domain_coefficients,
     sub_graphs_gaps,
     sub_graphs_overheads,
     type SubGraph,
+    tick_labels_reach_before_start,
     validate_colors,
     validate_graph_bands,
     validate_matrix_colors,
@@ -435,13 +437,74 @@ describe("rotated_label_extent", () => {
     });
 });
 
+describe("tick_labels_reach_before_start", () => {
+    // The reach of the tick labels of a vertical axis of a range, along a least length of its data.
+    function reach(axis: AxisConfiguration, minimum: number, maximum: number, least_length: number): number {
+        return tick_labels_reach_before_start(
+            axis,
+            { minimum, maximum },
+            { is_vertical_axis: true, least_length, font_family: FONT_FAMILY },
+        );
+    }
+
+    it("reaches half a level label below a tick at the start", () => {
+        assert.equal(reach(new AxisConfiguration(), -1, 2, 100), 6);
+    });
+
+    it("reaches less by the distance of the first tick from the start", () => {
+        // The first tick (-1) is 1/16 of the range above its start.
+        assert.equal(reach(new AxisConfiguration(), -1.25, 2.75, 50), 6 - 50 / 16);
+        assert.equal(reach(new AxisConfiguration(), -1.25, 2.75, 100), 0);
+    });
+
+    it("doesn't reach without tick labels", () => {
+        assert.equal(reach(new AxisConfiguration({ show_ticks: false }), -1, 2, 100), 0);
+    });
+});
+
+describe("slanted_tick_labels_overlap_shifts", () => {
+    // The shifts of the data of a horizontal axis with labels at 45 degrees, during which they come closer than 2
+    // pixels to a label 30 pixels wide around a center.
+    function overlap_shifts(axis: AxisConfiguration, label_center: readonly [number, number]): number[][] {
+        return slanted_tick_labels_overlap_shifts(
+            axis,
+            { minimum: 0, maximum: 1 },
+            {
+                is_vertical_axis: false,
+                least_length: 100,
+                label_center,
+                label_width: 30,
+                clearance: 2,
+                font_family: FONT_FAMILY,
+            },
+        ).map((shifts) => [...shifts]);
+    }
+
+    const slanted_axis = new AxisConfiguration({ ticks_angle: 45 });
+
+    it("overlaps a label at the start until the data moves away from it", () => {
+        const shifts = overlap_shifts(slanted_axis, [0, 10]);
+        assert.ok(shifts.some(([low, high]) => (low as number) < 0 && 0 < (high as number)));
+    });
+
+    it("doesn't overlap a label far before the start, however far the data moves away from it", () => {
+        const shifts = overlap_shifts(slanted_axis, [-500, 10]);
+        assert.ok(shifts.length > 0);
+        assert.ok(shifts.every(([, high]) => (high as number) < 0));
+    });
+
+    it("doesn't overlap without tick labels", () => {
+        assert.deepEqual(overlap_shifts(new AxisConfiguration({ ticks_angle: 45, show_ticks: false }), [0, 10]), []);
+    });
+});
+
 describe("plotly_ticks", () => {
     const linear_scale = new ScaleConfiguration();
 
     it("steps by 2, 5 or 10 times a power of 10", () => {
         assert.deepEqual(plotly_ticks(linear_scale, { minimum: -0.15, maximum: 0.25 }, 5, 12, FONT_FAMILY), {
             values: [-0.1, 0, 0.1, 0.2],
-            labels: ["\u22120.1", "0.0", "0.1", "0.2"],
+            labels: ["\u22120.1", "0", "0.1", "0.2"],
         });
         assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0, maximum: 20_000 }, 5, 12, FONT_FAMILY).labels, [
             "0",
@@ -449,6 +512,32 @@ describe("plotly_ticks", () => {
             "10000",
             "15000",
             "20000",
+        ]);
+    });
+
+    it("drops the trailing zeros of the decimals, as Plotly does", () => {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: -1, maximum: 1 }, 5, 12, FONT_FAMILY).labels, [
+            "\u22121",
+            "\u22120.5",
+            "0",
+            "0.5",
+            "1",
+        ]);
+    });
+
+    it("writes the SI labels of an axis with the power of 1000 of the range, and the decimals Plotly needs", () => {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 10_000, maximum: 10_100 }, 5, 12, FONT_FAMILY).labels, [
+            "10000",
+            "10.05k",
+            "10100",
+        ]);
+    });
+
+    it("writes only the plain labels beyond 10^14", () => {
+        assert.deepEqual(plotly_ticks(linear_scale, { minimum: 0, maximum: 2e15 }, 4, 12, FONT_FAMILY).labels, [
+            "0",
+            "1000000000000000",
+            "2000000000000000",
         ]);
     });
 

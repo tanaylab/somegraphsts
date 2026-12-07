@@ -763,6 +763,40 @@ describe("graph_to_figure of a bars graph", () => {
         }
     });
 
+    it("keeps the title of an annotation clear of the tick labels of the value axis", () => {
+        // The pixels between the start of the plot and the start of the data, below the annotation's strip of 16 + 2.
+        function data_start(change: (graph: BarsGraph) => void): number {
+            const figure = changed_figure((graph) => {
+                graph.data.annotations = [annotation([1, 2, 3, 4], "A")];
+                change(graph);
+            });
+            const margin = figure.layout.margin as Record<string, number>;
+            const plot_height = 450 - (margin.t as number) - (margin.b as number);
+            const [domain_start] = (figure.layout.yaxis2 as Record<string, number[]>).domain as number[];
+            return Math.round((domain_start as number) * plot_height);
+        }
+
+        // The title reaches 6 pixels below the middle of its strip, and the tick label of -1 at the start of the data
+        // reaches 6 pixels below it. With the clearance of 2, they need 14 pixels, 4 more than the 10 between the
+        // middle of the strip and the data.
+        assert.equal(
+            data_start(() => undefined),
+            18 + 4,
+        );
+        assert.equal(
+            data_start((graph) => {
+                (graph.data.annotations[0] as AnnotationData).values.title = null;
+            }),
+            18,
+        );
+        assert.equal(
+            data_start((graph) => {
+                graph.configuration.value_axis.show_ticks = false;
+            }),
+            18,
+        );
+    });
+
     it("has no gaps between the bars at a gap of 0", () => {
         const figure = changed_figure((graph) => {
             graph.configuration.bars.gap = 0;

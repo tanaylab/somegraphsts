@@ -19,6 +19,7 @@ import {
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
 import {
+    cosd,
     hovered_point_index,
     is_categorical_axis,
     type MaybeRange,
@@ -26,6 +27,7 @@ import {
     type PlotlyFigure,
     type PlotlyObject,
     type Range,
+    sind,
     type Size,
     sub_graphs_gap,
     type TraceHover,
@@ -81,9 +83,11 @@ import {
     type PlotlyLayout,
     push_horizontal_bands_shapes,
     push_vertical_bands_shapes,
+    rotated_label_extent,
     scale_axis_value,
     scale_axis_values,
     scaled_zero,
+    type ScreenPoint,
     set_layout_axis,
     set_layout_colorscale,
     set_layout_legend,
@@ -91,11 +95,13 @@ import {
     shared_values_title,
     type SidePanelItem,
     SidesContent,
+    slanted_tick_labels_overlap_shifts,
     sub_graphs_gaps,
     sub_graphs_overheads,
     type SubGraph,
     type SubGraphs,
     tick_labels_gap,
+    tick_labels_reach_before_start,
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
@@ -247,13 +253,14 @@ function validate_bars_graph(graph: BarsGraph): void {
     validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
 }
 
-// The sizing of the data area of a bars graph. The annotations are stacked along the value axis, outside the data area.
-// The gaps between the bars are along the bar axis.
+// The sizing of the data area of a bars graph. The annotations are stacked along the value axis, outside the data area,
+// with their extra gap from the data (see `annotations_extra_gap`). The gaps between the bars are along the bar axis.
 function bars_data_sizing(graph: BarsGraph): DataSizing {
     const configuration = graph.configuration;
     const overheads = sub_graphs_overheads({
         n_annotations: displayed_annotations(graph.data.annotations, graph.data.annotations_order).length,
         annotation_size: configuration.annotations,
+        extra_data_gap: annotations_extra_gap(graph),
     });
     const gaps = bars_gaps(graph);
     const is_vertical = configuration.values_orientation === "VerticalValues";
@@ -312,7 +319,6 @@ function bars_graph_to_figure(
     const value_scale = configuration.value_axis.scale;
     const annotations_data = displayed_annotations(data.annotations, data.annotations_order);
     const sub_graphs = bars_sub_graphs(graph, annotations_data.length);
-    const implicit_values_range: MaybeRange = { minimum: null, maximum: null };
 
     // The values were validated to be numeric.
     const values = numeric_values(data.values) as NumberArray;
@@ -350,11 +356,7 @@ function bars_graph_to_figure(
         names,
         name: null,
         is_shown_in_legend: false,
-        implicit_values_range,
     });
-
-    collect_hidden_range(implicit_values_range, value_scale, scale_axis_values(value_scale, values, false), mask);
-    collect_zero_range(implicit_values_range, configuration.value_axis, configuration.bar_axis);
 
     const has_legend_only_traces = { value: false };
     const annotations_colors = push_annotations_traces(traces, {
@@ -375,7 +377,7 @@ function bars_graph_to_figure(
     return bars_figure(graph, free_size, traces, {
         has_hovers: entry_hover !== null,
         series_legend_labels: [],
-        implicit_values_range,
+        implicit_values_range: implicit_value_ranges(graph).common,
         specific_scaled_ranges: null,
         colors,
         annotations_data,
@@ -405,12 +407,14 @@ function bars_figure(
     return plotly_figure(traces, layout);
 }
 
-// The sub-graphs of a bar graph along its value axis, with `n_annotations`. A bars graph has a single graph. A series
-// bars graph has a value axis per series or per side of a pair (see `series_arrangement`).
+// The sub-graphs of a bar graph along its value axis, with `n_annotations` and their extra gap from the data (see
+// `annotations_extra_gap`). A bars graph has a single graph. A series bars graph has a value axis per series or per
+// side of a pair (see `series_arrangement`).
 function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): SubGraphs {
     const annotation_size = graph.configuration.annotations;
+    const extra_data_gap = annotations_extra_gap(graph);
     if (graph instanceof BarsGraph) {
-        return { n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size };
+        return { n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size, extra_data_gap };
     }
     const configuration = graph.configuration;
     return {
@@ -419,7 +423,126 @@ function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): SubGraphs 
         is_mirrored: configuration.mirrored,
         n_annotations,
         annotation_size,
+        extra_data_gap,
     };
+}
+
+// The pixels between a tick label of the value axis and the annotations, at the least.
+const TICK_LABEL_CLEARANCE = 2;
+
+// The pixels the annotations of a bar graph keep from its data, beyond their own gaps. They keep each annotation's
+// label at least `TICK_LABEL_CLEARANCE` from the tick labels of the value axis. A straight label (horizontal or
+// vertical) reaches toward the data. The tick labels reach back past the start of the data (see
+// `tick_labels_reach_before_start`). Both reaches and the clearance must fit between the label's strip and the data. A
+// slanted label is parallel to the tick labels, so it may also sit beside them (see
+// `slanted_tick_labels_overlap_shifts`). This is 0 without annotations, or when the graph is mirrored.
+function annotations_extra_gap(graph: AnyBarsGraph): number {
+    const configuration = graph.configuration;
+    const annotations_data = displayed_annotations(graph.data.annotations, graph.data.annotations_order);
+    if (annotations_data.length === 0 || (!(graph instanceof BarsGraph) && graph.configuration.mirrored)) {
+        return 0;
+    }
+    const font_family = configuration.figure.font_family;
+    const ranges = implicit_value_ranges(graph);
+    const first_range = ranges.specific === null ? ranges.common : (ranges.specific[0] as MaybeRange);
+    const value_axis = configuration.value_axis;
+    const scaled_range = final_scaled_range(first_range, value_axis.scale);
+    const is_vertical_axis = configuration.values_orientation === "VerticalValues";
+    const least_size = least_net_data_size(graph);
+    let least_length = is_vertical_axis ? least_size.height : least_size.width;
+    if (ranges.specific !== null) {
+        least_length /= ranges.specific.length;
+    }
+
+    const font_size = value_axis.ticks_font_size;
+    const screen_angle = annotation_label_screen_angle(value_axis.ticks_angle, is_vertical_axis);
+    const is_straight = screen_angle === -90 || screen_angle === 0 || screen_angle === 90;
+    const ticks_reach = is_straight
+        ? tick_labels_reach_before_start(value_axis, scaled_range, { is_vertical_axis, least_length, font_family })
+        : 0;
+    const annotation_size = configuration.annotations;
+    const n_annotations = annotations_data.length;
+    let extra_gap = 0;
+    const overlap_shifts: (readonly [number, number])[] = [];
+    annotations_data.forEach((annotation_data, annotation_index) => {
+        const title = annotation_data.values.title ?? annotation_data.colors.title;
+        if (title === null) {
+            return;
+        }
+        const width = text_width(title, font_size, font_family);
+        // How far the data starts from the middle of the annotation's strip, before any extra gap.
+        const distance =
+            (n_annotations - annotation_index) * (annotation_size.size + annotation_size.gap) -
+            annotation_size.size / 2;
+        if (is_straight) {
+            const extent = rotated_label_extent({ width, height: font_size, screen_angle, is_vertical_axis });
+            const label_reach = is_vertical_axis ? extent.before : extent.after;
+            extra_gap = Math.max(extra_gap, label_reach + ticks_reach + TICK_LABEL_CLEARANCE - distance);
+        } else {
+            const anchor: ScreenPoint = is_vertical_axis ? [0, distance] : [-distance, 0];
+            const [center_x, center_y] = slanted_annotation_label_center({
+                width,
+                font_size,
+                screen_angle,
+                is_vertical_axis,
+            });
+            overlap_shifts.push(
+                ...slanted_tick_labels_overlap_shifts(value_axis, scaled_range, {
+                    is_vertical_axis,
+                    least_length,
+                    label_center: [anchor[0] + center_x, anchor[1] + center_y],
+                    label_width: width,
+                    clearance: TICK_LABEL_CLEARANCE,
+                    font_family,
+                }),
+            );
+        }
+    });
+
+    // The least extra gap outside all the overlaps.
+    overlap_shifts.sort(([first_low, first_high], [second_low, second_high]) =>
+        first_low === second_low ? first_high - second_high : first_low - second_low,
+    );
+    for (const [low_shift, high_shift] of overlap_shifts) {
+        if (low_shift < extra_gap && extra_gap < high_shift) {
+            extra_gap = high_shift;
+        }
+    }
+    return Math.ceil(extra_gap);
+}
+
+// The screen angle of the label of an annotation. The label lines up with the tick labels of the value axis, which is
+// vertical if `is_vertical_axis`. The label is rotated like these tick labels. If their `ticks_angle` isn't set, a
+// label beside a vertical axis is horizontal. A label below a horizontal axis then stands up, so the labels of narrow
+// strips side by side don't overlap.
+function annotation_label_screen_angle(ticks_angle: number | null, is_vertical_axis: boolean): number {
+    if (ticks_angle === null) {
+        return is_vertical_axis ? 0 : -90;
+    }
+    return axis_screen_ticks_angle(ticks_angle, is_vertical_axis);
+}
+
+// The center of the label of an annotation, `width` pixels wide and `font_size` tall, drawn at a slanted `screen_angle`
+// beside a value axis (vertical if `is_vertical_axis`). It is relative to the label's anchor. Plotly rotates the
+// label's box (with its padding), and places the bounding box of the result by the anchors `push_plotly_annotation`
+// gives it. The label is in the middle of this bounding box.
+function slanted_annotation_label_center(options: {
+    readonly width: number;
+    readonly font_size: number;
+    readonly screen_angle: number;
+    readonly is_vertical_axis: boolean;
+}): ScreenPoint {
+    const { width, font_size, screen_angle, is_vertical_axis } = options;
+    const box_width = Math.round(width + 2 * PLOTLY_ANNOTATION_PADDING);
+    const box_height = Math.round(font_size + 2 * PLOTLY_ANNOTATION_PADDING);
+    const cosine = Math.abs(cosd(screen_angle));
+    const sine = Math.abs(sind(screen_angle));
+    const half_x_size = (box_width * cosine + box_height * sine) / 2;
+    const half_y_size = (box_width * sine + box_height * cosine) / 2;
+    if (is_vertical_axis) {
+        return [-half_x_size, screen_angle < 0 ? half_y_size : -half_y_size];
+    }
+    return [screen_angle > 0 ? half_x_size : -half_x_size, half_y_size];
 }
 
 // The sub-graph of a value axis (of a 1-based `index`) or of an annotation (the negated 1-based `index` of the
@@ -720,15 +843,16 @@ function is_annotations_spine(graph: SeriesBarsGraph, arrangement: SeriesArrange
 }
 
 // The sizing of the data area of a series bars graph. The annotations are stacked along the value axis, outside the
-// data area unless they are the spine between the two sides of a mirrored graph. The value axes are placed along the
-// value axis, with the gaps between them inside the data area. The gaps between the bars are along the bar axis. Each
-// separate sub-graph (a series, or a pair of series if mirrored) is at least the `minimal_size` along the value axis.
+// data area (with their extra gap from the data, see `annotations_extra_gap`) unless they are the spine between the two
+// sides of a mirrored graph. The value axes are placed along the value axis, with the gaps between them inside the data
+// area. The gaps between the bars are along the bar axis. The least net size is `least_net_data_size`.
 function series_bars_data_sizing(graph: SeriesBarsGraph): DataSizing {
     const configuration = graph.configuration;
     const arrangement = series_arrangement(graph);
     const annotations_overheads = sub_graphs_overheads({
         n_annotations: displayed_annotations(graph.data.annotations, graph.data.annotations_order).length,
         annotation_size: configuration.annotations,
+        extra_data_gap: annotations_extra_gap(graph),
     });
     const is_spine = is_annotations_spine(graph, arrangement);
     const overheads = is_spine ? [] : annotations_overheads;
@@ -742,23 +866,28 @@ function series_bars_data_sizing(graph: SeriesBarsGraph): DataSizing {
     ];
     const bar_gaps = bars_gaps(graph);
 
-    const sizing = default_data_sizing(configuration.figure);
-    let least_value_length = 0;
-    const sub_graphs = configuration.sub_graphs;
-    if (sub_graphs.separate) {
-        const n_sub_graphs = configuration.mirrored ? arrangement.n_axes / 2 : arrangement.n_axes;
-        least_value_length = n_sub_graphs * sub_graphs.minimal_size;
-    }
-    const { width, height } = sizing.least_net_size;
-
     const is_vertical = configuration.values_orientation === "VerticalValues";
     return {
         overheads: is_vertical ? { width: [], height: overheads } : { width: overheads, height: [] },
         gaps: is_vertical ? { width: bar_gaps, height: value_axes_gaps } : { width: value_axes_gaps, height: bar_gaps },
-        least_net_size: is_vertical
-            ? { width, height: Math.max(height, least_value_length) }
-            : { width: Math.max(width, least_value_length), height },
+        least_net_size: least_net_data_size(graph),
     };
+}
+
+// The least size of the net data area of a bar graph: the configured minimal net data size. Each separate sub-graph of
+// a series bars graph (a series, or a pair of series if mirrored) is at least the `minimal_size` along the value axis.
+function least_net_data_size(graph: AnyBarsGraph): Size {
+    const configuration = graph.configuration;
+    const { width, height } = default_data_sizing(configuration.figure).least_net_size;
+    if (graph instanceof BarsGraph || !graph.configuration.sub_graphs.separate) {
+        return { width, height };
+    }
+    const n_axes = series_arrangement(graph).n_axes;
+    const n_sub_graphs = graph.configuration.mirrored ? n_axes / 2 : n_axes;
+    const least_value_length = n_sub_graphs * graph.configuration.sub_graphs.minimal_size;
+    return configuration.values_orientation === "VerticalValues"
+        ? { width, height: Math.max(height, least_value_length) }
+        : { width: Math.max(width, least_value_length), height };
 }
 
 // The value axis of the other side of the same pair (of a 1-based `value_axis_index`), which shows the same range, so
@@ -792,7 +921,6 @@ function series_bars_graph_to_figure(
     const value_scale = configuration.value_axis.scale;
     const bar_axis_title = configuration.bar_axis.title;
     const stacking = configuration.stacking;
-    const is_mirrored = configuration.mirrored;
     const { series_indices, axis_indices, n_axes } = series_arrangement(graph);
     const annotations_data = displayed_annotations(data.annotations, data.annotations_order);
     const sub_graphs = bars_sub_graphs(graph, annotations_data.length);
@@ -804,16 +932,9 @@ function series_bars_graph_to_figure(
     const default_names = data.bars.names ?? Array.from({ length: n_bars }, (_value, index) => String(index + 1));
     const shared_hover = entities_hover(data.bars, bar_axis_title);
 
-    // The hidden bars take part in the ranges (unless the axis says otherwise). Unstacked, the ranges cover the values.
-    // Stacked, each bar starts where the bar below it ends, so the ranges cover the running totals of each axis.
-    // Several value axes each have a range of their own.
-    let implicit_values_range: MaybeRange = { minimum: null, maximum: null };
-    const specific_scaled_ranges: MaybeRange[] | null =
-        n_axes === 1 ? null : Array.from({ length: n_axes }, () => ({ minimum: null, maximum: null }));
-    // The running totals of the (scaled) values of the shown bars, and of all the bars, of the stacked series of each
-    // axis, which end up as their totals. An axis without shown series (one side of a mirrored pair) has none.
+    // Stacked fractions divide each series by the totals of the (scaled) values of the shown bars of its axis. An axis
+    // without shown series (one side of a mirrored pair) has none.
     const total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
-    const all_total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
 
     // Only named series are shown in the legend, which separate sub-graphs don't have.
     const is_legend_shown =
@@ -857,90 +978,35 @@ function series_bars_graph_to_figure(
             names: masked_values(default_names, series_mask, shared_order),
             name: series.name,
             is_shown_in_legend: is_legend_shown && series.name !== null,
-            // Stacked, the ranges are collected from the running totals below.
-            implicit_values_range: stacking === null ? implicit_values_range : { minimum: null, maximum: null },
         });
         series_bar_traces.push(bar_trace);
-        const scaled_values = bar_trace.scaled_values;
-        const all_scaled_values = scale_axis_values(value_scale, all_values, false);
 
-        if (stacking === null) {
-            collect_hidden_range(implicit_values_range, value_scale, all_scaled_values, series_mask);
-            if (specific_scaled_ranges !== null) {
-                for (const range_axis_index of range_axes_indices(axis_index, is_mirrored)) {
-                    const specific_scaled_range = specific_scaled_ranges[range_axis_index - 1] as MaybeRange;
-                    collect_range(specific_scaled_range, scaled_values);
-                    collect_hidden_range(specific_scaled_range, value_scale, all_scaled_values, series_mask);
-                }
-            }
-        } else {
+        if (stacking === "StackFractions") {
             const total_scaled_values = total_scaled_values_per_axis[axis_index - 1] ?? null;
-            const all_total_scaled_values = all_total_scaled_values_per_axis[axis_index - 1] ?? null;
-            if (total_scaled_values === null || all_total_scaled_values === null) {
-                total_scaled_values_per_axis[axis_index - 1] = [...scaled_values];
-                all_total_scaled_values_per_axis[axis_index - 1] = [...all_scaled_values];
+            if (total_scaled_values === null) {
+                total_scaled_values_per_axis[axis_index - 1] = [...bar_trace.scaled_values];
             } else {
-                scaled_values.forEach((scaled_value, index) => {
+                bar_trace.scaled_values.forEach((scaled_value, index) => {
                     total_scaled_values[index] = (total_scaled_values[index] as number) + scaled_value;
                 });
-                all_scaled_values.forEach((scaled_value, index) => {
-                    all_total_scaled_values[index] = (all_total_scaled_values[index] as number) + scaled_value;
-                });
-            }
-
-            // The bars of this series end at the running totals, which the shared range and those of the axis cover.
-            if (stacking === "StackValues") {
-                const ranges = [
-                    implicit_values_range,
-                    ...(specific_scaled_ranges === null
-                        ? []
-                        : range_axes_indices(axis_index, is_mirrored).map(
-                              (range_axis_index) => specific_scaled_ranges[range_axis_index - 1] as MaybeRange,
-                          )),
-                ];
-                for (const range of ranges) {
-                    collect_range(range, total_scaled_values_per_axis[axis_index - 1] as number[]);
-                    collect_hidden_range(
-                        range,
-                        value_scale,
-                        all_total_scaled_values_per_axis[axis_index - 1] as number[],
-                        shared_mask,
-                    );
-                }
             }
         }
     }
 
-    switch (stacking) {
-        case null:
-        case "StackValues":
-            break;
-
-        // Each bar is its part of the total of its axis (or its percent, on a percent value axis). A total of 0 leaves
-        // its bars as they are.
-        case "StackFractions": {
-            const fraction_scale = value_scale.percent ? 100 : 1;
-            const values_key = configuration.values_orientation === "VerticalValues" ? "y" : "x";
-            series_bar_traces.forEach(({ trace, scaled_values }, position) => {
-                const total_scaled_values = total_scaled_values_per_axis[
-                    (axis_indices[position] as number) - 1
-                ] as readonly number[];
-                trace[values_key] = scaled_values.map((scaled_value, index) => {
-                    const total_scaled_value = total_scaled_values[index] as number;
-                    return (scaled_value / (total_scaled_value === 0 ? 1 : total_scaled_value)) * fraction_scale;
-                });
+    // Each bar is its part of the total of its axis (or its percent, on a percent value axis). A total of 0 leaves its
+    // bars as they are.
+    if (stacking === "StackFractions") {
+        const fraction_scale = value_scale.percent ? 100 : 1;
+        const values_key = configuration.values_orientation === "VerticalValues" ? "y" : "x";
+        series_bar_traces.forEach(({ trace, scaled_values }, position) => {
+            const total_scaled_values = total_scaled_values_per_axis[
+                (axis_indices[position] as number) - 1
+            ] as readonly number[];
+            trace[values_key] = scaled_values.map((scaled_value, index) => {
+                const total_scaled_value = total_scaled_values[index] as number;
+                return (scaled_value / (total_scaled_value === 0 ? 1 : total_scaled_value)) * fraction_scale;
             });
-            implicit_values_range = { minimum: 0, maximum: fraction_scale };
-            specific_scaled_ranges?.forEach((_range, axis_position) => {
-                specific_scaled_ranges[axis_position] = { minimum: 0, maximum: fraction_scale };
-            });
-            break;
-        }
-    }
-
-    collect_zero_range(implicit_values_range, configuration.value_axis, configuration.bar_axis);
-    for (const specific_scaled_range of specific_scaled_ranges ?? []) {
-        collect_zero_range(specific_scaled_range, configuration.value_axis, configuration.bar_axis);
+        });
     }
 
     const has_legend_only_traces = { value: false };
@@ -966,16 +1032,121 @@ function series_bars_graph_to_figure(
           })
         : [];
 
+    const ranges = implicit_value_ranges(graph);
     return bars_figure(graph, free_size, traces, {
         has_hovers,
         series_legend_labels,
-        implicit_values_range,
-        specific_scaled_ranges,
+        implicit_values_range: ranges.common,
+        specific_scaled_ranges: ranges.specific,
         colors: null,
         annotations_data,
         annotations_colors,
         has_legend_only_traces: has_legend_only_traces.value,
     });
+}
+
+// The implicit ranges of the scaled values of the value axes of a bar graph, before an explicit range of the axis
+// applies: the `common` one, and (for a series bars graph with several value axes) the `specific` one of each axis.
+interface ImplicitValueRanges {
+    readonly common: MaybeRange;
+    readonly specific: MaybeRange[] | null;
+}
+
+// The implicit ranges of the scaled values of the value axes of a bar graph (see `ImplicitValueRanges`). They cover the
+// shown values, the hidden ones (unless the axis' scale leaves them out), and 0 if the bar axis' line is at zero (see
+// `collect_zero_range`). Each series of a series bars graph is covered by the range of its axis (and, mirrored, of the
+// axis facing it). Stacked values start where the bar below them ends, so the ranges cover the running totals of each
+// axis. Stacked fractions cover 0 to 1 (or 100%).
+function implicit_value_ranges(graph: AnyBarsGraph): ImplicitValueRanges {
+    const configuration = graph.configuration;
+    const value_scale = configuration.value_axis.scale;
+    let common: MaybeRange = { minimum: null, maximum: null };
+    let specific: MaybeRange[] | null = null;
+
+    if (graph instanceof BarsGraph) {
+        // The values were validated to be numeric.
+        const values = numeric_values(graph.data.values) as NumberArray;
+        const mask = graph.data.bars.mask;
+        const shown_values = masked_values(values, mask, graph.data.bars.order);
+        collect_range(common, scale_axis_values(value_scale, shown_values, false));
+        collect_hidden_range(common, value_scale, scale_axis_values(value_scale, values, false), mask);
+    } else {
+        const stacking = graph.configuration.stacking;
+        const is_mirrored = graph.configuration.mirrored;
+        const { series_indices, axis_indices, n_axes } = series_arrangement(graph);
+        const shared_mask = graph.data.bars.mask;
+        const shared_order = graph.data.bars.order;
+        const specific_ranges: MaybeRange[] | null =
+            n_axes === 1 ? null : Array.from({ length: n_axes }, () => ({ minimum: null, maximum: null }));
+        specific = specific_ranges;
+
+        if (stacking === "StackFractions") {
+            const fraction_scale = value_scale.percent ? 100 : 1;
+            common = { minimum: 0, maximum: fraction_scale };
+            specific_ranges?.forEach((_range, axis_position) => {
+                specific_ranges[axis_position] = { minimum: 0, maximum: fraction_scale };
+            });
+        } else {
+            // The running totals of the (scaled) values of the shown bars, and of all the bars, of the stacked series
+            // of each axis. An axis without shown series (one side of a mirrored pair) has none.
+            const total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
+            const all_total_scaled_values_per_axis: (number[] | null)[] = Array.from({ length: n_axes }, () => null);
+            for (const [position, series_index] of series_indices.entries()) {
+                const series = graph.data.series[series_index] as SeriesData;
+                const axis_index = axis_indices[position] as number;
+                const series_mask = combined_mask(shared_mask, series.bars.mask);
+                // The values were validated to be numeric.
+                const all_values = numeric_values(series.values) as NumberArray;
+                const values = masked_values(all_values, series_mask, shared_order);
+                const scaled_values = scale_axis_values(value_scale, values, false);
+                const all_scaled_values = scale_axis_values(value_scale, all_values, false);
+                const ranges = [
+                    common,
+                    ...(specific_ranges === null
+                        ? []
+                        : range_axes_indices(axis_index, is_mirrored).map(
+                              (range_axis_index) => specific_ranges[range_axis_index - 1] as MaybeRange,
+                          )),
+                ];
+
+                if (stacking === null) {
+                    for (const range of ranges) {
+                        collect_range(range, scaled_values);
+                        collect_hidden_range(range, value_scale, all_scaled_values, series_mask);
+                    }
+                } else {
+                    const total_scaled_values = total_scaled_values_per_axis[axis_index - 1] ?? null;
+                    const all_total_scaled_values = all_total_scaled_values_per_axis[axis_index - 1] ?? null;
+                    if (total_scaled_values === null || all_total_scaled_values === null) {
+                        total_scaled_values_per_axis[axis_index - 1] = [...scaled_values];
+                        all_total_scaled_values_per_axis[axis_index - 1] = [...all_scaled_values];
+                    } else {
+                        scaled_values.forEach((scaled_value, index) => {
+                            total_scaled_values[index] = (total_scaled_values[index] as number) + scaled_value;
+                        });
+                        all_scaled_values.forEach((scaled_value, index) => {
+                            all_total_scaled_values[index] = (all_total_scaled_values[index] as number) + scaled_value;
+                        });
+                    }
+                    for (const range of ranges) {
+                        collect_range(range, total_scaled_values_per_axis[axis_index - 1] as number[]);
+                        collect_hidden_range(
+                            range,
+                            value_scale,
+                            all_total_scaled_values_per_axis[axis_index - 1] as number[],
+                            shared_mask,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    collect_zero_range(common, configuration.value_axis, configuration.bar_axis);
+    for (const specific_range of specific ?? []) {
+        collect_zero_range(specific_range, configuration.value_axis, configuration.bar_axis);
+    }
+    return { common, specific };
 }
 
 // Widen a range to include zero, which is where a bar is measured from, for a `ZeroPosition` of the `bar_axis`. So a
@@ -995,14 +1166,14 @@ function collect_zero_range(
 // grows it from the bottom of the axis instead. Plotly still hovers the value (the base plus the length of the bar).
 const FAR_BARS_BASE = -1.0e6;
 
-// Push the Plotly trace of bars of `values` along the value axis (whose scale is the `value_scale`), whose scaled
-// values are collected into the `implicit_values_range`. The bars are placed along the other axis at their numeric
-// `positions` (if any, e.g. the entries of a heatmap with gaps), each 1 unit wide, else by their `names` (if any), else
-// by their (1-based) indices. They are drawn in the axes of the `sub_graph` (along the values axis) and of the
-// `basis_sub_graph` (if any, along the other axis). The bars have a `color` (if any): a single color, a color per bar,
-// or a value per bar on the Plotly color axis of the `colors` (if any). The trace's `name` (if any) names it in the
-// legend if it `is_shown_in_legend`. Plotly draws no hover label for a bar. If there is a `hover` of the bars (by their
-// position), the `hover_per_trace` gets the hover of the trace instead, whose label is in the color of the hovered bar.
+// Push the Plotly trace of bars of `values` along the value axis (whose scale is the `value_scale`). The bars are
+// placed along the other axis at their numeric `positions` (if any, e.g. the entries of a heatmap with gaps), each 1
+// unit wide, else by their `names` (if any), else by their (1-based) indices. They are drawn in the axes of the
+// `sub_graph` (along the values axis) and of the `basis_sub_graph` (if any, along the other axis). The bars have a
+// `color` (if any): a single color, a color per bar, or a value per bar on the Plotly color axis of the `colors` (if
+// any). The trace's `name` (if any) names it in the legend if it `is_shown_in_legend`. Plotly draws no hover label for
+// a bar. If there is a `hover` of the bars (by their position), the `hover_per_trace` gets the hover of the trace
+// instead, whose label is in the color of the hovered bar.
 function push_bar_trace(
     traces: PlotlyObject[],
     options: {
@@ -1019,7 +1190,6 @@ function push_bar_trace(
         readonly positions?: readonly number[] | null;
         readonly name: string | null;
         readonly is_shown_in_legend: boolean;
-        readonly implicit_values_range: MaybeRange;
     },
 ): BarTrace {
     const { sub_graph, basis_sub_graph, values, value_scale, values_orientation, color, colors, hover } = options;
@@ -1040,8 +1210,6 @@ function push_bar_trace(
     });
 
     const scaled_values = scale_axis_values(value_scale, values, false);
-    collect_range(options.implicit_values_range, scaled_values);
-
     let plotly_values = plotly_axis_values(value_scale, scaled_values);
     let base: number | null = null;
     if (value_scale.log_base === "Log2Base") {
@@ -1182,7 +1350,6 @@ export function push_annotation_traces(
         positions: options.positions ?? null,
         name: annotation_title,
         is_shown_in_legend: false,
-        implicit_values_range: { minimum: null, maximum: null },
     });
 
     return colors;
@@ -1594,9 +1761,8 @@ export function set_layout_legend_only_axes(layout: PlotlyLayout): void {
 // Push the title of an annotation (if any) as a Plotly annotation, next to its strip, whose sub-graph is the
 // `values_sub_graph` along the values axis (which is vertical for `VerticalValues`), of `pixel_length` pixels. The
 // label lines up with the tick labels of the vertical axis (left of a horizontal strip) or of the horizontal axis
-// (below a vertical strip), so it is rotated and anchored like them, by the `ticks_angle` of the value axis. Unless
-// this is set, the label below a vertical strip stands up, so labels of narrow strips side by side don't overlap. The
-// label is added to the `sides_content`, measured in the `font_family`.
+// (below a vertical strip), so it is rotated and anchored like them, by the `ticks_angle` of the value axis (see
+// `annotation_label_screen_angle`). The label is added to the `sides_content`, measured in the `font_family`.
 function push_plotly_annotation(
     plotly_annotations: PlotlyObject[],
     options: {
@@ -1620,9 +1786,7 @@ function push_plotly_annotation(
         values_orientation,
     });
     const is_vertical_axis = values_orientation === "VerticalValues";
-    const default_screen_angle = is_vertical_axis ? 0 : -90;
-    const screen_angle =
-        ticks_angle === null ? default_screen_angle : axis_screen_ticks_angle(ticks_angle, is_vertical_axis);
+    const screen_angle = annotation_label_screen_angle(ticks_angle, is_vertical_axis);
 
     // The label is at the middle of its annotation, along the values axis.
     const [domain_start, domain_end] = plotly_sub_graph_domain(values_sub_graph, options.pixel_length) ?? [0, 1];

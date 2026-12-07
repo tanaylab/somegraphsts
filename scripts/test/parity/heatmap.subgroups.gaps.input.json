@@ -101,7 +101,7 @@
                 "dendogram_size": 0,
                 "ticks_font_size": 12,
                 "subgroups_gap": 1,
-                "order_source": "OptimalTreeReorder",
+                "order_source": "GruvaeusWainerTreeReorder",
                 "show_ticks": true,
                 "linkage": null,
                 "title": null,

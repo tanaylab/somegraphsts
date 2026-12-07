@@ -90,7 +90,7 @@
         "barmode": "overlay",
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 27, "t": 12 },
+        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 22, "t": 12 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

@@ -25,26 +25,20 @@ import {
 // about 6e-5 off, since they are computed in the form |a|^2 + |b|^2 - 2 a.b.
 const HEIGHT_TOLERANCE = 1e-4;
 
-// Why a side of a fixture is in the exact reverse of the captured order. Its tree is the same, as is the other side.
-const REVERSED_CAUSE =
-    "captured at SomeGraphs.jl 6b2a868f, before JULIA_BUGS 18 (Slanter 777c056) started Gruvaeus-Wainer from R's " +
-    "orientation; the order is the exact reverse";
-
-// The fixtures whose placement differs from the one SomeGraphs.jl captured, with why.
-const EXPECTED_DIFFERENCES: Readonly<Record<string, string>> = {
-    "heatmap.annotations.dendogram": REVERSED_CAUSE,
-    "heatmap.hclust.dendogram": REVERSED_CAUSE,
-    "heatmap.names.alternate.dendogram": REVERSED_CAUSE,
-    "heatmap.reorder.ward": REVERSED_CAUSE,
-    "heatmap.subgroups.gaps":
-        "The fixture was captured with Slanter's clamp of the Lance-Williams distances to the lesser of the 2 they " +
-        "replace, which merges the farthest subgroups (S1 with S3, and S4 with S6). Our clustering keeps the exact " +
-        "distances, as Slanter does since 7989314. Our order is then the order of SomeGraphs.jl 33e95415 with " +
-        "Slanter 7989314. Its tree still differs in the group numbered 1: the Ward distances of S4 to S5 and of S5 " +
-        "to S6 tie exactly (0.0009999275, squared, from either implementation's distances). Our tie rule merges the " +
-        "subgroups whose lowest leaf is lowest (S4 with S5). Slanter's nearest-neighbour chain starts from the first " +
-        "slot of the group, which holds S6, and keeps the first of equally near trees by slot, so it merges S5 " +
-        "with S6.",
+// The sides of the heatmap graphs whose placement differs from the one SomeGraphs.jl placed (see `ExpectedDifference`).
+const EXPECTED_DIFFERENCES_OF_GRAPHS: Readonly<Record<string, readonly ExpectedDifference[]>> = {
+    "heatmap.subgroups.gaps": [
+        {
+            side: "columns",
+            cause: "exact tie",
+            evidence:
+                "In the group numbered 1, the Ward distances of S4 to S5 and of S5 to S6 tie exactly (0.0009999275, " +
+                "squared, from either implementation's distances). Our tie rule merges the subgroups whose lowest " +
+                "leaf is lowest (S4 with S5). Slanter's nearest-neighbour chain starts from the first slot of the " +
+                "group, which holds S6, and keeps the first of equally near trees by slot, so it merges S5 with S6 " +
+                "(JULIA_BUGS 15, won't fix).",
+        },
+    ],
 };
 
 // The clusters of a tree: the leaves under each merge (sorted, as text), with the merge's height.
@@ -99,35 +93,6 @@ function tree_difference(side: string, placed: SidePlacement, captured: SidePlac
     return null;
 }
 
-// The first difference between a placement and the captured one, or `null` if they are the same.
-function placement_difference(placed: HeatmapGraphPlacement, captured: HeatmapGraphPlacement): string | null {
-    return (
-        side_difference("rows", placed.rows, captured.rows) ??
-        side_difference("columns", placed.columns, captured.columns)
-    );
-}
-
-// The first difference between a placement and the captured one, other than a side in the exact reverse of the captured
-// order with the same tree (see `REVERSED_CAUSE`). It is `null` if some side is reversed and there is no other
-// difference.
-function reversal_difference(placed: HeatmapGraphPlacement, captured: HeatmapGraphPlacement): string | null {
-    let is_any_reversed = false;
-    for (const side of ["rows", "columns"] as const) {
-        const reversed_order = Array.from(captured[side].order).reverse().join(",");
-        const is_reversed =
-            order_difference(side, placed[side], captured[side]) !== null &&
-            Array.from(placed[side].order).join(",") === reversed_order;
-        const difference = is_reversed
-            ? tree_difference(side, placed[side], captured[side])
-            : side_difference(side, placed[side], captured[side]);
-        if (difference !== null) {
-            return difference;
-        }
-        is_any_reversed ||= is_reversed;
-    }
-    return is_any_reversed ? null : "no side is reversed";
-}
-
 describe("place_heatmap of the heatmap graphs of SomeGraphs.jl", () => {
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
 
@@ -140,19 +105,12 @@ describe("place_heatmap of the heatmap graphs of SomeGraphs.jl", () => {
             const graph = wire_case_value(read_graph_input(name));
             assert.ok(graph instanceof HeatmapGraph);
             const placed = await place_heatmap(graph);
-            const captured = read_graph_placement(name);
-            if (EXPECTED_DIFFERENCES[name] === undefined) {
-                assert.equal(placement_difference(placed, captured), null);
-            } else if (EXPECTED_DIFFERENCES[name] === REVERSED_CAUSE) {
-                assert.equal(reversal_difference(placed, captured), null);
-            } else {
-                assert.notEqual(placement_difference(placed, captured), null);
-            }
+            assert_same_placement(placed, read_graph_placement(name), EXPECTED_DIFFERENCES_OF_GRAPHS[name] ?? []);
         });
     }
 
     it("lists only the fixtures", () => {
-        for (const name of Object.keys(EXPECTED_DIFFERENCES)) {
+        for (const name of Object.keys(EXPECTED_DIFFERENCES_OF_GRAPHS)) {
             assert.ok(names.includes(name), name);
         }
     });
@@ -226,6 +184,31 @@ interface ExpectedDifference {
 // The sides of the placement cases which differ from those SomeGraphs.jl placed.
 const EXPECTED_DIFFERENCES_OF_CASES: Readonly<Record<string, readonly ExpectedDifference[]>> = {};
 
+// Check that a placement is the one SomeGraphs.jl placed: each side's order and tree, its tree's heights within the
+// tolerance, and its linkage. A side with an expected difference may have a tree which differs by its cause, or the
+// same tree in another order (a tie of a branch order).
+function assert_same_placement(
+    placed: HeatmapGraphPlacement,
+    captured: HeatmapGraphPlacement,
+    expected_differences: readonly ExpectedDifference[],
+): void {
+    for (const side of ["rows", "columns"] as const) {
+        const placed_tree = placed[side].hclust;
+        const captured_tree = captured[side].hclust;
+        assert.equal(placed_tree === null, captured_tree === null, side);
+        assert.equal(placed_tree?.linkage, captured_tree?.linkage, side);
+        const trees_difference =
+            placed_tree === null || captured_tree === null ? "none" : compared_trees(placed_tree, captured_tree);
+        const is_order_different = order_difference(side, placed[side], captured[side]) !== null;
+        const expected = expected_differences.find((difference) => difference.side === side);
+        if (expected === undefined) {
+            assert.deepEqual([trees_difference, is_order_different], ["none", false], side);
+        } else {
+            assert.ok(trees_difference === expected.cause || (trees_difference === "none" && is_order_different), side);
+        }
+    }
+}
+
 // A tree with each merge's children swapped, so its order is reversed.
 function flipped_tree(tree: Tree): Tree {
     return new Tree({
@@ -250,29 +233,11 @@ describe("place_heatmap of the placement cases of SomeGraphs.jl", () => {
             const graph = wire_case_value(read_graph_input(name, PLACEMENT_FIXTURES));
             assert.ok(graph instanceof HeatmapGraph);
             const placed = await place_heatmap(graph);
-            const captured = read_graph_placement(name, PLACEMENT_FIXTURES);
-            for (const side of ["rows", "columns"] as const) {
-                const placed_tree = placed[side].hclust;
-                const captured_tree = captured[side].hclust;
-                assert.equal(placed_tree === null, captured_tree === null, side);
-                assert.equal(placed_tree?.linkage, captured_tree?.linkage, side);
-                const trees_difference =
-                    placed_tree === null || captured_tree === null
-                        ? "none"
-                        : compared_trees(placed_tree, captured_tree);
-                const is_order_different = order_difference(side, placed[side], captured[side]) !== null;
-                const expected = (EXPECTED_DIFFERENCES_OF_CASES[name] ?? []).find(
-                    (difference) => difference.side === side,
-                );
-                if (expected === undefined) {
-                    assert.deepEqual([trees_difference, is_order_different], ["none", false], side);
-                } else {
-                    assert.ok(
-                        trees_difference === expected.cause || (trees_difference === "none" && is_order_different),
-                        side,
-                    );
-                }
-            }
+            assert_same_placement(
+                placed,
+                read_graph_placement(name, PLACEMENT_FIXTURES),
+                EXPECTED_DIFFERENCES_OF_CASES[name] ?? [],
+            );
         });
     }
 
@@ -424,6 +389,36 @@ describe("place_heatmap", () => {
         }
         assert.deepEqual(Array.from(placement.rows.order), [1, 0, 3, 2]);
         assert.deepEqual(Array.from(placement.columns.order), [0, 1, 2, 3]);
+    });
+
+    it("copies the final tree of the other side, after it reordered its branches", async () => {
+        // The given tree is built as [1, 0, 3, 2]. Gruvaeus-Wainer reorders it to [0, 1, 2, 3], and the given order
+        // reorders it toward [3, 2, 1, 0].
+        for (const [change, final_order] of [
+            [
+                (graph: HeatmapGraph): void => {
+                    graph.configuration.rows.order_source = "GruvaeusWainerTreeReorder";
+                },
+                [0, 1, 2, 3],
+            ],
+            [
+                (graph: HeatmapGraph): void => {
+                    graph.data.rows.entities.order = [3, 2, 1, 0];
+                },
+                [3, 2, 1, 0],
+            ],
+        ] as const) {
+            const graph = square_heatmap_graph();
+            graph.data.rows.arrangement.hclust = given_tree();
+            change(graph);
+            graph.configuration.columns.tree_source = "SameTree";
+            graph.configuration.columns.order_source = "GivenTreeOrder";
+            const placement = await place_heatmap(graph);
+            assert.deepEqual(Array.from(placement.rows.order), final_order);
+            assert.deepEqual(Array.from(placement.columns.order), final_order);
+            assert.deepEqual(placement.columns.hclust?.lefts, placement.rows.hclust?.lefts);
+            assert.deepEqual(placement.columns.hclust?.rights, placement.rows.hclust?.rights);
+        }
     });
 
     it("reorders the branches of a given tree by Gruvaeus and Wainer", async () => {

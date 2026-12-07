@@ -67,13 +67,6 @@
     },
     {
         "language": "julia",
-        "name": "GraphSizes",
-        "field": "used_data",
-        "aspect": "extra field",
-        "reason": "SomeGraphs.jl 85bbcf99 adds used_data. The snapshot was read from SomeGraphs.jl 6b2a868f, before it."
-    },
-    {
-        "language": "julia",
         "name": "ColorsConfiguration",
         "field": "palette",
         "aspect": "type",
@@ -338,32 +331,6 @@
         "reference": "Maybe{PreMetric}",
         "ours": "Maybe{HeatmapMetric}",
         "reason": "SomeGraphs.jl takes any PreMetric. The schema has an enum of the implemented metrics."
-    },
-    {
-        "language": "julia",
-        "name": "OrderSource",
-        "aspect": "values",
-        "reference": [
-            "GivenTreeOrder",
-            "OptimalTreeReorder",
-            "RCompatibleTreeReorder",
-            "GivenOrder",
-            "EntryOrder",
-            "SlantedOrder",
-            "SlantedPreSquaredOrder",
-            "SameOrder"
-        ],
-        "ours": [
-            "GivenTreeOrder",
-            "GruvaeusWainerTreeReorder",
-            "RCompatibleTreeReorder",
-            "GivenOrder",
-            "EntryOrder",
-            "SlantedOrder",
-            "SlantedPreSquaredOrder",
-            "SameOrder"
-        ],
-        "reason": "The heuristic of Gruvaeus and Wainer (1972) isn't optimal. SomeGraphs.jl uses Clustering.jl's name."
     },
     {
         "language": "julia",
@@ -767,13 +734,6 @@
     },
     {
         "language": "python",
-        "name": "GraphSizes",
-        "field": "used_data",
-        "aspect": "extra field",
-        "reason": "The snapshot was read from somegraphspy 12f2ea36, before it followed SomeGraphs.jl 85bbcf99."
-    },
-    {
-        "language": "python",
         "name": "SidePlacement",
         "field": "order",
         "aspect": "type",
@@ -909,32 +869,6 @@
         "reference": "Any | None",
         "ours": "HeatmapMetric | None",
         "reason": "somegraphspy takes any Julia PreMetric. The schema has an enum of the implemented metrics."
-    },
-    {
-        "language": "python",
-        "name": "OrderSource",
-        "aspect": "values",
-        "reference": [
-            "GivenTreeOrder",
-            "OptimalTreeReorder",
-            "RCompatibleTreeReorder",
-            "GivenOrder",
-            "EntryOrder",
-            "SlantedOrder",
-            "SlantedPreSquaredOrder",
-            "SameOrder"
-        ],
-        "ours": [
-            "GivenTreeOrder",
-            "GruvaeusWainerTreeReorder",
-            "RCompatibleTreeReorder",
-            "GivenOrder",
-            "EntryOrder",
-            "SlantedOrder",
-            "SlantedPreSquaredOrder",
-            "SameOrder"
-        ],
-        "reason": "The heuristic of Gruvaeus and Wainer (1972) isn't optimal. somegraphspy uses Clustering.jl's name."
     },
     {
         "language": "python",
@@ -1079,6 +1013,12 @@
         "name": "MatrixFields",
         "aspect": "only theirs",
         "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
+    },
+    {
+        "language": "python",
+        "name": "MaybeFloatSize",
+        "aspect": "only theirs",
+        "reason": "A size in fractions of pixels, e.g. of a heatmap's cells. No graph field uses it."
     },
     {
         "language": "python",

@@ -141,10 +141,11 @@ the <code>order</code> is the <code>order</code> of the entities, or the order g
 with <code>GivenTreeOrder</code> or a tree-reorder, which is circular.</p>
 <p><code>SameOrder</code> is a plain target-order. With <code>SameTree</code> it copies the layout of the other side; with <code>OrderTree</code> it
 builds this side's tree around the other's order; with <code>ClusteredTree</code> it clusters toward it.</p>
-<p>A <code>SameTree</code> is the other side's tree as it was built (given, clustered, or around the target), before the other side
-reordered its branches. Each side reorders the branches by its own order source. A <code>SameTree</code> with any order source
-other than <code>SameOrder</code> can't copy an <code>OrderTree</code> built around a slant of the entries of the other side alone, since
-that slant follows this side's final order.</p>
+<p>A <code>SameTree</code> is the other side's final tree, after the other side reordered its branches. This side then reorders the
+branches by its own order source. A slant of the entries of the other side alone follows this side's final order.
+Then a <code>SameTree</code> with any order source other than <code>SameOrder</code> is circular if the other side builds an <code>OrderTree</code>
+around that slant, or if this side's order source is <code>GivenTreeOrder</code>. Otherwise it copies the other side's tree as
+it was built (given or clustered).</p>
 <p>Both sources default to <code>null</code>, which infers them from what is given:</p>
 <table>
 <thead>

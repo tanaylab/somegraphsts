@@ -3,14 +3,14 @@
     "value": {
         "rows": {
             "hclust": {
-                "lefts": [0, 3],
-                "rights": [1, 2],
+                "lefts": [1, 2],
+                "rights": [0, 3],
                 "heights": [9.165151596069336, 14.094916343688965],
-                "order": [0, 1, 2],
+                "order": [2, 1, 0],
                 "linkage": "ward",
                 "sizes": [2, 3]
             },
-            "order": [0, 1, 2]
+            "order": [2, 1, 0]
         },
         "columns": {
             "hclust": {

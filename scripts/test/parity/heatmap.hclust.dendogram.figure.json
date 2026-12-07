@@ -11,7 +11,7 @@
             "x": [0.5, 1.5, 2.5, 3.5, 4.5],
             "y": [0.5, 1.5, 2.5, 3.5],
             "z": {
-                "bdata": "AABAQAAAgEAAADBBAAAAQAAAoEAAACBBAAAAAAAA4EAAAABBAACAPwAAwEAAABBB",
+                "bdata": "AAAwQQAAgEAAAEBAAAAgQQAAoEAAAABAAAAAQQAA4EAAAAAAAAAQQQAAwEAAAIA/",
                 "dtype": "f4",
                 "shape": "4,3"
             }
@@ -29,14 +29,14 @@
                 9.165151596069336,
                 0.0,
                 null,
-                9.165151596069336,
-                14.094916343688965,
-                14.094916343688965,
                 0.0,
+                14.094916343688965,
+                14.094916343688965,
+                9.165151596069336,
                 null
             ],
             "xaxis": "x2",
-            "y": [1.0, 1.0, 2.0, 2.0, null, 1.5, 1.5, 3.0, 3.0, null]
+            "y": [2.0, 2.0, 3.0, 3.0, null, 1.0, 1.0, 2.5, 2.5, null]
         },
         {
             "hoverinfo": "skip",

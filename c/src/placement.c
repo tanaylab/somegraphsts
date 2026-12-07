@@ -128,6 +128,15 @@ static bool is_one_sided_slant(const struct somegraphs_heatmap_side *side,
     return true;
 }
 
+// Whether a side slants the entries alone, so it follows the other side's final order (see `slant_side`).
+static bool is_entries_slant_following(const struct somegraphs_heatmap_side *side,
+                                       const struct somegraphs_heatmap_side *other) {
+    if (!is_one_sided_slant(side, other)) {
+        return false;
+    }
+    return side->arrange_by == NULL;
+}
+
 // Whether a side computes the distances of its entries: to build its tree, or for a Gruvaeus-Wainer order.
 static bool is_distanced(const struct somegraphs_heatmap_side *side) {
     switch (side->tree_source) {
@@ -651,11 +660,23 @@ static enum somegraphs_placement_failure cluster_side(struct heatmap *heatmap, u
     return SOMEGRAPHS_PLACED;
 }
 
-// Build the tree of a side in its outputs, of its kept entries: given, or clustered. A side which copies it gets it
-// too.
+// Copy the tree of a side, of its kept entries, into the other side, if it copies it.
+static void share_tree(struct heatmap *heatmap, unsigned index) {
+    const struct side_state *state = &heatmap->sides[index];
+    struct side_state *other = &heatmap->sides[1 - index];
+    const struct somegraphs_heatmap_side *side = state->side;
+    if (other->side->tree_source == SOMEGRAPHS_SAME_TREE) {
+        copy_tree(state->n_kept, side->lefts, side->rights, side->heights, side->sizes, side->order, other->side);
+        other->is_built = true;
+    }
+}
+
+// Build the tree of a side in its outputs, of its kept entries: given, or clustered. A side which copies it gets it as
+// built only if this side's slant follows that side's final order. Otherwise it gets the final tree (see
+// `finalize_side`).
 static enum somegraphs_placement_failure build_tree(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
-    struct side_state *other = &heatmap->sides[1 - index];
+    const struct side_state *other = &heatmap->sides[1 - index];
     const struct somegraphs_heatmap_side *side = state->side;
     if (side->tree_source == SOMEGRAPHS_GIVEN_TREE) {
         copy_tree(state->n_kept, side->given_lefts, side->given_rights, side->given_heights, side->given_sizes,
@@ -667,9 +688,8 @@ static enum somegraphs_placement_failure build_tree(struct heatmap *heatmap, uns
         }
     }
     state->is_built = true;
-    if (other->side->tree_source == SOMEGRAPHS_SAME_TREE) {
-        copy_tree(state->n_kept, side->lefts, side->rights, side->heights, side->sizes, side->order, other->side);
-        other->is_built = true;
+    if (is_entries_slant_following(side, other->side)) {
+        share_tree(heatmap, index);
     }
     return SOMEGRAPHS_PLACED;
 }
@@ -784,7 +804,8 @@ static void extend_to_hidden(const struct side_state *state) {
     }
 }
 
-// Write the final order and tree of a side whose tree (if any) is built and whose target is known.
+// Write the final order and tree of a side whose tree (if any) is built and whose target is known. A side which copies
+// the tree and didn't get it as built gets the final tree (of the kept entries).
 static enum somegraphs_placement_failure finalize_side(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct side_state *other = &heatmap->sides[1 - index];
@@ -793,6 +814,9 @@ static enum somegraphs_placement_failure finalize_side(struct heatmap *heatmap, 
         enum somegraphs_placement_failure kind = order_branches(heatmap, index);
         if (kind != SOMEGRAPHS_PLACED) {
             return kind;
+        }
+        if (!other->is_built) {
+            share_tree(heatmap, index);
         }
         extend_to_hidden(state);
     } else if (side->order_source == SOMEGRAPHS_SAME_ORDER) {
@@ -815,7 +839,7 @@ static enum somegraphs_placement_failure finalize_side(struct heatmap *heatmap, 
 }
 
 // Take the next steps of placing a side which aren't waiting for the other side. A tree which doesn't need the target
-// is built first, so a side which copies it needn't wait for this side's target.
+// is built first, so a side which copies it as built (see `build_tree`) needn't wait for this side's target.
 static enum somegraphs_placement_failure advance_side(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct side_state *other = &heatmap->sides[1 - index];

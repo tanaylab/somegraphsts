@@ -63,50 +63,6 @@ export function graph_fixture_names(directory: string = GRAPH_FIXTURES): string[
         .sort();
 }
 
-/** A value of an enum which the schema names differently from SomeGraphs.jl. */
-interface JuliaValueRename {
-    /** SomeGraphs.jl's name. */
-    readonly julia: string;
-    /** The schema's name. */
-    readonly ours: string;
-    /** Why the name differs. */
-    readonly reason: string;
-}
-
-/** The values of enums which the schema names differently from SomeGraphs.jl. The fixtures keep SomeGraphs.jl's. */
-export const JULIA_VALUE_RENAMES: readonly JuliaValueRename[] = [
-    {
-        julia: "OptimalTreeReorder",
-        ours: "GruvaeusWainerTreeReorder",
-        reason:
-            "The order is the heuristic of Gruvaeus and Wainer (1972), not the optimal leaf order. Until bb7c1cce, " +
-            "SomeGraphs.jl named it after Clustering.jl's `branchorder = :optimal`, and the graph fixtures keep " +
-            "that name.",
-    },
-];
-
-/** The renames of values which some fixture used, so a test can check that each is needed. */
-export const USED_VALUE_RENAMES = new Set<JuliaValueRename>();
-
-/**
- * Parse the JSON text of a fixture. Each renamed value of an enum gets the schema's name, both in the wire values and
- * in the messages of the invalid graphs.
- *
- * @param path The path of the fixture's file.
- * @returns The parsed fixture.
- */
-export function parsed_fixture(path: string): unknown {
-    let text = readFileSync(path, "utf8");
-    for (const rename of JULIA_VALUE_RENAMES) {
-        const renamed = text.replaceAll(new RegExp(`\\b${rename.julia}\\b`, "g"), rename.ours);
-        if (renamed !== text) {
-            USED_VALUE_RENAMES.add(rename);
-            text = renamed;
-        }
-    }
-    return JSON.parse(text);
-}
-
 /**
  * Read the wire case of the fixture of a graph.
  *
@@ -115,7 +71,7 @@ export function parsed_fixture(path: string): unknown {
  * @returns The wire case of the graph.
  */
 export function read_graph_input(name: string, directory: string = GRAPH_FIXTURES): WireCase {
-    return parsed_fixture(join(directory, `${name}.input.json`)) as WireCase;
+    return JSON.parse(readFileSync(join(directory, `${name}.input.json`), "utf8")) as WireCase;
 }
 
 /**
@@ -126,7 +82,7 @@ export function read_graph_input(name: string, directory: string = GRAPH_FIXTURE
  * @returns The wire case of the placement.
  */
 export function read_placement_input(name: string, directory: string = GRAPH_FIXTURES): WireCase {
-    return parsed_fixture(join(directory, `${name}.placement.json`)) as WireCase;
+    return JSON.parse(readFileSync(join(directory, `${name}.placement.json`), "utf8")) as WireCase;
 }
 
 /**
@@ -213,7 +169,7 @@ export function invalid_fixture_names(): string[] {
  * @returns The fixture.
  */
 export function read_invalid_fixture(name: string): InvalidFixture {
-    return parsed_fixture(join(INVALID_FIXTURES, `${name}.json`)) as InvalidFixture;
+    return JSON.parse(readFileSync(join(INVALID_FIXTURES, `${name}.json`), "utf8")) as InvalidFixture;
 }
 
 /** A message of a value, which `from_wire` reads: its JSON text and its buffers. */

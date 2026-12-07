@@ -101,7 +101,7 @@
                 "dendogram_size": 0,
                 "ticks_font_size": 12,
                 "subgroups_gap": 0,
-                "order_source": "OptimalTreeReorder",
+                "order_source": "GruvaeusWainerTreeReorder",
                 "show_ticks": true,
                 "linkage": null,
                 "title": null,
@@ -123,5 +123,5 @@
     ],
     "test": "heatmaps/invalid/layout/tree_reorder/order",
     "thrown_by": "validate",
-    "message": "ArgumentError: can't specify heatmap graph.configuration.columns.order_source: OptimalTreeReorder\nfor graph.configuration.columns.tree_source: OrderTree"
+    "message": "ArgumentError: can't specify heatmap graph.configuration.columns.order_source: GruvaeusWainerTreeReorder\nfor graph.configuration.columns.tree_source: OrderTree"
 }

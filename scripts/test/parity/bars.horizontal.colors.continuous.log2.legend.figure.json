@@ -35,7 +35,7 @@
         },
         "font": { "family": "Lato, sans-serif" },
         "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 22, "r": 76, "t": 10 },
+        "margin": { "autoexpand": false, "b": 29, "l": 17, "r": 76, "t": 10 },
         "paper_bgcolor": "white",
         "plot_bgcolor": "white",
         "showlegend": false,

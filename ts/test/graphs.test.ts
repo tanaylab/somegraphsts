@@ -3,7 +3,7 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyFigure, TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, Size, TraceHover } from "../src/render/common.ts";
 import {
     type DrawnGraph,
     graph_to_figure,
@@ -36,27 +36,25 @@ import {
     entries_order_placement,
     graph_fixture_names,
     invalid_fixture_names,
-    JULIA_VALUE_RENAMES,
     ladder_tree,
     read_graph_figure,
     read_graph_input,
     read_graph_placement,
     read_invalid_fixture,
-    USED_VALUE_RENAMES,
     wire_case_value,
 } from "./parity_fixtures.ts";
 import { bundle_lato } from "./text_measurer.ts";
 
 // The kinds of graphs which are drawn: their name, their class, and how many fixtures and invalid fixtures they have.
 const DRAWN_KINDS = [
-    { kind: "points", graph_class: PointsGraph, n_fixtures: 129, n_invalid_fixtures: 30 },
+    { kind: "points", graph_class: PointsGraph, n_fixtures: 137, n_invalid_fixtures: 30 },
     { kind: "line", graph_class: LineGraph, n_fixtures: 16, n_invalid_fixtures: 8 },
     { kind: "lines", graph_class: LinesGraph, n_fixtures: 24, n_invalid_fixtures: 10 },
-    { kind: "bars", graph_class: BarsGraph, n_fixtures: 71, n_invalid_fixtures: 6 },
+    { kind: "bars", graph_class: BarsGraph, n_fixtures: 73, n_invalid_fixtures: 6 },
     { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 92, n_invalid_fixtures: 26 },
     { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 274, n_invalid_fixtures: 40 },
     { kind: "distributions", graph_class: DistributionsGraph, n_fixtures: 299, n_invalid_fixtures: 47 },
-    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 75, n_invalid_fixtures: 48 },
+    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 75, n_invalid_fixtures: 54 },
 ] as const;
 
 // Why the size of a figure is checked when it is drawn.
@@ -81,6 +79,13 @@ const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
 const ACCEPTED_INVALID_FIXTURES: Readonly<Record<string, string>> = {
     "heatmaps.invalid.layout.tree_reorder.given":
         "A tree-reorder of a given tree reorders the branches of the given tree. SomeGraphs.jl rejects it.",
+};
+
+// The fixtures which SomeGraphs.jl drew as images (`StaticFigure`), whose size their configuration leaves free, with
+// the size they were drawn at: Plotly's default. A same-scale graph with both ranges given fits its data to a known
+// size, and an image's size is known.
+const DRAWN_SIZES: Readonly<Record<string, Size>> = {
+    "points.same_scale.page": { width: 700, height: 450 },
 };
 
 // The hover text which the page builds (see `show_graph`) for each point of each trace whose hover texts the figure of
@@ -123,8 +128,11 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             const graph = wire_case_value(read_graph_input(name));
             assert.ok(graph instanceof graph_class);
             bundle_lato(graph);
-            const options: GraphToFigureOptions =
-                graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
+            const drawn_size = DRAWN_SIZES[name];
+            const options: GraphToFigureOptions = {
+                ...(graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {}),
+                ...(drawn_size === undefined ? {} : { size: drawn_size }),
+            };
             it(`draw ${name}`, () => {
                 const hover_per_trace = new Map<number, TraceHover>();
                 const drawn_figure = graph_to_labeled_figure(graph, options, null, hover_per_trace);
@@ -235,12 +243,6 @@ describe("the invalid graphs of SomeGraphs.jl which ours accepts", () => {
 describe("the paths of SomeGraphs.jl's messages", () => {
     it("use every listed rename", () => {
         assert.equal(USED_RENAMES.size, JULIA_RENAMES.length);
-    });
-});
-
-describe("the values of SomeGraphs.jl's enums in the fixtures", () => {
-    it("use every listed rename", () => {
-        assert.equal(USED_VALUE_RENAMES.size, JULIA_VALUE_RENAMES.length);
     });
 });
 

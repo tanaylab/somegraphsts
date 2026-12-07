@@ -52,7 +52,7 @@ static unsigned positions[MAX_ENTRIES];
 static unsigned targets[2][MAX_ENTRIES];
 static unsigned given_order[MAX_ENTRIES];
 static struct placement given_tree;
-static struct placement built;
+static struct placement copied_tree;
 static int groups[MAX_ENTRIES];
 static int subgroups[MAX_ENTRIES];
 static bool masks[2][MAX_ENTRIES];
@@ -437,7 +437,7 @@ static void expect_square_side(unsigned index) {
         reference_order_tree(values, N_SQUARE, N_SQUARE, side, target, placement);
         break;
     case SOMEGRAPHS_SAME_TREE:
-        *placement = built;
+        *placement = copied_tree;
         break;
     }
     reference_branches(values, N_SQUARE, N_SQUARE, side, target, placement);
@@ -466,8 +466,8 @@ static void check_sources(unsigned index, enum somegraphs_tree_source tree_sourc
     place_or_fail(case_name, N_SQUARE, N_SQUARE);
 
     reference_cluster(square_features(other), N_SQUARE, N_SQUARE, &sides[other], &expected[other]);
-    built = expected[other];
     reference_branches(square_features(other), N_SQUARE, N_SQUARE, &sides[other], targets[other], &expected[other]);
+    copied_tree = expected[other];
     expect_square_side(index);
     check_expected(case_name, other, N_SQUARE);
     check_expected(case_name, index, N_SQUARE);
@@ -983,10 +983,10 @@ static void test_slants(void) {
         reset_side(other, SOMEGRAPHS_SAME_TREE, SOMEGRAPHS_GIVEN_ORDER);
         sides[other].given_order = given_order;
         place_or_fail(case_name, N_SQUARE, N_SQUARE);
-        reference_cluster(square_features(index), N_SQUARE, N_SQUARE, &sides[index], &built);
-        expected[other] = built;
+        reference_cluster(square_features(index), N_SQUARE, N_SQUARE, &sides[index], &copied_tree);
+        expected[other] = copied_tree;
         reference_branches(square_features(other), N_SQUARE, N_SQUARE, &sides[other], given_order, &expected[other]);
-        expected[index] = built;
+        expected[index] = copied_tree;
         reference_slant(index, false, expected[other].order, targets[index]);
         reference_branches(square_features(index), N_SQUARE, N_SQUARE, &sides[index], targets[index], &expected[index]);
         check_expected(case_name, ROWS, N_SQUARE);

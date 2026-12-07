@@ -340,7 +340,7 @@ enum somegraphs_tree_source {
     SOMEGRAPHS_CLUSTERED_TREE = 2,
     /** A tree built around the side's target order, so its order is the target. */
     SOMEGRAPHS_ORDER_TREE = 3,
-    /** The tree of the other side, as it was built. */
+    /** The final tree of the other side (see `somegraphs_place_heatmap_f32`). */
     SOMEGRAPHS_SAME_TREE = 4,
 };
 
@@ -502,9 +502,10 @@ uint64_t somegraphs_heatmap_workspace_size(unsigned n_rows, unsigned n_columns,
  * groups and subgroups (see `somegraphs_cluster_f32`). Then the branches of the tree are ordered by the side's order
  * source: as they are, by a tree-reorder, or toward the target (see `somegraphs_positions_order`). On a clustered side,
  * numbered groups and subgroups come in the order of their codes, and the tree-reorder or the target orders the rest.
- * A side which copies the other side's tree takes it as it was built, before the other side ordered its branches, and
- * orders its branches by its own order source. A side which copies the other side is placed after it. A copied order
- * is the other side's final order.
+ * A side which copies the other side's tree takes its final tree, after the other side ordered its branches. If the
+ * other side's one-sided slant of the entries follows this side's final order, this side takes the tree as it was
+ * built instead. Either way, it orders the branches by its own order source. A side which copies the other side is
+ * placed after it, but for that exception. A copied order is the other side's final order.
  *
  * Each tree's merges are reoriented so the left node of each merge comes first in the side's order (see
  * `somegraphs_left_first_order`). A built tree's merges are in the order they were made. A given tree's merges stay in

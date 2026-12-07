@@ -470,6 +470,31 @@ describe("validate_graph of a heatmap graph", () => {
             }, square_heatmap_graph());
         });
 
+        it("rejects the leaves of a copied tree as the order, when the copied side's slant follows that order", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.rows.tree_source = "ClusteredTree";
+                    graph.configuration.rows.order_source = "SlantedOrder";
+                    graph.configuration.columns.tree_source = "SameTree";
+                    graph.configuration.columns.order_source = "GivenTreeOrder";
+                },
+                "graph.configuration.columns.tree_source",
+                "can't specify heatmap graph.configuration.columns.tree_source: SameTree\n" +
+                    "with graph.configuration.columns.order_source: GivenTreeOrder\n" +
+                    "for graph.configuration.rows.tree_source: ClusteredTree\n" +
+                    "with graph.configuration.rows.order_source: SlantedOrder",
+                square_heatmap_graph(),
+            );
+            // A slant of an arrange_by follows nothing.
+            assert_valid((graph) => {
+                graph.configuration.rows.tree_source = "ClusteredTree";
+                graph.configuration.rows.order_source = "SlantedOrder";
+                graph.data.rows.arrangement.arrange_by = [[0], [1], [2]];
+                graph.configuration.columns.tree_source = "SameTree";
+                graph.configuration.columns.order_source = "GivenTreeOrder";
+            }, square_heatmap_graph());
+        });
+
         it("rejects an entry without distances in its side's metric, among the entries which take part", () => {
             const correlated_rows = (graph: HeatmapGraph): void => {
                 graph.data.entries.matrix = [
