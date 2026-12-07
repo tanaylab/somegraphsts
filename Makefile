@@ -235,10 +235,11 @@ $(PYTHON_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 $(R_SCHEMA): $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) r $(dir $@)
 
-# The bundles include plotly.js's color module, whose CommonJS dependencies give only a `main` field. Its d3 reads the
-# browser's `self` when it loads. In a browser `self` is `globalThis`, so the bundles use `globalThis`, which Node also
-# has.
-ESBUILD = $(NPX) esbuild src/index.ts --bundle --platform=neutral --main-fields=module,main --define:self=globalThis
+# The bundles include plotly.js's color module, whose CommonJS dependencies give only a `main` field. Its logger
+# imports d3 through plotly.js's notifier, but nothing in the bundles calls d3. The bundles hold a stub in its place
+# (see ts/src/render/plotly_d3_stub.ts).
+ESBUILD = $(NPX) esbuild src/index.ts --bundle --platform=neutral --main-fields=module,main \
+    --alias:@plotly/d3=./src/render/plotly_d3_stub.ts
 
 # Each bundle starts with the license comment of what it holds (see scripts/license_banner.ts), which esbuild keeps as
 # it is. The comment is written from esbuild's metafile of the bundle's inputs, which every bundle shares.
