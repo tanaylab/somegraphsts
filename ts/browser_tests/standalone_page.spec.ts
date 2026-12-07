@@ -16,17 +16,19 @@ import {
     PLACEHOLDER_NAMES,
 } from "../src/render/pages.ts";
 import { PointsGraph } from "../src/schema/types.ts";
-import { read_graph_placement, read_invalid_fixture, wire_case_value } from "../test/parity_fixtures.ts";
+import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { LATO_FONT, LATO_WOFF2_PATH } from "../test/text_measurer.ts";
 import {
     drawn_size,
     expect_drawn_in_lato,
     fixture_graph,
     font_faces,
-    graph_element_text,
+    invalid_graph,
+    invalid_graph_lines,
     KIND_FIXTURES,
     lato_graph,
     ROOT,
+    shown_error_box,
     window_size,
 } from "./page_tools.ts";
 
@@ -106,13 +108,15 @@ for (const [kind, name] of KIND_FIXTURES) {
     });
 }
 
-test("a standalone page shows the error of an invalid graph", async ({ page }) => {
-    const graph = wire_case_value(read_invalid_fixture("points.invalid.continuous.explicit")) as DrawnGraph;
+test("a standalone page shows the error of an invalid graph in an error box, and throws it", async ({ page }) => {
+    const graph = invalid_graph();
     const { requests, errors } = await open_offline(page, await write_page("invalid", graph));
     await expect.poll(() => errors.length).toBe(1);
-    const error = errors[0] as Error;
-    expect(error.message).not.toBe("");
-    expect(await graph_element_text(page)).toBe(`InvalidGraphError: ${error.message}`);
+    const lines = invalid_graph_lines(graph);
+    expect((errors[0] as Error).message).toBe(lines.at(-1));
+    const box = await shown_error_box(page);
+    expect(box?.lines).toEqual(lines);
+    expect(box?.message_white_space).toBe("pre");
     expect(await drawn_size(page)).toBeNull();
     expect(requests).toEqual([]);
 });

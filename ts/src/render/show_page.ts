@@ -3,6 +3,7 @@
 
 import { type BundledFont, from_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
+import type { DrawnGraph } from "./graphs.ts";
 import {
     FONTS_ELEMENT_ID,
     GRAPH_ELEMENT_ID,
@@ -11,7 +12,13 @@ import {
     page_message_wire,
     PLACEMENT_MESSAGE_ID,
 } from "./pages.ts";
-import { show_graph, type ShowGraphOptions, type ShownGraph } from "./show_graph.ts";
+import { show_error, show_graph, type ShowGraphOptions, type ShownGraph } from "./show_graph.ts";
+
+// The graph of a page, and the options to show it with: its placement, and the bytes of its fonts.
+interface PageGraph {
+    readonly graph: DrawnGraph;
+    readonly options: ShowGraphOptions;
+}
 
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
@@ -19,40 +26,46 @@ import { show_graph, type ShowGraphOptions, type ShownGraph } from "./show_graph
  * {@link show_graph}. A standalone page holds the bytes of each font which the figure bundles, so the fonts are loaded
  * from these bytes. A small page holds none, so the fonts are loaded from their URLs.
  *
- * Any error (e.g. an {@link InvalidGraphError}, or a font which can't be loaded) is shown in the element, as plain
- * text, and thrown.
+ * Any error is shown in the element by {@link show_error}, and thrown. This includes the errors of reading the page,
+ * and those of {@link show_graph} (e.g. an {@link InvalidGraphError}, or a {@link FontLoadError}).
  *
  * @returns The shown graph.
  * @throws {Error} If the page can't show its graph.
  */
 export async function show_page(): Promise<ShownGraph> {
     const element = page_element(GRAPH_ELEMENT_ID);
+    let page_graph: PageGraph;
     try {
-        const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
-        if (graph_wire === null) {
-            throw new Error("the page has no graph");
-        }
-        const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
-        const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
-        const options: ShowGraphOptions = {};
-        if (placement_wire !== null) {
-            options.placement = from_wire(
-                "HeatmapGraphPlacement",
-                placement_wire.json,
-                placement_wire.buffers,
-                "placement",
-            );
-        }
-        const fonts = held_fonts(graph.configuration.figure.fonts);
-        if (fonts !== null) {
-            options.fonts = fonts;
-        }
-        return await show_graph(element, graph, options);
+        page_graph = read_page_graph();
     } catch (error) {
-        element.style.whiteSpace = "pre-wrap";
-        element.textContent = String(error);
+        show_error(element, error);
         throw error;
     }
+    return show_graph(element, page_graph.graph, page_graph.options);
+}
+
+// The graph of the page, and the options to show it with.
+function read_page_graph(): PageGraph {
+    const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
+    if (graph_wire === null) {
+        throw new Error("the page has no graph");
+    }
+    const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
+    const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
+    const options: ShowGraphOptions = {};
+    if (placement_wire !== null) {
+        options.placement = from_wire(
+            "HeatmapGraphPlacement",
+            placement_wire.json,
+            placement_wire.buffers,
+            "placement",
+        );
+    }
+    const fonts = held_fonts(graph.configuration.figure.fonts);
+    if (fonts !== null) {
+        options.fonts = fonts;
+    }
+    return { graph, options };
 }
 
 // The element of the page which has an id.

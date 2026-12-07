@@ -1,11 +1,13 @@
-// The code which the tests of the standalone and the small pages share: their fixtures, and what a page drew.
+// The code which the tests of the standalone and the small pages share: their fixtures, what a page drew, and the error
+// box it shows (which the tests of `show_graph` also read).
 import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
-import type { DrawnGraph } from "../src/render/graphs.ts";
+import { type DrawnGraph, validate_graph } from "../src/render/graphs.ts";
+import { InvalidGraphError } from "../src/render/validations.ts";
 import type { BundledFont } from "../src/schema/types.ts";
-import { read_graph_input, wire_case_value } from "../test/parity_fixtures.ts";
+import { read_graph_input, read_invalid_fixture, wire_case_value } from "../test/parity_fixtures.ts";
 
 /** The root of the repository. */
 export const ROOT = join(import.meta.dirname, "..", "..");
@@ -121,12 +123,74 @@ export async function expect_drawn_in_lato(page: Page, browser_name: string): Pr
     }
 }
 
+/** The name of the fixture of a graph which can't be drawn. */
+export const INVALID_FIXTURE = "points.invalid.continuous.explicit";
+
 /**
- * The text of the page's graph element.
+ * The graph which can't be drawn, of {@link INVALID_FIXTURE}.
+ *
+ * @returns The graph.
+ */
+export function invalid_graph(): DrawnGraph {
+    return wire_case_value(read_invalid_fixture(INVALID_FIXTURE)) as DrawnGraph;
+}
+
+/**
+ * The lines of the error box which shows the error of a graph which can't be drawn: the title, the kind, the path and
+ * the message.
+ *
+ * @param graph The graph.
+ * @returns The lines.
+ */
+export function invalid_graph_lines(graph: DrawnGraph): string[] {
+    try {
+        validate_graph(graph);
+    } catch (error) {
+        if (error instanceof InvalidGraphError) {
+            return ["This graph can't be drawn", "The graph is invalid.", `Field: ${error.path}`, error.message];
+        }
+        throw error;
+    }
+    throw new Error("the graph can be drawn");
+}
+
+/** An error box which a page shows (see `show_error`). */
+export interface ErrorBox {
+    /** The text of each line of the box: its title, the kind of the error, the path (if any), and the message. */
+    readonly lines: readonly string[];
+    /** The tag and the inline style of the box, and of each element in it, in order. */
+    readonly nodes: readonly (readonly [string, string | null])[];
+    /** The computed colors of the box: of its background, and of its text. */
+    readonly colors: readonly [string, string];
+    /** The computed `white-space` of the message. */
+    readonly message_white_space: string;
+}
+
+/**
+ * The error box which an element of the page shows: the box itself, or the box which a layer over a figure holds.
  *
  * @param page The page.
- * @returns The text, or undefined without the element.
+ * @param selector The CSS selector of the element. By default, the graph element of a page which `graph_to_html` wrote.
+ * @returns The box, or null if the element shows none.
  */
-export async function graph_element_text(page: Page): Promise<string | undefined> {
-    return page.evaluate(() => document.getElementById("somegraphs-graph")?.textContent);
+export async function shown_error_box(page: Page, selector = "#somegraphs-graph"): Promise<ErrorBox | null> {
+    return page.evaluate((element_selector) => {
+        const element = document.querySelector(element_selector);
+        const box = [...(element?.querySelectorAll("div") ?? [])].find(
+            (node) => node.firstElementChild?.textContent === "This graph can't be drawn",
+        );
+        if (box === undefined) {
+            return null;
+        }
+        const box_style = getComputedStyle(box);
+        const message = box.lastElementChild;
+        return {
+            lines: [...box.children].map((line) => line.textContent),
+            nodes: [box, ...box.querySelectorAll("*")].map(
+                (node) => [node.tagName, node.getAttribute("style")] as const,
+            ),
+            colors: [box_style.backgroundColor, box_style.color] as const,
+            message_white_space: message === null ? "" : getComputedStyle(message).whiteSpace,
+        };
+    }, selector);
 }

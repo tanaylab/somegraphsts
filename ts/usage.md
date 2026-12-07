@@ -54,14 +54,15 @@ size in a font family (a CSS font-family list), and must pick the font of the fa
 
 {@link graph_to_html} writes a graph as an HTML page. It is asynchronous, since it may fetch fonts. When the page
 loads, it calls {@link show_page}. This shows the graph filling the window, and draws it again when the window is
-resized. Any error (e.g. an invalid graph) is shown in the page. A page is standalone (the default) or small:
+resized. Any error (e.g. an invalid graph) is shown in the page, in an error box (see "Errors" below). A page is
+standalone (the default) or small:
 
 - A standalone page holds plotly.js, the classic-script bundle `somegraphs.iife.js` (which defines the global
   `SomeGraphs`) and the graph. So it works offline, e.g. from a `file://` URL.
 - A small page (`is_standalone: false`) holds only the graph. It loads plotly.js and `somegraphs.iife.js` from
   jsDelivr, each at an exact version. The browser checks each file by its subresource integrity. Without these files
-  (e.g. offline, or if a file was changed), the page shows "This graph needs an internet connection; use the
-  standalone HTML export instead." The page logs the errors in the browser's console.
+  (e.g. offline, or if a file was changed), the page shows an error box which says "This graph needs an internet
+  connection; use the standalone HTML export instead." The page logs the errors in the browser's console.
 
 A figure may bundle fonts: the `fonts` of its configuration (see {@link BundledFont}). Each is a family and the URL of
 its file. The URL is `https:` with the file's subresource integrity, or `file:` with an optional integrity. Before
@@ -73,6 +74,21 @@ doesn't load (e.g. offline, or if its file was changed) is an error, which the p
 A standalone page holds the bytes of each of its figure's fonts, so it loads them without a request. A small page holds
 none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's fonts,
 and the layout measures them in the same fonts.
+
+### Errors
+
+{@link show_graph} shows any failure in its element, in an error box, then throws it. The box has the title "This graph
+can't be drawn". Then it says the kind of the error: an invalid graph ({@link InvalidGraphError}), a font which can't
+be loaded ({@link FontLoadError}), or an internal error. The box of an invalid graph also shows the field's path. Last
+is the message, in a monospace block which keeps its line breaks and can be copied. The box is plain DOM with inline
+styles, readable in light and dark color schemes.
+
+If the element shows a graph already, a failed {@link show_graph} keeps that graph, dimmed under the box. The graph
+still follows the element's size. The next {@link show_graph} on the element which succeeds removes the box, and
+replaces the graph. A host shows its own errors (e.g. of a data source) in the same box with {@link show_error}.
+
+Only the latest {@link show_graph} on an element changes it. An earlier call which finishes later draws nothing and
+shows no box. It still throws its own error, if it has one.
 
 The templates are `somegraphs.standalone.html` and `somegraphs.small.html`, beside the bundles. Every language writes a
 page the same way: it replaces each placeholder of the template by its value, as plain text. Each placeholder is an
@@ -100,7 +116,8 @@ entities are decoded. A figure without a title gives "SomeGraphs graph". The plo
 the `plotly.js-dist-min` package.
 
 The small template holds the URLs and the integrities of its files. The build writes them from the very files: plotly.js
-is `plotly.min.js` of the pinned `plotly.js-dist-min`, and `somegraphs.iife.js` is that of this package's version.
+is `plotly.min.js` of the pinned `plotly.js-dist-min`, and `somegraphs.iife.js` is that of this package's version. The
+template also holds the code of the error box, which the build writes from the source of {@link show_error}'s box.
 
 A page message is `{"message": <wire JSON>, "buffers": ["<base64>", ...]}`. Its `message` is the JSON text of the
 value's wire form (see {@link to_wire}), as is. Its `buffers` are the wire form's binary buffers in order, each in

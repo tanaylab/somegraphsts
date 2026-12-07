@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
+import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import {
@@ -257,12 +258,12 @@ describe("graph_to_html", () => {
         });
         await assert.rejects(
             graph_to_html(fonts_graph([font]), ASSETS),
-            new Error(`can't fetch the font: ${font.url}\nTypeError: fetch failed`),
+            new FontLoadError(`can't fetch the font: ${font.url}\nTypeError: fetch failed`),
         );
         globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
         await assert.rejects(
             graph_to_html(fonts_graph([LATO_FONT]), ASSETS),
-            new Error(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
+            new FontLoadError(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
         );
     });
 

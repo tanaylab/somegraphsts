@@ -116,17 +116,18 @@ export interface GraphToHtmlOptions {
 
 /**
  * Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls {@link show_page},
- * which shows the graph through {@link show_graph}, and shows any error (e.g. an {@link InvalidGraphError}) in the
- * page.
+ * which shows the graph through {@link show_graph}. Any error (e.g. an {@link InvalidGraphError}) is shown in the
+ * page, in the error box of {@link show_error}.
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
  * bundles (see `FigureConfiguration.fonts`). The bytes of a `file:` font must be given. Those of an `https:` font are
  * fetched, unless they are given. The bytes of each font with an integrity are checked against it.
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
- * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows a message which asks
- * for the standalone page instead. It holds no font: it loads the figure's fonts from their URLs when it shows the
- * graph (see {@link show_graph}).
+ * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
+ * for the standalone page instead. The box looks as that of {@link show_error}, since the template holds a copy of its
+ * code. A small page holds no font: it loads the figure's fonts from their URLs when it shows the graph (see
+ * {@link show_graph}).
  *
  * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
  * fonts.
@@ -143,10 +144,11 @@ export interface GraphToHtmlOptions {
  * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
+ * @throws {FontLoadError} If a font of a standalone page can't be fetched.
  * @throws {Error} If a standalone page lacks an asset (a script, or the bytes of a `file:` font), a script of the
  * assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
- * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity. Also if the memory of
- * WebAssembly can't grow to place a heatmap graph.
+ * other kind), or the bytes of a font aren't of its integrity. Also if the memory of WebAssembly can't grow to place a
+ * heatmap graph.
  */
 export async function graph_to_html(
     graph: DrawnGraph,

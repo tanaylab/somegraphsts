@@ -5,8 +5,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { Script } from "node:vm";
 
-import { cdn_file, type CdnFile, small_page } from "../small_page.ts";
+import { cdn_file, type CdnFile, error_box_code, small_page } from "../small_page.ts";
 
 const SMALL_PAGE = join(import.meta.dirname, "..", "small_page.ts");
 
@@ -15,9 +16,16 @@ function integrity(bytes: string): string {
     return `sha384-${createHash("sha384").update(bytes).digest("base64")}`;
 }
 
-// A source of a small page, with the tokens of 2 files.
+// The line of the source of a small page which the code of the error box replaces.
+const ERROR_BOX_LINE = "    // {{ERROR_BOX}}\n";
+
+// A source of a small page, with the tokens of 2 files, and the line of the error box.
 const SOURCE =
-    '<script src="{{A_URL}}" integrity="{{A_INTEGRITY}}"></script>\n<a href="{{B_URL}}" x="{{B_INTEGRITY}}">\n';
+    '<script src="{{A_URL}}" integrity="{{A_INTEGRITY}}"></script>\n<a href="{{B_URL}}" x="{{B_INTEGRITY}}">\n' +
+    `<script>\n${ERROR_BOX_LINE}</script>\n`;
+
+// The code of an error box, with an empty line.
+const ERROR_BOX_SCRIPT = "function box() {\n    return 1;\n\n}";
 
 // The files of the source's tokens.
 const FILES: Readonly<Record<string, CdnFile>> = {
@@ -74,40 +82,67 @@ describe("cdn_file", () => {
     });
 });
 
+describe("error_box_code", () => {
+    it("gives the JavaScript of error_box, formatted", async () => {
+        const code = await error_box_code();
+        assert.match(code, /^function error_box\(kind, path, message\) \{\n {4}const monospace = /);
+        assert.match(code, /\n\}$/);
+        assert.doesNotMatch(code, /: string|HTMLElement/);
+        assert.doesNotThrow(() => new Script(code));
+    });
+});
+
 describe("small_page", () => {
-    it("replaces the tokens of each file", () => {
+    it("replaces the tokens of each file, and the line of the error box by its code, at the line's indentation", () => {
         assert.equal(
-            small_page(SOURCE, FILES),
-            '<script src="https://a/a.js" integrity="sha384-a"></script>\n<a href="https://b/b.js" x="sha384-b">\n',
+            small_page(SOURCE, FILES, ERROR_BOX_SCRIPT),
+            '<script src="https://a/a.js" integrity="sha384-a"></script>\n<a href="https://b/b.js" x="sha384-b">\n' +
+                "<script>\n    function box() {\n        return 1;\n\n    }\n</script>\n",
         );
     });
 
     it("fails unless the source holds each token of each file once", () => {
         assert.throws(
-            () => small_page(SOURCE.replace("{{A_URL}}", ""), FILES),
+            () => small_page(SOURCE.replace("{{A_URL}}", ""), FILES, ERROR_BOX_SCRIPT),
             new Error("the source of the small page has 0 tokens {{A_URL}}"),
         );
         assert.throws(
-            () => small_page(SOURCE + "{{B_INTEGRITY}}", FILES),
+            () => small_page(SOURCE + "{{B_INTEGRITY}}", FILES, ERROR_BOX_SCRIPT),
             new Error("the source of the small page has 2 tokens {{B_INTEGRITY}}"),
+        );
+    });
+
+    it("fails unless the source holds the line of the error box once, with nothing else on it", () => {
+        assert.throws(
+            () => small_page(SOURCE.replace(ERROR_BOX_LINE, ""), FILES, ERROR_BOX_SCRIPT),
+            new Error("the source of the small page has 0 lines // {{ERROR_BOX}}"),
+        );
+        assert.throws(
+            () => small_page(SOURCE.replace(ERROR_BOX_LINE, "    box(); // {{ERROR_BOX}}\n"), FILES, ERROR_BOX_SCRIPT),
+            new Error("the source of the small page has 0 lines // {{ERROR_BOX}}"),
+        );
+        assert.throws(
+            () => small_page(SOURCE + ERROR_BOX_LINE, FILES, ERROR_BOX_SCRIPT),
+            new Error("the source of the small page has 2 lines // {{ERROR_BOX}}"),
         );
     });
 
     it("fails on a token of no file", () => {
         assert.throws(
-            () => small_page(SOURCE + "{{C_URL}}", FILES),
+            () => small_page(SOURCE + "{{C_URL}}", FILES, ERROR_BOX_SCRIPT),
             new Error("the source of the small page has the unknown token {{C_URL}}"),
         );
     });
 });
 
 describe("small_page.ts", () => {
-    it("writes the template of a small page", () => {
+    it("writes the template of a small page", async () => {
         const source_path = join(root, "source.html");
         const output_path = join(root, "small.html");
         writeFileSync(
             source_path,
-            ["PLOTLY", "BUNDLE"].map((name) => `{{${name}_URL}} {{${name}_INTEGRITY}}\n`).join(""),
+            ["PLOTLY", "BUNDLE"].map((name) => `{{${name}_URL}} {{${name}_INTEGRITY}}\n`).join("") +
+                "// {{ERROR_BOX}}\n",
         );
         const result = spawnSync(
             process.execPath,
@@ -120,6 +155,7 @@ describe("small_page.ts", () => {
             [
                 `https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.3.1/plotly.min.js ${integrity("plotly")}`,
                 `https://cdn.jsdelivr.net/npm/somegraphs@0.1.0/somegraphs.iife.js ${integrity("somegraphs")}`,
+                await error_box_code(),
                 "",
             ].join("\n"),
         );

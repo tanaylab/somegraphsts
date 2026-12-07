@@ -19,8 +19,8 @@
 this when it loads. It reads the graph and its placement from the page, then shows the graph through
 <a href="show_graph.html" class="tsd-kind-function">show_graph</a>. A standalone page holds the bytes of each font which the figure bundles, so the fonts are loaded
 from these bytes. A small page holds none, so the fonts are loaded from their URLs.</p>
-<p>Any error (e.g. an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>, or a font which can't be loaded) is shown in the element, as plain
-text, and thrown.</p>
+<p>Any error is shown in the element by <a href="show_error.html" class="tsd-kind-function">show_error</a>, and thrown. This includes the errors of reading the page,
+and those of <a href="show_graph.html" class="tsd-kind-function">show_graph</a> (e.g. an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>, or a <a href="../classes/FontLoadError.html" class="tsd-kind-class">FontLoadError</a>).</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span></h4><p>The shown graph.</p>
 

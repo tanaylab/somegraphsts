@@ -4,6 +4,7 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
+import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "../src/render/graphs.ts";
 import {
     FONTS_ELEMENT_ID,
@@ -17,6 +18,7 @@ import type { PlotlyLibrary } from "../src/render/show_graph.ts";
 import { show_page } from "../src/render/show_page.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import { to_wire } from "../src/schema/types.ts";
+import { create_stub_element, StubNode } from "./dom_stubs.ts";
 import {
     fetch_event,
     font_events,
@@ -31,18 +33,15 @@ import { LATO_FONT } from "./text_measurer.ts";
 // The calls of Plotly by a test's page, in order.
 const events: string[] = [];
 
-// A stub element of a page: its text, its style, and its client size.
-class StubElement {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
-    textContent: string;
-    readonly style = { whiteSpace: "" };
+// A stub element of a page: its text and its nodes (as a stub node's), and its client size.
+class StubElement extends StubNode {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
     readonly clientWidth = 640;
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
     readonly clientHeight = 480;
 
     constructor(text = "") {
-        this.textContent = text;
+        super("div", text);
     }
 
     // Plotly's events, which a heatmap's hovers and the labels of points listen to.
@@ -85,6 +84,7 @@ beforeEach(() => {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
         getElementById: (id: string) => elements.get(id) ?? null,
         fonts: STUB_FONT_SET,
+        createElement: create_stub_element,
     };
     page_globals["Plotly"] = STUB_PLOTLY;
     page_globals["ResizeObserver"] = StubResizeObserver;
@@ -129,11 +129,12 @@ function drawn_event(graph: DrawnGraph, options: GraphToFigureOptions = {}): str
     return `newPlot ${JSON.stringify(graph_to_figure(graph, { ...options, size: { width: 640, height: 480 } }))}`;
 }
 
-// Expect `show_page` to fail with an error, which the element of the graph shows.
+// Expect `show_page` to fail with an error, which the element of the graph shows in an error box. Return the kind of
+// the error, as the box says it.
 async function expect_shown_error(
     element: StubElement,
     expected: Error | (new (...args: never[]) => Error),
-): Promise<void> {
+): Promise<string> {
     let thrown: unknown = null;
     await assert.rejects(async () => {
         try {
@@ -143,8 +144,12 @@ async function expect_shown_error(
             throw error;
         }
     }, expected);
-    assert.equal(element.textContent, String(thrown));
-    assert.equal(element.style.whiteSpace, "pre-wrap");
+    assert.ok(thrown instanceof Error);
+    assert.equal(element.children.length, 1);
+    const lines = (element.children[0] as StubNode).children.map((child) => child.textContent);
+    assert.equal(lines[0], "This graph can't be drawn");
+    assert.equal(lines.at(-1), thrown.message);
+    return lines[1] as string;
 }
 
 describe("show_page", () => {
@@ -188,7 +193,13 @@ describe("show_page", () => {
     it("shows the error of a font which can't be loaded", async () => {
         globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
         const element = fill_page(page_message(to_wire(lato_graph())), "null");
-        await expect_shown_error(element, new Error(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`));
+        assert.equal(
+            await expect_shown_error(
+                element,
+                new FontLoadError(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
+            ),
+            "A font of the graph can't be loaded.",
+        );
         assert.deepEqual(events, []);
     });
 
@@ -209,12 +220,14 @@ describe("show_page", () => {
     it("shows the error of an invalid graph", async () => {
         const graph = wire_case_value(read_invalid_fixture("points.invalid.continuous.explicit"));
         const element = fill_page(page_message(to_wire(graph)), "null");
-        await expect_shown_error(element, InvalidGraphError);
-        assert.match(element.textContent, /^InvalidGraphError: /);
+        assert.equal(await expect_shown_error(element, InvalidGraphError), "The graph is invalid.");
     });
 
     it("shows the error of a page without a graph, or with a message of another shape", async () => {
-        await expect_shown_error(fill_page("null", "null"), new Error("the page has no graph"));
+        assert.equal(
+            await expect_shown_error(fill_page("null", "null"), new Error("the page has no graph")),
+            "Internal error.",
+        );
         await expect_shown_error(
             fill_page(page_message(to_wire(fixture_graph("points"))), "[]"),
             new Error('the placement of the page isn\'t {"message": ..., "buffers": [<base64>, ...]}'),

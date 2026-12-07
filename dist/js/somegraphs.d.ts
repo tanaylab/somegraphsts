@@ -5334,6 +5334,18 @@ export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Nam
  * @returns The sum of the values.
  */
 export declare function sum_float32(values: Float32Array): Promise<number>;
+/**
+ * The error of a font which a figure bundles, which can't be fetched or loaded. Its message names the font's URL.
+ */
+export declare class FontLoadError extends Error {
+	/**
+	 * Construct the error of a font.
+	 *
+	 * @param message What failed.
+	 * @param options The error's options (e.g. its cause).
+	 */
+	constructor(message: string, options?: ErrorOptions);
+}
 /** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
 export type Where = readonly (string | number)[];
 /**
@@ -5567,17 +5579,18 @@ export interface GraphToHtmlOptions {
 }
 /**
  * Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls {@link show_page},
- * which shows the graph through {@link show_graph}, and shows any error (e.g. an {@link InvalidGraphError}) in the
- * page.
+ * which shows the graph through {@link show_graph}. Any error (e.g. an {@link InvalidGraphError}) is shown in the
+ * page, in the error box of {@link show_error}.
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
  * bundles (see `FigureConfiguration.fonts`). The bytes of a `file:` font must be given. Those of an `https:` font are
  * fetched, unless they are given. The bytes of each font with an integrity are checked against it.
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
- * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows a message which asks
- * for the standalone page instead. It holds no font: it loads the figure's fonts from their URLs when it shows the
- * graph (see {@link show_graph}).
+ * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
+ * for the standalone page instead. The box looks as that of {@link show_error}, since the template holds a copy of its
+ * code. A small page holds no font: it loads the figure's fonts from their URLs when it shows the graph (see
+ * {@link show_graph}).
  *
  * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
  * fonts.
@@ -5594,10 +5607,11 @@ export interface GraphToHtmlOptions {
  * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
+ * @throws {FontLoadError} If a font of a standalone page can't be fetched.
  * @throws {Error} If a standalone page lacks an asset (a script, or the bytes of a `file:` font), a script of the
  * assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
- * other kind), a font can't be fetched, or the bytes of a font aren't of its integrity. Also if the memory of
- * WebAssembly can't grow to place a heatmap graph.
+ * other kind), or the bytes of a font aren't of its integrity. Also if the memory of WebAssembly can't grow to place a
+ * heatmap graph.
  */
 export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): Promise<string>;
 /**
@@ -5670,7 +5684,12 @@ export interface ShowGraphOptions {
 }
 /** A graph which {@link show_graph} shows in an element. */
 export interface ShownGraph {
-	/** Stop showing the graph: stop watching the element's size and the hovers, and remove the figure. */
+	/**
+	 * Stop showing the graph: stop watching the element's size and the hovers, and remove the figure, with the error
+	 * box over it (if any).
+	 *
+	 * @throws {Error} If the graph is closed already, or another {@link show_graph} in its element replaced it.
+	 */
 	close(): void;
 }
 /**
@@ -5702,23 +5721,59 @@ export interface ShownGraph {
  * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
+ * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
+ * {@link show_error}, then thrown.
+ *
+ * The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
+ * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the new graph fails before
+ * that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
+ * the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
+ * shows no graph is also removed by the next call which succeeds.
+ *
+ * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
+ * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
+ * replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a
+ * later call started keeps the figure: the later call replaces it, or shows its error box over it.
+ *
  * @param element The element.
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
- * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity). Also if
- *     the memory of WebAssembly can't grow to place a heatmap graph.
+ * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
+ * @throws {Error} If the memory of WebAssembly can't grow to place a heatmap graph, or Plotly fails to draw.
  */
 export declare function show_graph(element: HTMLElement, graph: DrawnGraph, options?: ShowGraphOptions): Promise<ShownGraph>;
+/**
+ * Show why a graph can't be drawn, in a box in an element. {@link show_graph} shows its own errors this way. A host may
+ * show its own errors (e.g. of a data source) in the same box.
+ *
+ * The box has the title "This graph can't be drawn", then the kind of the error, then its message. The kind is an
+ * invalid graph (an {@link InvalidGraphError}, whose box also shows its `path`), a font which can't be loaded (a
+ * {@link FontLoadError}), or an internal error (any other error). The message is in a monospace block, which keeps its
+ * line breaks, scrolls, and can be selected and copied. The box is plain DOM with inline styles. It needs neither
+ * Plotly nor the page's styles. Its colors are the system colors of the user's color scheme (light or dark).
+ *
+ * If the element shows a graph (see {@link show_graph}), the graph stays, dimmed, under a layer which holds the box.
+ * The layer covers only the element. While the layer is shown, the element is positioned (`position: relative`, unless
+ * it is positioned already) and isolated (`isolation: isolate`). Otherwise, the box replaces whatever the element
+ * holds. Either way, the box is at most the element's size, and scrolls inside it. A box which the element shows
+ * already is replaced. The next {@link show_graph} in the element which succeeds removes the box, as does closing the
+ * graph under it. This includes a {@link show_graph} which started before this, and finishes after it: its graph
+ * replaces the box, or its own error box does.
+ *
+ * @param element The element.
+ * @param error The error (any thrown value).
+ */
+export declare function show_error(element: HTMLElement, error: unknown): void;
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph and its placement from the page, then shows the graph through
  * {@link show_graph}. A standalone page holds the bytes of each font which the figure bundles, so the fonts are loaded
  * from these bytes. A small page holds none, so the fonts are loaded from their URLs.
  *
- * Any error (e.g. an {@link InvalidGraphError}, or a font which can't be loaded) is shown in the element, as plain
- * text, and thrown.
+ * Any error is shown in the element by {@link show_error}, and thrown. This includes the errors of reading the page,
+ * and those of {@link show_graph} (e.g. an {@link InvalidGraphError}, or a {@link FontLoadError}).
  *
  * @returns The shown graph.
  * @throws {Error} If the page can't show its graph.

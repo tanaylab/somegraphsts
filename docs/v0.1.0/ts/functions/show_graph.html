@@ -37,6 +37,17 @@ closest to the mouse is built when it is hovered, and shown in a label which Plo
 for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a
 hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
 hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.</p>
+<p>Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
+<a href="show_error.html" class="tsd-kind-function">show_error</a>, then thrown.</p>
+<p>The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
+then the earlier graph is closed (see <a href="../interfaces/ShownGraph.html" class="tsd-kind-interface">ShownGraph</a>), and the new one is drawn. If the new graph fails before
+that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
+the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
+shows no graph is also removed by the next call which succeeds.</p>
+<p>Only the latest call on an element changes it. A call is stale if a later call on the same element started before
+this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
+replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a
+later call started keeps the figure: the later call replaces it, or shows its error box over it.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -57,8 +68,10 @@ hover text of each, and Plotly shows it when the label is hovered. Placing the l
 <h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the graph can't be drawn (or placed, see <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>).</p>
 </div>
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity). Also if
-the memory of WebAssembly can't grow to place a heatmap graph.</p>
+<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).</p>
+</div>
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws-2">Throws<a href="#throws-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the memory of WebAssembly can't grow to place a heatmap graph, or Plotly fails to draw.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

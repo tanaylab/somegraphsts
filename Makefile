@@ -266,8 +266,10 @@ $(STANDALONE_TEMPLATE): $(STANDALONE_TEMPLATE_SOURCE)
 	cp $< $@
 
 # The small page's template holds the jsDelivr URL and the integrity of each script it loads: plotly.js at the version
-# of the lockfile, and the classic script at the version of the package.
-$(SMALL_TEMPLATE): $(SMALL_TEMPLATE_SOURCE) scripts/small_page.ts $(IIFE) dist/js/package.json ts/package-lock.json
+# of the lockfile, and the classic script at the version of the package. It also holds the code of the error box, from
+# the same source as the bundle's.
+$(SMALL_TEMPLATE): $(SMALL_TEMPLATE_SOURCE) scripts/small_page.ts scripts/typescript_tools.ts \
+    ts/src/render/error_box.ts $(IIFE) dist/js/package.json ts/package-lock.json
 	$(NODE) scripts/small_page.ts $< $(PLOTLY_PACKAGE) dist/js $@
 
 # The declarations keep the doc comments, so editors show them. The generator also type-checks what it wrote.

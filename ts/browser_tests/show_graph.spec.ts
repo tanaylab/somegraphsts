@@ -8,15 +8,18 @@ import { graph_to_figure, graph_to_labeled_figure, point_labels_offsets } from "
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
-import { HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { BundledFont, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import {
     graph_fixture_names,
     read_graph_input,
+    read_invalid_fixture,
     read_placement_input,
     wire_case_message,
     wire_case_value,
     type WireMessage,
 } from "../test/parity_fixtures.ts";
+import { LATO_FONT } from "../test/text_measurer.ts";
+import { INVALID_FIXTURE, invalid_graph, invalid_graph_lines, shown_error_box } from "./page_tools.ts";
 
 // A message of a value which the page reads with `from_wire`: the name of its type, its JSON text, and the bytes of
 // its buffers.
@@ -31,12 +34,13 @@ interface PageMessage {
 type PlotlyCall = readonly [string, string];
 
 // What a test keeps in the page: the element which shows the graph, the graph and its placement, the calls of
-// plotly.js, and the shown graph.
+// plotly.js, the plotly.js which records them, and the shown graph.
 interface TestState {
     readonly element: HTMLElement;
     readonly graph: somegraphs_module.DrawnGraph;
     readonly placement: somegraphs_module.HeatmapGraphPlacement | undefined;
     readonly calls: PlotlyCall[];
+    readonly plotly: somegraphs_module.PlotlyLibrary;
     readonly shown: somegraphs_module.ShownGraph;
 }
 
@@ -108,6 +112,9 @@ interface HoverLabel {
 // The heatmap fixture of the hover tests, whose rows and columns have groups with gaps between them, and hovers.
 const HEATMAP = "heatmap.hovers.both.gaps";
 
+// The id of the element of a test which shows the graph.
+const TEST_ELEMENT_ID = "test-graph";
+
 // The width of each character of a text which is measured by its length, in units of the font size.
 const LENGTH_WIDTH = 0.6;
 
@@ -149,7 +156,7 @@ async function show_fixture(
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     await page.evaluate(
-        async ({ graph_message, placement_message, size, length_width }) => {
+        async ({ graph_message, placement_message, size, length_width, element_id }) => {
             const test_window = window as unknown as TestWindow;
             const { somegraphs, Plotly: plotly } = test_window;
             if (length_width !== null) {
@@ -167,6 +174,7 @@ async function show_fixture(
                     ? undefined
                     : (value_of(placement_message) as somegraphs_module.HeatmapGraphPlacement);
             const element = document.createElement("div");
+            element.id = element_id;
             element.style.width = `${String(size.width)}px`;
             element.style.height = `${String(size.height)}px`;
             document.body.append(element);
@@ -193,14 +201,89 @@ async function show_fixture(
             };
             const options = placement === undefined ? {} : { placement };
             const shown = await somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
-            test_window.test_state = { element, graph, placement, calls, shown };
+            test_window.test_state = { element, graph, placement, calls, plotly: recording_plotly, shown };
         },
-        { graph_message, placement_message, size, length_width },
+        { graph_message, placement_message, size, length_width, element_id: TEST_ELEMENT_ID },
     );
     await page.waitForFunction(() => {
         const element = (window as unknown as TestWindow).test_state.element;
         return element.querySelector("svg.main-svg") !== null;
     });
+}
+
+// Show a graph (and its placement, if any) in the element of the test, which shows a graph already, as an update of
+// an editor does. Keep it as the test's graph if it is shown. Return the text of the error it threw, or null.
+async function show_again(
+    page: Page,
+    graph_message: PageMessage,
+    placement_message: PageMessage | null = null,
+): Promise<string | null> {
+    return page.evaluate(
+        async ({ shown_graph_message, shown_placement_message }) => {
+            const test_window = window as unknown as TestWindow;
+            const { somegraphs, test_state } = test_window;
+            const value_of = (message: PageMessage) =>
+                somegraphs.from_wire(
+                    message.type,
+                    message.json,
+                    message.buffers.map((bytes) => Uint8Array.from(bytes)),
+                );
+            const graph = value_of(shown_graph_message) as somegraphs_module.DrawnGraph;
+            const placement =
+                shown_placement_message === null
+                    ? undefined
+                    : (value_of(shown_placement_message) as somegraphs_module.HeatmapGraphPlacement);
+            const options = placement === undefined ? {} : { placement };
+            try {
+                const shown = await somegraphs.show_graph(test_state.element, graph, {
+                    ...options,
+                    plotly: test_state.plotly,
+                });
+                test_window.test_state = { ...test_state, graph, placement, shown };
+                return null;
+            } catch (error) {
+                return String(error);
+            }
+        },
+        { shown_graph_message: graph_message, shown_placement_message: placement_message },
+    );
+}
+
+// Show a graph in a new element of a size, with the page's plotly.js, which fails. Return the text of its error.
+async function show_failing(page: Page, graph_message: PageMessage, size: Size): Promise<string> {
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    return page.evaluate(
+        async ({ message, element_size, element_id }) => {
+            const { somegraphs } = window as unknown as TestWindow;
+            const graph = somegraphs.from_wire(
+                message.type,
+                message.json,
+                message.buffers.map((bytes) => Uint8Array.from(bytes)),
+            ) as somegraphs_module.DrawnGraph;
+            const element = document.createElement("div");
+            element.id = element_id;
+            element.style.width = `${String(element_size.width)}px`;
+            element.style.height = `${String(element_size.height)}px`;
+            document.body.append(element);
+            try {
+                await somegraphs.show_graph(element, graph);
+            } catch (error) {
+                return String(error);
+            }
+            throw new Error("showing the graph didn't fail");
+        },
+        { message: graph_message, element_size: size, element_id: TEST_ELEMENT_ID },
+    );
+}
+
+// The brightness of a color which a browser computed (`rgb(...)`), from 0 (black) to 1 (white).
+function brightness(color: string): number {
+    const channels = /^rgba?\((\d+), (\d+), (\d+)/.exec(color);
+    if (channels === null) {
+        throw new Error(`not an rgb color: ${color}`);
+    }
+    return (Number(channels[1]) + Number(channels[2]) + Number(channels[3])) / (3 * 255);
 }
 
 // Wait for some animation frames of the page.
@@ -1178,6 +1261,184 @@ for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
         expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "relayout"]);
     });
 }
+
+test("show_graph shows the error of an invalid graph in an error box which fits its element, and throws it", async ({
+    page,
+}) => {
+    const message = page_message(read_invalid_fixture(INVALID_FIXTURE));
+    const error = await show_failing(page, message, { width: 240, height: 120 });
+    const lines = invalid_graph_lines(invalid_graph());
+    expect(error).toBe(`InvalidGraphError: ${lines.at(-1) ?? ""}`);
+    const box = await shown_error_box(page, `#${TEST_ELEMENT_ID}`);
+    expect(box?.lines).toEqual(lines);
+    expect(box?.message_white_space).toBe("pre");
+    const placement = await page.evaluate((element_id) => {
+        const element = document.getElementById(element_id);
+        const box_element = element?.firstElementChild;
+        if (element === null || box_element === null || box_element === undefined) {
+            throw new Error("no error box");
+        }
+        const element_box = element.getBoundingClientRect();
+        const box_box = box_element.getBoundingClientRect();
+        return {
+            is_inside:
+                box_box.left >= element_box.left &&
+                box_box.top >= element_box.top &&
+                box_box.right <= element_box.right &&
+                box_box.bottom <= element_box.bottom,
+            is_scrolled: box_element.scrollHeight > box_element.clientHeight,
+        };
+    }, TEST_ELEMENT_ID);
+    expect(placement).toEqual({ is_inside: true, is_scrolled: true });
+});
+
+for (const color_scheme of ["light", "dark"] as const) {
+    test(`show_graph's error box is readable in the ${color_scheme} color scheme`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: color_scheme });
+        await show_failing(page, page_message(read_invalid_fixture(INVALID_FIXTURE)), { width: 640, height: 480 });
+        const [background, text] = (await shown_error_box(page, `#${TEST_ELEMENT_ID}`))?.colors ?? ["", ""];
+        const is_dark = color_scheme === "dark";
+        expect(brightness(background) < 0.5).toBe(is_dark);
+        expect(brightness(text) < 0.5).toBe(!is_dark);
+    });
+}
+
+test("show_graph keeps the shown figure, dimmed under an error box, when an update fails, until one succeeds", async ({
+    page,
+}) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    const error = await show_again(page, page_message(read_invalid_fixture(INVALID_FIXTURE)));
+    expect(error).toMatch(/^InvalidGraphError: /);
+    expect((await shown_error_box(page, `#${TEST_ELEMENT_ID}`))?.lines).toEqual(invalid_graph_lines(invalid_graph()));
+
+    // The figure stays, under a layer which covers exactly the element, and dims the figure.
+    expect(await drawn_size(page)).toEqual([640, 480]);
+    const cover = await page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const layer = element.lastElementChild;
+        if (layer === null) {
+            throw new Error("no layer");
+        }
+        const element_box = element.getBoundingClientRect();
+        const layer_box = layer.getBoundingClientRect();
+        const center = document.elementFromPoint(
+            element_box.left + element_box.width / 2,
+            element_box.top + element_box.height / 2,
+        );
+        return {
+            element_box: [element_box.left, element_box.top, element_box.width, element_box.height],
+            layer_box: [layer_box.left, layer_box.top, layer_box.width, layer_box.height],
+            is_center_covered: center !== null && layer.contains(center),
+            layer_background: getComputedStyle(layer).backgroundColor,
+        };
+    });
+    expect(cover.layer_box).toEqual(cover.element_box);
+    expect(cover.is_center_covered).toBe(true);
+    expect(cover.layer_background).toMatch(/ 0\.7\)$/);
+
+    // The element is still live: a resize draws the shown figure again, under the box.
+    await resize_element(page, { width: 800, height: 500 });
+    await wait_calls(page, 2);
+    expect((await plotly_calls(page))[1]).toEqual(["react", await expected_figure(page, { width: 800, height: 500 })]);
+    expect(await shown_error_box(page, `#${TEST_ELEMENT_ID}`)).not.toBeNull();
+
+    // An update which succeeds removes the box, and replaces the figure, whose hovers and resizes work.
+    const heatmap_message = page_message(read_graph_input(HEATMAP));
+    expect(await show_again(page, heatmap_message, page_message(read_placement_input(HEATMAP)))).toBeNull();
+    expect(await shown_error_box(page, `#${TEST_ELEMENT_ID}`)).toBeNull();
+    expect(
+        await page.evaluate(() => {
+            const element = (window as unknown as TestWindow).test_state.element;
+            return [element.style.position, element.style.isolation];
+        }),
+    ).toEqual(["", ""]);
+    expect((await plotly_calls(page)).slice(2)).toEqual([
+        ["purge", ""],
+        ["newPlot", await expected_figure(page, { width: 800, height: 500 })],
+    ]);
+    await hover_cell(page, 2, 3);
+    await wait_label(page, true);
+    expect((await shown_label(page)).html).toContain(
+        'data-unformatted="YC&lt;br&gt;Y&lt;br&gt;R:Y&lt;br&gt;C&lt;br&gt;C:C"',
+    );
+    await resize_element(page, { width: 640, height: 480 });
+    await wait_calls(page, 5);
+    expect((await plotly_calls(page))[4]).toEqual(["react", await expected_figure(page, { width: 640, height: 480 })]);
+    expect(await drawn_size(page)).toEqual([640, 480]);
+});
+
+test("show_graph shows only the latest of overlapping calls on an element", async ({ page }) => {
+    // The earlier call's graph bundles a font, whose request is held until the later call is shown, then fails.
+    const slow_font = new BundledFont({
+        family: "Slow Font",
+        url: "https://fonts.example/slow.woff2",
+        integrity: LATO_FONT.integrity,
+    });
+    let release_font: () => void = () => undefined;
+    const font_held = new Promise<void>((resolve) => {
+        release_font = resolve;
+    });
+    await page.route(slow_font.url, async (route) => {
+        await font_held;
+        await route.abort();
+    });
+    const slow_graph = wire_case_value(read_graph_input("points")) as somegraphs_module.DrawnGraph;
+    slow_graph.configuration.figure.fonts = [slow_font];
+    const slow_wire = to_wire(slow_graph, "graph");
+    const slow_message: PageMessage = {
+        type: "PointsGraph",
+        json: slow_wire.json,
+        buffers: slow_wire.buffers.map((buffer) => Array.from(buffer)),
+    };
+
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    await page.evaluate(
+        async ({ earlier_message, later_message, element_id }) => {
+            const overlap_window = window as unknown as TestWindow & { earlier_result: Promise<string> };
+            const somegraphs = overlap_window.somegraphs;
+            const value_of = (message: PageMessage) =>
+                somegraphs.from_wire(
+                    message.type,
+                    message.json,
+                    message.buffers.map((bytes) => Uint8Array.from(bytes)),
+                ) as somegraphs_module.DrawnGraph;
+            const element = document.createElement("div");
+            element.id = element_id;
+            element.style.width = "640px";
+            element.style.height = "480px";
+            document.body.append(element);
+            overlap_window.earlier_result = somegraphs.show_graph(element, value_of(earlier_message)).then(
+                () => "shown",
+                (error: unknown) => String(error),
+            );
+            await somegraphs.show_graph(element, value_of(later_message));
+        },
+        {
+            earlier_message: slow_message,
+            later_message: page_message(read_graph_input("points.continuous.log2.legend.width")),
+            element_id: TEST_ELEMENT_ID,
+        },
+    );
+    release_font();
+    const earlier_result = await page.evaluate(
+        async () => (window as unknown as { earlier_result: Promise<string> }).earlier_result,
+    );
+    expect(earlier_result).toMatch(/^FontLoadError: can't fetch the font: https:\/\/fonts\.example\/slow\.woff2\n/);
+    expect(await shown_error_box(page, `#${TEST_ELEMENT_ID}`)).toBeNull();
+    // The element shows one figure: the later graph's, whose width is fixed.
+    expect(
+        await page.evaluate((element_id) => {
+            const element = document.getElementById(element_id);
+            const svg = element?.querySelector("svg.main-svg");
+            return [
+                element?.querySelectorAll(".plot-container").length,
+                svg?.getAttribute("width"),
+                svg?.getAttribute("height"),
+            ];
+        }, TEST_ELEMENT_ID),
+    ).toEqual([1, "900", "480"]);
+});
 
 test("show_graph stops when closed", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });

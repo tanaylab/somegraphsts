@@ -1,12 +1,17 @@
 // Write the template of a small page from its source. The page loads plotly.js and our classic-script bundle from
 // jsDelivr, each at the exact version of its npm package, and only if the file has the integrity of the very file the
-// build has. The source holds 2 tokens per file: `{{<name>_URL}}` and `{{<name>_INTEGRITY}}`.
+// build has. The source holds 2 tokens per file: `{{<name>_URL}}` and `{{<name>_INTEGRITY}}`. It also holds the line
+// `// {{ERROR_BOX}}` in a script. There the page gets the code of `error_box` (see ts/src/render/error_box.ts), so it
+// shows the error box of `show_error` when the bundle doesn't load.
 //
 // Usage: node scripts/small_page.ts <source.html> <plotly.js-dist-min> <somegraphs> <output.html>
 // Each package is the directory of an npm package, with its package.json.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { error_box } from "../ts/src/render/error_box.ts";
+import { formatted } from "./typescript_tools.ts";
 
 /** A file of an npm package, which a page loads from jsDelivr. */
 export interface CdnFile {
@@ -21,6 +26,9 @@ const SAFE_URL = /^[\w@/.:+-]+$/;
 
 // A token which the source still holds after the files' tokens are replaced.
 const TOKEN = /\{\{[^{}]*\}\}/;
+
+// The line of a script of the source which the code of the error box replaces (after its indentation).
+const ERROR_BOX_LINE = "// {{ERROR_BOX}}";
 
 /**
  * A file of an npm package, which a page loads from jsDelivr.
@@ -47,14 +55,26 @@ export function cdn_file(package_directory: string, path: string): CdnFile {
 }
 
 /**
- * The template of a small page: its source with the tokens of each file replaced.
+ * The code of the function `error_box`, as a page's script holds it: the JavaScript of its source, formatted. Node runs
+ * the source without its types, so the function's text is JavaScript.
+ *
+ * @returns The code.
+ */
+export async function error_box_code(): Promise<string> {
+    return (await formatted(error_box.toString(), "error_box.js")).trimEnd();
+}
+
+/**
+ * The template of a small page: its source with the tokens of each file replaced, and its line `// {{ERROR_BOX}}`
+ * replaced by the code of the error box, at the line's indentation.
  *
  * @param source The source of the template.
  * @param files The files, by the names of their tokens.
+ * @param error_box_script The code of the error box (see {@link error_box_code}).
  * @returns The template.
  */
-export function small_page(source: string, files: Readonly<Record<string, CdnFile>>): string {
-    let page = source;
+export function small_page(source: string, files: Readonly<Record<string, CdnFile>>, error_box_script: string): string {
+    let page = replaced_line(source, ERROR_BOX_LINE, error_box_script);
     for (const [name, file] of Object.entries(files)) {
         page = replaced_token(page, `{{${name}_URL}}`, file.url);
         page = replaced_token(page, `{{${name}_INTEGRITY}}`, file.integrity);
@@ -75,6 +95,22 @@ function replaced_token(text: string, token: string, value: string): string {
     return parts.join(value);
 }
 
+// A text with the one line which holds only a token (after its indentation) replaced by the lines of a code, each at
+// the line's indentation. An empty line of the code stays empty.
+function replaced_line(text: string, token: string, code: string): string {
+    const lines = text.split("\n");
+    const indices = lines.flatMap((line, index) => (line.trimStart() === token ? [index] : []));
+    const [index] = indices;
+    if (indices.length !== 1 || index === undefined) {
+        throw new Error(`the source of the small page has ${String(indices.length)} lines ${token}`);
+    }
+    const line = lines[index] as string;
+    const indentation = line.slice(0, line.length - token.length);
+    const code_lines = code.split("\n").map((code_line) => (code_line === "" ? "" : indentation + code_line));
+    lines.splice(index, 1, ...code_lines);
+    return lines.join("\n");
+}
+
 if (import.meta.main) {
     const [source_path, plotly_directory, somegraphs_directory, output_path, ...extra] = process.argv.slice(2);
     if (
@@ -92,5 +128,5 @@ if (import.meta.main) {
         PLOTLY: cdn_file(plotly_directory, "plotly.min.js"),
         BUNDLE: cdn_file(somegraphs_directory, "somegraphs.iife.js"),
     };
-    writeFileSync(output_path, small_page(readFileSync(source_path, "utf8"), files));
+    writeFileSync(output_path, small_page(readFileSync(source_path, "utf8"), files, await error_box_code()));
 }

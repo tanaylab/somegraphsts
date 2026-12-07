@@ -53,14 +53,15 @@ size in a font family (a CSS font-family list), and must pick the font of the fa
 <h2 id="pages" class="tsd-anchor-link">Pages<a href="#pages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p><a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> writes a graph as an HTML page. It is asynchronous, since it may fetch fonts. When the page
 loads, it calls <a href="../functions/show_page.html" class="tsd-kind-function"> show_page</a>. This shows the graph filling the window, and draws it again when the window is
-resized. Any error (e.g. an invalid graph) is shown in the page. A page is standalone (the default) or small:</p>
+resized. Any error (e.g. an invalid graph) is shown in the page, in an error box (see &quot;Errors&quot; below). A page is
+standalone (the default) or small:</p>
 <ul>
 <li>A standalone page holds plotly.js, the classic-script bundle <code>somegraphs.iife.js</code> (which defines the global
 <code>SomeGraphs</code>) and the graph. So it works offline, e.g. from a <code>file://</code> URL.</li>
 <li>A small page (<code>is_standalone: false</code>) holds only the graph. It loads plotly.js and <code>somegraphs.iife.js</code> from
 jsDelivr, each at an exact version. The browser checks each file by its subresource integrity. Without these files
-(e.g. offline, or if a file was changed), the page shows &quot;This graph needs an internet connection; use the
-standalone HTML export instead.&quot; The page logs the errors in the browser's console.</li>
+(e.g. offline, or if a file was changed), the page shows an error box which says &quot;This graph needs an internet
+connection; use the standalone HTML export instead.&quot; The page logs the errors in the browser's console.</li>
 </ul>
 <p>A figure may bundle fonts: the <code>fonts</code> of its configuration (see <a href="../classes/BundledFont.html" class="tsd-kind-class"> BundledFont</a>). Each is a family and the URL of
 its file. The URL is <code>https:</code> with the file's subresource integrity, or <code>file:</code> with an optional integrity. Before
@@ -71,6 +72,17 @@ doesn't load (e.g. offline, or if its file was changed) is an error, which the p
 <p>A standalone page holds the bytes of each of its figure's fonts, so it loads them without a request. A small page holds
 none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's fonts,
 and the layout measures them in the same fonts.</p>
+<h3 id="errors" class="tsd-anchor-link">Errors<a href="#errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> shows any failure in its element, in an error box, then throws it. The box has the title &quot;This graph
+can't be drawn&quot;. Then it says the kind of the error: an invalid graph (<a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>), a font which can't
+be loaded (<a href="../classes/FontLoadError.html" class="tsd-kind-class"> FontLoadError</a>), or an internal error. The box of an invalid graph also shows the field's path. Last
+is the message, in a monospace block which keeps its line breaks and can be copied. The box is plain DOM with inline
+styles, readable in light and dark color schemes.</p>
+<p>If the element shows a graph already, a failed <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> keeps that graph, dimmed under the box. The graph
+still follows the element's size. The next <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> on the element which succeeds removes the box, and
+replaces the graph. A host shows its own errors (e.g. of a data source) in the same box with <a href="../functions/show_error.html" class="tsd-kind-function"> show_error</a>.</p>
+<p>Only the latest <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> on an element changes it. An earlier call which finishes later draws nothing and
+shows no box. It still throws its own error, if it has one.</p>
 <p>The templates are <code>somegraphs.standalone.html</code> and <code>somegraphs.small.html</code>, beside the bundles. Every language writes a
 page the same way: it replaces each placeholder of the template by its value, as plain text. Each placeholder is an
 HTML comment, which the template holds once. No value can hold a placeholder, so the replacements may be done in any
@@ -118,7 +130,8 @@ written with the placement shows it without placing the graph again.</p>
 entities are decoded. A figure without a title gives &quot;SomeGraphs graph&quot;. The plotly.js bundle may be <code>plotly.min.js</code> of
 the <code>plotly.js-dist-min</code> package.</p>
 <p>The small template holds the URLs and the integrities of its files. The build writes them from the very files: plotly.js
-is <code>plotly.min.js</code> of the pinned <code>plotly.js-dist-min</code>, and <code>somegraphs.iife.js</code> is that of this package's version.</p>
+is <code>plotly.min.js</code> of the pinned <code>plotly.js-dist-min</code>, and <code>somegraphs.iife.js</code> is that of this package's version. The
+template also holds the code of the error box, which the build writes from the source of <a href="../functions/show_error.html" class="tsd-kind-function"> show_error</a>'s box.</p>
 <p>A page message is <code>{&quot;message&quot;: &lt;wire JSON&gt;, &quot;buffers&quot;: [&quot;&lt;base64&gt;&quot;, ...]}</code>. Its <code>message</code> is the JSON text of the
 value's wire form (see <a href="../functions/to_wire.html" class="tsd-kind-function"> to_wire</a>), as is. Its <code>buffers</code> are the wire form's binary buffers in order, each in
 base64. Then every <code>&lt;</code> in the message's text is written as its JSON escape: a backslash, then <code>u003c</code>. A <code>&lt;</code> can
@@ -156,7 +169,10 @@ UTF-8.</p>
 <li><a href="#and"><span> and </span></a></li>
 <li><a href="#the-dtypes"><span>The dtypes</span></a></li>
 <li><a href="#drawing-a-graph"><span>Drawing a graph</span></a></li>
-<li><a href="#pages"><span>Pages</span></a></li></ul></div></details></div>
+<li><a href="#pages"><span>Pages</span></a></li>
+<li>
+<ul>
+<li><a href="#errors"><span>Errors</span></a></li></ul></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../index.html">SomeGraphs.js</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

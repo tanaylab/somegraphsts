@@ -14,11 +14,18 @@
 /// <reference path="./render/plotly.d.ts" />
 
 export { sum_float32 } from "./numerics.ts";
+export { FontLoadError } from "./render/bundled_fonts.ts";
 export { type PlotlyFigure, type PlotlyObject, type Size } from "./render/common.ts";
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";
 export { graph_to_html, type GraphToHtmlOptions, type PageAssets } from "./render/pages.ts";
-export { type PlotlyLibrary, show_graph, type ShowGraphOptions, type ShownGraph } from "./render/show_graph.ts";
+export {
+    type PlotlyLibrary,
+    show_error,
+    show_graph,
+    type ShowGraphOptions,
+    type ShownGraph,
+} from "./render/show_graph.ts";
 export { show_page } from "./render/show_page.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";

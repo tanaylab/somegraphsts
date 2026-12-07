@@ -13381,6 +13381,159 @@ function place_point_labels_arrays(inputs) {
   ];
 }
 
+// src/render/text_widths.ts
+var MAX_CACHED_WIDTHS = 1e5;
+var text_measurer = null;
+var cached_widths = /* @__PURE__ */ new Map();
+function set_text_measurer(measurer) {
+  text_measurer = measurer;
+  forget_text_widths();
+}
+function forget_text_widths() {
+  cached_widths.clear();
+}
+function text_width(text, font_size, font_family) {
+  const key = `${String(font_size)} ${JSON.stringify(font_family)} ${text}`;
+  let width = cached_widths.get(key);
+  if (width === void 0) {
+    text_measurer ??= canvas_text_measurer();
+    width = text_measurer(text, font_size, font_family);
+    if (cached_widths.size >= MAX_CACHED_WIDTHS) {
+      cached_widths.clear();
+    }
+    cached_widths.set(key, width);
+  }
+  return width;
+}
+var GENERIC_FONT_FAMILIES = /* @__PURE__ */ new Set([
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+  "math",
+  "emoji",
+  "fangsong"
+]);
+var CSS_WIDE_KEYWORDS = /* @__PURE__ */ new Set([
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "revert-layer",
+  "default"
+]);
+var CSS_WHITE_SPACE = /[ \t\n\r\f]+/;
+var CSS_IDENTIFIER = String.raw`(?:--|-?[_a-zA-Z\u0080-\u{10FFFF}])[-\w\u0080-\u{10FFFF}]*`;
+var CSS_STRING = String.raw`"([^"\\\n]*)"|'([^'\\\n]*)'`;
+var FONT_FAMILY_NAME = new RegExp(
+  String.raw`[ \t\n\r\f]*(?:${CSS_STRING}|(${CSS_IDENTIFIER}(?:[ \t\n\r\f]+${CSS_IDENTIFIER})*))[ \t\n\r\f]*(,|$)`,
+  "uy"
+);
+function font_family_names(font_family) {
+  const names = [];
+  FONT_FAMILY_NAME.lastIndex = 0;
+  for (; ; ) {
+    const match = FONT_FAMILY_NAME.exec(font_family);
+    if (match === null) {
+      return null;
+    }
+    const [, double_quoted, single_quoted, identifiers, separator] = match;
+    const quoted = double_quoted ?? single_quoted;
+    if (quoted === void 0) {
+      const words = identifiers.split(CSS_WHITE_SPACE);
+      if (words.some((word) => CSS_WIDE_KEYWORDS.has(word.toLowerCase()))) {
+        return null;
+      }
+      const name = words.join(" ");
+      const is_generic = GENERIC_FONT_FAMILIES.has(name.toLowerCase());
+      names.push({ name: is_generic ? name.toLowerCase() : name, is_generic });
+    } else {
+      names.push({ name: quoted, is_generic: false });
+    }
+    if (separator === "") {
+      return names;
+    }
+  }
+}
+function canvas_text_measurer() {
+  let canvas_context = null;
+  if (typeof document !== "undefined") {
+    canvas_context = document.createElement("canvas").getContext("2d");
+  } else if (typeof OffscreenCanvas !== "undefined") {
+    canvas_context = new OffscreenCanvas(1, 1).getContext("2d");
+  }
+  if (canvas_context === null) {
+    throw new Error("can't measure texts without a canvas: set a text measurer first (see set_text_measurer)");
+  }
+  const context = canvas_context;
+  return (text, font_size, font_family) => {
+    context.font = `${String(font_size)}px ${font_family}`;
+    return context.measureText(text).width;
+  };
+}
+
+// src/render/bundled_fonts.ts
+var FontLoadError = class extends Error {
+  /**
+   * Construct the error of a font.
+   *
+   * @param message What failed.
+   * @param options The error's options (e.g. its cause).
+   */
+  constructor(message, options) {
+    super(message, options);
+    this.name = "FontLoadError";
+  }
+};
+async function fetched_font(font) {
+  let response;
+  try {
+    response = await fetch(font.url, { integrity: font.integrity ?? "", mode: "cors" });
+  } catch (error) {
+    throw new FontLoadError(`can't fetch the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  if (!response.ok) {
+    throw new FontLoadError(`can't fetch the font: ${font.url}
+its status is ${String(response.status)}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+async function load_fonts(fonts, given_bytes) {
+  if (fonts.length === 0) {
+    return;
+  }
+  const faces = await Promise.all(fonts.map(async (font) => loaded_face(font, given_bytes?.get(font.url))));
+  for (const face of faces) {
+    document.fonts.add(face);
+  }
+  forget_text_widths();
+}
+async function loaded_face(font, bytes) {
+  let source;
+  if (bytes !== void 0) {
+    source = bytes;
+  } else if (font.url.startsWith("file:")) {
+    source = `url("${new URL(font.url).href}")`;
+  } else {
+    source = await fetched_font(font);
+  }
+  const face = new FontFace(font.family, source);
+  try {
+    await face.load();
+  } catch (error) {
+    throw new FontLoadError(`can't load the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  return face;
+}
+
 // src/render/common.ts
 var import_color2 = __toESM(require_color(), 1);
 
@@ -81379,105 +81532,6 @@ function separate_digits(text) {
 
 // src/render/validations.ts
 var import_color = __toESM(require_color(), 1);
-
-// src/render/text_widths.ts
-var MAX_CACHED_WIDTHS = 1e5;
-var text_measurer = null;
-var cached_widths = /* @__PURE__ */ new Map();
-function set_text_measurer(measurer) {
-  text_measurer = measurer;
-  forget_text_widths();
-}
-function forget_text_widths() {
-  cached_widths.clear();
-}
-function text_width(text, font_size, font_family) {
-  const key = `${String(font_size)} ${JSON.stringify(font_family)} ${text}`;
-  let width = cached_widths.get(key);
-  if (width === void 0) {
-    text_measurer ??= canvas_text_measurer();
-    width = text_measurer(text, font_size, font_family);
-    if (cached_widths.size >= MAX_CACHED_WIDTHS) {
-      cached_widths.clear();
-    }
-    cached_widths.set(key, width);
-  }
-  return width;
-}
-var GENERIC_FONT_FAMILIES = /* @__PURE__ */ new Set([
-  "serif",
-  "sans-serif",
-  "monospace",
-  "cursive",
-  "fantasy",
-  "system-ui",
-  "ui-serif",
-  "ui-sans-serif",
-  "ui-monospace",
-  "ui-rounded",
-  "math",
-  "emoji",
-  "fangsong"
-]);
-var CSS_WIDE_KEYWORDS = /* @__PURE__ */ new Set([
-  "inherit",
-  "initial",
-  "unset",
-  "revert",
-  "revert-layer",
-  "default"
-]);
-var CSS_WHITE_SPACE = /[ \t\n\r\f]+/;
-var CSS_IDENTIFIER = String.raw`(?:--|-?[_a-zA-Z\u0080-\u{10FFFF}])[-\w\u0080-\u{10FFFF}]*`;
-var CSS_STRING = String.raw`"([^"\\\n]*)"|'([^'\\\n]*)'`;
-var FONT_FAMILY_NAME = new RegExp(
-  String.raw`[ \t\n\r\f]*(?:${CSS_STRING}|(${CSS_IDENTIFIER}(?:[ \t\n\r\f]+${CSS_IDENTIFIER})*))[ \t\n\r\f]*(,|$)`,
-  "uy"
-);
-function font_family_names(font_family) {
-  const names = [];
-  FONT_FAMILY_NAME.lastIndex = 0;
-  for (; ; ) {
-    const match = FONT_FAMILY_NAME.exec(font_family);
-    if (match === null) {
-      return null;
-    }
-    const [, double_quoted, single_quoted, identifiers, separator] = match;
-    const quoted = double_quoted ?? single_quoted;
-    if (quoted === void 0) {
-      const words = identifiers.split(CSS_WHITE_SPACE);
-      if (words.some((word) => CSS_WIDE_KEYWORDS.has(word.toLowerCase()))) {
-        return null;
-      }
-      const name = words.join(" ");
-      const is_generic = GENERIC_FONT_FAMILIES.has(name.toLowerCase());
-      names.push({ name: is_generic ? name.toLowerCase() : name, is_generic });
-    } else {
-      names.push({ name: quoted, is_generic: false });
-    }
-    if (separator === "") {
-      return names;
-    }
-  }
-}
-function canvas_text_measurer() {
-  let canvas_context = null;
-  if (typeof document !== "undefined") {
-    canvas_context = document.createElement("canvas").getContext("2d");
-  } else if (typeof OffscreenCanvas !== "undefined") {
-    canvas_context = new OffscreenCanvas(1, 1).getContext("2d");
-  }
-  if (canvas_context === null) {
-    throw new Error("can't measure texts without a canvas: set a text measurer first (see set_text_measurer)");
-  }
-  const context = canvas_context;
-  return (text, font_size, font_family) => {
-    context.font = `${String(font_size)}px ${font_family}`;
-    return context.measureText(text).width;
-  };
-}
-
-// src/render/validations.ts
 var InvalidGraphError = class extends Error {
   /** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
   path;
@@ -90897,50 +90951,6 @@ function other_side2(side) {
   return side === "rows" ? "columns" : "rows";
 }
 
-// src/render/bundled_fonts.ts
-async function fetched_font(font) {
-  let response;
-  try {
-    response = await fetch(font.url, { integrity: font.integrity ?? "", mode: "cors" });
-  } catch (error) {
-    throw new Error(`can't fetch the font: ${font.url}
-${String(error)}`, { cause: error });
-  }
-  if (!response.ok) {
-    throw new Error(`can't fetch the font: ${font.url}
-its status is ${String(response.status)}`);
-  }
-  return new Uint8Array(await response.arrayBuffer());
-}
-async function load_fonts(fonts, given_bytes) {
-  if (fonts.length === 0) {
-    return;
-  }
-  const faces = await Promise.all(fonts.map(async (font) => loaded_face(font, given_bytes?.get(font.url))));
-  for (const face of faces) {
-    document.fonts.add(face);
-  }
-  forget_text_widths();
-}
-async function loaded_face(font, bytes) {
-  let source;
-  if (bytes !== void 0) {
-    source = bytes;
-  } else if (font.url.startsWith("file:")) {
-    source = `url("${new URL(font.url).href}")`;
-  } else {
-    source = await fetched_font(font);
-  }
-  const face = new FontFace(font.family, source);
-  try {
-    await face.load();
-  } catch (error) {
-    throw new Error(`can't load the font: ${font.url}
-${String(error)}`, { cause: error });
-  }
-  return face;
-}
-
 // src/render/pages.ts
 var GRAPH_ELEMENT_ID = "somegraphs-graph";
 var GRAPH_MESSAGE_ID = "somegraphs-graph-message";
@@ -91112,16 +91122,78 @@ function decoded_entity(entity, name) {
   return code_point === void 0 || code_point > 1114111 ? entity : String.fromCodePoint(code_point);
 }
 
+// src/render/error_box.ts
+function error_box(kind, path, message) {
+  const monospace = "ui-monospace, Menlo, Consolas, monospace";
+  const box = document.createElement("div");
+  box.setAttribute(
+    "style",
+    "box-sizing: border-box; max-width: 100%; max-height: 100%; overflow: auto; padding: 12px 16px; border-left: 4px solid #d93025; color-scheme: light dark; background-color: Canvas; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; text-align: left; user-select: text;"
+  );
+  const title = document.createElement("div");
+  title.setAttribute("style", "font-size: 16px; font-weight: bold;");
+  title.textContent = "This graph can't be drawn";
+  const kind_line = document.createElement("div");
+  kind_line.textContent = kind;
+  box.append(title, kind_line);
+  if (path !== null) {
+    const path_code = document.createElement("code");
+    path_code.setAttribute("style", `font-family: ${monospace};`);
+    path_code.textContent = path;
+    const path_line = document.createElement("div");
+    path_line.append("Field: ", path_code);
+    box.append(path_line);
+  }
+  const message_block = document.createElement("pre");
+  message_block.setAttribute(
+    "style",
+    `margin: 8px 0 0; padding: 8px; overflow: auto; white-space: pre; border: 1px solid GrayText; font: 13px/1.4 ${monospace};`
+  );
+  message_block.textContent = message;
+  box.append(message_block);
+  return box;
+}
+
 // src/render/show_graph.ts
 var AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
+var INVALID_GRAPH_KIND = "The graph is invalid.";
+var FONT_LOAD_KIND = "A font of the graph can't be loaded.";
+var INTERNAL_KIND = "Internal error.";
+var ERROR_LAYER_STYLE = "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
+var shown_graphs = /* @__PURE__ */ new WeakMap();
+var latest_calls = /* @__PURE__ */ new WeakMap();
+var REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show_graph replaced";
+var STALE_GRAPH = {
+  close() {
+    throw new Error(REPLACED_ERROR_MESSAGE);
+  }
+};
+var shown_errors = /* @__PURE__ */ new WeakMap();
 async function show_graph(element, graph, options = {}) {
-  validate_graph(graph);
-  await load_fonts(graph.configuration.figure.fonts, options.fonts);
-  const placed_options = graph instanceof HeatmapGraph && options.placement === void 0 ? { ...options, placement: await place_heatmap(graph) } : options;
-  return show_graph_placing_labels(element, graph, placed_options, place_point_labels);
+  const call = (latest_calls.get(element) ?? 0) + 1;
+  latest_calls.set(element, call);
+  const is_stale = () => latest_calls.get(element) !== call;
+  try {
+    validate_graph(graph);
+    await load_fonts(graph.configuration.figure.fonts, options.fonts);
+    const placed_options = graph instanceof HeatmapGraph && options.placement === void 0 ? { ...options, placement: await place_heatmap(graph) } : options;
+    if (is_stale()) {
+      return STALE_GRAPH;
+    }
+    return await show_graph_placing_labels(element, graph, placed_options, place_point_labels);
+  } catch (error) {
+    if (!is_stale()) {
+      show_error(element, error);
+    }
+    throw error;
+  }
 }
-function show_graph_placing_labels(element, graph, options, place) {
+async function show_graph_placing_labels(element, graph, options, place) {
   const plotly = options.plotly ?? global_plotly();
+  const replaced_graph = shown_graphs.get(element);
+  if (replaced_graph === void 0) {
+    hide_error(element);
+  }
   const placement = options.placement;
   const figure_options = placement === void 0 ? {} : { placement };
   let shown_size = client_size(element);
@@ -91137,7 +91209,10 @@ function show_graph_placing_labels(element, graph, options, place) {
     hover_per_trace.clear();
     return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
   };
-  void plotly.newPlot(element, sized_figure(shown_size));
+  const first_figure = sized_figure(shown_size);
+  replaced_graph?.();
+  hide_error(element);
+  const drawn = plotly.newPlot(element, first_figure);
   const plotly_element = element;
   let is_hover_shown = false;
   const hide_hover = () => {
@@ -91227,23 +91302,89 @@ function show_graph_placing_labels(element, graph, options, place) {
   });
   observer.observe(element);
   let is_closed = false;
-  return {
+  let is_replaced = false;
+  const stop = () => {
+    is_closed = true;
+    observer.disconnect();
+    if (frame_request !== null) {
+      cancelAnimationFrame(frame_request);
+      frame_request = null;
+    }
+    for (const [event_name, handler] of handlers) {
+      plotly_element.removeListener(event_name, handler);
+    }
+    plotly.purge(element);
+  };
+  const replace = () => {
+    is_replaced = true;
+    stop();
+  };
+  shown_graphs.set(element, replace);
+  const shown_graph = {
     close() {
+      if (is_replaced) {
+        throw new Error(REPLACED_ERROR_MESSAGE);
+      }
       if (is_closed) {
         throw new Error("can't close a shown graph twice");
       }
-      is_closed = true;
-      observer.disconnect();
-      if (frame_request !== null) {
-        cancelAnimationFrame(frame_request);
-        frame_request = null;
-      }
-      for (const [event_name, handler] of handlers) {
-        plotly_element.removeListener(event_name, handler);
-      }
-      plotly.purge(element);
+      shown_graphs.delete(element);
+      hide_error(element);
+      stop();
     }
   };
+  try {
+    await drawn;
+  } catch (error) {
+    if (shown_graphs.get(element) === replace) {
+      shown_graph.close();
+    }
+    throw error;
+  }
+  return shown_graph;
+}
+function show_error(element, error) {
+  hide_error(element);
+  const path = error instanceof InvalidGraphError ? error.path : null;
+  const box = error_box(error_kind(error), path, error instanceof Error ? error.message : String(error));
+  if (!shown_graphs.has(element)) {
+    element.replaceChildren(box);
+    shown_errors.set(element, { node: box, element_style: null });
+    return;
+  }
+  const layer = document.createElement("div");
+  layer.setAttribute("style", ERROR_LAYER_STYLE);
+  layer.append(box);
+  shown_errors.set(element, {
+    node: layer,
+    element_style: { position: element.style.position, isolation: element.style.isolation }
+  });
+  if (getComputedStyle(element).position === "static") {
+    element.style.position = "relative";
+  }
+  element.style.isolation = "isolate";
+  element.append(layer);
+}
+function error_kind(error) {
+  if (error instanceof InvalidGraphError) {
+    return INVALID_GRAPH_KIND;
+  }
+  if (error instanceof FontLoadError) {
+    return FONT_LOAD_KIND;
+  }
+  return INTERNAL_KIND;
+}
+function hide_error(element) {
+  const shown_error = shown_errors.get(element);
+  if (shown_error === void 0) {
+    return;
+  }
+  shown_errors.delete(element);
+  shown_error.node.remove();
+  if (shown_error.element_style !== null) {
+    element.style.position = shown_error.element_style.position;
+    element.style.isolation = shown_error.element_style.isolation;
+  }
 }
 function global_plotly() {
   const plotly = globalThis.Plotly;
@@ -91348,32 +91489,36 @@ function show_hover_label(plotly, element, point, hover) {
 // src/render/show_page.ts
 async function show_page() {
   const element = page_element(GRAPH_ELEMENT_ID);
+  let page_graph;
   try {
-    const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
-    if (graph_wire === null) {
-      throw new Error("the page has no graph");
-    }
-    const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
-    const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
-    const options = {};
-    if (placement_wire !== null) {
-      options.placement = from_wire(
-        "HeatmapGraphPlacement",
-        placement_wire.json,
-        placement_wire.buffers,
-        "placement"
-      );
-    }
-    const fonts = held_fonts(graph.configuration.figure.fonts);
-    if (fonts !== null) {
-      options.fonts = fonts;
-    }
-    return await show_graph(element, graph, options);
+    page_graph = read_page_graph();
   } catch (error) {
-    element.style.whiteSpace = "pre-wrap";
-    element.textContent = String(error);
+    show_error(element, error);
     throw error;
   }
+  return show_graph(element, page_graph.graph, page_graph.options);
+}
+function read_page_graph() {
+  const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
+  if (graph_wire === null) {
+    throw new Error("the page has no graph");
+  }
+  const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
+  const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
+  const options = {};
+  if (placement_wire !== null) {
+    options.placement = from_wire(
+      "HeatmapGraphPlacement",
+      placement_wire.json,
+      placement_wire.buffers,
+      "placement"
+    );
+  }
+  const fonts = held_fonts(graph.configuration.figure.fonts);
+  if (fonts !== null) {
+    options.fonts = fonts;
+  }
+  return { graph, options };
 }
 function page_element(id) {
   const element = document.getElementById(id);
@@ -91433,6 +91578,7 @@ export {
   EdgesData,
   EntriesConfiguration,
   FigureConfiguration,
+  FontLoadError,
   GraphSizes,
   HeatmapGraph,
   HeatmapGraphConfiguration,
@@ -91492,6 +91638,7 @@ export {
   graph_to_html,
   place_heatmap,
   set_text_measurer,
+  show_error,
   show_graph,
   show_page,
   sum_float32,

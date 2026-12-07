@@ -1,11 +1,12 @@
 // Showing a graph in a page: loading the fonts its figure bundles, drawing its figure with Plotly at the size of an
 // element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the labels
 // of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a pan
-// shows.
+// shows. Also showing why a graph can't be drawn, in a box in the element.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
-import { load_fonts } from "./bundled_fonts.ts";
+import { FontLoadError, load_fonts } from "./bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, PlotlyPointNumber, PointHover, Range, Size, TraceHover } from "./common.ts";
+import { error_box } from "./error_box.ts";
 import {
     type DrawnGraph,
     graph_to_labeled_figure,
@@ -16,6 +17,7 @@ import {
 import { place_heatmap } from "./heatmap_placement.ts";
 import { place_point_labels } from "./label_placement.ts";
 import { are_same_ranges, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
+import { InvalidGraphError } from "./validations.ts";
 
 /**
  * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
@@ -93,7 +95,12 @@ export interface ShowGraphOptions {
 
 /** A graph which {@link show_graph} shows in an element. */
 export interface ShownGraph {
-    /** Stop showing the graph: stop watching the element's size and the hovers, and remove the figure. */
+    /**
+     * Stop showing the graph: stop watching the element's size and the hovers, and remove the figure, with the error
+     * box over it (if any).
+     *
+     * @throws {Error} If the graph is closed already, or another {@link show_graph} in its element replaced it.
+     */
     close(): void;
 }
 
@@ -147,6 +154,45 @@ interface PlotlyElement extends HTMLElement {
 // or `xaxis.autorange`), with the name of the axis.
 const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
 
+// The kinds of errors, as an error box says them (see `show_error`).
+const INVALID_GRAPH_KIND = "The graph is invalid.";
+const FONT_LOAD_KIND = "A font of the graph can't be loaded.";
+const INTERNAL_KIND = "Internal error.";
+
+// The style of the layer which holds an error box over a figure. The layer covers the element's padding box, above
+// every part of Plotly's figure, and dims the figure under it. The element is isolated while it shows the layer, so the
+// layer's z-index applies only inside the element.
+const ERROR_LAYER_STYLE =
+    "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; " +
+    "color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
+
+// The graph which each element shows (see `show_graph`), as the function which stops showing it when another graph
+// replaces it.
+const shown_graphs = new WeakMap<HTMLElement, () => void>();
+
+// The number of the latest call of `show_graph` on each element, counting from 1.
+const latest_calls = new WeakMap<HTMLElement, number>();
+
+// The error of closing a shown graph which another `show_graph` replaced.
+const REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show_graph replaced";
+
+// The shown graph of a call of `show_graph` which a later call on its element made stale before it drew anything.
+const STALE_GRAPH: ShownGraph = {
+    close(): void {
+        throw new Error(REPLACED_ERROR_MESSAGE);
+    },
+};
+
+// The error box which an element shows (see `show_error`): the node in the element (the box, or the layer which holds
+// it over a figure), and, for a layer, the inline position and isolation of the element before it, to restore.
+interface ShownError {
+    readonly node: HTMLElement;
+    readonly element_style: { readonly position: string; readonly isolation: string } | null;
+}
+
+// The error box which each element shows.
+const shown_errors = new WeakMap<HTMLElement, ShownError>();
+
 /**
  * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
  * bundles (see `FigureConfiguration.fonts`) are loaded into the page: from their bytes if the options give them, else
@@ -176,46 +222,83 @@ const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
  * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
+ * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
+ * {@link show_error}, then thrown.
+ *
+ * The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
+ * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the new graph fails before
+ * that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
+ * the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
+ * shows no graph is also removed by the next call which succeeds.
+ *
+ * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
+ * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
+ * replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a
+ * later call started keeps the figure: the later call replaces it, or shows its error box over it.
+ *
  * @param element The element.
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
- * @throws {Error} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity). Also if
- *     the memory of WebAssembly can't grow to place a heatmap graph.
+ * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
+ * @throws {Error} If the memory of WebAssembly can't grow to place a heatmap graph, or Plotly fails to draw.
  */
 export async function show_graph(
     element: HTMLElement,
     graph: DrawnGraph,
     options: ShowGraphOptions = {},
 ): Promise<ShownGraph> {
-    validate_graph(graph);
-    await load_fonts(graph.configuration.figure.fonts, options.fonts);
-    const placed_options =
-        graph instanceof HeatmapGraph && options.placement === undefined
-            ? { ...options, placement: await place_heatmap(graph) }
-            : options;
-    return show_graph_placing_labels(element, graph, placed_options, place_point_labels);
+    const call = (latest_calls.get(element) ?? 0) + 1;
+    latest_calls.set(element, call);
+    // Whether a later call on the element started since this one did.
+    const is_stale = (): boolean => latest_calls.get(element) !== call;
+    try {
+        validate_graph(graph);
+        await load_fonts(graph.configuration.figure.fonts, options.fonts);
+        const placed_options =
+            graph instanceof HeatmapGraph && options.placement === undefined
+                ? { ...options, placement: await place_heatmap(graph) }
+                : options;
+        // Nothing awaits between this check and the drawing, so no later call can start in between.
+        if (is_stale()) {
+            return STALE_GRAPH;
+        }
+        return await show_graph_placing_labels(element, graph, placed_options, place_point_labels);
+    } catch (error) {
+        if (!is_stale()) {
+            show_error(element, error);
+        }
+        throw error;
+    }
 }
 
 /**
  * Show a graph in an element of a page, with Plotly (see {@link show_graph}), once its fonts are loaded, placing the
- * labels of its points by a given function. This is internal: the tests count the placements through it.
+ * labels of its points by a given function. This replaces the graph which the element shows, if any, once the figure is
+ * built, and removes the element's error box. It shows no error itself. This is internal: the tests count the
+ * placements through it.
  *
  * @param element The element.
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the plotly.js to draw with.
  * @param place The function which places the labels of the points.
- * @returns The shown graph, to close when it is no longer shown.
+ * @returns The shown graph, once it is drawn, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn.
+ * @throws {Error} If Plotly fails to draw.
  */
-export function show_graph_placing_labels(
+export async function show_graph_placing_labels(
     element: HTMLElement,
     graph: DrawnGraph,
     options: ShowGraphOptions,
     place: PointLabelsPlacer,
-): ShownGraph {
+): Promise<ShownGraph> {
     const plotly = options.plotly ?? global_plotly();
+    const replaced_graph = shown_graphs.get(element);
+    if (replaced_graph === undefined) {
+        // A box without a graph under it is in the element's flow, so it is removed before the element is measured.
+        hide_error(element);
+    }
     const placement = options.placement;
     const figure_options: GraphToFigureOptions = placement === undefined ? {} : { placement };
     let shown_size = client_size(element);
@@ -235,7 +318,10 @@ export function show_graph_placing_labels(
         hover_per_trace.clear();
         return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
     };
-    void plotly.newPlot(element, sized_figure(shown_size));
+    const first_figure = sized_figure(shown_size);
+    replaced_graph?.();
+    hide_error(element);
+    const drawn = plotly.newPlot(element, first_figure);
     const plotly_element = element as PlotlyElement;
 
     // Whether a hover label is shown.
@@ -339,24 +425,118 @@ export function show_graph_placing_labels(
     });
     observer.observe(element);
 
+    // Whether the graph is closed, and whether it was closed by another graph which replaced it.
     let is_closed = false;
-    return {
+    let is_replaced = false;
+    const stop = (): void => {
+        is_closed = true;
+        observer.disconnect();
+        if (frame_request !== null) {
+            cancelAnimationFrame(frame_request);
+            frame_request = null;
+        }
+        for (const [event_name, handler] of handlers) {
+            plotly_element.removeListener(event_name, handler);
+        }
+        plotly.purge(element);
+    };
+    const replace = (): void => {
+        is_replaced = true;
+        stop();
+    };
+    shown_graphs.set(element, replace);
+    const shown_graph: ShownGraph = {
         close(): void {
+            if (is_replaced) {
+                throw new Error(REPLACED_ERROR_MESSAGE);
+            }
             if (is_closed) {
                 throw new Error("can't close a shown graph twice");
             }
-            is_closed = true;
-            observer.disconnect();
-            if (frame_request !== null) {
-                cancelAnimationFrame(frame_request);
-                frame_request = null;
-            }
-            for (const [event_name, handler] of handlers) {
-                plotly_element.removeListener(event_name, handler);
-            }
-            plotly.purge(element);
+            shown_graphs.delete(element);
+            hide_error(element);
+            stop();
         },
     };
+    try {
+        await drawn;
+    } catch (error) {
+        // Another graph may have replaced this one while Plotly drew it.
+        if (shown_graphs.get(element) === replace) {
+            shown_graph.close();
+        }
+        throw error;
+    }
+    return shown_graph;
+}
+
+/**
+ * Show why a graph can't be drawn, in a box in an element. {@link show_graph} shows its own errors this way. A host may
+ * show its own errors (e.g. of a data source) in the same box.
+ *
+ * The box has the title "This graph can't be drawn", then the kind of the error, then its message. The kind is an
+ * invalid graph (an {@link InvalidGraphError}, whose box also shows its `path`), a font which can't be loaded (a
+ * {@link FontLoadError}), or an internal error (any other error). The message is in a monospace block, which keeps its
+ * line breaks, scrolls, and can be selected and copied. The box is plain DOM with inline styles. It needs neither
+ * Plotly nor the page's styles. Its colors are the system colors of the user's color scheme (light or dark).
+ *
+ * If the element shows a graph (see {@link show_graph}), the graph stays, dimmed, under a layer which holds the box.
+ * The layer covers only the element. While the layer is shown, the element is positioned (`position: relative`, unless
+ * it is positioned already) and isolated (`isolation: isolate`). Otherwise, the box replaces whatever the element
+ * holds. Either way, the box is at most the element's size, and scrolls inside it. A box which the element shows
+ * already is replaced. The next {@link show_graph} in the element which succeeds removes the box, as does closing the
+ * graph under it. This includes a {@link show_graph} which started before this, and finishes after it: its graph
+ * replaces the box, or its own error box does.
+ *
+ * @param element The element.
+ * @param error The error (any thrown value).
+ */
+export function show_error(element: HTMLElement, error: unknown): void {
+    hide_error(element);
+    const path = error instanceof InvalidGraphError ? error.path : null;
+    const box = error_box(error_kind(error), path, error instanceof Error ? error.message : String(error));
+    if (!shown_graphs.has(element)) {
+        element.replaceChildren(box);
+        shown_errors.set(element, { node: box, element_style: null });
+        return;
+    }
+    const layer = document.createElement("div");
+    layer.setAttribute("style", ERROR_LAYER_STYLE);
+    layer.append(box);
+    shown_errors.set(element, {
+        node: layer,
+        element_style: { position: element.style.position, isolation: element.style.isolation },
+    });
+    if (getComputedStyle(element).position === "static") {
+        element.style.position = "relative";
+    }
+    element.style.isolation = "isolate";
+    element.append(layer);
+}
+
+// The kind of an error, as an error box says it.
+function error_kind(error: unknown): string {
+    if (error instanceof InvalidGraphError) {
+        return INVALID_GRAPH_KIND;
+    }
+    if (error instanceof FontLoadError) {
+        return FONT_LOAD_KIND;
+    }
+    return INTERNAL_KIND;
+}
+
+// Remove the error box which an element shows, if any, and restore the element's style.
+function hide_error(element: HTMLElement): void {
+    const shown_error = shown_errors.get(element);
+    if (shown_error === undefined) {
+        return;
+    }
+    shown_errors.delete(element);
+    shown_error.node.remove();
+    if (shown_error.element_style !== null) {
+        element.style.position = shown_error.element_style.position;
+        element.style.isolation = shown_error.element_style.isolation;
+    }
 }
 
 // The global `Plotly` of the page.

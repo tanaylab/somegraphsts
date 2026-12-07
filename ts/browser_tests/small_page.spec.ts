@@ -1,5 +1,6 @@
 import "../test/plotly_globals.ts";
 
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
 import { cdn_file } from "../../scripts/small_page.ts";
+import type * as somegraphs_module from "../src/index.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
 import { BundledFont } from "../src/schema/types.ts";
@@ -15,12 +17,15 @@ import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { LATO_FONT, LATO_WOFF2_PATH } from "../test/text_measurer.ts";
 import {
     drawn_size,
+    type ErrorBox,
     expect_drawn_in_lato,
     fixture_graph,
     font_faces,
-    graph_element_text,
+    invalid_graph,
+    invalid_graph_lines,
     lato_graph,
     ROOT,
+    shown_error_box,
     window_size,
 } from "./page_tools.ts";
 
@@ -150,9 +155,38 @@ function tampered_file(file: ServedFile): ServedFile {
     return { ...file, body };
 }
 
-// Expect the loaded page to show the offline message, and to draw nothing.
+// The tag and the inline style of each node of the error box which the bundle's `show_error` shows for an error without
+// a path, in another page of the same browser context.
+async function bundle_error_box_nodes(page: Page): Promise<ErrorBox["nodes"]> {
+    const bundle_page = await page.context().newPage();
+    await bundle_page.goto("/ts/browser_tests/page.html");
+    await bundle_page.waitForFunction(() => "somegraphs" in window);
+    await bundle_page.evaluate(() => {
+        const element = document.createElement("div");
+        element.id = "error-element";
+        document.body.append(element);
+        const somegraphs = (window as unknown as { somegraphs: typeof somegraphs_module }).somegraphs;
+        somegraphs.show_error(element, new Error("an error"));
+    });
+    const box = await shown_error_box(bundle_page, "#error-element");
+    await bundle_page.close();
+    if (box === null) {
+        throw new Error("show_error showed no error box");
+    }
+    return box.nodes;
+}
+
+// Expect the loaded page to show the offline message in an error box, which looks as the box of the bundle's
+// `show_error`, and to draw nothing.
 async function expect_offline(page: Page, opened: OpenedPage, logged: string): Promise<void> {
-    expect(await graph_element_text(page)).toBe(OFFLINE_MESSAGE);
+    const box = await shown_error_box(page);
+    expect(box?.lines).toEqual([
+        "This graph can't be drawn",
+        "A script of the page can't be loaded.",
+        `${OFFLINE_MESSAGE}\n${logged}`,
+    ]);
+    expect(box?.nodes).toEqual(await bundle_error_box_nodes(page));
+    expect(box?.message_white_space).toBe("pre");
     expect(await drawn_size(page)).toBeNull();
     expect(opened.logged_errors.join("\n")).toContain(logged);
     expect(opened.errors).toEqual([]);
@@ -180,7 +214,7 @@ for (const name of CDN_FILES.keys()) {
     // The error which the page logs without the file.
     const logged = `failed to load ${cdn_named_file(name).url}`;
 
-    test(`a small page whose ${name} file is tampered with shows the offline message, and draws nothing`, async ({
+    test(`a small page whose ${name} file is tampered with shows the offline error box, and draws nothing`, async ({
         page,
     }) => {
         const files = [...CDN_FILES].map(([file_name, file]) => (file_name === name ? tampered_file(file) : file));
@@ -188,7 +222,7 @@ for (const name of CDN_FILES.keys()) {
         await expect_offline(page, opened, logged);
     });
 
-    test(`a small page whose ${name} request is aborted shows the offline message, and draws nothing`, async ({
+    test(`a small page whose ${name} request is aborted shows the offline error box, and draws nothing`, async ({
         page,
     }) => {
         const files = [...CDN_FILES].filter(([file_name]) => file_name !== name).map(([, file]) => file);
@@ -210,17 +244,48 @@ test("a small page fetches its bundled font, checking its integrity, and draws i
     expect(opened.logged_errors).toEqual([]);
 });
 
-test("a small page whose bundled font is tampered with shows the error, and draws nothing", async ({ page }) => {
+test("a small page whose bundled font is tampered with shows the error in an error box, and draws nothing", async ({
+    page,
+}) => {
     const url = await write_page("tampered_font", lato_graph(LATO_FONT));
     const opened = await open_page(page, url, [...CDN_FILES.values(), tampered_file(LATO_FILE)]);
-    const prefix = `Error: can't fetch the font: ${LATO_FONT.url}\n`;
-    await expect.poll(async () => (await graph_element_text(page))?.startsWith(prefix)).toBe(true);
+    await expect
+        .poll(async () => (await shown_error_box(page))?.lines.slice(0, 2))
+        .toEqual(["This graph can't be drawn", "A font of the graph can't be loaded."]);
+    const message = (await shown_error_box(page))?.lines[2] ?? "";
+    expect(message.startsWith(`can't fetch the font: ${LATO_FONT.url}\n`)).toBe(true);
     // The page throws the error it shows. WebKit also reports the failed fetch as an error of the page, and it
     // prefixes the message of the thrown error with its name.
-    const message = (await graph_element_text(page))?.slice("Error: ".length) ?? "";
     await expect.poll(() => opened.errors.some((error) => error.message.endsWith(message))).toBe(true);
     expect(await drawn_size(page)).toBeNull();
     expect(await font_faces(page)).toEqual([]);
+});
+
+test("a small page shows the error of an invalid graph in an error box, and throws it", async ({ page }) => {
+    const graph = invalid_graph();
+    const opened = await open_page(page, await write_page("invalid", graph), [...CDN_FILES.values()]);
+    const lines = invalid_graph_lines(graph);
+    await expect.poll(async () => (await shown_error_box(page))?.lines).toEqual(lines);
+    await expect.poll(() => opened.errors.map((error) => error.message)).toEqual([lines.at(-1)]);
+    expect(await drawn_size(page)).toBeNull();
+});
+
+test("the published template is the one the build writes from the sources, with the code of the error box", () => {
+    const output_path = join(pages_directory, "template.html");
+    const result = spawnSync(
+        process.execPath,
+        [
+            join(ROOT, "scripts", "small_page.ts"),
+            join(ROOT, "ts", "src", "render", "small_page.html"),
+            join(ROOT, "ts", "node_modules", "plotly.js-dist-min"),
+            join(ROOT, "dist", "js"),
+            output_path,
+        ],
+        { encoding: "utf8" },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(output_path, "utf8")).toBe(TEMPLATE);
+    expect(TEMPLATE).toContain("function error_box(kind, path, message) {");
 });
 
 test("a small page loads its bundled font of a file: URL from the file, and draws its texts in it", async ({

@@ -2,8 +2,9 @@
 <!--
     The template of a small page, which shows one graph filling the window. It loads plotly.js and the classic-script
     bundle from jsDelivr, each at an exact version, and only with the integrity which the build wrote (see
-    scripts/small_page.ts). Each placeholder is an HTML comment, which `graph_to_html` (and each other host) replaces by
-    its value (see the usage page).
+    scripts/small_page.ts). It also holds the code of the error box, which the build writes from its source, as the
+    bundle's `show_error` uses it. Each placeholder is an HTML comment, which `graph_to_html` (and each other host)
+    replaces by its value (see the usage page).
 -->
 <html lang="en">
     <head>
@@ -22,15 +23,19 @@
     <body>
         <div id="somegraphs-graph"></div>
         <script>
-            // If a script of the CDN doesn't load (offline, or its integrity differs), the page shows a message
+            // If a script of the CDN doesn't load (offline, or its integrity differs), the page shows an error box
             // instead of the graph, and logs each error.
+            // {{ERROR_BOX}}
             let is_somegraphs_offline = false;
             function show_somegraphs_offline(error) {
                 console.error(error);
                 if (!is_somegraphs_offline) {
                     is_somegraphs_offline = true;
-                    document.getElementById("somegraphs-graph").textContent =
-                        "This graph needs an internet connection; use the standalone HTML export instead.";
+                    const message =
+                        "This graph needs an internet connection; use the standalone HTML export instead.\n" +
+                        error.message;
+                    const box = error_box("A script of the page can't be loaded.", null, message);
+                    document.getElementById("somegraphs-graph").replaceChildren(box);
                 }
             }
         </script>

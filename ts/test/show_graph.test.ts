@@ -4,6 +4,7 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
+import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, Range, Size } from "../src/render/common.ts";
 import {
     type DrawnGraph,
@@ -14,10 +15,17 @@ import {
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { place_point_labels } from "../src/render/label_placement.ts";
 import type { PointLabelsPlacer } from "../src/render/scatters.ts";
-import { type PlotlyLibrary, show_graph, show_graph_placing_labels } from "../src/render/show_graph.ts";
+import {
+    type PlotlyLibrary,
+    show_error,
+    show_graph,
+    show_graph_placing_labels,
+    type ShowGraphOptions,
+} from "../src/render/show_graph.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import { BundledFont, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import { create_stub_element, stub_computed_style, StubNode } from "./dom_stubs.ts";
 import {
     BROKEN_FAMILY,
     fetch_event,
@@ -85,8 +93,9 @@ function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
 type Handler = (event: unknown) => void;
 
 // A stub element of a page: its client size and position, the parts of the figure Plotly drew in it (each named by its
-// selector), the traces and the layout Plotly shows in it, and the handlers of Plotly's events.
-class StubElement {
+// selector), the traces and the layout Plotly shows in it, and the handlers of Plotly's events. It holds the nodes of
+// an error box as a stub node does.
+class StubElement extends StubNode {
     client_width: number;
     client_height: number;
     data: PlotlyObject[] = [];
@@ -98,6 +107,7 @@ class StubElement {
     ]);
 
     constructor(width: number, height: number) {
+        super("div");
         this.client_width = width;
         this.client_height = height;
     }
@@ -208,12 +218,20 @@ beforeEach(() => {
     page_globals["cancelAnimationFrame"] = (request: number) => {
         frames.delete(request);
     };
-    page_globals["document"] = { fonts: STUB_FONT_SET };
+    page_globals["document"] = { fonts: STUB_FONT_SET, createElement: create_stub_element };
+    page_globals["getComputedStyle"] = stub_computed_style;
     install_font_stubs();
 });
 
 afterEach(() => {
-    for (const name of ["ResizeObserver", "requestAnimationFrame", "cancelAnimationFrame", "Plotly", "document"]) {
+    for (const name of [
+        "ResizeObserver",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "Plotly",
+        "document",
+        "getComputedStyle",
+    ]) {
         // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the globals of a page.
         delete page_globals[name];
     }
@@ -310,6 +328,292 @@ describe("show_graph", () => {
         }, new Error("can't close a shown graph twice"));
     });
 
+    describe("with errors", () => {
+        // A graph which can't be drawn.
+        function invalid_graph(): DrawnGraph {
+            return wire_case_value(read_invalid_fixture("points.invalid.continuous.explicit")) as DrawnGraph;
+        }
+
+        // The error which showing a graph in an element throws.
+        async function thrown_error(
+            element: StubElement,
+            graph: DrawnGraph,
+            options: ShowGraphOptions,
+        ): Promise<unknown> {
+            try {
+                await show_graph(element.element, graph, options);
+            } catch (error) {
+                return error;
+            }
+            assert.fail("showing the graph didn't fail");
+        }
+
+        // The text of each line of the error box which a node holds.
+        function box_lines(box: StubNode | undefined): string[] {
+            return (box?.children ?? []).map((child) => child.textContent);
+        }
+
+        // The inline style of a node.
+        function style_of(node: StubNode | undefined): string {
+            return node?.attributes.get("style") ?? "";
+        }
+
+        // A stub Plotly which records its calls, and fails to draw.
+        function failing_plotly(calls: PlotlyCall[]): PlotlyLibrary {
+            return {
+                ...stub_plotly(calls),
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                newPlot: () => {
+                    calls.push(["newPlot"]);
+                    return Promise.reject(new Error("can't draw"));
+                },
+            };
+        }
+
+        it("shows the error in the element, and throws it, and a graph shown next removes it", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            element.textContent = "the element's text";
+            const error = await thrown_error(element, invalid_graph(), { plotly: stub_plotly(calls) });
+            assert.ok(error instanceof InvalidGraphError);
+            assert.equal(element.children.length, 1);
+            assert.deepEqual(box_lines(element.children[0]), [
+                "This graph can't be drawn",
+                "The graph is invalid.",
+                `Field: ${error.path}`,
+                error.message,
+            ]);
+            assert.deepEqual(calls, []);
+            const graph = fixture_graph("points");
+            const shown = await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            assert.deepEqual(element.children, []);
+            assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+            shown.close();
+        });
+
+        it("keeps the shown graph, dimmed under the error box, until a graph shown next replaces it", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            const graph = fixture_graph("points");
+            const shown = await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            const error = await thrown_error(element, invalid_graph(), { plotly: stub_plotly(calls) });
+            assert.ok(error instanceof InvalidGraphError);
+            assert.equal(element.children.length, 1);
+            const layer = element.children[0];
+            assert.match(style_of(layer), /^position: absolute; inset: 0; z-index: 2147483647; /);
+            assert.match(style_of(layer), / background-color: color-mix\(in srgb, Canvas 70%, transparent\);$/);
+            assert.deepEqual(box_lines(layer?.children[0]).slice(1, 3), [
+                "The graph is invalid.",
+                `Field: ${error.path}`,
+            ]);
+            assert.deepEqual(element.style, { position: "relative", isolation: "isolate" });
+
+            // The graph under the box still follows the element's size.
+            const [observer] = observers;
+            element.client_height = 500;
+            observer?.trigger();
+            run_frames();
+            assert.deepEqual(calls, [
+                ["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })],
+                ["react", graph_to_figure(graph, { size: { width: 640, height: 500 } })],
+            ]);
+
+            const next_graph = fixture_graph("points.continuous.log2.legend.width");
+            const next_shown = await show_graph(element.element, next_graph, { plotly: stub_plotly(calls) });
+            assert.deepEqual(calls.slice(2), [
+                ["purge"],
+                ["newPlot", graph_to_figure(next_graph, { size: { width: 640, height: 500 } })],
+            ]);
+            assert.deepEqual(element.children, []);
+            assert.deepEqual(element.style, { position: "", isolation: "" });
+            assert.equal(observer?.observed, null);
+            assert.equal(observers[1]?.observed, element);
+            assert.throws(() => {
+                shown.close();
+            }, new Error("can't close a shown graph which another show_graph replaced"));
+            next_shown.close();
+            assert.deepEqual(calls.slice(4), [["purge"]]);
+        });
+
+        it("keeps a positioned element's position, and closing the graph under the box removes the box", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            element.style.position = "absolute";
+            element.style.isolation = "auto";
+            const shown = await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly(calls) });
+            show_error(element.element, new Error("the error of a host"));
+            assert.deepEqual(element.style, { position: "absolute", isolation: "isolate" });
+            assert.deepEqual(box_lines(element.children[0]?.children[0]), [
+                "This graph can't be drawn",
+                "Internal error.",
+                "the error of a host",
+            ]);
+            shown.close();
+            assert.deepEqual(element.children, []);
+            assert.deepEqual(element.style, { position: "absolute", isolation: "auto" });
+            assert.deepEqual(
+                calls.map(([name]) => name),
+                ["newPlot", "purge"],
+            );
+        });
+
+        it("closes a graph which Plotly fails to draw, and shows the error alone", async () => {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            const shown = await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly(calls) });
+            const error = await thrown_error(element, fixture_graph("points"), { plotly: failing_plotly(calls) });
+            assert.deepEqual(error, new Error("can't draw"));
+            assert.deepEqual(
+                calls.map(([name]) => name),
+                ["newPlot", "purge", "newPlot", "purge"],
+            );
+            assert.deepEqual(box_lines(element.children[0]), [
+                "This graph can't be drawn",
+                "Internal error.",
+                "can't draw",
+            ]);
+            assert.deepEqual(element.style, { position: "", isolation: "" });
+            assert.deepEqual(
+                observers.map((observer) => observer.observed),
+                [null, null],
+            );
+            assert.throws(() => {
+                shown.close();
+            }, new Error("can't close a shown graph which another show_graph replaced"));
+        });
+
+        describe("of overlapping calls on an element", () => {
+            // A font whose fetch waits until the test settles it.
+            const HELD_FONT = new BundledFont({
+                family: "Held Font",
+                url: "https://fonts.example/held.woff2",
+                integrity: LATO_FONT.integrity,
+            });
+
+            // The error of closing a shown graph which a later call replaced.
+            const REPLACED_ERROR = new Error("can't close a shown graph which another show_graph replaced");
+
+            // A fetch which waits until the test settles it: with the font's bytes, or with a failure.
+            interface HeldFetch {
+                readonly resolve: () => void;
+                readonly reject: () => void;
+            }
+
+            // Make each `fetch` wait until the test settles it.
+            function hold_fetch(): HeldFetch {
+                let resolve_fetch: (response: Response) => void = () => undefined;
+                let reject_fetch: (error: Error) => void = () => undefined;
+                const response = new Promise<Response>((resolve, reject) => {
+                    resolve_fetch = resolve;
+                    reject_fetch = reject;
+                });
+                globalThis.fetch = () => response;
+                return {
+                    resolve: () => {
+                        resolve_fetch(new Response(LATO_BYTES));
+                    },
+                    reject: () => {
+                        reject_fetch(new TypeError("fetch failed"));
+                    },
+                };
+            }
+
+            // A points graph which bundles the held font.
+            function held_font_graph(): DrawnGraph {
+                const graph = fixture_graph("points");
+                graph.configuration.figure.fonts = [HELD_FONT];
+                return graph;
+            }
+
+            it("changes nothing for an earlier call which fails after a later one succeeds, and throws", async () => {
+                const calls: PlotlyCall[] = [];
+                const element = new StubElement(640, 480);
+                const held = hold_fetch();
+                const earlier = show_graph(element.element, held_font_graph(), { plotly: stub_plotly(calls) });
+                const graph = fixture_graph("points.continuous.log2.legend.width");
+                const later = await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+                held.reject();
+                await assert.rejects(
+                    earlier,
+                    new FontLoadError(`can't fetch the font: ${HELD_FONT.url}\nTypeError: fetch failed`),
+                );
+                assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+                assert.deepEqual(element.children, []);
+                assert.deepEqual(element.style, { position: "", isolation: "" });
+                later.close();
+                assert.deepEqual(calls.slice(1), [["purge"]]);
+            });
+
+            it("draws nothing for an earlier call which succeeds after a later one succeeds", async () => {
+                const calls: PlotlyCall[] = [];
+                const element = new StubElement(640, 480);
+                const held = hold_fetch();
+                const earlier = show_graph(element.element, held_font_graph(), { plotly: stub_plotly(calls) });
+                const graph = fixture_graph("points.continuous.log2.legend.width");
+                const later = await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+                held.resolve();
+                const earlier_shown = await earlier;
+                assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+                assert.deepEqual(element.children, []);
+                assert.throws(() => {
+                    earlier_shown.close();
+                }, REPLACED_ERROR);
+                later.close();
+                assert.deepEqual(calls.slice(1), [["purge"]]);
+            });
+
+            it("draws nothing for an earlier call which succeeds after a later one fails", async () => {
+                const calls: PlotlyCall[] = [];
+                const element = new StubElement(640, 480);
+                const held = hold_fetch();
+                const earlier = show_graph(element.element, held_font_graph(), { plotly: stub_plotly(calls) });
+                await assert.rejects(
+                    show_graph(element.element, invalid_graph(), { plotly: stub_plotly(calls) }),
+                    InvalidGraphError,
+                );
+                held.resolve();
+                const earlier_shown = await earlier;
+                assert.deepEqual(calls, []);
+                assert.equal(element.children.length, 1);
+                assert.deepEqual(box_lines(element.children[0]).slice(0, 2), [
+                    "This graph can't be drawn",
+                    "The graph is invalid.",
+                ]);
+                assert.throws(() => {
+                    earlier_shown.close();
+                }, REPLACED_ERROR);
+            });
+
+            it("replaces a host's error box by a call which started before it, and finishes after it", async () => {
+                const calls: PlotlyCall[] = [];
+                const element = new StubElement(640, 480);
+                const held = hold_fetch();
+                const showing = show_graph(element.element, held_font_graph(), { plotly: stub_plotly(calls) });
+                show_error(element.element, new Error("the error of a host"));
+                assert.equal(box_lines(element.children[0])[2], "the error of a host");
+                held.resolve();
+                const shown = await showing;
+                assert.equal(element.children.length, 0);
+                assert.deepEqual(
+                    calls.map(([name]) => name),
+                    ["newPlot"],
+                );
+
+                const failing_held = hold_fetch();
+                const failing = show_graph(element.element, held_font_graph(), { plotly: stub_plotly(calls) });
+                show_error(element.element, new Error("another error of a host"));
+                failing_held.reject();
+                await assert.rejects(failing, FontLoadError);
+                assert.equal(element.children.length, 1);
+                assert.deepEqual(box_lines(element.children[0]?.children[0]).slice(1, 2), [
+                    "A font of the graph can't be loaded.",
+                ]);
+                shown.close();
+                assert.deepEqual(element.children, []);
+            });
+        });
+    });
+
     describe("of a graph which bundles fonts", () => {
         // A font of a file, whose URL holds a space and quotes.
         const FILE_FONT = new BundledFont({ family: "File Font", url: 'file:///fonts/a "b".ttf' });
@@ -392,7 +696,7 @@ describe("show_graph", () => {
             });
             await expect_font_error(
                 missing_font,
-                new Error(`can't fetch the font: ${missing_font.url}\nTypeError: fetch failed`),
+                new FontLoadError(`can't fetch the font: ${missing_font.url}\nTypeError: fetch failed`),
             );
             const broken_font = new BundledFont({
                 family: BROKEN_FAMILY,
@@ -401,11 +705,14 @@ describe("show_graph", () => {
             });
             await expect_font_error(
                 broken_font,
-                new Error(`can't load the font: ${broken_font.url}\nSyntaxError: not a font`),
+                new FontLoadError(`can't load the font: ${broken_font.url}\nSyntaxError: not a font`),
                 new Map([[broken_font.url, new Uint8Array([1])]]),
             );
             globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
-            await expect_font_error(LATO_FONT, new Error(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`));
+            await expect_font_error(
+                LATO_FONT,
+                new FontLoadError(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
+            );
         });
 
         it("forgets the widths measured so far when it loads fonts, and only then", async () => {
@@ -617,9 +924,10 @@ describe("show_graph", () => {
             return place_point_labels(inputs);
         };
 
-        // Show a graph in an element, with the stub Plotly, placing its labels by `counting_place`.
+        // Show a graph in an element, with the stub Plotly, placing its labels by `counting_place`. The graph is drawn
+        // (and its labels are placed) at once, before the promise of the shown graph resolves.
         function show_counted(element: StubElement, graph: PointsGraph, calls: PlotlyCall[]): void {
-            show_graph_placing_labels(element.element, graph, { plotly: stub_plotly(calls) }, counting_place);
+            void show_graph_placing_labels(element.element, graph, { plotly: stub_plotly(calls) }, counting_place);
         }
 
         // The result of an action, and the number of placements of labels it made.
