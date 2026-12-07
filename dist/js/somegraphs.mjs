@@ -78573,7 +78573,12 @@ function categorical_legend_labels(colors) {
   if (palette === null) {
     throw new Error("internal error: a categorical legend without a categorical palette");
   }
-  return [...palette.keys()].filter((name) => name !== "");
+  return [...palette.keys()].filter((key) => key !== "");
+}
+function shown_legend_labels(traces, legend) {
+  return traces.flatMap(
+    (trace) => trace["legend"] === legend && trace["showlegend"] === true ? [trace["name"]] : []
+  );
 }
 
 // src/render/bars.ts
@@ -79404,13 +79409,18 @@ function push_annotation_traces(traces, options) {
     next_colors_scale_index: options.next_colors_scale_index,
     mask: options.mask
   });
-  const final_categorical_palette = colors.final_categorical_palette;
-  if (colors.is_shown_in_legend && final_categorical_palette !== null) {
+  const legend_labels = annotation_legend_labels(colors);
+  if (legend_labels.length > 0) {
     next_legend_index.value += 1;
     const legend = plotly_legend(next_legend_index.value);
-    for (const [value, color] of final_categorical_palette) {
-      options.has_legend_only_traces.value = true;
-      push_annotation_legend_trace(traces, { color, value, legend });
+    options.has_legend_only_traces.value = true;
+    const final_categorical_palette = colors.final_categorical_palette;
+    for (const value of legend_labels) {
+      push_annotation_legend_trace(traces, {
+        color: final_categorical_palette.get(value),
+        value,
+        legend
+      });
     }
   }
   const final_colors_values = colors.final_colors_values;
@@ -79431,6 +79441,9 @@ function push_annotation_traces(traces, options) {
     is_shown_in_legend: false
   });
   return colors;
+}
+function annotation_legend_labels(colors) {
+  return colors.is_shown_in_legend && colors.final_categorical_palette !== null ? categorical_legend_labels(colors) : [];
 }
 function push_annotation_legend_trace(traces, options) {
   traces.push({
@@ -79609,16 +79622,11 @@ function bars_layout(graph, options) {
 function annotations_legends(annotations_data, annotations_colors) {
   return annotations_data.flatMap((annotation_data, annotation_index) => {
     const annotation_colors = annotations_colors[annotation_index];
-    if (!annotation_colors.is_shown_in_legend || annotation_colors.final_categorical_palette === null) {
+    const labels = annotation_legend_labels(annotation_colors);
+    if (labels.length === 0) {
       return [];
     }
-    return [
-      {
-        title: annotation_colors.colors_title,
-        labels: categorical_legend_labels(annotation_colors),
-        legend_configuration: annotation_data.colors.legend
-      }
-    ];
+    return [{ title: annotation_colors.colors_title, labels, legend_configuration: annotation_data.colors.legend }];
   });
 }
 function set_layout_annotations(layout, options) {
@@ -82613,12 +82621,16 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
     for (const configured of all_configured) {
       if (configured.legend !== null) {
         legend_index += 1;
+        const labels2 = shown_legend_labels(traces, configured.legend);
+        if (labels2.length === 0) {
+          continue;
+        }
         const colors = configured.colors;
         set_layout_legend(layout2, legend_index, colors.colors_title);
         side_panel_items.push(
           legend_side_panel_item({
             legend: configured.legend,
-            labels: categorical_legend_labels(colors),
+            labels: labels2,
             title: colors.colors_title,
             legend_configuration: colors.colors_configuration.legend,
             default_order: CATEGORICAL_LEGEND_ORDER,
@@ -82820,7 +82832,7 @@ function push_edge_traces(traces, options) {
     let legend_group = "Edges";
     if (name !== null) {
       legend_group = `Edges ${name}`;
-      if (seen_names.has(name)) {
+      if (name === "" || seen_names.has(name)) {
         is_shown_in_legend = false;
       } else {
         seen_names.add(name);
@@ -83034,7 +83046,7 @@ function push_points_trace(traces, options) {
   const colors = configured_points.colors;
   const fixed_color = colors.colors_configuration.fixed;
   const legend_group = options.legend_group_suffix === null ? configured_points.legend_group : `${configured_points.legend_group} ${options.legend_group_suffix}`;
-  const is_shown_in_legend = colors.is_shown_in_legend;
+  const is_shown_in_legend = colors.is_shown_in_legend && name !== "";
   const x_clamping_per_point = scaled_points_xs.clamping_per_value;
   const y_clamping_per_point = scaled_points_ys.clamping_per_value;
   const is_clamped_per_point = x_clamping_per_point.map(

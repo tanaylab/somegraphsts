@@ -4547,7 +4547,8 @@ export function scatter_label_color(look: ScatterPointLook): string | null {
 }
 
 /**
- * The labels of the entries of the categorical legend of some colors: their categories, except the empty one.
+ * The labels of the entries of a categorical legend of some colors which shows each of their categories: the keys of
+ * their final palette, in its order, except the empty key. The legend has no entry for the empty category.
  *
  * @param colors The configured colors.
  * @returns The labels.
@@ -4557,5 +4558,19 @@ export function categorical_legend_labels(colors: ConfiguredColors): string[] {
     if (palette === null) {
         throw new Error("internal error: a categorical legend without a categorical palette");
     }
-    return [...palette.keys()].filter((name) => name !== "");
+    return [...palette.keys()].filter((key) => key !== "");
+}
+
+/**
+ * The labels of the entries which Plotly shows in a legend: the names of the traces which are shown in it, in their
+ * order.
+ *
+ * @param traces The traces.
+ * @param legend The name of the Plotly legend (see {@link plotly_legend}).
+ * @returns The labels.
+ */
+export function shown_legend_labels(traces: readonly PlotlyObject[], legend: string): string[] {
+    return traces.flatMap((trace) =>
+        trace["legend"] === legend && trace["showlegend"] === true ? [trace["name"] as string] : [],
+    );
 }

@@ -1329,13 +1329,19 @@ export function push_annotation_traces(
         mask: options.mask,
     });
 
-    const final_categorical_palette = colors.final_categorical_palette;
-    if (colors.is_shown_in_legend && final_categorical_palette !== null) {
+    const legend_labels = annotation_legend_labels(colors);
+    if (legend_labels.length > 0) {
         next_legend_index.value += 1;
         const legend = plotly_legend(next_legend_index.value);
-        for (const [value, color] of final_categorical_palette) {
-            options.has_legend_only_traces.value = true;
-            push_annotation_legend_trace(traces, { color, value, legend });
+        options.has_legend_only_traces.value = true;
+        // A categorical legend has labels, so the colors have a categorical palette.
+        const final_categorical_palette = colors.final_categorical_palette as ReadonlyMap<string, string>;
+        for (const value of legend_labels) {
+            push_annotation_legend_trace(traces, {
+                color: final_categorical_palette.get(value) as string,
+                value,
+                legend,
+            });
         }
     }
 
@@ -1359,6 +1365,15 @@ export function push_annotation_traces(
     });
 
     return colors;
+}
+
+// The labels of the entries of the categorical legend of the configured `colors` of an annotation (see
+// `categorical_legend_labels`), or none if they aren't shown in a legend. Plotly draws no legend without entries (when
+// the only key is the empty one), so such an annotation has no legend.
+function annotation_legend_labels(colors: ConfiguredColors): string[] {
+    return colors.is_shown_in_legend && colors.final_categorical_palette !== null
+        ? categorical_legend_labels(colors)
+        : [];
 }
 
 // Push a trace which is only an entry of the categorical `legend` of an annotation: a `value` of a `color`. It is a bar
@@ -1612,7 +1627,9 @@ export interface SidePanelLegend {
 }
 
 /**
- * The legend of each categorical annotation which is shown in a legend, in the order of the annotations.
+ * The legend of each categorical annotation which is shown in a legend, in the order of the annotations. A legend has
+ * an entry for each key of the annotation's final palette except the empty key, whether or not a shown entry has it.
+ * An annotation whose only key is the empty one has no legend.
  *
  * @param annotations_data The data of the annotations.
  * @param annotations_colors The configured colors of each annotation.
@@ -1624,16 +1641,11 @@ export function annotations_legends(
 ): SidePanelLegend[] {
     return annotations_data.flatMap((annotation_data, annotation_index) => {
         const annotation_colors = annotations_colors[annotation_index] as ConfiguredColors;
-        if (!annotation_colors.is_shown_in_legend || annotation_colors.final_categorical_palette === null) {
+        const labels = annotation_legend_labels(annotation_colors);
+        if (labels.length === 0) {
             return [];
         }
-        return [
-            {
-                title: annotation_colors.colors_title,
-                labels: categorical_legend_labels(annotation_colors),
-                legend_configuration: annotation_data.colors.legend,
-            },
-        ];
+        return [{ title: annotation_colors.colors_title, labels, legend_configuration: annotation_data.colors.legend }];
     });
 }
 

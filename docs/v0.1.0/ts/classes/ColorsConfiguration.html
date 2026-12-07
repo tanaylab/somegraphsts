@@ -95,17 +95,20 @@
 this case.</p>
 <p><strong>Named fixed (1):</strong> All the data entities will be given the same <code>fixed</code> color.</p>
 <p><strong>Auto fixed (2):</strong> All the data entities will be given the same color, chosen automatically by Plotly.</p>
-<p><strong>Named data (3):</strong> The colors data contains explicit color names. An empty color name will prevent the matching data
-from being plotted.</p>
+<p><strong>Named data (3):</strong> The colors data contains explicit color names. Each name of a shown entity must be a valid color,
+so it can't be empty.</p>
 <p><strong>Auto scale (4):</strong> The colors data (transformed by the <code>scale</code>) will be shown in a color scale chosen by Plotly.</p>
 <p><strong>Named scale (5):</strong> The colors data (transformed by the <code>scale</code>) will be shown using the named color scale (see
 <a href="NamedPalette.html" class="tsd-kind-class">NamedPalette</a>).</p>
 <p><strong>Manual scale (6):</strong> The colors data (transformed by the <code>scale</code>) will be shown using the specified palette (whose
 values will also be transformed by the <code>scale</code>). The values must be in non-decreasing order, and the overall range of
 values must not be empty.</p>
-<p><strong>Categorical (7):</strong> The colors data contains values of the categorical palette. An empty color name in the data or
-the palette will prevent the matching data from being plotted.</p>
-<p><strong>Automatic (8):</strong> The colors data contains categorical keys, whose colors are picked automatically (see <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>).</p>
+<p><strong>Categorical (7):</strong> The colors data contains values of the categorical palette. Each value of a shown entity must be
+a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend has
+no entry for the empty value.</p>
+<p><strong>Automatic (8):</strong> The colors data contains categorical keys, whose colors are picked automatically (see <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>). The legend has no entry for the empty value. Points and borders whose value is empty are drawn in
+an automatic color of their own. Edges, bars and annotation entries whose value is empty get no color, so they aren't
+visible.</p>
 <p>If the <code>legend</code> is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
 be shown in a color scale. Either takes its place in the side panel (see <a href="FigureConfiguration.html" class="tsd-kind-class">FigureConfiguration</a>). A color scale
 is half the plot's height by default.</p>

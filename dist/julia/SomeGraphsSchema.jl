@@ -1462,8 +1462,9 @@ end
         colors::AbstractVector{<:AbstractString}
     end
 
-A categorical palette, mapping string values to colors. An empty string color means the entity will not be shown (as if
-it was masked or never included in the data). The legend lists the values in the order of the palette.
+A categorical palette, mapping string values to colors. An entity whose value is empty is drawn in the color of the
+empty key, so the palette needs one if a shown entity has the empty value. The legend lists the values in the order of
+the palette, except the empty value, which has no entry in it.
 
   - `keys`: The values, in the order of the legend.
   - `colors`: The color of each value.
@@ -1722,8 +1723,8 @@ this case.
 
 **Auto fixed (2):** All the data entities will be given the same color, chosen automatically by Plotly.
 
-**Named data (3):** The colors data contains explicit color names. An empty color name will prevent the matching data
-from being plotted.
+**Named data (3):** The colors data contains explicit color names. Each name of a shown entity must be a valid color, so
+it can't be empty.
 
 **Auto scale (4):** The colors data (transformed by the `scale`) will be shown in a color scale chosen by Plotly.
 
@@ -1734,11 +1735,14 @@ from being plotted.
 values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range of
 values must not be empty.
 
-**Categorical (7):** The colors data contains values of the categorical palette. An empty color name in the data or the
-palette will prevent the matching data from being plotted.
+**Categorical (7):** The colors data contains values of the categorical palette. Each value of a shown entity must be a
+key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend has no
+entry for the empty value.
 
 **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
-[`AutomaticColors`](@ref)).
+[`AutomaticColors`](@ref)). The legend has no entry for the empty value. Points and borders whose value is empty are
+drawn in an automatic color of their own. Edges, bars and annotation entries whose value is empty get no color, so they
+aren't visible.
 
 If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will be
 shown in a color scale. Either takes its place in the side panel (see [`FigureConfiguration`](@ref)). A color scale is

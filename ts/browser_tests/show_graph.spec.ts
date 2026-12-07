@@ -79,6 +79,16 @@ interface PlotlyTraceGroup {
     readonly __data__: readonly { readonly trace: { readonly index: number } }[];
 }
 
+// An element which Plotly drew a figure in, with the internals of Plotly which size its first legend: the legend's
+// greatest height (as a fraction of the plot's height), and the plot's height in pixels.
+interface PlotlyLegendInternals {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout: {
+        readonly legend: { readonly maxheight: number };
+        readonly _size: { readonly h: number };
+    };
+}
+
 // A point which Plotly drew, which holds its calculated point, with the point's number in its trace.
 interface PlotlyDrawnPoint {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
@@ -1024,6 +1034,57 @@ test("show_graph shows no label for an annotation of a heatmap without hovers", 
     await wait_label(page, false);
     expect(await page.evaluate(() => (window as unknown as { hovered_traces: number[] }).hovered_traces)).toEqual([1]);
     expect(errors).toEqual([]);
+});
+
+// Edit the wire case of the points.categorical.legend fixture: its palette gets a `key` (in black), and its second
+// point gets a `category` (if any).
+function edit_palette_key(key: string, category: string | null): (input: ReturnType<typeof read_graph_input>) => void {
+    return (input) => {
+        const [, , categories, keys, colors] = input.buffers as unknown as { values: string[] }[];
+        keys?.values.push(key);
+        colors?.values.push("black");
+        if (category !== null && categories !== undefined) {
+            categories.values[1] = category;
+        }
+    };
+}
+
+// The heights in pixels of the first legend which Plotly drew: of its box, of the place which the layout keeps for it,
+// and of its scroll bar (0 if it has none).
+async function legend_heights(page: Page): Promise<{ box: number; kept: number; scroll_bar: number }> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const full_layout = (element as unknown as PlotlyLegendInternals)._fullLayout;
+        const legend = element.querySelector("g.legend") as SVGGElement;
+        return {
+            box: (legend.querySelector("rect.bg") as SVGRectElement).getBoundingClientRect().height,
+            kept: full_layout.legend.maxheight * full_layout._size.h,
+            scroll_bar: legend.querySelector("rect.scrollbar")?.getBoundingClientRect().height ?? 0,
+        };
+    });
+}
+
+test("show_graph keeps a place for a categorical legend as tall as the entries which Plotly draws", async ({
+    page,
+}) => {
+    // Neither a key of no point, nor the empty category of shown points, has an entry.
+    for (const [key, category] of [
+        ["Qux", null],
+        ["", ""],
+    ] as const) {
+        await show_fixture(
+            page,
+            "points.categorical.legend",
+            { width: 640, height: 480 },
+            { edit_input: edit_palette_key(key, category) },
+        );
+        expect(await page.locator("g.legend g.traces").allTextContents()).toEqual(["Baz", "Bar", "Foo"]);
+        const { box, kept, scroll_bar } = await legend_heights(page);
+        // The kept place is a pixel taller than the box (see `LEGEND_HEIGHT_SLACK`), so the entries fit, with no blank
+        // row below them.
+        expect(scroll_bar).toBe(0);
+        expect(kept - box).toBeCloseTo(1, 0);
+    }
 });
 
 test("show_graph shows the labels of a trace only while the legend shows the trace", async ({ page }) => {

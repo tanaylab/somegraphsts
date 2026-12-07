@@ -4,7 +4,7 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
 import {
     graph_to_figure,
     graph_to_labeled_figure,
@@ -14,6 +14,7 @@ import {
 import { type PointLabels, same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
+    AutomaticColors,
     Box,
     CategoricalPalette,
     ContinuousPalette,
@@ -364,6 +365,49 @@ function changed_layout(change: (graph: PointsGraph) => void): Record<string, un
     return graph_to_figure(graph).layout;
 }
 
+// A category of the tests of categorical legends which no shown point or edge has. Its label is wider than the others.
+const UNSHOWN_CATEGORY = "A category of no shown point";
+
+// The color of each category of the tests of categorical legends.
+const CATEGORY_COLORS: Readonly<Record<string, string>> = {
+    Foo: "red",
+    Bar: "blue",
+    "": "grey",
+    [UNSHOWN_CATEGORY]: "green",
+};
+
+// The categorical palette of some keys, each in its color of the `CATEGORY_COLORS`.
+function category_palette(keys: string[]): CategoricalPalette {
+    return new CategoricalPalette({ keys, colors: keys.map((key) => CATEGORY_COLORS[key] as string) });
+}
+
+// The figure of the valid points graph, whose points are colored by some categories, of a palette (or of automatic
+// colors), and hidden by a mask (if any). The colors are shown in a legend, unless `is_legend_shown` is false.
+function categorical_points_figure(
+    categories: string[],
+    palette: CategoricalPalette | AutomaticColors,
+    mask: boolean[] | null = null,
+    is_legend_shown = true,
+): PlotlyFigure {
+    const graph = points_graph();
+    graph.data.points.colors.vector = categories;
+    graph.data.points.entities.mask = mask;
+    graph.configuration.points.colors.palette = palette;
+    graph.configuration.points.colors.legend.show = is_legend_shown;
+    return graph_to_figure(graph);
+}
+
+// The categories of the 11 points of the tests of categorical legends: `Foo` at the even indices, and `Bar` at the odd
+// ones, except that a `category` (if any) is at the last 2 indices.
+function points_categories(category: string | null = null): string[] {
+    return Array.from({ length: 11 }, (_value, index) =>
+        category !== null && index >= 9 ? category : index % 2 === 0 ? "Foo" : "Bar",
+    );
+}
+
+// The mask of the 11 points of the tests of categorical legends, which hides the last 2.
+const LAST_HIDDEN_MASK = Array.from({ length: 11 }, (_value, index) => index < 9);
+
 describe("graph_to_figure of a points graph", () => {
     it("titles the figure above the plot", () => {
         const layout = changed_layout((graph) => {
@@ -419,6 +463,77 @@ describe("graph_to_figure of a points graph", () => {
             graph_to_figure(graph).data.map((trace) => trace.name),
             ["b", "a"],
         );
+    });
+
+    it("sizes a categorical legend without a category which no point has", () => {
+        assert.deepEqual(
+            categorical_points_figure(points_categories(), category_palette([UNSHOWN_CATEGORY, "Foo", "Bar"])),
+            categorical_points_figure(points_categories(), category_palette(["Foo", "Bar"])),
+        );
+    });
+
+    it("sizes a categorical legend without a category whose points are all hidden", () => {
+        assert.deepEqual(
+            categorical_points_figure(
+                points_categories(UNSHOWN_CATEGORY),
+                category_palette([UNSHOWN_CATEGORY, "Foo", "Bar"]),
+                LAST_HIDDEN_MASK,
+            ),
+            categorical_points_figure(points_categories(), category_palette(["Foo", "Bar"]), LAST_HIDDEN_MASK),
+        );
+        assert.deepEqual(
+            categorical_points_figure(points_categories(UNSHOWN_CATEGORY), new AutomaticColors(), LAST_HIDDEN_MASK),
+            categorical_points_figure(points_categories(), new AutomaticColors(), LAST_HIDDEN_MASK),
+        );
+    });
+
+    it("draws the points of the empty category, without an entry in the legend", () => {
+        const figure = categorical_points_figure(points_categories(""), category_palette(["Foo", "", "Bar"]));
+        assert.deepEqual(
+            figure.data.map((trace) => [trace.name, trace.showlegend]),
+            [
+                ["Foo", true],
+                ["", false],
+                ["Bar", true],
+            ],
+        );
+        assert.deepEqual(
+            figure.layout,
+            categorical_points_figure(points_categories(), category_palette(["Foo", "Bar"])).layout,
+        );
+    });
+
+    it("draws no categorical legend of only the empty category", () => {
+        const categories = Array.from({ length: 11 }, () => "");
+        const figure = categorical_points_figure(categories, category_palette([""]));
+        assert.deepEqual(
+            { ...figure, layout: { ...figure.layout, showlegend: false } },
+            categorical_points_figure(categories, category_palette([""]), null, false),
+        );
+    });
+
+    it("sizes a categorical legend of edges without a category which no shown edge has, nor the empty one", () => {
+        const edges_figure = (categories: string[], keys: string[]): PlotlyFigure => {
+            const graph = points_graph();
+            graph.data.edges.points = Array.from(
+                { length: 4 },
+                (_value, index) => new Edge({ source: index, target: index + 1 }),
+            );
+            graph.data.edges.colors.vector = categories;
+            graph.data.edges.entities.mask = [true, true, false, true];
+            graph.configuration.edges.colors.palette = category_palette(keys);
+            graph.configuration.edges.colors.legend.show = true;
+            return graph_to_figure(graph);
+        };
+        const categories = ["Foo", "Bar", UNSHOWN_CATEGORY, "Bar"];
+        const figure = edges_figure(categories, ["Foo", "Bar"]);
+        assert.deepEqual(edges_figure(categories, [UNSHOWN_CATEGORY, "Foo", "Bar"]), figure);
+        const empty_figure = edges_figure(["Foo", "Bar", UNSHOWN_CATEGORY, ""], ["Foo", "", "Bar"]);
+        assert.deepEqual(
+            empty_figure.data.filter((trace) => trace.name === "").map((trace) => trace.showlegend),
+            [false],
+        );
+        assert.deepEqual(empty_figure.layout, figure.layout);
     });
 
     it("gives each trace of points or of borders the hover and the color of each of its points", () => {

@@ -59,7 +59,6 @@ import { text_width } from "./text_widths.ts";
 import {
     add_markers,
     axis_line_place,
-    categorical_legend_labels,
     CATEGORICAL_LEGEND_ORDER,
     collect_hidden_range,
     collect_range,
@@ -107,6 +106,7 @@ import {
     set_layout_margins,
     shared_values_title,
     shown_indices,
+    shown_legend_labels,
     type SidePanelItem,
     SidesContent,
     sizes_legend_entries,
@@ -975,12 +975,17 @@ function points_graph_to_figure(
         for (const configured of all_configured) {
             if (configured.legend !== null) {
                 legend_index += 1;
+                // Plotly draws no legend without entries (when only the empty category is shown), so it takes no place.
+                const labels = shown_legend_labels(traces, configured.legend);
+                if (labels.length === 0) {
+                    continue;
+                }
                 const colors = configured.colors;
                 set_layout_legend(layout, legend_index, colors.colors_title);
                 side_panel_items.push(
                     legend_side_panel_item({
                         legend: configured.legend,
-                        labels: categorical_legend_labels(colors),
+                        labels,
                         title: colors.colors_title,
                         legend_configuration: colors.colors_configuration.legend,
                         default_order: CATEGORICAL_LEGEND_ORDER,
@@ -1206,7 +1211,8 @@ function add_pixel_sizes(configured_points: ConfiguredScatters, configured_borde
 
 // Push the traces of the edges between the `edges_points`, in their order (if any). Each edge is a line between its
 // points, of its own width, color and style. Plotly lines have no outline, so an outline is a wider solid line drawn
-// just before its edge. The edges of a category are shown in the legend by their first edge.
+// just before its edge. The edges of a category are shown in the legend by their first edge, except the edges of the
+// empty category, which aren't shown in it.
 function push_edge_traces(
     traces: PlotlyObject[],
     options: {
@@ -1237,7 +1243,7 @@ function push_edge_traces(
         let legend_group = "Edges";
         if (name !== null) {
             legend_group = `Edges ${name}`;
-            if (seen_names.has(name)) {
+            if (name === "" || seen_names.has(name)) {
                 is_shown_in_legend = false;
             } else {
                 seen_names.add(name);
@@ -1602,10 +1608,11 @@ function push_points_traces(
 // Push the trace of the points of a `mask` (if any), with a `name` (if any), in a `color` (if any): a color, or a color
 // per point. The clamped points are a trace of their own, drawn as arrows pointing toward their real place. A trace
 // shown in a legend is in the legend group of the points, or of their category (if it has a `legend_group_suffix`).
-// Plotly draws no hover label for a point. If there is a `point_hover`, the `hover_per_trace` gets the hover of each
-// trace of points instead, whose label is in the color of the hovered point (see `scatter_label_color`). The
-// `color_per_point` (if any) gets the color which Plotly draws for each point of the trace, unless it is a number. The
-// `trace_per_point` (if any) gets the (0-based) index of the trace which draws each point.
+// The points of the empty category aren't shown in a legend. Plotly draws no hover label for a point. If there is a
+// `point_hover`, the `hover_per_trace` gets the hover of each trace of points instead, whose label is in the color of
+// the hovered point (see `scatter_label_color`). The `color_per_point` (if any) gets the color which Plotly draws for
+// each point of the trace, unless it is a number. The `trace_per_point` (if any) gets the (0-based) index of the trace
+// which draws each point.
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
@@ -1630,7 +1637,7 @@ function push_points_trace(
         options.legend_group_suffix === null
             ? configured_points.legend_group
             : `${configured_points.legend_group} ${options.legend_group_suffix}`;
-    const is_shown_in_legend = colors.is_shown_in_legend;
+    const is_shown_in_legend = colors.is_shown_in_legend && name !== "";
 
     const x_clamping_per_point = scaled_points_xs.clamping_per_value;
     const y_clamping_per_point = scaled_points_ys.clamping_per_value;

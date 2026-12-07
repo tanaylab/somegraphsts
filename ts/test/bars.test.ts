@@ -753,6 +753,37 @@ describe("graph_to_figure of a bars graph", () => {
         assert.deepEqual((figure.layout.yaxis as Record<string, unknown>).domain, [0, 16 / plot_height]);
     });
 
+    it("sizes the legend of an annotation for an entry per key of its palette, except the empty key", () => {
+        // The figure of an annotation of some values, of a palette of some keys (the empty one grey, the others black),
+        // shown in a legend unless not `is_legend_shown`.
+        const figure_of = (
+            values: string[],
+            keys: string[],
+            is_legend_shown = true,
+        ): ReturnType<typeof graph_to_figure> =>
+            changed_figure((graph) => {
+                const answers = annotation(values, "Answer");
+                answers.colors.palette = new CategoricalPalette({
+                    keys,
+                    colors: keys.map((key) => (key === "" ? "grey" : "black")),
+                });
+                answers.colors.legend.show = is_legend_shown;
+                graph.data.annotations = [answers];
+            });
+        const figure = figure_of(["yes", "", "no", "yes"], ["A key of no bar", "", "yes", "no"]);
+        assert.deepEqual(
+            figure.data.filter((trace) => trace.showlegend === true).map((trace) => trace.name),
+            ["A key of no bar", "yes", "no"],
+        );
+        assert.deepEqual(
+            figure.layout,
+            figure_of(["yes", "yes", "no", "yes"], ["A key of no bar", "yes", "no"]).layout,
+        );
+        // An annotation of only the empty key has no legend.
+        const empty_values = ["", "", "", ""];
+        assert.deepEqual(figure_of(empty_values, [""]), figure_of(empty_values, [""], false));
+    });
+
     it("slants the titles of the annotations as the ticks of the value axis", () => {
         for (const [values_orientation, ticks_angle, xanchor, yanchor] of [
             ["VerticalValues", null, "right", "middle"],
