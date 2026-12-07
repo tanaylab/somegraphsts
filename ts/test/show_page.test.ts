@@ -61,7 +61,6 @@ const STUB_PLOTLY: PlotlyLibrary = {
         return Promise.resolve();
     },
     react: () => Promise.resolve(),
-    relayout: () => Promise.resolve(),
     purge: () => undefined,
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     Fx: { loneHover: () => undefined, loneUnhover: () => undefined },

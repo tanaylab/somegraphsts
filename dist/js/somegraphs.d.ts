@@ -5694,21 +5694,14 @@ export interface PlotlyLibrary {
 	 */
 	newPlot(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
 	/**
-	 * Draw a figure in an element which shows a figure already, changing only what differs.
+	 * Draw a figure in an element which shows a figure already, changing only what differs. A figure without a
+	 * `config` keeps the configuration of the shown figure, and a figure without `frames` keeps its frames.
 	 *
 	 * @param element The element.
 	 * @param figure The figure.
 	 * @returns When the figure is drawn.
 	 */
-	react(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
-	/**
-	 * Change the layout of the figure in an element.
-	 *
-	 * @param element The element.
-	 * @param update The new values, by the path of their attribute (e.g. `annotations[0].visible`).
-	 * @returns When the figure is drawn.
-	 */
-	relayout(element: HTMLElement, update: PlotlyObject): Promise<unknown>;
+	react(element: HTMLElement, figure: Pick<PlotlyFigure, "data" | "layout"> & Partial<Pick<PlotlyFigure, "config" | "frames">>): Promise<unknown>;
 	/**
 	 * Remove the figure from an element, with its event handlers.
 	 *

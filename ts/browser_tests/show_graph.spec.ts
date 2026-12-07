@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
 import type { PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
-import { graph_to_figure, graph_to_labeled_figure, point_labels_offsets } from "../src/render/graphs.ts";
+import { graph_to_figure, graph_to_labeled_figure, point_labels_annotations } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
@@ -29,8 +29,7 @@ interface PageMessage {
     readonly buffers: readonly (readonly number[])[];
 }
 
-// A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure or its update (if
-// any).
+// A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure (if any).
 type PlotlyCall = readonly [string, string];
 
 // What a test keeps in the page: the element which shows the graph, the graph and its placement, the calls of
@@ -44,11 +43,16 @@ interface TestState {
     readonly shown: somegraphs_module.ShownGraph;
 }
 
+// The plotly.js of the page: the parts which `show_graph` uses, and the relayout by which a test acts as the user does.
+interface PagePlotly extends somegraphs_module.PlotlyLibrary {
+    relayout(element: HTMLElement, update: PlotlyObject): Promise<unknown>;
+}
+
 // The page's window, with the bundle, plotly.js and the state of the test.
 interface TestWindow {
     readonly somegraphs: typeof somegraphs_module;
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    readonly Plotly: somegraphs_module.PlotlyLibrary;
+    readonly Plotly: PagePlotly;
     test_state: TestState;
 }
 
@@ -188,10 +192,6 @@ async function show_fixture(
                 react: (plot_element, figure) => {
                     calls.push(["react", JSON.stringify(figure)]);
                     return plotly.react(plot_element, figure);
-                },
-                relayout: (plot_element, update) => {
-                    calls.push(["relayout", JSON.stringify(update)]);
-                    return plotly.relayout(plot_element, update);
                 },
                 purge: (plot_element) => {
                     calls.push(["purge", ""]);
@@ -597,6 +597,12 @@ function middle_half([low, high]: readonly [number, number]): readonly [number, 
     return [low + quarter, high - quarter];
 }
 
+// A range twice as wide, around the same middle.
+function wider_range([low, high]: readonly [number, number]): readonly [number, number] {
+    const half = (high - low) / 2;
+    return [low - half, high + half];
+}
+
 // Change the layout of the shown figure with plotly.js itself, as an action of the user does.
 async function relayout_shown(page: Page, update: Record<string, unknown>): Promise<void> {
     await page.evaluate(async (layout_update) => {
@@ -637,8 +643,8 @@ async function plot_area_box(page: Page): Promise<{ x: number; y: number; width:
 
 // Wait until plotly.js was called some times, and expect the labels of the points which the page shows to be placed
 // for the size of the element and the ranges which the axes show (see `expect_labels_placed_for`). Returns the offsets
-// of the labels, as an update of the figure's layout.
-async function expect_placed_labels(page: Page, graph: PointsGraph, n_calls: number): Promise<PlotlyObject> {
+// of the annotations.
+async function expect_placed_labels(page: Page, graph: PointsGraph, n_calls: number): Promise<readonly PlotlyObject[]> {
     await wait_calls(page, n_calls);
     const shown = await shown_labels(page);
     return expect_labels_placed_for(graph, shown, [scaled_range(shown.xs_range), scaled_range(shown.ys_range)]);
@@ -646,8 +652,12 @@ async function expect_placed_labels(page: Page, graph: PointsGraph, n_calls: num
 
 // Wait until plotly.js was called some times, and expect the labels of the points of a graph with the same scale,
 // which the page shows, to be placed for the size of the element and the ranges which Plotly shows along the whole
-// plot area (see `plotly_shown_ranges`). Returns the offsets of the labels, as an update of the figure's layout.
-async function expect_same_scale_placed_labels(page: Page, graph: PointsGraph, n_calls: number): Promise<PlotlyObject> {
+// plot area (see `plotly_shown_ranges`). Returns the offsets of the annotations.
+async function expect_same_scale_placed_labels(
+    page: Page,
+    graph: PointsGraph,
+    n_calls: number,
+): Promise<readonly PlotlyObject[]> {
     await wait_calls(page, n_calls);
     const shown = await shown_labels(page);
     const [x_axis, y_axis] = figure_axes(graph, shown.size);
@@ -656,14 +666,14 @@ async function expect_same_scale_placed_labels(page: Page, graph: PointsGraph, n
 
 // Expect the labels of the points which the page shows to be placed for the size of the element and the (scaled)
 // `shown_ranges`. The fresh placement is made by the renderer in Node, which measures texts as the page does (see
-// `show_fixture`). Returns the offsets of the labels, as an update of the figure's layout.
+// `show_fixture`). Returns the offsets of the annotations.
 function expect_labels_placed_for(
     graph: PointsGraph,
     shown: ShownLabels,
     shown_ranges: readonly [Range, Range],
-): PlotlyObject {
+): readonly PlotlyObject[] {
     set_text_measurer(length_text_width);
-    const placed_offsets = point_labels_offsets(
+    const placed_annotations = point_labels_annotations(
         graph,
         { size: shown.size },
         {
@@ -671,18 +681,10 @@ function expect_labels_placed_for(
             placed: null,
             trace_per_label_annotation: new Map(),
         },
+        shown.annotations,
     );
-    const shown_offsets = Object.fromEntries(
-        Object.keys(placed_offsets).map((path) => {
-            const match = /^annotations\[(\d+)\]\.(\w+)$/.exec(path);
-            if (match === null) {
-                throw new Error(`not an attribute of an annotation: ${path}`);
-            }
-            return [path, (shown.annotations[Number(match[1])] as PlotlyObject)[match[2] as string]];
-        }),
-    );
-    expect(shown_offsets).toEqual(placed_offsets);
-    return placed_offsets;
+    expect(shown.annotations).toEqual(placed_annotations);
+    return placed_annotations;
 }
 
 // The (scaled) range of a range of a Plotly axis.
@@ -1044,7 +1046,7 @@ test("show_graph shows the labels of a trace only while the legend shows the tra
     await click_legend_entry(page, "Bar");
     await wait_calls(page, 3);
     await expect.poll(() => drawn_annotations(page)).toEqual(all_annotations);
-    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "relayout"]);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
 });
 
 test("show_graph keeps a hidden trace and its labels hidden when the figure is drawn again", async ({ page }) => {
@@ -1062,7 +1064,7 @@ test("show_graph keeps a hidden trace and its labels hidden when the figure is d
     expect(hidden_visibility).toContain("legendonly");
     await resize_element(page, { width: 800, height: 500 });
     await wait_calls(page, 3);
-    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "react"]);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
     expect(await traces_visibility(page)).toEqual(hidden_visibility);
     expect(Object.keys(await drawn_annotations(page)).sort()).toEqual(["A", "C", "E", "I", "K"]);
 });
@@ -1105,11 +1107,11 @@ test("show_graph places the labels again for the ranges which a zoom, a pan or a
     expect(autoranged.xs_range).not.toEqual(full.xs_range);
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual([
         "newPlot",
-        "relayout",
-        "relayout",
-        "relayout",
-        "relayout",
-        "relayout",
+        "react",
+        "react",
+        "react",
+        "react",
+        "react",
     ]);
 });
 
@@ -1159,6 +1161,207 @@ test("show_graph shows the hover of a label of a point on the point's color, als
     });
     await wait_calls(page, 2);
     expect(await shown_hover_texts(page)).toEqual(["A", "C", "E", "I", "K"]);
+
+    // Zooming out keeps the label in the plot area.
+    await relayout_shown(page, {
+        "xaxis.range": wider_range(full.xs_range),
+        "yaxis.range": wider_range(full.ys_range),
+    });
+    await wait_calls(page, 3);
+    await hover_point_label(page, "E");
+    await wait_label(page, true);
+    const placed_label = await shown_label(page);
+    expect(placed_label.html).toContain('data-unformatted="E"');
+    expect(placed_label.parts.find((part) => part.tag === "path")?.computed).toContain("fill: rgb(31, 119, 180)");
+});
+
+// An element which Plotly drew a figure in, as the emitter of its events, with the layout it shows, and the points of
+// its traces which Plotly computed and the unique id of its figure (Plotly's internals).
+interface PlotlyWatchedElement {
+    readonly layout: PlotlyObject;
+    readonly calcdata: unknown;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout: { readonly _uid: string };
+    on(event_name: string, handler: () => void): void;
+}
+
+// What drawing the figure again did: whether Plotly computed the points of the traces again (which replaces the
+// element's `calcdata`), and the number of times it plotted the whole figure (each emits a `plotly_beforeplot` event).
+interface Redraw {
+    readonly is_calculated: boolean;
+    readonly n_plots: number;
+}
+
+// What a test watches in the page: the redraw of each react of the shown graph, the names of the relayout and react
+// events of the element, in order, and the number of times Plotly plotted the whole figure.
+interface Watched {
+    readonly redraws: Redraw[];
+    readonly events: string[];
+    n_plots: number;
+}
+
+// The page's window, with what the test watches.
+interface WatchedWindow extends TestWindow {
+    watched: Watched;
+}
+
+// Watch the reacts of the shown graph, and the events of its element (see `Watched`).
+async function watch_reacts(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const test_window = window as unknown as WatchedWindow;
+        const { test_state } = test_window;
+        const element = test_state.element as unknown as PlotlyWatchedElement;
+        const watched: Watched = { redraws: [], events: [], n_plots: 0 };
+        test_window.watched = watched;
+        element.on("plotly_beforeplot", () => {
+            watched.n_plots += 1;
+        });
+        for (const event_name of ["plotly_relayout", "plotly_react"]) {
+            element.on(event_name, () => {
+                watched.events.push(event_name);
+            });
+        }
+        const plotly = test_state.plotly;
+        const react = plotly.react.bind(plotly);
+        plotly.react = async (plot_element, figure) => {
+            const calcdata = element.calcdata;
+            const n_plots = watched.n_plots;
+            await react(plot_element, figure);
+            watched.redraws.push({ is_calculated: element.calcdata !== calcdata, n_plots: watched.n_plots - n_plots });
+        };
+    });
+}
+
+// What the test watched in the page so far, once the reacts of the shown graph made some redraws.
+async function watched_redraws(page: Page, n_redraws: number): Promise<Watched> {
+    await page.waitForFunction(
+        (n_redraws_so_far) => (window as unknown as WatchedWindow).watched.redraws.length === n_redraws_so_far,
+        n_redraws,
+    );
+    return page.evaluate(() => (window as unknown as WatchedWindow).watched);
+}
+
+test("show_graph moves the labels without a relayout, and without computing or plotting the traces", async ({
+    page,
+}) => {
+    await show_fixture(
+        page,
+        "points.labels.categorical",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_labeled_categories,
+        },
+    );
+    await watch_reacts(page);
+    const full = await shown_labels(page);
+    await relayout_shown(page, {
+        "xaxis.range": wider_range(full.xs_range),
+        "yaxis.range": wider_range(full.ys_range),
+    });
+    expect((await watched_redraws(page, 1)).redraws).toEqual([{ is_calculated: false, n_plots: 0 }]);
+    expect((await shown_labels(page)).annotations).not.toEqual(full.annotations);
+
+    // Hiding a label computes the points of the traces again, and plots the whole figure, as a relayout does.
+    await click_legend_entry(page, "Bar");
+    const watched = await watched_redraws(page, 2);
+    expect(watched.redraws[1]).toEqual({ is_calculated: true, n_plots: 1 });
+    expect(watched.events).toEqual(["plotly_relayout", "plotly_react", "plotly_react"]);
+    await wait_frames(page, 3);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
+
+    // A relayout of the offset or the visibility of a label computes the points of the traces again, and plots the
+    // whole figure.
+    const relayout_redraws = await page.evaluate(async () => {
+        const { Plotly: plotly, test_state, watched: watched_so_far } = window as unknown as WatchedWindow;
+        const element = test_state.element as unknown as PlotlyWatchedElement;
+        const annotations = element.layout["annotations"] as readonly PlotlyObject[];
+        const arrow_index = annotations.findIndex((annotation) => annotation["showarrow"] === true);
+        const arrow_annotation = annotations[arrow_index];
+        if (arrow_annotation === undefined) {
+            throw new Error("no label with a line");
+        }
+        const redraws: Redraw[] = [];
+        for (const update of [
+            { [`annotations[${String(arrow_index)}].ax`]: (arrow_annotation["ax"] as number) + 5 },
+            { [`annotations[${String(arrow_index)}].visible`]: false },
+        ]) {
+            const calcdata = element.calcdata;
+            const n_plots = watched_so_far.n_plots;
+            await plotly.relayout(test_state.element, update);
+            redraws.push({ is_calculated: element.calcdata !== calcdata, n_plots: watched_so_far.n_plots - n_plots });
+        }
+        return redraws;
+    });
+    const relayout_redraw: Redraw = { is_calculated: true, n_plots: 1 };
+    expect(relayout_redraws).toEqual([relayout_redraw, relayout_redraw]);
+});
+
+// The labels of the points which Plotly drew: the box of each (by its text), and the HTML of each, without the unique
+// id of the figure.
+async function drawn_labels(page: Page): Promise<{ boxes: Record<string, readonly number[]>; html: string[] }> {
+    const boxes = await drawn_annotations(page);
+    const html = await page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const uid = (element as unknown as PlotlyWatchedElement)._fullLayout._uid;
+        return [...element.querySelectorAll("g.annotation")].map((annotation) =>
+            annotation.outerHTML.replaceAll(uid, "<uid>"),
+        );
+    });
+    return { boxes, html };
+}
+
+test("show_graph draws the labels after a zoom and a click on the legend as Plotly's relayout of them does", async ({
+    page,
+}) => {
+    const size = { width: 640, height: 480 };
+    await show_fixture(page, "points.labels.categorical", size, { edit_input: edit_labeled_categories });
+    const full = await shown_labels(page);
+    await relayout_shown(page, {
+        "xaxis.range": wider_range(full.xs_range),
+        "yaxis.range": wider_range(full.ys_range),
+    });
+    await wait_calls(page, 2);
+    expect((await shown_labels(page)).annotations).not.toEqual(full.annotations);
+    await click_legend_entry(page, "Bar");
+    await wait_calls(page, 3);
+    await wait_frames(page, 3);
+    const reacted = await drawn_labels(page);
+    expect(Object.keys(reacted.boxes).sort()).toEqual(["A", "C", "E", "I", "K"]);
+
+    // The same figure, drawn afresh, with the same ranges and visibility of the traces, and the same offsets and
+    // visibility of the labels set by relayouts.
+    await page.evaluate(async (free_size) => {
+        const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
+        const element = test_state.element as unknown as {
+            readonly data: readonly PlotlyObject[];
+            readonly layout: PlotlyObject;
+        };
+        const ranges: PlotlyObject = {};
+        for (const axis of ["xaxis", "yaxis"]) {
+            ranges[`${axis}.range`] = [...((element.layout[axis] as PlotlyObject)["range"] as number[])];
+        }
+        const labels_update: PlotlyObject = {};
+        (element.layout["annotations"] as readonly PlotlyObject[]).forEach((annotation, annotation_index) => {
+            for (const field of ["ax", "ay", "xshift", "yshift", "visible"]) {
+                if (field in annotation) {
+                    labels_update[`annotations[${String(annotation_index)}].${field}`] = annotation[field];
+                }
+            }
+        });
+        const traces_visibility = element.data.map((trace) => trace["visible"]);
+        test_state.shown.close();
+        const figure = somegraphs.graph_to_figure(test_state.graph, { size: free_size });
+        traces_visibility.forEach((visible, trace_index) => {
+            if (visible !== undefined) {
+                (figure.data[trace_index] as PlotlyObject)["visible"] = visible;
+            }
+        });
+        await plotly.newPlot(test_state.element, figure);
+        await plotly.relayout(test_state.element, ranges);
+        await plotly.relayout(test_state.element, labels_update);
+    }, size);
+    await wait_frames(page, 3);
+    expect(await drawn_labels(page)).toEqual(reacted);
 });
 
 test("show_graph keeps the ranges which the axes show, and places the labels for them, on a resize", async ({
@@ -1186,7 +1389,7 @@ test("show_graph keeps the ranges which the axes show, and places the labels for
     const resized = await shown_labels(page);
     expect(resized.size).toEqual({ width: 800, height: 500 });
     expect([resized.xs_range, resized.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
-    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "react"]);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
 });
 
 // The page's first use of the WebAssembly module places the labels, within the synchronous `graph_to_figure`, which
@@ -1258,7 +1461,7 @@ for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
 
         await double_click_plot(page);
         expect(await expect_same_scale_placed_labels(page, graph, 3)).toEqual(full_offsets);
-        expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "relayout", "relayout"]);
+        expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
     });
 }
 

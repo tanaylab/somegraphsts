@@ -11,7 +11,7 @@ import {
     type DrawnGraph,
     graph_to_labeled_figure,
     type GraphToFigureOptions,
-    point_labels_offsets,
+    point_labels_annotations,
     validate_graph,
 } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
@@ -34,21 +34,17 @@ export interface PlotlyLibrary {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     newPlot(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
     /**
-     * Draw a figure in an element which shows a figure already, changing only what differs.
+     * Draw a figure in an element which shows a figure already, changing only what differs. A figure without a
+     * `config` keeps the configuration of the shown figure, and a figure without `frames` keeps its frames.
      *
      * @param element The element.
      * @param figure The figure.
      * @returns When the figure is drawn.
      */
-    react(element: HTMLElement, figure: PlotlyFigure): Promise<unknown>;
-    /**
-     * Change the layout of the figure in an element.
-     *
-     * @param element The element.
-     * @param update The new values, by the path of their attribute (e.g. `annotations[0].visible`).
-     * @returns When the figure is drawn.
-     */
-    relayout(element: HTMLElement, update: PlotlyObject): Promise<unknown>;
+    react(
+        element: HTMLElement,
+        figure: Pick<PlotlyFigure, "data" | "layout"> & Partial<Pick<PlotlyFigure, "config" | "frames">>,
+    ): Promise<unknown>;
     /**
      * Remove the figure from an element, with its event handlers.
      *
@@ -354,19 +350,30 @@ export async function show_graph_placing_labels(
         ["plotly_hover", show_hover],
         ["plotly_unhover", hide_hover],
     ];
+    // Show other annotations in the figure, with the same traces and the rest of the shown layout (e.g. the ranges
+    // which a zoom shows). Plotly's react draws only the annotations whose offsets differ, without computing the traces
+    // again. Showing or hiding an annotation computes the traces again, and plots the whole figure.
+    const show_annotations = (annotations: PlotlyObject[]): void => {
+        void plotly.react(element, {
+            data: [...plotly_element.data],
+            layout: { ...plotly_element.layout, annotations },
+        });
+    };
     // Show each label of a point only while Plotly shows its trace. A click on the legend hides or shows traces by a
     // restyle.
     const show_labels_of_shown_traces = (): void => {
         const annotations = plotly_element.layout["annotations"] as readonly PlotlyObject[];
-        const update: PlotlyObject = {};
+        let changed_annotations: PlotlyObject[] | null = null;
         for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
             const is_shown = is_trace_shown(plotly_element.data[trace_index] as PlotlyObject);
-            if (((annotations[annotation_index] as PlotlyObject)["visible"] ?? true) !== is_shown) {
-                update[`annotations[${String(annotation_index)}].visible`] = is_shown;
+            const annotation = annotations[annotation_index] as PlotlyObject;
+            if ((annotation["visible"] ?? true) !== is_shown) {
+                changed_annotations ??= [...annotations];
+                changed_annotations[annotation_index] = { ...annotation, visible: is_shown };
             }
         }
-        if (Object.keys(update).length > 0) {
-            void plotly.relayout(element, update);
+        if (changed_annotations !== null) {
+            show_annotations(changed_annotations);
         }
     };
     handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
@@ -377,7 +384,7 @@ export async function show_graph_placing_labels(
     const kept_axis_range = (axis: string): Range | null =>
         changed_axes.has(axis) ? labels_range(plotly_element.layout, axis) : null;
     // Place the labels of the points again when a relayout changes the ranges which the axes show. Moving, showing or
-    // hiding the labels changes no range.
+    // hiding the labels emits no relayout.
     const follow_axes_ranges = (event: PlotlyObject): void => {
         let has_ranges = false;
         for (const path of Object.keys(event)) {
@@ -395,7 +402,10 @@ export async function show_graph_placing_labels(
         const ys_range = labels_range(plotly_element.layout, "yaxis");
         if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
             labels.shown_ranges = [xs_range, ys_range];
-            void plotly.relayout(element, point_labels_offsets(graph, { ...figure_options, size: shown_size }, labels));
+            const annotations = plotly_element.layout["annotations"] as readonly PlotlyObject[];
+            show_annotations(
+                point_labels_annotations(graph, { ...figure_options, size: shown_size }, labels, annotations),
+            );
         }
     };
     handlers.push(["plotly_relayout", follow_axes_ranges]);

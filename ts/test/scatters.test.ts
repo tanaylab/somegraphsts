@@ -8,7 +8,7 @@ import type { PlotlyObject, Range, Size, TraceHover } from "../src/render/common
 import {
     graph_to_figure,
     graph_to_labeled_figure,
-    point_labels_offsets,
+    point_labels_annotations,
     validate_graph,
 } from "../src/render/graphs.ts";
 import { type PointLabels, same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
@@ -613,21 +613,14 @@ describe("graph_to_figure of a points graph", () => {
 
         // The same placement as for a graph without the same scale whose axes show these ranges.
         graph.configuration.same_scale = false;
-        const placed_offsets = point_labels_offsets(
+        const annotations = layout.annotations as Record<string, unknown>[];
+        const placed_annotations = point_labels_annotations(
             graph,
             {},
             { shown_ranges, placed: null, trace_per_label_annotation: new Map() },
+            annotations,
         );
-        const annotations = layout.annotations as Record<string, unknown>[];
-        assert.deepEqual(
-            placed_offsets,
-            Object.fromEntries(
-                Object.keys(placed_offsets).map((path) => {
-                    const [, index, field] = /^annotations\[(\d+)\]\.(\w+)$/.exec(path) as RegExpExecArray;
-                    return [path, (annotations[Number(index)] as Record<string, unknown>)[field as string]];
-                }),
-            ),
-        );
+        assert.deepEqual(placed_annotations, annotations);
     });
 
     it("lays out a graph with the same scale and explicit ranges for a free size, as for a configured size", () => {

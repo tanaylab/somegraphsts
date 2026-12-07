@@ -84036,21 +84036,26 @@ function graph_to_labeled_figure(graph, options, labels, hover_per_trace) {
   }
   throw not_drawn_graph_error();
 }
-function point_labels_offsets(graph, options, labels) {
+function point_labels_annotations(graph, options, labels, shown_annotations) {
   const layout = graph_to_labeled_figure(graph, options, labels, /* @__PURE__ */ new Map()).layout;
   if (labels.trace_per_label_annotation.size === 0) {
     throw new Error("internal error: the offsets of the labels of a graph without labels of points");
   }
-  const annotations = layout["annotations"];
-  const update = {};
-  for (const annotation_index of labels.trace_per_label_annotation.keys()) {
-    const annotation = annotations[annotation_index];
-    const fields = annotation["showarrow"] === true ? ["ax", "ay"] : ["xshift", "yshift"];
-    for (const field of fields) {
-      update[`annotations[${String(annotation_index)}].${field}`] = annotation[field];
-    }
+  const placed_annotations = layout["annotations"];
+  if (placed_annotations.length !== shown_annotations.length) {
+    throw new Error("internal error: the shown figure has another number of annotations");
   }
-  return update;
+  const annotations = [...shown_annotations];
+  for (const annotation_index of labels.trace_per_label_annotation.keys()) {
+    const placed_annotation = placed_annotations[annotation_index];
+    const annotation = { ...shown_annotations[annotation_index] };
+    const fields = placed_annotation["showarrow"] === true ? ["ax", "ay"] : ["xshift", "yshift"];
+    for (const field of fields) {
+      annotation[field] = placed_annotation[field];
+    }
+    annotations[annotation_index] = annotation;
+  }
+  return annotations;
 }
 function validate_free_size(free_size) {
   for (const field of ["width", "height"]) {
@@ -84480,17 +84485,25 @@ async function show_graph_placing_labels(element, graph, options, place) {
     ["plotly_hover", show_hover],
     ["plotly_unhover", hide_hover]
   ];
+  const show_annotations = (annotations) => {
+    void plotly.react(element, {
+      data: [...plotly_element.data],
+      layout: { ...plotly_element.layout, annotations }
+    });
+  };
   const show_labels_of_shown_traces = () => {
     const annotations = plotly_element.layout["annotations"];
-    const update = {};
+    let changed_annotations = null;
     for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
       const is_shown = is_trace_shown(plotly_element.data[trace_index]);
-      if ((annotations[annotation_index]["visible"] ?? true) !== is_shown) {
-        update[`annotations[${String(annotation_index)}].visible`] = is_shown;
+      const annotation = annotations[annotation_index];
+      if ((annotation["visible"] ?? true) !== is_shown) {
+        changed_annotations ??= [...annotations];
+        changed_annotations[annotation_index] = { ...annotation, visible: is_shown };
       }
     }
-    if (Object.keys(update).length > 0) {
-      void plotly.relayout(element, update);
+    if (changed_annotations !== null) {
+      show_annotations(changed_annotations);
     }
   };
   handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
@@ -84513,7 +84526,10 @@ async function show_graph_placing_labels(element, graph, options, place) {
     const ys_range = labels_range(plotly_element.layout, "yaxis");
     if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
       labels.shown_ranges = [xs_range, ys_range];
-      void plotly.relayout(element, point_labels_offsets(graph, { ...figure_options, size: shown_size }, labels));
+      const annotations = plotly_element.layout["annotations"];
+      show_annotations(
+        point_labels_annotations(graph, { ...figure_options, size: shown_size }, labels, annotations)
+      );
     }
   };
   handlers.push(["plotly_relayout", follow_axes_ranges]);

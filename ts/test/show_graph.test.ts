@@ -3,6 +3,7 @@ import "./text_measurer.ts";
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 
 import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, Range, Size } from "../src/render/common.ts";
@@ -10,7 +11,7 @@ import {
     type DrawnGraph,
     graph_to_figure,
     graph_to_labeled_figure,
-    point_labels_offsets,
+    point_labels_annotations,
 } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { place_point_labels } from "../src/render/label_placement.ts";
@@ -41,10 +42,12 @@ import { harfbuzz_text_width, LATO_FONT } from "./text_measurer.ts";
 // A call of the stub Plotly: its name and its arguments.
 type PlotlyCall = readonly [string, ...unknown[]];
 
-// A stub Plotly, which records its calls. As Plotly, it keeps the traces and the layout it shows in the element, and
-// changes them in place.
+// A figure which Plotly's react draws.
+type ReactFigure = Parameters<PlotlyLibrary["react"]>[1];
+
+// A stub Plotly, which records its calls. As Plotly, it keeps the traces and the layout it shows in the element.
 function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
-    const show_figure = (element: HTMLElement, figure: PlotlyFigure): void => {
+    const show_figure = (element: HTMLElement, figure: ReactFigure): void => {
         const stub_element = element as unknown as StubElement;
         stub_element.data = figure.data;
         stub_element.layout = figure.layout;
@@ -56,21 +59,9 @@ function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
             show_figure(element, figure);
             return Promise.resolve();
         },
-        react: (element: HTMLElement, figure: PlotlyFigure) => {
+        react: (element: HTMLElement, figure: ReactFigure) => {
             calls.push(["react", figure]);
             show_figure(element, figure);
-            return Promise.resolve();
-        },
-        relayout: (element: HTMLElement, update: PlotlyObject) => {
-            calls.push(["relayout", update]);
-            const annotations = (element as unknown as StubElement).layout["annotations"] as PlotlyObject[];
-            for (const [path, value] of Object.entries(update)) {
-                const match = /^annotations\[(\d+)\]\.(visible|ax|ay|xshift|yshift)$/.exec(path);
-                if (match === null) {
-                    throw new Error(`the stub Plotly can't relayout: ${path}`);
-                }
-                (annotations[Number(match[1])] as PlotlyObject)[match[2] as string] = value;
-            }
             return Promise.resolve();
         },
         purge: () => {
@@ -247,6 +238,36 @@ function fixture_graph(name: string): DrawnGraph {
 function the_observer(): StubResizeObserver {
     assert.equal(observers.length, 1);
     return observers[0] as StubResizeObserver;
+}
+
+// The traces and the layout which Plotly shows in an element now.
+function shown_figure(element: StubElement): ReactFigure {
+    return { data: element.data, layout: element.layout };
+}
+
+// Expect the calls of the stub Plotly to be a single react, which shows the `annotations` in the `shown` figure. Its
+// figure has the same traces, and the same objects in the other attributes of the layout, without a configuration and
+// frames.
+function assert_annotations_react(
+    calls: readonly PlotlyCall[],
+    shown: ReactFigure,
+    annotations: readonly PlotlyObject[],
+): void {
+    assert.equal(calls.length, 1);
+    const [call_name, figure] = calls[0] as readonly [string, ReactFigure];
+    assert.equal(call_name, "react");
+    assert.deepEqual(Object.keys(figure).sort(), ["data", "layout"]);
+    assert.equal(figure.data.length, shown.data.length);
+    figure.data.forEach((trace, trace_index) => {
+        assert.equal(trace, shown.data[trace_index]);
+    });
+    assert.deepEqual(Object.keys(figure.layout).sort(), Object.keys(shown.layout).sort());
+    for (const [key, value] of Object.entries(figure.layout)) {
+        if (key !== "annotations") {
+            assert.equal(value, shown.layout[key]);
+        }
+    }
+    assert.deepEqual(figure.layout["annotations"], annotations);
 }
 
 describe("show_graph", () => {
@@ -783,20 +804,20 @@ describe("show_graph", () => {
             const bar_trace = category_trace(figure, "Bar");
             const bar_annotations = labels_annotations(figure, ["B", "H"]);
             assert.equal(bar_annotations.length, 2);
-            const visible_update = (is_visible: boolean): PlotlyObject =>
-                Object.fromEntries(
-                    bar_annotations.map((annotation_index) => [
-                        `annotations[${String(annotation_index)}].visible`,
-                        is_visible,
-                    ]),
+            // The annotations of a shown figure, with the labels of "Bar" shown or hidden.
+            const bar_visible_annotations = (shown: ReactFigure, is_visible: boolean): PlotlyObject[] =>
+                (shown.layout["annotations"] as readonly PlotlyObject[]).map((annotation, annotation_index) =>
+                    bar_annotations.includes(annotation_index) ? { ...annotation, visible: is_visible } : annotation,
                 );
 
+            const shown = shown_figure(element);
             restyle_trace(element, bar_trace, "legendonly");
-            assert.deepEqual(calls.slice(1), [["relayout", visible_update(false)]]);
+            assert_annotations_react(calls.slice(1), shown, bar_visible_annotations(shown, false));
             restyle_trace(element, bar_trace, false);
             assert.equal(calls.length, 2);
+            const hidden = shown_figure(element);
             restyle_trace(element, bar_trace, true);
-            assert.deepEqual(calls.slice(2), [["relayout", visible_update(true)]]);
+            assert_annotations_react(calls.slice(2), hidden, bar_visible_annotations(hidden, true));
             restyle_trace(element, category_trace(figure, "Foo"), undefined);
             assert.equal(calls.length, 3);
         });
@@ -819,7 +840,7 @@ describe("show_graph", () => {
             }
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
-                ["newPlot", "relayout", "react"],
+                ["newPlot", "react", "react"],
             );
             assert.deepEqual(calls[2], ["react", figure]);
         });
@@ -902,17 +923,19 @@ describe("show_graph", () => {
             return [scaled_range(xs), scaled_range(ys)];
         }
 
-        // The offsets of the labels of a graph, placed afresh for a size of its figure and the (scaled) ranges which
-        // its axes show (`null` for those of the figure), as an update of the figure's layout.
-        function fresh_offsets(
+        // The annotations of a `shown` figure of a graph, with its labels placed afresh for a size of its figure and
+        // the (scaled) ranges which its axes show (`null` for those of the figure).
+        function fresh_annotations(
             graph: PointsGraph,
             figure_size: Size,
             shown_ranges: readonly [Range | null, Range | null],
-        ): PlotlyObject {
-            return point_labels_offsets(
+            shown: ReactFigure,
+        ): PlotlyObject[] {
+            return point_labels_annotations(
                 graph,
                 { size: figure_size },
                 { shown_ranges, placed: null, trace_per_label_annotation: new Map() },
+                shown.layout["annotations"] as readonly PlotlyObject[],
             );
         }
 
@@ -938,17 +961,21 @@ describe("show_graph", () => {
             return [result, n_counted_placements - n_placements_before];
         }
 
-        // The values in a figure of the attributes which an update of its layout sets.
-        function figure_values(figure: PlotlyFigure, update: PlotlyObject): PlotlyObject {
-            const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
-            return Object.fromEntries(
-                Object.keys(update).map((path) => {
-                    const match = /^annotations\[(\d+)\]\.(\w+)$/.exec(path);
-                    assert.notEqual(match, null);
-                    const [, annotation_index, field] = match as unknown as readonly [string, string, string];
-                    return [path, (annotations[Number(annotation_index)] as PlotlyObject)[field]];
-                }),
-            );
+        // The names of the attributes whose values differ between the annotations of a `shown` figure and other
+        // `annotations`, sorted.
+        function changed_fields(shown: ReactFigure, annotations: readonly PlotlyObject[]): string[] {
+            const shown_annotations = shown.layout["annotations"] as readonly PlotlyObject[];
+            assert.equal(annotations.length, shown_annotations.length);
+            const fields = new Set<string>();
+            annotations.forEach((annotation, annotation_index) => {
+                const shown_annotation = shown_annotations[annotation_index] as PlotlyObject;
+                for (const field of new Set([...Object.keys(annotation), ...Object.keys(shown_annotation)])) {
+                    if (!isDeepStrictEqual(annotation[field], shown_annotation[field])) {
+                        fields.add(field);
+                    }
+                }
+            });
+            return [...fields].sort();
         }
 
         it("places the labels again for the ranges which a zoom or a pan shows", () => {
@@ -965,28 +992,27 @@ describe("show_graph", () => {
                 assert.equal(n_shown_placements, 1);
                 const figure = graph_to_figure(graph, { size });
 
+                const shown = shown_figure(element);
                 const [[xs_range, ys_range], n_zoomed_placements] = counting_placements(() =>
                     zoom_middle(element, figure),
                 );
                 assert.equal(n_zoomed_placements, 1);
-                const zoomed_offsets = fresh_offsets(graph, size, [xs_range, ys_range]);
-                assert.deepEqual(calls.slice(1), [["relayout", zoomed_offsets]]);
-                const paths = Object.keys(zoomed_offsets);
-                for (const field of fields) {
-                    assert.ok(paths.some((path) => path.endsWith(`].${field}`)));
-                }
-                assert.ok(paths.every((path) => fields.some((field) => path.endsWith(`].${field}`))));
-                assert.notDeepEqual(figure_values(figure, zoomed_offsets), zoomed_offsets);
+                const zoomed_annotations = fresh_annotations(graph, size, [xs_range, ys_range], shown);
+                assert_annotations_react(calls.slice(1), shown, zoomed_annotations);
+                assert.deepEqual(changed_fields(shown, zoomed_annotations), fields);
 
+                const zoomed = shown_figure(element);
                 const span = xs_range.maximum - xs_range.minimum;
                 const panned_xs = [xs_range.minimum + span / 2, xs_range.maximum + span / 2] as const;
                 const [, n_panned_placements] = counting_placements(() => {
                     relayout_ranges(element, { xaxis: panned_xs }, { "xaxis.range": [...panned_xs] });
                 });
                 assert.equal(n_panned_placements, 1);
-                assert.deepEqual(calls.slice(2), [
-                    ["relayout", fresh_offsets(graph, size, [scaled_range(panned_xs), ys_range])],
-                ]);
+                assert_annotations_react(
+                    calls.slice(2),
+                    zoomed,
+                    fresh_annotations(graph, size, [scaled_range(panned_xs), ys_range], zoomed),
+                );
             }
         });
 
@@ -997,17 +1023,15 @@ describe("show_graph", () => {
             show_counted(element, graph, calls);
             const figure = graph_to_figure(graph, { size });
             zoom_middle(element, figure);
-            const [, offsets_update] = calls[1] as readonly [string, PlotlyObject];
             const [, n_placements] = counting_placements(() => {
-                element.emit("plotly_relayout", offsets_update);
-                element.emit("plotly_relayout", { "annotations[0].visible": false });
+                element.emit("plotly_relayout", { "annotations[0].ax": 5, "annotations[0].visible": false });
                 element.emit("plotly_relayout", { dragmode: "pan" });
                 element.emit("plotly_relayout", { "xaxis.range": (element.layout["xaxis"] as PlotlyObject)["range"] });
             });
             assert.equal(n_placements, 0);
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
-                ["newPlot", "relayout"],
+                ["newPlot", "react"],
             );
         });
 
@@ -1018,14 +1042,15 @@ describe("show_graph", () => {
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const figure = graph_to_figure(graph, { size });
             zoom_middle(element, figure);
+            const zoomed = shown_figure(element);
             relayout_ranges(
                 element,
                 { xaxis: figure_range(figure, "xaxis"), yaxis: figure_range(figure, "yaxis") },
                 { "xaxis.autorange": true, "yaxis.autorange": true },
             );
-            const full_offsets = fresh_offsets(graph, size, [null, null]);
-            assert.deepEqual(calls.slice(2), [["relayout", full_offsets]]);
-            assert.deepEqual(figure_values(figure, full_offsets), full_offsets);
+            const full_annotations = fresh_annotations(graph, size, [null, null], zoomed);
+            assert_annotations_react(calls.slice(2), zoomed, full_annotations);
+            assert.deepEqual(full_annotations, figure.layout["annotations"]);
         });
 
         it("places no labels when a resize keeps the data area", () => {
@@ -1076,11 +1101,14 @@ describe("show_graph", () => {
             Object.assign(resized_figure.layout["xaxis"] as PlotlyObject, { range: [...xs], autorange: false });
             assert.deepEqual(calls.slice(2), [["react", resized_figure]]);
 
+            const resized = shown_figure(element);
             const ys = middle_half(figure_range(resized_figure, "yaxis"));
             relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
-            assert.deepEqual(calls.slice(3), [
-                ["relayout", fresh_offsets(graph, other_size, [scaled_range(xs), scaled_range(ys)])],
-            ]);
+            assert_annotations_react(
+                calls.slice(3),
+                resized,
+                fresh_annotations(graph, other_size, [scaled_range(xs), scaled_range(ys)], resized),
+            );
         });
 
         it("keeps the hover texts of the labels when it places them again", () => {
@@ -1100,7 +1128,7 @@ describe("show_graph", () => {
             zoom_middle(element, graph_to_figure(graph, { size }));
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
-                ["newPlot", "relayout"],
+                ["newPlot", "react"],
             );
             assert.deepEqual(shown_hovers(), label_hovers);
 
@@ -1110,7 +1138,7 @@ describe("show_graph", () => {
             assert.equal(n_placements, 1);
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
-                ["newPlot", "relayout", "react"],
+                ["newPlot", "react", "react"],
             );
             assert.deepEqual(shown_hovers(), label_hovers);
         });

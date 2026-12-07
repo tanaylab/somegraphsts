@@ -224,35 +224,44 @@ export function graph_to_labeled_figure(
 }
 
 /**
- * The offsets of the labels of the points of a points graph, placed for the ranges which its axes show (see
- * {@link graph_to_labeled_figure}), as an update of the layout of its figure: the `ax` and `ay` of each label with a
- * line, or the `xshift` and `yshift` of each label without one.
+ * The annotations of the figure of a points graph, with the labels of its points placed for the ranges which its axes
+ * show (see {@link graph_to_labeled_figure}). They are copies of the annotations which Plotly shows. Each label gets
+ * the offsets of its new placement: its `ax` and `ay` if it has a line, or else its `xshift` and `yshift`. Every other
+ * attribute of a label is kept, and so is every other annotation.
  *
  * @param graph The graph, a points graph with labels.
  * @param options The options: the size of the figure's free dimensions.
  * @param labels The labels: the ranges to place them for, and their last placement. It gets their placement.
- * @returns The update, by the path of each attribute (e.g. `annotations[3].ax`).
+ * @param shown_annotations The annotations which Plotly shows.
+ * @returns The annotations.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function point_labels_offsets(
+export function point_labels_annotations(
     graph: DrawnGraph,
     options: GraphToFigureOptions,
     labels: PointLabels,
-): PlotlyObject {
+    shown_annotations: readonly PlotlyObject[],
+): PlotlyObject[] {
     const layout = graph_to_labeled_figure(graph, options, labels, new Map()).layout;
     if (labels.trace_per_label_annotation.size === 0) {
         throw new Error("internal error: the offsets of the labels of a graph without labels of points"); // UNTESTED
     }
-    const annotations = layout["annotations"] as readonly PlotlyObject[];
-    const update: PlotlyObject = {};
-    for (const annotation_index of labels.trace_per_label_annotation.keys()) {
-        const annotation = annotations[annotation_index] as PlotlyObject;
-        const fields = annotation["showarrow"] === true ? (["ax", "ay"] as const) : (["xshift", "yshift"] as const);
-        for (const field of fields) {
-            update[`annotations[${String(annotation_index)}].${field}`] = annotation[field];
-        }
+    const placed_annotations = layout["annotations"] as readonly PlotlyObject[];
+    if (placed_annotations.length !== shown_annotations.length) {
+        throw new Error("internal error: the shown figure has another number of annotations"); // UNTESTED
     }
-    return update;
+    const annotations = [...shown_annotations];
+    for (const annotation_index of labels.trace_per_label_annotation.keys()) {
+        const placed_annotation = placed_annotations[annotation_index] as PlotlyObject;
+        const annotation = { ...(shown_annotations[annotation_index] as PlotlyObject) };
+        const fields =
+            placed_annotation["showarrow"] === true ? (["ax", "ay"] as const) : (["xshift", "yshift"] as const);
+        for (const field of fields) {
+            annotation[field] = placed_annotation[field];
+        }
+        annotations[annotation_index] = annotation;
+    }
+    return annotations;
 }
 
 // Validate the size of the free dimensions of a figure: each is a finite number of pixels, at least 0.
