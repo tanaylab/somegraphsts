@@ -5206,9 +5206,58 @@ NULL
 #' (whose features they are). Either way the resulting order and tree (see \link{HeatmapGraphPlacement}) describe all
 #' the entries. When the hidden entries were left out of a computed order, they come last, in their own order, each
 #' joined to the root of the tree at the height of the root. A given order (without a tree) isn't moved by hiding. A
-#' tree given in the `hclust` of the arrangement is used as is, and its side's hidden entries stay in the other side's
-#' data. A side which copies the other side (by `SameOrder` or `SameTree`) uses the mask and the `include_hidden` of the
-#' other side.
+#' tree given in the `hclust` of the arrangement always keeps all the entries of its side. If its side doesn't copy the
+#' other side, the given tree is used as is, and its side's hidden entries stay in the other side's data. A side which
+#' copies the other side (by `SameOrder` or `SameTree`) uses the mask and the `include_hidden` of the other side, so it
+#' can't specify its own `include_hidden`. Its given tree, if any, is then ordered toward the other side's final order
+#' of all the entries.
+#'
+#' The placement of a side (its order, and its tree if it has one) is computed from these, and from nothing else:
+#'
+#' | A side's placement reads              | When                                                                    |
+#' |:------------------------------------- |:----------------------------------------------------------------------- |
+#' | its `tree_source` and `order_source`  | always, since they decide its sources (see above)                       |
+#' | its `dendogram_size`                  | always, since it decides whether a tree is needed                       |
+#' | its `order`, or its `order_by` values | always, since they make its order source `GivenOrder`                   |
+#' | its `hclust`                          | always, since it makes its tree source `GivenTree`                      |
+#' | its `linkage`                         | when it builds a tree (`ClusteredTree` or `OrderTree`)                  |
+#' | its `metric`                          | when it builds a tree, or has a `GruvaeusWainerTreeReorder`             |
+#' | its groups and subgroups              | when it builds a `ClusteredTree`                                        |
+#' | its `arrange_by`, else the `entries`  | when it builds a tree, has a `GruvaeusWainerTreeReorder`, or is slanted |
+#' | its `mask` and `include_hidden`       | when it has a `mask` and no `hclust`, and doesn't copy the other side   |
+#' | the other side's cut                  | when it reads the `entries`                                             |
+#' | the other side's cut                  | when it copies the other side                                           |
+#' | whether the other has an `arrange_by` | when both sides are slanted, and it has no `arrange_by`                 |
+#' | the other side's final order and tree | when it copies them, or follows the other side                          |
+#' | the other side's tree as built        | when it copies it (`SameTree`), and the other side follows this side    |
+#' | the other side's sources              | when they tie the sides (by `SameOrder`, `SameTree` or slanting)        |
+#'
+#' In this table, the `order` and the `mask` belong to the entities of a side. Its `hclust`, groups, subgroups,
+#' `order_by` values and `arrange_by` belong to its arrangement (see \link{ArrangementData}). The `entries` are the
+#' values of the heatmap (see \link{HeatmapGraphData}).
+#'
+#' Both sides slant the entries together when both are slanted, and neither has an `arrange_by`. They must then be
+#' slanted the same way (`SlantedOrder` or `SlantedPreSquaredOrder`). Otherwise a slanted side with no `arrange_by`
+#' follows the other side, unless the other side copies its order. A side which follows the other side slants against
+#' the other side's final order.
+#'
+#' A side is cut when it has a `mask`, `include_hidden` is \code{FALSE}, and it has no `hclust`, whatever its sources.
+#' So the cut of a side depends on its `mask`, its `include_hidden` and its `hclust`. A side copying the other one is
+#' cut as the side it copies. A cut copying side still keeps its given tree whole. The hidden entries of a cut side are
+#' left out of the placement of both sides (their clustering, their slanting, and the distances of a
+#' `GruvaeusWainerTreeReorder`).
+#'
+#' So a side keeps its placement as long as nothing it reads changes. A side which copies or follows the other one reads
+#' the other side's results, and not how they are computed. It also reads the other side's sources and cut, and whether
+#' the other side has an `arrange_by`. Changing it alone doesn't change the other side, unless the change alters its
+#' sources, its cut, or whether it has an `arrange_by`. The sources of a side decide what the other side computes: for
+#' example, a slanted side computes its order with the other side when the other side copies it.
+#'
+#' Some combinations are forbidden because a side would read something computed from itself. Both sides can't copy each
+#' other. A side with an `OrderTree` can't take its order from its tree (`GivenTreeOrder` or a tree-reorder), since the
+#' tree is built around the order. A `SameTree` can't copy the tree of a side which slants against this side's final
+#' order, if that tree is an `OrderTree` (built around that order), or if this side's order is `GivenTreeOrder` (the
+#' leaves of the copied tree).
 #'
 #' If groups are specified for the entries in the \link{HeatmapSideData}, they can be used to constrain the clustering,
 #' and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is the width of
@@ -5480,10 +5529,10 @@ HeatmapGraphConfiguration <- function(
 #' including the ones that are not `is_shown`.
 #'
 #' Hidden entries (see the mask of \link{VectorEntitiesData}) are not drawn, but they are still part of the data: the
-#' clustering sees them (unless the `include_hidden` of the side configuration is \code{FALSE}), and the order (a
-#' permutation or a tree) always describes all the entries, hidden ones included. This way the order computed for one
-#' graph (see \link{HeatmapGraphPlacement}) can be given to another graph of the same data, whether or not the two hide
-#' the same entries. At least one entry must be shown.
+#' clustering sees them (unless the side is cut, see \link{HeatmapSideConfiguration}), and the order (a permutation or a
+#' tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see
+#' \link{HeatmapGraphPlacement}) can be given to another graph of the same data, whether or not the two hide the same
+#' entries. At least one entry must be shown.
 #'
 #' @param entities The names (shown as the tick labels), hovers, mask and order of the entries.
 #' @param arrangement What else the entries are arranged by.

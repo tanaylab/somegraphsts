@@ -218,8 +218,104 @@ computation of the placement: out of this side's clustering or slant, and out of
 features they are). Either way the resulting order and tree (see <a href="HeatmapGraphPlacement.html" class="tsd-kind-class">HeatmapGraphPlacement</a>) describe all the
 entries. When the hidden entries were left out of a computed order, they come last, in their own order, each joined
 to the root of the tree at the height of the root. A given order (without a tree) isn't moved by hiding. A tree given
-in the <code>hclust</code> of the arrangement is used as is, and its side's hidden entries stay in the other side's data. A side
-which copies the other side (by <code>SameOrder</code> or <code>SameTree</code>) uses the mask and the <code>include_hidden</code> of the other side.</p>
+in the <code>hclust</code> of the arrangement always keeps all the entries of its side. If its side doesn't copy the other side,
+the given tree is used as is, and its side's hidden entries stay in the other side's data. A side which copies the
+other side (by <code>SameOrder</code> or <code>SameTree</code>) uses the mask and the <code>include_hidden</code> of the other side, so it can't
+specify its own <code>include_hidden</code>. Its given tree, if any, is then ordered toward the other side's final order of all
+the entries.</p>
+<p>The placement of a side (its order, and its tree if it has one) is computed from these, and from nothing else:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">A side's placement reads</th>
+<th style="text-align:left">When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">its <code>tree_source</code> and <code>order_source</code></td>
+<td style="text-align:left">always, since they decide its sources (see above)</td>
+</tr>
+<tr>
+<td style="text-align:left">its <code>dendogram_size</code></td>
+<td style="text-align:left">always, since it decides whether a tree is needed</td>
+</tr>
+<tr>
+<td style="text-align:left">its <code>order</code>, or its <code>order_by</code> values</td>
+<td style="text-align:left">always, since they make its order source <code>GivenOrder</code></td>
+</tr>
+<tr>
+<td style="text-align:left">its <code>hclust</code></td>
+<td style="text-align:left">always, since it makes its tree source <code>GivenTree</code></td>
+</tr>
+<tr>
+<td style="text-align:left">its <code>linkage</code></td>
+<td style="text-align:left">when it builds a tree (<code>ClusteredTree</code> or <code>OrderTree</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left">its <code>metric</code></td>
+<td style="text-align:left">when it builds a tree, or has a <code>GruvaeusWainerTreeReorder</code></td>
+</tr>
+<tr>
+<td style="text-align:left">its groups and subgroups</td>
+<td style="text-align:left">when it builds a <code>ClusteredTree</code></td>
+</tr>
+<tr>
+<td style="text-align:left">its <code>arrange_by</code>, else the <code>entries</code></td>
+<td style="text-align:left">when it builds a tree, has a <code>GruvaeusWainerTreeReorder</code>, or is slanted</td>
+</tr>
+<tr>
+<td style="text-align:left">its <code>mask</code> and <code>include_hidden</code></td>
+<td style="text-align:left">when it has a <code>mask</code> and no <code>hclust</code>, and doesn't copy the other side</td>
+</tr>
+<tr>
+<td style="text-align:left">the other side's cut</td>
+<td style="text-align:left">when it reads the <code>entries</code></td>
+</tr>
+<tr>
+<td style="text-align:left">the other side's cut</td>
+<td style="text-align:left">when it copies the other side</td>
+</tr>
+<tr>
+<td style="text-align:left">whether the other has an <code>arrange_by</code></td>
+<td style="text-align:left">when both sides are slanted, and it has no <code>arrange_by</code></td>
+</tr>
+<tr>
+<td style="text-align:left">the other side's final order and tree</td>
+<td style="text-align:left">when it copies them, or follows the other side</td>
+</tr>
+<tr>
+<td style="text-align:left">the other side's tree as built</td>
+<td style="text-align:left">when it copies it (<code>SameTree</code>), and the other side follows this side</td>
+</tr>
+<tr>
+<td style="text-align:left">the other side's sources</td>
+<td style="text-align:left">when they tie the sides (by <code>SameOrder</code>, <code>SameTree</code> or slanting)</td>
+</tr>
+</tbody>
+</table>
+<p>In this table, the <code>order</code> and the <code>mask</code> belong to the entities of a side. Its <code>hclust</code>, groups, subgroups,
+<code>order_by</code> values and <code>arrange_by</code> belong to its arrangement (see <a href="ArrangementData.html" class="tsd-kind-class">ArrangementData</a>). The <code>entries</code> are the
+values of the heatmap (see <a href="HeatmapGraphData.html" class="tsd-kind-class">HeatmapGraphData</a>).</p>
+<p>Both sides slant the entries together when both are slanted, and neither has an <code>arrange_by</code>. They must then be
+slanted the same way (<code>SlantedOrder</code> or <code>SlantedPreSquaredOrder</code>). Otherwise a slanted side with no <code>arrange_by</code>
+follows the other side, unless the other side copies its order. A side which follows the other side slants against
+the other side's final order.</p>
+<p>A side is cut when it has a <code>mask</code>, <code>include_hidden</code> is <code>false</code>, and it has no <code>hclust</code>, whatever its sources. So the
+cut of a side depends on its <code>mask</code>, its <code>include_hidden</code> and its <code>hclust</code>. A side copying the other one is cut as
+the side it copies. A cut copying side still keeps its given tree whole. The hidden entries of a cut side are left
+out of the placement of both sides (their clustering, their slanting, and the distances of a
+<code>GruvaeusWainerTreeReorder</code>).</p>
+<p>So a side keeps its placement as long as nothing it reads changes. A side which copies or follows the other one reads
+the other side's results, and not how they are computed. It also reads the other side's sources and cut, and whether
+the other side has an <code>arrange_by</code>. Changing it alone doesn't change the other side, unless the change alters its
+sources, its cut, or whether it has an <code>arrange_by</code>. The sources of a side decide what the other side computes: for
+example, a slanted side computes its order with the other side when the other side copies it.</p>
+<p>Some combinations are forbidden because a side would read something computed from itself. Both sides can't copy each
+other. A side with an <code>OrderTree</code> can't take its order from its tree (<code>GivenTreeOrder</code> or a tree-reorder), since the
+tree is built around the order. A <code>SameTree</code> can't copy the tree of a side which slants against this side's final
+order, if that tree is an <code>OrderTree</code> (built around that order), or if this side's order is <code>GivenTreeOrder</code> (the
+leaves of the copied tree).</p>
 <p>If groups are specified for the entries in the <a href="HeatmapSideData.html" class="tsd-kind-class">HeatmapSideData</a>, they can be used to constrain the clustering,
 and/or to create visible gaps in the heatmap (between entries of different groups). The <code>groups_gap</code> is the width of
 the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.</p>

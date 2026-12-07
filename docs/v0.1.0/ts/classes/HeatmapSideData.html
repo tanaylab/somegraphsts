@@ -17,10 +17,9 @@ configuration. The <code>arrangement</code> holds what else the entries are arra
 entries. If <code>annotations_order</code> is specified, they are shown in that order; it describes all the annotations,
 including the ones that are not <code>is_shown</code>.</p>
 <p>Hidden entries (see the mask of <a href="VectorEntitiesData.html" class="tsd-kind-class">VectorEntitiesData</a>) are not drawn, but they are still part of the data: the
-clustering sees them (unless the <code>include_hidden</code> of the side configuration is <code>false</code>), and the order (a permutation
-or a tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see
-<a href="HeatmapGraphPlacement.html" class="tsd-kind-class">HeatmapGraphPlacement</a>) can be given to another graph of the same data, whether or not the two hide the same
-entries. At least one entry must be shown.</p>
+clustering sees them (unless the side is cut, see <a href="HeatmapSideConfiguration.html" class="tsd-kind-class">HeatmapSideConfiguration</a>), and the order (a permutation or
+a tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see <a href="HeatmapGraphPlacement.html" class="tsd-kind-class">HeatmapGraphPlacement</a>) can be given to another graph of the same data, whether or not the two hide the same entries.
+At least one entry must be shown.</p>
 </div></section>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
