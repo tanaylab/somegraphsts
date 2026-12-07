@@ -62,8 +62,8 @@ jsDelivr, each at an exact version. The browser checks each file by its subresou
 (e.g. offline, or if a file was changed), the page shows &quot;This graph needs an internet connection; use the
 standalone HTML export instead.&quot; The page logs the errors in the browser's console.</li>
 </ul>
-<p>A figure may bundle fonts: the <code>fonts</code> of its configuration (see <a href="../classes/FontSpec.html" class="tsd-kind-class"> FontSpec</a>). Each is a family and the URL of its
-file. The URL is <code>https:</code> with the file's subresource integrity, or <code>file:</code> with an optional integrity. Before
+<p>A figure may bundle fonts: the <code>fonts</code> of its configuration (see <a href="../classes/BundledFont.html" class="tsd-kind-class"> BundledFont</a>). Each is a family and the URL of
+its file. The URL is <code>https:</code> with the file's subresource integrity, or <code>file:</code> with an optional integrity. Before
 <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> draws a graph, it loads the figure's fonts into the page. So the texts are drawn and measured in
 them. An <code>https:</code> font is fetched, and the browser checks it by its integrity. A <code>file:</code> font is loaded from its file,
 without a check, since a page can't fetch a <code>file:</code> URL. So it loads only on a machine which has the file. A font which

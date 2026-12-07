@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
-import type { FontSpec } from "../src/schema/types.ts";
+import type { BundledFont } from "../src/schema/types.ts";
 import { read_graph_input, wire_case_value } from "../test/parity_fixtures.ts";
 
 /** The root of the repository. */
@@ -39,7 +39,7 @@ export function fixture_graph(name: string): DrawnGraph {
  * @param font The font.
  * @returns The graph.
  */
-export function lato_graph(font: FontSpec): DrawnGraph {
+export function lato_graph(font: BundledFont): DrawnGraph {
     const graph = fixture_graph("points");
     graph.configuration.figure.font_family = "Lato, sans-serif";
     graph.configuration.figure.fonts = [font];

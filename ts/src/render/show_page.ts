@@ -1,7 +1,7 @@
 // Showing the graph of a page which `graph_to_html` wrote: reading its messages and its fonts, and showing the graph in
 // the element which fills the window.
 
-import { type FontSpec, from_wire } from "../schema/types.ts";
+import { type BundledFont, from_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
 import {
     FONTS_ELEMENT_ID,
@@ -72,7 +72,7 @@ function element_wire(id: string, name: string): Wire | null {
 
 // The bytes of the fonts which a standalone page holds, by their URLs, or null for a small page. Fail if the page
 // lacks the bytes of one of the figure's fonts.
-function held_fonts(fonts: readonly FontSpec[]): ReadonlyMap<string, Uint8Array<ArrayBuffer>> | null {
+function held_fonts(fonts: readonly BundledFont[]): ReadonlyMap<string, Uint8Array<ArrayBuffer>> | null {
     const element = document.getElementById(FONTS_ELEMENT_ID);
     if (element === null) {
         return null;

@@ -35,6 +35,7 @@ export BordersData
 export Box
 export BoxDistribution
 export BoxOutliersDistribution
+export BundledFont
 export CategoricalPalette
 export ClusteredTree
 export ColorsConfiguration
@@ -67,7 +68,6 @@ export EntriesConfiguration
 export EntryOrder
 export EuclideanMetric
 export FigureConfiguration
-export FontSpec
 export GivenOrder
 export GivenTree
 export GivenTreeOrder
@@ -696,7 +696,7 @@ function Base.setproperty!(value::MarginsConfiguration, name::Symbol, field_valu
 end
 
 """
-    @kwdef mutable struct FontSpec
+    @kwdef mutable struct BundledFont
         family::String
         url::String
         integrity::Maybe{String} = nothing
@@ -711,7 +711,7 @@ digest in base64). It must be given for an `https:` URL, and may be given for a 
   - `url`: The URL of the font file.
   - `integrity`: The Subresource Integrity hash of the font file.
 """
-@kwdef mutable struct FontSpec
+@kwdef mutable struct BundledFont
     """
     The name of the font's family.
     """
@@ -737,7 +737,7 @@ end
         title_font_size::Int = 17
         legends_gap::Int = 10
         font_family::String = "Arial, \\"Liberation Sans\\", Arimo, Helvetica, \\"Nimbus Sans\\", sans-serif"
-        fonts::AbstractVector{<:FontSpec} = FontSpec[]
+        fonts::AbstractVector{<:BundledFont} = BundledFont[]
     end
 
 Generic configuration that applies to the whole figure. Each complete [`AbstractGraphConfiguration`](@ref) contains a
@@ -760,7 +760,7 @@ All the figure's texts, hover labels included, are in the `font_family`. This is
 names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The browser draws each text
 in the first of these it has. The layout is measured in that same font, so it fits whatever font is drawn. The default
 list prefers fonts with Arial's metrics, which most machines have, so the figure looks about the same everywhere. For an
-identical look, the figure can bundle its `fonts` (see [`FontSpec`](@ref)), and name their families in the
+identical look, the figure can bundle its `fonts` (see [`BundledFont`](@ref)), and name their families in the
 `font_family`.
 
 The legends and color scales of a graph (see [`LegendConfiguration`](@ref)) are in a side panel to the right of the
@@ -785,7 +785,7 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
   - `legends_gap`: The gap in pixels between the graph and the side panel of legends, between its columns, and between
     the legends of a column.
   - `font_family`: The CSS font-family list of all the figure's texts.
-  - `fonts`: The fonts the figure bundles, a [`FontSpec`](@ref) each.
+  - `fonts`: The fonts the figure bundles, a [`BundledFont`](@ref) each.
 """
 @kwdef mutable struct FigureConfiguration
     """
@@ -826,9 +826,9 @@ specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     """
     font_family::String = "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif"
     """
-    The fonts the figure bundles, a [`FontSpec`](@ref) each.
+    The fonts the figure bundles, a [`BundledFont`](@ref) each.
     """
-    fonts::AbstractVector{<:FontSpec} = FontSpec[]
+    fonts::AbstractVector{<:BundledFont} = BundledFont[]
 
     function FigureConfiguration(
         margins,
@@ -5341,8 +5341,8 @@ function Base.convert(::Type{MarginsConfiguration}, value::Tuple{Any, Any, Any, 
     return MarginsConfiguration(; left = value[1], bottom = value[2], right = value[3], top = value[4])
 end
 
-function Base.convert(::Type{FontSpec}, value::Tuple{Any, Any, Any})::FontSpec
-    return FontSpec(; family = value[1], url = value[2], integrity = value[3])
+function Base.convert(::Type{BundledFont}, value::Tuple{Any, Any, Any})::BundledFont
+    return BundledFont(; family = value[1], url = value[2], integrity = value[3])
 end
 
 function Base.convert(
@@ -7447,7 +7447,7 @@ function read_struct(
     )
 end
 
-function write_struct(value::FontSpec, ::WireWriter, path::AbstractString)::Dict{String, Any}
+function write_struct(value::BundledFont, ::WireWriter, path::AbstractString)::Dict{String, Any}
     return Dict{String, Any}(
         "family" => write_string(value.family, "$(path).family"),
         "url" => write_string(value.url, "$(path).url"),
@@ -7459,9 +7459,9 @@ function write_struct(value::FontSpec, ::WireWriter, path::AbstractString)::Dict
     )
 end
 
-function read_struct(::Type{FontSpec}, @nospecialize(json), ::WireReader, path::AbstractString)::FontSpec
+function read_struct(::Type{BundledFont}, @nospecialize(json), ::WireReader, path::AbstractString)::BundledFont
     object = read_object(json, path, ("family", "url", "integrity"), nothing)
-    return FontSpec(
+    return BundledFont(
         read_string(object["family"], "$(path).family"),
         read_string(object["url"], "$(path).url"),
         (object["integrity"] === nothing ? nothing : read_string(object["integrity"], "$(path).integrity")),
@@ -7523,8 +7523,8 @@ function read_struct(
         read_field_integer(object["legends_gap"], "$(path).legends_gap"),
         read_string(object["font_family"], "$(path).font_family"),
         read_vector(
-            FontSpec,
-            (element_0, path_0) -> read_struct(FontSpec, element_0, reader, path_0),
+            BundledFont,
+            (element_0, path_0) -> read_struct(BundledFont, element_0, reader, path_0),
             object["fonts"],
             "$(path).fonts",
         ),

@@ -301,7 +301,7 @@ export interface MarginsConfigurationOptions {
  * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
  * `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
  */
-export declare class FontSpec {
+export declare class BundledFont {
 	/** The name of the font's family. */
 	family: string;
 	/** The URL of the font file. */
@@ -309,11 +309,11 @@ export declare class FontSpec {
 	/** The Subresource Integrity hash of the font file. */
 	integrity: string | null;
 	/**
-	 * Construct a {@link FontSpec} from its fields. Each field is checked (and converted) as when it is set.
+	 * Construct a {@link BundledFont} from its fields. Each field is checked (and converted) as when it is set.
 	 *
 	 * @param options The fields. A field which isn't given has its default.
 	 */
-	constructor(options: FontSpecOptions);
+	constructor(options: BundledFontOptions);
 	/**
 	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
 	 * or in an array in place. It fails at the first wrong value, naming its path.
@@ -322,8 +322,8 @@ export declare class FontSpec {
 	 */
 	check(path?: string): void;
 }
-/** The fields of a new {@link FontSpec}. A field which isn't given has its default. */
-export interface FontSpecOptions {
+/** The fields of a new {@link BundledFont}. A field which isn't given has its default. */
+export interface BundledFontOptions {
 	/** The name of the font's family. */
 	family: string;
 	/** The URL of the font file. */
@@ -353,8 +353,8 @@ export interface FontSpecOptions {
  * comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
  * browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
  * font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
- * about the same everywhere. For an identical look, the figure can bundle its `fonts` (see {@link FontSpec}), and name
- * their families in the `font_family`.
+ * about the same everywhere. For an identical look, the figure can bundle its `fonts` (see {@link BundledFont}), and
+ * name their families in the `font_family`.
  *
  * The legends and color scales of a graph (see {@link LegendConfiguration}) are in a side panel to the right of the
  * plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
@@ -404,9 +404,9 @@ export declare class FigureConfiguration {
 	 */
 	get legends_gap(): number;
 	set legends_gap(value: number);
-	/** The fonts the figure bundles, a {@link FontSpec} each. */
-	get fonts(): FontSpec[];
-	set fonts(value: readonly FontSpecInput[]);
+	/** The fonts the figure bundles, a {@link BundledFont} each. */
+	get fonts(): BundledFont[];
+	set fonts(value: readonly BundledFontInput[]);
 	/**
 	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
 	 * or in an array in place. It fails at the first wrong value, naming its path.
@@ -440,8 +440,8 @@ export interface FigureConfigurationOptions {
 	legends_gap?: number;
 	/** The CSS font-family list of all the figure's texts. */
 	font_family?: string;
-	/** The fonts the figure bundles, a {@link FontSpec} each. */
-	fonts?: readonly FontSpecInput[];
+	/** The fonts the figure bundles, a {@link BundledFont} each. */
+	fonts?: readonly BundledFontInput[];
 }
 /**
  * The orientation of the values axis in a distribution(s) or bars graph:
@@ -4628,12 +4628,12 @@ export type MarginsConfigurationInput = MarginsConfiguration | readonly [
 	right: number,
 	top: number
 ] | MarginsConfigurationOptions;
-/** A {@link FontSpec}, an array of its fields in order, or an object of them. */
-export type FontSpecInput = FontSpec | readonly [
+/** A {@link BundledFont}, an array of its fields in order, or an object of them. */
+export type BundledFontInput = BundledFont | readonly [
 	family: string,
 	url: string,
 	integrity: string | null
-] | FontSpecOptions;
+] | BundledFontOptions;
 /** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
 export type FigureConfigurationInput = FigureConfiguration | readonly [
 	margins: MarginsConfigurationInput,
@@ -4645,7 +4645,7 @@ export type FigureConfigurationInput = FigureConfiguration | readonly [
 	title_font_size: number,
 	legends_gap: number,
 	font_family: string,
-	fonts: readonly FontSpecInput[]
+	fonts: readonly BundledFontInput[]
 ] | FigureConfigurationOptions;
 /** A {@link ScaleConfiguration}, an array of its fields in order, or an object of them. */
 export type ScaleConfigurationInput = ScaleConfiguration | readonly [
@@ -5108,8 +5108,8 @@ export interface SchemaTypes {
 	MaybePixelSize: MaybePixelSize;
 	/** A {@link MarginsConfiguration}. */
 	MarginsConfiguration: MarginsConfiguration;
-	/** A {@link FontSpec}. */
-	FontSpec: FontSpec;
+	/** A {@link BundledFont}. */
+	BundledFont: BundledFont;
 	/** A {@link FigureConfiguration}. */
 	FigureConfiguration: FigureConfiguration;
 	/** A {@link ScaleConfiguration}. */

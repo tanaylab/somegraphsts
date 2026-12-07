@@ -447,7 +447,7 @@ export interface MarginsConfigurationOptions {
  * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
  * `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
  */
-export class FontSpec {
+export class BundledFont {
     /** The name of the font's family. */
     family: string;
 
@@ -458,17 +458,17 @@ export class FontSpec {
     integrity: string | null;
 
     /**
-     * Construct a {@link FontSpec} from its fields. Each field is checked (and converted) as when it is set.
+     * Construct a {@link BundledFont} from its fields. Each field is checked (and converted) as when it is set.
      *
      * @param options The fields. A field which isn't given has its default.
      */
-    constructor(options: FontSpecOptions) {
-        check_options(options, "FontSpec", ["family", "url", "integrity"]);
-        this.family = check_string(options.family, "FontSpec.family");
-        this.url = check_string(options.url, "FontSpec.url");
+    constructor(options: BundledFontOptions) {
+        check_options(options, "BundledFont", ["family", "url", "integrity"]);
+        this.family = check_string(options.family, "BundledFont.family");
+        this.url = check_string(options.url, "BundledFont.url");
         this.integrity = check_maybe(
             options.integrity === undefined ? null : options.integrity,
-            "FontSpec.integrity",
+            "BundledFont.integrity",
             (value_1, path_1) => check_string(value_1, path_1),
         );
     }
@@ -486,8 +486,8 @@ export class FontSpec {
     }
 }
 
-/** The fields of a new {@link FontSpec}. A field which isn't given has its default. */
-export interface FontSpecOptions {
+/** The fields of a new {@link BundledFont}. A field which isn't given has its default. */
+export interface BundledFontOptions {
     /** The name of the font's family. */
     family: string;
     /** The URL of the font file. */
@@ -518,8 +518,8 @@ export interface FontSpecOptions {
  * comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
  * browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
  * font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
- * about the same everywhere. For an identical look, the figure can bundle its `fonts` (see {@link FontSpec}), and name
- * their families in the `font_family`.
+ * about the same everywhere. For an identical look, the figure can bundle its `fonts` (see {@link BundledFont}), and
+ * name their families in the `font_family`.
  *
  * The legends and color scales of a graph (see {@link LegendConfiguration}) are in a side panel to the right of the
  * plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
@@ -554,7 +554,7 @@ export class FigureConfiguration {
     /** The CSS font-family list of all the figure's texts. */
     font_family: string;
 
-    #fonts: FontSpec[];
+    #fonts: BundledFont[];
 
     /**
      * Construct a {@link FigureConfiguration} from its fields. Each field is checked (and converted) as when it is set.
@@ -621,7 +621,7 @@ export class FigureConfiguration {
         this.#fonts = to_array(
             options.fonts === undefined ? [] : options.fonts,
             "FigureConfiguration.fonts",
-            (value_1, path_1) => to_struct(value_1, path_1, FONT_SPEC_STRUCT),
+            (value_1, path_1) => to_struct(value_1, path_1, BUNDLED_FONT_STRUCT),
         );
     }
 
@@ -684,14 +684,14 @@ export class FigureConfiguration {
         this.#legends_gap = check_integer(value, "FigureConfiguration.legends_gap");
     }
 
-    /** The fonts the figure bundles, a {@link FontSpec} each. */
-    get fonts(): FontSpec[] {
+    /** The fonts the figure bundles, a {@link BundledFont} each. */
+    get fonts(): BundledFont[] {
         return this.#fonts;
     }
 
-    set fonts(value: readonly FontSpecInput[]) {
+    set fonts(value: readonly BundledFontInput[]) {
         this.#fonts = to_array(value, "FigureConfiguration.fonts", (value_1, path_1) =>
-            to_struct(value_1, path_1, FONT_SPEC_STRUCT),
+            to_struct(value_1, path_1, BUNDLED_FONT_STRUCT),
         );
     }
 
@@ -711,7 +711,9 @@ export class FigureConfiguration {
         check_integer(this.#title_font_size, `${path}.title_font_size`);
         check_integer(this.#legends_gap, `${path}.legends_gap`);
         check_string(this.font_family, `${path}.font_family`);
-        check_array(this.#fonts, `${path}.fonts`, (value_1, path_1) => walk_struct(value_1, path_1, FONT_SPEC_STRUCT));
+        check_array(this.#fonts, `${path}.fonts`, (value_1, path_1) =>
+            walk_struct(value_1, path_1, BUNDLED_FONT_STRUCT),
+        );
     }
 }
 
@@ -740,8 +742,8 @@ export interface FigureConfigurationOptions {
     legends_gap?: number;
     /** The CSS font-family list of all the figure's texts. */
     font_family?: string;
-    /** The fonts the figure bundles, a {@link FontSpec} each. */
-    fonts?: readonly FontSpecInput[];
+    /** The fonts the figure bundles, a {@link BundledFont} each. */
+    fonts?: readonly BundledFontInput[];
 }
 
 /**
@@ -9602,9 +9604,9 @@ export type MarginsConfigurationInput =
     | readonly [left: number, bottom: number, right: number, top: number]
     | MarginsConfigurationOptions;
 
-/** A {@link FontSpec}, an array of its fields in order, or an object of them. */
-export type FontSpecInput =
-    FontSpec | readonly [family: string, url: string, integrity: string | null] | FontSpecOptions;
+/** A {@link BundledFont}, an array of its fields in order, or an object of them. */
+export type BundledFontInput =
+    BundledFont | readonly [family: string, url: string, integrity: string | null] | BundledFontOptions;
 
 /** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
 export type FigureConfigurationInput =
@@ -9619,7 +9621,7 @@ export type FigureConfigurationInput =
           title_font_size: number,
           legends_gap: number,
           font_family: string,
-          fonts: readonly FontSpecInput[],
+          fonts: readonly BundledFontInput[],
       ]
     | FigureConfigurationOptions;
 
@@ -10283,8 +10285,8 @@ function read_margins_configuration(json: unknown, _reader: WireReader, path: st
     });
 }
 
-// Write a FontSpec to the wire, checking each field and each value it holds.
-function write_font_spec(value: FontSpec, _writer: WireWriter, path: string): Json {
+// Write a BundledFont to the wire, checking each field and each value it holds.
+function write_bundled_font(value: BundledFont, _writer: WireWriter, path: string): Json {
     return {
         family: check_string(value.family, `${path}.family`),
         url: check_string(value.url, `${path}.url`),
@@ -10294,10 +10296,10 @@ function write_font_spec(value: FontSpec, _writer: WireWriter, path: string): Js
     };
 }
 
-// Read a FontSpec from the wire, converting each field at its path.
-function read_font_spec(json: unknown, _reader: WireReader, path: string): FontSpec {
+// Read a BundledFont from the wire, converting each field at its path.
+function read_bundled_font(json: unknown, _reader: WireReader, path: string): BundledFont {
     const fields = json as Readonly<Record<string, unknown>>;
-    return new FontSpec({
+    return new BundledFont({
         family: check_string(fields.family, `${path}.family`),
         url: check_string(fields.url, `${path}.url`),
         integrity: check_maybe(fields.integrity, `${path}.integrity`, (value_1, path_1) =>
@@ -10335,7 +10337,7 @@ function write_figure_configuration(value: FigureConfiguration, writer: WireWrit
         legends_gap: check_integer(value.legends_gap, `${path}.legends_gap`),
         font_family: check_string(value.font_family, `${path}.font_family`),
         fonts: to_array(value.fonts, `${path}.fonts`, (value_1, path_1) =>
-            write_font_spec(check_instance(value_1, path_1, FontSpec, "FontSpec"), writer, path_1),
+            write_bundled_font(check_instance(value_1, path_1, BundledFont, "BundledFont"), writer, path_1),
         ),
     };
 }
@@ -10353,7 +10355,7 @@ function read_figure_configuration(json: unknown, reader: WireReader, path: stri
         title_font_size: check_integer(fields.title_font_size, `${path}.title_font_size`),
         legends_gap: check_integer(fields.legends_gap, `${path}.legends_gap`),
         font_family: check_string(fields.font_family, `${path}.font_family`),
-        fonts: to_array(fields.fonts, `${path}.fonts`, (value_1, path_1) => read_font_spec(value_1, reader, path_1)),
+        fonts: to_array(fields.fonts, `${path}.fonts`, (value_1, path_1) => read_bundled_font(value_1, reader, path_1)),
     });
 }
 
@@ -13252,8 +13254,8 @@ function write_value(value: unknown, writer: WireWriter, path: string): Json {
     if (value instanceof MarginsConfiguration) {
         return write_margins_configuration(value, writer, path);
     }
-    if (value instanceof FontSpec) {
-        return write_font_spec(value, writer, path);
+    if (value instanceof BundledFont) {
+        return write_bundled_font(value, writer, path);
     }
     if (value instanceof FigureConfiguration) {
         return write_figure_configuration(value, writer, path);
@@ -13492,8 +13494,8 @@ export interface SchemaTypes {
     MaybePixelSize: MaybePixelSize;
     /** A {@link MarginsConfiguration}. */
     MarginsConfiguration: MarginsConfiguration;
-    /** A {@link FontSpec}. */
-    FontSpec: FontSpec;
+    /** A {@link BundledFont}. */
+    BundledFont: BundledFont;
     /** A {@link FigureConfiguration}. */
     FigureConfiguration: FigureConfiguration;
     /** A {@link ScaleConfiguration}. */
@@ -13670,7 +13672,7 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
     PixelSize: { check: checks.check_pixel_size, read: read_pixel_size },
     MaybePixelSize: { check: checks.check_maybe_pixel_size, read: read_maybe_pixel_size },
     MarginsConfiguration: { check: checks.check_margins_configuration, read: read_margins_configuration },
-    FontSpec: { check: checks.check_font_spec, read: read_font_spec },
+    BundledFont: { check: checks.check_bundled_font, read: read_bundled_font },
     FigureConfiguration: { check: checks.check_figure_configuration, read: read_figure_configuration },
     ScaleConfiguration: { check: checks.check_scale_configuration, read: read_scale_configuration },
     AxisConfiguration: { check: checks.check_axis_configuration, read: read_axis_configuration },
@@ -13860,12 +13862,12 @@ const MARGINS_CONFIGURATION_STRUCT: StructShape<MarginsConfiguration> = {
     build: (fields) => new MarginsConfiguration(options_of(fields)),
 };
 
-// The shape of FontSpec.
-const FONT_SPEC_STRUCT: StructShape<FontSpec> = {
-    name: "FontSpec",
-    type: FontSpec,
+// The shape of BundledFont.
+const BUNDLED_FONT_STRUCT: StructShape<BundledFont> = {
+    name: "BundledFont",
+    type: BundledFont,
     fields: ["family", "url", "integrity"],
-    build: (fields) => new FontSpec(options_of(fields)),
+    build: (fields) => new BundledFont(options_of(fields)),
 };
 
 // The shape of FigureConfiguration.

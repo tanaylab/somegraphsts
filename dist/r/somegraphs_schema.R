@@ -1615,15 +1615,15 @@ MarginsConfiguration <- function(left = 10L, bottom = 10L, right = 10L, top = 10
 #' @param family The name of the font's family.
 #' @param url The URL of the font file.
 #' @param integrity The Subresource Integrity hash of the font file.
-#' @return A new \code{FontSpec}.
+#' @return A new \code{BundledFont}.
 #' @export
-FontSpec <- function(family, url, integrity = NULL) {
-    .new_struct(c("FontSpec", "SchemaStruct"), list(family = family, url = url, integrity = integrity))
+BundledFont <- function(family, url, integrity = NULL) {
+    .new_struct(c("BundledFont", "SchemaStruct"), list(family = family, url = url, integrity = integrity))
 }
 
-.struct_fields$FontSpec <- list(family = .check_str, url = .check_str, integrity = .check_maybe(.check_str))
+.struct_fields$BundledFont <- list(family = .check_str, url = .check_str, integrity = .check_maybe(.check_str))
 
-.struct_wire$FontSpec <- list(
+.struct_wire$BundledFont <- list(
     kind = NULL,
     fields = list(
         family = list(write = .write_value, read = .read_str),
@@ -1653,8 +1653,8 @@ FontSpec <- function(family, url, integrity = NULL) {
 #' comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
 #' browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
 #' font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
-#' about the same everywhere. For an identical look, the figure can bundle its `fonts` (see \link{FontSpec}), and name
-#' their families in the `font_family`.
+#' about the same everywhere. For an identical look, the figure can bundle its `fonts` (see \link{BundledFont}), and
+#' name their families in the `font_family`.
 #'
 #' The legends and color scales of a graph (see \link{LegendConfiguration}) are in a side panel to the right of the
 #' plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
@@ -1678,7 +1678,7 @@ FontSpec <- function(family, url, integrity = NULL) {
 #' @param legends_gap The gap in pixels between the graph and the side panel of legends, between its columns, and
 #' between the legends of a column.
 #' @param font_family The CSS font-family list of all the figure's texts.
-#' @param fonts The fonts the figure bundles, a \link{FontSpec} each.
+#' @param fonts The fonts the figure bundles, a \link{BundledFont} each.
 #' @return A new \code{FigureConfiguration}.
 #' @export
 FigureConfiguration <- function(
@@ -1720,7 +1720,7 @@ FigureConfiguration <- function(
     title_font_size = .check_int,
     legends_gap = .check_int,
     font_family = .check_str,
-    fonts = .check_list(.to_struct("FontSpec"))
+    fonts = .check_list(.to_struct("BundledFont"))
 )
 
 .struct_wire$FigureConfiguration <- list(
@@ -1735,7 +1735,7 @@ FigureConfiguration <- function(
         title_font_size = list(write = .write_value, read = .read_int),
         legends_gap = list(write = .write_value, read = .read_int),
         font_family = list(write = .write_value, read = .read_str),
-        fonts = list(write = .write_list(.write_struct), read = .read_list(.read_struct("FontSpec")))
+        fonts = list(write = .write_list(.write_struct), read = .read_list(.read_struct("BundledFont")))
     )
 )
 

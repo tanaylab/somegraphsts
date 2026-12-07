@@ -10,11 +10,11 @@ import {
     type AxisConfiguration,
     type BandConfiguration,
     type BandsConfiguration,
+    type BundledFont,
     type CategoricalPalette,
     type ColorsConfiguration,
     type ContinuousPalette,
     type FigureConfiguration,
-    type FontSpec,
     type HoverFormat,
     type LegendConfiguration,
     type LineConfiguration,
@@ -726,7 +726,7 @@ export function validate_margins_configuration(where: Where, margins: MarginsCon
 
 /**
  * Validate the configuration of a figure. A dimension may be given by its `size` or its `data_size`, not both. The
- * `font_family` is a CSS font-family list, and each of the `fonts` is valid (see {@link validate_font_spec}).
+ * `font_family` is a CSS font-family list, and each of the `fonts` is valid (see {@link validate_bundled_font}).
  *
  * @param where Where the configuration is.
  * @param figure The configuration.
@@ -755,7 +755,7 @@ export function validate_figure_configuration(where: Where, figure: FigureConfig
     validate_is_color([...where, "paper_color"], figure.paper_color);
     validate_is_font_family([...where, "font_family"], figure.font_family);
     figure.fonts.forEach((font, index) => {
-        validate_font_spec([...where, "fonts", index], font);
+        validate_bundled_font([...where, "fonts", index], font);
     });
 }
 
@@ -770,7 +770,7 @@ const INTEGRITY_HASH = /^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|s
  * @param where Where the font is.
  * @param font The font.
  */
-export function validate_font_spec(where: Where, font: FontSpec): void {
+export function validate_bundled_font(where: Where, font: BundledFont): void {
     const family_where = [...where, "family"];
     if (font.family.trim() === "") {
         throw new InvalidGraphError(family_where, `empty ${location(family_where)}`);

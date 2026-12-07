@@ -47,6 +47,7 @@ __all__ = [
     "BaseHoverFormat",
     "BordersData",
     "Box",
+    "BundledFont",
     "CategoricalPalette",
     "ColorsConfiguration",
     "ContinuousPalette",
@@ -63,7 +64,6 @@ __all__ = [
     "EdgesData",
     "EntriesConfiguration",
     "FigureConfiguration",
-    "FontSpec",
     "Graph",
     "GraphSizes",
     "HeatmapGraph",
@@ -1943,7 +1943,7 @@ class MarginsConfiguration(SchemaStruct):
         setattr(self, "top", top)
 
 
-class FontSpec(SchemaStruct):
+class BundledFont(SchemaStruct):
     """
     A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
     `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
@@ -2013,7 +2013,7 @@ class FigureConfiguration(SchemaStruct):
     comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
     browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
     font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
-    about the same everywhere. For an identical look, the figure can bundle its `fonts` (see :py:obj:`FontSpec`), and
+    about the same everywhere. For an identical look, the figure can bundle its `fonts` (see :py:obj:`BundledFont`), and
     name their families in the `font_family`.
 
     The legends and color scales of a graph (see :py:obj:`LegendConfiguration`) are in a side panel to the right of the
@@ -2060,7 +2060,7 @@ class FigureConfiguration(SchemaStruct):
         "title_font_size": _check_scalar_int,
         "legends_gap": _check_scalar_int,
         "font_family": _check_str,
-        "fonts": _check_sequence(_check_instance(FontSpec)),
+        "fonts": _check_sequence(_check_instance(BundledFont)),
     }
 
     _IS_ABSTRACT = False
@@ -2075,7 +2075,7 @@ class FigureConfiguration(SchemaStruct):
         ("title_font_size", _write_int, _read_scalar_int),
         ("legends_gap", _write_int, _read_scalar_int),
         ("font_family", _write_str, _read_str),
-        ("fonts", _write_sequence(_write_struct(FontSpec)), _read_sequence(_read_struct(FontSpec))),
+        ("fonts", _write_sequence(_write_struct(BundledFont)), _read_sequence(_read_struct(BundledFont))),
     )
 
     background_color: str
@@ -2104,9 +2104,9 @@ class FigureConfiguration(SchemaStruct):
     The CSS font-family list of all the figure's texts.
     """
 
-    fonts: Sequence[FontSpec]
+    fonts: Sequence[BundledFont]
     """
-    The fonts the figure bundles, a :py:obj:`FontSpec` each.
+    The fonts the figure bundles, a :py:obj:`BundledFont` each.
     """
 
     def __init__(
@@ -2121,7 +2121,7 @@ class FigureConfiguration(SchemaStruct):
         title_font_size: int = 17,
         legends_gap: int = 10,
         font_family: str = 'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif',
-        fonts: Sequence[FontSpec] = (),
+        fonts: Sequence[BundledFont] = (),
     ) -> None:
         setattr(self, "margins", MarginsConfiguration() if isinstance(margins, EllipsisType) else margins)
         setattr(self, "size", MaybePixelSize() if isinstance(size, EllipsisType) else size)

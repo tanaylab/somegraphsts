@@ -63,8 +63,8 @@ resized. Any error (e.g. an invalid graph) is shown in the page. A page is stand
   (e.g. offline, or if a file was changed), the page shows "This graph needs an internet connection; use the
   standalone HTML export instead." The page logs the errors in the browser's console.
 
-A figure may bundle fonts: the `fonts` of its configuration (see {@link FontSpec}). Each is a family and the URL of its
-file. The URL is `https:` with the file's subresource integrity, or `file:` with an optional integrity. Before
+A figure may bundle fonts: the `fonts` of its configuration (see {@link BundledFont}). Each is a family and the URL of
+its file. The URL is `https:` with the file's subresource integrity, or `file:` with an optional integrity. Before
 {@link show_graph} draws a graph, it loads the figure's fonts into the page. So the texts are drawn and measured in
 them. An `https:` font is fetched, and the browser checks it by its integrity. A `file:` font is loaded from its file,
 without a check, since a page can't fetch a `file:` URL. So it loads only on a machine which has the file. A font which

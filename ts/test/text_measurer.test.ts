@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { FigureConfiguration, FontSpec, type FontSpecOptions, PointsGraph } from "../src/schema/types.ts";
+import { BundledFont, type BundledFontOptions, FigureConfiguration, PointsGraph } from "../src/schema/types.ts";
 import {
     ARIMO_PATH,
     bundle_lato,
@@ -59,8 +59,8 @@ describe("harfbuzz_text_width", () => {
         const url = pathToFileURL(ARIMO_PATH).href;
         const digest = createHash("sha256").update(readFileSync(ARIMO_PATH)).digest("base64");
         register_fonts([
-            new FontSpec({ family: "Local Arimo", url }),
-            new FontSpec({ family: "Hashed Arimo", url, integrity: `sha256-${digest}` }),
+            new BundledFont({ family: "Local Arimo", url }),
+            new BundledFont({ family: "Hashed Arimo", url, integrity: `sha256-${digest}` }),
         ]);
         const width = harfbuzz_text_width("Hello World", 12, FONT_FAMILY);
         assert.equal(harfbuzz_text_width("Hello World", 12, '"Local Arimo"'), width);
@@ -69,8 +69,8 @@ describe("harfbuzz_text_width", () => {
 
     it("fails to register a font it can't check or read", () => {
         // Register a font, as a test of it failing.
-        function register(options: FontSpecOptions): void {
-            register_fonts([new FontSpec(options)]);
+        function register(options: BundledFontOptions): void {
+            register_fonts([new BundledFont(options)]);
         }
         assert.throws(() => {
             register({ family: "X", url: "https://example.com/x.ttf", integrity: "sha384-x" });

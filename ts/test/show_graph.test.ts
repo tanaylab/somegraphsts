@@ -17,7 +17,7 @@ import type { PointLabelsPlacer } from "../src/render/scatters.ts";
 import { type PlotlyLibrary, show_graph, show_graph_placing_labels } from "../src/render/show_graph.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { FontSpec, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import { BundledFont, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
 import {
     BROKEN_FAMILY,
     fetch_event,
@@ -312,17 +312,17 @@ describe("show_graph", () => {
 
     describe("of a graph which bundles fonts", () => {
         // A font of a file, whose URL holds a space and quotes.
-        const FILE_FONT = new FontSpec({ family: "File Font", url: 'file:///fonts/a "b".ttf' });
+        const FILE_FONT = new BundledFont({ family: "File Font", url: 'file:///fonts/a "b".ttf' });
 
         // A font of an https: URL, whose bytes the tests give.
-        const GIVEN_FONT = new FontSpec({
+        const GIVEN_FONT = new BundledFont({
             family: "Given Font",
             url: "https://fonts.example/given.woff2",
             integrity: LATO_FONT.integrity,
         });
 
         // A points graph which bundles fonts.
-        function fonts_graph(fonts: readonly FontSpec[]): PointsGraph {
+        function fonts_graph(fonts: readonly BundledFont[]): PointsGraph {
             const graph = fixture_graph("points");
             assert.ok(graph instanceof PointsGraph);
             graph.configuration.figure.fonts = [...fonts];
@@ -344,7 +344,7 @@ describe("show_graph", () => {
 
         // Expect showing a graph which bundles a font to fail with an error, drawing nothing and adding no font.
         async function expect_font_error(
-            font: FontSpec,
+            font: BundledFont,
             error: Error,
             fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
         ): Promise<void> {
@@ -385,7 +385,7 @@ describe("show_graph", () => {
         });
 
         it("fails, drawing nothing, if a font can't be fetched or loaded", async () => {
-            const missing_font = new FontSpec({
+            const missing_font = new BundledFont({
                 family: "Missing Font",
                 url: "https://fonts.example/missing.woff2",
                 integrity: LATO_FONT.integrity,
@@ -394,7 +394,7 @@ describe("show_graph", () => {
                 missing_font,
                 new Error(`can't fetch the font: ${missing_font.url}\nTypeError: fetch failed`),
             );
-            const broken_font = new FontSpec({
+            const broken_font = new BundledFont({
                 family: BROKEN_FAMILY,
                 url: GIVEN_FONT.url,
                 integrity: GIVEN_FONT.integrity,

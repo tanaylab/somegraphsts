@@ -61,7 +61,7 @@
     },
     {
         "language": "julia",
-        "name": "FontSpec",
+        "name": "BundledFont",
         "aspect": "only ours",
         "reason": "SomeGraphs.jl bundles no fonts."
     },
@@ -674,7 +674,7 @@
     },
     {
         "language": "python",
-        "name": "FontSpec",
+        "name": "BundledFont",
         "aspect": "only ours",
         "reason": "somegraphspy bundles no fonts."
     },

@@ -16,7 +16,7 @@ import * as harfbuzz from "harfbuzzjs";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { font_family_names, set_text_measurer } from "../src/render/text_widths.ts";
-import { FontSpec } from "../src/schema/types.ts";
+import { BundledFont } from "../src/schema/types.ts";
 
 // The directory of the installed packages.
 const NODE_MODULES = join(import.meta.dirname, "..", "node_modules");
@@ -31,7 +31,7 @@ export const LATO_WOFF2_PATH = join(NODE_MODULES, "lato-webfont", "fonts", "Lato
 export const LATO_URL = "https://cdn.jsdelivr.net/npm/lato-webfont@2.15.1/fonts/Lato-Regular.woff2";
 
 /** The bundled Lato 2.015, from its jsDelivr URL, with the Subresource Integrity hash of its WOFF2. */
-export const LATO_FONT = new FontSpec({
+export const LATO_FONT = new BundledFont({
     family: "Lato",
     url: LATO_URL,
     integrity: "sha384-VCFRSXDFRau0iTtQjvYgz/RNKq4MEkomvm25OXwNqSj3yDtEZB21K/r2onMdSXlc",
@@ -81,7 +81,7 @@ const bundled_fonts = new Map<string, { readonly path: string; readonly font: Sh
  * @param fonts The fonts.
  * @throws {Error} If a font can't be registered.
  */
-export function register_fonts(fonts: readonly FontSpec[]): void {
+export function register_fonts(fonts: readonly BundledFont[]): void {
     for (const { family, url, integrity } of fonts) {
         let served_path: string;
         let shaped_path: string;

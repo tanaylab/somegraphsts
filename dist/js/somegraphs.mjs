@@ -14804,7 +14804,7 @@ var schema22 = {
     title_font_size: { type: "integer", minimum: -2147483647, maximum: 2147483647 },
     legends_gap: { type: "integer", minimum: -2147483647, maximum: 2147483647 },
     font_family: { type: "string" },
-    fonts: { type: "array", items: { $ref: "#/$defs/FontSpec" } }
+    fonts: { type: "array", items: { $ref: "#/$defs/BundledFont" } }
   },
   required: [
     "margins",
@@ -44969,7 +44969,7 @@ function validate406(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 validate406.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_font_spec = validate407;
+var check_bundled_font = validate407;
 function validate407(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -71219,7 +71219,7 @@ var MarginsConfiguration = class {
     check_integer(this.#top, `${path}.top`);
   }
 };
-var FontSpec = class {
+var BundledFont = class {
   /** The name of the font's family. */
   family;
   /** The URL of the font file. */
@@ -71227,17 +71227,17 @@ var FontSpec = class {
   /** The Subresource Integrity hash of the font file. */
   integrity;
   /**
-   * Construct a {@link FontSpec} from its fields. Each field is checked (and converted) as when it is set.
+   * Construct a {@link BundledFont} from its fields. Each field is checked (and converted) as when it is set.
    *
    * @param options The fields. A field which isn't given has its default.
    */
   constructor(options) {
-    check_options(options, "FontSpec", ["family", "url", "integrity"]);
-    this.family = check_string(options.family, "FontSpec.family");
-    this.url = check_string(options.url, "FontSpec.url");
+    check_options(options, "BundledFont", ["family", "url", "integrity"]);
+    this.family = check_string(options.family, "BundledFont.family");
+    this.url = check_string(options.url, "BundledFont.url");
     this.integrity = check_maybe(
       options.integrity === void 0 ? null : options.integrity,
-      "FontSpec.integrity",
+      "BundledFont.integrity",
       (value_1, path_1) => check_string(value_1, path_1)
     );
   }
@@ -71328,7 +71328,7 @@ var FigureConfiguration = class {
     this.#fonts = to_array(
       options.fonts === void 0 ? [] : options.fonts,
       "FigureConfiguration.fonts",
-      (value_1, path_1) => to_struct(value_1, path_1, FONT_SPEC_STRUCT)
+      (value_1, path_1) => to_struct(value_1, path_1, BUNDLED_FONT_STRUCT)
     );
   }
   /** The margins around the graph. */
@@ -71378,7 +71378,7 @@ var FigureConfiguration = class {
   set legends_gap(value) {
     this.#legends_gap = check_integer(value, "FigureConfiguration.legends_gap");
   }
-  /** The fonts the figure bundles, a {@link FontSpec} each. */
+  /** The fonts the figure bundles, a {@link BundledFont} each. */
   get fonts() {
     return this.#fonts;
   }
@@ -71386,7 +71386,7 @@ var FigureConfiguration = class {
     this.#fonts = to_array(
       value,
       "FigureConfiguration.fonts",
-      (value_1, path_1) => to_struct(value_1, path_1, FONT_SPEC_STRUCT)
+      (value_1, path_1) => to_struct(value_1, path_1, BUNDLED_FONT_STRUCT)
     );
   }
   /**
@@ -71405,7 +71405,11 @@ var FigureConfiguration = class {
     check_integer(this.#title_font_size, `${path}.title_font_size`);
     check_integer(this.#legends_gap, `${path}.legends_gap`);
     check_string(this.font_family, `${path}.font_family`);
-    check_array(this.#fonts, `${path}.fonts`, (value_1, path_1) => walk_struct(value_1, path_1, FONT_SPEC_STRUCT));
+    check_array(
+      this.#fonts,
+      `${path}.fonts`,
+      (value_1, path_1) => walk_struct(value_1, path_1, BUNDLED_FONT_STRUCT)
+    );
   }
 };
 var ScaleConfiguration = class {
@@ -77403,7 +77407,7 @@ function read_margins_configuration(json, _reader, path) {
     top: check_integer(fields.top, `${path}.top`)
   });
 }
-function write_font_spec(value, _writer, path) {
+function write_bundled_font(value, _writer, path) {
   return {
     family: check_string(value.family, `${path}.family`),
     url: check_string(value.url, `${path}.url`),
@@ -77414,9 +77418,9 @@ function write_font_spec(value, _writer, path) {
     )
   };
 }
-function read_font_spec(json, _reader, path) {
+function read_bundled_font(json, _reader, path) {
   const fields = json;
-  return new FontSpec({
+  return new BundledFont({
     family: check_string(fields.family, `${path}.family`),
     url: check_string(fields.url, `${path}.url`),
     integrity: check_maybe(
@@ -77456,7 +77460,7 @@ function write_figure_configuration(value, writer, path) {
     fonts: to_array(
       value.fonts,
       `${path}.fonts`,
-      (value_1, path_1) => write_font_spec(check_instance(value_1, path_1, FontSpec, "FontSpec"), writer, path_1)
+      (value_1, path_1) => write_bundled_font(check_instance(value_1, path_1, BundledFont, "BundledFont"), writer, path_1)
     )
   };
 }
@@ -77472,7 +77476,7 @@ function read_figure_configuration(json, reader, path) {
     title_font_size: check_integer(fields.title_font_size, `${path}.title_font_size`),
     legends_gap: check_integer(fields.legends_gap, `${path}.legends_gap`),
     font_family: check_string(fields.font_family, `${path}.font_family`),
-    fonts: to_array(fields.fonts, `${path}.fonts`, (value_1, path_1) => read_font_spec(value_1, reader, path_1))
+    fonts: to_array(fields.fonts, `${path}.fonts`, (value_1, path_1) => read_bundled_font(value_1, reader, path_1))
   });
 }
 function write_scale_configuration(value, _writer, path) {
@@ -80341,8 +80345,8 @@ function write_value(value, writer, path) {
   if (value instanceof MarginsConfiguration) {
     return write_margins_configuration(value, writer, path);
   }
-  if (value instanceof FontSpec) {
-    return write_font_spec(value, writer, path);
+  if (value instanceof BundledFont) {
+    return write_bundled_font(value, writer, path);
   }
   if (value instanceof FigureConfiguration) {
     return write_figure_configuration(value, writer, path);
@@ -80575,7 +80579,7 @@ var WIRE_TYPES = {
   PixelSize: { check: check_pixel_size, read: read_pixel_size },
   MaybePixelSize: { check: check_maybe_pixel_size, read: read_maybe_pixel_size },
   MarginsConfiguration: { check: check_margins_configuration, read: read_margins_configuration },
-  FontSpec: { check: check_font_spec, read: read_font_spec },
+  BundledFont: { check: check_bundled_font, read: read_bundled_font },
   FigureConfiguration: { check: check_figure_configuration, read: read_figure_configuration },
   ScaleConfiguration: { check: check_scale_configuration, read: read_scale_configuration },
   AxisConfiguration: { check: check_axis_configuration, read: read_axis_configuration },
@@ -80707,11 +80711,11 @@ var MARGINS_CONFIGURATION_STRUCT = {
   fields: ["left", "bottom", "right", "top"],
   build: (fields) => new MarginsConfiguration(options_of(fields))
 };
-var FONT_SPEC_STRUCT = {
-  name: "FontSpec",
-  type: FontSpec,
+var BUNDLED_FONT_STRUCT = {
+  name: "BundledFont",
+  type: BundledFont,
   fields: ["family", "url", "integrity"],
-  build: (fields) => new FontSpec(options_of(fields))
+  build: (fields) => new BundledFont(options_of(fields))
 };
 var FIGURE_CONFIGURATION_STRUCT = {
   name: "FigureConfiguration",
@@ -82326,11 +82330,11 @@ and ${location([...where, "data_size", dimension])}`
   validate_is_color([...where, "paper_color"], figure.paper_color);
   validate_is_font_family([...where, "font_family"], figure.font_family);
   figure.fonts.forEach((font, index) => {
-    validate_font_spec([...where, "fonts", index], font);
+    validate_bundled_font([...where, "fonts", index], font);
   });
 }
 var INTEGRITY_HASH = /^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$/;
-function validate_font_spec(where, font) {
+function validate_bundled_font(where, font) {
   const family_where = [...where, "family"];
   if (font.family.trim() === "") {
     throw new InvalidGraphError(family_where, `empty ${location(family_where)}`);
@@ -91006,7 +91010,7 @@ function inline_script(name, script) {
 }
 async function checked_fonts(fonts, given_bytes) {
   fonts.forEach((font, index) => {
-    validate_font_spec(["configuration", "figure", "fonts", index], font);
+    validate_bundled_font(["configuration", "figure", "fonts", index], font);
   });
   const checked = /* @__PURE__ */ new Map();
   for (const font of fonts) {
@@ -91413,6 +91417,7 @@ export {
   BarsGraphData,
   BordersData,
   Box,
+  BundledFont,
   CategoricalPalette,
   ColorsConfiguration,
   ContinuousPalette,
@@ -91428,7 +91433,6 @@ export {
   EdgesData,
   EntriesConfiguration,
   FigureConfiguration,
-  FontSpec,
   GraphSizes,
   HeatmapGraph,
   HeatmapGraphConfiguration,

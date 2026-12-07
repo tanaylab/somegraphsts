@@ -1,7 +1,7 @@
 // The fonts which a figure bundles: fetching their files, and loading them into a page, so the page measures and
 // draws the figure's texts in them.
 
-import type { FontSpec } from "../schema/types.ts";
+import type { BundledFont } from "../schema/types.ts";
 import { forget_text_widths } from "./text_widths.ts";
 
 /**
@@ -12,7 +12,7 @@ import { forget_text_widths } from "./text_widths.ts";
  * @returns The bytes.
  * @throws {Error} If the fetch fails (e.g. offline, or the bytes aren't of the integrity), or its status isn't OK.
  */
-export async function fetched_font(font: FontSpec): Promise<Uint8Array<ArrayBuffer>> {
+export async function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayBuffer>> {
     let response: Response;
     try {
         response = await fetch(font.url, { integrity: font.integrity ?? "", mode: "cors" });
@@ -36,7 +36,7 @@ export async function fetched_font(font: FontSpec): Promise<Uint8Array<ArrayBuff
  * @throws {Error} If a font can't be fetched or loaded.
  */
 export async function load_fonts(
-    fonts: readonly FontSpec[],
+    fonts: readonly BundledFont[],
     given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
 ): Promise<void> {
     if (fonts.length === 0) {
@@ -50,7 +50,7 @@ export async function load_fonts(
 }
 
 // The loaded face of a font, from its bytes if they are given.
-async function loaded_face(font: FontSpec, bytes: Uint8Array<ArrayBuffer> | undefined): Promise<FontFace> {
+async function loaded_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined): Promise<FontFace> {
     let source: string | Uint8Array<ArrayBuffer>;
     if (bytes !== undefined) {
         source = bytes;

@@ -2,10 +2,10 @@
 // placeholders, the messages which hold the graph and its placement, the bytes of the fonts which its figure bundles,
 // and the page's title.
 
-import { type FontSpec, HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
+import { type BundledFont, HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
 import { fetched_font } from "./bundled_fonts.ts";
-import { validate_font_spec } from "./common.ts";
+import { validate_bundled_font } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
 
@@ -213,11 +213,11 @@ function inline_script(name: string, script: string): string {
 // The bytes of the fonts of a standalone page, by their URLs: given, or fetched from an `https:` URL. Fail if a font
 // is invalid, the bytes of a `file:` font aren't given, or the bytes of a font aren't of its integrity.
 async function checked_fonts(
-    fonts: readonly FontSpec[],
+    fonts: readonly BundledFont[],
     given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
 ): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
     fonts.forEach((font, index) => {
-        validate_font_spec(["configuration", "figure", "fonts", index], font);
+        validate_bundled_font(["configuration", "figure", "fonts", index], font);
     });
     const checked = new Map<string, Uint8Array<ArrayBuffer>>();
     for (const font of fonts) {
@@ -235,7 +235,7 @@ async function checked_fonts(
 }
 
 // Check that the bytes of a font are of its integrity, if it has one.
-async function check_integrity(font: FontSpec, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
+async function check_integrity(font: BundledFont, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
     if (font.integrity === null) {
         return;
     }

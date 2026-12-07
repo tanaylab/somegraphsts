@@ -23,7 +23,7 @@ import {
     plain_text,
 } from "../src/render/pages.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { FontSpec, from_wire, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { BundledFont, from_wire, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import type { Wire } from "../src/wire.ts";
 import { fetch_event, font_events, install_font_stubs, LATO_BYTES, remove_font_stubs } from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, wire_case_value } from "./parity_fixtures.ts";
@@ -47,14 +47,14 @@ const ASSETS = {
 const FILE_BYTES = new Uint8Array([1, 2, 3, 4, 5]);
 
 // A font of a file, with the integrity of its bytes.
-const FILE_FONT = new FontSpec({
+const FILE_FONT = new BundledFont({
     family: "File Font",
     url: "file:///fonts/file_font.ttf",
     integrity: `sha256-${createHash("sha256").update(FILE_BYTES).digest("base64")}`,
 });
 
 // A font of another file, without an integrity.
-const UNCHECKED_FONT = new FontSpec({ family: "Unchecked Font", url: "file:///fonts/unchecked_font.ttf" });
+const UNCHECKED_FONT = new BundledFont({ family: "Unchecked Font", url: "file:///fonts/unchecked_font.ttf" });
 
 beforeEach(install_font_stubs);
 
@@ -71,7 +71,7 @@ function titled_graph(figure_title: string): PointsGraph {
 }
 
 // A points graph which bundles fonts.
-function fonts_graph(fonts: readonly FontSpec[]): PointsGraph {
+function fonts_graph(fonts: readonly BundledFont[]): PointsGraph {
     const graph = fixture_graph("points") as PointsGraph;
     graph.configuration.figure.fonts = [...fonts];
     return graph;
@@ -250,7 +250,7 @@ describe("graph_to_html", () => {
     });
 
     it("rejects a font of a standalone page which can't be fetched", async () => {
-        const font = new FontSpec({
+        const font = new BundledFont({
             family: LATO_FONT.family,
             url: "https://fonts.example/missing.woff2",
             integrity: LATO_FONT.integrity,
@@ -274,7 +274,7 @@ describe("graph_to_html", () => {
     });
 
     it("rejects an invalid font of a standalone page", async () => {
-        const font = new FontSpec({ family: "A", url: "http://fonts.example/a.woff2" });
+        const font = new BundledFont({ family: "A", url: "http://fonts.example/a.woff2" });
         await assert.rejects(graph_to_html(fonts_graph([LATO_FONT, font]), ASSETS), InvalidGraphError);
         assert.deepEqual(font_events, []);
     });

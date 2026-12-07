@@ -82,7 +82,7 @@ const schema22 = {
         title_font_size: { type: "integer", minimum: -2147483647, maximum: 2147483647 },
         legends_gap: { type: "integer", minimum: -2147483647, maximum: 2147483647 },
         font_family: { type: "string" },
-        fonts: { type: "array", items: { $ref: "#/$defs/FontSpec" } },
+        fonts: { type: "array", items: { $ref: "#/$defs/BundledFont" } },
     },
     required: [
         "margins",
@@ -32189,7 +32189,7 @@ function validate406(
     return errors === 0;
 }
 validate406.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-export const check_font_spec = validate407;
+export const check_bundled_font = validate407;
 function validate407(
     data,
     { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {},

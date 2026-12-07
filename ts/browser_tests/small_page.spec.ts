@@ -10,7 +10,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { cdn_file } from "../../scripts/small_page.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
-import { FontSpec } from "../src/schema/types.ts";
+import { BundledFont } from "../src/schema/types.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { LATO_FONT, LATO_WOFF2_PATH } from "../test/text_measurer.ts";
 import {
@@ -231,7 +231,7 @@ test("a small page loads its bundled font of a file: URL from the file, and draw
     const font_path = join(pages_directory, "Lato-Regular.woff2");
     copyFileSync(LATO_WOFF2_PATH, font_path);
     const font_url = pathToFileURL(font_path).href;
-    const url = await write_page("file_font", lato_graph(new FontSpec({ family: "Lato", url: font_url })));
+    const url = await write_page("file_font", lato_graph(new BundledFont({ family: "Lato", url: font_url })));
     const opened = await open_page(page, url, [...CDN_FILES.values()], [font_url]);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
     await expect_drawn_in_lato(page, browser_name);
