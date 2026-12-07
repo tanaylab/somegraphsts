@@ -4575,17 +4575,3 @@ export function categorical_legend_labels(colors: ConfiguredColors): string[] {
     }
     return [...palette.keys()].filter((key) => key !== "");
 }
-
-/**
- * The labels of the entries which Plotly shows in a legend: the names of the traces which are shown in it, in their
- * order.
- *
- * @param traces The traces.
- * @param legend The name of the Plotly legend (see {@link plotly_legend}).
- * @returns The labels.
- */
-export function shown_legend_labels(traces: readonly PlotlyObject[], legend: string): string[] {
-    return traces.flatMap((trace) =>
-        trace["legend"] === legend && trace["showlegend"] === true ? [trace["name"] as string] : [],
-    );
-}

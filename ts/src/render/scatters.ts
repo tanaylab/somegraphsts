@@ -106,7 +106,6 @@ import {
     set_layout_margins,
     shared_values_title,
     shown_indices,
-    shown_legend_labels,
     type SidePanelItem,
     SidesContent,
     sizes_legend_entries,
@@ -992,17 +991,12 @@ function points_graph_to_figure(
         for (const configured of all_configured) {
             if (configured.legend !== null) {
                 legend_index += 1;
-                // Plotly draws no legend without entries (when only the empty category is shown), so it takes no place.
-                const labels = shown_legend_labels(traces, configured.legend);
-                if (labels.length === 0) {
-                    continue;
-                }
                 const colors = configured.colors;
                 set_layout_legend(layout, legend_index, colors.colors_title);
                 side_panel_items.push(
                     legend_side_panel_item({
                         legend: configured.legend,
-                        labels,
+                        labels: configured.legend_labels,
                         title: colors.colors_title,
                         legend_configuration: colors.colors_configuration.legend,
                         default_order: CATEGORICAL_LEGEND_ORDER,
@@ -1246,7 +1240,9 @@ function push_edge_traces(
     const edges = graph.data.edges;
     const colors = configured_edges.colors;
     // Shown categorical colors are strings, which name the edges' categories.
-    const edges_names = colors.is_shown_in_legend ? (colors.original_color_values as readonly string[]) : null;
+    const edges_names = configured_edges.is_shown_in_legend
+        ? (colors.original_color_values as readonly string[])
+        : null;
     // The colors of edges are never numeric.
     const final_colors = colors.final_colors_values as readonly string[] | null;
     const seen_names = new Set<string>();
@@ -1380,11 +1376,13 @@ function clamping_direction(clamping: Clamping): number {
 }
 
 // How the points, borders or edges are drawn: their colors, whether their categorical colors are shown in a legend (and
-// in which one), the group of their traces in the legends, their size in pixels (or a size per entity), the title and
-// the entries of their legend of sizes (if shown), which are shown and in which order, and their outline.
+// in which one, with which labels), the group of their traces in the legends, their size in pixels (or a size per
+// entity), the title and the entries of their legend of sizes (if shown), which are shown and in which order, and their
+// outline.
 interface ConfiguredScatters {
     readonly colors: ConfiguredColors;
     readonly is_shown_in_legend: boolean;
+    readonly legend_labels: readonly string[];
     legend: string | null;
     readonly legend_group: string;
     pixel_size: number | null;
@@ -1437,11 +1435,19 @@ function configured_scatters(
         }
     }
 
+    // The categorical legend has an entry per category of the shown entities except the empty one, so it may have none.
+    const legend_labels =
+        colors_values !== null &&
+        is_string_vector(colors_values) &&
+        colors_configuration.legend.show &&
+        (palette_kind === "CategoricalPalette" || palette_kind === "AutomaticColors")
+            ? shown_categories(colors_values, mask)
+            : [];
+
     return {
         colors: configured_colors({ colors_configuration, colors_title, colors_values, next_colors_scale_index, mask }),
-        is_shown_in_legend:
-            colors_configuration.legend.show &&
-            (palette_kind === "CategoricalPalette" || palette_kind === "AutomaticColors"),
+        is_shown_in_legend: legend_labels.length > 0,
+        legend_labels,
         legend: null,
         legend_group,
         pixel_size,
@@ -1454,6 +1460,11 @@ function configured_scatters(
         outline_width: scatters_configuration.outline_width,
         outline_color: scatters_configuration.outline_color,
     };
+}
+
+// The categories of the shown entities (per the `mask`), except the empty one, in order of appearance.
+function shown_categories(colors_values: readonly string[], mask: readonly boolean[] | null): string[] {
+    return [...new Set(colors_values.filter((value, index) => value !== "" && (mask?.[index] ?? true)))];
 }
 
 // Whether the `mask` of some entries (if any) shows any of them.
@@ -1680,7 +1691,7 @@ function push_points_trace(
         options.legend_group_suffix === null
             ? configured_points.legend_group
             : `${configured_points.legend_group} ${options.legend_group_suffix}`;
-    const is_shown_in_legend = colors.is_shown_in_legend && name !== "";
+    const is_shown_in_legend = configured_points.is_shown_in_legend && name !== null && name !== "";
 
     const x_clamping_per_point = scaled_points_xs.clamping_per_value;
     const y_clamping_per_point = scaled_points_ys.clamping_per_value;

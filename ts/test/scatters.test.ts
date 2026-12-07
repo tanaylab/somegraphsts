@@ -604,11 +604,38 @@ describe("graph_to_figure of a points graph", () => {
 
     it("draws no categorical legend of only the empty category", () => {
         const categories = Array.from({ length: 11 }, () => "");
-        const figure = categorical_points_figure(categories, category_palette([""]));
         assert.deepEqual(
-            { ...figure, layout: { ...figure.layout, showlegend: false } },
-            categorical_points_figure(categories, category_palette([""]), null, false),
+            categorical_points_figure(categories, category_palette(["Foo", ""])),
+            categorical_points_figure(categories, category_palette(["Foo", ""]), null, false),
         );
+    });
+
+    it("numbers only the categorical legends which have entries", () => {
+        const graph = points_graph();
+        graph.data.points.colors.vector = Array.from({ length: 11 }, () => "");
+        graph.configuration.points.colors.palette = category_palette(["Foo", ""]);
+        graph.configuration.points.colors.legend.show = true;
+        graph.data.borders.colors.vector = points_categories();
+        graph.configuration.borders.colors.palette = category_palette(["Foo", "Bar"]);
+        graph.configuration.borders.colors.legend.show = true;
+        graph.data.edges.points = Array.from(
+            { length: 4 },
+            (_value, index) => new Edge({ source: index, target: index + 1 }),
+        );
+        graph.data.edges.colors.vector = ["Foo", "Bar", "Foo", "Bar"];
+        graph.configuration.edges.colors.palette = category_palette(["Foo", "Bar"]);
+        graph.configuration.edges.colors.legend.show = true;
+        const figure = graph_to_figure(graph);
+        assert.deepEqual(
+            Object.fromEntries(
+                figure.data
+                    .filter((trace) => trace.showlegend === true)
+                    .map((trace) => [trace.legendgroup, trace.legend]),
+            ),
+            { "Borders Foo": "legend", "Borders Bar": "legend", "Edges Foo": "legend2", "Edges Bar": "legend2" },
+        );
+        assert.notEqual(figure.layout.legend2, undefined);
+        assert.equal(figure.layout.legend3, undefined);
     });
 
     it("sizes a categorical legend of edges without a category which no shown edge has, nor the empty one", () => {

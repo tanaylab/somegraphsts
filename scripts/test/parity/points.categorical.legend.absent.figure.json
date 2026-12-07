@@ -1,0 +1,83 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "cliponaxis": false,
+            "customdata": [2, 4, 6, 8, 10],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points Bar",
+            "marker": {
+                "color": "green",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "Bar",
+            "showlegend": true,
+            "type": "scatter",
+            "x": [10.0, 30.0, 50.0, 70.0, 90.0],
+            "y": [1.0, 9.0, 25.0, 49.0, 81.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [1, 5, 9],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points Foo",
+            "marker": { "color": "red", "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "name": "Foo",
+            "showlegend": true,
+            "type": "scatter",
+            "x": [0.0, 40.0, 80.0],
+            "y": [0.0, 16.0, 64.0]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "font": { "family": "Lato, sans-serif" },
+        "legend": {
+            "bgcolor": "rgba(0,0,0,0)",
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
+            "indentation": 10.0,
+            "itemdoubleclick": false,
+            "maxheight": 0.1209876537322998,
+            "tracegroupgap": 0,
+            "x": 1,
+            "xanchor": "left",
+            "y": 1.0,
+            "yanchor": "top"
+        },
+        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 86, "t": 16 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": true,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "zeroline": false
+        }
+    }
+}

@@ -1,5 +1,5 @@
 {
-    "commit": "84e44b7fbc52478a48fcbfa5fd3be59b48977e5c",
+    "commit": "5eb9e67a066de6730af09293b2bf0247d64a8c8a",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -335,6 +335,7 @@
             "put_vector_order_data!",
             "put_vector_tree_data!",
             "reset_placement!",
+            "reuse_placement!",
             "rows_annotations_colors_vector_fields",
             "rows_arrangement",
             "rows_entities",
@@ -347,6 +348,7 @@
             "scientific_text",
             "series_bars_graph",
             "series_part_fields",
+            "shared_data_copy",
             "side_configuration",
             "side_data",
             "side_placement",
@@ -765,6 +767,11 @@
                     "default": null,
                     "name": "show_in_legend",
                     "type": "Bool"
+                },
+                {
+                    "default": null,
+                    "name": "legend_labels",
+                    "type": "Vector{String}"
                 },
                 {
                     "default": "nothing",
@@ -2470,6 +2477,53 @@
                     "default": null,
                     "name": "hclust",
                     "type": "Maybe{Hclust}"
+                }
+            ],
+            "SidePlacementInputs": [
+                {
+                    "default": null,
+                    "name": "side_data",
+                    "type": "HeatmapSideData"
+                },
+                {
+                    "default": null,
+                    "name": "side_configuration",
+                    "type": "HeatmapSideConfiguration"
+                },
+                {
+                    "default": null,
+                    "name": "sources",
+                    "type": "SideSources"
+                },
+                {
+                    "default": null,
+                    "name": "mask",
+                    "type": "Maybe{Union{AbstractVector{Bool}, BitVector}}"
+                },
+                {
+                    "default": null,
+                    "name": "n_entries",
+                    "type": "Int"
+                },
+                {
+                    "default": null,
+                    "name": "other_side_data",
+                    "type": "HeatmapSideData"
+                },
+                {
+                    "default": null,
+                    "name": "other_sources",
+                    "type": "SideSources"
+                },
+                {
+                    "default": null,
+                    "name": "other_mask",
+                    "type": "Maybe{Union{AbstractVector{Bool}, BitVector}}"
+                },
+                {
+                    "default": null,
+                    "name": "matrix",
+                    "type": "AbstractMatrix{<:Real}"
                 }
             ],
             "SideSources": [

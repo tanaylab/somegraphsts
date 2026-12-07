@@ -1,0 +1,162 @@
+{
+    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "data": [
+        {
+            "cliponaxis": false,
+            "customdata": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            "hoverinfo": "none",
+            "marker": { "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0],
+            "y": [0.0, 1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 64.0, 81.0, 100.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "legendgroup": "Edges Foo",
+            "line": { "color": "white", "width": 4.0 },
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [0.0, 60.0],
+            "y": [0.0, 36.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "legend": "legend",
+            "legendgroup": "Edges Foo",
+            "line": { "color": "red", "width": 2.0 },
+            "mode": "lines",
+            "name": "Foo",
+            "showlegend": true,
+            "type": "scatter",
+            "x": [0.0, 60.0],
+            "y": [0.0, 36.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "white", "width": 4.0 },
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [10.0, 70.0],
+            "y": [1.0, 49.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "grey", "width": 2.0 },
+            "mode": "lines",
+            "name": "",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [10.0, 70.0],
+            "y": [1.0, 49.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "legendgroup": "Edges Baz",
+            "line": { "color": "white", "width": 4.0 },
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [20.0, 80.0],
+            "y": [4.0, 64.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "legend": "legend",
+            "legendgroup": "Edges Baz",
+            "line": { "color": "blue", "width": 2.0 },
+            "mode": "lines",
+            "name": "Baz",
+            "showlegend": true,
+            "type": "scatter",
+            "x": [20.0, 80.0],
+            "y": [4.0, 64.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "white", "width": 4.0 },
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [30.0, 90.0],
+            "y": [9.0, 81.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "grey", "width": 2.0 },
+            "mode": "lines",
+            "name": "",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [30.0, 90.0],
+            "y": [9.0, 81.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "white", "width": 4.0 },
+            "mode": "lines",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [40.0, 100.0],
+            "y": [16.0, 100.0]
+        },
+        {
+            "hoverinfo": "skip",
+            "line": { "color": "red", "width": 2.0 },
+            "mode": "lines",
+            "name": "Foo",
+            "showlegend": false,
+            "type": "scatter",
+            "x": [40.0, 100.0],
+            "y": [16.0, 100.0]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "font": { "family": "Lato, sans-serif" },
+        "legend": {
+            "bgcolor": "rgba(0,0,0,0)",
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
+            "indentation": 10.0,
+            "itemdoubleclick": false,
+            "maxheight": 0.12128712981939316,
+            "tracegroupgap": 0,
+            "x": 1,
+            "xanchor": "left",
+            "y": 1.0,
+            "yanchor": "top"
+        },
+        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 86, "t": 17 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": true,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "zeroline": false
+        }
+    }
+}
