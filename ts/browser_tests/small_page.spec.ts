@@ -14,7 +14,7 @@ import type { DrawnGraph } from "../src/render/graphs.ts";
 import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
 import { BundledFont } from "../src/schema/types.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
-import { LATO_FONT, LATO_WOFF2_PATH } from "../test/text_measurer.ts";
+import { LATO_FONTS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
 import {
     drawn_size,
     type ErrorBox,
@@ -67,8 +67,12 @@ const CDN_FILES: ReadonlyMap<string, ServedFile> = new Map([
     ["somegraphs", served_file(join(ROOT, "dist", "js"), "somegraphs.iife.js", SCRIPT_TYPE)],
 ]);
 
-// The WOFF2 of Lato 2.015, served at its jsDelivr URL.
-const LATO_FILE: ServedFile = { url: LATO_FONT.url, body: readFileSync(LATO_WOFF2_PATH), content_type: "font/woff2" };
+// The WOFF2 of the regular face of Lato 2.015, served at its jsDelivr URL.
+const LATO_FILE: ServedFile = {
+    url: LATO_FONTS.regular.url,
+    body: readFileSync(LATO_WOFF2_PATHS.regular),
+    content_type: "font/woff2",
+};
 
 /** What a page did after it was opened, as it does it. */
 interface OpenedPage {
@@ -235,7 +239,7 @@ test("a small page fetches its bundled font, checking its integrity, and draws i
     page,
     browserName: browser_name,
 }) => {
-    const url = await write_page("bundled_font", lato_graph(LATO_FONT));
+    const url = await write_page("bundled_font", lato_graph(LATO_FONTS.regular));
     const opened = await open_page(page, url, [...CDN_FILES.values(), LATO_FILE]);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
     await expect_drawn_in_lato(page, browser_name);
@@ -247,13 +251,13 @@ test("a small page fetches its bundled font, checking its integrity, and draws i
 test("a small page whose bundled font is tampered with shows the error in an error box, and draws nothing", async ({
     page,
 }) => {
-    const url = await write_page("tampered_font", lato_graph(LATO_FONT));
+    const url = await write_page("tampered_font", lato_graph(LATO_FONTS.regular));
     const opened = await open_page(page, url, [...CDN_FILES.values(), tampered_file(LATO_FILE)]);
     await expect
         .poll(async () => (await shown_error_box(page))?.lines.slice(0, 2))
         .toEqual(["This graph can't be drawn", "A font of the graph can't be loaded."]);
     const message = (await shown_error_box(page))?.lines[2] ?? "";
-    expect(message.startsWith(`can't fetch the font: ${LATO_FONT.url}\n`)).toBe(true);
+    expect(message.startsWith(`can't fetch the font: ${LATO_FONTS.regular.url}\n`)).toBe(true);
     // The page throws the error it shows. WebKit also reports the failed fetch as an error of the page, and it
     // prefixes the message of the thrown error with its name.
     await expect.poll(() => opened.errors.some((error) => error.message.endsWith(message))).toBe(true);
@@ -294,7 +298,7 @@ test("a small page loads its bundled font of a file: URL from the file, and draw
 }) => {
     // WebKit refuses to load the font from where the package installed it, but not from beside the page.
     const font_path = join(pages_directory, "Lato-Regular.woff2");
-    copyFileSync(LATO_WOFF2_PATH, font_path);
+    copyFileSync(LATO_WOFF2_PATHS.regular, font_path);
     const font_url = pathToFileURL(font_path).href;
     const url = await write_page("file_font", lato_graph(new BundledFont({ family: "Lato", url: font_url })));
     const opened = await open_page(page, url, [...CDN_FILES.values()], [font_url]);

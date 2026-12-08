@@ -66,16 +66,20 @@ standalone (the default) or small:
   (e.g. offline, or if a file was changed), the page shows an error box which says "This graph needs an internet
   connection; use the standalone HTML export instead." The page logs the errors in the browser's console.
 
-A figure may bundle fonts: the `fonts` of its configuration (see {@link BundledFont}). Each is a family and the URL of
-its file. The URL is `https:` with the file's subresource integrity, or `file:` with an optional integrity. Before
-{@link show_graph} draws a graph, it loads the figure's fonts into the page. So the texts are drawn and measured in
-them. An `https:` font is fetched, and the browser checks it by its integrity. A `file:` font is loaded from its file,
-without a check, since a page can't fetch a `file:` URL. So it loads only on a machine which has the file. A font which
-doesn't load (e.g. offline, or if its file was changed) is an error, which the page shows.
+A figure may bundle fonts: the `fonts` of its configuration (see {@link BundledFont}). Each is one face of a family
+(bold or not, and italic or not), and the URL of its file. A family with several faces has a font per face. The URL is
+`https:` with the file's subresource integrity, or `file:` with an optional integrity. Before {@link show_graph} draws
+a graph, it loads the fonts which the figure's texts use into the page. So the texts are drawn and measured in them.
+The texts use the regular face (the hover labels are in it), and the face of each font of the configuration (see
+{@link FontConfiguration}), whether its part is shown or not. A text in a face which the figure doesn't bundle is drawn
+in a face which the browser synthesizes from the nearest bundled face. An `https:` font is fetched, and the browser
+checks it by its integrity. A `file:` font is loaded from its file, without a check, since a page can't fetch a `file:`
+URL. So it loads only on a machine which has the file. A font which doesn't load (e.g. offline, or if its file was
+changed) is an error, which the page shows.
 
-A standalone page holds the bytes of each of its figure's fonts, so it loads them without a request. A small page holds
-none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's fonts,
-and the layout measures them in the same fonts.
+A standalone page holds the bytes of each font which its figure uses, so it loads them without a request. A small page
+holds none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's
+fonts, and the layout measures them in the same fonts.
 
 ### Errors
 
@@ -127,14 +131,15 @@ base64. Then every `<` in the message's text is written as its JSON escape: a ba
 only be inside a JSON string, so this keeps the same JSON. The page reads the graph with `from_wire("Graph", ...)`,
 and the placement with `from_wire("HeatmapGraphPlacement", ...)`.
 
-The fonts text is `{"<url>": "<base64>", ...}`. It holds the bytes of the file of each font which the figure bundles,
-in base64, by the font's URL as the figure gives it. A figure without fonts gives `{}`. Then every `<` in the text is
-written as its JSON escape, as in a page message. To get the bytes, a host fetches each `https:` font, and reads each
-`file:` font from its file. It checks the bytes of each font which has an `integrity` against it. The integrity is
-`sha256-`, `sha384-` or `sha512-`, then the base64 of that hash of the bytes. A host fails if it can't get the bytes of
-a font, or if they aren't of the font's integrity. {@link graph_to_html} fetches the `https:` fonts itself, unless the
-assets give their bytes. It can't read files, so the assets must give the bytes of each `file:` font (their `fonts`, by
-URL).
+The fonts text is `{"<url>": "<base64>", ...}`. It holds the bytes of the file of each font which the figure bundles and
+uses (see above), in base64, by the font's URL as the figure gives it. It may also hold fonts which the figure doesn't
+use, which the page ignores. A figure without fonts gives `{}`. Then every `<` in the text is written as its JSON
+escape, as in a page message. To get the bytes, a host fetches each `https:` font, and reads each `file:` font from its
+file. It checks the bytes of each font which has an `integrity` against it. The integrity is `sha256-`, `sha384-` or
+`sha512-`, then the base64 of that hash of the bytes. A host fails if it can't get the bytes of a font, or if they
+aren't of the font's integrity. {@link graph_to_html} holds only the used fonts. It fetches the used `https:` fonts
+itself, unless the assets give their bytes. It can't read files, so the assets must give the bytes of each used
+`file:` font (their `fonts`, by URL).
 
 A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
 `<!--` followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. A page is written as

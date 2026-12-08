@@ -1,7 +1,10 @@
-// The fonts which a figure bundles: fetching their files, and loading them into a page, so the page measures and
-// draws the figure's texts in them. A font which can't be fetched or loaded is a `FontLoadError`.
+// The fonts which a figure bundles: which of them its texts use, fetching their files, and loading them into a page, so
+// the page measures and draws the figure's texts in them. A font which can't be fetched or loaded is a
+// `FontLoadError`.
 
-import type { BundledFont } from "../schema/types.ts";
+import { type BundledFont, FontConfiguration } from "../schema/types.ts";
+import { face_name } from "./common.ts";
+import type { DrawnGraph } from "./graphs.ts";
 import { forget_text_widths } from "./text_widths.ts";
 
 /**
@@ -17,6 +20,49 @@ export class FontLoadError extends Error {
     constructor(message: string, options?: ErrorOptions) {
         super(message, options);
         this.name = "FontLoadError";
+    }
+}
+
+/**
+ * The fonts which a graph's figure bundles and its texts use, in all their families (as all the texts are in the
+ * figure's `font_family`). The texts use the regular face (the hover labels are in it), and the face of each font of
+ * the graph's configuration (see `FontConfiguration`), whether its part is shown or not.
+ *
+ * @param graph The graph.
+ * @returns The used fonts, in the order the figure bundles them.
+ */
+export function used_fonts(graph: DrawnGraph): BundledFont[] {
+    const faces = new Set([face_name({ is_bold: false, is_italic: false })]);
+    add_used_faces(graph.configuration, faces);
+    return graph.configuration.figure.fonts.filter((font) => faces.has(face_name(font)));
+}
+
+// Add the name of the face of each font of a configuration to a set: of the configuration itself if it is a font, and
+// of the values it holds, recursively. The fields of a value of the schema are its own properties and the getters of
+// its class.
+function add_used_faces(value: unknown, faces: Set<string>): void {
+    if (value instanceof FontConfiguration) {
+        faces.add(face_name(value));
+    } else if (Array.isArray(value)) {
+        for (const element of value) {
+            add_used_faces(element, faces);
+        }
+    } else if (typeof value === "object" && value !== null && !ArrayBuffer.isView(value)) {
+        const fields = value as Readonly<Record<string, unknown>>;
+        for (const name of Object.keys(value)) {
+            add_used_faces(fields[name], faces);
+        }
+        for (
+            let prototype: unknown = Object.getPrototypeOf(value);
+            prototype !== null && prototype !== Object.prototype;
+            prototype = Object.getPrototypeOf(prototype)
+        ) {
+            for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(prototype))) {
+                if (descriptor.get !== undefined) {
+                    add_used_faces(fields[name], faces);
+                }
+            }
+        }
     }
 }
 
@@ -43,10 +89,11 @@ export async function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayB
 }
 
 /**
- * Load the fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). A font whose bytes are
- * given is loaded from them. Otherwise, an `https:` font is fetched (see {@link fetched_font}), and a `file:` font is
- * loaded from its URL (a page can't fetch a `file:` URL, so its integrity isn't checked). Once all are added, the
- * widths measured so far are forgotten, as they may be of other fonts.
+ * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
+ * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
+ * an `https:` font is fetched (see {@link fetched_font}), and a `file:` font is loaded from its URL (a page can't fetch
+ * a `file:` URL, so its integrity isn't checked). Once all are added, the widths measured so far are forgotten, as
+ * they may be of other fonts.
  *
  * @param fonts The fonts.
  * @param given_bytes The bytes of some of the fonts, by their URLs.
@@ -77,7 +124,10 @@ async function loaded_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | u
     } else {
         source = await fetched_font(font);
     }
-    const face = new FontFace(font.family, source);
+    const face = new FontFace(font.family, source, {
+        weight: font.is_bold ? "bold" : "normal",
+        style: font.is_italic ? "italic" : "normal",
+    });
     try {
         await face.load();
     } catch (error) {

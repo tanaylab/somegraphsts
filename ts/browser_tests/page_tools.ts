@@ -85,25 +85,44 @@ export async function font_faces(page: Page): Promise<string[][]> {
     });
 }
 
-// The fonts which Chromium drew the figure's texts with, each as its family and whether it is a web font. This uses
-// Chromium's DevTools protocol.
-async function drawn_fonts(page: Page): Promise<string[]> {
+// A font which Chromium drew a text with: its family, its PostScript name, and whether it is a web font.
+interface DrawnFont {
+    readonly family: string;
+    readonly postscript_name: string;
+    readonly is_web_font: boolean;
+}
+
+// The fonts which Chromium drew the texts which a CSS selector picks with. This uses Chromium's DevTools protocol.
+async function drawn_fonts(page: Page, selector: string): Promise<DrawnFont[]> {
     const session = await page.context().newCDPSession(page);
     await session.send("DOM.enable");
     await session.send("CSS.enable");
     const document_node = await session.send("DOM.getDocument", { depth: -1 });
-    const texts = await session.send("DOM.querySelectorAll", {
-        nodeId: document_node.root.nodeId,
-        selector: "#somegraphs-graph svg text",
-    });
-    const fonts = new Set<string>();
+    const texts = await session.send("DOM.querySelectorAll", { nodeId: document_node.root.nodeId, selector });
+    const fonts: DrawnFont[] = [];
     for (const node_id of texts.nodeIds) {
         for (const font of (await session.send("CSS.getPlatformFontsForNode", { nodeId: node_id })).fonts) {
-            fonts.add(`${font.familyName}${font.isCustomFont ? " (web font)" : ""}`);
+            fonts.push({
+                family: font.familyName,
+                postscript_name: font.postScriptName,
+                is_web_font: font.isCustomFont,
+            });
         }
     }
     await session.detach();
-    return [...fonts];
+    return fonts;
+}
+
+/**
+ * The PostScript names of the fonts (e.g. `Lato-Bold`) which Chromium drew the texts which a CSS selector picks with,
+ * each once. This uses Chromium's DevTools protocol.
+ *
+ * @param page The page.
+ * @param selector The CSS selector of the texts.
+ * @returns The names.
+ */
+export async function drawn_postscript_names(page: Page, selector: string): Promise<string[]> {
+    return [...new Set((await drawn_fonts(page, selector)).map((font) => font.postscript_name))];
 }
 
 /**
@@ -117,7 +136,10 @@ async function drawn_fonts(page: Page): Promise<string[]> {
 export async function expect_drawn_in_lato(page: Page, browser_name: string): Promise<void> {
     expect(await font_faces(page)).toEqual([["Lato", "loaded"]]);
     if (browser_name === "chromium") {
-        expect(await drawn_fonts(page)).toEqual(["Lato (web font)"]);
+        const fonts = await drawn_fonts(page, "#somegraphs-graph svg text");
+        expect([...new Set(fonts.map((font) => `${font.family}${font.is_web_font ? " (web font)" : ""}`))]).toEqual([
+            "Lato (web font)",
+        ]);
     } else {
         expect(await page.evaluate(() => document.fonts.check("12px Lato"))).toBe(true);
     }

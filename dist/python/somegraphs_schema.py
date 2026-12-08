@@ -1999,20 +1999,28 @@ class FontConfiguration(SchemaStruct):
 
 class BundledFont(SchemaStruct):
     """
-    A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
-    `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
-    file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
-    `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+    A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the
+    figure's `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a
+    local font file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`,
+    `sha384` or `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+
+    The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a
+    :py:obj:`FontConfiguration`. A family with several faces is bundled as one font per face, all with the same
+    `family`. Bundling the same face of a family (ignoring the case of its name) from two different URLs is an error.
+    The figure loads only the faces its texts use. A text in a face which the figure doesn't bundle is drawn in a face
+    which the browser synthesizes from the nearest bundled face.
     """
 
-    __slots__ = ("family", "url", "integrity")
+    __slots__ = ("family", "url", "integrity", "is_bold", "is_italic")
 
-    _FIELD_NAMES = ("family", "url", "integrity")
+    _FIELD_NAMES = ("family", "url", "integrity", "is_bold", "is_italic")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "family": _check_str,
         "url": _check_str,
         "integrity": _check_maybe_str,
+        "is_bold": _check_bool,
+        "is_italic": _check_bool,
     }
 
     _IS_ABSTRACT = False
@@ -2021,6 +2029,8 @@ class BundledFont(SchemaStruct):
         ("family", _write_str, _read_str),
         ("url", _write_str, _read_str),
         ("integrity", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("is_bold", _write_bool, _read_bool),
+        ("is_italic", _write_bool, _read_bool),
     )
 
     family: str
@@ -2038,10 +2048,24 @@ class BundledFont(SchemaStruct):
     The Subresource Integrity hash of the font file.
     """
 
-    def __init__(self, *, family: str, url: str, integrity: str | None = None) -> None:
+    is_bold: bool
+    """
+    Whether the face is bold.
+    """
+
+    is_italic: bool
+    """
+    Whether the face is italic.
+    """
+
+    def __init__(
+        self, *, family: str, url: str, integrity: str | None = None, is_bold: bool = False, is_italic: bool = False
+    ) -> None:
         setattr(self, "family", family)
         setattr(self, "url", url)
         setattr(self, "integrity", integrity)
+        setattr(self, "is_bold", is_bold)
+        setattr(self, "is_italic", is_italic)
 
 
 class FigureConfiguration(SchemaStruct):

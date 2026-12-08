@@ -6465,165 +6465,6 @@ function place_point_labels_arrays(inputs) {
   ];
 }
 
-// src/render/text_widths.ts
-var MAX_CACHED_WIDTHS = 1e5;
-var text_measurer = null;
-var cached_widths = /* @__PURE__ */ new Map();
-function set_text_measurer(measurer) {
-  text_measurer = measurer;
-  forget_text_widths();
-}
-function forget_text_widths() {
-  cached_widths.clear();
-}
-function text_width(text, font, font_family) {
-  const style = `${font.is_bold ? "b" : "-"}${font.is_italic ? "i" : "-"}`;
-  const key = `${String(font.size)} ${style} ${JSON.stringify(font_family)} ${text}`;
-  let width = cached_widths.get(key);
-  if (width === void 0) {
-    text_measurer ??= canvas_text_measurer();
-    width = text_measurer(text, font, font_family);
-    if (cached_widths.size >= MAX_CACHED_WIDTHS) {
-      cached_widths.clear();
-    }
-    cached_widths.set(key, width);
-  }
-  return width;
-}
-var GENERIC_FONT_FAMILIES = /* @__PURE__ */ new Set([
-  "serif",
-  "sans-serif",
-  "monospace",
-  "cursive",
-  "fantasy",
-  "system-ui",
-  "ui-serif",
-  "ui-sans-serif",
-  "ui-monospace",
-  "ui-rounded",
-  "math",
-  "emoji",
-  "fangsong"
-]);
-var CSS_WIDE_KEYWORDS = /* @__PURE__ */ new Set([
-  "inherit",
-  "initial",
-  "unset",
-  "revert",
-  "revert-layer",
-  "default"
-]);
-var CSS_WHITE_SPACE = /[ \t\n\r\f]+/;
-var CSS_IDENTIFIER = String.raw`(?:--|-?[_a-zA-Z\u0080-\u{10FFFF}])[-\w\u0080-\u{10FFFF}]*`;
-var CSS_STRING = String.raw`"([^"\\\n]*)"|'([^'\\\n]*)'`;
-var FONT_FAMILY_NAME = new RegExp(
-  String.raw`[ \t\n\r\f]*(?:${CSS_STRING}|(${CSS_IDENTIFIER}(?:[ \t\n\r\f]+${CSS_IDENTIFIER})*))[ \t\n\r\f]*(,|$)`,
-  "uy"
-);
-function font_family_names(font_family) {
-  const names = [];
-  FONT_FAMILY_NAME.lastIndex = 0;
-  for (; ; ) {
-    const match = FONT_FAMILY_NAME.exec(font_family);
-    if (match === null) {
-      return null;
-    }
-    const [, double_quoted, single_quoted, identifiers, separator] = match;
-    const quoted = double_quoted ?? single_quoted;
-    if (quoted === void 0) {
-      const words = identifiers.split(CSS_WHITE_SPACE);
-      if (words.some((word) => CSS_WIDE_KEYWORDS.has(word.toLowerCase()))) {
-        return null;
-      }
-      const name = words.join(" ");
-      const is_generic = GENERIC_FONT_FAMILIES.has(name.toLowerCase());
-      names.push({ name: is_generic ? name.toLowerCase() : name, is_generic });
-    } else {
-      names.push({ name: quoted, is_generic: false });
-    }
-    if (separator === "") {
-      return names;
-    }
-  }
-}
-function canvas_text_measurer() {
-  let canvas_context = null;
-  if (typeof document !== "undefined") {
-    canvas_context = document.createElement("canvas").getContext("2d");
-  } else if (typeof OffscreenCanvas !== "undefined") {
-    canvas_context = new OffscreenCanvas(1, 1).getContext("2d");
-  }
-  if (canvas_context === null) {
-    throw new Error("can't measure texts without a canvas: set a text measurer first (see set_text_measurer)");
-  }
-  const context = canvas_context;
-  return (text, font, font_family) => {
-    const style = font.is_italic ? "italic " : "";
-    const weight = font.is_bold ? "bold " : "";
-    context.font = `${style}${weight}${String(font.size)}px ${font_family}`;
-    return context.measureText(text).width;
-  };
-}
-
-// src/render/bundled_fonts.ts
-var FontLoadError = class extends Error {
-  /**
-   * Construct the error of a font.
-   *
-   * @param message What failed.
-   * @param options The error's options (e.g. its cause).
-   */
-  constructor(message, options) {
-    super(message, options);
-    this.name = "FontLoadError";
-  }
-};
-async function fetched_font(font) {
-  let response;
-  try {
-    response = await fetch(font.url, { integrity: font.integrity ?? "", mode: "cors" });
-  } catch (error) {
-    throw new FontLoadError(`can't fetch the font: ${font.url}
-${String(error)}`, { cause: error });
-  }
-  if (!response.ok) {
-    throw new FontLoadError(`can't fetch the font: ${font.url}
-its status is ${String(response.status)}`);
-  }
-  return new Uint8Array(await response.arrayBuffer());
-}
-async function load_fonts(fonts, given_bytes) {
-  if (fonts.length === 0) {
-    return;
-  }
-  const faces = await Promise.all(fonts.map(async (font) => loaded_face(font, given_bytes?.get(font.url))));
-  for (const face of faces) {
-    document.fonts.add(face);
-  }
-  forget_text_widths();
-}
-async function loaded_face(font, bytes) {
-  let source;
-  if (bytes !== void 0) {
-    source = bytes;
-  } else if (font.url.startsWith("file:")) {
-    source = `url("${new URL(font.url).href}")`;
-  } else {
-    source = await fetched_font(font);
-  }
-  const face = new FontFace(font.family, source);
-  try {
-    await face.load();
-  } catch (error) {
-    throw new FontLoadError(`can't load the font: ${font.url}
-${String(error)}`, { cause: error });
-  }
-  return face;
-}
-
-// src/render/common.ts
-var import_color2 = __toESM(require_color(), 1);
-
 // src/schema_support.ts
 var Matrix = class {
   /** The values, in the order of the layout. */
@@ -9070,48 +8911,44 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
       }
       errors++;
     }
+    if (data.is_bold === void 0) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "is_bold" },
+        message: "must have required property 'is_bold'"
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.is_italic === void 0) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "is_italic" },
+        message: "must have required property 'is_italic'"
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
     for (const key0 in data) {
-      if (!(key0 === "family" || key0 === "url" || key0 === "integrity")) {
-        const err3 = {
+      if (!(key0 === "family" || key0 === "url" || key0 === "integrity" || key0 === "is_bold" || key0 === "is_italic")) {
+        const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
           keyword: "additionalProperties",
           params: { additionalProperty: key0 },
           message: "must NOT have additional properties"
-        };
-        if (vErrors === null) {
-          vErrors = [err3];
-        } else {
-          vErrors.push(err3);
-        }
-        errors++;
-      }
-    }
-    if (data.family !== void 0) {
-      if (typeof data.family !== "string") {
-        const err4 = {
-          instancePath: instancePath + "/family",
-          schemaPath: "#/properties/family/type",
-          keyword: "type",
-          params: { type: "string" },
-          message: "must be string"
-        };
-        if (vErrors === null) {
-          vErrors = [err4];
-        } else {
-          vErrors.push(err4);
-        }
-        errors++;
-      }
-    }
-    if (data.url !== void 0) {
-      if (typeof data.url !== "string") {
-        const err5 = {
-          instancePath: instancePath + "/url",
-          schemaPath: "#/properties/url/type",
-          keyword: "type",
-          params: { type: "string" },
-          message: "must be string"
         };
         if (vErrors === null) {
           vErrors = [err5];
@@ -9121,16 +8958,11 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.integrity !== void 0) {
-      let data2 = data.integrity;
-      const _errs7 = errors;
-      let valid1 = false;
-      let passing0 = null;
-      const _errs8 = errors;
-      if (typeof data2 !== "string") {
+    if (data.family !== void 0) {
+      if (typeof data.family !== "string") {
         const err6 = {
-          instancePath: instancePath + "/integrity",
-          schemaPath: "#/properties/integrity/oneOf/0/type",
+          instancePath: instancePath + "/family",
+          schemaPath: "#/properties/family/type",
           keyword: "type",
           params: { type: "string" },
           message: "must be string"
@@ -9142,6 +8974,45 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
         }
         errors++;
       }
+    }
+    if (data.url !== void 0) {
+      if (typeof data.url !== "string") {
+        const err7 = {
+          instancePath: instancePath + "/url",
+          schemaPath: "#/properties/url/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err7];
+        } else {
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+    }
+    if (data.integrity !== void 0) {
+      let data2 = data.integrity;
+      const _errs7 = errors;
+      let valid1 = false;
+      let passing0 = null;
+      const _errs8 = errors;
+      if (typeof data2 !== "string") {
+        const err8 = {
+          instancePath: instancePath + "/integrity",
+          schemaPath: "#/properties/integrity/oneOf/0/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
       var _valid0 = _errs8 === errors;
       if (_valid0) {
         valid1 = true;
@@ -9149,7 +9020,7 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
       }
       const _errs10 = errors;
       if (data2 !== null) {
-        const err7 = {
+        const err9 = {
           instancePath: instancePath + "/integrity",
           schemaPath: "#/properties/integrity/oneOf/1/type",
           keyword: "type",
@@ -9157,9 +9028,9 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
           message: "must be null"
         };
         if (vErrors === null) {
-          vErrors = [err7];
+          vErrors = [err9];
         } else {
-          vErrors.push(err7);
+          vErrors.push(err9);
         }
         errors++;
       }
@@ -9174,7 +9045,7 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
         }
       }
       if (!valid1) {
-        const err8 = {
+        const err10 = {
           instancePath: instancePath + "/integrity",
           schemaPath: "#/properties/integrity/oneOf",
           keyword: "oneOf",
@@ -9182,9 +9053,9 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
           message: "must match exactly one schema in oneOf"
         };
         if (vErrors === null) {
-          vErrors = [err8];
+          vErrors = [err10];
         } else {
-          vErrors.push(err8);
+          vErrors.push(err10);
         }
         errors++;
       } else {
@@ -9198,8 +9069,42 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
         }
       }
     }
+    if (data.is_bold !== void 0) {
+      if (typeof data.is_bold !== "boolean") {
+        const err11 = {
+          instancePath: instancePath + "/is_bold",
+          schemaPath: "#/properties/is_bold/type",
+          keyword: "type",
+          params: { type: "boolean" },
+          message: "must be boolean"
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+    }
+    if (data.is_italic !== void 0) {
+      if (typeof data.is_italic !== "boolean") {
+        const err12 = {
+          instancePath: instancePath + "/is_italic",
+          schemaPath: "#/properties/is_italic/type",
+          keyword: "type",
+          params: { type: "boolean" },
+          message: "must be boolean"
+        };
+        if (vErrors === null) {
+          vErrors = [err12];
+        } else {
+          vErrors.push(err12);
+        }
+        errors++;
+      }
+    }
   } else {
-    const err9 = {
+    const err13 = {
       instancePath,
       schemaPath: "#/type",
       keyword: "type",
@@ -9207,9 +9112,9 @@ function validate65(data, { instancePath = "", parentData, parentDataProperty, r
       message: "must be object"
     };
     if (vErrors === null) {
-      vErrors = [err9];
+      vErrors = [err13];
     } else {
-      vErrors.push(err9);
+      vErrors.push(err13);
     }
     errors++;
   }
@@ -38494,48 +38399,44 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
+    if (data.is_bold === void 0) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "is_bold" },
+        message: "must have required property 'is_bold'"
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.is_italic === void 0) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "is_italic" },
+        message: "must have required property 'is_italic'"
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
     for (const key0 in data) {
-      if (!(key0 === "family" || key0 === "url" || key0 === "integrity")) {
-        const err3 = {
+      if (!(key0 === "family" || key0 === "url" || key0 === "integrity" || key0 === "is_bold" || key0 === "is_italic")) {
+        const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
           keyword: "additionalProperties",
           params: { additionalProperty: key0 },
           message: "must NOT have additional properties"
-        };
-        if (vErrors === null) {
-          vErrors = [err3];
-        } else {
-          vErrors.push(err3);
-        }
-        errors++;
-      }
-    }
-    if (data.family !== void 0) {
-      if (typeof data.family !== "string") {
-        const err4 = {
-          instancePath: instancePath + "/family",
-          schemaPath: "#/properties/family/type",
-          keyword: "type",
-          params: { type: "string" },
-          message: "must be string"
-        };
-        if (vErrors === null) {
-          vErrors = [err4];
-        } else {
-          vErrors.push(err4);
-        }
-        errors++;
-      }
-    }
-    if (data.url !== void 0) {
-      if (typeof data.url !== "string") {
-        const err5 = {
-          instancePath: instancePath + "/url",
-          schemaPath: "#/properties/url/type",
-          keyword: "type",
-          params: { type: "string" },
-          message: "must be string"
         };
         if (vErrors === null) {
           vErrors = [err5];
@@ -38545,16 +38446,11 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
         errors++;
       }
     }
-    if (data.integrity !== void 0) {
-      let data2 = data.integrity;
-      const _errs7 = errors;
-      let valid1 = false;
-      let passing0 = null;
-      const _errs8 = errors;
-      if (typeof data2 !== "string") {
+    if (data.family !== void 0) {
+      if (typeof data.family !== "string") {
         const err6 = {
-          instancePath: instancePath + "/integrity",
-          schemaPath: "#/properties/integrity/oneOf/0/type",
+          instancePath: instancePath + "/family",
+          schemaPath: "#/properties/family/type",
           keyword: "type",
           params: { type: "string" },
           message: "must be string"
@@ -38566,6 +38462,45 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
         }
         errors++;
       }
+    }
+    if (data.url !== void 0) {
+      if (typeof data.url !== "string") {
+        const err7 = {
+          instancePath: instancePath + "/url",
+          schemaPath: "#/properties/url/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err7];
+        } else {
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+    }
+    if (data.integrity !== void 0) {
+      let data2 = data.integrity;
+      const _errs7 = errors;
+      let valid1 = false;
+      let passing0 = null;
+      const _errs8 = errors;
+      if (typeof data2 !== "string") {
+        const err8 = {
+          instancePath: instancePath + "/integrity",
+          schemaPath: "#/properties/integrity/oneOf/0/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
       var _valid0 = _errs8 === errors;
       if (_valid0) {
         valid1 = true;
@@ -38573,7 +38508,7 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
       }
       const _errs10 = errors;
       if (data2 !== null) {
-        const err7 = {
+        const err9 = {
           instancePath: instancePath + "/integrity",
           schemaPath: "#/properties/integrity/oneOf/1/type",
           keyword: "type",
@@ -38581,9 +38516,9 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
           message: "must be null"
         };
         if (vErrors === null) {
-          vErrors = [err7];
+          vErrors = [err9];
         } else {
-          vErrors.push(err7);
+          vErrors.push(err9);
         }
         errors++;
       }
@@ -38598,7 +38533,7 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
         }
       }
       if (!valid1) {
-        const err8 = {
+        const err10 = {
           instancePath: instancePath + "/integrity",
           schemaPath: "#/properties/integrity/oneOf",
           keyword: "oneOf",
@@ -38606,9 +38541,9 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
           message: "must match exactly one schema in oneOf"
         };
         if (vErrors === null) {
-          vErrors = [err8];
+          vErrors = [err10];
         } else {
-          vErrors.push(err8);
+          vErrors.push(err10);
         }
         errors++;
       } else {
@@ -38622,8 +38557,42 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
         }
       }
     }
+    if (data.is_bold !== void 0) {
+      if (typeof data.is_bold !== "boolean") {
+        const err11 = {
+          instancePath: instancePath + "/is_bold",
+          schemaPath: "#/properties/is_bold/type",
+          keyword: "type",
+          params: { type: "boolean" },
+          message: "must be boolean"
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+    }
+    if (data.is_italic !== void 0) {
+      if (typeof data.is_italic !== "boolean") {
+        const err12 = {
+          instancePath: instancePath + "/is_italic",
+          schemaPath: "#/properties/is_italic/type",
+          keyword: "type",
+          params: { type: "boolean" },
+          message: "must be boolean"
+        };
+        if (vErrors === null) {
+          vErrors = [err12];
+        } else {
+          vErrors.push(err12);
+        }
+        errors++;
+      }
+    }
   } else {
-    const err9 = {
+    const err13 = {
       instancePath,
       schemaPath: "#/type",
       keyword: "type",
@@ -38631,9 +38600,9 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
       message: "must be object"
     };
     if (vErrors === null) {
-      vErrors = [err9];
+      vErrors = [err13];
     } else {
-      vErrors.push(err9);
+      vErrors.push(err13);
     }
     errors++;
   }
@@ -64605,19 +64574,28 @@ var BundledFont = class {
   url;
   /** The Subresource Integrity hash of the font file. */
   integrity;
+  /** Whether the face is bold. */
+  is_bold;
+  /** Whether the face is italic. */
+  is_italic;
   /**
    * Construct a {@link BundledFont} from its fields. Each field is checked (and converted) as when it is set.
    *
    * @param options The fields. A field which isn't given has its default.
    */
   constructor(options) {
-    check_options(options, "BundledFont", ["family", "url", "integrity"]);
+    check_options(options, "BundledFont", ["family", "url", "integrity", "is_bold", "is_italic"]);
     this.family = check_string(options.family, "BundledFont.family");
     this.url = check_string(options.url, "BundledFont.url");
     this.integrity = check_maybe(
       options.integrity === void 0 ? null : options.integrity,
       "BundledFont.integrity",
       (value_1, path_1) => check_string(value_1, path_1)
+    );
+    this.is_bold = check_boolean(options.is_bold === void 0 ? false : options.is_bold, "BundledFont.is_bold");
+    this.is_italic = check_boolean(
+      options.is_italic === void 0 ? false : options.is_italic,
+      "BundledFont.is_italic"
     );
   }
   /**
@@ -64630,6 +64608,8 @@ var BundledFont = class {
     check_string(this.family, `${path}.family`);
     check_string(this.url, `${path}.url`);
     check_maybe(this.integrity, `${path}.integrity`, (value_1, path_1) => check_string(value_1, path_1));
+    check_boolean(this.is_bold, `${path}.is_bold`);
+    check_boolean(this.is_italic, `${path}.is_italic`);
   }
 };
 var FigureConfiguration = class {
@@ -70886,7 +70866,9 @@ function write_bundled_font(value, _writer, path) {
       value.integrity,
       `${path}.integrity`,
       (value_1, path_1) => check_string(value_1, path_1)
-    )
+    ),
+    is_bold: check_boolean(value.is_bold, `${path}.is_bold`),
+    is_italic: check_boolean(value.is_italic, `${path}.is_italic`)
   };
 }
 function read_bundled_font(json, _reader, path) {
@@ -70898,7 +70880,9 @@ function read_bundled_font(json, _reader, path) {
       fields.integrity,
       `${path}.integrity`,
       (value_1, path_1) => check_string(value_1, path_1)
-    )
+    ),
+    is_bold: check_boolean(fields.is_bold, `${path}.is_bold`),
+    is_italic: check_boolean(fields.is_italic, `${path}.is_italic`)
   });
 }
 function write_figure_configuration(value, writer, path) {
@@ -74259,7 +74243,7 @@ var FONT_CONFIGURATION_STRUCT = {
 var BUNDLED_FONT_STRUCT = {
   name: "BundledFont",
   type: BundledFont,
-  fields: ["family", "url", "integrity"],
+  fields: ["family", "url", "integrity", "is_bold", "is_italic"],
   build: (fields) => new BundledFont(options_of(fields))
 };
 var FIGURE_CONFIGURATION_STRUCT = {
@@ -74812,6 +74796,9 @@ var SIDE_PLACEMENT_STRUCT = {
   build: (fields) => new SidePlacement(options_of(fields))
 };
 
+// src/render/common.ts
+var import_color2 = __toESM(require_color(), 1);
+
 // src/render/number_texts.ts
 var DIGITS_SEPARATOR = "\u202F";
 function number_text(value, options) {
@@ -74936,6 +74923,108 @@ function separate_digits(text) {
 
 // src/render/validations.ts
 var import_color = __toESM(require_color(), 1);
+
+// src/render/text_widths.ts
+var MAX_CACHED_WIDTHS = 1e5;
+var text_measurer = null;
+var cached_widths = /* @__PURE__ */ new Map();
+function set_text_measurer(measurer) {
+  text_measurer = measurer;
+  forget_text_widths();
+}
+function forget_text_widths() {
+  cached_widths.clear();
+}
+function text_width(text, font, font_family) {
+  const style = `${font.is_bold ? "b" : "-"}${font.is_italic ? "i" : "-"}`;
+  const key = `${String(font.size)} ${style} ${JSON.stringify(font_family)} ${text}`;
+  let width = cached_widths.get(key);
+  if (width === void 0) {
+    text_measurer ??= canvas_text_measurer();
+    width = text_measurer(text, font, font_family);
+    if (cached_widths.size >= MAX_CACHED_WIDTHS) {
+      cached_widths.clear();
+    }
+    cached_widths.set(key, width);
+  }
+  return width;
+}
+var GENERIC_FONT_FAMILIES = /* @__PURE__ */ new Set([
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+  "math",
+  "emoji",
+  "fangsong"
+]);
+var CSS_WIDE_KEYWORDS = /* @__PURE__ */ new Set([
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "revert-layer",
+  "default"
+]);
+var CSS_WHITE_SPACE = /[ \t\n\r\f]+/;
+var CSS_IDENTIFIER = String.raw`(?:--|-?[_a-zA-Z\u0080-\u{10FFFF}])[-\w\u0080-\u{10FFFF}]*`;
+var CSS_STRING = String.raw`"([^"\\\n]*)"|'([^'\\\n]*)'`;
+var FONT_FAMILY_NAME = new RegExp(
+  String.raw`[ \t\n\r\f]*(?:${CSS_STRING}|(${CSS_IDENTIFIER}(?:[ \t\n\r\f]+${CSS_IDENTIFIER})*))[ \t\n\r\f]*(,|$)`,
+  "uy"
+);
+function font_family_names(font_family) {
+  const names = [];
+  FONT_FAMILY_NAME.lastIndex = 0;
+  for (; ; ) {
+    const match = FONT_FAMILY_NAME.exec(font_family);
+    if (match === null) {
+      return null;
+    }
+    const [, double_quoted, single_quoted, identifiers, separator] = match;
+    const quoted = double_quoted ?? single_quoted;
+    if (quoted === void 0) {
+      const words = identifiers.split(CSS_WHITE_SPACE);
+      if (words.some((word) => CSS_WIDE_KEYWORDS.has(word.toLowerCase()))) {
+        return null;
+      }
+      const name = words.join(" ");
+      const is_generic = GENERIC_FONT_FAMILIES.has(name.toLowerCase());
+      names.push({ name: is_generic ? name.toLowerCase() : name, is_generic });
+    } else {
+      names.push({ name: quoted, is_generic: false });
+    }
+    if (separator === "") {
+      return names;
+    }
+  }
+}
+function canvas_text_measurer() {
+  let canvas_context = null;
+  if (typeof document !== "undefined") {
+    canvas_context = document.createElement("canvas").getContext("2d");
+  } else if (typeof OffscreenCanvas !== "undefined") {
+    canvas_context = new OffscreenCanvas(1, 1).getContext("2d");
+  }
+  if (canvas_context === null) {
+    throw new Error("can't measure texts without a canvas: set a text measurer first (see set_text_measurer)");
+  }
+  const context = canvas_context;
+  return (text, font, font_family) => {
+    const style = font.is_italic ? "italic " : "";
+    const weight = font.is_bold ? "bold " : "";
+    context.font = `${style}${weight}${String(font.size)}px ${font_family}`;
+    return context.measureText(text).width;
+  };
+}
+
+// src/render/validations.ts
 var InvalidGraphError = class extends Error {
   /** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
   path;
@@ -75782,6 +75871,12 @@ function validate_font_configuration(where, font) {
 function is_default_font(font, default_font) {
   return font.size === default_font.size && font.is_bold === default_font.is_bold && font.is_italic === default_font.is_italic;
 }
+function face_name(font) {
+  if (font.is_bold) {
+    return font.is_italic ? "bold italic" : "bold";
+  }
+  return font.is_italic ? "italic" : "regular";
+}
 function validate_figure_configuration(where, figure) {
   validate_margins_configuration([...where, "margins"], figure.margins);
   for (const [field, size] of [
@@ -75805,8 +75900,29 @@ and ${location([...where, "data_size", dimension])}`
   validate_is_color([...where, "background_color"], figure.background_color);
   validate_is_color([...where, "paper_color"], figure.paper_color);
   validate_is_font_family([...where, "font_family"], figure.font_family);
-  figure.fonts.forEach((font, index) => {
-    validate_bundled_font([...where, "fonts", index], font);
+  validate_bundled_fonts([...where, "fonts"], figure.fonts);
+}
+function validate_bundled_fonts(where, fonts) {
+  const face_indices = /* @__PURE__ */ new Map();
+  fonts.forEach((font, index) => {
+    validate_bundled_font([...where, index], font);
+    const key = `${font.family.toLowerCase()}
+${face_name(font)}`;
+    const face_index = face_indices.get(key);
+    if (face_index === void 0) {
+      face_indices.set(key, index);
+      return;
+    }
+    const face_url = fonts[face_index].url;
+    if (face_url !== font.url) {
+      const url_where = [...where, index, "url"];
+      throw new InvalidGraphError(
+        url_where,
+        `can't specify both ${location([...where, face_index, "url"])}: ${face_url}
+and ${location(url_where)}: ${font.url}
+for the ${face_name(font)} face of the font family: ${font.family}`
+      );
+    }
   });
 }
 var INTEGRITY_HASH = /^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$/;
@@ -76438,6 +76554,91 @@ function joined_hover(first_hover, second_hover) {
   } else {
     return `${first_hover}<br>${added_lines.join("<br>")}`;
   }
+}
+
+// src/render/bundled_fonts.ts
+var FontLoadError = class extends Error {
+  /**
+   * Construct the error of a font.
+   *
+   * @param message What failed.
+   * @param options The error's options (e.g. its cause).
+   */
+  constructor(message, options) {
+    super(message, options);
+    this.name = "FontLoadError";
+  }
+};
+function used_fonts(graph) {
+  const faces = /* @__PURE__ */ new Set([face_name({ is_bold: false, is_italic: false })]);
+  add_used_faces(graph.configuration, faces);
+  return graph.configuration.figure.fonts.filter((font) => faces.has(face_name(font)));
+}
+function add_used_faces(value, faces) {
+  if (value instanceof FontConfiguration) {
+    faces.add(face_name(value));
+  } else if (Array.isArray(value)) {
+    for (const element of value) {
+      add_used_faces(element, faces);
+    }
+  } else if (typeof value === "object" && value !== null && !ArrayBuffer.isView(value)) {
+    const fields = value;
+    for (const name of Object.keys(value)) {
+      add_used_faces(fields[name], faces);
+    }
+    for (let prototype = Object.getPrototypeOf(value); prototype !== null && prototype !== Object.prototype; prototype = Object.getPrototypeOf(prototype)) {
+      for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(prototype))) {
+        if (descriptor.get !== void 0) {
+          add_used_faces(fields[name], faces);
+        }
+      }
+    }
+  }
+}
+async function fetched_font(font) {
+  let response;
+  try {
+    response = await fetch(font.url, { integrity: font.integrity ?? "", mode: "cors" });
+  } catch (error) {
+    throw new FontLoadError(`can't fetch the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  if (!response.ok) {
+    throw new FontLoadError(`can't fetch the font: ${font.url}
+its status is ${String(response.status)}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+async function load_fonts(fonts, given_bytes) {
+  if (fonts.length === 0) {
+    return;
+  }
+  const faces = await Promise.all(fonts.map(async (font) => loaded_face(font, given_bytes?.get(font.url))));
+  for (const face of faces) {
+    document.fonts.add(face);
+  }
+  forget_text_widths();
+}
+async function loaded_face(font, bytes) {
+  let source;
+  if (bytes !== void 0) {
+    source = bytes;
+  } else if (font.url.startsWith("file:")) {
+    source = `url("${new URL(font.url).href}")`;
+  } else {
+    source = await fetched_font(font);
+  }
+  const face = new FontFace(font.family, source, {
+    weight: font.is_bold ? "bold" : "normal",
+    style: font.is_italic ? "italic" : "normal"
+  });
+  try {
+    await face.load();
+  } catch (error) {
+    throw new FontLoadError(`can't load the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  return face;
 }
 
 // src/render/utilities.ts
@@ -84462,7 +84663,7 @@ async function graph_to_html(graph, assets, options = {}) {
   if (is_standalone) {
     values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
     values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
-    values.FONTS = page_fonts(await checked_fonts(graph.configuration.figure.fonts, assets.fonts));
+    values.FONTS = page_fonts(await checked_fonts(graph, assets.fonts));
   }
   const kind = is_standalone ? "standalone" : "small";
   let page = assets.template;
@@ -84493,12 +84694,10 @@ function inline_script(name, script) {
   }
   return script;
 }
-async function checked_fonts(fonts, given_bytes) {
-  fonts.forEach((font, index) => {
-    validate_bundled_font(["configuration", "figure", "fonts", index], font);
-  });
+async function checked_fonts(graph, given_bytes) {
+  validate_bundled_fonts(["configuration", "figure", "fonts"], graph.configuration.figure.fonts);
   const checked = /* @__PURE__ */ new Map();
-  for (const font of fonts) {
+  for (const font of used_fonts(graph)) {
     let bytes = given_bytes?.get(font.url) ?? checked.get(font.url);
     if (bytes === void 0) {
       if (font.url.startsWith("file:")) {
@@ -84650,7 +84849,7 @@ async function show_graph(element, graph, options = {}) {
   const is_stale = () => latest_calls.get(element) !== call;
   try {
     validate_graph(graph);
-    await load_fonts(graph.configuration.figure.fonts, options.fonts);
+    await load_fonts(used_fonts(graph), options.fonts);
     const placed_options = graph instanceof HeatmapGraph && options.placement === void 0 ? { ...options, placement: await place_heatmap(graph) } : options;
     if (is_stale()) {
       return STALE_GRAPH;
@@ -85000,7 +85199,7 @@ function read_page_graph() {
       "placement"
     );
   }
-  const fonts = held_fonts(graph.configuration.figure.fonts);
+  const fonts = held_fonts(used_fonts(graph));
   if (fonts !== null) {
     options.fonts = fonts;
   }

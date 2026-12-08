@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { buildSync } from "esbuild";
 
 import { FigureConfiguration, FontConfiguration } from "../src/schema/types.ts";
-import { type FacesPaths, harfbuzz_text_width, LATO_FONT, LATO_PATHS, register_fonts } from "../test/text_measurer.ts";
+import { type FacesPaths, harfbuzz_text_width, LATO_FONTS, LATO_PATHS, register_fonts } from "../test/text_measurer.ts";
 
 // The default font family of a figure.
 const FONT_FAMILY = new FigureConfiguration().font_family;
@@ -151,7 +151,7 @@ test("HarfBuzz measures as Chromium does in the faces of Lato 2.015, except for 
         );
     });
     await page.setContent(`<!doctype html><style>${faces_rules.join("\n")}</style><body></body>`);
-    register_fonts([LATO_FONT]);
+    register_fonts(Object.values(LATO_FONTS));
     // The unknown differences of each face: each text, and how much Chromium's width exceeds HarfBuzz's.
     const differences_per_face: Record<string, (readonly [string, number])[]> = {};
     for (const { is_bold, is_italic, css, path_field } of FACES) {
@@ -166,7 +166,10 @@ test("HarfBuzz measures as Chromium does in the faces of Lato 2.015, except for 
         const known_differences = KNOWN_DIFFERENCES[path_field];
         differences_per_face[path_field] = MEASURED_TEXTS.map(
             (text, index) =>
-                [text, (widths[index] as number) - harfbuzz_text_width(text, face_font, LATO_FONT.family)] as const,
+                [
+                    text,
+                    (widths[index] as number) - harfbuzz_text_width(text, face_font, LATO_FONTS.regular.family),
+                ] as const,
         ).filter(([text, difference]) => Math.abs(difference - (known_differences.get(text) ?? 0)) >= WIDTH_TOLERANCE);
     }
     expect(differences_per_face).toEqual({ regular: [], bold: [], italic: [], bold_italic: [] });

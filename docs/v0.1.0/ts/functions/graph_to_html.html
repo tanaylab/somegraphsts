@@ -19,12 +19,13 @@
 which shows the graph through <a href="show_graph.html" class="tsd-kind-function">show_graph</a>. Any error (e.g. an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>) is shown in the
 page, in the error box of <a href="show_error.html" class="tsd-kind-function">show_error</a>.</p>
 <p>A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
-bundles (see <code>FigureConfiguration.fonts</code>). The bytes of a <code>file:</code> font must be given. Those of an <code>https:</code> font are
-fetched, unless they are given. The bytes of each font with an integrity are checked against it.</p>
+bundles (see <code>FigureConfiguration.fonts</code>) and its texts use (see <code>BundledFont</code>). The bytes of a <code>file:</code> font must be
+given. Those of an <code>https:</code> font are fetched, unless they are given. The bytes of each font with an integrity are
+checked against it.</p>
 <p>A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
 pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
 for the standalone page instead. The box looks as that of <a href="show_error.html" class="tsd-kind-function">show_error</a>, since the template holds a copy of its
-code. A small page holds no font: it loads the figure's fonts from their URLs when it shows the graph (see
+code. A small page holds no font: it loads the figure's used fonts from their URLs when it shows the graph (see
 <a href="show_graph.html" class="tsd-kind-function">show_graph</a>).</p>
 <p>A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
 fonts.</p>

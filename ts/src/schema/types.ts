@@ -508,10 +508,16 @@ export interface FontConfigurationOptions {
 }
 
 /**
- * A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
- * `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
- * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
- * `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+ * A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the
+ * figure's `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local
+ * font file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384`
+ * or `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+ *
+ * The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a {@link
+ * FontConfiguration}. A family with several faces is bundled as one font per face, all with the same `family`. Bundling
+ * the same face of a family (ignoring the case of its name) from two different URLs is an error. The figure loads only
+ * the faces its texts use. A text in a face which the figure doesn't bundle is drawn in a face which the browser
+ * synthesizes from the nearest bundled face.
  */
 export class BundledFont {
     /** The name of the font's family. */
@@ -523,19 +529,30 @@ export class BundledFont {
     /** The Subresource Integrity hash of the font file. */
     integrity: string | null;
 
+    /** Whether the face is bold. */
+    is_bold: boolean;
+
+    /** Whether the face is italic. */
+    is_italic: boolean;
+
     /**
      * Construct a {@link BundledFont} from its fields. Each field is checked (and converted) as when it is set.
      *
      * @param options The fields. A field which isn't given has its default.
      */
     constructor(options: BundledFontOptions) {
-        check_options(options, "BundledFont", ["family", "url", "integrity"]);
+        check_options(options, "BundledFont", ["family", "url", "integrity", "is_bold", "is_italic"]);
         this.family = check_string(options.family, "BundledFont.family");
         this.url = check_string(options.url, "BundledFont.url");
         this.integrity = check_maybe(
             options.integrity === undefined ? null : options.integrity,
             "BundledFont.integrity",
             (value_1, path_1) => check_string(value_1, path_1),
+        );
+        this.is_bold = check_boolean(options.is_bold === undefined ? false : options.is_bold, "BundledFont.is_bold");
+        this.is_italic = check_boolean(
+            options.is_italic === undefined ? false : options.is_italic,
+            "BundledFont.is_italic",
         );
     }
 
@@ -549,6 +566,8 @@ export class BundledFont {
         check_string(this.family, `${path}.family`);
         check_string(this.url, `${path}.url`);
         check_maybe(this.integrity, `${path}.integrity`, (value_1, path_1) => check_string(value_1, path_1));
+        check_boolean(this.is_bold, `${path}.is_bold`);
+        check_boolean(this.is_italic, `${path}.is_italic`);
     }
 }
 
@@ -560,6 +579,10 @@ export interface BundledFontOptions {
     url: string;
     /** The Subresource Integrity hash of the font file. */
     integrity?: string | null;
+    /** Whether the face is bold. */
+    is_bold?: boolean;
+    /** Whether the face is italic. */
+    is_italic?: boolean;
 }
 
 /**
@@ -9839,7 +9862,9 @@ export type FontConfigurationInput =
 
 /** A {@link BundledFont}, an array of its fields in order, or an object of them. */
 export type BundledFontInput =
-    BundledFont | readonly [family: string, url: string, integrity: string | null] | BundledFontOptions;
+    | BundledFont
+    | readonly [family: string, url: string, integrity: string | null, is_bold: boolean, is_italic: boolean]
+    | BundledFontOptions;
 
 /** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
 export type FigureConfigurationInput =
@@ -10548,6 +10573,8 @@ function write_bundled_font(value: BundledFont, _writer: WireWriter, path: strin
         integrity: check_maybe(value.integrity, `${path}.integrity`, (value_1, path_1) =>
             check_string(value_1, path_1),
         ),
+        is_bold: check_boolean(value.is_bold, `${path}.is_bold`),
+        is_italic: check_boolean(value.is_italic, `${path}.is_italic`),
     };
 }
 
@@ -10560,6 +10587,8 @@ function read_bundled_font(json: unknown, _reader: WireReader, path: string): Bu
         integrity: check_maybe(fields.integrity, `${path}.integrity`, (value_1, path_1) =>
             check_string(value_1, path_1),
         ),
+        is_bold: check_boolean(fields.is_bold, `${path}.is_bold`),
+        is_italic: check_boolean(fields.is_italic, `${path}.is_italic`),
     });
 }
 
@@ -14193,7 +14222,7 @@ const FONT_CONFIGURATION_STRUCT: StructShape<FontConfiguration> = {
 const BUNDLED_FONT_STRUCT: StructShape<BundledFont> = {
     name: "BundledFont",
     type: BundledFont,
-    fields: ["family", "url", "integrity"],
+    fields: ["family", "url", "integrity", "is_bold", "is_italic"],
     build: (fields) => new BundledFont(options_of(fields)),
 };
 

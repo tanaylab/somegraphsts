@@ -1,13 +1,27 @@
-// Stubs of a page's fonts, for the tests of the fonts which a figure bundles: `fetch`, which serves Lato 2.015's URL
-// from its local file and fails for any other URL; `FontFace`, whose faces load unless their family is
-// `BROKEN_FAMILY`; and the page's font set (`document.fonts`). Each records what it is asked to do in `font_events`.
+// Stubs of a page's fonts, for the tests of the fonts which a figure bundles: `fetch`, which serves the URLs of the
+// faces of Lato 2.015 from their local files and fails for any other URL; `FontFace`, whose faces load unless their
+// family is `BROKEN_FAMILY`; and the page's font set (`document.fonts`). Each records what it is asked to do in
+// `font_events`.
 
 import { readFileSync } from "node:fs";
 
-import { LATO_FONT, LATO_WOFF2_PATH } from "./text_measurer.ts";
+import { FACE_FIELDS, type FacesPaths, LATO_FONTS, LATO_WOFF2_PATHS } from "./text_measurer.ts";
 
-/** The bytes of the WOFF2 of Lato 2.015, which the stub `fetch` serves at its URL. */
-export const LATO_BYTES = new Uint8Array(readFileSync(LATO_WOFF2_PATH));
+/** The bytes of the WOFF2 of each face of Lato 2.015, which the stub `fetch` serves at its URL. */
+export const LATO_FACES_BYTES: Readonly<Record<keyof FacesPaths, Uint8Array<ArrayBuffer>>> = {
+    regular: new Uint8Array(readFileSync(LATO_WOFF2_PATHS.regular)),
+    bold: new Uint8Array(readFileSync(LATO_WOFF2_PATHS.bold)),
+    italic: new Uint8Array(readFileSync(LATO_WOFF2_PATHS.italic)),
+    bold_italic: new Uint8Array(readFileSync(LATO_WOFF2_PATHS.bold_italic)),
+};
+
+/** The bytes of the WOFF2 of the regular face of Lato 2.015. */
+export const LATO_BYTES = LATO_FACES_BYTES.regular;
+
+// The bytes which the stub `fetch` serves, by their URLs.
+const SERVED_BYTES: ReadonlyMap<string, Uint8Array<ArrayBuffer>> = new Map(
+    FACE_FIELDS.map((field) => [LATO_FONTS[field].url, LATO_FACES_BYTES[field]]),
+);
 
 /** The family of the faces which fail to load. */
 export const BROKEN_FAMILY = "Broken";
@@ -15,14 +29,18 @@ export const BROKEN_FAMILY = "Broken";
 /** What the stubs were asked to do, in order. */
 export const font_events: string[] = [];
 
-// A stub `FontFace`, which records its source.
+// A stub `FontFace`, which records its source, and its weight and style.
 class StubFontFace {
     readonly family: string;
 
-    constructor(family: string, source: string | Uint8Array) {
+    constructor(
+        family: string,
+        source: string | Uint8Array,
+        descriptors: { readonly weight: string; readonly style: string },
+    ) {
         this.family = family;
         const source_text = typeof source === "string" ? source : `of ${String(source.length)} bytes`;
-        font_events.push(`face ${family} ${source_text}`);
+        font_events.push(`face ${family} (${descriptors.weight} ${descriptors.style}) ${source_text}`);
     }
 
     load(): Promise<this> {
@@ -40,12 +58,11 @@ export const STUB_FONT_SET = {
     },
 };
 
-// A stub `fetch`, which serves Lato's URL, and fails for any other URL.
+// A stub `fetch`, which serves the URLs of Lato's faces, and fails for any other URL.
 function stub_fetch(url: string, options?: RequestInit): Promise<Response> {
     font_events.push(`fetch ${url} ${JSON.stringify(options)}`);
-    return url === LATO_FONT.url
-        ? Promise.resolve(new Response(LATO_BYTES))
-        : Promise.reject(new TypeError("fetch failed"));
+    const bytes = SERVED_BYTES.get(url);
+    return bytes === undefined ? Promise.reject(new TypeError("fetch failed")) : Promise.resolve(new Response(bytes));
 }
 
 // The globals which the stubs replace.

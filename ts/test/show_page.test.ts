@@ -24,11 +24,12 @@ import {
     font_events,
     install_font_stubs,
     LATO_BYTES,
+    LATO_FACES_BYTES,
     remove_font_stubs,
     STUB_FONT_SET,
 } from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, read_invalid_fixture, wire_case_value } from "./parity_fixtures.ts";
-import { LATO_FONT } from "./text_measurer.ts";
+import { LATO_FONTS } from "./text_measurer.ts";
 
 // The calls of Plotly by a test's page, in order.
 const events: string[] = [];
@@ -103,10 +104,10 @@ function fixture_graph(name: string): DrawnGraph {
     return wire_case_value(read_graph_input(name)) as DrawnGraph;
 }
 
-// A points graph which bundles Lato.
+// A points graph which bundles the regular face of Lato.
 function lato_graph(): DrawnGraph {
     const graph = fixture_graph("points");
-    graph.configuration.figure.fonts = [LATO_FONT];
+    graph.configuration.figure.fonts = [LATO_FONTS.regular];
     return graph;
 }
 
@@ -170,9 +171,36 @@ describe("show_page", () => {
 
     it("loads the fonts of a standalone page from their bytes in the page", async () => {
         const graph = lato_graph();
-        fill_page(page_message(to_wire(graph)), "null", page_fonts(new Map([[LATO_FONT.url, LATO_BYTES]])));
+        fill_page(page_message(to_wire(graph)), "null", page_fonts(new Map([[LATO_FONTS.regular.url, LATO_BYTES]])));
         await show_page();
-        assert.deepEqual(font_events, [`face Lato of ${String(LATO_BYTES.length)} bytes`, "load Lato", "add Lato"]);
+        assert.deepEqual(font_events, [
+            `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
+            "load Lato",
+            "add Lato",
+        ]);
+        assert.deepEqual(events, [drawn_event(graph)]);
+    });
+
+    it("loads only the fonts which the figure uses, of which a standalone page holds the bytes", async () => {
+        const graph = fixture_graph("points");
+        graph.configuration.figure.fonts = Object.values(LATO_FONTS);
+        const fonts = new Map([
+            [LATO_FONTS.regular.url, LATO_FACES_BYTES.regular],
+            [LATO_FONTS.bold.url, LATO_FACES_BYTES.bold],
+        ]);
+        fill_page(page_message(to_wire(graph)), "null", page_fonts(fonts));
+        await show_page();
+        assert.deepEqual(
+            font_events.sort(),
+            [
+                `face Lato (bold normal) of ${String(LATO_FACES_BYTES.bold.length)} bytes`,
+                `face Lato (normal normal) of ${String(LATO_FACES_BYTES.regular.length)} bytes`,
+                "load Lato",
+                "load Lato",
+                "add Lato",
+                "add Lato",
+            ].sort(),
+        );
         assert.deepEqual(events, [drawn_event(graph)]);
     });
 
@@ -181,8 +209,8 @@ describe("show_page", () => {
         fill_page(page_message(to_wire(graph)), "null");
         await show_page();
         assert.deepEqual(font_events, [
-            fetch_event(LATO_FONT.url, LATO_FONT.integrity as string),
-            `face Lato of ${String(LATO_BYTES.length)} bytes`,
+            fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
+            `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
             "load Lato",
             "add Lato",
         ]);
@@ -195,7 +223,7 @@ describe("show_page", () => {
         assert.equal(
             await expect_shown_error(
                 element,
-                new FontLoadError(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
+                new FontLoadError(`can't fetch the font: ${LATO_FONTS.regular.url}\nits status is 404`),
             ),
             "A font of the graph can't be loaded.",
         );
@@ -206,7 +234,7 @@ describe("show_page", () => {
         const graph_message = page_message(to_wire(lato_graph()));
         await expect_shown_error(
             fill_page(graph_message, "null", "{}"),
-            new Error(`the page has no bytes of the font: ${LATO_FONT.url}`),
+            new Error(`the page has no bytes of the font: ${LATO_FONTS.regular.url}`),
         );
         await expect_shown_error(
             fill_page(graph_message, "null", "[]"),

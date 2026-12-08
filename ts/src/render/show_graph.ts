@@ -1,10 +1,10 @@
-// Showing a graph in a page: loading the fonts its figure bundles, drawing its figure with Plotly at the size of an
-// element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the labels
-// of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a pan
-// shows. Also showing why a graph can't be drawn, in a box in the element.
+// Showing a graph in a page: loading the bundled fonts its figure uses, drawing its figure with Plotly at the size of
+// an element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the
+// labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
+// pan shows. Also showing why a graph can't be drawn, in a box in the element.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
-import { FontLoadError, load_fonts } from "./bundled_fonts.ts";
+import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, PlotlyPointNumber, PointHover, Range, Size, TraceHover } from "./common.ts";
 import { error_box } from "./error_box.ts";
 import {
@@ -191,10 +191,11 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
 
 /**
  * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
- * bundles (see `FigureConfiguration.fonts`) are loaded into the page: from their bytes if the options give them, else
- * from their URLs. An `https:` font is fetched, and checked against its integrity. A `file:` font is loaded from its
- * file, without a check, since a page can't fetch a `file:` URL. A heatmap graph without a placement in the options is
- * placed by {@link place_heatmap}. Then the graph is drawn, measuring its texts in these fonts.
+ * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`) are loaded into the page: from their
+ * bytes if the options give them, else from their URLs. An `https:` font is fetched, and checked against its
+ * integrity. A `file:` font is loaded from its file, without a check, since a page can't fetch a `file:` URL. A heatmap
+ * graph without a placement in the options is placed by {@link place_heatmap}. Then the graph is drawn, measuring its
+ * texts in these fonts.
  *
  * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
  * the element's client size (inside its borders), but never less than the graph needs (see the `size` of
@@ -251,7 +252,7 @@ export async function show_graph(
     const is_stale = (): boolean => latest_calls.get(element) !== call;
     try {
         validate_graph(graph);
-        await load_fonts(graph.configuration.figure.fonts, options.fonts);
+        await load_fonts(used_fonts(graph), options.fonts);
         const placed_options =
             graph instanceof HeatmapGraph && options.placement === undefined
                 ? { ...options, placement: await place_heatmap(graph) }

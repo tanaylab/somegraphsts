@@ -130,7 +130,13 @@
                 "legends_gap": 10,
                 "font_family": "\"Local Sans\", sans-serif",
                 "fonts": [
-                    { "family": "Local Sans", "url": "file:///usr/share/fonts/local-sans.ttf", "integrity": null }
+                    {
+                        "family": "Local Sans",
+                        "url": "file:///usr/share/fonts/local-sans-bold-italic.ttf",
+                        "integrity": null,
+                        "is_bold": true,
+                        "is_italic": true
+                    }
                 ]
             },
             "entries": {

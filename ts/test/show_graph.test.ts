@@ -33,11 +33,12 @@ import {
     font_events,
     install_font_stubs,
     LATO_BYTES,
+    LATO_FACES_BYTES,
     remove_font_stubs,
     STUB_FONT_SET,
 } from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, read_invalid_fixture, wire_case_value } from "./parity_fixtures.ts";
-import { harfbuzz_text_width, LATO_FONT } from "./text_measurer.ts";
+import { type FacesPaths, harfbuzz_text_width, LATO_FONTS } from "./text_measurer.ts";
 
 // A call of the stub Plotly: its name and its arguments.
 type PlotlyCall = readonly [string, ...unknown[]];
@@ -300,7 +301,7 @@ describe("show_graph", () => {
         const calls: PlotlyCall[] = [];
         const graph = wire_case_value(read_invalid_fixture("points.invalid.continuous.explicit"));
         assert.ok(graph instanceof PointsGraph);
-        graph.configuration.figure.fonts = [LATO_FONT];
+        graph.configuration.figure.fonts = [LATO_FONTS.regular];
         await assert.rejects(
             show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly(calls) }),
             InvalidGraphError,
@@ -508,7 +509,7 @@ describe("show_graph", () => {
             const HELD_FONT = new BundledFont({
                 family: "Held Font",
                 url: "https://fonts.example/held.woff2",
-                integrity: LATO_FONT.integrity,
+                integrity: LATO_FONTS.regular.integrity,
             });
 
             // The error of closing a shown graph which a later call replaced.
@@ -643,7 +644,7 @@ describe("show_graph", () => {
         const GIVEN_FONT = new BundledFont({
             family: "Given Font",
             url: "https://fonts.example/given.woff2",
-            integrity: LATO_FONT.integrity,
+            integrity: LATO_FONTS.regular.integrity,
         });
 
         // A points graph which bundles fonts.
@@ -682,7 +683,7 @@ describe("show_graph", () => {
 
         it("loads the fonts into the page before drawing: from given bytes, fetched, or from a file", async () => {
             const calls: PlotlyCall[] = [];
-            const graph = fonts_graph([LATO_FONT, FILE_FONT, GIVEN_FONT]);
+            const graph = fonts_graph([LATO_FONTS.regular, FILE_FONT, GIVEN_FONT]);
             await show_graph(new StubElement(640, 480).element, graph, {
                 plotly: recording_plotly(calls),
                 fonts: new Map([[GIVEN_FONT.url, new Uint8Array([1, 2, 3])]]),
@@ -691,10 +692,10 @@ describe("show_graph", () => {
             assert.deepEqual(
                 font_events.filter((event) => !is_ordered(event)).sort(),
                 [
-                    fetch_event(LATO_FONT.url, LATO_FONT.integrity as string),
-                    `face Lato of ${String(LATO_BYTES.length)} bytes`,
-                    'face File Font url("file:///fonts/a%20%22b%22.ttf")',
-                    "face Given Font of 3 bytes",
+                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
+                    `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
+                    'face File Font (normal normal) url("file:///fonts/a%20%22b%22.ttf")',
+                    "face Given Font (normal normal) of 3 bytes",
                     "load Lato",
                     "load File Font",
                     "load Given Font",
@@ -709,11 +710,36 @@ describe("show_graph", () => {
             assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
         });
 
+        it("loads only the faces which the texts use, each with its weight and style", async () => {
+            // The events of making the faces of the fonts, sorted.
+            const face_events = (): string[] => font_events.filter((event) => event.startsWith("face ")).sort();
+            // The event of making a face of Lato, with its weight and style.
+            const lato_event = (descriptors: string, face: keyof FacesPaths): string =>
+                `face Lato (${descriptors}) of ${String(LATO_FACES_BYTES[face].length)} bytes`;
+            const graph = fonts_graph(Object.values(LATO_FONTS));
+            await show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) });
+            assert.deepEqual(face_events(), [
+                lato_event("bold normal", "bold"),
+                lato_event("normal normal", "regular"),
+            ]);
+
+            // The figure's title isn't shown (the graph has none), but its face is still used.
+            font_events.length = 0;
+            assert.equal(graph.data.figure_title, null);
+            graph.configuration.figure.title_font.is_italic = true;
+            await show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) });
+            assert.deepEqual(face_events(), [
+                lato_event("bold italic", "bold_italic"),
+                lato_event("bold normal", "bold"),
+                lato_event("normal normal", "regular"),
+            ]);
+        });
+
         it("fails, drawing nothing, if a font can't be fetched or loaded", async () => {
             const missing_font = new BundledFont({
                 family: "Missing Font",
                 url: "https://fonts.example/missing.woff2",
-                integrity: LATO_FONT.integrity,
+                integrity: LATO_FONTS.regular.integrity,
             });
             await expect_font_error(
                 missing_font,
@@ -731,8 +757,8 @@ describe("show_graph", () => {
             );
             globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
             await expect_font_error(
-                LATO_FONT,
-                new FontLoadError(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
+                LATO_FONTS.regular,
+                new FontLoadError(`can't fetch the font: ${LATO_FONTS.regular.url}\nits status is 404`),
             );
         });
 
@@ -753,7 +779,7 @@ describe("show_graph", () => {
                     return n_measured - n_measured_before;
                 };
                 assert.equal(await probe_measurements(fonts_graph([])), 0);
-                assert.equal(await probe_measurements(fonts_graph([LATO_FONT])), 1);
+                assert.equal(await probe_measurements(fonts_graph([LATO_FONTS.regular])), 1);
             } finally {
                 set_text_measurer(harfbuzz_text_width);
             }

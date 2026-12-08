@@ -18,10 +18,9 @@ import {
     bundle_lato,
     type FacesPaths,
     harfbuzz_text_width,
-    LATO_FONT,
+    LATO_FONTS,
     LATO_PATH,
     LATO_PATHS,
-    LATO_URL,
     register_fonts,
 } from "./text_measurer.ts";
 
@@ -31,14 +30,20 @@ const FONT_FAMILY = new FigureConfiguration().font_family;
 // A regular font of 12 pixels.
 const FONT_12 = new FontConfiguration({ size: 12 });
 
+// A bold font of 12 pixels.
+const BOLD_12 = new FontConfiguration({ size: 12, is_bold: true });
+
+// An italic font of 12 pixels.
+const ITALIC_12 = new FontConfiguration({ size: 12, is_italic: true });
+
 // The width of "Hello World" at 12 pixels in Liberation Sans, which Chromium measures (to 2 decimals).
 const HELLO_WORLD_ARIAL_WIDTH = 61.8;
 
 // The fonts of 12 pixels of the 4 faces, by the names of their fields in a `FacesPaths`.
 const FACES_FONTS: readonly (readonly [keyof FacesPaths, FontConfiguration])[] = [
     ["regular", FONT_12],
-    ["bold", new FontConfiguration({ size: 12, is_bold: true })],
-    ["italic", new FontConfiguration({ size: 12, is_italic: true })],
+    ["bold", BOLD_12],
+    ["italic", ITALIC_12],
     ["bold_italic", new FontConfiguration({ size: 12, is_bold: true, is_italic: true })],
 ];
 
@@ -90,20 +95,20 @@ describe("harfbuzz_text_width", () => {
     });
 
     it("measures a registered family in its font", () => {
-        register_fonts([LATO_FONT]);
+        register_fonts([LATO_FONTS.regular]);
         const width = harfbuzz_text_width("Hello World", FONT_12, "Lato, sans-serif");
         assert.notEqual(width, harfbuzz_text_width("Hello World", FONT_12, FONT_FAMILY));
         assert.equal(harfbuzz_text_width("Hello World", FONT_12, '"LATO"'), width);
-        register_fonts([LATO_FONT]);
+        register_fonts([LATO_FONTS.regular]);
         assert.equal(harfbuzz_text_width("Hello World", FONT_12, "Lato"), width);
     });
 
     it("measures a bold or italic text of the bundled Lato in its matching face", () => {
-        register_fonts([LATO_FONT]);
+        register_fonts(Object.values(LATO_FONTS));
         assert_faces("Lato", LATO_PATHS);
     });
 
-    it("registers a local font by its file URL, with or without its integrity, which shapes all its faces", () => {
+    it("registers a local font by its file URL, with or without its integrity, as its own face only", () => {
         const url = pathToFileURL(ARIMO_PATH).href;
         const digest = createHash("sha256").update(readFileSync(ARIMO_PATH)).digest("base64");
         register_fonts([
@@ -113,9 +118,20 @@ describe("harfbuzz_text_width", () => {
         const width = harfbuzz_text_width("Hello World", FONT_12, FONT_FAMILY);
         assert.equal(harfbuzz_text_width("Hello World", FONT_12, '"Local Arimo"'), width);
         assert.equal(harfbuzz_text_width("Hello World", FONT_12, "Hashed Arimo, serif"), width);
-        for (const [face, font] of FACES_FONTS) {
-            assert.equal(harfbuzz_text_width("Hello World", font, '"Local Arimo"'), width, face);
-        }
+        assert.throws(
+            () => harfbuzz_text_width("Hello World", BOLD_12, '"Local Arimo"'),
+            /^Error: no bold face of the font family: Local Arimo$/,
+        );
+        const bold_url = pathToFileURL(ARIMO_PATHS.bold).href;
+        register_fonts([new BundledFont({ family: "Local Arimo", url: bold_url, is_bold: true })]);
+        assert.equal(
+            harfbuzz_text_width("Hello World", BOLD_12, '"Local Arimo"'),
+            harfbuzz_text_width("Hello World", BOLD_12, FONT_FAMILY),
+        );
+        assert.throws(
+            () => harfbuzz_text_width("Hello World", ITALIC_12, '"Local Arimo"'),
+            /^Error: no italic face of the font family: Local Arimo$/,
+        );
     });
 
     it("fails to register a font it can't check or read", () => {
@@ -127,27 +143,31 @@ describe("harfbuzz_text_width", () => {
             register({ family: "X", url: "https://example.com/x.ttf", integrity: "sha384-x" });
         }, /^Error: no local file of the font URL: https:\/\/example\.com\/x\.ttf$/);
         assert.throws(() => {
-            register({ family: "X", url: LATO_URL });
+            register({ family: "X", url: LATO_FONTS.regular.url });
         }, /^Error: no integrity of the font URL: https:\/\/cdn\.jsdelivr\.net\/.*\.woff2$/);
         assert.throws(() => {
-            register({ family: "X", url: LATO_URL, integrity: "sha384-AAAA" });
+            register({ family: "X", url: LATO_FONTS.regular.url, integrity: "sha384-AAAA" });
         }, /^Error: the font of the URL: .*\nisn't of the integrity: sha384-AAAA$/);
+        register_fonts([LATO_FONTS.regular]);
         assert.throws(
             () => {
                 register({ family: "lato", url: pathToFileURL(ARIMO_PATH).href });
             },
-            new RegExp(`^Error: the font family: lato\\nis bundled from both: ${LATO_PATH}\\nand: ${ARIMO_PATH}$`),
+            new RegExp(
+                `^Error: the regular face of the font family: lato\\nis bundled from both: ${LATO_PATH}\\n` +
+                    `and: ${ARIMO_PATH}$`,
+            ),
         );
     });
 });
 
 describe("bundle_lato", () => {
-    it("bundles Lato in a graph, and measures its family in it", () => {
+    it("bundles the faces of Lato in a graph, and measures its family in them", () => {
         const graph = new PointsGraph();
         bundle_lato(graph);
         const figure = graph.configuration.figure;
         assert.equal(figure.font_family, "Lato, sans-serif");
-        assert.deepEqual(figure.fonts, [LATO_FONT]);
+        assert.deepEqual(figure.fonts, Object.values(LATO_FONTS));
         assert.notEqual(
             harfbuzz_text_width("Hello World", FONT_12, figure.font_family),
             harfbuzz_text_width("Hello World", FONT_12, FONT_FAMILY),

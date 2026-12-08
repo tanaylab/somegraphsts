@@ -335,10 +335,16 @@ export interface FontConfigurationOptions {
 	is_italic?: boolean;
 }
 /**
- * A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
- * `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
- * file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
- * `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+ * A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the
+ * figure's `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local
+ * font file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384`
+ * or `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+ *
+ * The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a {@link
+ * FontConfiguration}. A family with several faces is bundled as one font per face, all with the same `family`. Bundling
+ * the same face of a family (ignoring the case of its name) from two different URLs is an error. The figure loads only
+ * the faces its texts use. A text in a face which the figure doesn't bundle is drawn in a face which the browser
+ * synthesizes from the nearest bundled face.
  */
 export declare class BundledFont {
 	/** The name of the font's family. */
@@ -347,6 +353,10 @@ export declare class BundledFont {
 	url: string;
 	/** The Subresource Integrity hash of the font file. */
 	integrity: string | null;
+	/** Whether the face is bold. */
+	is_bold: boolean;
+	/** Whether the face is italic. */
+	is_italic: boolean;
 	/**
 	 * Construct a {@link BundledFont} from its fields. Each field is checked (and converted) as when it is set.
 	 *
@@ -369,6 +379,10 @@ export interface BundledFontOptions {
 	url: string;
 	/** The Subresource Integrity hash of the font file. */
 	integrity?: string | null;
+	/** Whether the face is bold. */
+	is_bold?: boolean;
+	/** Whether the face is italic. */
+	is_italic?: boolean;
 }
 /**
  * Generic configuration that applies to the whole figure. Each complete {@link AbstractGraphConfiguration} contains a
@@ -4767,7 +4781,9 @@ export type FontConfigurationInput = FontConfiguration | readonly [
 export type BundledFontInput = BundledFont | readonly [
 	family: string,
 	url: string,
-	integrity: string | null
+	integrity: string | null,
+	is_bold: boolean,
+	is_italic: boolean
 ] | BundledFontOptions;
 /** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
 export type FigureConfigurationInput = FigureConfiguration | readonly [
@@ -5474,18 +5490,6 @@ export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Nam
  * @returns The sum of the values.
  */
 export declare function sum_float32(values: Float32Array): Promise<number>;
-/**
- * The error of a font which a figure bundles, which can't be fetched or loaded. Its message names the font's URL.
- */
-export declare class FontLoadError extends Error {
-	/**
-	 * Construct the error of a font.
-	 *
-	 * @param message What failed.
-	 * @param options The error's options (e.g. its cause).
-	 */
-	constructor(message: string, options?: ErrorOptions);
-}
 /** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
 export type Where = readonly (string | number)[];
 /**
@@ -5643,6 +5647,18 @@ export interface GraphToFigureOptions {
  */
 export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): PlotlyFigure;
 /**
+ * The error of a font which a figure bundles, which can't be fetched or loaded. Its message names the font's URL.
+ */
+export declare class FontLoadError extends Error {
+	/**
+	 * Construct the error of a font.
+	 *
+	 * @param message What failed.
+	 * @param options The error's options (e.g. its cause).
+	 */
+	constructor(message: string, options?: ErrorOptions);
+}
+/**
  * Place the rows and the columns of a heatmap graph, after validating it: compute the final order of the entries of
  * each side, and the tree they were placed by, if one is needed (see `HeatmapSideConfiguration`). The placement is
  * computed in the SomeGraphs WebAssembly module, which is instantiated on the first use. It gives the same placement
@@ -5725,13 +5741,14 @@ export interface GraphToHtmlOptions {
  * page, in the error box of {@link show_error}.
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
- * bundles (see `FigureConfiguration.fonts`). The bytes of a `file:` font must be given. Those of an `https:` font are
- * fetched, unless they are given. The bytes of each font with an integrity are checked against it.
+ * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). The bytes of a `file:` font must be
+ * given. Those of an `https:` font are fetched, unless they are given. The bytes of each font with an integrity are
+ * checked against it.
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
  * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
  * for the standalone page instead. The box looks as that of {@link show_error}, since the template holds a copy of its
- * code. A small page holds no font: it loads the figure's fonts from their URLs when it shows the graph (see
+ * code. A small page holds no font: it loads the figure's used fonts from their URLs when it shows the graph (see
  * {@link show_graph}).
  *
  * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
@@ -5829,10 +5846,11 @@ export interface ShownGraph {
 }
 /**
  * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
- * bundles (see `FigureConfiguration.fonts`) are loaded into the page: from their bytes if the options give them, else
- * from their URLs. An `https:` font is fetched, and checked against its integrity. A `file:` font is loaded from its
- * file, without a check, since a page can't fetch a `file:` URL. A heatmap graph without a placement in the options is
- * placed by {@link place_heatmap}. Then the graph is drawn, measuring its texts in these fonts.
+ * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`) are loaded into the page: from their
+ * bytes if the options give them, else from their URLs. An `https:` font is fetched, and checked against its
+ * integrity. A `file:` font is loaded from its file, without a check, since a page can't fetch a `file:` URL. A heatmap
+ * graph without a placement in the options is placed by {@link place_heatmap}. Then the graph is drawn, measuring its
+ * texts in these fonts.
  *
  * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
  * the element's client size (inside its borders), but never less than the graph needs (see the `size` of
@@ -5904,8 +5922,8 @@ export declare function show_error(element: HTMLElement, error: unknown): void;
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph and its placement from the page, then shows the graph through
- * {@link show_graph}. A standalone page holds the bytes of each font which the figure bundles, so the fonts are loaded
- * from these bytes. A small page holds none, so the fonts are loaded from their URLs.
+ * {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
+ * loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
  * Any error is shown in the element by {@link show_error}, and thrown. This includes the errors of reading the page,
  * and those of {@link show_graph} (e.g. an {@link InvalidGraphError}, or a {@link FontLoadError}).

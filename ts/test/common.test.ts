@@ -11,6 +11,7 @@ import {
     cosd,
     EMPTY_CATEGORY_COLOR,
     ensure_cached_scale,
+    face_name,
     float32_text,
     hover_lines_text,
     hovered_point_index,
@@ -39,6 +40,7 @@ import {
     AutomaticColors,
     AxisConfiguration,
     BandsConfiguration,
+    BundledFont,
     CategoricalPalette,
     ColorsConfiguration,
     type ColorsConfigurationOptions,
@@ -239,6 +241,29 @@ describe("AutomaticColors", () => {
     });
 });
 
+describe("BundledFont", () => {
+    // The bundled font after a round trip through the wire, of a figure configuration.
+    function round_trip(font: BundledFont): BundledFont {
+        const wire = to_wire(new FigureConfiguration({ fonts: [font] }));
+        return from_wire("FigureConfiguration", wire.json, wire.buffers).fonts[0] as BundledFont;
+    }
+
+    it("has a face, regular by default, which goes through the wire", () => {
+        const regular = new BundledFont({ family: "A", url: "file:///fonts/a.ttf" });
+        assert.equal(face_name(regular), "regular");
+        assert.deepEqual(round_trip(regular), regular);
+        for (const [is_bold, is_italic, name] of [
+            [true, false, "bold"],
+            [false, true, "italic"],
+            [true, true, "bold italic"],
+        ] as const) {
+            const font = new BundledFont({ family: "A", url: "file:///fonts/a.ttf", is_bold, is_italic });
+            assert.equal(face_name(font), name);
+            assert.deepEqual(round_trip(font), font);
+        }
+    });
+});
+
 describe("validate_figure_configuration", () => {
     it("accepts the defaults", () => {
         validate_figure_configuration(WHERE, new FigureConfiguration());
@@ -410,6 +435,44 @@ describe("validate_figure_configuration", () => {
                     "is not a sha256, sha384 or sha512 Subresource Integrity hash",
             );
         }
+    });
+
+    it("accepts the faces of a family, each from its own URL, and the same font twice", () => {
+        validate_figure_configuration(
+            WHERE,
+            new FigureConfiguration({
+                fonts: [
+                    { family: "A", url: "file:///fonts/a.ttf" },
+                    { family: "A", url: "file:///fonts/a_bold.ttf", is_bold: true },
+                    { family: "A", url: "file:///fonts/a_italic.ttf", is_italic: true },
+                    { family: "A", url: "file:///fonts/a_bold_italic.ttf", is_bold: true, is_italic: true },
+                    { family: "B", url: "file:///fonts/b.ttf" },
+                    { family: "A", url: "file:///fonts/a.ttf" },
+                ],
+            }),
+        );
+    });
+
+    it("rejects a face of a family (ignoring the case of its name) from two URLs", () => {
+        assert_invalid(
+            () => {
+                validate_figure_configuration(
+                    WHERE,
+                    new FigureConfiguration({
+                        fonts: [
+                            { family: "Lato", url: "file:///fonts/lato_bold.ttf", is_bold: true },
+                            { family: "Lato", url: "file:///fonts/lato.ttf" },
+                            { family: "Lato", url: "file:///fonts/lato_bold.ttf", is_bold: true },
+                            { family: "LATO", url: "file:///fonts/other_bold.ttf", is_bold: true },
+                        ],
+                    }),
+                );
+            },
+            ".fonts[3].url",
+            `can't specify both ${PART}.fonts[0].url: file:///fonts/lato_bold.ttf\n` +
+                `and ${PART}.fonts[3].url: file:///fonts/other_bold.ttf\n` +
+                "for the bold face of the font family: LATO",
+        );
     });
 });
 

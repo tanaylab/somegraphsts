@@ -16,10 +16,11 @@
 <div class="tsd-signature tsd-anchor-link" id="show_graph"><span class="tsd-kind-call-signature">show_graph</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">element</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElement</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">graph</span><span class="tsd-signature-symbol">:</span> <a href="../types/DrawnGraph.html" class="tsd-signature-type tsd-kind-type-alias">DrawnGraph</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/ShowGraphOptions.html" class="tsd-signature-type tsd-kind-interface">ShowGraphOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span><a href="#show_graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
-bundles (see <code>FigureConfiguration.fonts</code>) are loaded into the page: from their bytes if the options give them, else
-from their URLs. An <code>https:</code> font is fetched, and checked against its integrity. A <code>file:</code> font is loaded from its
-file, without a check, since a page can't fetch a <code>file:</code> URL. A heatmap graph without a placement in the options is
-placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>. Then the graph is drawn, measuring its texts in these fonts.</p>
+bundles (see <code>FigureConfiguration.fonts</code>) and its texts use (see <code>BundledFont</code>) are loaded into the page: from their
+bytes if the options give them, else from their URLs. An <code>https:</code> font is fetched, and checked against its
+integrity. A <code>file:</code> font is loaded from its file, without a check, since a page can't fetch a <code>file:</code> URL. A heatmap
+graph without a placement in the options is placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>. Then the graph is drawn, measuring its
+texts in these fonts.</p>
 <p>Each dimension which the graph's configuration leaves free (it gives neither its <code>size</code> nor its <code>data_size</code>) is of
 the element's client size (inside its borders), but never less than the graph needs (see the <code>size</code> of
 <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives keeps its size. The element may hold

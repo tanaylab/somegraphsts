@@ -749,16 +749,26 @@ end
         family::String
         url::String
         integrity::Maybe{String} = nothing
+        is_bold::Bool = false
+        is_italic::Bool = false
     end
 
-A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
+A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
 `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font file.
 The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512`
 digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
 
+The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a
+[`FontConfiguration`](@ref). A family with several faces is bundled as one font per face, all with the same `family`.
+Bundling the same face of a family (ignoring the case of its name) from two different URLs is an error. The figure loads
+only the faces its texts use. A text in a face which the figure doesn't bundle is drawn in a face which the browser
+synthesizes from the nearest bundled face.
+
   - `family`: The name of the font's family.
   - `url`: The URL of the font file.
   - `integrity`: The Subresource Integrity hash of the font file.
+  - `is_bold`: Whether the face is bold.
+  - `is_italic`: Whether the face is italic.
 """
 @kwdef mutable struct BundledFont
     """
@@ -773,6 +783,14 @@ digest in base64). It must be given for an `https:` URL, and may be given for a 
     The Subresource Integrity hash of the font file.
     """
     integrity::Maybe{String} = nothing
+    """
+    Whether the face is bold.
+    """
+    is_bold::Bool = false
+    """
+    Whether the face is italic.
+    """
+    is_italic::Bool = false
 end
 
 """
@@ -5436,8 +5454,14 @@ function Base.convert(::Type{FontConfiguration}, value::Tuple{Any, Any, Any})::F
     return FontConfiguration(; size = value[1], is_bold = value[2], is_italic = value[3])
 end
 
-function Base.convert(::Type{BundledFont}, value::Tuple{Any, Any, Any})::BundledFont
-    return BundledFont(; family = value[1], url = value[2], integrity = value[3])
+function Base.convert(::Type{BundledFont}, value::Tuple{Any, Any, Any, Any, Any})::BundledFont
+    return BundledFont(;
+        family = value[1],
+        url = value[2],
+        integrity = value[3],
+        is_bold = value[4],
+        is_italic = value[5],
+    )
 end
 
 function Base.convert(
@@ -7580,15 +7604,19 @@ function write_struct(value::BundledFont, ::WireWriter, path::AbstractString)::D
                 maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).integrity")
             end
         ),
+        "is_bold" => write_boolean(value.is_bold, "$(path).is_bold"),
+        "is_italic" => write_boolean(value.is_italic, "$(path).is_italic"),
     )
 end
 
 function read_struct(::Type{BundledFont}, @nospecialize(json), ::WireReader, path::AbstractString)::BundledFont
-    object = read_object(json, path, ("family", "url", "integrity"), nothing)
+    object = read_object(json, path, ("family", "url", "integrity", "is_bold", "is_italic"), nothing)
     return BundledFont(
         read_string(object["family"], "$(path).family"),
         read_string(object["url"], "$(path).url"),
         (object["integrity"] === nothing ? nothing : read_string(object["integrity"], "$(path).integrity")),
+        read_boolean(object["is_bold"], "$(path).is_bold"),
+        read_boolean(object["is_italic"], "$(path).is_italic"),
     )
 end
 

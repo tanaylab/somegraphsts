@@ -1633,28 +1633,47 @@ FontConfiguration <- function(size = 12L, is_bold = FALSE, is_italic = FALSE) {
     )
 )
 
-#' A font which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
-#' `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font
-#' file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or
-#' `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+#' A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the
+#' figure's `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local
+#' font file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384`
+#' or `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+#'
+#' The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a
+#' \link{FontConfiguration}. A family with several faces is bundled as one font per face, all with the same `family`.
+#' Bundling the same face of a family (ignoring the case of its name) from two different URLs is an error. The figure
+#' loads only the faces its texts use. A text in a face which the figure doesn't bundle is drawn in a face which the
+#' browser synthesizes from the nearest bundled face.
 #'
 #' @param family The name of the font's family.
 #' @param url The URL of the font file.
 #' @param integrity The Subresource Integrity hash of the font file.
+#' @param is_bold Whether the face is bold.
+#' @param is_italic Whether the face is italic.
 #' @return A new \code{BundledFont}.
 #' @export
-BundledFont <- function(family, url, integrity = NULL) {
-    .new_struct(c("BundledFont", "SchemaStruct"), list(family = family, url = url, integrity = integrity))
+BundledFont <- function(family, url, integrity = NULL, is_bold = FALSE, is_italic = FALSE) {
+    .new_struct(
+        c("BundledFont", "SchemaStruct"),
+        list(family = family, url = url, integrity = integrity, is_bold = is_bold, is_italic = is_italic)
+    )
 }
 
-.struct_fields$BundledFont <- list(family = .check_str, url = .check_str, integrity = .check_maybe(.check_str))
+.struct_fields$BundledFont <- list(
+    family = .check_str,
+    url = .check_str,
+    integrity = .check_maybe(.check_str),
+    is_bold = .check_bool,
+    is_italic = .check_bool
+)
 
 .struct_wire$BundledFont <- list(
     kind = NULL,
     fields = list(
         family = list(write = .write_value, read = .read_str),
         url = list(write = .write_value, read = .read_str),
-        integrity = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
+        integrity = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        is_bold = list(write = .write_value, read = .read_bool),
+        is_italic = list(write = .write_value, read = .read_bool)
     )
 )
 

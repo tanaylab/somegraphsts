@@ -1,11 +1,11 @@
 // Writing a graph as an HTML page (standalone or small), which shows it through `show_page`: the page templates'
-// placeholders, the messages which hold the graph and its placement, the bytes of the fonts which its figure bundles,
-// and the page's title.
+// placeholders, the messages which hold the graph and its placement, the bytes of the bundled fonts which its figure
+// uses, and the page's title.
 
 import { type BundledFont, HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
-import { fetched_font } from "./bundled_fonts.ts";
-import { validate_bundled_font } from "./common.ts";
+import { fetched_font, used_fonts } from "./bundled_fonts.ts";
+import { validate_bundled_fonts } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
 
@@ -19,8 +19,8 @@ export const GRAPH_MESSAGE_ID = "somegraphs-graph-message";
 export const PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
 
 /**
- * The id of the element of a standalone page which holds the bytes of the fonts which its graph's figure bundles (see
- * {@link page_fonts}). A small page has no such element.
+ * The id of the element of a standalone page which holds the bytes of the bundled fonts which its graph's figure uses
+ * (see {@link page_fonts}). A small page has no such element.
  */
 export const FONTS_ELEMENT_ID = "somegraphs-fonts";
 
@@ -120,13 +120,14 @@ export interface GraphToHtmlOptions {
  * page, in the error box of {@link show_error}.
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
- * bundles (see `FigureConfiguration.fonts`). The bytes of a `file:` font must be given. Those of an `https:` font are
- * fetched, unless they are given. The bytes of each font with an integrity are checked against it.
+ * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). The bytes of a `file:` font must be
+ * given. Those of an `https:` font are fetched, unless they are given. The bytes of each font with an integrity are
+ * checked against it.
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
  * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
  * for the standalone page instead. The box looks as that of {@link show_error}, since the template holds a copy of its
- * code. A small page holds no font: it loads the figure's fonts from their URLs when it shows the graph (see
+ * code. A small page holds no font: it loads the figure's used fonts from their URLs when it shows the graph (see
  * {@link show_graph}).
  *
  * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
@@ -168,7 +169,7 @@ export async function graph_to_html(
     if (is_standalone) {
         values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
         values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
-        values.FONTS = page_fonts(await checked_fonts(graph.configuration.figure.fonts, assets.fonts));
+        values.FONTS = page_fonts(await checked_fonts(graph, assets.fonts));
     }
     const kind = is_standalone ? "standalone" : "small";
     let page = assets.template;
@@ -212,17 +213,16 @@ function inline_script(name: string, script: string): string {
     return script;
 }
 
-// The bytes of the fonts of a standalone page, by their URLs: given, or fetched from an `https:` URL. Fail if a font
-// is invalid, the bytes of a `file:` font aren't given, or the bytes of a font aren't of its integrity.
+// The bytes of the fonts of a standalone page, by their URLs: of the bundled fonts which its graph's figure uses, given
+// or fetched from an `https:` URL. Fail if a bundled font is invalid (used or not), the bytes of a `file:` font aren't
+// given, or the bytes of a font aren't of its integrity.
 async function checked_fonts(
-    fonts: readonly BundledFont[],
+    graph: DrawnGraph,
     given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
 ): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
-    fonts.forEach((font, index) => {
-        validate_bundled_font(["configuration", "figure", "fonts", index], font);
-    });
+    validate_bundled_fonts(["configuration", "figure", "fonts"], graph.configuration.figure.fonts);
     const checked = new Map<string, Uint8Array<ArrayBuffer>>();
-    for (const font of fonts) {
+    for (const font of used_fonts(graph)) {
         let bytes = given_bytes?.get(font.url) ?? checked.get(font.url);
         if (bytes === undefined) {
             if (font.url.startsWith("file:")) {

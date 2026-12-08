@@ -1106,11 +1106,13 @@ validate63.evaluated = { props: true, dynamicProps: false, dynamicItems: false }
 const schema27 = {
     type: "object",
     additionalProperties: false,
-    required: ["family", "url", "integrity"],
+    required: ["family", "url", "integrity", "is_bold", "is_italic"],
     properties: {
         family: { type: "string" },
         url: { type: "string" },
         integrity: { oneOf: [{ type: "string" }, { type: "null" }] },
+        is_bold: { type: "boolean" },
+        is_italic: { type: "boolean" },
     },
 };
 function validate65(
@@ -1172,48 +1174,50 @@ function validate65(
             }
             errors++;
         }
+        if (data.is_bold === undefined) {
+            const err3 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "is_bold" },
+                message: "must have required property '" + "is_bold" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err3];
+            } else {
+                vErrors.push(err3);
+            }
+            errors++;
+        }
+        if (data.is_italic === undefined) {
+            const err4 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "is_italic" },
+                message: "must have required property '" + "is_italic" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err4];
+            } else {
+                vErrors.push(err4);
+            }
+            errors++;
+        }
         for (const key0 in data) {
-            if (!(key0 === "family" || key0 === "url" || key0 === "integrity")) {
-                const err3 = {
+            if (!(
+                key0 === "family" ||
+                key0 === "url" ||
+                key0 === "integrity" ||
+                key0 === "is_bold" ||
+                key0 === "is_italic"
+            )) {
+                const err5 = {
                     instancePath,
                     schemaPath: "#/additionalProperties",
                     keyword: "additionalProperties",
                     params: { additionalProperty: key0 },
                     message: "must NOT have additional properties",
-                };
-                if (vErrors === null) {
-                    vErrors = [err3];
-                } else {
-                    vErrors.push(err3);
-                }
-                errors++;
-            }
-        }
-        if (data.family !== undefined) {
-            if (typeof data.family !== "string") {
-                const err4 = {
-                    instancePath: instancePath + "/family",
-                    schemaPath: "#/properties/family/type",
-                    keyword: "type",
-                    params: { type: "string" },
-                    message: "must be string",
-                };
-                if (vErrors === null) {
-                    vErrors = [err4];
-                } else {
-                    vErrors.push(err4);
-                }
-                errors++;
-            }
-        }
-        if (data.url !== undefined) {
-            if (typeof data.url !== "string") {
-                const err5 = {
-                    instancePath: instancePath + "/url",
-                    schemaPath: "#/properties/url/type",
-                    keyword: "type",
-                    params: { type: "string" },
-                    message: "must be string",
                 };
                 if (vErrors === null) {
                     vErrors = [err5];
@@ -1223,16 +1227,11 @@ function validate65(
                 errors++;
             }
         }
-        if (data.integrity !== undefined) {
-            let data2 = data.integrity;
-            const _errs7 = errors;
-            let valid1 = false;
-            let passing0 = null;
-            const _errs8 = errors;
-            if (typeof data2 !== "string") {
+        if (data.family !== undefined) {
+            if (typeof data.family !== "string") {
                 const err6 = {
-                    instancePath: instancePath + "/integrity",
-                    schemaPath: "#/properties/integrity/oneOf/0/type",
+                    instancePath: instancePath + "/family",
+                    schemaPath: "#/properties/family/type",
                     keyword: "type",
                     params: { type: "string" },
                     message: "must be string",
@@ -1244,6 +1243,45 @@ function validate65(
                 }
                 errors++;
             }
+        }
+        if (data.url !== undefined) {
+            if (typeof data.url !== "string") {
+                const err7 = {
+                    instancePath: instancePath + "/url",
+                    schemaPath: "#/properties/url/type",
+                    keyword: "type",
+                    params: { type: "string" },
+                    message: "must be string",
+                };
+                if (vErrors === null) {
+                    vErrors = [err7];
+                } else {
+                    vErrors.push(err7);
+                }
+                errors++;
+            }
+        }
+        if (data.integrity !== undefined) {
+            let data2 = data.integrity;
+            const _errs7 = errors;
+            let valid1 = false;
+            let passing0 = null;
+            const _errs8 = errors;
+            if (typeof data2 !== "string") {
+                const err8 = {
+                    instancePath: instancePath + "/integrity",
+                    schemaPath: "#/properties/integrity/oneOf/0/type",
+                    keyword: "type",
+                    params: { type: "string" },
+                    message: "must be string",
+                };
+                if (vErrors === null) {
+                    vErrors = [err8];
+                } else {
+                    vErrors.push(err8);
+                }
+                errors++;
+            }
             var _valid0 = _errs8 === errors;
             if (_valid0) {
                 valid1 = true;
@@ -1251,7 +1289,7 @@ function validate65(
             }
             const _errs10 = errors;
             if (data2 !== null) {
-                const err7 = {
+                const err9 = {
                     instancePath: instancePath + "/integrity",
                     schemaPath: "#/properties/integrity/oneOf/1/type",
                     keyword: "type",
@@ -1259,9 +1297,9 @@ function validate65(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err7];
+                    vErrors = [err9];
                 } else {
-                    vErrors.push(err7);
+                    vErrors.push(err9);
                 }
                 errors++;
             }
@@ -1276,7 +1314,7 @@ function validate65(
                 }
             }
             if (!valid1) {
-                const err8 = {
+                const err10 = {
                     instancePath: instancePath + "/integrity",
                     schemaPath: "#/properties/integrity/oneOf",
                     keyword: "oneOf",
@@ -1284,9 +1322,9 @@ function validate65(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err8];
+                    vErrors = [err10];
                 } else {
-                    vErrors.push(err8);
+                    vErrors.push(err10);
                 }
                 errors++;
             } else {
@@ -1300,8 +1338,42 @@ function validate65(
                 }
             }
         }
+        if (data.is_bold !== undefined) {
+            if (typeof data.is_bold !== "boolean") {
+                const err11 = {
+                    instancePath: instancePath + "/is_bold",
+                    schemaPath: "#/properties/is_bold/type",
+                    keyword: "type",
+                    params: { type: "boolean" },
+                    message: "must be boolean",
+                };
+                if (vErrors === null) {
+                    vErrors = [err11];
+                } else {
+                    vErrors.push(err11);
+                }
+                errors++;
+            }
+        }
+        if (data.is_italic !== undefined) {
+            if (typeof data.is_italic !== "boolean") {
+                const err12 = {
+                    instancePath: instancePath + "/is_italic",
+                    schemaPath: "#/properties/is_italic/type",
+                    keyword: "type",
+                    params: { type: "boolean" },
+                    message: "must be boolean",
+                };
+                if (vErrors === null) {
+                    vErrors = [err12];
+                } else {
+                    vErrors.push(err12);
+                }
+                errors++;
+            }
+        }
     } else {
-        const err9 = {
+        const err13 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -1309,9 +1381,9 @@ function validate65(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err9];
+            vErrors = [err13];
         } else {
-            vErrors.push(err9);
+            vErrors.push(err13);
         }
         errors++;
     }
@@ -32515,48 +32587,50 @@ function validate420(
             }
             errors++;
         }
+        if (data.is_bold === undefined) {
+            const err3 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "is_bold" },
+                message: "must have required property '" + "is_bold" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err3];
+            } else {
+                vErrors.push(err3);
+            }
+            errors++;
+        }
+        if (data.is_italic === undefined) {
+            const err4 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "is_italic" },
+                message: "must have required property '" + "is_italic" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err4];
+            } else {
+                vErrors.push(err4);
+            }
+            errors++;
+        }
         for (const key0 in data) {
-            if (!(key0 === "family" || key0 === "url" || key0 === "integrity")) {
-                const err3 = {
+            if (!(
+                key0 === "family" ||
+                key0 === "url" ||
+                key0 === "integrity" ||
+                key0 === "is_bold" ||
+                key0 === "is_italic"
+            )) {
+                const err5 = {
                     instancePath,
                     schemaPath: "#/additionalProperties",
                     keyword: "additionalProperties",
                     params: { additionalProperty: key0 },
                     message: "must NOT have additional properties",
-                };
-                if (vErrors === null) {
-                    vErrors = [err3];
-                } else {
-                    vErrors.push(err3);
-                }
-                errors++;
-            }
-        }
-        if (data.family !== undefined) {
-            if (typeof data.family !== "string") {
-                const err4 = {
-                    instancePath: instancePath + "/family",
-                    schemaPath: "#/properties/family/type",
-                    keyword: "type",
-                    params: { type: "string" },
-                    message: "must be string",
-                };
-                if (vErrors === null) {
-                    vErrors = [err4];
-                } else {
-                    vErrors.push(err4);
-                }
-                errors++;
-            }
-        }
-        if (data.url !== undefined) {
-            if (typeof data.url !== "string") {
-                const err5 = {
-                    instancePath: instancePath + "/url",
-                    schemaPath: "#/properties/url/type",
-                    keyword: "type",
-                    params: { type: "string" },
-                    message: "must be string",
                 };
                 if (vErrors === null) {
                     vErrors = [err5];
@@ -32566,16 +32640,11 @@ function validate420(
                 errors++;
             }
         }
-        if (data.integrity !== undefined) {
-            let data2 = data.integrity;
-            const _errs7 = errors;
-            let valid1 = false;
-            let passing0 = null;
-            const _errs8 = errors;
-            if (typeof data2 !== "string") {
+        if (data.family !== undefined) {
+            if (typeof data.family !== "string") {
                 const err6 = {
-                    instancePath: instancePath + "/integrity",
-                    schemaPath: "#/properties/integrity/oneOf/0/type",
+                    instancePath: instancePath + "/family",
+                    schemaPath: "#/properties/family/type",
                     keyword: "type",
                     params: { type: "string" },
                     message: "must be string",
@@ -32587,6 +32656,45 @@ function validate420(
                 }
                 errors++;
             }
+        }
+        if (data.url !== undefined) {
+            if (typeof data.url !== "string") {
+                const err7 = {
+                    instancePath: instancePath + "/url",
+                    schemaPath: "#/properties/url/type",
+                    keyword: "type",
+                    params: { type: "string" },
+                    message: "must be string",
+                };
+                if (vErrors === null) {
+                    vErrors = [err7];
+                } else {
+                    vErrors.push(err7);
+                }
+                errors++;
+            }
+        }
+        if (data.integrity !== undefined) {
+            let data2 = data.integrity;
+            const _errs7 = errors;
+            let valid1 = false;
+            let passing0 = null;
+            const _errs8 = errors;
+            if (typeof data2 !== "string") {
+                const err8 = {
+                    instancePath: instancePath + "/integrity",
+                    schemaPath: "#/properties/integrity/oneOf/0/type",
+                    keyword: "type",
+                    params: { type: "string" },
+                    message: "must be string",
+                };
+                if (vErrors === null) {
+                    vErrors = [err8];
+                } else {
+                    vErrors.push(err8);
+                }
+                errors++;
+            }
             var _valid0 = _errs8 === errors;
             if (_valid0) {
                 valid1 = true;
@@ -32594,7 +32702,7 @@ function validate420(
             }
             const _errs10 = errors;
             if (data2 !== null) {
-                const err7 = {
+                const err9 = {
                     instancePath: instancePath + "/integrity",
                     schemaPath: "#/properties/integrity/oneOf/1/type",
                     keyword: "type",
@@ -32602,9 +32710,9 @@ function validate420(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err7];
+                    vErrors = [err9];
                 } else {
-                    vErrors.push(err7);
+                    vErrors.push(err9);
                 }
                 errors++;
             }
@@ -32619,7 +32727,7 @@ function validate420(
                 }
             }
             if (!valid1) {
-                const err8 = {
+                const err10 = {
                     instancePath: instancePath + "/integrity",
                     schemaPath: "#/properties/integrity/oneOf",
                     keyword: "oneOf",
@@ -32627,9 +32735,9 @@ function validate420(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err8];
+                    vErrors = [err10];
                 } else {
-                    vErrors.push(err8);
+                    vErrors.push(err10);
                 }
                 errors++;
             } else {
@@ -32643,8 +32751,42 @@ function validate420(
                 }
             }
         }
+        if (data.is_bold !== undefined) {
+            if (typeof data.is_bold !== "boolean") {
+                const err11 = {
+                    instancePath: instancePath + "/is_bold",
+                    schemaPath: "#/properties/is_bold/type",
+                    keyword: "type",
+                    params: { type: "boolean" },
+                    message: "must be boolean",
+                };
+                if (vErrors === null) {
+                    vErrors = [err11];
+                } else {
+                    vErrors.push(err11);
+                }
+                errors++;
+            }
+        }
+        if (data.is_italic !== undefined) {
+            if (typeof data.is_italic !== "boolean") {
+                const err12 = {
+                    instancePath: instancePath + "/is_italic",
+                    schemaPath: "#/properties/is_italic/type",
+                    keyword: "type",
+                    params: { type: "boolean" },
+                    message: "must be boolean",
+                };
+                if (vErrors === null) {
+                    vErrors = [err12];
+                } else {
+                    vErrors.push(err12);
+                }
+                errors++;
+            }
+        }
     } else {
-        const err9 = {
+        const err13 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -32652,9 +32794,9 @@ function validate420(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err9];
+            vErrors = [err13];
         } else {
-            vErrors.push(err9);
+            vErrors.push(err13);
         }
         errors++;
     }

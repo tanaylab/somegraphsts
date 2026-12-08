@@ -774,8 +774,21 @@ export function is_default_font(font: FontConfiguration, default_font: FontConfi
 }
 
 /**
+ * The name of the face of a font: `regular`, `bold`, `italic` or `bold italic`.
+ *
+ * @param font Whether the font is bold, and whether it is italic (e.g. a `FontConfiguration` or a `BundledFont`).
+ * @returns The name.
+ */
+export function face_name(font: { readonly is_bold: boolean; readonly is_italic: boolean }): string {
+    if (font.is_bold) {
+        return font.is_italic ? "bold italic" : "bold";
+    }
+    return font.is_italic ? "italic" : "regular";
+}
+
+/**
  * Validate the configuration of a figure. A dimension may be given by its `size` or its `data_size`, not both. The
- * `font_family` is a CSS font-family list, and each of the `fonts` is valid (see {@link validate_bundled_font}).
+ * `font_family` is a CSS font-family list, and the `fonts` are valid (see {@link validate_bundled_fonts}).
  *
  * @param where Where the configuration is.
  * @param figure The configuration.
@@ -803,23 +816,47 @@ export function validate_figure_configuration(where: Where, figure: FigureConfig
     validate_is_color([...where, "background_color"], figure.background_color);
     validate_is_color([...where, "paper_color"], figure.paper_color);
     validate_is_font_family([...where, "font_family"], figure.font_family);
-    figure.fonts.forEach((font, index) => {
-        validate_bundled_font([...where, "fonts", index], font);
+    validate_bundled_fonts([...where, "fonts"], figure.fonts);
+}
+
+/**
+ * Validate the fonts which a figure bundles. Each font's `family` isn't empty. Its `url` is an `https:` URL, or a
+ * `file:` URL. Its `integrity` must be given for an `https:` URL. If it is given, it is a Subresource Integrity hash of
+ * one SHA-256, SHA-384 or SHA-512 digest. A face of a family (whose name is compared ignoring case) is bundled from one
+ * URL only, which the fonts may repeat.
+ *
+ * @param where Where the fonts are.
+ * @param fonts The fonts.
+ */
+export function validate_bundled_fonts(where: Where, fonts: readonly BundledFont[]): void {
+    // The index of the first font of each face of each family, by the family's name in lower case and the face's name.
+    const face_indices = new Map<string, number>();
+    fonts.forEach((font, index) => {
+        validate_bundled_font([...where, index], font);
+        const key = `${font.family.toLowerCase()}\n${face_name(font)}`;
+        const face_index = face_indices.get(key);
+        if (face_index === undefined) {
+            face_indices.set(key, index);
+            return;
+        }
+        const face_url = (fonts[face_index] as BundledFont).url;
+        if (face_url !== font.url) {
+            const url_where = [...where, index, "url"];
+            throw new InvalidGraphError(
+                url_where,
+                `can't specify both ${location([...where, face_index, "url"])}: ${face_url}\n` +
+                    `and ${location(url_where)}: ${font.url}\n` +
+                    `for the ${face_name(font)} face of the font family: ${font.family}`,
+            );
+        }
     });
 }
 
 // A Subresource Integrity hash: one SHA-256, SHA-384 or SHA-512 digest, in padded base64.
 const INTEGRITY_HASH = /^(?:sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)$/;
 
-/**
- * Validate a font which a figure bundles. Its `family` isn't empty. Its `url` is an `https:` URL, or a `file:` URL. Its
- * `integrity` must be given for an `https:` URL. If it is given, it is a Subresource Integrity hash of one SHA-256,
- * SHA-384 or SHA-512 digest.
- *
- * @param where Where the font is.
- * @param font The font.
- */
-export function validate_bundled_font(where: Where, font: BundledFont): void {
+// Validate a font which a figure bundles (see `validate_bundled_fonts`).
+function validate_bundled_font(where: Where, font: BundledFont): void {
     const family_where = [...where, "family"];
     if (font.family.trim() === "") {
         throw new InvalidGraphError(family_where, `empty ${location(family_where)}`);

@@ -24,7 +24,7 @@ import {
     wire_case_value,
     type WireMessage,
 } from "../test/parity_fixtures.ts";
-import { LATO_FONT } from "../test/text_measurer.ts";
+import { LATO_FONTS } from "../test/text_measurer.ts";
 import { INVALID_FIXTURE, invalid_graph, invalid_graph_lines, shown_error_box } from "./page_tools.ts";
 
 // A message of a value which the page reads with `from_wire`: the name of its type, its JSON text, and the bytes of
@@ -1686,7 +1686,7 @@ test("show_graph shows only the latest of overlapping calls on an element", asyn
     const slow_font = new BundledFont({
         family: "Slow Font",
         url: "https://fonts.example/slow.woff2",
-        integrity: LATO_FONT.integrity,
+        integrity: LATO_FONTS.regular.integrity,
     });
     let release_font: () => void = () => undefined;
     const font_held = new Promise<void>((resolve) => {

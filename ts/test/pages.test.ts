@@ -26,9 +26,16 @@ import {
 import { InvalidGraphError } from "../src/render/validations.ts";
 import { BundledFont, from_wire, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import type { Wire } from "../src/wire.ts";
-import { fetch_event, font_events, install_font_stubs, LATO_BYTES, remove_font_stubs } from "./font_stubs.ts";
+import {
+    fetch_event,
+    font_events,
+    install_font_stubs,
+    LATO_BYTES,
+    LATO_FACES_BYTES,
+    remove_font_stubs,
+} from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, wire_case_value } from "./parity_fixtures.ts";
-import { LATO_FONT } from "./text_measurer.ts";
+import { LATO_FONTS } from "./text_measurer.ts";
 
 // The sources of the page templates. The small one's URLs and integrities are tokens, which don't matter here.
 const TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "standalone_page.html"), "utf8");
@@ -214,7 +221,7 @@ describe("graph_to_html", () => {
     });
 
     it("holds the bytes of each font of a standalone page: given, or fetched once with its integrity", async () => {
-        const graph = fonts_graph([LATO_FONT, FILE_FONT, UNCHECKED_FONT, LATO_FONT]);
+        const graph = fonts_graph([LATO_FONTS.regular, FILE_FONT, UNCHECKED_FONT, LATO_FONTS.regular]);
         const unchecked_bytes = new Uint8Array([6, 7]);
         const fonts = new Map([
             [FILE_FONT.url, FILE_BYTES],
@@ -222,27 +229,48 @@ describe("graph_to_html", () => {
         ]);
         const page = await graph_to_html(graph, { ...ASSETS, fonts });
         assert.deepEqual(held_fonts(page), [
-            [LATO_FONT.url, Array.from(LATO_BYTES)],
+            [LATO_FONTS.regular.url, Array.from(LATO_BYTES)],
             [FILE_FONT.url, Array.from(FILE_BYTES)],
             [UNCHECKED_FONT.url, Array.from(unchecked_bytes)],
         ]);
-        assert.deepEqual(font_events, [fetch_event(LATO_FONT.url, LATO_FONT.integrity as string)]);
+        assert.deepEqual(font_events, [fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string)]);
 
         font_events.length = 0;
-        const given_page = await graph_to_html(fonts_graph([LATO_FONT]), {
+        const given_page = await graph_to_html(fonts_graph([LATO_FONTS.regular]), {
             ...ASSETS,
-            fonts: new Map([[LATO_FONT.url, LATO_BYTES]]),
+            fonts: new Map([[LATO_FONTS.regular.url, LATO_BYTES]]),
         });
-        assert.deepEqual(held_fonts(given_page), [[LATO_FONT.url, Array.from(LATO_BYTES)]]);
+        assert.deepEqual(held_fonts(given_page), [[LATO_FONTS.regular.url, Array.from(LATO_BYTES)]]);
         assert.deepEqual(font_events, []);
+    });
+
+    it("holds the bytes of only the fonts which the figure of a standalone page uses", async () => {
+        const graph = fonts_graph(Object.values(LATO_FONTS));
+        const page = await graph_to_html(graph, ASSETS);
+        assert.deepEqual(held_fonts(page), [
+            [LATO_FONTS.regular.url, Array.from(LATO_FACES_BYTES.regular)],
+            [LATO_FONTS.bold.url, Array.from(LATO_FACES_BYTES.bold)],
+        ]);
+        assert.deepEqual(font_events, [
+            fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
+            fetch_event(LATO_FONTS.bold.url, LATO_FONTS.bold.integrity as string),
+        ]);
+
+        graph.configuration.x_axis.ticks_font.is_italic = true;
+        assert.deepEqual(held_fonts(await graph_to_html(graph, ASSETS)), [
+            [LATO_FONTS.regular.url, Array.from(LATO_FACES_BYTES.regular)],
+            [LATO_FONTS.bold.url, Array.from(LATO_FACES_BYTES.bold)],
+            [LATO_FONTS.italic.url, Array.from(LATO_FACES_BYTES.italic)],
+        ]);
     });
 
     it("rejects a font of a standalone page whose bytes aren't of its integrity", async () => {
         const tampered = Uint8Array.from(LATO_BYTES);
         tampered[0] = (tampered[0] as number) ^ 1;
+        const font = LATO_FONTS.regular;
         await assert.rejects(
-            graph_to_html(fonts_graph([LATO_FONT]), { ...ASSETS, fonts: new Map([[LATO_FONT.url, tampered]]) }),
-            new Error(`the font of the URL: ${LATO_FONT.url}\nisn't of the integrity: ${String(LATO_FONT.integrity)}`),
+            graph_to_html(fonts_graph([font]), { ...ASSETS, fonts: new Map([[font.url, tampered]]) }),
+            new Error(`the font of the URL: ${font.url}\nisn't of the integrity: ${String(font.integrity)}`),
         );
         await assert.rejects(
             graph_to_html(fonts_graph([FILE_FONT]), { ...ASSETS, fonts: new Map([[FILE_FONT.url, LATO_BYTES]]) }),
@@ -252,9 +280,9 @@ describe("graph_to_html", () => {
 
     it("rejects a font of a standalone page which can't be fetched", async () => {
         const font = new BundledFont({
-            family: LATO_FONT.family,
+            family: LATO_FONTS.regular.family,
             url: "https://fonts.example/missing.woff2",
-            integrity: LATO_FONT.integrity,
+            integrity: LATO_FONTS.regular.integrity,
         });
         await assert.rejects(
             graph_to_html(fonts_graph([font]), ASSETS),
@@ -262,8 +290,8 @@ describe("graph_to_html", () => {
         );
         globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
         await assert.rejects(
-            graph_to_html(fonts_graph([LATO_FONT]), ASSETS),
-            new FontLoadError(`can't fetch the font: ${LATO_FONT.url}\nits status is 404`),
+            graph_to_html(fonts_graph([LATO_FONTS.regular]), ASSETS),
+            new FontLoadError(`can't fetch the font: ${LATO_FONTS.regular.url}\nits status is 404`),
         );
     });
 
@@ -274,9 +302,26 @@ describe("graph_to_html", () => {
         );
     });
 
-    it("rejects an invalid font of a standalone page", async () => {
+    it("rejects an invalid font of a standalone page, used or not", async () => {
         const font = new BundledFont({ family: "A", url: "http://fonts.example/a.woff2" });
-        await assert.rejects(graph_to_html(fonts_graph([LATO_FONT, font]), ASSETS), InvalidGraphError);
+        await assert.rejects(graph_to_html(fonts_graph([LATO_FONTS.regular, font]), ASSETS), InvalidGraphError);
+        const unused_font = new BundledFont({ family: "A", url: "http://fonts.example/a.woff2", is_italic: true });
+        await assert.rejects(graph_to_html(fonts_graph([LATO_FONTS.regular, unused_font]), ASSETS), InvalidGraphError);
+        const other_font = new BundledFont({
+            family: "Lato",
+            url: "https://fonts.example/italic.woff2",
+            integrity: LATO_FONTS.italic.integrity,
+            is_italic: true,
+        });
+        await assert.rejects(
+            graph_to_html(fonts_graph([LATO_FONTS.regular, LATO_FONTS.italic, other_font]), ASSETS),
+            new InvalidGraphError(
+                ["configuration", "figure", "fonts", 2, "url"],
+                `can't specify both graph.configuration.figure.fonts[1].url: ${LATO_FONTS.italic.url}\n` +
+                    `and graph.configuration.figure.fonts[2].url: ${other_font.url}\n` +
+                    "for the italic face of the font family: Lato",
+            ),
+        );
         assert.deepEqual(font_events, []);
     });
 
@@ -306,7 +351,7 @@ describe("graph_to_html", () => {
 
     it("holds no fonts in a small page, and fetches none", async () => {
         const page = await graph_to_html(
-            fonts_graph([LATO_FONT, UNCHECKED_FONT]),
+            fonts_graph([LATO_FONTS.regular, UNCHECKED_FONT]),
             { template: SMALL_TEMPLATE },
             { is_standalone: false },
         );

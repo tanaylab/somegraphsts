@@ -70,7 +70,16 @@
                     {
                         "family": "Lato",
                         "url": "https://cdn.jsdelivr.net/npm/lato-webfont@2.15.1/fonts/Lato-Regular.woff2",
-                        "integrity": "sha384-VCFRSXDFRau0iTtQjvYgz/RNKq4MEkomvm25OXwNqSj3yDtEZB21K/r2onMdSXlc"
+                        "integrity": "sha384-VCFRSXDFRau0iTtQjvYgz/RNKq4MEkomvm25OXwNqSj3yDtEZB21K/r2onMdSXlc",
+                        "is_bold": false,
+                        "is_italic": false
+                    },
+                    {
+                        "family": "Lato",
+                        "url": "https://cdn.jsdelivr.net/npm/lato-webfont@2.15.1/fonts/Lato-Bold.woff2",
+                        "integrity": "sha384-g1E6HEZ0105iXr/duX4Fe+ZtNiq41nl8m6O+AqhlgV+AshpVklS4V6HyAHyYtagL",
+                        "is_bold": true,
+                        "is_italic": false
                     }
                 ]
             },

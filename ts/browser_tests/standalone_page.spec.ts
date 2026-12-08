@@ -15,10 +15,11 @@ import {
     placeholder,
     PLACEHOLDER_NAMES,
 } from "../src/render/pages.ts";
-import { PointsGraph } from "../src/schema/types.ts";
+import { FontConfiguration, PointsGraph } from "../src/schema/types.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
-import { LATO_FONT, LATO_WOFF2_PATH } from "../test/text_measurer.ts";
+import { harfbuzz_text_width, LATO_FONTS, LATO_WOFF2_PATHS, register_fonts } from "../test/text_measurer.ts";
 import {
+    drawn_postscript_names,
     drawn_size,
     expect_drawn_in_lato,
     fixture_graph,
@@ -38,6 +39,12 @@ const ASSETS = {
     plotly: readFileSync(join(ROOT, "ts", "node_modules", "plotly.js-dist-min", "plotly.min.js"), "utf8"),
     somegraphs: readFileSync(join(ROOT, "dist", "js", "somegraphs.iife.js"), "utf8"),
 } satisfies PageAssets;
+
+// The most a width which HarfBuzz gives may differ from Chromium's, in pixels, at a font size of 2000 pixels.
+const WIDTH_TOLERANCE = 1e-3;
+
+// The font size of the comparison with HarfBuzz: Lato's units per em, so a pixel is a font unit.
+const FONT_UNITS_SIZE = 2000;
 
 // The directory of the pages which the tests write.
 let pages_directory = "";
@@ -125,11 +132,70 @@ test("a standalone page with a bundled font draws its texts in it, offline", asy
     page,
     browserName: browser_name,
 }) => {
-    const fonts = new Map([[LATO_FONT.url, new Uint8Array(readFileSync(LATO_WOFF2_PATH))]]);
-    const url = await write_page("bundled_font", lato_graph(LATO_FONT), {}, { ...ASSETS, fonts });
+    const fonts = new Map([[LATO_FONTS.regular.url, new Uint8Array(readFileSync(LATO_WOFF2_PATHS.regular))]]);
+    const url = await write_page("bundled_font", lato_graph(LATO_FONTS.regular), {}, { ...ASSETS, fonts });
     const { requests, errors } = await open_offline(page, url);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
     await expect_drawn_in_lato(page, browser_name);
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
+test("a standalone page bundling Lato's regular and bold faces draws its bold title in the bold face", async ({
+    page,
+    browserName: browser_name,
+}) => {
+    const title = "Bold Title";
+    const graph = lato_graph(LATO_FONTS.regular);
+    graph.configuration.figure.fonts = [LATO_FONTS.regular, LATO_FONTS.bold];
+    graph.data.figure_title = title;
+    const title_font = graph.configuration.figure.title_font;
+    expect(title_font.is_bold).toBe(true);
+    const fonts = new Map(
+        (["regular", "bold"] as const).map(
+            (face) => [LATO_FONTS[face].url, new Uint8Array(readFileSync(LATO_WOFF2_PATHS[face]))] as const,
+        ),
+    );
+    const { requests, errors } = await open_offline(
+        page,
+        await write_page("bold_font", graph, {}, { ...ASSETS, fonts }),
+    );
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    expect(
+        await page.evaluate(() => {
+            const faces: string[][] = [];
+            document.fonts.forEach((face) => faces.push([face.family, face.weight, face.style, face.status]));
+            return faces;
+        }),
+    ).toEqual([
+        ["Lato", "normal", "normal", "loaded"],
+        ["Lato", "bold", "normal", "loaded"],
+    ]);
+
+    // The page measures a bold text as HarfBuzz shapes it in Lato's bold face, which is wider than its regular face.
+    // The widths are compared at Lato's units per em, as in the tests of the text widths.
+    const measured_width = await page.evaluate(
+        ([text, font]) => {
+            const context = document.createElement("canvas").getContext("2d");
+            if (context === null) {
+                throw new Error("no 2D context");
+            }
+            context.font = font;
+            return context.measureText(text).width;
+        },
+        [title, `bold ${String(FONT_UNITS_SIZE)}px Lato`] as const,
+    );
+    register_fonts([LATO_FONTS.regular, LATO_FONTS.bold]);
+    const bold_font = new FontConfiguration({ size: FONT_UNITS_SIZE, is_bold: true });
+    const bold_width = harfbuzz_text_width(title, bold_font, "Lato");
+    const regular_width = harfbuzz_text_width(title, new FontConfiguration({ size: FONT_UNITS_SIZE }), "Lato");
+    expect(Math.abs(measured_width - bold_width)).toBeLessThan(WIDTH_TOLERANCE);
+    expect(bold_width - regular_width).toBeGreaterThan(100);
+
+    // Only Chromium tells which font drew the title (through its DevTools protocol).
+    if (browser_name === "chromium") {
+        expect(await drawn_postscript_names(page, "#somegraphs-graph svg text.gtitle")).toEqual(["Lato-Bold"]);
+    }
     expect(requests).toEqual([]);
     expect(errors).toEqual([]);
 });
