@@ -25,9 +25,6 @@ _Static_assert(sizeof(struct somegraphs_heatmap_side) == 23 * sizeof(uint32_t), 
 #define POSITIONS_DOUBLES_PER_ENTRY 4U
 #define SLANT_DOUBLES_PER_AXIS_ENTRY 4U
 
-// The number of passes over the sides which places both, when each may wait for the other once.
-#define N_PASSES 3
-
 void *take(struct arena *arena, uint64_t n_items, uint64_t item_size) {
     void *pointer = arena->base == NULL ? NULL : arena->base + arena->n_bytes;
     arena->n_bytes += ((n_items * item_size) + 7U) & ~(uint64_t)7U;
@@ -54,8 +51,6 @@ struct side_state {
     const int *subgroups;                       // The codes of the subgroups of the kept entries.
     unsigned *target;                           // The target order of the kept indices.
     bool has_target;                            // Whether the target is known (or isn't needed).
-    bool is_built;                              // Whether the tree is in the outputs (of the kept entries).
-    bool is_placed;                             // Whether the outputs are final.
 };
 
 // The state of a heatmap while it is placed.
@@ -136,6 +131,16 @@ static bool is_entries_slant_following(const struct somegraphs_heatmap_side *sid
         return false;
     }
     return side->arrange_by == NULL;
+}
+
+// Whether a side depends on the other side: it copies the other side's order or tree, or slants the entries following
+// the other side's final order, or jointly with the other side. Otherwise it is independent: it is placed from its own
+// inputs, and from which entries of the other side are kept.
+static bool is_dependent(const struct somegraphs_heatmap_side *side, const struct somegraphs_heatmap_side *other) {
+    if (is_copy(side) || is_entries_slant_following(side, other)) {
+        return true;
+    }
+    return is_joint_slant(side, other);
 }
 
 // Whether a side computes the distances of its entries: to build its tree, or for a Gruvaeus-Wainer order.
@@ -575,47 +580,43 @@ static enum somegraphs_placement_failure slant_side(struct heatmap *heatmap, uns
     return SOMEGRAPHS_PLACED;
 }
 
-// Set the targets which are known before any side is placed: given, the entries' own, or slanted alone or jointly.
-static enum somegraphs_placement_failure set_first_targets(struct heatmap *heatmap) {
-    for (unsigned index = 0; index < 2; index += 1) {
-        struct side_state *state = &heatmap->sides[index];
-        const struct somegraphs_heatmap_side *side = state->side;
-        const struct somegraphs_heatmap_side *other = heatmap->sides[1 - index].side;
-        enum somegraphs_placement_failure kind = SOMEGRAPHS_PLACED;
-        switch (side->order_source) {
-        case SOMEGRAPHS_GIVEN_TREE_ORDER:
-        case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
-        case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
-            state->has_target = true;
-            break;
-        case SOMEGRAPHS_GIVEN_ORDER:
-            restrict_order(state, side->given_order, state->target);
-            state->has_target = true;
-            break;
-        case SOMEGRAPHS_ENTRY_ORDER:
-            for (unsigned kept_index = 0; kept_index < state->n_kept; kept_index += 1) {
-                state->target[kept_index] = kept_index;
-            }
-            state->has_target = true;
-            break;
-        case SOMEGRAPHS_SLANTED_ORDER:
-        case SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER:
-            if (is_same_slant(side, other)) {
-                kind = slant_entries(heatmap, index, SOMEGRAPHS_SAME_SLANT);
-            } else if (is_joint_slant(side, other)) {
-                if (index == ROWS) {
-                    kind = slant_entries(heatmap, ROWS, SOMEGRAPHS_ROWS_AND_COLUMNS_SLANT);
-                }
-            } else if (side->arrange_by != NULL) {
-                kind = slant_side(heatmap, index);
-            }
-            break;
-        case SOMEGRAPHS_SAME_ORDER:
-            break;
+// Set the target of a side which its own inputs give, before any side is placed: given, the entries' own, or slanted
+// alone or jointly. The joint slant is set by the rows, for both sides. A side which copies the other side's order, or
+// slants the entries following it, gets no target here.
+static enum somegraphs_placement_failure set_own_target(struct heatmap *heatmap, unsigned index) {
+    struct side_state *state = &heatmap->sides[index];
+    const struct somegraphs_heatmap_side *side = state->side;
+    const struct somegraphs_heatmap_side *other = heatmap->sides[1 - index].side;
+    switch (side->order_source) {
+    case SOMEGRAPHS_GIVEN_TREE_ORDER:
+    case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
+    case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
+        state->has_target = true;
+        break;
+    case SOMEGRAPHS_GIVEN_ORDER:
+        restrict_order(state, side->given_order, state->target);
+        state->has_target = true;
+        break;
+    case SOMEGRAPHS_ENTRY_ORDER:
+        for (unsigned kept_index = 0; kept_index < state->n_kept; kept_index += 1) {
+            state->target[kept_index] = kept_index;
         }
-        if (kind != SOMEGRAPHS_PLACED) {
-            return kind;
+        state->has_target = true;
+        break;
+    case SOMEGRAPHS_SLANTED_ORDER:
+    case SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER:
+        if (is_same_slant(side, other)) {
+            return slant_entries(heatmap, index, SOMEGRAPHS_SAME_SLANT);
         }
+        if (is_joint_slant(side, other)) {
+            return index == ROWS ? slant_entries(heatmap, ROWS, SOMEGRAPHS_ROWS_AND_COLUMNS_SLANT) : SOMEGRAPHS_PLACED;
+        }
+        if (side->arrange_by != NULL) {
+            return slant_side(heatmap, index);
+        }
+        break;
+    case SOMEGRAPHS_SAME_ORDER:
+        break;
     }
     return SOMEGRAPHS_PLACED;
 }
@@ -664,33 +665,23 @@ static void cluster_side(struct heatmap *heatmap, unsigned index) {
     }
 }
 
-// Copy the tree of a side, of its kept entries, into the other side, if it copies it.
-static void share_tree(struct heatmap *heatmap, unsigned index) {
+// Copy the built tree of a side, of its kept entries, into the other side, which copies it.
+static void share_tree(const struct heatmap *heatmap, unsigned index) {
     const struct side_state *state = &heatmap->sides[index];
-    struct side_state *other = &heatmap->sides[1 - index];
     const struct somegraphs_heatmap_side *side = state->side;
-    if (other->side->tree_source == SOMEGRAPHS_SAME_TREE) {
-        copy_tree(state->n_kept, side->lefts, side->rights, side->heights, side->sizes, side->order, other->side);
-        other->is_built = true;
-    }
+    copy_tree(state->n_kept, side->lefts, side->rights, side->heights, side->sizes, side->order,
+              heatmap->sides[1 - index].side);
 }
 
-// Build the tree of a side in its outputs, of its leaves (see `n_tree_leaves`): given, or clustered. A side which
-// copies it gets it as built only if this side's slant follows that side's final order. Otherwise it gets the final
-// tree (see `finalize_side`).
+// Build the tree of a side in its outputs, of its leaves (see `n_tree_leaves`): given, or clustered.
 static void build_tree(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
-    const struct side_state *other = &heatmap->sides[1 - index];
     const struct somegraphs_heatmap_side *side = state->side;
     if (side->tree_source == SOMEGRAPHS_GIVEN_TREE) {
         copy_tree(n_tree_leaves(state), side->given_lefts, side->given_rights, side->given_heights, side->given_sizes,
                   side->given_tree_order, side);
     } else {
         cluster_side(heatmap, index);
-    }
-    state->is_built = true;
-    if (is_entries_slant_following(side, other->side)) {
-        share_tree(heatmap, index);
     }
 }
 
@@ -801,17 +792,38 @@ static void extend_to_hidden(const struct side_state *state) {
     }
 }
 
-// Write the final order and tree of a side whose tree (if any) is built and whose target is known. A side which copies
-// the tree and didn't get it as built gets the final tree (of the kept entries).
+// The node of the kept entries of a node of all the entries (the inverse of `all_entries_node`).
+static unsigned kept_entries_node(const struct side_state *state, unsigned node) {
+    return node < state->n_entries ? state->kept_indices[node] : node - state->n_entries + state->n_kept;
+}
+
+// Copy the final tree of the other side into a side which copies it, restricted to the kept entries: this is the tree
+// of the kept entries, and its order, which the other side extended to all its entries (see `extend_to_hidden`).
+static void copy_final_tree(const struct heatmap *heatmap, unsigned index) {
+    const struct side_state *other = &heatmap->sides[1 - index];
+    const struct somegraphs_heatmap_side *other_side = other->side;
+    const struct somegraphs_heatmap_side *side = heatmap->sides[index].side;
+    unsigned n_kept = other->n_kept;
+    copy_tree(n_kept, other_side->lefts, other_side->rights, other_side->heights, other_side->sizes, other_side->order,
+              side);
+    if (other->is_cut) {
+        for (unsigned merge = 0; merge + 1 < n_kept; merge += 1) {
+            side->lefts[merge] = kept_entries_node(other, side->lefts[merge]);
+            side->rights[merge] = kept_entries_node(other, side->rights[merge]);
+        }
+        for (unsigned position = 0; position < n_kept; position += 1) {
+            side->order[position] = other->kept_indices[side->order[position]];
+        }
+    }
+}
+
+// Write the final order and tree of a side whose tree (if any) is built and whose target is known.
 static void finalize_side(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct side_state *other = &heatmap->sides[1 - index];
     const struct somegraphs_heatmap_side *side = state->side;
     if (side->tree_source != SOMEGRAPHS_NO_TREE) {
         order_branches(heatmap, index);
-        if (!other->is_built) {
-            share_tree(heatmap, index);
-        }
         extend_to_hidden(state);
     } else if (side->order_source == SOMEGRAPHS_SAME_ORDER) {
         for (unsigned position = 0; position < state->n_entries; position += 1) {
@@ -828,7 +840,6 @@ static void finalize_side(struct heatmap *heatmap, unsigned index) {
         }
         extend_to_hidden(state);
     }
-    state->is_placed = true;
 }
 
 // Set the target of a side which copies the other side's order, which is placed: its final order. A given tree is
@@ -846,23 +857,27 @@ static void copy_target(struct heatmap *heatmap, unsigned index) {
     state->has_target = true;
 }
 
-// Take the next steps of placing a side which aren't waiting for the other side. A tree which doesn't need the target
-// is built first, so a side which copies it as built (see `build_tree`) needn't wait for this side's target.
-static enum somegraphs_placement_failure advance_side(struct heatmap *heatmap, unsigned index) {
-    struct side_state *state = &heatmap->sides[index];
-    const struct side_state *other = &heatmap->sides[1 - index];
-    const struct somegraphs_heatmap_side *side = state->side;
-    enum somegraphs_tree_source tree_source = side->tree_source;
-    if (state->is_placed) {
-        return SOMEGRAPHS_PLACED;
-    }
-    if ((tree_source == SOMEGRAPHS_GIVEN_TREE || tree_source == SOMEGRAPHS_CLUSTERED_TREE) && !state->is_built) {
+// Place an independent side (see `is_dependent`), or a side of a joint slant, whose target is set: build its tree (if
+// any), and write its final order and tree. Of the other side, it reads only which of its entries are kept.
+static void place_independent_side(struct heatmap *heatmap, unsigned index) {
+    if (heatmap->sides[index].side->tree_source != SOMEGRAPHS_NO_TREE) {
         build_tree(heatmap, index);
     }
+    finalize_side(heatmap, index);
+}
+
+// Place a dependent side (see `is_dependent`), whose own target (if any) is set, after the other side is placed. Of the
+// other side, it reads only the final order and tree in its outputs, and which of its entries are kept. A side which
+// copies the other side's tree takes it, restricted to the kept entries. A side without a target copies the other
+// side's order, or slants the entries following it. Then the side builds its own tree (if any), and writes its final
+// order and tree.
+static enum somegraphs_placement_failure place_dependent_side(struct heatmap *heatmap, unsigned index) {
+    struct side_state *state = &heatmap->sides[index];
+    const struct somegraphs_heatmap_side *side = state->side;
+    if (side->tree_source == SOMEGRAPHS_SAME_TREE) {
+        copy_final_tree(heatmap, index);
+    }
     if (!state->has_target) {
-        if (!other->is_placed) {
-            return SOMEGRAPHS_PLACED;
-        }
         if (side->order_source == SOMEGRAPHS_SAME_ORDER) {
             copy_target(heatmap, index);
         } else {
@@ -872,14 +887,37 @@ static enum somegraphs_placement_failure advance_side(struct heatmap *heatmap, u
             }
         }
     }
-    if (tree_source == SOMEGRAPHS_ORDER_TREE && !state->is_built) {
+    if (side->tree_source != SOMEGRAPHS_NO_TREE && side->tree_source != SOMEGRAPHS_SAME_TREE) {
         build_tree(heatmap, index);
-    }
-    if (tree_source != SOMEGRAPHS_NO_TREE && !state->is_built) {
-        return SOMEGRAPHS_PLACED;
     }
     finalize_side(heatmap, index);
     return SOMEGRAPHS_PLACED;
+}
+
+// Place both sides of a heatmap which has no independent side, whose own targets are set. Either both sides slant the
+// entries jointly, or the copier copies the owner's tree as built, and the owner's slant of the entries follows the
+// copier's final order. After a joint slant, each side is placed from its target. The owner of a copied tree is placed
+// first. Otherwise, the owner's tree is built first. Then the copier is placed. Then the owner slants the entries and
+// is placed. An owner's tree built around its target can't be built first, so it traps.
+static enum somegraphs_placement_failure place_both_sides(struct heatmap *heatmap) {
+    // The side which copies the other side's tree (the columns if neither does), and the side which owns that tree.
+    unsigned copier = heatmap->sides[ROWS].side->tree_source == SOMEGRAPHS_SAME_TREE ? ROWS : COLUMNS;
+    unsigned owner = 1 - copier;
+    if (is_joint_slant(heatmap->sides[ROWS].side, heatmap->sides[COLUMNS].side)) {
+        place_independent_side(heatmap, owner);
+        return place_dependent_side(heatmap, copier);
+    }
+    if (heatmap->sides[owner].side->tree_source == SOMEGRAPHS_ORDER_TREE) {
+        __builtin_trap(); // UNTESTED
+    }
+    build_tree(heatmap, owner);
+    share_tree(heatmap, owner);
+    finalize_side(heatmap, copier);
+    enum somegraphs_placement_failure kind = slant_side(heatmap, owner);
+    if (kind == SOMEGRAPHS_PLACED) {
+        finalize_side(heatmap, owner);
+    }
+    return kind;
 }
 
 SOMEGRAPHS_EXPORT(somegraphs_place_heatmap_f32)
@@ -898,14 +936,23 @@ enum somegraphs_placement_failure somegraphs_place_heatmap_f32(const float *entr
     lay_out(&heatmap, &arena);
     fill_kept(&heatmap);
 
-    enum somegraphs_placement_failure kind = set_first_targets(&heatmap);
-    for (unsigned pass = 0; pass < N_PASSES && kind == SOMEGRAPHS_PLACED; pass += 1) {
-        for (unsigned index = 0; index < 2 && kind == SOMEGRAPHS_PLACED; index += 1) {
-            kind = advance_side(&heatmap, index);
-        }
+    enum somegraphs_placement_failure kind = SOMEGRAPHS_PLACED;
+    for (unsigned index = 0; index < 2 && kind == SOMEGRAPHS_PLACED; index += 1) {
+        kind = set_own_target(&heatmap, index);
     }
-    if (kind == SOMEGRAPHS_PLACED && (!heatmap.sides[ROWS].is_placed || !heatmap.sides[COLUMNS].is_placed)) {
-        __builtin_trap(); // UNTESTED
+    if (kind != SOMEGRAPHS_PLACED) {
+        return kind;
     }
-    return kind;
+    bool is_rows_dependent = is_dependent(rows, columns);
+    bool is_columns_dependent = is_dependent(columns, rows);
+    if (is_rows_dependent && is_columns_dependent) {
+        return place_both_sides(&heatmap);
+    }
+    unsigned independent = is_rows_dependent ? COLUMNS : ROWS;
+    place_independent_side(&heatmap, independent);
+    if (!is_rows_dependent && !is_columns_dependent) {
+        place_independent_side(&heatmap, 1 - independent);
+        return SOMEGRAPHS_PLACED;
+    }
+    return place_dependent_side(&heatmap, 1 - independent);
 }
