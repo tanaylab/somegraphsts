@@ -4139,15 +4139,15 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  *
  * | A side's placement reads              | When                                                                    |
  * |:------------------------------------- |:----------------------------------------------------------------------- |
- * | its `tree_source` and `order_source`  | always, since they decide its sources (see above)                       |
- * | its `dendogram_size`                  | always, since it decides whether a tree is needed                       |
+ * | its sources, as resolved              | always (see above)                                                      |
+ * | its number of entries                 | always                                                                  |
  * | its `order`, or its `order_by` values | always, since they make its order source `GivenOrder`                   |
  * | its `hclust`                          | always, since it makes its tree source `GivenTree`                      |
  * | its `linkage`                         | when it builds a tree (`ClusteredTree` or `OrderTree`)                  |
  * | its `metric`                          | when it builds a tree, or has a `GruvaeusWainerTreeReorder`             |
  * | its groups and subgroups              | when it builds a `ClusteredTree`                                        |
  * | its `arrange_by`, else the `entries`  | when it builds a tree, has a `GruvaeusWainerTreeReorder`, or is slanted |
- * | its `mask` and `include_hidden`       | when it has a `mask` and no `hclust`, and doesn't copy the other side   |
+ * | its cut, and its `mask` if it is cut  | when it doesn't copy the other side                                     |
  * | the other side's cut                  | when it reads the `entries`                                             |
  * | the other side's cut                  | when it copies the other side                                           |
  * | whether the other has an `arrange_by` | when both sides are slanted, and it has no `arrange_by`                 |
@@ -4155,9 +4155,10 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * | the other side's tree as built        | when it copies it (`SameTree`), and the other side follows this side    |
  * | the other side's sources              | when they tie the sides (by `SameOrder`, `SameTree` or slanting)        |
  *
- * In this table, the `order` and the `mask` belong to the entities of a side. Its `hclust`, groups, subgroups,
- * `order_by` values and `arrange_by` belong to its arrangement (see {@link ArrangementData}). The `entries` are the
- * values of the heatmap (see {@link HeatmapGraphData}).
+ * In this table, the sources of a side are those resolved from its `tree_source`, its `order_source` and what is given
+ * (see above). Its `dendogram_size` only decides them, so it isn't read otherwise. The `order` and the `mask` belong to
+ * the entities of a side. Its `hclust`, groups, subgroups, `order_by` values and `arrange_by` belong to its arrangement
+ * (see {@link ArrangementData}). The `entries` are the values of the heatmap (see {@link HeatmapGraphData}).
  *
  * Both sides slant the entries together when both are slanted, and neither has an `arrange_by`. They must then be
  * slanted the same way (`SlantedOrder` or `SlantedPreSquaredOrder`). Otherwise a slanted side with no `arrange_by`
@@ -5682,6 +5683,9 @@ export declare class FontLoadError extends Error {
  * order of the merges. A computed tree's merges are in the order they were made, and its linkage is named as Julia's
  * Clustering.jl names it (e.g. `ward`). A given or copied given tree keeps its merges' order, its heights and its
  * linkage.
+ *
+ * The placement of each side is kept in memory, for the last 64 sides placed. It is reused as long as nothing it reads
+ * changes (see the table of what a side's placement reads in `HeatmapSideConfiguration`).
  *
  * @param graph The graph.
  * @returns The placement of the rows and the columns, for {@link graph_to_figure}.

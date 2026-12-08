@@ -513,26 +513,46 @@ function is_tree_order(order_source: OrderSource): boolean {
     return order_source === "GivenTreeOrder" || is_tree_reorder(order_source);
 }
 
-// Whether an order source names a target order that is slanted.
-function is_slanted_order(order_source: OrderSource): boolean {
+/**
+ * Whether an order source names a target order that is slanted.
+ *
+ * @param order_source The order source.
+ * @returns Whether it is `SlantedOrder` or `SlantedPreSquaredOrder`.
+ */
+export function is_slanted_order(order_source: OrderSource): boolean {
     return SLANTED_ORDERS.has(order_source);
 }
 
-// Whether the tree of a side is built (by clustering, or around the order), rather than given or copied.
-function is_tree_built(sources: SideSources): boolean {
+/**
+ * Whether the tree of a side is built (by clustering, or around the order), rather than given or copied.
+ *
+ * @param sources The resolved sources of the side.
+ * @returns Whether its tree source is `ClusteredTree` or `OrderTree`.
+ */
+export function is_tree_built(sources: SideSources): boolean {
     return sources.tree_source === "ClusteredTree" || sources.tree_source === "OrderTree";
 }
 
-// Whether a side computes the distances of its entries: to build its tree, or for a Gruvaeus-Wainer order of a given or
-// copied tree.
-function is_distanced(sources: SideSources): boolean {
+/**
+ * Whether a side computes the distances of its entries: to build its tree, or for a Gruvaeus-Wainer order of a given
+ * or copied tree.
+ *
+ * @param sources The resolved sources of the side.
+ * @returns Whether it computes the distances.
+ */
+export function is_distanced(sources: SideSources): boolean {
     return (
         is_tree_built(sources) || (sources.tree_source !== null && sources.order_source === "GruvaeusWainerTreeReorder")
     );
 }
 
-// Whether a side copies the other side's order or tree.
-function is_copy(sources: SideSources): boolean {
+/**
+ * Whether a side copies the other side's order or tree.
+ *
+ * @param sources The resolved sources of the side.
+ * @returns Whether its order source is `SameOrder`, or its tree source is `SameTree`.
+ */
+export function is_copy(sources: SideSources): boolean {
     return sources.order_source === "SameOrder" || sources.tree_source === "SameTree";
 }
 
@@ -540,6 +560,16 @@ function is_copy(sources: SideSources): boolean {
 interface SourcedSide {
     readonly sources: SideSources;
     readonly side_data: HeatmapSideData;
+}
+
+// Whether a side slants the entries jointly with the other side, which slants the entries too.
+function is_joint_entries_slant(side: SourcedSide, other: SourcedSide): boolean {
+    return (
+        is_slanted_order(side.sources.order_source) &&
+        side.side_data.arrangement.arrange_by === null &&
+        is_slanted_order(other.sources.order_source) &&
+        other.side_data.arrangement.arrange_by === null
+    );
 }
 
 // Whether a side slants the entries alone, so it follows the other side's final order: they aren't slanted jointly
@@ -550,8 +580,45 @@ function is_entries_slant_following(side: SourcedSide, other: SourcedSide): bool
         is_slanted_order(side.sources.order_source) &&
         side.side_data.arrangement.arrange_by === null &&
         other.sources.order_source !== "SameOrder" &&
-        !(is_slanted_order(other.sources.order_source) && other.side_data.arrangement.arrange_by === null)
+        !is_joint_entries_slant(side, other)
     );
+}
+
+// Whether a side depends on the other side: it copies the other side's order or tree, or slants the entries following
+// the other side's final order, or jointly with the other side.
+function is_dependent_side(side: SourcedSide, other: SourcedSide): boolean {
+    return is_copy(side.sources) || is_entries_slant_following(side, other) || is_joint_entries_slant(side, other);
+}
+
+/** The sides of a heatmap which depend on the other side (see {@link heatmap_dependent_sides}). */
+export type DependentSides = "neither" | HeatmapSide | "both";
+
+/**
+ * The sides of a valid heatmap graph which depend on the other side. A side depends on the other side when it copies
+ * the other side's order or tree, or slants the entries following the other side's final order, or jointly with it.
+ * Otherwise it is independent: it is placed from its own inputs, and from which entries of the other side are kept. A
+ * dependent side is placed after an independent other side, given its placement. Two dependent sides are placed
+ * together.
+ *
+ * @param graph The graph.
+ * @param sources_per_side The resolved sources of the rows and of the columns (see {@link heatmap_sides_sources}).
+ * @returns The dependent sides: `"neither"`, only the `"rows"`, only the `"columns"`, or `"both"`.
+ */
+export function heatmap_dependent_sides(
+    graph: HeatmapGraph,
+    sources_per_side: Readonly<Record<HeatmapSide, SideSources>>,
+): DependentSides {
+    const rows: SourcedSide = { sources: sources_per_side.rows, side_data: graph.data.rows };
+    const columns: SourcedSide = { sources: sources_per_side.columns, side_data: graph.data.columns };
+    const is_rows_dependent = is_dependent_side(rows, columns);
+    const is_columns_dependent = is_dependent_side(columns, rows);
+    if (is_rows_dependent && is_columns_dependent) {
+        return "both";
+    }
+    if (is_rows_dependent) {
+        return "rows";
+    }
+    return is_columns_dependent ? "columns" : "neither";
 }
 
 // Whether the data of a side gives the order of its entries: its entities' `order`, or its `order_by` values.

@@ -6171,6 +6171,43 @@ async function place_heatmap_arrays(inputs, check_memory2 = null) {
     columns: written_side(placed.module, inputs.columns, placed.offsets.sides.columns, entries.columns)
   };
 }
+async function place_heatmap_side_arrays(inputs, side, check_memory2 = null) {
+  const { entries } = inputs;
+  const placed = await placed_heatmap(
+    inputs,
+    check_memory2,
+    (module, offsets) => module.exports.somegraphs_place_heatmap_side_f32(
+      offsets.entries,
+      entries.rows,
+      entries.columns,
+      offsets.sides.rows.struct,
+      offsets.sides.columns.struct,
+      HEATMAP_SIDES.indexOf(side),
+      offsets.workspace,
+      offsets.failure_where
+    )
+  );
+  return written_side(placed.module, inputs[side], placed.offsets.sides[side], entries[side]);
+}
+async function place_heatmap_dependent_side_arrays(inputs, side, other_placement, check_memory2 = null) {
+  const { entries } = inputs;
+  const other = side === "rows" ? "columns" : "rows";
+  check_side_placement(other, inputs[other], other_placement, entries[other]);
+  const placed = await placed_heatmap(inputs, check_memory2, (module, offsets) => {
+    write_side_placement(module, other_placement, offsets.sides[other]);
+    return module.exports.somegraphs_place_heatmap_dependent_side_f32(
+      offsets.entries,
+      entries.rows,
+      entries.columns,
+      offsets.sides.rows.struct,
+      offsets.sides.columns.struct,
+      HEATMAP_SIDES.indexOf(side),
+      offsets.workspace,
+      offsets.failure_where
+    );
+  });
+  return written_side(placed.module, inputs[side], placed.offsets.sides[side], entries[side]);
+}
 async function placed_heatmap(inputs, check_memory2, place) {
   const { entries } = inputs;
   for (const side of HEATMAP_SIDES) {
@@ -6266,6 +6303,14 @@ function check_side_inputs(side, side_inputs2, n_entries) {
         `can't place the ${String(n_entries)} heatmap ${side} given ${String(length)} entries of the ${name}`
       );
     }
+  }
+}
+function check_side_placement(side, side_inputs2, placement, n_entries) {
+  const n_merges = Math.max(n_entries - 1, 0);
+  const tree = placement.tree;
+  const is_tree_fitting = tree === null ? side_inputs2.tree_source === null : side_inputs2.tree_source !== null && [tree.lefts, tree.rights, tree.heights, tree.sizes].every((values) => values.length === n_merges);
+  if (placement.order.length !== n_entries || !is_tree_fitting) {
+    throw new Error(`can't place a heatmap given a placement of its ${side} which doesn't fit them`);
   }
 }
 function side_offsets(side_inputs2, n_entries, struct, mask, take) {
@@ -6378,6 +6423,17 @@ function written_side(module, side_inputs2, offsets, n_entries) {
     }
   };
 }
+function write_side_placement(module, placement, offsets) {
+  const buffer = module.exports.memory.buffer;
+  new Uint32Array(buffer, offsets.order, placement.order.length).set(placement.order);
+  const tree = placement.tree;
+  if (tree !== null) {
+    new Uint32Array(buffer, offsets.lefts, tree.lefts.length).set(tree.lefts);
+    new Uint32Array(buffer, offsets.rights, tree.rights.length).set(tree.rights);
+    new Float32Array(buffer, offsets.heights, tree.heights.length).set(tree.heights);
+    new Uint32Array(buffer, offsets.sizes, tree.sizes.length).set(tree.sizes);
+  }
+}
 function placement_failure_error(failure, side, index) {
   if (failure === NEGATIVE_WEIGHT_FAILURE) {
     return new Error(
@@ -6478,6 +6534,42 @@ function place_point_labels_arrays(inputs) {
     new Int32Array(buffer, offsets.ax_per_label, n_labels).slice(),
     new Int32Array(buffer, offsets.ay_per_label, n_labels).slice()
   ];
+}
+function hash_bytes(bytes) {
+  const module = compiled_module();
+  const offset = module.scratch_offset;
+  grow_memory(module, offset + bytes.byteLength);
+  new Uint8Array(module.exports.memory.buffer, offset, bytes.byteLength).set(
+    new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  );
+  return hashed(module, offset, bytes.byteLength);
+}
+function hash_strings(strings) {
+  let n_units = 2;
+  for (const text of strings) {
+    n_units += 2 + text.length;
+  }
+  const module = compiled_module();
+  const offset = module.scratch_offset;
+  grow_memory(module, offset + n_units * Uint16Array.BYTES_PER_ELEMENT);
+  const units = new Uint16Array(module.exports.memory.buffer, offset, n_units);
+  let slot = write_count(units, 0, strings.length);
+  for (const text of strings) {
+    slot = write_count(units, slot, text.length);
+    for (let index = 0; index < text.length; index += 1) {
+      units[slot + index] = text.charCodeAt(index);
+    }
+    slot += text.length;
+  }
+  return hashed(module, offset, n_units * Uint16Array.BYTES_PER_ELEMENT);
+}
+function write_count(units, slot, count) {
+  units[slot] = count & 65535;
+  units[slot + 1] = count >>> 16;
+  return slot + 2;
+}
+function hashed(module, offset, n_bytes) {
+  return BigInt.asUintN(64, module.exports.somegraphs_hash64(offset, n_bytes));
 }
 
 // src/schema_support.ts
@@ -63586,7 +63678,7 @@ function validate727(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 validate727.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_side_placement = validate734;
+var check_side_placement2 = validate734;
 function validate735(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -73684,7 +73776,7 @@ function read_graph_sizes(json, reader, path) {
     minimal: read_pixel_size(fields.minimal, reader, `${path}.minimal`)
   });
 }
-function write_side_placement(value, writer, path) {
+function write_side_placement2(value, writer, path) {
   return {
     order: non_empty(inline_numbers(to_indices(value.order, `${path}.order`), `${path}.order`), `${path}.order`),
     hclust: check_maybe(
@@ -73703,12 +73795,12 @@ function read_side_placement(json, reader, path) {
 }
 function write_heatmap_graph_placement(value, writer, path) {
   return {
-    rows: write_side_placement(
+    rows: write_side_placement2(
       check_instance(value.rows, `${path}.rows`, SidePlacement, "SidePlacement"),
       writer,
       `${path}.rows`
     ),
-    columns: write_side_placement(
+    columns: write_side_placement2(
       check_instance(value.columns, `${path}.columns`, SidePlacement, "SidePlacement"),
       writer,
       `${path}.columns`
@@ -74105,7 +74197,7 @@ function write_value(value, writer, path) {
     return write_graph_sizes(value, writer, path);
   }
   if (value instanceof SidePlacement) {
-    return write_side_placement(value, writer, path);
+    return write_side_placement2(value, writer, path);
   }
   if (value instanceof HeatmapGraphPlacement) {
     return write_heatmap_graph_placement(value, writer, path);
@@ -74206,7 +74298,7 @@ var WIRE_TYPES = {
   HeatmapGraph: { check: check_heatmap_graph, read: read_heatmap_graph },
   PixelRectangle: { check: check_pixel_rectangle, read: read_pixel_rectangle },
   GraphSizes: { check: check_graph_sizes, read: read_graph_sizes },
-  SidePlacement: { check: check_side_placement, read: read_side_placement },
+  SidePlacement: { check: check_side_placement2, read: read_side_placement },
   HeatmapGraphPlacement: { check: check_heatmap_graph_placement, read: read_heatmap_graph_placement },
   AbstractGraphConfiguration: {
     check: check_abstract_graph_configuration,
@@ -81434,8 +81526,27 @@ function is_distanced(sources) {
 function is_copy(sources) {
   return sources.order_source === "SameOrder" || sources.tree_source === "SameTree";
 }
+function is_joint_entries_slant(side, other) {
+  return is_slanted_order(side.sources.order_source) && side.side_data.arrangement.arrange_by === null && is_slanted_order(other.sources.order_source) && other.side_data.arrangement.arrange_by === null;
+}
 function is_entries_slant_following(side, other) {
-  return is_slanted_order(side.sources.order_source) && side.side_data.arrangement.arrange_by === null && other.sources.order_source !== "SameOrder" && !(is_slanted_order(other.sources.order_source) && other.side_data.arrangement.arrange_by === null);
+  return is_slanted_order(side.sources.order_source) && side.side_data.arrangement.arrange_by === null && other.sources.order_source !== "SameOrder" && !is_joint_entries_slant(side, other);
+}
+function is_dependent_side(side, other) {
+  return is_copy(side.sources) || is_entries_slant_following(side, other) || is_joint_entries_slant(side, other);
+}
+function heatmap_dependent_sides(graph, sources_per_side) {
+  const rows = { sources: sources_per_side.rows, side_data: graph.data.rows };
+  const columns = { sources: sources_per_side.columns, side_data: graph.data.columns };
+  const is_rows_dependent = is_dependent_side(rows, columns);
+  const is_columns_dependent = is_dependent_side(columns, rows);
+  if (is_rows_dependent && is_columns_dependent) {
+    return "both";
+  }
+  if (is_rows_dependent) {
+    return "rows";
+  }
+  return is_columns_dependent ? "columns" : "neither";
 }
 function is_order_given(side_data) {
   return side_data.entities.order !== null || side_data.arrangement.order_by.vector !== null;
@@ -84513,8 +84624,200 @@ function validate_free_size(free_size) {
   }
 }
 
+// src/render/keys.ts
+var KEY_FORMAT_VERSION = 1;
+var NULL_TAG = 0;
+var NUMBER_TAG = 1;
+var STRING_TAG = 2;
+var BOOLEAN_TAG = 3;
+var ARRAY_TAG = 4;
+var MATRIX_TAG = 5;
+var TREE_TAG = 6;
+var LAYOUT_CODES = {
+  row_major: 0,
+  column_major: 1
+};
+var INITIAL_KEY_BYTES = 256;
+var ArrayHashes = class {
+  #hash_per_array = /* @__PURE__ */ new Map();
+  /**
+   * The hash of the contents of an array: the bytes of a typed array, the strings of an array of strings (see
+   * `hash_strings`), or a byte for each element of a mask (1 for true, 0 for false).
+   *
+   * @param values The array.
+   * @returns The hash of its contents.
+   */
+  hash(values) {
+    let hash = this.#hash_per_array.get(values);
+    if (hash === void 0) {
+      hash = contents_hash(values);
+      this.#hash_per_array.set(values, hash);
+    }
+    return hash;
+  }
+};
+function contents_hash(values) {
+  switch (dtype_of(values, false)) {
+    case "string":
+      return hash_strings(values);
+    case "bool":
+      return hash_bytes(Uint8Array.from(values, (flag) => flag ? 1 : 0));
+    default:
+      return hash_bytes(values);
+  }
+}
+var KeyBuilder = class {
+  #array_hashes;
+  #bytes = new Uint8Array(INITIAL_KEY_BYTES);
+  #view = new DataView(this.#bytes.buffer);
+  #n_bytes = 0;
+  /**
+   * Construct a builder which has written the version of the key format.
+   *
+   * @param array_hashes The hashes of the arrays, which the render shares among its keys.
+   */
+  constructor(array_hashes) {
+    this.#array_hashes = array_hashes;
+    this.#uint32(KEY_FORMAT_VERSION);
+  }
+  /**
+   * Write a number, by its Float64 bits (so -0 isn't 0).
+   *
+   * @param value The number, or `null`.
+   */
+  number(value) {
+    if (value === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(NUMBER_TAG);
+      const offset = this.#take(Float64Array.BYTES_PER_ELEMENT);
+      this.#view.setFloat64(offset, value, true);
+    }
+  }
+  /**
+   * Write a string: its length, then its UTF-16 code units.
+   *
+   * @param value The string, or `null`.
+   */
+  string(value) {
+    if (value === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(STRING_TAG);
+      this.#text(value);
+    }
+  }
+  /**
+   * Write a boolean.
+   *
+   * @param value The boolean, or `null`.
+   */
+  boolean(value) {
+    if (value === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(BOOLEAN_TAG);
+      this.#byte(value ? 1 : 0);
+    }
+  }
+  /**
+   * Write an array: its kind (its dtype, as the wire names it), its length and the hash of its contents.
+   *
+   * @param values The array, or `null`.
+   */
+  array(values) {
+    if (values === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(ARRAY_TAG);
+      this.#array_fields(values);
+    }
+  }
+  /**
+   * Write a matrix: its numbers of rows and columns, its layout, then its values as an array.
+   *
+   * @param matrix The matrix, or `null`.
+   */
+  matrix(matrix) {
+    if (matrix === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(MATRIX_TAG);
+      this.#uint32(matrix.rows);
+      this.#uint32(matrix.columns);
+      this.#byte(LAYOUT_CODES[matrix.layout]);
+      this.#array_fields(matrix.values);
+    }
+  }
+  /**
+   * Write the arrays of a tree, each as an array: its lefts, rights, heights, sizes and order.
+   *
+   * @param tree The tree, or `null`.
+   */
+  tree(tree) {
+    if (tree === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(TREE_TAG);
+      this.#array_fields(tree.lefts);
+      this.#array_fields(tree.rights);
+      this.#array_fields(tree.heights);
+      this.#array_fields(tree.sizes);
+      this.#array_fields(tree.order);
+    }
+  }
+  /**
+   * The key of what was written.
+   *
+   * @returns The hash of the buffer, as an unsigned 64-bit integer.
+   */
+  key() {
+    return hash_bytes(this.#bytes.subarray(0, this.#n_bytes));
+  }
+  // Write the kind, the length and the hash of the contents of an array.
+  #array_fields(values) {
+    this.#text(dtype_of(values, false));
+    this.#uint32(values.length);
+    const hash = this.#array_hashes.hash(values);
+    const offset = this.#take(BigUint64Array.BYTES_PER_ELEMENT);
+    this.#view.setBigUint64(offset, hash, true);
+  }
+  // Write the length of a text, then its UTF-16 code units.
+  #text(text) {
+    this.#uint32(text.length);
+    const offset = this.#take(text.length * Uint16Array.BYTES_PER_ELEMENT);
+    for (let index = 0; index < text.length; index += 1) {
+      this.#view.setUint16(offset + index * Uint16Array.BYTES_PER_ELEMENT, text.charCodeAt(index), true);
+    }
+  }
+  // Write a 32-bit count.
+  #uint32(count) {
+    const offset = this.#take(Uint32Array.BYTES_PER_ELEMENT);
+    this.#view.setUint32(offset, count, true);
+  }
+  // Write a byte.
+  #byte(byte) {
+    const offset = this.#take(1);
+    this.#view.setUint8(offset, byte);
+  }
+  // Take room for some bytes at the end of the buffer, and give its offset. A buffer which is too small grows to at
+  // least twice its size, with a new view, so a writer takes its room before it reads the view.
+  #take(n_bytes) {
+    const offset = this.#n_bytes;
+    this.#n_bytes += n_bytes;
+    if (this.#n_bytes > this.#bytes.length) {
+      const bytes = new Uint8Array(Math.max(2 * this.#bytes.length, this.#n_bytes));
+      bytes.set(this.#bytes);
+      this.#bytes = bytes;
+      this.#view = new DataView(bytes.buffer);
+    }
+    return offset;
+  }
+};
+
 // src/render/heatmap_placement.ts
 var HEATMAP_SIDES3 = ["rows", "columns"];
+var MAX_CACHED_SIDES = 64;
 var LINKAGE_NAMES = {
   SingleLinkage: "single",
   AverageLinkage: "average",
@@ -84523,26 +84826,146 @@ var LINKAGE_NAMES = {
   WardPreSquaredLinkage: "ward_presquared"
 };
 async function place_heatmap(graph) {
+  return await place_heatmap_using(graph, placement_per_side_key, WASM_PLACERS);
+}
+var WASM_PLACERS = {
+  place_heatmap_arrays,
+  place_heatmap_side_arrays,
+  place_heatmap_dependent_side_arrays
+};
+var placement_per_side_key = /* @__PURE__ */ new Map();
+async function place_heatmap_using(graph, cache, place) {
   validate_heatmap_graph(graph);
   const entries = graph.data.entries.matrix;
   if (entries === null) {
     throw new Error("internal error: a valid heatmap graph has no entries matrix");
   }
   const sources_per_side = heatmap_sides_sources(graph);
-  const arrays = await place_heatmap_arrays(
-    {
-      entries,
-      rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
-      columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns)
-    },
-    (memory) => {
-      check_memory(sources_per_side, memory);
-    }
-  );
-  return new HeatmapGraphPlacement({
-    rows: side_placement(graph, "rows", sources_per_side, arrays),
-    columns: side_placement(graph, "columns", sources_per_side, arrays)
+  const inputs = {
+    entries,
+    rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
+    columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns)
+  };
+  const dependent_sides = heatmap_dependent_sides(graph, sources_per_side);
+  const array_hashes = new ArrayHashes();
+  const keys = {
+    rows: side_key(array_hashes, inputs, "rows", dependent_sides),
+    columns: side_key(array_hashes, inputs, "columns", dependent_sides)
+  };
+  const arrays = await placed_sides({ inputs, dependent_sides, keys, cache, place }, (memory) => {
+    check_memory(sources_per_side, memory);
   });
+  return new HeatmapGraphPlacement({
+    rows: side_placement(graph, "rows", sources_per_side, copied_side(arrays.rows)),
+    columns: side_placement(graph, "columns", sources_per_side, copied_side(arrays.columns))
+  });
+}
+function side_key(array_hashes, inputs, side, dependent_sides) {
+  const builder = new KeyBuilder(array_hashes);
+  builder.string(side);
+  write_side_reads(builder, inputs, side);
+  const is_dependent = dependent_sides === side || dependent_sides === "both";
+  builder.boolean(is_dependent);
+  if (is_dependent) {
+    write_side_reads(builder, inputs, other_side2(side));
+  }
+  return builder.key();
+}
+function write_side_reads(builder, inputs, side) {
+  const side_inputs2 = inputs[side];
+  const other_inputs = inputs[other_side2(side)];
+  const is_slanted = is_slanted_order(side_inputs2.order_source);
+  const is_data_read = is_distanced(side_inputs2) || is_slanted;
+  const is_entries_read = is_data_read && side_inputs2.arrange_by === null;
+  const is_tied = is_copy(side_inputs2) || is_slanted;
+  builder.string(side_inputs2.tree_source);
+  builder.string(side_inputs2.order_source);
+  builder.number(inputs.entries[side]);
+  builder.array(side_inputs2.given_order);
+  builder.tree(side_inputs2.given_tree);
+  builder.string(is_tree_built(side_inputs2) ? side_inputs2.linkage : null);
+  builder.string(is_distanced(side_inputs2) ? side_inputs2.metric : null);
+  write_clustering_level(builder, side_inputs2.groups);
+  write_clustering_level(builder, side_inputs2.subgroups);
+  builder.matrix(is_data_read ? side_inputs2.arrange_by : null);
+  builder.matrix(is_entries_read ? inputs.entries : null);
+  builder.array(cut_mask(inputs, side));
+  builder.array(is_entries_read ? cut_mask(inputs, other_side2(side)) : null);
+  builder.boolean(
+    is_entries_read && is_slanted && is_slanted_order(other_inputs.order_source) ? other_inputs.arrange_by !== null : null
+  );
+  builder.string(is_tied ? other_inputs.tree_source : null);
+  builder.string(is_tied ? other_inputs.order_source : null);
+}
+function write_clustering_level(builder, level) {
+  builder.array(level?.codes ?? null);
+  builder.boolean(level?.is_numbered ?? null);
+}
+function cut_mask(inputs, side) {
+  const owner = inputs[is_copy(inputs[side]) ? other_side2(side) : side];
+  return owner.is_hidden_included || owner.tree_source === "GivenTree" ? null : owner.mask;
+}
+async function placed_sides(placing, check) {
+  const { inputs, dependent_sides, keys, cache, place } = placing;
+  const cached = { rows: cached_side(cache, keys.rows), columns: cached_side(cache, keys.columns) };
+  const placed_alone = async (side) => cache_side(cache, keys[side], await place.place_heatmap_side_arrays(inputs, side, check));
+  switch (dependent_sides) {
+    case "neither":
+      return {
+        rows: cached.rows ?? await placed_alone("rows"),
+        columns: cached.columns ?? await placed_alone("columns")
+      };
+    case "rows":
+    case "columns": {
+      const independent_side = other_side2(dependent_sides);
+      const independent = cached[independent_side] ?? await placed_alone(independent_side);
+      const dependent = cached[dependent_sides] ?? cache_side(
+        cache,
+        keys[dependent_sides],
+        await place.place_heatmap_dependent_side_arrays(inputs, dependent_sides, independent, check)
+      );
+      return dependent_sides === "rows" ? { rows: dependent, columns: independent } : { rows: independent, columns: dependent };
+    }
+    case "both": {
+      if (cached.rows !== null && cached.columns !== null) {
+        return { rows: cached.rows, columns: cached.columns };
+      }
+      const arrays = await place.place_heatmap_arrays(inputs, check);
+      return {
+        rows: cache_side(cache, keys.rows, arrays.rows),
+        columns: cache_side(cache, keys.columns, arrays.columns)
+      };
+    }
+  }
+}
+function cached_side(cache, key) {
+  const placement = cache.get(key);
+  if (placement === void 0) {
+    return null;
+  }
+  cache.delete(key);
+  cache.set(key, placement);
+  return placement;
+}
+function cache_side(cache, key, placement) {
+  cache.delete(key);
+  cache.set(key, placement);
+  if (cache.size > MAX_CACHED_SIDES) {
+    cache.delete(cache.keys().next().value);
+  }
+  return placement;
+}
+function copied_side(placement) {
+  const { order, tree } = placement;
+  return {
+    order: order.slice(),
+    tree: tree === null ? null : {
+      lefts: tree.lefts.slice(),
+      rights: tree.rights.slice(),
+      heights: tree.heights.slice(),
+      sizes: tree.sizes.slice()
+    }
+  };
 }
 function side_inputs(side_data, graph, side, sources) {
   const side_configuration = graph.configuration[side];
@@ -84572,7 +84995,7 @@ function given_order(side_data) {
     throw new Error("internal error: a given order without numeric order_by values");
   }
   const indices = Array.from({ length: order_by.length }, (_value, index) => index);
-  return indices.sort((left, right) => order_by[left] - order_by[right]);
+  return Uint32Array.from(indices.sort((left, right) => order_by[left] - order_by[right]));
 }
 function clustering_level(vector) {
   if (vector === null) {
@@ -84620,7 +85043,7 @@ use a slanted or given order, or fewer ${side}`
   );
 }
 function side_placement(graph, side, sources_per_side, arrays) {
-  const { order, tree } = arrays[side];
+  const { order, tree } = arrays;
   if (tree === null) {
     return new SidePlacement({ order, hclust: null });
   }

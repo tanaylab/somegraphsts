@@ -233,12 +233,12 @@ the entries.</p>
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left">its <code>tree_source</code> and <code>order_source</code></td>
-<td style="text-align:left">always, since they decide its sources (see above)</td>
+<td style="text-align:left">its sources, as resolved</td>
+<td style="text-align:left">always (see above)</td>
 </tr>
 <tr>
-<td style="text-align:left">its <code>dendogram_size</code></td>
-<td style="text-align:left">always, since it decides whether a tree is needed</td>
+<td style="text-align:left">its number of entries</td>
+<td style="text-align:left">always</td>
 </tr>
 <tr>
 <td style="text-align:left">its <code>order</code>, or its <code>order_by</code> values</td>
@@ -265,8 +265,8 @@ the entries.</p>
 <td style="text-align:left">when it builds a tree, has a <code>GruvaeusWainerTreeReorder</code>, or is slanted</td>
 </tr>
 <tr>
-<td style="text-align:left">its <code>mask</code> and <code>include_hidden</code></td>
-<td style="text-align:left">when it has a <code>mask</code> and no <code>hclust</code>, and doesn't copy the other side</td>
+<td style="text-align:left">its cut, and its <code>mask</code> if it is cut</td>
+<td style="text-align:left">when it doesn't copy the other side</td>
 </tr>
 <tr>
 <td style="text-align:left">the other side's cut</td>
@@ -294,9 +294,10 @@ the entries.</p>
 </tr>
 </tbody>
 </table>
-<p>In this table, the <code>order</code> and the <code>mask</code> belong to the entities of a side. Its <code>hclust</code>, groups, subgroups,
-<code>order_by</code> values and <code>arrange_by</code> belong to its arrangement (see <a href="ArrangementData.html" class="tsd-kind-class">ArrangementData</a>). The <code>entries</code> are the
-values of the heatmap (see <a href="HeatmapGraphData.html" class="tsd-kind-class">HeatmapGraphData</a>).</p>
+<p>In this table, the sources of a side are those resolved from its <code>tree_source</code>, its <code>order_source</code> and what is given
+(see above). Its <code>dendogram_size</code> only decides them, so it isn't read otherwise. The <code>order</code> and the <code>mask</code> belong to
+the entities of a side. Its <code>hclust</code>, groups, subgroups, <code>order_by</code> values and <code>arrange_by</code> belong to its arrangement
+(see <a href="ArrangementData.html" class="tsd-kind-class">ArrangementData</a>). The <code>entries</code> are the values of the heatmap (see <a href="HeatmapGraphData.html" class="tsd-kind-class">HeatmapGraphData</a>).</p>
 <p>Both sides slant the entries together when both are slanted, and neither has an <code>arrange_by</code>. They must then be
 slanted the same way (<code>SlantedOrder</code> or <code>SlantedPreSquaredOrder</code>). Otherwise a slanted side with no <code>arrange_by</code>
 follows the other side, unless the other side copies its order. A side which follows the other side slants against

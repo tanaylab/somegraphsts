@@ -35,6 +35,8 @@ side's final order.</p>
 order of the merges. A computed tree's merges are in the order they were made, and its linkage is named as Julia's
 Clustering.jl names it (e.g. <code>ward</code>). A given or copied given tree keeps its merges' order, its heights and its
 linkage.</p>
+<p>The placement of each side is kept in memory, for the last 64 sides placed. It is reused as long as nothing it reads
+changes (see the table of what a side's placement reads in <code>HeatmapSideConfiguration</code>).</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>

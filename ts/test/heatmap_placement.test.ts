@@ -3,7 +3,13 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { place_heatmap } from "../src/render/heatmap_placement.ts";
+import {
+    place_heatmap_arrays,
+    place_heatmap_dependent_side_arrays,
+    place_heatmap_side_arrays,
+    type SidePlacementArrays,
+} from "../src/numerics.ts";
+import { type HeatmapPlacers, place_heatmap, place_heatmap_using } from "../src/render/heatmap_placement.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     HeatmapGraph,
@@ -594,5 +600,580 @@ describe("place_heatmap", () => {
         graph.configuration.rows.order_source = "SlantedOrder";
         const order = (await place_heatmap(graph)).rows.order;
         assert.equal(new Set(order).size, n_rows);
+    });
+});
+
+// The functions which place a heatmap as `place_heatmap` does, and record each call: `both`, a side placed `alone`, or
+// a side placed `given` the other side's placement.
+function counting_placers(calls: string[]): HeatmapPlacers {
+    return {
+        place_heatmap_arrays: (inputs, check_memory) => {
+            calls.push("both");
+            return place_heatmap_arrays(inputs, check_memory);
+        },
+        place_heatmap_side_arrays: (inputs, side, check_memory) => {
+            calls.push(`${side} alone`);
+            return place_heatmap_side_arrays(inputs, side, check_memory);
+        },
+        place_heatmap_dependent_side_arrays: (inputs, side, other_placement, check_memory) => {
+            calls.push(`${side} given`);
+            return place_heatmap_dependent_side_arrays(inputs, side, other_placement, check_memory);
+        },
+    };
+}
+
+// The functions which place each side of a heatmap from scratch, by placing both sides together.
+const FROM_SCRATCH_PLACERS: HeatmapPlacers = {
+    place_heatmap_arrays,
+    place_heatmap_side_arrays: async (inputs, side, check_memory) =>
+        (await place_heatmap_arrays(inputs, check_memory))[side],
+    place_heatmap_dependent_side_arrays: async (inputs, side, _other_placement, check_memory) =>
+        (await place_heatmap_arrays(inputs, check_memory))[side],
+};
+
+// Place a graph by `place_heatmap_using` with a cache, and give the calls it made (see `counting_placers`). The
+// placement must be the one placed from scratch.
+async function placing_calls(graph: HeatmapGraph, cache: Map<bigint, SidePlacementArrays>): Promise<string[]> {
+    const calls: string[] = [];
+    const placement = await place_heatmap_using(graph, cache, counting_placers(calls));
+    const from_scratch = await place_heatmap_using(graph, new Map(), FROM_SCRATCH_PLACERS);
+    assert.deepEqual(placement_arrays(placement), placement_arrays(from_scratch));
+    return calls;
+}
+
+// A heatmap graph of the tests whose rows are clustered.
+function clustered_rows_graph(): HeatmapGraph {
+    const graph = heatmap_graph();
+    graph.configuration.rows.tree_source = "ClusteredTree";
+    return graph;
+}
+
+// A square heatmap graph of the tests whose rows are clustered, and whose columns copy the rows' order.
+function copied_rows_graph(): HeatmapGraph {
+    const graph = square_heatmap_graph();
+    graph.configuration.rows.tree_source = "ClusteredTree";
+    graph.configuration.columns.order_source = "SameOrder";
+    return graph;
+}
+
+// A change of a heatmap graph, and the calls which place it again (see `counting_placers`), from a cache which holds
+// its placement before the change.
+interface ChangeCase {
+    readonly name: string;
+    readonly graph: () => HeatmapGraph;
+    readonly change: (graph: HeatmapGraph) => void;
+    readonly calls: readonly string[];
+}
+
+// The changes of what the placement of a side reads, and of what it doesn't read, by the rows of the table of
+// `HeatmapSideConfiguration`.
+const CHANGE_CASES: readonly ChangeCase[] = [
+    {
+        name: "places a side again when its sources change",
+        graph: clustered_rows_graph,
+        change: (graph) => {
+            graph.configuration.rows.order_source = "RCompatibleTreeReorder";
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a side again when its dendogram_size changes its sources",
+        graph: heatmap_graph,
+        change: (graph) => {
+            graph.configuration.rows.dendogram_size = 40;
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses a side whose dendogram_size changes, but not its sources",
+        graph: clustered_rows_graph,
+        change: (graph) => {
+            graph.configuration.rows.dendogram_size = 40;
+        },
+        calls: [],
+    },
+    {
+        name: "places a side again when its number of entries changes",
+        graph: heatmap_graph,
+        change: (graph) => {
+            graph.data.entries.matrix = [...ENTRIES_ROWS, [5, 5, 5]];
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a side again when its order changes",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.entities.order = [2, 0, 3, 1];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.entities.order = [3, 2, 1, 0];
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a side again when its order_by values change",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.arrangement.order_by.vector = new Float32Array([2, 1, 2, 0]);
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.arrangement.order_by.vector = new Float32Array([0, 1, 2, 3]);
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a side again when its hclust changes",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.arrangement.hclust = given_tree();
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.arrangement.hclust = flipped_tree(given_tree());
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses a side whose hclust changes only its linkage, which the placement names it by",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.arrangement.hclust = given_tree();
+            return graph;
+        },
+        change: (graph) => {
+            const tree = given_tree();
+            graph.data.rows.arrangement.hclust = new Tree({
+                lefts: tree.lefts,
+                rights: tree.rights,
+                heights: tree.heights,
+                sizes: tree.sizes,
+                order: tree.order,
+                linkage: "average",
+            });
+        },
+        calls: [],
+    },
+    {
+        name: "places a side again when the linkage of the tree it builds changes",
+        graph: clustered_rows_graph,
+        change: (graph) => {
+            graph.configuration.rows.linkage = "AverageLinkage";
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a side again when the metric of its Gruvaeus-Wainer order changes",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.arrangement.hclust = given_tree();
+            graph.configuration.rows.order_source = "GruvaeusWainerTreeReorder";
+            return graph;
+        },
+        change: (graph) => {
+            graph.configuration.rows.metric = "ManhattanMetric";
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a clustered side again when its groups change",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.configuration.rows.groups_gap = 0;
+            graph.data.rows.arrangement.groups.vector = ["a", "b", "a", "b"];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.arrangement.groups.vector = ["a", "a", "b", "b"];
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses a clustered side whose groups are renamed",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.configuration.rows.groups_gap = 0;
+            graph.data.rows.arrangement.groups.vector = ["a", "b", "a", "b"];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.arrangement.groups.vector = ["x", "y", "x", "y"];
+        },
+        calls: [],
+    },
+    {
+        name: "places a clustered side again when its subgroups change",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.configuration.rows.groups_gap = 0;
+            graph.data.rows.arrangement.groups.vector = ["a", "a", "b", "b"];
+            graph.data.rows.arrangement.subgroups.vector = ["c", "d", "c", "d"];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.arrangement.subgroups.vector = ["c", "c", "d", "d"];
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses a side which isn't clustered when its groups change",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.arrangement.groups.vector = ["a", "b", "a", "b"];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.arrangement.groups.vector = ["a", "a", "b", "b"];
+        },
+        calls: [],
+    },
+    {
+        name: "places a side again when the entries it clusters change",
+        graph: clustered_rows_graph,
+        change: (graph) => {
+            graph.data.entries.matrix = [...ENTRIES_ROWS].reverse();
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses sides which don't read the entries when they change",
+        graph: heatmap_graph,
+        change: (graph) => {
+            graph.data.entries.matrix = [...ENTRIES_ROWS].reverse();
+        },
+        calls: [],
+    },
+    {
+        name: "reuses a side which clusters its arrange_by when the entries change",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.data.rows.arrangement.arrange_by = [
+                [1, 0],
+                [0, 2],
+                [3, 3],
+                [0, 5],
+            ];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.entries.matrix = [...ENTRIES_ROWS].reverse();
+        },
+        calls: [],
+    },
+    {
+        name: "places a side again when its arrange_by changes",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.data.rows.arrangement.arrange_by = [
+                [1, 0],
+                [0, 2],
+                [3, 3],
+                [0, 5],
+            ];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.arrangement.arrange_by = [
+                [0, 5],
+                [3, 3],
+                [0, 2],
+                [1, 0],
+            ];
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a cut side again when its mask changes",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.data.rows.entities.mask = [true, false, true, true];
+            graph.configuration.rows.include_hidden = false;
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.entities.mask = [true, true, false, true];
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses a side which isn't cut when its mask changes",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.data.rows.entities.mask = [true, false, true, true];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.entities.mask = [true, true, false, true];
+        },
+        calls: [],
+    },
+    {
+        name: "places a side again when it becomes cut",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.data.rows.entities.mask = [true, false, true, true];
+            return graph;
+        },
+        change: (graph) => {
+            graph.configuration.rows.include_hidden = false;
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses a side with an hclust, which is never cut, when its mask changes",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.arrangement.hclust = given_tree();
+            graph.data.rows.entities.mask = [true, false, true, true];
+            graph.configuration.rows.include_hidden = false;
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.entities.mask = [true, true, false, true];
+        },
+        calls: [],
+    },
+    {
+        name: "places a side which reads the entries again when the other side's cut changes",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.data.columns.entities.mask = [true, false, true];
+            graph.configuration.columns.include_hidden = false;
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.columns.entities.mask = [false, true, true];
+        },
+        calls: ["rows alone", "columns alone"],
+    },
+    {
+        name: "reuses a side which doesn't read the entries when the other side's cut changes",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.data.rows.entities.order = [2, 0, 3, 1];
+            graph.data.columns.entities.mask = [true, false, true];
+            graph.configuration.columns.include_hidden = false;
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.columns.entities.mask = [false, true, true];
+        },
+        calls: ["columns alone"],
+    },
+    {
+        name: "places a copier of a cut side again when the copied side's cut changes",
+        graph: () => {
+            const graph = copied_rows_graph();
+            graph.data.rows.entities.mask = [true, true, false, true];
+            graph.configuration.rows.include_hidden = false;
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.rows.entities.mask = [true, false, true, true];
+        },
+        calls: ["rows alone", "columns given"],
+    },
+    {
+        name: "reuses a copier of a cut side when its own mask changes",
+        graph: () => {
+            const graph = copied_rows_graph();
+            graph.data.rows.entities.mask = [true, true, false, true];
+            graph.configuration.rows.include_hidden = false;
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.columns.entities.mask = [false, true, true, true];
+        },
+        calls: [],
+    },
+    {
+        name: "places both slanted sides together when the other side's arrange_by is removed",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.configuration.rows.order_source = "SlantedOrder";
+            graph.configuration.columns.order_source = "SlantedOrder";
+            graph.data.columns.arrangement.arrange_by = [
+                [1, 0, 2],
+                [0, 1, 1],
+            ];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.columns.arrangement.arrange_by = null;
+        },
+        calls: ["both"],
+    },
+    {
+        name: "reuses a side which slants its arrange_by when the other side's arrange_by changes",
+        graph: () => {
+            const graph = heatmap_graph();
+            graph.configuration.rows.order_source = "SlantedOrder";
+            graph.configuration.columns.order_source = "SlantedOrder";
+            graph.data.rows.arrangement.arrange_by = [
+                [1, 0],
+                [0, 2],
+                [3, 3],
+                [0, 5],
+            ];
+            graph.data.columns.arrangement.arrange_by = [
+                [1, 0, 2],
+                [0, 1, 1],
+            ];
+            return graph;
+        },
+        change: (graph) => {
+            graph.data.columns.arrangement.arrange_by = [
+                [2, 0, 1],
+                [1, 1, 0],
+            ];
+        },
+        calls: ["columns alone"],
+    },
+    {
+        name: "places a following side again when the side it follows changes",
+        graph: () => {
+            const graph = clustered_rows_graph();
+            graph.configuration.columns.order_source = "SlantedOrder";
+            return graph;
+        },
+        change: (graph) => {
+            graph.configuration.rows.linkage = "AverageLinkage";
+        },
+        calls: ["rows alone", "columns given"],
+    },
+    {
+        name: "places only a copier again when only what it reads itself changes",
+        graph: () => {
+            const graph = copied_rows_graph();
+            graph.configuration.columns.tree_source = "ClusteredTree";
+            return graph;
+        },
+        change: (graph) => {
+            graph.configuration.columns.linkage = "AverageLinkage";
+        },
+        calls: ["columns given"],
+    },
+    {
+        name: "places both sides together when a side copying a tree as built changes",
+        graph: () => {
+            const graph = square_heatmap_graph();
+            graph.configuration.rows.tree_source = "SameTree";
+            graph.configuration.rows.order_source = "RCompatibleTreeReorder";
+            graph.configuration.columns.tree_source = "ClusteredTree";
+            graph.configuration.columns.order_source = "SlantedOrder";
+            return graph;
+        },
+        change: (graph) => {
+            graph.configuration.rows.order_source = "GruvaeusWainerTreeReorder";
+        },
+        calls: ["both"],
+    },
+    {
+        name: "places a slanted side again when the other side stops copying its order",
+        graph: () => {
+            const graph = square_heatmap_graph();
+            graph.configuration.rows.order_source = "SlantedOrder";
+            graph.configuration.columns.order_source = "SameOrder";
+            return graph;
+        },
+        change: (graph) => {
+            graph.configuration.columns.order_source = null;
+        },
+        calls: ["columns alone", "rows given"],
+    },
+    {
+        name: "reuses a side which isn't slanted when the sources of the side copying it change",
+        graph: copied_rows_graph,
+        change: (graph) => {
+            graph.configuration.columns.tree_source = "SameTree";
+        },
+        calls: ["columns given"],
+    },
+];
+
+describe("place_heatmap_using", () => {
+    for (const { name, graph, change, calls } of CHANGE_CASES) {
+        it(name, async () => {
+            const cache = new Map<bigint, SidePlacementArrays>();
+            const changed_graph = graph();
+            await placing_calls(changed_graph, cache);
+            change(changed_graph);
+            assert.deepEqual(await placing_calls(changed_graph, cache), calls);
+        });
+    }
+
+    for (const { name, graph, calls } of [
+        { name: "places independent sides alone", graph: clustered_rows_graph, calls: ["rows alone", "columns alone"] },
+        {
+            name: "places columns which depend on the rows given the rows' placement",
+            graph: copied_rows_graph,
+            calls: ["rows alone", "columns given"],
+        },
+        {
+            name: "places rows which depend on the columns given the columns' placement",
+            graph: () => {
+                const graph = square_heatmap_graph();
+                graph.configuration.columns.tree_source = "ClusteredTree";
+                graph.configuration.rows.order_source = "SameOrder";
+                return graph;
+            },
+            calls: ["columns alone", "rows given"],
+        },
+        {
+            name: "places sides which both depend on each other together",
+            graph: () => {
+                const graph = heatmap_graph();
+                graph.configuration.rows.order_source = "SlantedOrder";
+                graph.configuration.columns.order_source = "SlantedOrder";
+                return graph;
+            },
+            calls: ["both"],
+        },
+    ]) {
+        it(`${name}, then places nothing while both sides are kept`, async () => {
+            const cache = new Map<bigint, SidePlacementArrays>();
+            const placed_graph = graph();
+            assert.deepEqual(await placing_calls(placed_graph, cache), calls);
+            assert.deepEqual(await placing_calls(placed_graph, cache), []);
+        });
+    }
+
+    it("keeps 64 sides, and drops the least recently used one", async () => {
+        // A heatmap graph of 1 column, whose rows have a key per number of rows, and whose column has one key.
+        const column_graph = (n_rows: number): HeatmapGraph =>
+            new HeatmapGraph({
+                data: {
+                    entries: { matrix: new Matrix({ values: new Float32Array(n_rows), rows: n_rows, columns: 1 }) },
+                },
+            });
+        const cache = new Map<bigint, SidePlacementArrays>();
+        assert.deepEqual(await placing_calls(column_graph(1), cache), ["rows alone", "columns alone"]);
+        for (let n_rows = 2; n_rows < 64; n_rows += 1) {
+            assert.deepEqual(await placing_calls(column_graph(n_rows), cache), ["rows alone"]);
+        }
+        assert.equal(cache.size, 64);
+        // Reusing the single row leaves the 2 rows as the least recently used side, which the 64 rows drop.
+        assert.deepEqual(await placing_calls(column_graph(1), cache), []);
+        assert.deepEqual(await placing_calls(column_graph(64), cache), ["rows alone"]);
+        assert.equal(cache.size, 64);
+        assert.deepEqual(await placing_calls(column_graph(3), cache), []);
+        assert.deepEqual(await placing_calls(column_graph(2), cache), ["rows alone"]);
+    });
+
+    it("returns copies of the placements it keeps", async () => {
+        const cache = new Map<bigint, SidePlacementArrays>();
+        const graph = clustered_rows_graph();
+        const placement = await place_heatmap_using(graph, cache, counting_placers([]));
+        const placed_arrays = placement_arrays(placement);
+        placement.rows.order.fill(0);
+        placement.rows.hclust?.lefts.fill(0);
+        placement.rows.hclust?.heights.fill(0);
+        placement.columns.order.fill(0);
+        const calls: string[] = [];
+        const reused = await place_heatmap_using(graph, cache, counting_placers(calls));
+        assert.deepEqual(calls, []);
+        assert.deepEqual(placement_arrays(reused), placed_arrays);
     });
 });

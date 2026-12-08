@@ -1,12 +1,17 @@
 // The placement of a heatmap graph: the final order of the entries of each side, and the tree they were placed by (if
-// one is needed), computed in the SomeGraphs WebAssembly module.
+// one is needed), computed in the SomeGraphs WebAssembly module. The placement of each side is kept by a key of what it
+// reads, and reused while its key is the same.
 
 import {
     type ClusteringLevel,
+    type HeatmapInputs,
     type HeatmapMemory,
     type HeatmapPlacementArrays,
     type HeatmapSideInputs,
     place_heatmap_arrays,
+    place_heatmap_dependent_side_arrays,
+    place_heatmap_side_arrays,
+    type SidePlacementArrays,
 } from "../numerics.ts";
 import {
     type HeatmapGraph,
@@ -16,12 +21,27 @@ import {
     SidePlacement,
     Tree,
 } from "../schema/types.ts";
-import type { NumberArray } from "../schema_support.ts";
-import { heatmap_sides_sources, type HeatmapSide, type SideSources, validate_heatmap_graph } from "./heatmaps.ts";
+import type { IntegerArray, NumberArray } from "../schema_support.ts";
+import {
+    type DependentSides,
+    heatmap_dependent_sides,
+    heatmap_sides_sources,
+    type HeatmapSide,
+    is_copy,
+    is_distanced,
+    is_slanted_order,
+    is_tree_built,
+    type SideSources,
+    validate_heatmap_graph,
+} from "./heatmaps.ts";
+import { ArrayHashes, KeyBuilder } from "./keys.ts";
 import { InvalidGraphError, is_string_vector, location } from "./validations.ts";
 
 // The sides of a heatmap, in the order of the numbers of their placed entries.
 const HEATMAP_SIDES: readonly HeatmapSide[] = ["rows", "columns"];
+
+// The most sides whose placements a cache of `place_heatmap_using` holds.
+const MAX_CACHED_SIDES = 64;
 
 // The name of the linkage of a computed tree, as Clustering.jl's `Hclust` names it.
 const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
@@ -57,6 +77,9 @@ const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
  * Clustering.jl names it (e.g. `ward`). A given or copied given tree keeps its merges' order, its heights and its
  * linkage.
  *
+ * The placement of each side is kept in memory, for the last 64 sides placed. It is reused as long as nothing it reads
+ * changes (see the table of what a side's placement reads in `HeatmapSideConfiguration`).
+ *
  * @param graph The graph.
  * @returns The placement of the rows and the columns, for {@link graph_to_figure}.
  * @throws {InvalidGraphError} If the graph can't be drawn, or a side to cluster has too many entries for the memory of
@@ -64,26 +87,253 @@ const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
  * @throws {Error} If the memory of WebAssembly can't grow to what the placement needs.
  */
 export async function place_heatmap(graph: HeatmapGraph): Promise<HeatmapGraphPlacement> {
+    return await place_heatmap_using(graph, placement_per_side_key, WASM_PLACERS);
+}
+
+/** The functions which place a heatmap, or one of its sides (see {@link place_heatmap_using}). */
+export interface HeatmapPlacers {
+    /** Place both sides together, as `place_heatmap_arrays` does. */
+    readonly place_heatmap_arrays: typeof place_heatmap_arrays;
+    /** Place an independent side, as `place_heatmap_side_arrays` does. */
+    readonly place_heatmap_side_arrays: typeof place_heatmap_side_arrays;
+    /** Place a dependent side given the other side's placement, as `place_heatmap_dependent_side_arrays` does. */
+    readonly place_heatmap_dependent_side_arrays: typeof place_heatmap_dependent_side_arrays;
+}
+
+// The functions which place a heatmap, or one of its sides, in the SomeGraphs WebAssembly module.
+const WASM_PLACERS: HeatmapPlacers = {
+    place_heatmap_arrays,
+    place_heatmap_side_arrays,
+    place_heatmap_dependent_side_arrays,
+};
+
+// The placements of the sides which `place_heatmap` placed or reused, by their keys, from the least recently used.
+const placement_per_side_key = new Map<bigint, SidePlacementArrays>();
+
+/**
+ * Place the rows and the columns of a heatmap graph (see {@link place_heatmap}), reusing the placements of its sides
+ * which a cache holds, and placing the others by given functions. This is internal: the tests count the placements
+ * through it.
+ *
+ * Each side has a key: the side, and what its placement reads (see `HeatmapSideConfiguration`). A side which depends on
+ * the other side (see `heatmap_dependent_sides`) also holds what the other side's placement reads. Both keys are built
+ * before anything is awaited. A side whose key the cache holds is reused. Otherwise, an independent side is placed
+ * alone, and a dependent side is placed given the other side's placement. When both sides are dependent, they are
+ * reused only if the cache holds both, and are otherwise placed together. Each placed side is added to the cache.
+ *
+ * @param graph The graph.
+ * @param cache The placements of sides by their keys, from the least recently used. A reused side becomes the last.
+ *     Adding a side to a cache which holds 64 drops its first.
+ * @param place The functions which place a heatmap, or one of its sides.
+ * @returns The placement of the rows and the columns. Its arrays are copies, so changing them doesn't change the cache.
+ * @throws As {@link place_heatmap} does.
+ */
+export async function place_heatmap_using(
+    graph: HeatmapGraph,
+    cache: Map<bigint, SidePlacementArrays>,
+    place: HeatmapPlacers,
+): Promise<HeatmapGraphPlacement> {
     validate_heatmap_graph(graph);
     const entries = graph.data.entries.matrix;
     if (entries === null) {
         throw new Error("internal error: a valid heatmap graph has no entries matrix"); // UNTESTED
     }
     const sources_per_side = heatmap_sides_sources(graph);
-    const arrays = await place_heatmap_arrays(
-        {
-            entries,
-            rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
-            columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns),
-        },
-        (memory) => {
-            check_memory(sources_per_side, memory);
-        },
-    );
-    return new HeatmapGraphPlacement({
-        rows: side_placement(graph, "rows", sources_per_side, arrays),
-        columns: side_placement(graph, "columns", sources_per_side, arrays),
+    const inputs: KeyedHeatmapInputs = {
+        entries,
+        rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
+        columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns),
+    };
+    const dependent_sides = heatmap_dependent_sides(graph, sources_per_side);
+    const array_hashes = new ArrayHashes();
+    const keys: Readonly<Record<HeatmapSide, bigint>> = {
+        rows: side_key(array_hashes, inputs, "rows", dependent_sides),
+        columns: side_key(array_hashes, inputs, "columns", dependent_sides),
+    };
+    const arrays = await placed_sides({ inputs, dependent_sides, keys, cache, place }, (memory) => {
+        check_memory(sources_per_side, memory);
     });
+    return new HeatmapGraphPlacement({
+        rows: side_placement(graph, "rows", sources_per_side, copied_side(arrays.rows)),
+        columns: side_placement(graph, "columns", sources_per_side, copied_side(arrays.columns)),
+    });
+}
+
+// The inputs of the placement of a side, whose arrays a key can hold: its mask, and its given order as typed numbers.
+interface KeyedSideInputs extends HeatmapSideInputs {
+    readonly mask: boolean[] | null;
+    readonly given_order: IntegerArray | null;
+}
+
+// The inputs of the placement of a heatmap, whose sides' arrays a key can hold.
+interface KeyedHeatmapInputs extends HeatmapInputs {
+    readonly rows: KeyedSideInputs;
+    readonly columns: KeyedSideInputs;
+}
+
+// The key of the placement of a side of a heatmap: the side, and what its placement reads (see `write_side_reads`). A
+// side which depends on the other side also holds what the other side's placement reads, which decides the other
+// side's placement.
+function side_key(
+    array_hashes: ArrayHashes,
+    inputs: KeyedHeatmapInputs,
+    side: HeatmapSide,
+    dependent_sides: DependentSides,
+): bigint {
+    const builder = new KeyBuilder(array_hashes);
+    builder.string(side);
+    write_side_reads(builder, inputs, side);
+    const is_dependent = dependent_sides === side || dependent_sides === "both";
+    builder.boolean(is_dependent);
+    if (is_dependent) {
+        write_side_reads(builder, inputs, other_side(side));
+    }
+    return builder.key();
+}
+
+// Write what the placement of a side of a heatmap reads, by the table of `HeatmapSideConfiguration`, as the module is
+// given it. An input which the side doesn't read is written as `null`. The inputs hold a given order, a given tree,
+// groups and subgroups only for the sources which read them. The cut of a side which copies the other side is the
+// other side's cut.
+function write_side_reads(builder: KeyBuilder, inputs: KeyedHeatmapInputs, side: HeatmapSide): void {
+    const side_inputs = inputs[side];
+    const other_inputs = inputs[other_side(side)];
+    const is_slanted = is_slanted_order(side_inputs.order_source);
+    const is_data_read = is_distanced(side_inputs) || is_slanted;
+    const is_entries_read = is_data_read && side_inputs.arrange_by === null;
+    const is_tied = is_copy(side_inputs) || is_slanted;
+    builder.string(side_inputs.tree_source);
+    builder.string(side_inputs.order_source);
+    builder.number(inputs.entries[side]);
+    builder.array(side_inputs.given_order);
+    builder.tree(side_inputs.given_tree);
+    builder.string(is_tree_built(side_inputs) ? side_inputs.linkage : null);
+    builder.string(is_distanced(side_inputs) ? side_inputs.metric : null);
+    write_clustering_level(builder, side_inputs.groups);
+    write_clustering_level(builder, side_inputs.subgroups);
+    builder.matrix(is_data_read ? side_inputs.arrange_by : null);
+    builder.matrix(is_entries_read ? inputs.entries : null);
+    builder.array(cut_mask(inputs, side));
+    builder.array(is_entries_read ? cut_mask(inputs, other_side(side)) : null);
+    builder.boolean(
+        is_entries_read && is_slanted && is_slanted_order(other_inputs.order_source)
+            ? other_inputs.arrange_by !== null
+            : null,
+    );
+    builder.string(is_tied ? other_inputs.tree_source : null);
+    builder.string(is_tied ? other_inputs.order_source : null);
+}
+
+// Write a level of the groups of the entries of a side: its codes, and whether they are numbered.
+function write_clustering_level(builder: KeyBuilder, level: ClusteringLevel | null): void {
+    builder.array(level?.codes ?? null);
+    builder.boolean(level?.is_numbered ?? null);
+}
+
+// The mask which cuts a side of a heatmap, or `null` if it isn't cut. A side whose hidden entries don't take part, and
+// which has no given tree, is cut by its mask. A side which copies the other side is cut as the other side is.
+function cut_mask(inputs: KeyedHeatmapInputs, side: HeatmapSide): boolean[] | null {
+    const owner = inputs[is_copy(inputs[side]) ? other_side(side) : side];
+    return owner.is_hidden_included || owner.tree_source === "GivenTree" ? null : owner.mask;
+}
+
+// What `placed_sides` places a heatmap's sides with: the inputs, the dependent sides, the keys of the sides, the cache
+// of the placements of sides by their keys, and the functions which place them.
+interface SidesPlacing {
+    readonly inputs: HeatmapInputs;
+    readonly dependent_sides: DependentSides;
+    readonly keys: Readonly<Record<HeatmapSide, bigint>>;
+    readonly cache: Map<bigint, SidePlacementArrays>;
+    readonly place: HeatmapPlacers;
+}
+
+// The placements of the sides of a heatmap, as the cache holds them (see `place_heatmap_using`). Both sides are looked
+// up before anything is placed. A side which isn't there is placed, given the memory check, and added.
+async function placed_sides(
+    placing: SidesPlacing,
+    check: (memory: HeatmapMemory) => void,
+): Promise<HeatmapPlacementArrays> {
+    const { inputs, dependent_sides, keys, cache, place } = placing;
+    const cached = { rows: cached_side(cache, keys.rows), columns: cached_side(cache, keys.columns) };
+    // Place an independent side alone, and add it.
+    const placed_alone = async (side: HeatmapSide): Promise<SidePlacementArrays> =>
+        cache_side(cache, keys[side], await place.place_heatmap_side_arrays(inputs, side, check));
+    switch (dependent_sides) {
+        case "neither":
+            return {
+                rows: cached.rows ?? (await placed_alone("rows")),
+                columns: cached.columns ?? (await placed_alone("columns")),
+            };
+        case "rows":
+        case "columns": {
+            const independent_side = other_side(dependent_sides);
+            const independent = cached[independent_side] ?? (await placed_alone(independent_side));
+            const dependent =
+                cached[dependent_sides] ??
+                cache_side(
+                    cache,
+                    keys[dependent_sides],
+                    await place.place_heatmap_dependent_side_arrays(inputs, dependent_sides, independent, check),
+                );
+            return dependent_sides === "rows"
+                ? { rows: dependent, columns: independent }
+                : { rows: independent, columns: dependent };
+        }
+        case "both": {
+            if (cached.rows !== null && cached.columns !== null) {
+                return { rows: cached.rows, columns: cached.columns };
+            }
+            const arrays = await place.place_heatmap_arrays(inputs, check);
+            return {
+                rows: cache_side(cache, keys.rows, arrays.rows),
+                columns: cache_side(cache, keys.columns, arrays.columns),
+            };
+        }
+    }
+}
+
+// The placement of a side which a cache holds by its key, or `null` if it doesn't. A side which it holds becomes its
+// last, the most recently used.
+function cached_side(cache: Map<bigint, SidePlacementArrays>, key: bigint): SidePlacementArrays | null {
+    const placement = cache.get(key);
+    if (placement === undefined) {
+        return null;
+    }
+    cache.delete(key);
+    cache.set(key, placement);
+    return placement;
+}
+
+// Add the placement of a side to a cache by its key, as its last side, and return it. A cache which then holds more
+// than `MAX_CACHED_SIDES` sides drops its first, the least recently used.
+function cache_side(
+    cache: Map<bigint, SidePlacementArrays>,
+    key: bigint,
+    placement: SidePlacementArrays,
+): SidePlacementArrays {
+    cache.delete(key);
+    cache.set(key, placement);
+    if (cache.size > MAX_CACHED_SIDES) {
+        cache.delete(cache.keys().next().value as bigint);
+    }
+    return placement;
+}
+
+// A copy of the placement of a side, whose arrays are new.
+function copied_side(placement: SidePlacementArrays): SidePlacementArrays {
+    const { order, tree } = placement;
+    return {
+        order: order.slice(),
+        tree:
+            tree === null
+                ? null
+                : {
+                      lefts: tree.lefts.slice(),
+                      rights: tree.rights.slice(),
+                      heights: tree.heights.slice(),
+                      sizes: tree.sizes.slice(),
+                  },
+    };
 }
 
 // The inputs of the placement of a side of a valid heatmap graph, given its resolved sources. The linkage and the
@@ -93,7 +343,7 @@ function side_inputs(
     graph: HeatmapGraph,
     side: HeatmapSide,
     sources: SideSources,
-): HeatmapSideInputs {
+): KeyedSideInputs {
     const side_configuration = graph.configuration[side];
     const arrangement = side_data.arrangement;
     const is_clustered = sources.tree_source === "ClusteredTree";
@@ -114,7 +364,7 @@ function side_inputs(
 
 // The given order of the entries of a side: the `order` of its entities, or the entries sorted stably by their
 // `order_by` values.
-function given_order(side_data: HeatmapSideData): ArrayLike<number> {
+function given_order(side_data: HeatmapSideData): IntegerArray {
     const order = side_data.entities.order;
     if (order !== null) {
         return order;
@@ -124,7 +374,7 @@ function given_order(side_data: HeatmapSideData): ArrayLike<number> {
         throw new Error("internal error: a given order without numeric order_by values"); // UNTESTED
     }
     const indices = Array.from({ length: order_by.length }, (_value, index) => index);
-    return indices.sort((left, right) => (order_by[left] as number) - (order_by[right] as number));
+    return Uint32Array.from(indices.sort((left, right) => (order_by[left] as number) - (order_by[right] as number)));
 }
 
 // The level of the groups (or subgroups) of the entries of a side, if any. Named groups get codes by their first
@@ -183,15 +433,15 @@ function check_memory(sources_per_side: Readonly<Record<HeatmapSide, SideSources
     );
 }
 
-// The placement of a side of a valid heatmap graph, from the arrays which the module computed. A given tree, and a
-// copy of one, keeps its heights and its linkage. A computed tree is named by its linkage.
+// The placement of a side of a valid heatmap graph, from the arrays which the module computed for it. A given tree, and
+// a copy of one, keeps its heights and its linkage. A computed tree is named by its linkage.
 function side_placement(
     graph: HeatmapGraph,
     side: HeatmapSide,
     sources_per_side: Readonly<Record<HeatmapSide, SideSources>>,
-    arrays: HeatmapPlacementArrays,
+    arrays: SidePlacementArrays,
 ): SidePlacement {
-    const { order, tree } = arrays[side];
+    const { order, tree } = arrays;
     if (tree === null) {
         return new SidePlacement({ order, hclust: null });
     }
