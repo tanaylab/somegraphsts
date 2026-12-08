@@ -47,14 +47,14 @@ import { bundle_lato } from "./text_measurer.ts";
 
 // The kinds of graphs which are drawn: their name, their class, and how many fixtures and invalid fixtures they have.
 const DRAWN_KINDS = [
-    { kind: "points", graph_class: PointsGraph, n_fixtures: 145, n_invalid_fixtures: 30 },
+    { kind: "points", graph_class: PointsGraph, n_fixtures: 150, n_invalid_fixtures: 31 },
     { kind: "line", graph_class: LineGraph, n_fixtures: 16, n_invalid_fixtures: 8 },
     { kind: "lines", graph_class: LinesGraph, n_fixtures: 24, n_invalid_fixtures: 10 },
-    { kind: "bars", graph_class: BarsGraph, n_fixtures: 75, n_invalid_fixtures: 6 },
+    { kind: "bars", graph_class: BarsGraph, n_fixtures: 77, n_invalid_fixtures: 6 },
     { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 92, n_invalid_fixtures: 26 },
     { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 274, n_invalid_fixtures: 40 },
     { kind: "distributions", graph_class: DistributionsGraph, n_fixtures: 299, n_invalid_fixtures: 47 },
-    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 79, n_invalid_fixtures: 56 },
+    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 81, n_invalid_fixtures: 57 },
 ] as const;
 
 // Why the size of a figure is checked when it is drawn.

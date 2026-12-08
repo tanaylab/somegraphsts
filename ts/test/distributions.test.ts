@@ -175,7 +175,7 @@ describe("validate_graph of a distribution graph", () => {
                     graph.configuration.distribution.line.style = null;
                 },
                 "graph.configuration.distribution.line.style",
-                "unsupported graph.configuration.distribution.line.style: nothing",
+                "unsupported graph.configuration.distribution.line.style: null",
             );
         });
 

@@ -1,5 +1,5 @@
 {
-    "commit": "f94cf05994714e5b60bf17c274706ab2847e1fbd",
+    "commit": "ab0d3cb522e3f8e790a8d8d659467c107367f297",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -109,6 +109,7 @@
             "DistributionsGraph",
             "DistributionsGraphConfiguration",
             "DistributionsGraphData",
+            "EMPTY_CATEGORY_COLOR",
             "EdgesData",
             "EntriesConfiguration",
             "FigureConfiguration",
@@ -313,7 +314,13 @@
                     "type": "NumbersMatrix | None"
                 }
             ],
-            "AutomaticColors": [],
+            "AutomaticColors": [
+                {
+                    "default": "DEFAULT",
+                    "name": "empty_color",
+                    "type": "str | None"
+                }
+            ],
             "AxisConfiguration": [
                 {
                     "default": "DEFAULT",

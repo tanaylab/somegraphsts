@@ -186,7 +186,7 @@ function validate_distribution_configuration(where: Where, distribution: Distrib
 
     if (line.style !== "SolidLine") {
         const style_where = [...line_where, "style"];
-        throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style ?? "nothing"}`);
+        throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style ?? "null"}`);
     }
 
     const style_text = `${location([...where, "style"])}: ${distribution.style}`;

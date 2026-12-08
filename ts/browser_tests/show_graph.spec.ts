@@ -1771,7 +1771,7 @@ test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in No
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
-    expect(names.length).toBe(79);
+    expect(names.length).toBe(81);
     for (const name of names) {
         const graph = wire_case_value(read_graph_input(name));
         if (!(graph instanceof HeatmapGraph)) {

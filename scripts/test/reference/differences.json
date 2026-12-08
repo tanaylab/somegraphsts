@@ -63,8 +63,10 @@
         "language": "julia",
         "name": "AutomaticColors",
         "field": "empty_color",
-        "aspect": "extra field",
-        "reason": "SomeGraphs.jl's AutomaticColors has no fields. A pending change of SomeGraphs.jl adds empty_color."
+        "aspect": "default",
+        "reference": "EMPTY_CATEGORY_COLOR",
+        "ours": "\"grey\"",
+        "reason": "The default is \"grey\" in both. SomeGraphs.jl names it by its constant EMPTY_CATEGORY_COLOR."
     },
     {
         "language": "julia",
@@ -678,13 +680,6 @@
         "field": "fonts",
         "aspect": "extra field",
         "reason": "somegraphspy bundles no fonts. The schema lets a figure bundle its fonts."
-    },
-    {
-        "language": "python",
-        "name": "AutomaticColors",
-        "field": "empty_color",
-        "aspect": "extra field",
-        "reason": "somegraphspy's AutomaticColors has no fields. A pending change of somegraphspy adds empty_color."
     },
     {
         "language": "python",

@@ -21,8 +21,18 @@ const INTEGER_MATRIX_REASON =
     "64-bit integer dtype, so the fixture holds the matrix as float64. Ours writes its value as SomeGraphs.jl " +
     "writes a Float64.";
 
+// Why a message of a null value differs.
+const NULL_REASON = "SomeGraphs.jl writes Julia's `nothing`. Ours writes the schema's `null`.";
+
 /** Our messages which differ from those of SomeGraphs.jl by more than their paths, by the names of their fixtures. */
 export const MESSAGE_DIFFERENCES: Readonly<Record<string, MessageDifference>> = {
+    "heatmaps.annotations.automatic.empty.!color": {
+        message:
+            "empty graph.data.rows.annotations[0].values.vector[1]\n" +
+            "for graph.data.rows.annotations[0].colors.palette.empty_color: null",
+        path: "graph.data.rows.annotations[0].values.vector[1]",
+        reason: NULL_REASON,
+    },
     "heatmaps.invalid.layout.metric": {
         message:
             "can't specify heatmap graph.configuration.columns.metric\n" +
@@ -48,6 +58,13 @@ export const MESSAGE_DIFFERENCES: Readonly<Record<string, MessageDifference>> = 
             "when using graph.configuration.rows.order_source: SlantedPreSquaredOrder",
         path: "graph.data.entries.matrix[1, 1]",
         reason: INTEGER_MATRIX_REASON,
+    },
+    "points.automatic.empty.!color": {
+        message:
+            "empty graph.data.points.colors.vector[1]\n" +
+            "for graph.configuration.points.colors.palette.empty_color: null",
+        path: "graph.data.points.colors.vector[1]",
+        reason: NULL_REASON,
     },
     "points.edges.continuous": {
         message: "continuous colors for graph.data.edges.colors.vector are not implemented",

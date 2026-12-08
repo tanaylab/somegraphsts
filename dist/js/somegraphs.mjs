@@ -80235,7 +80235,7 @@ function validate_distribution_configuration(where, distribution) {
   validate_line_configuration(line_where, line);
   if (line.style !== "SolidLine") {
     const style_where = [...line_where, "style"];
-    throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style ?? "nothing"}`);
+    throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style ?? "null"}`);
   }
   const style_text = `${location([...where, "style"])}: ${distribution.style}`;
   if (distribution.style === "HistogramDistribution") {
