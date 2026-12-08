@@ -125,6 +125,7 @@ interface SomeGraphsExports {
         ax_per_label: number,
         ay_per_label: number,
     ): void;
+    somegraphs_hash64(bytes: number, n_bytes: number): bigint;
 }
 
 // The values of the C `enum somegraphs_metric`, by the names of the metrics.
@@ -1413,4 +1414,68 @@ export function place_point_labels_arrays(inputs: PointLabelsArrays): readonly [
         new Int32Array(buffer, offsets.ax_per_label, n_labels).slice(),
         new Int32Array(buffer, offsets.ay_per_label, n_labels).slice(),
     ];
+}
+
+/**
+ * Hash the bytes of a typed array (or of any other view of memory) by xxHash64 in the SomeGraphs WebAssembly module
+ * (see `somegraphs_hash64` in the C API). The module is compiled on its first use, so this needs no setup.
+ *
+ * The bytes are copied into the memory of the module, which grows only when it is too small. Multi-byte values are
+ * hashed in the platform's byte order.
+ *
+ * @param bytes The view of the bytes.
+ * @returns The hash of the bytes, as an unsigned 64-bit integer.
+ * @throws If the memory can't grow to hold the bytes.
+ */
+export function hash_bytes(bytes: ArrayBufferView): bigint {
+    const module = compiled_module();
+    const offset = module.scratch_offset;
+    grow_memory(module, offset + bytes.byteLength);
+    new Uint8Array(module.exports.memory.buffer, offset, bytes.byteLength).set(
+        new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+    );
+    return hashed(module, offset, bytes.byteLength);
+}
+
+/**
+ * Hash strings by xxHash64 in the SomeGraphs WebAssembly module, in one call (see `somegraphs_hash64` in the C API).
+ * The module is compiled on its first use, so this needs no setup.
+ *
+ * The hashed code units are the number of strings, then the length and the UTF-16 code units of each string. A number
+ * takes 2 code units (32 bits). They are written into the memory of the module, which grows only when it is too small.
+ *
+ * @param strings The strings.
+ * @returns The hash of the strings, as an unsigned 64-bit integer.
+ * @throws If the memory can't grow to hold the code units.
+ */
+export function hash_strings(strings: readonly string[]): bigint {
+    let n_units = 2;
+    for (const text of strings) {
+        n_units += 2 + text.length;
+    }
+    const module = compiled_module();
+    const offset = module.scratch_offset;
+    grow_memory(module, offset + n_units * Uint16Array.BYTES_PER_ELEMENT);
+    const units = new Uint16Array(module.exports.memory.buffer, offset, n_units);
+    let slot = write_count(units, 0, strings.length);
+    for (const text of strings) {
+        slot = write_count(units, slot, text.length);
+        for (let index = 0; index < text.length; index += 1) {
+            units[slot + index] = text.charCodeAt(index);
+        }
+        slot += text.length;
+    }
+    return hashed(module, offset, n_units * Uint16Array.BYTES_PER_ELEMENT);
+}
+
+// Write a count as 2 code units at a slot (the low 16 bits first), and give the slot after them.
+function write_count(units: Uint16Array, slot: number, count: number): number {
+    units[slot] = count & 0xffff;
+    units[slot + 1] = count >>> 16;
+    return slot + 2;
+}
+
+// The hash of some bytes of the memory of the module, as an unsigned 64-bit integer.
+function hashed(module: SomeGraphsModule, offset: number, n_bytes: number): bigint {
+    return BigInt.asUintN(64, module.exports.somegraphs_hash64(offset, n_bytes));
 }

@@ -4,6 +4,8 @@ import { describe, it } from "node:test";
 import {
     cluster,
     gruvaeus_wainer_order,
+    hash_bytes,
+    hash_strings,
     type HeatmapMemory,
     type HeatmapSideInputs,
     type LabelPlaces,
@@ -751,6 +753,95 @@ describe("place_point_labels_arrays", () => {
             () => place_point_labels_arrays({ ...labels_at_point(50_000), places_per_shape: [many_places] }),
             { message: /^can't place 50000 labels: they need \d+ bytes of WebAssembly memory, more than 4294967296$/ },
         );
+    });
+});
+
+describe("hash_bytes", () => {
+    // The XXH64 cases of xxHash v0.8.2's cli/xsum_sanity_check.c with the seed 0: a number of bytes of its generated
+    // buffer, and their hash.
+    const test_vectors: readonly (readonly [number, bigint])[] = [
+        [0, 0xef46db3751d8e999n],
+        [1, 0xe934a84adb052768n],
+        [4, 0x9136a0dca57457een],
+        [14, 0x8282dcc4994e35c8n],
+        [222, 0xb641ae8cb691c174n],
+    ];
+
+    // The first bytes of the buffer of xxHash's sanity check: each byte is the top byte of a 64-bit generator.
+    function sanity_buffer(n_bytes: number): Uint8Array {
+        const bytes = new Uint8Array(n_bytes);
+        let generator = 2654435761n;
+        for (let index = 0; index < n_bytes; index += 1) {
+            bytes[index] = Number(generator >> 56n);
+            generator = BigInt.asUintN(64, generator * 11400714785074694797n);
+        }
+        return bytes;
+    }
+
+    it("gives the published hashes of xxHash64", () => {
+        for (const [n_bytes, hash] of test_vectors) {
+            assert.equal(hash_bytes(sanity_buffer(n_bytes)), hash);
+        }
+    });
+
+    it("hashes the bytes of a view of any type, wherever it starts", () => {
+        const values = determinism_inputs(100);
+        const bytes = new Uint8Array(values.buffer).slice();
+        assert.equal(hash_bytes(values), hash_bytes(bytes));
+        assert.equal(hash_bytes(values.subarray(3, 50)), hash_bytes(bytes.slice(12, 200)));
+        assert.equal(hash_bytes(new DataView(values.buffer, 5, 77)), hash_bytes(bytes.slice(5, 82)));
+    });
+
+    it("reuses its scratch memory across calls of different sizes", () => {
+        const small = sanity_buffer(222);
+        const hash = hash_bytes(small);
+        hash_bytes(new Uint8Array(1_000_000).fill(7));
+        assert.equal(hash_bytes(small), hash);
+    });
+});
+
+describe("hash_strings", () => {
+    // The code units of a count: the low 16 bits, then the high ones.
+    function count_units(count: number): number[] {
+        return [count & 0xffff, count >>> 16];
+    }
+
+    it("hashes the count, then the length and the UTF-16 code units of each string", () => {
+        const strings = ["ab", "", String.fromCharCode(0xe9, 0xd800, 0xffff)];
+        const units = new Uint16Array([
+            ...count_units(3),
+            ...count_units(2),
+            0x61,
+            0x62,
+            ...count_units(0),
+            ...count_units(3),
+            0xe9,
+            0xd800,
+            0xffff,
+        ]);
+        assert.equal(hash_strings(strings), hash_bytes(units));
+    });
+
+    it("tells apart the same text split differently", () => {
+        const hashes = new Set([
+            hash_strings([]),
+            hash_strings([""]),
+            hash_strings(["", ""]),
+            hash_strings(["abc"]),
+            hash_strings(["ab", "c"]),
+            hash_strings(["a", "bc"]),
+        ]);
+        assert.equal(hashes.size, 6);
+    });
+
+    it("hashes long strings", () => {
+        const long_text = "x".repeat(70_000);
+        const units = new Uint16Array([
+            ...count_units(1),
+            ...count_units(70_000),
+            ...new Array<number>(70_000).fill(0x78),
+        ]);
+        assert.equal(hash_strings([long_text]), hash_bytes(units));
     });
 });
 

@@ -48,6 +48,7 @@ var somegraphs_8h =
     ] ],
     [ "somegraphs_cluster_f32", "somegraphs_8h.html#aab3f4b49ea8d83fcaa574ce1a571d02e", null ],
     [ "somegraphs_gruvaeus_wainer_order_f32", "somegraphs_8h.html#aa93ba9c6650ccda71ddb800ec7169181", null ],
+    [ "somegraphs_hash64", "somegraphs_8h.html#aaa46c49abd23a24dc4d711f495bb4f0e", null ],
     [ "somegraphs_heatmap_workspace_size", "somegraphs_8h.html#acbc54c81576c5173ebbe4d555947559e", null ],
     [ "somegraphs_left_first_order", "somegraphs_8h.html#a0e79e5a18df5fe2633226d5845d3f980", null ],
     [ "somegraphs_pairwise_distances_f32", "somegraphs_8h.html#a771d73555f9605a91cbc341929ffe135", null ],

@@ -249,8 +249,15 @@ export class WireWriter {
     }
 }
 
-// The dtype of the buffer of some values. A `Float64Array` of integers is written as `int32`.
-function dtype_of(values: MatrixValues, is_integer: boolean): string {
+/**
+ * The dtype of the buffer of some values. A `Float64Array` of integers is written as `int32`. An array is of `string`
+ * or of `bool` by its first element, so an empty one is of `bool`.
+ *
+ * @param values The values.
+ * @param is_integer Whether the values are integers.
+ * @returns The dtype.
+ */
+export function dtype_of(values: MatrixValues, is_integer: boolean): string {
     if (Array.isArray(values)) {
         return typeof values[0] === "string" ? "string" : "bool";
     }

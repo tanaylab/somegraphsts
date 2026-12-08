@@ -6,6 +6,7 @@ import {
     cluster,
     type ClusteringLevel,
     gruvaeus_wainer_order,
+    hash_bytes,
     type HeatmapSideInputs,
     type LabelPlaces,
     left_first_order,
@@ -506,6 +507,15 @@ function print_label_placements(): void {
     }
 }
 
+// Print the hash of the first bytes of the inputs, for each number of bytes, as `test_hash --print` does.
+function print_hashes(): void {
+    const values = determinism_inputs(DETERMINISM_MAX_VALUES);
+    for (let n_bytes = 0; n_bytes <= DETERMINISM_MAX_VALUES; n_bytes += DETERMINISM_STEP) {
+        const hash = hash_bytes(new Uint8Array(values.buffer, 0, n_bytes));
+        console.log(`${String(n_bytes)} ${hash.toString(16).padStart(16, "0")}`);
+    }
+}
+
 if (import.meta.main) {
     const [test_name, ...extra] = process.argv.slice(2);
     if (test_name === "test_sum" && extra.length === 0) {
@@ -522,10 +532,13 @@ if (import.meta.main) {
         await print_placements();
     } else if (test_name === "test_label_placement" && extra.length === 0) {
         print_label_placements();
+    } else if (test_name === "test_hash" && extra.length === 0) {
+        print_hashes();
     } else {
         throw new Error(
             "usage: node ts/test/determinism.ts " +
-                "test_sum|test_distances|test_clustering|test_orders|test_slanting|test_placement|test_label_placement",
+                "test_sum|test_distances|test_clustering|test_orders|test_slanting|test_placement|" +
+                "test_label_placement|test_hash",
         );
     }
 }

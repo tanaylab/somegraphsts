@@ -593,4 +593,16 @@ void somegraphs_place_point_labels(unsigned n_labels, const double *x_per_label,
                                    const double *y_per_marker, const double *radius_per_marker, double plot_width,
                                    double plot_height, void *workspace, int32_t *ax_per_label, int32_t *ay_per_label);
 
+/**
+ * @brief Hash bytes by xxHash64, with the seed 0.
+ *
+ * This is the XXH64 of the xxHash library. It reads multi-byte values in the platform's byte order. xxHash's order is
+ * little-endian, as is WebAssembly's. The bytes need no alignment.
+ *
+ * @param bytes The bytes to hash.
+ * @param n_bytes The number of bytes.
+ * @return The hash of the bytes.
+ */
+uint64_t somegraphs_hash64(const void *bytes, unsigned n_bytes);
+
 #endif
