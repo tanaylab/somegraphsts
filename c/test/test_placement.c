@@ -1,4 +1,5 @@
-// The native tests of somegraphs_place_heatmap_f32 and somegraphs_heatmap_workspace_size. With --print, also print the
+// The native tests of somegraphs_place_heatmap_f32, somegraphs_place_heatmap_side_f32,
+// somegraphs_place_heatmap_dependent_side_f32 and somegraphs_heatmap_workspace_size. With --print, also print the
 // placements of some heatmaps of the fixed determinism inputs (see determinism_inputs.h), for comparing with the
 // WebAssembly build.
 //
@@ -163,9 +164,17 @@ static void check_placed(const char *case_name, unsigned index, unsigned n_entri
     }
 }
 
-// Place the entries by the sides, and check the placement (see `check_placed`). Check that nothing is written past the
-// workspace's size or the orders.
-static enum somegraphs_placement_failure place(const char *case_name, unsigned n_rows, unsigned n_columns) {
+// The entries of the C API which place a heatmap: both sides, one independent side, or one dependent side.
+enum placement_entry {
+    BOTH_SIDES,
+    INDEPENDENT_SIDE,
+    DEPENDENT_SIDE,
+};
+
+// Place the entries by the sides, by an entry of the C API (of the side at an index, for one side). Check that nothing
+// is written past the workspace's size or the orders.
+static enum somegraphs_placement_failure place_by(const char *case_name, unsigned n_rows, unsigned n_columns,
+                                                  enum placement_entry entry, unsigned index) {
     unsigned n_placed[2];
     uint64_t n_words = somegraphs_heatmap_workspace_size(n_rows, n_columns, &sides[ROWS], &sides[COLUMNS], n_placed) /
                        sizeof(uint64_t);
@@ -178,8 +187,21 @@ static enum somegraphs_placement_failure place(const char *case_name, unsigned n
     }
     placed[ROWS].order[n_rows] = UNWRITTEN;
     placed[COLUMNS].order[n_columns] = UNWRITTEN;
-    enum somegraphs_placement_failure kind = somegraphs_place_heatmap_f32(entries, n_rows, n_columns, &sides[ROWS],
-                                                                          &sides[COLUMNS], workspace, failure_where);
+    enum somegraphs_placement_failure kind = SOMEGRAPHS_PLACED;
+    switch (entry) {
+    case BOTH_SIDES:
+        kind = somegraphs_place_heatmap_f32(entries, n_rows, n_columns, &sides[ROWS], &sides[COLUMNS], workspace,
+                                            failure_where);
+        break;
+    case INDEPENDENT_SIDE:
+        kind = somegraphs_place_heatmap_side_f32(entries, n_rows, n_columns, &sides[ROWS], &sides[COLUMNS], index,
+                                                 workspace, failure_where);
+        break;
+    case DEPENDENT_SIDE:
+        kind = somegraphs_place_heatmap_dependent_side_f32(entries, n_rows, n_columns, &sides[ROWS], &sides[COLUMNS],
+                                                           index, workspace, failure_where);
+        break;
+    }
     for (unsigned mark = 0; mark < N_MARKS; mark += 1) {
         if (workspace[n_words + mark] != UNWRITTEN_WORKSPACE) {
             fail(case_name, "wrote past the workspace");
@@ -188,24 +210,12 @@ static enum somegraphs_placement_failure place(const char *case_name, unsigned n
     if (placed[ROWS].order[n_rows] != UNWRITTEN || placed[COLUMNS].order[n_columns] != UNWRITTEN) {
         fail(case_name, "wrote past an order");
     }
-    if (kind == SOMEGRAPHS_PLACED) {
-        check_placed(case_name, ROWS, n_rows);
-        check_placed(case_name, COLUMNS, n_columns);
-    }
     return kind;
 }
 
-// Place the entries, and fail unless they are placed.
-static void place_or_fail(const char *case_name, unsigned n_rows, unsigned n_columns) {
-    if (place(case_name, n_rows, n_columns) != SOMEGRAPHS_PLACED) {
-        fail(case_name, "not placed");
-    }
-}
-
-// Check that a side's placement is the expected one (its tree only if it has one).
-static void check_expected(const char *case_name, unsigned index, unsigned n_entries) {
+// Check that a side's placement is a wanted one (its tree only if it has one).
+static void check_placement(const char *case_name, unsigned index, unsigned n_entries, const struct placement *wanted) {
     const struct placement *actual = &placed[index];
-    const struct placement *wanted = &expected[index];
     const char *side_name = index == ROWS ? "rows" : "columns";
     for (unsigned position = 0; position < n_entries; position += 1) {
         if (actual->order[position] != wanted->order[position]) {
@@ -227,6 +237,87 @@ static void check_expected(const char *case_name, unsigned index, unsigned n_ent
             fail(case_name, problem);
             return;
         }
+    }
+}
+
+// Check that a side's placement is the expected one (see `check_placement`).
+static void check_expected(const char *case_name, unsigned index, unsigned n_entries) {
+    check_placement(case_name, index, n_entries, &expected[index]);
+}
+
+// Whether a side depends on the other side (see `somegraphs_place_heatmap_side_f32`): it copies the other side, or it
+// slants the entries, unless the other side copies its order.
+static bool is_dependent(const struct somegraphs_heatmap_side *side, const struct somegraphs_heatmap_side *other) {
+    if (side->order_source == SOMEGRAPHS_SAME_ORDER || side->tree_source == SOMEGRAPHS_SAME_TREE) {
+        return true;
+    }
+    if ((side->order_source != SOMEGRAPHS_SLANTED_ORDER &&
+         side->order_source != SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER) ||
+        side->arrange_by != NULL) {
+        return false;
+    }
+    return other->order_source != SOMEGRAPHS_SAME_ORDER;
+}
+
+// Check that placing the sides one at a time gives the placement of both sides, or its failure, which the sides'
+// outputs hold. Each independent side is placed alone, then the dependent side (if any) given the other side's
+// placement. A heatmap whose sides are both dependent is only placed whole. The outputs hold the placement of both
+// sides again after this.
+static void check_one_at_a_time(const char *case_name, unsigned n_rows, unsigned n_columns,
+                                enum somegraphs_placement_failure whole_kind) {
+    const bool is_dependent_side[2] = {
+        is_dependent(&sides[ROWS], &sides[COLUMNS]),
+        is_dependent(&sides[COLUMNS], &sides[ROWS]),
+    };
+    if (is_dependent_side[ROWS] && is_dependent_side[COLUMNS]) {
+        return;
+    }
+    const unsigned n_entries[2] = {n_rows, n_columns};
+    const unsigned whole_where[2] = {failure_where[0], failure_where[1]};
+    struct placement whole[2];
+    memcpy(whole, placed, sizeof(whole));
+    unsigned first = is_dependent_side[ROWS] ? COLUMNS : ROWS;
+    enum somegraphs_placement_failure kind = SOMEGRAPHS_PLACED;
+    char side_case_name[128];
+    for (unsigned step = 0; step < 2 && kind == SOMEGRAPHS_PLACED; step += 1) {
+        unsigned index = step == 0 ? first : 1 - first;
+        snprintf(side_case_name, sizeof(side_case_name), "%s %s Alone", case_name, index == ROWS ? "Rows" : "Columns");
+        memset(&placed[index], 0xFF, sizeof(placed[index]));
+        kind = place_by(side_case_name, n_rows, n_columns, is_dependent_side[index] ? DEPENDENT_SIDE : INDEPENDENT_SIDE,
+                        index);
+        if (kind == SOMEGRAPHS_PLACED) {
+            check_placed(side_case_name, index, n_entries[index]);
+            if (whole_kind == SOMEGRAPHS_PLACED) {
+                check_placement(side_case_name, index, n_entries[index], &whole[index]);
+            }
+        }
+    }
+    if (kind != whole_kind ||
+        (kind != SOMEGRAPHS_PLACED && (failure_where[0] != whole_where[0] || failure_where[1] != whole_where[1]))) {
+        fail(case_name, "placing the sides one at a time doesn't fail as placing both does");
+    }
+    memcpy(placed, whole, sizeof(whole));
+    failure_where[0] = whole_where[0];
+    failure_where[1] = whole_where[1];
+}
+
+// Place the entries by the sides, and check the placement (see `check_placed`). Check that nothing is written past the
+// workspace's size or the orders. Also check that placing the sides one at a time gives the same placement (see
+// `check_one_at_a_time`).
+static enum somegraphs_placement_failure place(const char *case_name, unsigned n_rows, unsigned n_columns) {
+    enum somegraphs_placement_failure kind = place_by(case_name, n_rows, n_columns, BOTH_SIDES, ROWS);
+    if (kind == SOMEGRAPHS_PLACED) {
+        check_placed(case_name, ROWS, n_rows);
+        check_placed(case_name, COLUMNS, n_columns);
+    }
+    check_one_at_a_time(case_name, n_rows, n_columns, kind);
+    return kind;
+}
+
+// Place the entries, and fail unless they are placed.
+static void place_or_fail(const char *case_name, unsigned n_rows, unsigned n_columns) {
+    if (place(case_name, n_rows, n_columns) != SOMEGRAPHS_PLACED) {
+        fail(case_name, "not placed");
     }
 }
 

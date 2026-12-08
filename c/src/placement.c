@@ -920,21 +920,30 @@ static enum somegraphs_placement_failure place_both_sides(struct heatmap *heatma
     return kind;
 }
 
+// Set up the placement of a heatmap whose entries and sizes are set: set the cuts of its sides, lay out its workspace,
+// and fill the kept entries of its sides. Invalid sources trap.
+static void set_up(struct heatmap *heatmap, const struct somegraphs_heatmap_side *rows,
+                   const struct somegraphs_heatmap_side *columns, void *workspace) {
+    unsigned n_rows = heatmap->n_rows;
+    unsigned n_columns = heatmap->n_columns;
+    if (!are_valid_sources(rows, columns, n_rows, n_columns) || !are_valid_sources(columns, rows, n_columns, n_rows)) {
+        __builtin_trap(); // UNTESTED
+    }
+    set_cuts(heatmap, rows, columns);
+    struct arena arena = {workspace, 0};
+    lay_out(heatmap, &arena);
+    fill_kept(heatmap);
+}
+
 SOMEGRAPHS_EXPORT(somegraphs_place_heatmap_f32)
 enum somegraphs_placement_failure somegraphs_place_heatmap_f32(const float *entries, unsigned n_rows,
                                                                unsigned n_columns,
                                                                const struct somegraphs_heatmap_side *rows,
                                                                const struct somegraphs_heatmap_side *columns,
                                                                void *workspace, unsigned *failure_where) {
-    if (!are_valid_sources(rows, columns, n_rows, n_columns) || !are_valid_sources(columns, rows, n_columns, n_rows)) {
-        __builtin_trap(); // UNTESTED
-    }
     struct heatmap heatmap = {.entries = entries, .n_rows = n_rows, .n_columns = n_columns};
     heatmap.failure_where = failure_where;
-    set_cuts(&heatmap, rows, columns);
-    struct arena arena = {workspace, 0};
-    lay_out(&heatmap, &arena);
-    fill_kept(&heatmap);
+    set_up(&heatmap, rows, columns, workspace);
 
     enum somegraphs_placement_failure kind = SOMEGRAPHS_PLACED;
     for (unsigned index = 0; index < 2 && kind == SOMEGRAPHS_PLACED; index += 1) {
@@ -955,4 +964,48 @@ enum somegraphs_placement_failure somegraphs_place_heatmap_f32(const float *entr
         return SOMEGRAPHS_PLACED;
     }
     return place_dependent_side(&heatmap, 1 - independent);
+}
+
+// Place one side of a heatmap which has an independent side: an independent side, or a dependent side whose other
+// side's final order and tree are in that side's outputs. An index which isn't a side, a side of the other kind, or a
+// heatmap without an independent side, traps.
+static enum somegraphs_placement_failure place_one_side(const float *entries, unsigned n_rows, unsigned n_columns,
+                                                        const struct somegraphs_heatmap_side *rows,
+                                                        const struct somegraphs_heatmap_side *columns, unsigned index,
+                                                        bool is_dependent_side, void *workspace,
+                                                        unsigned *failure_where) {
+    struct heatmap heatmap = {.entries = entries, .n_rows = n_rows, .n_columns = n_columns};
+    heatmap.failure_where = failure_where;
+    set_up(&heatmap, rows, columns, workspace);
+    const bool is_dependent_at[2] = {
+        is_dependent(rows, columns),
+        is_dependent(columns, rows),
+    };
+    if (index > COLUMNS || (is_dependent_at[ROWS] && is_dependent_at[COLUMNS]) ||
+        (is_dependent_at[index] && !is_dependent_side) || (!is_dependent_at[index] && is_dependent_side)) {
+        __builtin_trap(); // UNTESTED
+    }
+    enum somegraphs_placement_failure kind = set_own_target(&heatmap, index);
+    if (kind != SOMEGRAPHS_PLACED) {
+        return kind;
+    }
+    if (is_dependent_side) {
+        return place_dependent_side(&heatmap, index);
+    }
+    place_independent_side(&heatmap, index);
+    return SOMEGRAPHS_PLACED;
+}
+
+SOMEGRAPHS_EXPORT(somegraphs_place_heatmap_side_f32)
+enum somegraphs_placement_failure somegraphs_place_heatmap_side_f32(
+    const float *entries, unsigned n_rows, unsigned n_columns, const struct somegraphs_heatmap_side *rows,
+    const struct somegraphs_heatmap_side *columns, unsigned side_index, void *workspace, unsigned *failure_where) {
+    return place_one_side(entries, n_rows, n_columns, rows, columns, side_index, false, workspace, failure_where);
+}
+
+SOMEGRAPHS_EXPORT(somegraphs_place_heatmap_dependent_side_f32)
+enum somegraphs_placement_failure somegraphs_place_heatmap_dependent_side_f32(
+    const float *entries, unsigned n_rows, unsigned n_columns, const struct somegraphs_heatmap_side *rows,
+    const struct somegraphs_heatmap_side *columns, unsigned side_index, void *workspace, unsigned *failure_where) {
+    return place_one_side(entries, n_rows, n_columns, rows, columns, side_index, true, workspace, failure_where);
 }

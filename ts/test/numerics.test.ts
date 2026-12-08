@@ -6,6 +6,7 @@ import {
     gruvaeus_wainer_order,
     hash_bytes,
     hash_strings,
+    type HeatmapInputs,
     type HeatmapMemory,
     type HeatmapSideInputs,
     type LabelPlaces,
@@ -13,6 +14,8 @@ import {
     type OrderedTree,
     pairwise_distances,
     place_heatmap_arrays,
+    place_heatmap_dependent_side_arrays,
+    place_heatmap_side_arrays,
     place_point_labels_arrays,
     type PointLabelsArrays,
     positions_order,
@@ -695,6 +698,172 @@ describe("place_heatmap_arrays", () => {
         assert.ok(needed !== null && needed.n_bytes > n_rows * n_rows * Float32Array.BYTES_PER_ELEMENT);
         assert.deepEqual(needed.n_placed_entries, [n_rows, 1]);
         assert.equal(needed.max_bytes, 2 ** 32);
+    });
+});
+
+// The entries of the square heatmaps of the one-side placement tests, whose sides may copy each other: 4 by 4, all
+// positive.
+const SQUARE_HEATMAP_ROWS = [
+    [1, 2, 3, 9],
+    [4, 4, 4, 4],
+    [7, 1, 5, 2],
+    [0, 6, 2, 3],
+];
+
+// The inputs of a side with sources (see `heatmap_side`), whose second entry is hidden and doesn't take part.
+function cut_heatmap_side(
+    tree_source: TreeSource | null,
+    order_source: OrderSource,
+    n_entries: number,
+): HeatmapSideInputs {
+    const mask = Array.from({ length: n_entries }, (_, entry) => entry !== 1);
+    return { ...heatmap_side(tree_source, order_source), mask, is_hidden_included: false };
+}
+
+describe("place_heatmap_side_arrays", () => {
+    it("places each independent side as placing both sides does", async () => {
+        const cases: HeatmapInputs[] = [
+            {
+                entries: Matrix.from_rows(HEATMAP_ROWS),
+                rows: cut_heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder", 3),
+                columns: heatmap_side("ClusteredTree", "RCompatibleTreeReorder"),
+            },
+            {
+                entries: Matrix.from_rows(HEATMAP_ROWS),
+                rows: { ...heatmap_side(null, "GivenOrder"), given_order: [2, 0, 1] },
+                columns: cut_heatmap_side("OrderTree", "EntryOrder", 4),
+            },
+            {
+                entries: Matrix.from_rows(SQUARE_HEATMAP_ROWS),
+                rows: heatmap_side("ClusteredTree", "SlantedOrder"),
+                columns: heatmap_side(null, "SameOrder"),
+            },
+        ];
+        for (const inputs of cases) {
+            const placed = await place_heatmap_arrays(inputs);
+            assert.deepEqual(await place_heatmap_side_arrays(inputs, "rows"), placed.rows);
+            if (inputs.columns.order_source !== "SameOrder") {
+                assert.deepEqual(await place_heatmap_side_arrays(inputs, "columns"), placed.columns);
+            }
+        }
+    });
+
+    it("traps for a dependent side, or a heatmap whose sides are both dependent", async () => {
+        const copied = {
+            entries: Matrix.from_rows(SQUARE_HEATMAP_ROWS),
+            rows: heatmap_side("SameTree", "SameOrder"),
+            columns: heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder"),
+        };
+        await assert.rejects(place_heatmap_side_arrays(copied, "rows"), WebAssembly.RuntimeError);
+        const joint = {
+            entries: Matrix.from_rows(HEATMAP_ROWS),
+            rows: heatmap_side(null, "SlantedOrder"),
+            columns: heatmap_side(null, "SlantedOrder"),
+        };
+        await assert.rejects(place_heatmap_side_arrays(joint, "columns"), WebAssembly.RuntimeError);
+        assert.deepEqual(
+            await place_heatmap_side_arrays(copied, "columns"),
+            (await place_heatmap_arrays(copied)).columns,
+        );
+    });
+});
+
+describe("place_heatmap_dependent_side_arrays", () => {
+    it("places a dependent side given the other side's placement, as placing both sides does", async () => {
+        const cases: [HeatmapInputs, "rows" | "columns"][] = [
+            [
+                {
+                    entries: Matrix.from_rows(SQUARE_HEATMAP_ROWS),
+                    rows: heatmap_side("SameTree", "SameOrder"),
+                    columns: cut_heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder", 4),
+                },
+                "rows",
+            ],
+            [
+                {
+                    entries: Matrix.from_rows(SQUARE_HEATMAP_ROWS),
+                    rows: cut_heatmap_side("ClusteredTree", "RCompatibleTreeReorder", 4),
+                    columns: heatmap_side("ClusteredTree", "SameOrder"),
+                },
+                "columns",
+            ],
+            [
+                {
+                    entries: Matrix.from_rows(HEATMAP_ROWS),
+                    rows: cut_heatmap_side("ClusteredTree", "RCompatibleTreeReorder", 3),
+                    columns: heatmap_side("OrderTree", "SlantedOrder"),
+                },
+                "columns",
+            ],
+        ];
+        for (const [inputs, side] of cases) {
+            const other = side === "rows" ? "columns" : "rows";
+            const placed = await place_heatmap_arrays(inputs);
+            const other_placement = await place_heatmap_side_arrays(inputs, other);
+            assert.deepEqual(other_placement, placed[other]);
+            assert.deepEqual(await place_heatmap_dependent_side_arrays(inputs, side, other_placement), placed[side]);
+            assert.deepEqual(await place_heatmap_dependent_side_arrays(inputs, side, placed[other]), placed[side]);
+        }
+    });
+
+    it("fails for a negative pre-squared value", async () => {
+        const inputs = {
+            entries: Matrix.from_rows(HEATMAP_ROWS.map((row) => row.map((value) => (value === 5 ? -5 : value)))),
+            rows: heatmap_side(null, "EntryOrder"),
+            columns: heatmap_side(null, "SlantedPreSquaredOrder"),
+        };
+        await assert.rejects(
+            place_heatmap_dependent_side_arrays(inputs, "columns", await place_heatmap_side_arrays(inputs, "rows")),
+            {
+                message: "can't slant the pre-squared values of the heatmap columns: the value at index 10 is negative",
+            },
+        );
+    });
+
+    it("fails for a placement of the other side which doesn't fit it", async () => {
+        const inputs = {
+            entries: Matrix.from_rows(SQUARE_HEATMAP_ROWS),
+            rows: heatmap_side("SameTree", "SameOrder"),
+            columns: heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder"),
+        };
+        const placement = await place_heatmap_side_arrays(inputs, "columns");
+        const misfits = [
+            { ...placement, order: placement.order.subarray(1) },
+            { ...placement, tree: null },
+            { ...placement, tree: placement.tree === null ? null : { ...placement.tree, sizes: new Uint32Array(2) } },
+        ];
+        for (const misfit of misfits) {
+            await assert.rejects(place_heatmap_dependent_side_arrays(inputs, "rows", misfit), {
+                message: "can't place a heatmap given a placement of its columns which doesn't fit them",
+            });
+        }
+        await assert.rejects(
+            place_heatmap_dependent_side_arrays(
+                { ...inputs, rows: heatmap_side(null, "SameOrder"), columns: heatmap_side(null, "EntryOrder") },
+                "rows",
+                placement,
+            ),
+            { message: "can't place a heatmap given a placement of its columns which doesn't fit them" },
+        );
+    });
+
+    it("traps for an independent side, or a heatmap whose sides are both dependent", async () => {
+        const inputs = {
+            entries: Matrix.from_rows(HEATMAP_ROWS),
+            rows: heatmap_side("ClusteredTree", "GruvaeusWainerTreeReorder"),
+            columns: heatmap_side(null, "SlantedOrder"),
+        };
+        const placed = await place_heatmap_arrays(inputs);
+        await assert.rejects(
+            place_heatmap_dependent_side_arrays(inputs, "rows", placed.columns),
+            WebAssembly.RuntimeError,
+        );
+        const joint = { ...inputs, rows: heatmap_side(null, "SlantedOrder") };
+        await assert.rejects(
+            place_heatmap_dependent_side_arrays(joint, "columns", { order: placed.rows.order, tree: null }),
+            WebAssembly.RuntimeError,
+        );
+        assert.deepEqual(await place_heatmap_dependent_side_arrays(inputs, "columns", placed.rows), placed.columns);
     });
 });
 

@@ -101,6 +101,26 @@ interface SomeGraphsExports {
         workspace: number,
         failure_where: number,
     ): number;
+    somegraphs_place_heatmap_side_f32(
+        entries: number,
+        n_rows: number,
+        n_columns: number,
+        rows: number,
+        columns: number,
+        side_index: number,
+        workspace: number,
+        failure_where: number,
+    ): number;
+    somegraphs_place_heatmap_dependent_side_f32(
+        entries: number,
+        n_rows: number,
+        n_columns: number,
+        rows: number,
+        columns: number,
+        side_index: number,
+        workspace: number,
+        failure_where: number,
+    ): number;
     somegraphs_point_labels_workspace_size(n_labels: number, n_places: number, n_markers: number): bigint;
     somegraphs_place_point_labels(
         n_labels: number,
@@ -981,6 +1001,20 @@ interface SideOffsets {
     readonly sizes: number;
 }
 
+// The byte offsets of the inputs and the outputs of the placement of a heatmap in the WebAssembly memory.
+interface HeatmapOffsets {
+    readonly entries: number;
+    readonly sides: Readonly<Record<HeatmapSide, SideOffsets>>;
+    readonly workspace: number;
+    readonly failure_where: number;
+}
+
+// The module which placed a heatmap (or one of its sides), and where the placement is in its memory.
+interface PlacedHeatmap {
+    readonly module: SomeGraphsModule;
+    readonly offsets: HeatmapOffsets;
+}
+
 /**
  * Place the rows and the columns of a heatmap in the SomeGraphs WebAssembly module: the final order of each side, and
  * its tree if it has one (see `somegraphs_place_heatmap_f32` in the C API).
@@ -1002,6 +1036,111 @@ export async function place_heatmap_arrays(
     inputs: HeatmapInputs,
     check_memory: ((memory: HeatmapMemory) => void) | null = null,
 ): Promise<HeatmapPlacementArrays> {
+    const { entries } = inputs;
+    const placed = await placed_heatmap(inputs, check_memory, (module, offsets) =>
+        module.exports.somegraphs_place_heatmap_f32(
+            offsets.entries,
+            entries.rows,
+            entries.columns,
+            offsets.sides.rows.struct,
+            offsets.sides.columns.struct,
+            offsets.workspace,
+            offsets.failure_where,
+        ),
+    );
+    return {
+        rows: written_side(placed.module, inputs.rows, placed.offsets.sides.rows, entries.rows),
+        columns: written_side(placed.module, inputs.columns, placed.offsets.sides.columns, entries.columns),
+    };
+}
+
+/**
+ * Place one independent side of a heatmap in the SomeGraphs WebAssembly module: its final order, and its tree if it
+ * has one (see `somegraphs_place_heatmap_side_f32` in the C API). This is the placement which
+ * {@link place_heatmap_arrays} gives the side, and it needs the same memory.
+ *
+ * A side is independent unless it copies the other side's order or tree, or slants the entries (rather than an
+ * `arrange_by` matrix) while the other side doesn't copy its order.
+ *
+ * @param inputs The entries, and the data and the choices of the sides.
+ * @param side The side to place, which must be independent.
+ * @param check_memory Given the memory which the placement needs, fail if it shouldn't take place, before the memory
+ *     grows.
+ * @returns The placement of the side.
+ * @throws As {@link place_heatmap_arrays} does. Also if the side is dependent, or both sides are (the module traps).
+ */
+export async function place_heatmap_side_arrays(
+    inputs: HeatmapInputs,
+    side: HeatmapSide,
+    check_memory: ((memory: HeatmapMemory) => void) | null = null,
+): Promise<SidePlacementArrays> {
+    const { entries } = inputs;
+    const placed = await placed_heatmap(inputs, check_memory, (module, offsets) =>
+        module.exports.somegraphs_place_heatmap_side_f32(
+            offsets.entries,
+            entries.rows,
+            entries.columns,
+            offsets.sides.rows.struct,
+            offsets.sides.columns.struct,
+            HEATMAP_SIDES.indexOf(side),
+            offsets.workspace,
+            offsets.failure_where,
+        ),
+    );
+    return written_side(placed.module, inputs[side], placed.offsets.sides[side], entries[side]);
+}
+
+/**
+ * Place one dependent side of a heatmap in the SomeGraphs WebAssembly module, given the placement of the other side:
+ * the side's final order, and its tree if it has one (see `somegraphs_place_heatmap_dependent_side_f32` in the C API).
+ * This is the placement which {@link place_heatmap_arrays} gives the side, when it gives the other side that
+ * placement. It needs the same memory.
+ *
+ * @param inputs The entries, and the data and the choices of the sides.
+ * @param side The side to place, which must be dependent, while the other side is independent (see
+ *     {@link place_heatmap_side_arrays}).
+ * @param other_placement The placement of the other side, as {@link place_heatmap_side_arrays} or
+ *     {@link place_heatmap_arrays} gives it.
+ * @param check_memory Given the memory which the placement needs, fail if it shouldn't take place, before the memory
+ *     grows.
+ * @returns The placement of the side.
+ * @throws As {@link place_heatmap_arrays} does. Also if the placement of the other side doesn't fit its entries, or
+ *     has a tree while the other side has none (or the other way around). Also if the side is independent, or both
+ *     sides are dependent (the module traps).
+ */
+export async function place_heatmap_dependent_side_arrays(
+    inputs: HeatmapInputs,
+    side: HeatmapSide,
+    other_placement: SidePlacementArrays,
+    check_memory: ((memory: HeatmapMemory) => void) | null = null,
+): Promise<SidePlacementArrays> {
+    const { entries } = inputs;
+    const other = side === "rows" ? "columns" : "rows";
+    check_side_placement(other, inputs[other], other_placement, entries[other]);
+    const placed = await placed_heatmap(inputs, check_memory, (module, offsets) => {
+        write_side_placement(module, other_placement, offsets.sides[other]);
+        return module.exports.somegraphs_place_heatmap_dependent_side_f32(
+            offsets.entries,
+            entries.rows,
+            entries.columns,
+            offsets.sides.rows.struct,
+            offsets.sides.columns.struct,
+            HEATMAP_SIDES.indexOf(side),
+            offsets.workspace,
+            offsets.failure_where,
+        );
+    });
+    return written_side(placed.module, inputs[side], placed.offsets.sides[side], entries[side]);
+}
+
+// Place a heatmap, or one of its sides, in the SomeGraphs WebAssembly module (see `place_heatmap_arrays`). The inputs
+// are written into its memory, then an entry of the C API is called, which returns the C
+// `enum somegraphs_placement_failure`. Fail on a failure.
+async function placed_heatmap(
+    inputs: HeatmapInputs,
+    check_memory: ((memory: HeatmapMemory) => void) | null,
+    place: (module: SomeGraphsModule, offsets: HeatmapOffsets) => number,
+): Promise<PlacedHeatmap> {
     const { entries } = inputs;
     for (const side of HEATMAP_SIDES) {
         check_side_inputs(side, inputs[side], entries[side]);
@@ -1067,23 +1206,18 @@ export async function place_heatmap_arrays(
     for (const side of HEATMAP_SIDES) {
         write_side_data(module, inputs[side], offsets[side]);
     }
-    const failure = module.exports.somegraphs_place_heatmap_f32(
-        entries_offset,
-        entries.rows,
-        entries.columns,
-        structs.rows,
-        structs.columns,
-        workspace_offset,
-        failure_offset,
-    );
+    const heatmap_offsets: HeatmapOffsets = {
+        entries: entries_offset,
+        sides: offsets,
+        workspace: workspace_offset,
+        failure_where: failure_offset,
+    };
+    const failure = place(module, heatmap_offsets);
     if (failure !== 0) {
         const [side_index = 0, index = 0] = new Uint32Array(module.exports.memory.buffer, failure_offset, 2);
         throw placement_failure_error(failure, HEATMAP_SIDES[side_index] ?? "rows", index);
     }
-    return {
-        rows: written_side(module, inputs.rows, offsets.rows, entries.rows),
-        columns: written_side(module, inputs.columns, offsets.columns, entries.columns),
-    };
+    return { module, offsets: heatmap_offsets };
 }
 
 // Fail unless the data of a side fits its number of entries.
@@ -1107,6 +1241,25 @@ function check_side_inputs(side: HeatmapSide, side_inputs: HeatmapSideInputs, n_
                 `can't place the ${String(n_entries)} heatmap ${side} given ${String(length)} entries of the ${name}`,
             );
         }
+    }
+}
+
+// Fail unless the placement of a side fits its number of entries, and has a tree exactly when the side has one.
+function check_side_placement(
+    side: HeatmapSide,
+    side_inputs: HeatmapSideInputs,
+    placement: SidePlacementArrays,
+    n_entries: number,
+): void {
+    const n_merges = Math.max(n_entries - 1, 0);
+    const tree = placement.tree;
+    const is_tree_fitting =
+        tree === null
+            ? side_inputs.tree_source === null
+            : side_inputs.tree_source !== null &&
+              [tree.lefts, tree.rights, tree.heights, tree.sizes].every((values) => values.length === n_merges);
+    if (placement.order.length !== n_entries || !is_tree_fitting) {
+        throw new Error(`can't place a heatmap given a placement of its ${side} which doesn't fit them`);
     }
 }
 
@@ -1253,7 +1406,21 @@ function written_side(
     };
 }
 
-// The error of a failure of `somegraphs_place_heatmap_f32` of a side, at an index.
+// Write the placement of a side of a heatmap into the side's outputs in the WebAssembly memory (the inverse of
+// `written_side`).
+function write_side_placement(module: SomeGraphsModule, placement: SidePlacementArrays, offsets: SideOffsets): void {
+    const buffer = module.exports.memory.buffer;
+    new Uint32Array(buffer, offsets.order, placement.order.length).set(placement.order);
+    const tree = placement.tree;
+    if (tree !== null) {
+        new Uint32Array(buffer, offsets.lefts, tree.lefts.length).set(tree.lefts);
+        new Uint32Array(buffer, offsets.rights, tree.rights.length).set(tree.rights);
+        new Float32Array(buffer, offsets.heights, tree.heights.length).set(tree.heights);
+        new Uint32Array(buffer, offsets.sizes, tree.sizes.length).set(tree.sizes);
+    }
+}
+
+// The error of a failure of the placement of a heatmap (or of one of its sides) in the C API, of a side, at an index.
 function placement_failure_error(failure: number, side: HeatmapSide, index: number): Error {
     if (failure === NEGATIVE_WEIGHT_FAILURE) {
         return new Error(

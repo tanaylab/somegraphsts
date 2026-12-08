@@ -443,7 +443,7 @@ struct somegraphs_heatmap_side {
 };
 
 /**
- * @brief Why `somegraphs_place_heatmap_f32` didn't place a heatmap.
+ * @brief Why `somegraphs_place_heatmap_f32` didn't place a heatmap, or why the placement of one side failed.
  */
 enum somegraphs_placement_failure {
     /** The heatmap was placed. */
@@ -457,6 +457,9 @@ enum somegraphs_placement_failure {
 
 /**
  * @brief The size of the workspace of `somegraphs_place_heatmap_f32`, given the same inputs.
+ *
+ * The placement of one side (`somegraphs_place_heatmap_side_f32` or `somegraphs_place_heatmap_dependent_side_f32`)
+ * needs the same workspace.
  *
  * Only the sources, the `arrange_by` matrices and the masks of the sides, and their choices of including the hidden
  * entries, are read. The size is in 64 bits, so a host can tell whether it fits in its memory.
@@ -523,6 +526,58 @@ enum somegraphs_placement_failure somegraphs_place_heatmap_f32(const float *entr
                                                                const struct somegraphs_heatmap_side *rows,
                                                                const struct somegraphs_heatmap_side *columns,
                                                                void *workspace, unsigned *failure_where);
+
+/**
+ * @brief Place one independent side of a heatmap: compute its final order, and its tree if it has one.
+ *
+ * A side is dependent if it copies the other side's order or tree (`SOMEGRAPHS_SAME_ORDER` or `SOMEGRAPHS_SAME_TREE`).
+ * It is also dependent if it slants the entries (not an `arrange_by` matrix), unless the other side copies its order.
+ * Such a slant follows the other side's final order, or slants both sides jointly. Otherwise the side is independent.
+ * Its placement depends only on its own inputs, and on which entries of the other side take part.
+ *
+ * The placement of the side is the one `somegraphs_place_heatmap_f32` gives it. Only the side's outputs are written.
+ * A dependent side, or a heatmap whose sides are both dependent, traps (in WebAssembly, an `unreachable`). So does an
+ * invalid combination of the inputs. After a failure, the outputs are undefined.
+ *
+ * @param entries The rows by columns matrix of the entries, row-major, which must be finite.
+ * @param n_rows The number of rows.
+ * @param n_columns The number of columns.
+ * @param rows The inputs and the outputs of the rows.
+ * @param columns The inputs and the outputs of the columns.
+ * @param side_index The side to place: 0 for the rows, 1 for the columns. Any other value traps.
+ * @param workspace Room for `somegraphs_heatmap_workspace_size` bytes, aligned to 8 bytes.
+ * @param failure_where If there is a failure, the side and the index (see `somegraphs_placement_failure`), to fill.
+ * @return Why the side wasn't placed, or `SOMEGRAPHS_PLACED`.
+ */
+enum somegraphs_placement_failure somegraphs_place_heatmap_side_f32(
+    const float *entries, unsigned n_rows, unsigned n_columns, const struct somegraphs_heatmap_side *rows,
+    const struct somegraphs_heatmap_side *columns, unsigned side_index, void *workspace, unsigned *failure_where);
+
+/**
+ * @brief Place one dependent side of a heatmap, given the other side's placement: compute the side's final order, and
+ * its tree if it has one.
+ *
+ * The other side must be independent (see `somegraphs_place_heatmap_side_f32`). Its final order and tree (if any) must
+ * be in its outputs, as `somegraphs_place_heatmap_f32` or `somegraphs_place_heatmap_side_f32` wrote them. The side's
+ * placement is the one `somegraphs_place_heatmap_f32` gives it with that placement of the other side. Only the side's
+ * outputs are written.
+ *
+ * An independent side, or a heatmap whose sides are both dependent, traps (in WebAssembly, an `unreachable`). So does
+ * an invalid combination of the inputs. After a failure, the outputs are undefined.
+ *
+ * @param entries The rows by columns matrix of the entries, row-major, which must be finite.
+ * @param n_rows The number of rows.
+ * @param n_columns The number of columns.
+ * @param rows The inputs and the outputs of the rows.
+ * @param columns The inputs and the outputs of the columns.
+ * @param side_index The side to place: 0 for the rows, 1 for the columns. Any other value traps.
+ * @param workspace Room for `somegraphs_heatmap_workspace_size` bytes, aligned to 8 bytes.
+ * @param failure_where If there is a failure, the side and the index (see `somegraphs_placement_failure`), to fill.
+ * @return Why the side wasn't placed, or `SOMEGRAPHS_PLACED`.
+ */
+enum somegraphs_placement_failure somegraphs_place_heatmap_dependent_side_f32(
+    const float *entries, unsigned n_rows, unsigned n_columns, const struct somegraphs_heatmap_side *rows,
+    const struct somegraphs_heatmap_side *columns, unsigned side_index, void *workspace, unsigned *failure_where);
 
 /**
  * @brief The size of the workspace of `somegraphs_place_point_labels`, given the same counts.
