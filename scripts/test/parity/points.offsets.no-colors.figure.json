@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "cliponaxis": false,
@@ -163,6 +171,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges Bar-E",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -172,6 +181,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges Bar-E",
             "line": { "color": "green", "width": 2.0 },
             "mode": "lines",
             "name": "Bar-E",
@@ -182,6 +192,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges Foo-E",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -191,6 +202,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges Foo-E",
             "line": { "color": "red", "width": 2.0 },
             "mode": "lines",
             "name": "Foo-E",
@@ -275,7 +287,7 @@
             "bgcolor": "rgba(0,0,0,0)",
             "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
-            "itemdoubleclick": false,
+            "itemdoubleclick": "toggleothers",
             "maxheight": 0.24166665971279144,
             "title": {
                 "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
@@ -291,7 +303,7 @@
             "bgcolor": "rgba(0,0,0,0)",
             "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
-            "itemdoubleclick": false,
+            "itemdoubleclick": "toggleothers",
             "maxheight": 0.24166665971279144,
             "title": {
                 "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
@@ -307,7 +319,7 @@
             "bgcolor": "rgba(0,0,0,0)",
             "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
-            "itemdoubleclick": false,
+            "itemdoubleclick": "toggleothers",
             "maxheight": 0.24166665971279144,
             "title": {
                 "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },

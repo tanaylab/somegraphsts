@@ -427,29 +427,23 @@ describe("expected_figure", () => {
         };
     }
 
-    // The configuration of our figures: SomeGraphs.jl's, without the button which uploads the figure to Plotly Cloud.
-    function added_config(julia_config: Record<string, unknown> = {}): Record<string, unknown> {
-        return { ...julia_config, showSendToCloud: false };
-    }
-
     it("is SomeGraphs.jl's figure with the added fields for a fixture without deliberate differences", () => {
         const [expected, used_differences] = expected_of("points", figure());
         const our_figure = figure();
         our_figure["layout"] = added_layout(our_figure["layout"] as Record<string, unknown>);
-        our_figure["config"] = added_config(our_figure["config"] as Record<string, unknown> | undefined);
         assert.deepEqual(expected, our_figure);
         assert.equal(used_differences.size, 0);
     });
 
     it("adds a field to an object of SomeGraphs.jl's figure which it has", () => {
         const [expected] = expected_of("points", { layout: { hoverlabel: { align: "left" } } });
-        assert.deepEqual(expected, { layout: added_layout({}, { align: "left" }), config: added_config() });
+        assert.deepEqual(expected, { layout: added_layout({}, { align: "left" }) });
     });
 
     it("replaces a value of SomeGraphs.jl's figure", () => {
         const julia_figure = { layout: { margin: { r: 15, t: 10 } } };
         const [expected, used_differences] = expected_of("distribution.box.horizontal.log10", julia_figure);
-        assert.deepEqual(expected, { layout: added_layout({ margin: { r: 21, t: 10 } }), config: added_config() });
+        assert.deepEqual(expected, { layout: added_layout({ margin: { r: 21, t: 10 } }) });
         assert.deepEqual(julia_figure, { layout: { margin: { r: 15, t: 10 } } });
         assert.equal(used_differences.size, 1);
     });
@@ -459,7 +453,6 @@ describe("expected_figure", () => {
         assert.deepEqual(expected, {
             data: [{ type: "box", fillcolor: "rgba(0,0,0,0)" }],
             layout: added_layout(),
-            config: added_config(),
         });
     });
 
@@ -501,19 +494,17 @@ describe("expected_figure", () => {
         assert.deepEqual(expected, {
             data: [{ x: [1], uid: "a" }, { x: [2] }],
             layout: { ...added_layout(), uirevision: "r" },
-            config: added_config(),
         });
     });
 
-    it("fails on a uid or a uirevision which SomeGraphs.jl's figure has", () => {
-        assert.throws(
-            () => expected_of("points", { data: [{ uid: "b" }] }, { data: [{ uid: "a" }], layout: {} }),
-            /^Error: points: SomeGraphs\.jl's figure has data\[0\]\.uid$/,
-        );
-        assert.throws(
-            () => expected_of("points", { layout: { uirevision: "q" } }, { layout: { uirevision: "r" } }),
-            /^Error: points: SomeGraphs\.jl's figure has layout\.uirevision$/,
-        );
+    it("replaces the uid and the uirevision which SomeGraphs.jl's figure has with ours", () => {
+        const julia_figure = { data: [{ uid: "b" }, { uid: "d" }], layout: { uirevision: "q" } };
+        const our_figure = { data: [{ uid: "a" }, {}], layout: { uirevision: "r" } };
+        const [expected] = expected_of("points", julia_figure, our_figure);
+        assert.deepEqual(expected, {
+            data: [{ uid: "a" }, { uid: "d" }],
+            layout: { ...added_layout(), uirevision: "r" },
+        });
     });
 
     it("are listed each once per fixture and path, with a reason", () => {

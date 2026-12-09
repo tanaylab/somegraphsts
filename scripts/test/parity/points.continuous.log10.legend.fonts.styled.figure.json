@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "cliponaxis": false,
@@ -140,7 +148,7 @@
             "bgcolor": "rgba(0,0,0,0)",
             "font": { "size": 20, "style": "normal", "weight": "bold" },
             "indentation": 10.0,
-            "itemdoubleclick": false,
+            "itemdoubleclick": "toggleothers",
             "maxheight": 0.283707857131958,
             "title": {
                 "font": { "color": "rgba(0,0,0,0)", "size": 24, "style": "italic", "weight": "bold" },

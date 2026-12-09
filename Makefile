@@ -324,11 +324,12 @@ build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATE
 
 # The browser tests draw with the pinned plotly.js, and show graphs of the parity fixtures, also in standalone pages,
 # and in small pages whose requests to jsDelivr are served from the local files. They compare the widths of texts which
-# the Node tests measure with Chromium's.
+# the Node tests measure with Chromium's. At most 16 workers run them. With Playwright's default of half the cores,
+# they timed out on a loaded machine.
 build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts \
     ts/package-lock.json ts/test/parity_fixtures.ts ts/test/text_measurer.ts ts/test/plotly_globals.ts \
     $(wildcard $(PARITY)/*.json) | build
-	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test --project=chromium
+	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test --project=chromium --workers=16
 	@touch $@
 
 # Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the

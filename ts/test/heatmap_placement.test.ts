@@ -103,7 +103,7 @@ describe("place_heatmap of the heatmap graphs of SomeGraphs.jl", () => {
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
 
     it("has all the captured placements", () => {
-        assert.equal(names.length, 81);
+        assert.equal(names.length, 83);
     });
 
     for (const name of names) {

@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "coloraxis": "coloraxis",

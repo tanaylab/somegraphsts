@@ -1289,12 +1289,14 @@ function push_annotations_traces(
 /**
  * Push the traces of one annotation (of a 1-based `annotation_index` among the `sub_graphs`): a bar of the annotation's
  * color for each shown entry, and the legend-only traces of its categorical legend (if it is shown), each a Plotly
- * legend of its own. The bars are pushed last. The annotation's values, the `entry_hover` and the `names` (if any)
- * cover all the entries. The `order` selects the shown entries, in the order they are shown in, and the `mask` (if any)
- * marks them. The bars are placed along the `basis_sub_graph` (if any) by their `positions` (if any, in the order they
- * are shown in) or else by their names (see `push_bar_trace`). If the entries have a hover, the `hover_per_trace` gets
- * the hover of the bars. The `uid` of the bars is of the `role` and the annotation's index. The `uid` of a legend-only
- * trace is of the role's legend, the annotation's index and the trace's value.
+ * legend of its own. The legend has an entry for each category of the shown entries, except the empty one (see
+ * `categorical_legend_labels`). It is shown only if it has an entry, and only then takes a Plotly legend's index. The
+ * bars are pushed last. The annotation's values, the `entry_hover` and the `names` (if any) cover all the entries. The
+ * `order` selects the shown entries, in the order they are shown in, and the `mask` (if any) marks them. The bars are
+ * placed along the `basis_sub_graph` (if any) by their `positions` (if any, in the order they are shown in) or else by
+ * their names (see `push_bar_trace`). If the entries have a hover, the `hover_per_trace` gets the hover of the bars.
+ * The `uid` of the bars is of the `role` and the annotation's index. The `uid` of a legend-only trace is of the role's
+ * legend, the annotation's index and the trace's value.
  *
  * @param traces The traces.
  * @param options The role of the annotations (see `trace_uid`), the names of the entries (if any), whether the grid is
@@ -1302,7 +1304,7 @@ function push_annotations_traces(
  * values axis, the sub-graph of the basis (by default, none), the hover of the entries (if any), the hover of each
  * trace, the next index of a Plotly color axis and of a Plotly legend, whether some trace is only an entry of a legend,
  * the mask (if any) and the order of the shown entries, and the positions of the shown entries (by default, none).
- * @returns The configured colors of the annotation.
+ * @returns The configured colors of the annotation, with the labels of its legend.
  */
 export function push_annotation_traces(
     traces: PlotlyObject[],
@@ -1330,15 +1332,21 @@ export function push_annotation_traces(
     // The annotations were validated to have values.
     const annotation_values = annotation_data.values.vector as NumberArray | readonly string[];
 
-    const colors = configured_colors({
+    const configured = configured_colors({
         colors_configuration: annotation_data.colors,
         colors_title: annotation_title,
         colors_values: annotation_values,
         next_colors_scale_index: options.next_colors_scale_index,
         mask: options.mask,
     });
+    const legend_labels =
+        configured.is_shown_in_legend && configured.final_categorical_palette !== null
+            ? // A categorical palette colors string values.
+              categorical_legend_labels(configured, annotation_values as readonly string[], order)
+            : [];
+    // An annotation's legend is shown only if it has an entry.
+    const colors = { ...configured, legend_labels, is_shown_in_legend: legend_labels.length > 0 };
 
-    const legend_labels = annotation_legend_labels(colors);
     if (legend_labels.length > 0) {
         next_legend_index.value += 1;
         const legend = plotly_legend(next_legend_index.value);
@@ -1376,15 +1384,6 @@ export function push_annotation_traces(
     });
 
     return colors;
-}
-
-// The labels of the entries of the categorical legend of the configured `colors` of an annotation (see
-// `categorical_legend_labels`), or none if they aren't shown in a legend. Plotly draws no legend without entries (when
-// the only key is the empty one), so such an annotation has no legend.
-function annotation_legend_labels(colors: ConfiguredColors): string[] {
-    return colors.is_shown_in_legend && colors.final_categorical_palette !== null
-        ? categorical_legend_labels(colors)
-        : [];
 }
 
 // Push a trace which is only an entry of the categorical `legend` of an annotation: a `value` of a `color`. It is a bar
@@ -1645,8 +1644,7 @@ export interface SidePanelLegend {
 
 /**
  * The legend of each categorical annotation which is shown in a legend, in the order of the annotations. A legend has
- * an entry for each key of the annotation's final palette except the empty key, whether or not a shown entry has it.
- * An annotation whose only key is the empty one has no legend.
+ * the labels of the annotation's colors (see `push_annotation_traces`). An annotation without labels has no legend.
  *
  * @param annotations_data The data of the annotations.
  * @param annotations_colors The configured colors of each annotation.
@@ -1658,7 +1656,7 @@ export function annotations_legends(
 ): SidePanelLegend[] {
     return annotations_data.flatMap((annotation_data, annotation_index) => {
         const annotation_colors = annotations_colors[annotation_index] as ConfiguredColors;
-        const labels = annotation_legend_labels(annotation_colors);
+        const labels = annotation_colors.legend_labels;
         if (labels.length === 0) {
             return [];
         }

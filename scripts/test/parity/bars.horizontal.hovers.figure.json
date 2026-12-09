@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "customdata": ["Foo<br>H: 1", "Bar<br>H: 2", "Baz<br>H: 3", "Vaz<br>H: 4"],

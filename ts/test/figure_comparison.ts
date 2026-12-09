@@ -160,55 +160,6 @@ function text_widths_differences(fixture: string, values: Readonly<Record<string
     return Object.entries(values).map(([path, value]) => ({ fixture, path, value, reason: TEXT_WIDTHS_REASON }));
 }
 
-// Why the legends of groups of traces isolate a group on a double click, and those of colors or sizes take no clicks.
-const LEGEND_CLICKS_REASON =
-    "A double click on an entry of a legend of groups of traces (categories, lines, series or distributions) " +
-    'shows only its group (its `itemdoubleclick` is "toggleothers"), as SomeGraphs.jl decided on 2026-12-09. ' +
-    "No click on a legend of colors or sizes inside traces (of annotations, or of the sizes of points) changes " +
-    "anything (its `itemclick`, `itemdoubleclick` and `titleclick` are false). SomeGraphs.jl's figures here were " +
-    "captured before this.";
-
-// The deliberate differences of the clicks of some legends (see `LEGEND_CLICKS_REASON`): our value of each of the
-// `fields`, in each legend (by its name) of a fixture.
-function legend_clicks_differences(
-    fields: Readonly<Record<string, unknown>>,
-    legends: readonly (readonly [string, string])[],
-): DeliberateDifference[] {
-    return legends.flatMap(([fixture, legend]) =>
-        Object.entries(fields).map(([field, value]) => ({
-            fixture,
-            path: `layout.${legend}.${field}`,
-            value,
-            reason: LEGEND_CLICKS_REASON,
-        })),
-    );
-}
-
-// Why every edge of a category, and its outline, is in the category's legend group.
-const EDGE_GROUPS_REASON =
-    "Every edge of a category and its outline are in the category's legend group (`Edges <category>`, also for the " +
-    "empty category), and edges without categories are in the group `Edges`, so a click on the legend hides or shows " +
-    "them all. SomeGraphs.jl's figures here were captured when only the first edge of a category had its group.";
-
-// The deliberate differences of the legend groups of the edges of a fixture (see `EDGE_GROUPS_REASON`): the (0-based)
-// indices of the traces of each group.
-function edge_groups_differences(
-    fixture: string,
-    groups: Readonly<Record<string, readonly number[]>>,
-): DeliberateDifference[] {
-    return Object.entries(groups).flatMap(([group, trace_indices]) =>
-        trace_indices.map((trace_index) => ({
-            fixture,
-            path: `data[${String(trace_index)}].legendgroup`,
-            value: group,
-            reason: EDGE_GROUPS_REASON,
-        })),
-    );
-}
-
-// The legend group of the edges without categories of a fixture whose 10 edges are the traces after the first one.
-const TEN_EDGES_GROUPS = { Edges: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
-
 // The deliberate differences of our figures from SomeGraphs.jl's.
 export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     { fixture: "lines.values", path: "data[1].x", value: UNIFIED_SECOND_LINE_XS, reason: UNIFIED_LINES_REASON },
@@ -350,7 +301,12 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         "layout.xaxis.domain[1]": 0.0274442538593482,
         "layout.xaxis2.domain[0]": 0.03945111492281304,
     }),
+    ...text_widths_differences("bars.horizontal.categorical.shown.absent", {
+        "layout.xaxis.domain[1]": 0.0274442538593482,
+        "layout.xaxis2.domain[0]": 0.03945111492281304,
+    }),
     ...text_widths_differences("bars.vertical.categorical.legend", { "layout.bargap": 0.014311270125223614 }),
+    ...text_widths_differences("bars.vertical.categorical.shown.absent", { "layout.bargap": 0.014311270125223614 }),
     ...text_widths_differences("heatmap.annotations.automatic", {
         "layout.xaxis.domain[1]": 0.02872531418312388,
         "layout.xaxis2.domain[0]": 0.03231597845601436,
@@ -359,6 +315,10 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         "layout.coloraxis.colorbar.xpad": 102,
         "layout.xaxis.domain[1]": 0.031936127744510975,
         "layout.xaxis2.domain[0]": 0.03592814371257485,
+    }),
+    ...text_widths_differences("heatmap.annotations.shown.absent", {
+        "layout.xaxis.domain[1]": 0.02872531418312388,
+        "layout.xaxis2.domain[0]": 0.03231597845601436,
     }),
     ...text_widths_differences("points.sizes.legend.minimum", { "layout.margin.r": 83 }),
     ...text_widths_differences("series_bars.horizontal.categorical.legend", {
@@ -379,122 +339,6 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     ...text_widths_differences("series_bars.vertical.values.categorical.legend", {
         "layout.bargap": 0.03914590747330961,
     }),
-    // The legends of groups of traces.
-    ...legend_clicks_differences({ itemdoubleclick: "toggleothers" }, [
-        ["distributions.cumulative.counts.horizontal.!gap.names", "legend"],
-        ["distributions.cumulative.counts.vertical.!gap.names", "legend"],
-        ["distributions.cumulative.fractions.horizontal.!gap.names", "legend"],
-        ["distributions.cumulative.fractions.vertical.!gap.names", "legend"],
-        ["distributions.cumulative.percents.horizontal.!gap.names", "legend"],
-        ["distributions.cumulative.percents.vertical.!gap.names", "legend"],
-        ["distributions.curve.horizontal.!gap.names", "legend"],
-        ["distributions.curve.vertical.!gap.names", "legend"],
-        ["distributions.histogram.horizontal.!gap.names", "legend"],
-        ["distributions.histogram.vertical.!gap.names", "legend"],
-        ["distributions.violin.horizontal.!gap.names", "legend"],
-        ["distributions.violin.vertical.!gap.names", "legend"],
-        ["lines.legend", "legend"],
-        ["points.automatic.empty", "legend"],
-        ["points.automatic.empty.color", "legend"],
-        ["points.automatic.empty.hidden", "legend"],
-        ["points.automatic.legend", "legend"],
-        ["points.borders.categorical.legend", "legend"],
-        ["points.borders.categorical.legend.empty", "legend"],
-        ["points.categorical.legend", "legend"],
-        ["points.categorical.legend.absent", "legend"],
-        ["points.categorical.legend.empty", "legend"],
-        ["points.categorical.named", "legend"],
-        ["points.categorical.ordered", "legend"],
-        ["points.clamped", "legend"],
-        ["points.clamped.automatic", "legend"],
-        ["points.continuous.log10.legend.categorical", "legend"],
-        ["points.continuous.log10.legend.fonts", "legend"],
-        ["points.continuous.log10.legend.fonts.styled", "legend"],
-        ["points.continuous.log2.legend.categorical", "legend"],
-        ["points.continuous.log2.legend.fonts", "legend"],
-        ["points.continuous.log2.legend.fonts.styled", "legend"],
-        ["points.edges.automatic.empty", "legend"],
-        ["points.edges.categorical.legend", "legend"],
-        ["points.edges.categorical.legend.empty", "legend"],
-        ["points.offsets.no-colors", "legend"],
-        ["points.offsets.no-colors", "legend2"],
-        ["points.offsets.no-colors", "legend3"],
-        ["points.offsets.one-colors", "legend"],
-        ["points.offsets.one-colors", "legend2"],
-        ["points.offsets.two-colors", "legend"],
-        ["points.sizes.legend.categorical", "legend"],
-        ["series_bars.horizontal.values.categorical", "legend"],
-        ["series_bars.horizontal.values.categorical.legend", "legend"],
-        ["series_bars.horizontal.values.continuous", "legend"],
-        ["series_bars.horizontal.values.continuous.legend", "legend"],
-        ["series_bars.horizontal.values.legend", "legend"],
-        ["series_bars.is_shown", "legend"],
-        ["series_bars.nothing", "legend"],
-        ["series_bars.order", "legend"],
-        ["series_bars.stacked.is_shown", "legend"],
-        ["series_bars.stacked.order", "legend"],
-        ["series_bars.values.horizontal.both", "legend"],
-        ["series_bars.values.vertical.both", "legend"],
-        ["series_bars.vertical.values.categorical", "legend"],
-        ["series_bars.vertical.values.categorical.legend", "legend"],
-        ["series_bars.vertical.values.continuous", "legend"],
-        ["series_bars.vertical.values.continuous.legend", "legend"],
-        ["series_bars.vertical.values.legend", "legend"],
-    ]),
-    // The legends of the colors of annotations, whose `itemdoubleclick` is false in both.
-    ...legend_clicks_differences({ itemclick: false, titleclick: false }, [
-        ["bars.horizontal.categorical.legend", "legend"],
-        ["bars.vertical.categorical.legend", "legend"],
-        ["heatmap.annotations.automatic", "legend"],
-        ["heatmap.annotations.automatic.empty", "legend"],
-        ["heatmap.annotations.automatic.empty.hidden", "legend"],
-        ["heatmap.annotations.empty.legend", "legend"],
-        ["heatmap.annotations.legend", "legend"],
-        ["series_bars.horizontal.categorical.legend", "legend"],
-        ["series_bars.horizontal.gap.categorical.legend", "legend"],
-        ["series_bars.horizontal.values.categorical.legend", "legend2"],
-        ["series_bars.vertical.categorical.legend", "legend"],
-        ["series_bars.vertical.gap.categorical.legend", "legend"],
-        ["series_bars.vertical.values.categorical.legend", "legend2"],
-    ]),
-    // The legends of the sizes of points, whose `itemclick` and `itemdoubleclick` are false in both.
-    ...legend_clicks_differences({ titleclick: false }, [
-        ["points.borders.sizes.legend", "legend"],
-        ["points.edges.sizes.legend", "legend"],
-        ["points.same_scale.page", "legend"],
-        ["points.same_scale.sized", "legend"],
-        ["points.sizes.legend", "legend"],
-        ["points.sizes.legend.categorical", "legend2"],
-        ["points.sizes.legend.colors", "legend"],
-        ["points.sizes.legend.configuration", "legend"],
-        ["points.sizes.legend.log10", "legend"],
-        ["points.sizes.legend.log2", "legend"],
-        ["points.sizes.legend.minimum", "legend"],
-        ["points.sizes.legend.override", "legend"],
-    ]),
-    ...edge_groups_differences("points.edges", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.automatic.empty", { "Edges ": [2, 3, 6, 7], "Edges Foo": [8, 9] }),
-    ...edge_groups_differences("points.edges.below", { Edges: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }),
-    ...edge_groups_differences("points.edges.categorical", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.categorical.legend", { "Edges Bar": [7, 8], "Edges Foo": [9, 10] }),
-    ...edge_groups_differences("points.edges.categorical.legend.empty", {
-        "Edges ": [3, 4, 7, 8],
-        "Edges Foo": [9, 10],
-    }),
-    ...edge_groups_differences("points.edges.categorical.priorities", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.hovers", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.mask", { Edges: [1, 2, 3, 4, 5, 6] }),
-    ...edge_groups_differences("points.edges.named", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.outline.black", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.outline.none", { Edges: [1, 2, 3, 4, 5] }),
-    ...edge_groups_differences("points.edges.size", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.sizes", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.sizes.legend", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.style", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.edges.styles", TEN_EDGES_GROUPS),
-    ...edge_groups_differences("points.offsets.no-colors", { "Edges Bar-E": [12, 13], "Edges Foo-E": [14, 15] }),
-    ...edge_groups_differences("points.offsets.one-colors", { "Edges Bar-E": [10, 11], "Edges Foo-E": [12, 13] }),
-    ...edge_groups_differences("points.offsets.two-colors", { "Edges Bar-E": [8, 9], "Edges Foo-E": [10, 11] }),
 ];
 
 // A field which our figures add to every figure of a fixture, and SomeGraphs.jl's figures don't have: its path (the
@@ -507,13 +351,6 @@ export interface AddedField {
 
 // The fields which our figures add to every figure of a fixture.
 export const ADDED_FIELDS: readonly AddedField[] = [
-    {
-        path: "config.showSendToCloud",
-        value: false,
-        reason:
-            "Plotly's mode bar has a button which uploads the figure, with its data, to Plotly Cloud, unless the " +
-            "configuration turns it off. Ours does. SomeGraphs.jl's figures leave it on.",
-    },
     {
         path: "layout.hoverlabel.font",
         value: { family: "Lato, sans-serif" },
@@ -587,7 +424,7 @@ function is_container(value: unknown): value is JsonContainer {
 // be a field which SomeGraphs.jl's figure doesn't have, of an object which it has. Each added field is then added,
 // with the objects of its path which SomeGraphs.jl's figure lacks. SomeGraphs.jl's figure must not have the field.
 // Last, each trace gets the `uid` of the trace of the same index in `our_figure`, and the layout gets the `uirevision`
-// of its layout, where ours has them (see `copy_our_field`).
+// of its layout, where ours has them, in place of SomeGraphs.jl's (see `copy_our_field`).
 export function expected_figure(
     fixture: string,
     julia_figure: unknown,
@@ -640,25 +477,21 @@ export function expected_figure(
         const our_traces = our_figure["data"];
         if (Array.isArray(traces) && Array.isArray(our_traces)) {
             traces.forEach((trace: unknown, trace_index) => {
-                copy_our_field(fixture, trace, our_traces[trace_index], "uid", `data[${String(trace_index)}]`);
+                copy_our_field(trace, our_traces[trace_index], "uid");
             });
         }
-        copy_our_field(fixture, figure["layout"], our_figure["layout"], "uirevision", "layout");
+        copy_our_field(figure["layout"], our_figure["layout"], "uirevision");
     }
     return figure;
 }
 
-// Give an object of SomeGraphs.jl's figure (at a path) the value of a field of the same object of our figure, if both
-// objects exist and ours has the field (see `expected_figure`). SomeGraphs.jl's object must not have the field. A
-// missing object is a difference which the comparison of the figures reports.
-function copy_our_field(fixture: string, object: unknown, our_object: unknown, field: string, path: string): void {
-    if (!is_container(object) || !is_container(our_object) || !Object.hasOwn(our_object, field)) {
-        return;
+// Give an object of SomeGraphs.jl's figure the value of a field of the same object of our figure, if both objects exist
+// and ours has the field (see `expected_figure`). Our value replaces SomeGraphs.jl's, if it has one: the field means
+// the same in both, but its bytes differ. A missing object is a difference which the comparison of the figures reports.
+function copy_our_field(object: unknown, our_object: unknown, field: string): void {
+    if (is_container(object) && is_container(our_object) && Object.hasOwn(our_object, field)) {
+        object[field] = our_object[field];
     }
-    if (Object.hasOwn(object, field)) {
-        throw new Error(`${fixture}: SomeGraphs.jl's figure has ${path}.${field}`);
-    }
-    object[field] = our_object[field];
 }
 
 // A figure without the `uirevision` of its layout, which is of its graph's whole data. The figures of 2 graphs whose

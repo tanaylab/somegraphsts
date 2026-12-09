@@ -2521,8 +2521,10 @@ function too_small_error(
 }
 
 // Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it, without the button of the mode bar
-// which uploads the figure to Plotly Cloud.
+// which uploads the figure to Plotly Cloud. A double click resets the axes, as the mode bar's button does, rather than
+// alternate with fitting them to the data.
 const PLOTLY_CONFIG = {
+    doubleClick: "reset",
     editable: false,
     responsive: true,
     scrollZoom: true,
@@ -2537,8 +2539,9 @@ const PLOTLY_TEMPLATE = { data: {}, layout: {} };
 
 /**
  * The Plotly figure of `traces` and a `layout`. The `null` values (and the empty ones) are purged from them. The figure
- * has the configuration PlotlyBase gives it (without the button which uploads the figure to Plotly Cloud), no frames,
- * and an empty template, since the graph is styled by the layout itself. Every figure has the same template object.
+ * has the configuration PlotlyBase gives it (without the button which uploads the figure to Plotly Cloud, and with a
+ * double click which resets the axes), no frames, and an empty template, since the graph is styled by the layout
+ * itself. Every figure has the same template object.
  *
  * @param traces The traces.
  * @param layout The layout.
@@ -4273,6 +4276,8 @@ export interface ConfiguredColors {
     readonly scaled_colors_palette: ContinuousColors | null;
     /** Whether the categorical colors are shown in a legend. */
     readonly is_shown_in_legend: boolean;
+    /** The labels of the entries of the categorical legend of an annotation (see `push_annotation_traces`), or none. */
+    readonly legend_labels: readonly string[];
     /** Whether the color axis is shown as a color bar. */
     readonly is_scale_shown: boolean;
 }
@@ -4393,6 +4398,7 @@ export function configured_colors(options: {
         final_categorical_palette,
         scaled_colors_palette,
         is_shown_in_legend,
+        legend_labels: [],
         is_scale_shown,
     };
 }
@@ -4617,16 +4623,30 @@ export function scatter_label_color(look: ScatterPointLook): string | null {
 }
 
 /**
- * The labels of the entries of a categorical legend of some colors which shows each of their categories: the keys of
- * their final palette, in its order, except the empty key. The legend has no entry for the empty category.
+ * The labels of the entries of a categorical legend of some colors, which lists only what is drawn: the categories of
+ * the shown entities, except the empty one, in the order of the colors' final palette. A key of the palette which no
+ * shown entity has gets no entry.
  *
  * @param colors The configured colors.
+ * @param values The categorical value of each entity.
+ * @param order The indices of the shown entities.
  * @returns The labels.
  */
-export function categorical_legend_labels(colors: ConfiguredColors): string[] {
+export function categorical_legend_labels(
+    colors: ConfiguredColors,
+    values: readonly string[],
+    order: ArrayLike<number>,
+): string[] {
     const palette = colors.final_categorical_palette;
     if (palette === null) {
         throw new Error("internal error: a categorical legend without a categorical palette");
     }
-    return [...palette.keys()].filter((key) => key !== "");
+    const shown_categories = new Set<string>();
+    for (let position = 0; position < order.length; position += 1) {
+        const value = values[order[position] as number] as string;
+        if (value !== "") {
+            shown_categories.add(value);
+        }
+    }
+    return [...palette.keys()].filter((key) => shown_categories.has(key));
 }

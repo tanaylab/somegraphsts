@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "cliponaxis": false,
@@ -124,6 +132,7 @@
                 "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
                 "text": "Sizes"
             },
+            "titleclick": false,
             "tracegroupgap": 0,
             "x": 0.6866438984870911,
             "xanchor": "left",

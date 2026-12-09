@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "cliponaxis": false,
@@ -36,6 +44,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges ",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -45,6 +54,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges ",
             "line": { "color": "grey", "width": 2.0 },
             "mode": "lines",
             "name": "",
@@ -77,6 +87,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges ",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -86,6 +97,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges ",
             "line": { "color": "grey", "width": 2.0 },
             "mode": "lines",
             "name": "",
@@ -96,6 +108,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges Foo",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -105,6 +118,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges Foo",
             "line": { "color": "red", "width": 2.0 },
             "mode": "lines",
             "name": "Foo",
@@ -121,7 +135,7 @@
             "bgcolor": "rgba(0,0,0,0)",
             "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
-            "itemdoubleclick": false,
+            "itemdoubleclick": "toggleothers",
             "maxheight": 0.12128712981939316,
             "tracegroupgap": 0,
             "x": 1,

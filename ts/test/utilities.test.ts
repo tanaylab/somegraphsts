@@ -1393,7 +1393,9 @@ describe("configured_colors", () => {
         const palette = new CategoricalPalette({ keys: ["a", ""], colors: ["red", "grey"] });
         const colors = configured({ palette }, ["a", "", "a"], [true, true, false]);
         assert.deepEqual(colors.final_colors_values, ["red", "grey", NO_COLOR]);
-        assert.deepEqual(categorical_legend_labels(colors), ["a"]);
+        // The legend lists the categories of the shown entities, except the empty one.
+        assert.deepEqual(categorical_legend_labels(colors, ["a", "", "a"], [0, 1]), ["a"]);
+        assert.deepEqual(categorical_legend_labels(colors, ["a", "", "a"], [1]), []);
         assert.deepEqual(configured({ palette: CATEGORICAL_PALETTE }, ["", "a"]).final_colors_values, [
             NO_COLOR,
             "red",
@@ -1421,7 +1423,10 @@ describe("configured_colors", () => {
                 .final_colors_values,
             [b_color, NO_COLOR, a_color, NO_COLOR],
         );
-        assert.deepEqual(categorical_legend_labels(configured({ palette: new AutomaticColors() }, values)), ["a", "b"]);
+        // The legend lists its categories in the order of the palette, and only those of the shown entities.
+        const automatic = configured({ palette: new AutomaticColors() }, values);
+        assert.deepEqual(categorical_legend_labels(automatic, values, [0, 1, 2, 3]), ["a", "b"]);
+        assert.deepEqual(categorical_legend_labels(automatic, values, [3, 0]), ["b"]);
     });
 
     it("fail on categorical colors of a numeric palette", () => {
@@ -1430,7 +1435,7 @@ describe("configured_colors", () => {
             new Error("internal error: categorical colors of a ContinuousPalette"),
         );
         assert.throws(
-            () => categorical_legend_labels(configured({}, [1])),
+            () => categorical_legend_labels(configured({}, [1]), [], []),
             new Error("internal error: a categorical legend without a categorical palette"),
         );
     });

@@ -1,5 +1,5 @@
 {
-    "commit": "77a7c243eb3afb8c8d229d4ab338abc23f8a7945",
+    "commit": "2ab29ebe68f70b031969837d5e250f38a14847d7",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -278,6 +278,7 @@
             "borders_colors_vector_fields",
             "borders_sizes_vector_fields",
             "categorical_palette",
+            "clone_sharing_data",
             "colors_vector_fields",
             "columns_annotations_colors_vector_fields",
             "columns_arrangement",
@@ -349,7 +350,6 @@
             "scientific_text",
             "series_bars_graph",
             "series_part_fields",
-            "shared_data_copy",
             "side_configuration",
             "side_data",
             "side_placement",
@@ -757,6 +757,11 @@
                     "default": null,
                     "name": "show_in_legend",
                     "type": "Bool"
+                },
+                {
+                    "default": "String[]",
+                    "name": "legend_labels",
+                    "type": "Vector{String}"
                 },
                 {
                     "default": null,

@@ -483,10 +483,12 @@ function remove_bases!(json::Any, base_per_buffer::Dict{Int, Int})::Nothing
 end
 
 # The JSON of a figure, as `graph_to_json` writes it, except that each `Float32` is the `Float64` of the same value, and
-# the keys of each object are sorted. Fails unless the JSON holds the same values as that of `graph_to_json`.
+# the keys of each object are sorted. Its `config` has the fields which SomeGraphs.jl adds to PlotlyBase's. Fails
+# unless the JSON holds the same values as that of `graph_to_json`.
 function figure_json(figure::SomeGraphs.PlotlyFigure)::Any
     json = widened_json(JSON.lower(figure))
-    check_widened(JSON.parse(JSON.json(json)), JSON.parse(JSON.json(figure)), "figure")
+    json["config"] = widened_json(SomeGraphs.Common.config_fields(figure.config))
+    check_widened(JSON.parse(JSON.json(json)), JSON.parse(SomeGraphs.Common.figure_json(figure)), "figure")
     return json
 end
 

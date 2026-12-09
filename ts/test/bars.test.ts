@@ -755,13 +755,14 @@ describe("graph_to_figure of a bars graph", () => {
         assert.deepEqual((figure.layout.yaxis as Record<string, unknown>).domain, [0, 16 / plot_height]);
     });
 
-    it("sizes the legend of an annotation for an entry per key of its palette, except the empty key", () => {
+    it("sizes the legend of an annotation for an entry per category of its shown bars, except the empty one", () => {
         // The figure of an annotation of some values, of a palette of some keys (the empty one grey, the others black),
-        // shown in a legend unless not `is_legend_shown`.
+        // shown in a legend unless not `is_legend_shown`, with the bars of a mask (if any).
         const figure_of = (
             values: string[],
             keys: string[],
             is_legend_shown = true,
+            mask: boolean[] | null = null,
         ): ReturnType<typeof graph_to_figure> =>
             changed_figure((graph) => {
                 const answers = annotation(values, "Answer");
@@ -771,21 +772,33 @@ describe("graph_to_figure of a bars graph", () => {
                 });
                 answers.colors.legend.show = is_legend_shown;
                 graph.data.annotations = [answers];
+                graph.data.bars.mask = mask;
             });
-        const figure = figure_of(["yes", "", "no", "yes"], ["A key of no bar", "", "yes", "no"]);
-        assert.deepEqual(
-            figure.data.filter((trace) => trace.showlegend === true).map((trace) => trace.name),
-            ["A key of no bar", "yes", "no"],
-        );
+        // The names of the entries of the legend of a figure.
+        const legend_names = (figure: ReturnType<typeof graph_to_figure>): unknown[] =>
+            figure.data.filter((trace) => trace.showlegend === true).map((trace) => trace.name);
+        // The entries are in the order of the palette. A key which no shown bar has gets no entry.
+        const figure = figure_of(["yes", "", "no", "yes"], ["no", "A key of no bar", "", "yes"]);
+        assert.deepEqual(legend_names(figure), ["no", "yes"]);
         assert.deepEqual(
             without_uirevision(figure).layout,
-            without_uirevision(figure_of(["yes", "yes", "no", "yes"], ["A key of no bar", "yes", "no"])).layout,
+            without_uirevision(figure_of(["yes", "yes", "no", "yes"], ["no", "yes"])).layout,
         );
-        // An annotation of only the empty key has no legend.
+        // A category of only hidden bars gets no entry.
+        const mask = [true, false, true, true];
+        const masked = figure_of(["yes", "maybe", "no", "yes"], ["yes", "maybe", "no"], true, mask);
+        assert.deepEqual(legend_names(masked), ["yes", "no"]);
+        // An annotation whose shown bars are all of the empty key has no legend.
         const empty_values = ["", "", "", ""];
         assert.deepEqual(
             without_uirevision(figure_of(empty_values, [""])),
             without_uirevision(figure_of(empty_values, [""], false)),
+        );
+        const hidden_values = ["maybe", "", "", ""];
+        const hidden_mask = [false, true, true, true];
+        assert.deepEqual(
+            without_uirevision(figure_of(hidden_values, ["maybe", ""], true, hidden_mask)),
+            without_uirevision(figure_of(hidden_values, ["maybe", ""], false, hidden_mask)),
         );
     });
 

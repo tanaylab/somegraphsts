@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "cliponaxis": false,
@@ -14,6 +22,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -23,6 +32,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges",
             "line": { "color": "darkgrey", "width": 2.0 },
             "mode": "lines",
             "showlegend": false,
@@ -32,6 +42,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -41,6 +52,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges",
             "line": { "color": "darkgrey", "width": 2.0 },
             "mode": "lines",
             "showlegend": false,
@@ -50,6 +62,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges",
             "line": { "color": "white", "width": 4.0 },
             "mode": "lines",
             "showlegend": false,
@@ -59,6 +72,7 @@
         },
         {
             "hoverinfo": "skip",
+            "legendgroup": "Edges",
             "line": { "color": "darkgrey", "width": 2.0 },
             "mode": "lines",
             "showlegend": false,

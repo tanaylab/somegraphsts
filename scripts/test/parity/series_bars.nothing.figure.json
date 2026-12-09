@@ -1,5 +1,13 @@
 {
-    "config": { "editable": false, "responsive": true, "scrollZoom": true, "showLink": false, "staticPlot": false },
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
     "data": [
         {
             "customdata": ["Foo", "Foo", "Foo", "Foo", "Foo", "Foo", "Foo", "Foo", "Foo", "Foo", "Foo"],
@@ -30,7 +38,7 @@
             "bgcolor": "rgba(0,0,0,0)",
             "font": { "size": 12, "style": "normal", "weight": "normal" },
             "indentation": 10.0,
-            "itemdoubleclick": false,
+            "itemdoubleclick": "toggleothers",
             "maxheight": 0.0717703327536583,
             "tracegroupgap": 0,
             "x": 1,

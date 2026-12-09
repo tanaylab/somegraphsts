@@ -836,16 +836,18 @@ test("show_graph places the labels again for the ranges which a zoom, a pan or a
     await page.waitForTimeout(DOUBLE_CLICK_WAIT);
     expect(await expect_placed_labels(page, graph, 3)).toEqual(zoomed.annotations);
 
-    // The first double click resets the axes to the figure's ranges, and the next one autoranges them.
+    // Each double click resets the axes to the figure's ranges. The second one shows the same ranges, so nothing is
+    // drawn again.
     await double_click_plot(page);
     expect(await expect_placed_labels(page, graph, 4)).toEqual(full_offsets);
     const reset = await shown_labels(page);
     expect([reset.xs_range, reset.ys_range]).toEqual([full.xs_range, full.ys_range]);
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
     await double_click_plot(page);
-    await expect_placed_labels(page, graph, 5);
-    const autoranged = await shown_labels(page);
-    expect(autoranged.xs_range).not.toEqual(full.xs_range);
-    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react", "react"]);
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const reset_again = await shown_labels(page);
+    expect([reset_again.xs_range, reset_again.ys_range]).toEqual([full.xs_range, full.ys_range]);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
 });
 
 // Move the mouse to the center of the text of the label of a point, as Plotly draws it, by the label's text.
@@ -1526,8 +1528,7 @@ test("show_graph settles after a double click on a same_scale graph with labels"
     expect((await all_plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react"]);
     await zoom_middle(page);
     await wait_calls(page, 2);
-    // The first double click resets the axes, and the next one autoranges them. Each places the labels once at most,
-    // and then nothing more is drawn.
+    // Each double click resets the axes. Each places the labels once at most, and then nothing more is drawn.
     let n_calls = 2;
     for (let index = 0; index < 2; index += 1) {
         await double_click_plot(page);
@@ -1817,7 +1818,7 @@ test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in No
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
-    expect(names.length).toBe(81);
+    expect(names.length).toBe(83);
     for (const name of names) {
         const graph = wire_case_value(read_graph_input(name));
         if (!(graph instanceof HeatmapGraph)) {

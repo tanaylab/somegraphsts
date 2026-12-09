@@ -79320,6 +79320,7 @@ function too_small_error(where, options) {
   );
 }
 var PLOTLY_CONFIG = {
+  doubleClick: "reset",
   editable: false,
   responsive: true,
   scrollZoom: true,
@@ -80289,6 +80290,7 @@ function configured_colors(options) {
     final_categorical_palette,
     scaled_colors_palette,
     is_shown_in_legend,
+    legend_labels: [],
     is_scale_shown
   };
 }
@@ -80395,12 +80397,19 @@ function scatter_label_color(look) {
   const is_line_drawn = mode === "lines+markers" && line_color !== null && import_color3.default.opacity(line_color) > 0 && look.line_width > 0;
   return is_line_drawn ? line_color : fill_color2;
 }
-function categorical_legend_labels(colors) {
+function categorical_legend_labels(colors, values, order) {
   const palette = colors.final_categorical_palette;
   if (palette === null) {
     throw new Error("internal error: a categorical legend without a categorical palette");
   }
-  return [...palette.keys()].filter((key) => key !== "");
+  const shown_categories2 = /* @__PURE__ */ new Set();
+  for (let position = 0; position < order.length; position += 1) {
+    const value = values[order[position]];
+    if (value !== "") {
+      shown_categories2.add(value);
+    }
+  }
+  return [...palette.keys()].filter((key) => shown_categories2.has(key));
 }
 
 // src/render/bars.ts
@@ -81228,14 +81237,18 @@ function push_annotation_traces(traces, options) {
   const { annotation_data, order, entry_hover: entry_hover2, next_legend_index } = options;
   const annotation_title = annotation_data.values.title ?? annotation_data.colors.title;
   const annotation_values = annotation_data.values.vector;
-  const colors = configured_colors({
+  const configured = configured_colors({
     colors_configuration: annotation_data.colors,
     colors_title: annotation_title,
     colors_values: annotation_values,
     next_colors_scale_index: options.next_colors_scale_index,
     mask: options.mask
   });
-  const legend_labels = annotation_legend_labels(colors);
+  const legend_labels = configured.is_shown_in_legend && configured.final_categorical_palette !== null ? (
+    // A categorical palette colors string values.
+    categorical_legend_labels(configured, annotation_values, order)
+  ) : [];
+  const colors = { ...configured, legend_labels, is_shown_in_legend: legend_labels.length > 0 };
   if (legend_labels.length > 0) {
     next_legend_index.value += 1;
     const legend = plotly_legend(next_legend_index.value);
@@ -81269,9 +81282,6 @@ function push_annotation_traces(traces, options) {
     is_shown_in_legend: false
   });
   return colors;
-}
-function annotation_legend_labels(colors) {
-  return colors.is_shown_in_legend && colors.final_categorical_palette !== null ? categorical_legend_labels(colors) : [];
 }
 function push_annotation_legend_trace(traces, options) {
   traces.push({
@@ -81451,7 +81461,7 @@ function bars_layout(graph, options) {
 function annotations_legends(annotations_data, annotations_colors) {
   return annotations_data.flatMap((annotation_data, annotation_index) => {
     const annotation_colors = annotations_colors[annotation_index];
-    const labels = annotation_legend_labels(annotation_colors);
+    const labels = annotation_colors.legend_labels;
     if (labels.length === 0) {
       return [];
     }
