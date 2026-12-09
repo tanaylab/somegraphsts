@@ -25,7 +25,7 @@ import {
 } from "../src/render/show_graph.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { BundledFont, FontConfiguration, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import { BundledFont, FontConfiguration, HeatmapGraph, NamedPalette, PointsGraph } from "../src/schema/types.ts";
 import { create_stub_element, stub_computed_style, StubNode } from "./dom_stubs.ts";
 import {
     BROKEN_FAMILY,
@@ -357,14 +357,15 @@ describe("show_graph", () => {
         }, new Error("can't close a shown graph twice"));
     });
 
-    it("draws a graph shown next by the same plotly.js over the shown one, without removing it", async () => {
+    it("draws a graph shown next by the same plotly.js over the shown one, if it keeps the user's view", async () => {
         const calls: PlotlyCall[] = [];
         const plotly = stub_plotly(calls);
         const element = new StubElement(640, 480);
         const graph = fixture_graph("points");
         const shown = await show_graph(element.element, graph, { plotly });
         const [observer] = observers;
-        const next_graph = fixture_graph("points.continuous.log2.legend.width");
+        const next_graph = fixture_graph("points") as PointsGraph;
+        next_graph.configuration.x_axis.title = "An X title";
         const next_shown = await show_graph(element.element, next_graph, { plotly });
         assert.deepEqual(calls, [
             ["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })],
@@ -388,6 +389,104 @@ describe("show_graph", () => {
             calls.map(([name]) => name),
             ["newPlot", "purge", "newPlot"],
         );
+    });
+
+    it("draws a graph shown next fresh, after removing the shown one, if its data or its ranges differ", async () => {
+        const name = "points.continuous.log10.legend";
+        // Each edit of the shown graph, and whether the graph shown next keeps the user's view.
+        const edits: readonly (readonly [(graph: PointsGraph) => void, boolean])[] = [
+            [
+                (graph) => {
+                    graph.data.figure_title = "A title";
+                },
+                false,
+            ],
+            [
+                (graph) => {
+                    graph.configuration.x_axis.scale.percent = true;
+                },
+                false,
+            ],
+            [
+                (graph) => {
+                    graph.configuration.y_axis.scale.minimum = -10;
+                },
+                false,
+            ],
+            [
+                (graph) => {
+                    graph.configuration.x_axis.title = "An X title";
+                },
+                true,
+            ],
+            [
+                (graph) => {
+                    graph.configuration.points.colors.palette = new NamedPalette({ name: "Blues" });
+                },
+                true,
+            ],
+        ];
+        for (const [edit, is_view_kept] of edits) {
+            const calls: PlotlyCall[] = [];
+            const plotly = stub_plotly(calls);
+            const element = new StubElement(640, 480);
+            const shown = await show_graph(element.element, fixture_graph(name), { plotly });
+            const next_graph = fixture_graph(name) as PointsGraph;
+            edit(next_graph);
+            await show_graph(element.element, next_graph, { plotly });
+            const next_figure = graph_to_figure(next_graph, { size: { width: 640, height: 480 } });
+            assert.deepEqual(
+                calls.slice(1),
+                is_view_kept ? [["react", next_figure]] : [["purge"], ["newPlot", next_figure]],
+            );
+            assert.throws(() => {
+                shown.close();
+            }, new Error("can't close a shown graph which another show_graph replaced"));
+        }
+    });
+
+    it("draws a graph shown next fresh after an edit of the scales of free axes of the same scale", async () => {
+        // A points graph with the same scale, whose axes are free, so Plotly autoranges them.
+        const same_scale_graph = (): PointsGraph => {
+            const graph = new PointsGraph({ data: { x: { vector: [1, 10, 100] }, y: { vector: [1, 2, 3] } } });
+            graph.configuration.same_scale = true;
+            return graph;
+        };
+        const calls: PlotlyCall[] = [];
+        const plotly = stub_plotly(calls);
+        const element = new StubElement(640, 480);
+        await show_graph(element.element, same_scale_graph(), { plotly });
+        // The same scale requires the same `percent` of both axes.
+        const next_graph = same_scale_graph();
+        next_graph.configuration.x_axis.scale.percent = true;
+        next_graph.configuration.y_axis.scale.percent = true;
+        await show_graph(element.element, next_graph, { plotly });
+        const next_figure = graph_to_figure(next_graph, { size: { width: 640, height: 480 } });
+        for (const axis of ["xaxis", "yaxis"]) {
+            const axis_layout = next_figure.layout[axis] as PlotlyObject;
+            assert.deepEqual([axis_layout["range"] ?? null, axis_layout["autorange"]], [null, true], axis);
+        }
+        assert.deepEqual(calls.slice(1), [["purge"], ["newPlot", next_figure]]);
+    });
+
+    it("keeps the uirevision of the shown figure on a resize, also when the ranges depend on the size", async () => {
+        const calls: PlotlyCall[] = [];
+        const name = "heatmap.gaps";
+        const graph = fixture_graph(name);
+        const placement = read_graph_placement(name);
+        const element = new StubElement(640, 480);
+        await show_graph(element.element, graph, { plotly: stub_plotly(calls), placement });
+        const uirevision = graph_to_figure(graph, { placement, size: { width: 640, height: 480 } }).layout[
+            "uirevision"
+        ];
+        element.client_width = 800;
+        the_observer().trigger();
+        run_frames();
+        const resized_figure = graph_to_figure(graph, { placement, size: { width: 800, height: 480 } });
+        assert.notEqual(resized_figure.layout["uirevision"], uirevision);
+        assert.deepEqual(calls.slice(1), [
+            ["react", { ...resized_figure, layout: { ...resized_figure.layout, uirevision } }],
+        ]);
     });
 
     it("gives Plotly a copy of each object it may change, with the shared template and data arrays", async () => {
@@ -418,6 +517,34 @@ describe("show_graph", () => {
         assert.notEqual(trace["marker"], drawn_trace["marker"]);
         assert.equal(trace["x"], drawn_trace["x"]);
         assert.equal(trace["customdata"], drawn_trace["customdata"]);
+    });
+
+    it("gives Plotly the same ticks of the layout when it places the labels again", async () => {
+        const calls: PlotlyCall[] = [];
+        const element = new StubElement(640, 480);
+        // A color bar with log ticks, which the layout holds.
+        const graph = fixture_graph("points.continuous.log10.legend") as PointsGraph;
+        graph.data.points.entities.names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
+        graph.data.points.label_directions = Array.from({ length: 11 }, () => "UpDirection" as const);
+        await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+        const drawn_colorbar = (element.layout["coloraxis"] as PlotlyObject)["colorbar"] as PlotlyObject;
+        const drawn_ticks_values = drawn_colorbar["tickvals"];
+        const drawn_ticks_labels = drawn_colorbar["ticktext"];
+        assert.ok(Array.isArray(drawn_ticks_values));
+        assert.ok(Array.isArray(drawn_ticks_labels));
+        const drawn_x_axis = element.layout["xaxis"] as PlotlyObject;
+        const [low, high] = drawn_x_axis["range"] as readonly [number, number];
+        drawn_x_axis["range"] = [low, (low + high) / 2];
+        element.user_ranges.set("xaxis", [low, (low + high) / 2]);
+        element.emit("plotly_relayout", { "xaxis.range": [low, (low + high) / 2] });
+        assert.deepEqual(
+            calls.map(([name]) => name),
+            ["newPlot", "react"],
+        );
+        const colorbar = (element.layout["coloraxis"] as PlotlyObject)["colorbar"] as PlotlyObject;
+        assert.notEqual(colorbar, drawn_colorbar);
+        assert.equal(colorbar["tickvals"], drawn_ticks_values);
+        assert.equal(colorbar["ticktext"], drawn_ticks_labels);
     });
 
     describe("with errors", () => {
@@ -1345,7 +1472,7 @@ describe("show_graph", () => {
             data_graph.data.figure_title = "Another title";
             await show_graph(element.element, data_graph, { plotly });
             await settled();
-            assert.deepEqual(calls.slice(4), [["react", graph_to_figure(data_graph, { size })]]);
+            assert.deepEqual(calls.slice(4), [["purge"], ["newPlot", graph_to_figure(data_graph, { size })]]);
             assert.deepEqual(element.layout["xaxis"], graph_to_figure(data_graph, { size }).layout["xaxis"]);
         });
 

@@ -159,10 +159,12 @@ const ERROR_LAYER_STYLE =
     "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; " +
     "color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 
-// A graph which an element shows (see `show_graph`): the plotly.js which drew it, and the function which stops showing
-// it when another graph replaces it. This function removes the figure from the element only if `is_purged`.
+// A graph which an element shows (see `show_graph`): the plotly.js which drew it, the `uirevision` of its figure, and
+// the function which stops showing it when another graph replaces it. This function removes the figure from the
+// element only if `is_purged`.
 interface ElementGraph {
     readonly plotly: PlotlyLibrary;
+    readonly uirevision: string;
     readonly replace: (is_purged: boolean) => void;
 }
 
@@ -209,13 +211,20 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  *
  * The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
  * legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
- * again, and when a graph shown next in the element has the same data. So a configuration edit (e.g. the percent, a
- * configured palette or the same scale) keeps it. A data edit resets it, and so does another kind of graph, another
- * log base of an axis, or another orientation of the values (see the `uirevision` of `graph_to_figure`). The
- * figure's title is data, and so are the titles which the data gives, so editing one resets the view. Editing a title
- * which the configuration gives (e.g. an axis' title) keeps the view. A host which wants a fresh view closes the shown
- * graph before it shows the next one. A trace which is new to a hidden group of the legend (e.g. the clamped points of
- * a hidden category) is shown until it is clicked, as Plotly does.
+ * again, and when a graph shown next in the element has the same data, the same scale configuration of each axis, and
+ * the same ranges of its axes. So a configuration edit which keeps the scales and the ranges (e.g. an axis' title, or a
+ * configured palette) keeps the view. A data edit resets it. So does an edit of any field of the scale of an axis (e.g.
+ * its percent, its minimum or its log base), a configuration edit which moves the ranges (e.g. an axis at its
+ * `ZeroPosition`), another kind of graph, or another orientation of the values (see the `uirevision` of
+ * `graph_to_figure`). The figure's title is data, and so are the titles which the data gives,
+ * so editing one resets the view. A host which wants a fresh view closes the shown graph before it shows the next one.
+ * A trace which is new to a hidden group of the legend (e.g. the clamped points of a hidden category) is shown until it
+ * is clicked, as Plotly does.
+ *
+ * A double click on the plot resets the axes to the ranges of the figure which Plotly drew first in the element. A
+ * graph shown next which resets the view is drawn fresh (see below), so a double click returns to its ranges. A resize
+ * keeps the view. After a resize, a double click returns to the ranges of the size the graph was shown at. These
+ * differ only for a heatmap with gaps, whose ranges depend on the plot's size.
  *
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
@@ -236,11 +245,14 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  *
  * The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
  * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the same plotly.js drew the
- * earlier graph, the new figure is drawn over it (by Plotly's `react`), which keeps the user's view. Otherwise the
- * earlier figure is removed first. If Plotly fails to draw, the new graph is closed. If the new graph fails before
- * that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
- * the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
- * shows no graph is also removed by the next call which succeeds.
+ * earlier graph, and the new figure keeps the user's view (it has the same `uirevision`), the new figure is drawn over
+ * it (by Plotly's `react`). Otherwise the earlier figure is removed first (by Plotly's `purge`), and the new one is
+ * drawn fresh. Removing a figure also removes the handlers of Plotly's events which a host attached (by Plotly's `on`).
+ * The handlers of the element's DOM events stay. So a host attaches its handlers of Plotly's events again after each
+ * {@link show_graph}. If Plotly fails to draw, the new graph is closed. If the new graph fails before that, the earlier
+ * one stays, dimmed under the error box. It still follows the element's size, and closing it removes the box too. The
+ * next call which succeeds removes the box and replaces the graph. The error box of an element which shows no graph is
+ * also removed by the next call which succeeds.
  *
  * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
  * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
@@ -331,8 +343,13 @@ export async function show_graph_placing_labels(
     };
     // The figure which Plotly shows, as it was built. Plotly is only given copies of it (see `plotly_copy`).
     let shown_figure = sized_figure(shown_size);
-    // An element which shows a graph drawn by the same plotly.js draws the figure over it, which keeps the user's view.
-    const is_reacting = replaced_graph?.plotly === plotly;
+    // The `uirevision` of the shown figure. A resize keeps it, so Plotly keeps the user's view, also when the ranges
+    // depend on the plot's size.
+    const uirevision = shown_figure.layout["uirevision"] as string;
+    // An element which shows a graph of the same `uirevision`, drawn by the same plotly.js, draws the figure over it,
+    // which keeps the user's view. Otherwise the figure is drawn fresh, so a double click resets the axes to its
+    // ranges.
+    const is_reacting = replaced_graph?.plotly === plotly && replaced_graph.uirevision === uirevision;
     replaced_graph?.replace(!is_reacting);
     hide_error(element);
     const drawn = is_reacting
@@ -428,6 +445,7 @@ export async function show_graph_placing_labels(
             shown_size = size;
             hide_hover();
             shown_figure = sized_figure(size);
+            shown_figure.layout["uirevision"] = uirevision;
             draw_again();
         }
     };
@@ -452,6 +470,7 @@ export async function show_graph_placing_labels(
     };
     const element_graph: ElementGraph = {
         plotly,
+        uirevision,
         replace: (is_purged) => {
             is_replaced = true;
             stop(is_purged);
@@ -583,9 +602,14 @@ function is_trace_shown(trace: PlotlyObject): boolean {
     }
 }
 
+// The keys of the arrays of a layout which hold data (the ticks of an axis or a color bar). Plotly compares them by
+// identity, so a new one plots the whole figure again. Plotly doesn't write into them.
+const PLOTLY_LAYOUT_DATA_ARRAYS: ReadonlySet<string> = new Set(["tickvals", "ticktext"]);
+
 // A copy of a figure to give Plotly. Plotly writes the user's zoom and clicks on the legend into the objects it is
-// given. The layout is copied whole, except its template, which every figure shares (see `plotly_figure`). Each trace
-// is copied with the objects it holds, which share their arrays (and their typed arrays) with the figure's.
+// given. The layout is copied whole, except its template, which every figure shares (see `plotly_figure`), and its
+// arrays of data (see `PLOTLY_LAYOUT_DATA_ARRAYS`), which the copy shares. Each trace is copied with the objects it
+// holds, which share their arrays (and their typed arrays) with the figure's.
 function plotly_copy(figure: PlotlyFigure): PlotlyFigure {
     const layout_entries = Object.entries(figure.layout).map(
         ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)] as const,
@@ -599,7 +623,7 @@ function plotly_copy(figure: PlotlyFigure): PlotlyFigure {
 }
 
 // A copy of a value, with a copy of each object it holds. An array (but not a typed array) is copied too, with its
-// elements, if `is_array_copied`, and else is shared.
+// elements, if `is_array_copied`, and else is shared. An array of data of a layout is always shared.
 function copied_objects(value: unknown, is_array_copied: boolean): unknown {
     if (Array.isArray(value)) {
         return is_array_copied ? value.map((item: unknown) => copied_objects(item, true)) : value;
@@ -608,7 +632,10 @@ function copied_objects(value: unknown, is_array_copied: boolean): unknown {
         return value;
     }
     return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [key, copied_objects(item, is_array_copied)] as const),
+        Object.entries(value).map(
+            ([key, item]) =>
+                [key, PLOTLY_LAYOUT_DATA_ARRAYS.has(key) ? item : copied_objects(item, is_array_copied)] as const,
+        ),
     );
 }
 

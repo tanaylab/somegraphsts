@@ -89,11 +89,14 @@ function not_drawn_graph_error(): Error {
  * (see below).
  *
  * Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's
- * `uirevision` is the hex of a key of the graph's kind, the log base of each of its axes, the orientation of its values
- * (if it has one), and its whole data. So editing the figure's title, or a title which the data gives, changes the
- * `uirevision`. Editing the configuration (e.g. an axis' title) doesn't. When a figure of the same `uirevision`
- * replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which the user hid hidden, by its `uid`
- * (see {@link show_graph}).
+ * `uirevision` is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of
+ * its values (if it has one), its whole data, and the `range` and the `autorange` of each axis of the layout. So
+ * editing the figure's title, or a title which the data gives, changes the `uirevision`. So does an edit of any field
+ * of the scale of an axis (e.g. its `percent` or its `minimum`), and any other configuration edit which moves the
+ * ranges of the axes (e.g. an axis at its `ZeroPosition`). Any other configuration edit (e.g. an axis' title, or a
+ * palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its `uirevision`. When
+ * a figure of the same `uirevision` replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
+ * the user hid hidden, by its `uid` (see {@link show_graph}).
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
@@ -211,7 +214,7 @@ export function graph_to_labeled_figure(
     hover_per_trace: Map<number, TraceHover>,
 ): PlotlyFigure {
     const figure = kind_figure(graph, options, labels, hover_per_trace);
-    figure.layout["uirevision"] = figure_uirevision(graph);
+    figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
     return figure;
 }
 
@@ -246,10 +249,14 @@ function kind_figure(
     throw not_drawn_graph_error();
 }
 
-// The `uirevision` of the figure of a valid graph: the hex of a key of its kind, the log base of each of its axes, the
-// orientation of its values (if it has one), and its whole data. Plotly keeps the user's zoom and hidden traces while
-// the `uirevision` stays the same.
-function figure_uirevision(graph: DrawnGraph): string {
+// The keys of the axes of a Plotly layout.
+const PLOTLY_AXIS_KEY = /^[xy]axis\d*$/;
+
+// The `uirevision` of the figure of a valid graph, given its layout: the hex of a key of its kind, the scale
+// configuration of each of its axes, the orientation of its values (if it has one), its whole data, and the `range` and
+// the `autorange` of each axis of the layout, in the order of the layout's keys. Plotly keeps the user's zoom and
+// hidden traces while the `uirevision` stays the same.
+function figure_uirevision(graph: DrawnGraph, layout: PlotlyObject): string {
     let axes: readonly AxisConfiguration[];
     let values_orientation: ValuesOrientation | null = null;
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
@@ -269,10 +276,22 @@ function figure_uirevision(graph: DrawnGraph): string {
     const builder = new KeyBuilder(new ArrayHashes());
     builder.string(graph.kind);
     for (const axis of axes) {
-        builder.string(axis.scale.log_base);
+        write_key(axis.scale, builder);
     }
     builder.string(values_orientation);
     write_key(graph.data, builder);
+    const axes_keys = Object.keys(layout).filter((key) => PLOTLY_AXIS_KEY.test(key));
+    builder.list(axes_keys.length);
+    for (const axis_key of axes_keys) {
+        const axis_layout = layout[axis_key] as PlotlyObject;
+        const range = (axis_layout["range"] ?? null) as readonly (number | null)[] | null;
+        builder.string(axis_key);
+        builder.list(range === null ? null : range.length);
+        for (const end of range ?? []) {
+            builder.number(end);
+        }
+        builder.boolean((axis_layout["autorange"] ?? null) as boolean | null);
+    }
     return builder.hex();
 }
 

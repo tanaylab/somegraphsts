@@ -5,6 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import type * as somegraphs_module from "../src/index.ts";
 import {
     EMPTY_CATEGORY_COLOR,
+    type PlotlyFigure,
     type PlotlyObject,
     type Range,
     type Size,
@@ -1523,6 +1524,29 @@ function edit_log_x(input: ReturnType<typeof read_graph_input>): void {
     value.configuration.x_axis.scale.log_regularization = 1;
 }
 
+// An edit of the data of a points fixture: its Xs are twice as large, and so is the range of its x axis.
+function edit_double_xs(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as { readonly data: { readonly x: { readonly vector: { readonly $buffer: number } } } };
+    const xs_buffer = value.data.x.vector.$buffer;
+    (input as { buffers: typeof input.buffers }).buffers = input.buffers.map((buffer, index) =>
+        index === xs_buffer ? { ...buffer, values: buffer.values.map((x) => 2 * Number(x)) } : buffer,
+    );
+}
+
+// An edit of the configuration of a points fixture: its x axis is in percents, which moves its range.
+function edit_percent_x(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as {
+        readonly configuration: { readonly x_axis: { readonly scale: { percent: boolean } } };
+    };
+    value.configuration.x_axis.scale.percent = true;
+}
+
+// The ranges which the axes of the shown figure show.
+async function shown_ranges(page: Page): Promise<readonly [readonly [number, number], readonly [number, number]]> {
+    const shown = await shown_labels(page);
+    return [shown.xs_range, shown.ys_range];
+}
+
 // Zoom out of the plot of the labeled categories, and hide the "Bar" category by a click on the legend. Each moves or
 // hides labels. Returns the ranges which the axes showed before.
 async function zoom_and_hide_bar(page: Page): Promise<ShownLabels> {
@@ -1550,6 +1574,7 @@ test("show_graph keeps the user's zoom after a configuration edit, and places th
     });
     const size = { width: 640, height: 480 };
     await show_fixture(page, "points.labels", size, { edit_input: edit_free_size, is_measured_by_length: true });
+    const full_ranges = await shown_ranges(page);
     await zoom_middle(page);
     await wait_calls(page, 2);
     const zoomed = await shown_labels(page);
@@ -1561,6 +1586,9 @@ test("show_graph keeps the user's zoom after a configuration edit, and places th
     expect([shown.xs_range, shown.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
     expect(shown.annotations).toEqual(zoomed.annotations);
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
+    // The edit kept the ranges of the figure, to which a double click returns.
+    await double_click_plot(page);
+    await expect.poll(async () => shown_ranges(page)).toEqual(full_ranges);
 });
 
 test("show_graph keeps a hidden category and its labels hidden after a configuration edit", async ({ page }) => {
@@ -1583,7 +1611,9 @@ test("show_graph keeps a hidden category and its labels hidden after a configura
 
 for (const [description, edit] of [
     ["a data edit", edit_title],
+    ["a data edit which moves the ranges", edit_double_xs],
     ["a change of the log base of an axis", edit_log_x],
+    ["a configuration edit which moves the ranges", edit_percent_x],
 ] as const) {
     test(`show_graph resets the user's zoom and hidden traces after ${description}`, async ({ page }) => {
         await show_fixture(
@@ -1599,15 +1629,28 @@ for (const [description, edit] of [
         expect(
             await show_again(page, edited_message("points.labels.categorical", [edit_labeled_categories, edit])),
         ).toBeNull();
-        await wait_calls(page, 4);
+        await wait_calls(page, 5);
         await wait_frames(page, 3);
         await expect_bar_hidden(page, false);
         const shown = await shown_labels(page);
         expect(shown.xs_range).not.toEqual(zoomed.xs_range);
         if (edit === edit_title) {
             expect([shown.xs_range, shown.ys_range]).toEqual([full.xs_range, full.ys_range]);
+        } else {
+            expect(shown.xs_range).not.toEqual(full.xs_range);
         }
-        expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
+        expect((await plotly_calls(page)).map(([name]) => name)).toEqual([
+            "newPlot",
+            "react",
+            "react",
+            "purge",
+            "newPlot",
+        ]);
+        // The figure is drawn fresh, so a double click returns to its ranges.
+        await zoom_middle(page);
+        await expect.poll(async () => shown_ranges(page)).not.toEqual([shown.xs_range, shown.ys_range]);
+        await double_click_plot(page);
+        await expect.poll(async () => shown_ranges(page)).toEqual([shown.xs_range, shown.ys_range]);
     });
 }
 
@@ -1842,18 +1885,28 @@ test("show_graph keeps the shown figure, dimmed under an error box, when an upda
             return [element.style.position, element.style.isolation];
         }),
     ).toEqual(["", ""]);
-    // The same plotly.js draws the figure over the earlier one.
+    // The figure has other data, so it is drawn fresh.
+    const heatmap_figure = await expected_figure(page, { width: 800, height: 500 });
     expect((await plotly_calls(page)).slice(2)).toEqual([
-        ["react", await expected_figure(page, { width: 800, height: 500 })],
+        ["purge", ""],
+        ["newPlot", heatmap_figure],
     ]);
     await hover_cell(page, 2, 3);
     await wait_label(page, true);
     expect((await shown_label(page)).html).toContain(
         'data-unformatted="YC&lt;br&gt;Y&lt;br&gt;R:Y&lt;br&gt;C&lt;br&gt;C:C"',
     );
+    // The heatmap has gaps, so its ranges depend on its size, but a resize keeps the `uirevision` it was drawn with.
     await resize_element(page, { width: 640, height: 480 });
-    await wait_calls(page, 4);
-    expect((await plotly_calls(page))[3]).toEqual(["react", await expected_figure(page, { width: 640, height: 480 })]);
+    await wait_calls(page, 5);
+    const resized_figure = JSON.parse(await expected_figure(page, { width: 640, height: 480 })) as PlotlyFigure;
+    const uirevision = (JSON.parse(heatmap_figure) as PlotlyFigure).layout["uirevision"];
+    expect(resized_figure.layout["uirevision"]).not.toEqual(uirevision);
+    const [name, figure] = (await plotly_calls(page))[4] ?? ["", ""];
+    expect([name, JSON.parse(figure)]).toEqual([
+        "react",
+        { ...resized_figure, layout: { ...resized_figure.layout, uirevision } },
+    ]);
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 

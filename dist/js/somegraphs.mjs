@@ -85850,7 +85850,7 @@ function graph_to_figure(graph, options = {}) {
 }
 function graph_to_labeled_figure(graph, options, labels, hover_per_trace) {
   const figure = kind_figure(graph, options, labels, hover_per_trace);
-  figure.layout["uirevision"] = figure_uirevision(graph);
+  figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
   return figure;
 }
 function kind_figure(graph, options, labels, hover_per_trace) {
@@ -85877,7 +85877,8 @@ function kind_figure(graph, options, labels, hover_per_trace) {
   }
   throw not_drawn_graph_error();
 }
-function figure_uirevision(graph) {
+var PLOTLY_AXIS_KEY = /^[xy]axis\d*$/;
+function figure_uirevision(graph, layout) {
   let axes;
   let values_orientation = null;
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
@@ -85897,10 +85898,22 @@ function figure_uirevision(graph) {
   const builder = new KeyBuilder(new ArrayHashes());
   builder.string(graph.kind);
   for (const axis of axes) {
-    builder.string(axis.scale.log_base);
+    write_key(axis.scale, builder);
   }
   builder.string(values_orientation);
   write_key(graph.data, builder);
+  const axes_keys = Object.keys(layout).filter((key) => PLOTLY_AXIS_KEY.test(key));
+  builder.list(axes_keys.length);
+  for (const axis_key of axes_keys) {
+    const axis_layout = layout[axis_key];
+    const range = axis_layout["range"] ?? null;
+    builder.string(axis_key);
+    builder.list(range === null ? null : range.length);
+    for (const end of range ?? []) {
+      builder.number(end);
+    }
+    builder.boolean(axis_layout["autorange"] ?? null);
+  }
   return builder.hex();
 }
 function point_labels_annotations(graph, options, labels, shown_annotations) {
@@ -86439,7 +86452,8 @@ async function show_graph_placing_labels(element, graph, options, place) {
     return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
   };
   let shown_figure = sized_figure(shown_size);
-  const is_reacting = replaced_graph?.plotly === plotly;
+  const uirevision = shown_figure.layout["uirevision"];
+  const is_reacting = replaced_graph?.plotly === plotly && replaced_graph.uirevision === uirevision;
   replaced_graph?.replace(!is_reacting);
   hide_error(element);
   const drawn = is_reacting ? plotly.react(element, plotly_copy(shown_figure)) : plotly.newPlot(element, plotly_copy(shown_figure));
@@ -86518,6 +86532,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
       shown_size = size;
       hide_hover();
       shown_figure = sized_figure(size);
+      shown_figure.layout["uirevision"] = uirevision;
       draw_again();
     }
   };
@@ -86541,6 +86556,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   };
   const element_graph = {
     plotly,
+    uirevision,
     replace: (is_purged) => {
       is_replaced = true;
       stop(is_purged);
@@ -86637,6 +86653,7 @@ function is_trace_shown(trace) {
       throw new Error(`invalid visible of a Plotly trace: ${JSON.stringify(visible)}`);
   }
 }
+var PLOTLY_LAYOUT_DATA_ARRAYS = /* @__PURE__ */ new Set(["tickvals", "ticktext"]);
 function plotly_copy(figure) {
   const layout_entries = Object.entries(figure.layout).map(
     ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)]
@@ -86656,7 +86673,9 @@ function copied_objects(value, is_array_copied) {
     return value;
   }
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, copied_objects(item, is_array_copied)])
+    Object.entries(value).map(
+      ([key, item]) => [key, PLOTLY_LAYOUT_DATA_ARRAYS.has(key) ? item : copied_objects(item, is_array_copied)]
+    )
   );
 }
 function layout_axis_range(layout, axis) {

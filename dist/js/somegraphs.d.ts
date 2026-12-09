@@ -5557,11 +5557,14 @@ export interface GraphToFigureOptions {
  * (see below).
  *
  * Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's
- * `uirevision` is the hex of a key of the graph's kind, the log base of each of its axes, the orientation of its values
- * (if it has one), and its whole data. So editing the figure's title, or a title which the data gives, changes the
- * `uirevision`. Editing the configuration (e.g. an axis' title) doesn't. When a figure of the same `uirevision`
- * replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which the user hid hidden, by its `uid`
- * (see {@link show_graph}).
+ * `uirevision` is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of
+ * its values (if it has one), its whole data, and the `range` and the `autorange` of each axis of the layout. So
+ * editing the figure's title, or a title which the data gives, changes the `uirevision`. So does an edit of any field
+ * of the scale of an axis (e.g. its `percent` or its `minimum`), and any other configuration edit which moves the
+ * ranges of the axes (e.g. an axis at its `ZeroPosition`). Any other configuration edit (e.g. an axis' title, or a
+ * palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its `uirevision`. When
+ * a figure of the same `uirevision` replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
+ * the user hid hidden, by its `uid` (see {@link show_graph}).
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
@@ -5872,13 +5875,20 @@ export interface ShownGraph {
  *
  * The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
  * legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
- * again, and when a graph shown next in the element has the same data. So a configuration edit (e.g. the percent, a
- * configured palette or the same scale) keeps it. A data edit resets it, and so does another kind of graph, another
- * log base of an axis, or another orientation of the values (see the `uirevision` of `graph_to_figure`). The
- * figure's title is data, and so are the titles which the data gives, so editing one resets the view. Editing a title
- * which the configuration gives (e.g. an axis' title) keeps the view. A host which wants a fresh view closes the shown
- * graph before it shows the next one. A trace which is new to a hidden group of the legend (e.g. the clamped points of
- * a hidden category) is shown until it is clicked, as Plotly does.
+ * again, and when a graph shown next in the element has the same data, the same scale configuration of each axis, and
+ * the same ranges of its axes. So a configuration edit which keeps the scales and the ranges (e.g. an axis' title, or a
+ * configured palette) keeps the view. A data edit resets it. So does an edit of any field of the scale of an axis (e.g.
+ * its percent, its minimum or its log base), a configuration edit which moves the ranges (e.g. an axis at its
+ * `ZeroPosition`), another kind of graph, or another orientation of the values (see the `uirevision` of
+ * `graph_to_figure`). The figure's title is data, and so are the titles which the data gives,
+ * so editing one resets the view. A host which wants a fresh view closes the shown graph before it shows the next one.
+ * A trace which is new to a hidden group of the legend (e.g. the clamped points of a hidden category) is shown until it
+ * is clicked, as Plotly does.
+ *
+ * A double click on the plot resets the axes to the ranges of the figure which Plotly drew first in the element. A
+ * graph shown next which resets the view is drawn fresh (see below), so a double click returns to its ranges. A resize
+ * keeps the view. After a resize, a double click returns to the ranges of the size the graph was shown at. These
+ * differ only for a heatmap with gaps, whose ranges depend on the plot's size.
  *
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
@@ -5899,11 +5909,14 @@ export interface ShownGraph {
  *
  * The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
  * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the same plotly.js drew the
- * earlier graph, the new figure is drawn over it (by Plotly's `react`), which keeps the user's view. Otherwise the
- * earlier figure is removed first. If Plotly fails to draw, the new graph is closed. If the new graph fails before
- * that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
- * the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
- * shows no graph is also removed by the next call which succeeds.
+ * earlier graph, and the new figure keeps the user's view (it has the same `uirevision`), the new figure is drawn over
+ * it (by Plotly's `react`). Otherwise the earlier figure is removed first (by Plotly's `purge`), and the new one is
+ * drawn fresh. Removing a figure also removes the handlers of Plotly's events which a host attached (by Plotly's `on`).
+ * The handlers of the element's DOM events stay. So a host attaches its handlers of Plotly's events again after each
+ * {@link show_graph}. If Plotly fails to draw, the new graph is closed. If the new graph fails before that, the earlier
+ * one stays, dimmed under the error box. It still follows the element's size, and closing it removes the box too. The
+ * next call which succeeds removes the box and replaces the graph. The error box of an element which shows no graph is
+ * also removed by the next call which succeeds.
  *
  * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
  * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is

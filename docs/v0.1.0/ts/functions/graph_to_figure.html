@@ -24,11 +24,14 @@ figure holds no hover texts for them. A page which shows the graph by <a href="s
 hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
 (see below).</p>
 <p>Each trace has a <code>uid</code>: the hex of a key of what it draws (its role, its item and its part). The layout's
-<code>uirevision</code> is the hex of a key of the graph's kind, the log base of each of its axes, the orientation of its values
-(if it has one), and its whole data. So editing the figure's title, or a title which the data gives, changes the
-<code>uirevision</code>. Editing the configuration (e.g. an axis' title) doesn't. When a figure of the same <code>uirevision</code>
-replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which the user hid hidden, by its <code>uid</code>
-(see <a href="show_graph.html" class="tsd-kind-function">show_graph</a>).</p>
+<code>uirevision</code> is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of
+its values (if it has one), its whole data, and the <code>range</code> and the <code>autorange</code> of each axis of the layout. So
+editing the figure's title, or a title which the data gives, changes the <code>uirevision</code>. So does an edit of any field
+of the scale of an axis (e.g. its <code>percent</code> or its <code>minimum</code>), and any other configuration edit which moves the
+ranges of the axes (e.g. an axis at its <code>ZeroPosition</code>). Any other configuration edit (e.g. an axis' title, or a
+palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its <code>uirevision</code>. When
+a figure of the same <code>uirevision</code> replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
+the user hid hidden, by its <code>uid</code> (see <a href="show_graph.html" class="tsd-kind-function">show_graph</a>).</p>
 <p>In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
 axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
 the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.</p>

@@ -3,7 +3,7 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyFigure, Size, TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "../src/render/common.ts";
 import {
     type DrawnGraph,
     graph_to_figure,
@@ -19,7 +19,9 @@ import {
     HeatmapGraph,
     LineGraph,
     LinesGraph,
+    NamedPalette,
     PointsGraph,
+    type ScaleConfiguration,
     SeriesBarsGraph,
     type ValuesOrientation,
 } from "../src/schema/types.ts";
@@ -560,7 +562,7 @@ describe("the uirevision of a figure", () => {
         return new PointsGraph({ data: { x: { vector: [1, 10, 100] }, y: { vector: [1, 2, 3] } } });
     }
 
-    it("is the same after a configuration edit, and at another size", () => {
+    it("is the same after a configuration edit which keeps the scales and the ranges, and at another size", () => {
         for (const [name, graph_class] of KIND_FIXTURES) {
             const graph = fixture_graph<DrawnGraph>(name, graph_class);
             const uirevision = uirevision_of(graph, name);
@@ -568,6 +570,136 @@ describe("the uirevision of a figure", () => {
             graph.configuration.figure.font_family = "Arimo, sans-serif";
             assert.equal(uirevision_of(graph, name), uirevision, name);
             assert.equal(uirevision_of(graph, name, { width: 1000, height: 800 }), uirevision, name);
+        }
+        const name = "points.continuous.log10.legend";
+        const graph = fixture_graph(name, PointsGraph);
+        const uirevision = uirevision_of(graph, name);
+        graph.configuration.x_axis.title = "An X title";
+        graph.configuration.points.colors.palette = new NamedPalette({ name: "Blues" });
+        assert.equal(uirevision_of(graph, name), uirevision);
+    });
+
+    it("changes with each field of the scales of the axes, also of free axes of the same scale", () => {
+        // A points graph of positive coordinates, with the same scale, whose axes are free, so Plotly autoranges them.
+        const same_scale_graph = (): PointsGraph => {
+            const graph = positive_points_graph();
+            graph.configuration.same_scale = true;
+            return graph;
+        };
+        // The `range` (`null` if it has none) and the `autorange` of each axis of the figure of a graph.
+        const axes_ranges = (graph: PointsGraph): unknown[] =>
+            ["xaxis", "yaxis"].map((axis) => {
+                const axis_layout = graph_to_figure(graph).layout[axis] as PlotlyObject;
+                return [axis_layout["range"] ?? null, axis_layout["autorange"]];
+            });
+        const free_ranges = [
+            [null, true],
+            [null, true],
+        ];
+        const graph = same_scale_graph();
+        assert.deepEqual(axes_ranges(graph), free_ranges);
+        const uirevision = uirevision_of(graph, "points");
+        // Each edit of the scales of both axes (the same scale requires the same `log_base` and `percent`), by its
+        // field. The axes stay free.
+        const edits: readonly (readonly [string, (scale: ScaleConfiguration) => void])[] = [
+            [
+                "minimum",
+                (scale) => {
+                    scale.minimum = 0;
+                },
+            ],
+            [
+                "maximum",
+                (scale) => {
+                    scale.maximum = 1000;
+                },
+            ],
+            [
+                "include_hidden",
+                (scale) => {
+                    scale.include_hidden = false;
+                },
+            ],
+            [
+                "log_base",
+                (scale) => {
+                    scale.log_base = "Log10Base";
+                },
+            ],
+            [
+                "percent",
+                (scale) => {
+                    scale.percent = true;
+                },
+            ],
+            [
+                "ticks_digits",
+                (scale) => {
+                    scale.ticks_digits = 3;
+                },
+            ],
+        ];
+        for (const [field, edit] of edits) {
+            const edited_graph = same_scale_graph();
+            edit(edited_graph.configuration.x_axis.scale);
+            edit(edited_graph.configuration.y_axis.scale);
+            assert.deepEqual(axes_ranges(edited_graph), free_ranges, field);
+            assert.notEqual(uirevision_of(edited_graph, "points"), uirevision, field);
+        }
+        // Only a log scale has a log regularization.
+        const log_graph = (log_regularization: number): PointsGraph => {
+            const graph = same_scale_graph();
+            for (const scale of [graph.configuration.x_axis.scale, graph.configuration.y_axis.scale]) {
+                scale.log_base = "Log10Base";
+                scale.log_regularization = log_regularization;
+            }
+            return graph;
+        };
+        assert.deepEqual(axes_ranges(log_graph(1)), free_ranges);
+        assert.notEqual(uirevision_of(log_graph(1), "points"), uirevision_of(log_graph(0), "points"));
+    });
+
+    it("changes with the size of a heatmap with gaps, whose ranges depend on it", () => {
+        const graph = fixture_graph("heatmap.gaps", HeatmapGraph);
+        assert.notEqual(
+            uirevision_of(graph, "heatmap.gaps", { width: 1000, height: 800 }),
+            uirevision_of(graph, "heatmap.gaps"),
+        );
+    });
+
+    it("changes with a configuration edit which moves the ranges of the axes", () => {
+        const uirevision = uirevision_of(positive_points_graph(), "points");
+        // Each edit of the configuration of a points graph of positive coordinates, by its field.
+        const edits: readonly (readonly [string, (graph: PointsGraph) => void])[] = [
+            [
+                "x_axis.scale.percent",
+                (graph) => {
+                    graph.configuration.x_axis.scale.percent = true;
+                },
+            ],
+            [
+                "y_axis.scale.minimum",
+                (graph) => {
+                    graph.configuration.y_axis.scale.minimum = 0;
+                },
+            ],
+            [
+                "y_axis.position",
+                (graph) => {
+                    graph.configuration.y_axis.position = "ZeroPosition";
+                },
+            ],
+            [
+                "same_scale",
+                (graph) => {
+                    graph.configuration.same_scale = true;
+                },
+            ],
+        ];
+        for (const [field, edit] of edits) {
+            const graph = positive_points_graph();
+            edit(graph);
+            assert.notEqual(uirevision_of(graph, "points"), uirevision, field);
         }
     });
 
