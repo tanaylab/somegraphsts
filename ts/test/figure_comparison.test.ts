@@ -403,10 +403,15 @@ describe("first_difference with color paths", () => {
 });
 
 describe("expected_figure", () => {
-    // The expected figure of a fixture, from a figure of SomeGraphs.jl, and the deliberate differences it used.
-    function expected_of(fixture: string, julia_figure: unknown): [unknown, Set<DeliberateDifference>] {
+    // The expected figure of a fixture, from a figure of SomeGraphs.jl and our figure (by default, one without traces),
+    // and the deliberate differences it used.
+    function expected_of(
+        fixture: string,
+        julia_figure: unknown,
+        our_figure: unknown = { data: [], layout: {} },
+    ): [unknown, Set<DeliberateDifference>] {
         const used_differences = new Set<DeliberateDifference>();
-        return [expected_figure(fixture, julia_figure, used_differences), used_differences];
+        return [expected_figure(fixture, julia_figure, our_figure, used_differences), used_differences];
     }
 
     // The layout of our figures: SomeGraphs.jl's layout, with the hover mode, and with the font of the hover label.
@@ -480,6 +485,26 @@ describe("expected_figure", () => {
         assert.throws(
             () => expected_of("distribution.box.horizontal.log10", { layout: { margin: { r: 21 } } }),
             /^Error: distribution\.box\.horizontal\.log10: a deliberate difference which is .* layout\.margin\.r$/,
+        );
+    });
+
+    it("copies the uid of each trace and the uirevision of the layout from our figure, by index", () => {
+        const our_figure = { data: [{ uid: "a" }, { x: [1] }, { uid: "c" }], layout: { uirevision: "r" } };
+        const [expected] = expected_of("points", { data: [{ x: [1] }, { x: [2] }] }, our_figure);
+        assert.deepEqual(expected, {
+            data: [{ x: [1], uid: "a" }, { x: [2] }],
+            layout: { ...added_layout(), uirevision: "r" },
+        });
+    });
+
+    it("fails on a uid or a uirevision which SomeGraphs.jl's figure has", () => {
+        assert.throws(
+            () => expected_of("points", { data: [{ uid: "b" }] }, { data: [{ uid: "a" }], layout: {} }),
+            /^Error: points: SomeGraphs\.jl's figure has data\[0\]\.uid$/,
+        );
+        assert.throws(
+            () => expected_of("points", { layout: { uirevision: "q" } }, { layout: { uirevision: "r" } }),
+            /^Error: points: SomeGraphs\.jl's figure has layout\.uirevision$/,
         );
     });
 

@@ -105,6 +105,7 @@ import {
     type SubGraphs,
     tick_labels_gap,
     tick_labels_reach_before_start,
+    trace_uid,
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
@@ -346,6 +347,7 @@ function bars_graph_to_figure(
 
     const traces: PlotlyObject[] = [];
     push_bar_trace(traces, {
+        uid: trace_uid("Bars", null, null),
         sub_graph: bars_sub_graph(1, sub_graphs),
         basis_sub_graph: null,
         values: masked_values(values, mask, order),
@@ -972,6 +974,7 @@ function series_bars_graph_to_figure(
         has_hovers ||= bar_hover !== null;
 
         const bar_trace = push_bar_trace(traces, {
+            uid: trace_uid("Series", series_index, null),
             sub_graph: bars_sub_graph(axis_index, sub_graphs),
             basis_sub_graph: null,
             values,
@@ -1179,10 +1182,11 @@ const FAR_BARS_BASE = -1.0e6;
 // `color` (if any): a single color, a color per bar, or a value per bar on the Plotly color axis of the `colors` (if
 // any). The trace's `name` (if any) names it in the legend if it `is_shown_in_legend`. Plotly draws no hover label for
 // a bar. If there is a `hover` of the bars (by their position), the `hover_per_trace` gets the hover of the trace
-// instead, whose label is in the color of the hovered bar.
+// instead, whose label is in the color of the hovered bar. The trace has the `uid` (see `trace_uid`).
 function push_bar_trace(
     traces: PlotlyObject[],
     options: {
+        readonly uid: string;
         readonly sub_graph: SubGraph;
         readonly basis_sub_graph: SubGraph | null;
         readonly values: readonly number[];
@@ -1226,6 +1230,7 @@ function push_bar_trace(
     const is_vertical = values_orientation === "VerticalValues";
     const trace = {
         type: "bar",
+        uid: options.uid,
         x: is_vertical ? bar_positions : plotly_values,
         y: is_vertical ? plotly_values : bar_positions,
         x0,
@@ -1273,6 +1278,7 @@ function push_annotations_traces(
     return annotations_data.map((annotation_data, annotation_index) =>
         push_annotation_traces(traces, {
             ...options,
+            role: "Annotation",
             annotation_index: annotation_index + 1,
             annotation_data,
         }),
@@ -1286,19 +1292,21 @@ function push_annotations_traces(
  * cover all the entries. The `order` selects the shown entries, in the order they are shown in, and the `mask` (if any)
  * marks them. The bars are placed along the `basis_sub_graph` (if any) by their `positions` (if any, in the order they
  * are shown in) or else by their names (see `push_bar_trace`). If the entries have a hover, the `hover_per_trace` gets
- * the hover of the bars.
+ * the hover of the bars. The `uid` of the bars is of the `role` and the annotation's index. The `uid` of a legend-only
+ * trace is of the role's legend, the annotation's index and the trace's value.
  *
  * @param traces The traces.
- * @param options The names of the entries (if any), whether the grid is shown, the orientation of the values, the
- * (1-based) index of the annotation, its data, the sub-graphs along its values axis, the sub-graph of the basis (by
- * default, none), the hover of the entries (if any), the hover of each trace, the next index of a Plotly color axis
- * and of a Plotly legend, whether some trace is only an entry of a legend, the mask (if any) and the order of the
- * shown entries, and the positions of the shown entries (by default, none).
+ * @param options The role of the annotations (see `trace_uid`), the names of the entries (if any), whether the grid is
+ * shown, the orientation of the values, the (1-based) index of the annotation, its data, the sub-graphs along its
+ * values axis, the sub-graph of the basis (by default, none), the hover of the entries (if any), the hover of each
+ * trace, the next index of a Plotly color axis and of a Plotly legend, whether some trace is only an entry of a legend,
+ * the mask (if any) and the order of the shown entries, and the positions of the shown entries (by default, none).
  * @returns The configured colors of the annotation.
  */
 export function push_annotation_traces(
     traces: PlotlyObject[],
     options: {
+        readonly role: string;
         readonly names: readonly string[] | null;
         readonly is_grid_shown: boolean;
         readonly values_orientation: ValuesOrientation;
@@ -1338,6 +1346,7 @@ export function push_annotation_traces(
         const final_categorical_palette = colors.final_categorical_palette as ReadonlyMap<string, string>;
         for (const value of legend_labels) {
             push_annotation_legend_trace(traces, {
+                uid: trace_uid(`${options.role} legend`, options.annotation_index, value),
                 color: final_categorical_palette.get(value) as string,
                 value,
                 legend,
@@ -1349,6 +1358,7 @@ export function push_annotation_traces(
     const final_colors_values = colors.final_colors_values as readonly (string | number)[];
     const names = options.names;
     push_bar_trace(traces, {
+        uid: trace_uid(options.role, options.annotation_index, null),
         sub_graph: bars_sub_graph(-options.annotation_index, options.sub_graphs),
         basis_sub_graph: options.basis_sub_graph ?? null,
         values: order.map(() => 1),
@@ -1377,13 +1387,14 @@ function annotation_legend_labels(colors: ConfiguredColors): string[] {
 }
 
 // Push a trace which is only an entry of the categorical `legend` of an annotation: a `value` of a `color`. It is a bar
-// on an axis of its own, which is too small to see.
+// on an axis of its own, which is too small to see. The trace has the `uid` (see `trace_uid`).
 function push_annotation_legend_trace(
     traces: PlotlyObject[],
-    options: { readonly color: string; readonly value: string; readonly legend: string },
+    options: { readonly uid: string; readonly color: string; readonly value: string; readonly legend: string },
 ): void {
     traces.push({
         type: "bar",
+        uid: options.uid,
         x: [0],
         y: [0],
         x0: 0,

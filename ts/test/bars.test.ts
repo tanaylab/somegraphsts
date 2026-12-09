@@ -18,6 +18,7 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
+import { without_uirevision } from "./figure_comparison.ts";
 
 // A valid bars graph: 4 bars, from -1 to 2.
 function bars_graph(): BarsGraph {
@@ -777,12 +778,15 @@ describe("graph_to_figure of a bars graph", () => {
             ["A key of no bar", "yes", "no"],
         );
         assert.deepEqual(
-            figure.layout,
-            figure_of(["yes", "yes", "no", "yes"], ["A key of no bar", "yes", "no"]).layout,
+            without_uirevision(figure).layout,
+            without_uirevision(figure_of(["yes", "yes", "no", "yes"], ["A key of no bar", "yes", "no"])).layout,
         );
         // An annotation of only the empty key has no legend.
         const empty_values = ["", "", "", ""];
-        assert.deepEqual(figure_of(empty_values, [""]), figure_of(empty_values, [""], false));
+        assert.deepEqual(
+            without_uirevision(figure_of(empty_values, [""])),
+            without_uirevision(figure_of(empty_values, [""], false)),
+        );
     });
 
     it("draws the bars and annotation entries of the empty value of automatic colors in its color", () => {

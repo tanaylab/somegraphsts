@@ -111,6 +111,7 @@ import {
     sizes_legend_entries,
     SIZES_LEGEND_ORDER,
     type SizesLegendEntry,
+    trace_uid,
     validate_colors,
     validate_graph_bands,
     validate_numeric_values,
@@ -1126,11 +1127,11 @@ const PLOTLY_LEGEND_WIDEST_OUTLINE = 5;
 const PLOTLY_LEGEND_WIDEST_LINE = 10;
 
 // Push the traces and set the Plotly legend (the `legend_index` one) of the legend of sizes of points, borders or edges
-// (the `kind`), with its `entries` and `title` (if any). Each entry is a trace which is only shown in the legend. A
-// point larger than the largest Plotly legend symbol is drawn as that symbol with an outline of its color. A border is
-// shown as a ring around a point of the `reference_pixel_size`, the same way the borders are drawn: a white symbol with
-// a grey outline. An edge is shown as a line of its width. Sizes beyond what a Plotly legend draws are shown at its
-// limits.
+// (the `kind`), with its `entries` and `title` (if any). Each entry is a trace which is only shown in the legend, whose
+// `uid` is of the `kind` and the entry's label. A point larger than the largest Plotly legend symbol is drawn as that
+// symbol with an outline of its color. A border is shown as a ring around a point of the `reference_pixel_size`, the
+// same way the borders are drawn: a white symbol with a grey outline. An edge is shown as a line of its width. Sizes
+// beyond what a Plotly legend draws are shown at its limits.
 function push_sizes_legend(
     layout: PlotlyLayout,
     traces: PlotlyObject[],
@@ -1181,6 +1182,7 @@ function push_sizes_legend(
         }
         traces.push({
             type: "scatter",
+            uid: trace_uid("Sizes legend", kind, entry.label),
             mode: kind === "edges" ? "lines" : "markers",
             marker,
             line,
@@ -1222,9 +1224,10 @@ function add_pixel_sizes(configured_points: ConfiguredScatters, configured_borde
 
 // Push the traces of the edges between the `edges_points`, in their order (if any). Each edge is a line between its
 // points, of its own width, color and style. Plotly lines have no outline, so an outline is a wider solid line drawn
-// just before its edge. The edges of a category are shown in the legend by their first edge, except the edges of the
-// empty category, which aren't shown in it. The traces of the edges of the empty value of `AutomaticColors` are counted
-// in the `n_empty_value_traces` (see `push_points_traces`).
+// just before its edge. The `uid` of a trace is of its edge (by its index) and whether it is the outline. The edges of
+// a category are shown in the legend by their first edge, except the edges of the empty category, which aren't shown
+// in it. The traces of the edges of the empty value of `AutomaticColors` are counted in the `n_empty_value_traces` (see
+// `push_points_traces`).
 function push_edge_traces(
     traces: PlotlyObject[],
     options: {
@@ -1278,6 +1281,7 @@ function push_edge_traces(
         if (configured_edges.outline_width > 0) {
             traces.push({
                 type: "scatter",
+                uid: trace_uid("Edges", edge_index, "outline"),
                 x: edge_xs,
                 y: edge_ys,
                 line: { width: edge_width + 2 * configured_edges.outline_width, color: configured_edges.outline_color },
@@ -1290,6 +1294,7 @@ function push_edge_traces(
 
         traces.push({
             type: "scatter",
+            uid: trace_uid("Edges", edge_index, null),
             x: edge_xs,
             y: edge_ys,
             line: {
@@ -1658,14 +1663,15 @@ function push_points_traces(
 }
 
 // Push the trace of the points of a `mask` (if any), with a `name` (if any), in a `color` (if any): a color, or a color
-// per point. The clamped points are a trace of their own, drawn as arrows pointing toward their real place. A trace
-// shown in a legend is in the legend group of the points, or of their category (if it has a `legend_group_suffix`).
-// The points of the empty category aren't shown in a legend. Plotly draws no hover label for a point. If there is a
-// `point_hover`, the `hover_per_trace` gets the hover of each trace of points instead, whose label is in the color of
-// the hovered point (see `scatter_label_color`). The `color_per_point` (if any) gets the color which Plotly draws for
-// each point of the trace, unless it is a number. The `trace_per_point` (if any) gets the (0-based) index of the trace
-// which draws each point. The `n_empty_value_traces` is the number of the traces before it which take no default color
-// (see `push_points_traces`).
+// per point. The clamped points are a trace of their own, drawn as arrows pointing toward their real place. The `uid`
+// of a trace is of the points' legend group (their role), their `name` (their category) and whether they are clamped.
+// A trace shown in a legend is in the legend group of the points, or of their category (if it has a
+// `legend_group_suffix`). The points of the empty category aren't shown in a legend. Plotly draws no hover label for a
+// point. If there is a `point_hover`, the `hover_per_trace` gets the hover of each trace of points instead, whose label
+// is in the color of the hovered point (see `scatter_label_color`). The `color_per_point` (if any) gets the color which
+// Plotly draws for each point of the trace, unless it is a number. The `trace_per_point` (if any) gets the (0-based)
+// index of the trace which draws each point. The `n_empty_value_traces` is the number of the traces before it which
+// take no default color (see `push_points_traces`).
 function push_points_trace(
     traces: PlotlyObject[],
     options: {
@@ -1732,6 +1738,11 @@ function push_points_trace(
     // The (1-based) index of the point of each marker, as SomeGraphs.jl gives it.
     const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
 
+    // The `uid` of the trace of the clamped points, or of the other points. The legend entry of points which are all
+    // clamped stands for the other points.
+    const points_uid = (is_clamped: boolean): string =>
+        trace_uid(configured_points.legend_group, name, is_clamped ? "clamped" : null);
+
     // A trace of the points of the `part_mask`, of the `part_numbers`, which are drawn as arrows if they are clamped.
     // These are left out of the legend, which shows the symbol of a trace's first point.
     const part_trace = (
@@ -1750,6 +1761,7 @@ function push_points_trace(
             : null;
         return {
             type: "scatter",
+            uid: points_uid(is_clamped),
             x: plotly_axis_values(
                 scaled_points_xs.scale_configuration,
                 masked_values(scaled_points_xs.values, part_mask, order),
@@ -1829,6 +1841,7 @@ function push_points_trace(
         // All the points are clamped, so the legend entry is a trace of its own, with no points.
         traces.push({
             type: "scatter",
+            uid: points_uid(false),
             x: [MISSING_VALUE],
             y: [MISSING_VALUE],
             marker: {
@@ -1886,10 +1899,12 @@ function line_graph_to_figure(
               y_axis: configuration.y_axis,
               scaled_points_xs: shown_points_xs,
               scaled_ys_range: scaled_points_ys.range,
+              line_index: null,
           })
         : null;
 
     push_line_trace(traces, {
+        line_index: null,
         scaled_points_xs: shown_points_xs,
         scaled_points_ys: shown_points_ys,
         hover,
@@ -2072,6 +2087,7 @@ function lines_graph_to_figure(
                 y_axis: configuration.y_axis,
                 scaled_points_xs: line_points_xs,
                 scaled_ys_range,
+                line_index,
             });
         } else {
             fill = line_position === 0 ? "tozeroy" : "tonexty";
@@ -2086,6 +2102,7 @@ function lines_graph_to_figure(
         has_hovers ||= hover !== null;
 
         push_line_trace(traces, {
+            line_index,
             scaled_points_xs: line_points_xs,
             scaled_points_ys: line_points_ys,
             hover,
@@ -2290,13 +2307,14 @@ function is_fill_baseline_needed(y_axis: AxisConfiguration): boolean {
 // The Plotly fill mode for filling a line down to the bottom of the Y axis. Plotly's `tozeroy` fills down to zero,
 // which is the bottom of a Plotly log axis, but is the scaled value of 1 on a `Log2Base` axis. There this pushes a
 // hidden baseline trace far below the bottom of the axis, and fills down to it instead, so the fill reaches the plot's
-// bottom even if the axis is widened.
+// bottom even if the axis is widened. The `uid` of the baseline is of its line, by its `line_index` (if any).
 function fill_to_bottom_mode(
     traces: PlotlyObject[],
     options: {
         readonly y_axis: AxisConfiguration;
         readonly scaled_points_xs: ScaledData;
         readonly scaled_ys_range: Range;
+        readonly line_index: number | null;
     },
 ): string {
     const { y_axis, scaled_points_xs, scaled_ys_range } = options;
@@ -2306,6 +2324,7 @@ function fill_to_bottom_mode(
     const far_scaled_ys_range = far_range(scaled_ys_range, y_axis.scale, { spans: FAR_TRACE_RANGE_SPANS });
     traces.push({
         type: "scatter",
+        uid: trace_uid("Line", options.line_index, "baseline"),
         x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
         y: scaled_points_xs.values.map(() => far_scaled_ys_range.minimum),
         mode: "lines",
@@ -2321,10 +2340,12 @@ function fill_to_bottom_mode(
 // line's `name` (if any) is shown in the legend if `is_shown_in_legend`. Lines of the same `stack_group` (if any) are
 // stacked, normalized by the `group_norm` (if any). Plotly draws no hover label for a point. If there is a `hover` of
 // the points (by their position), the `hover_per_trace` gets the hover of the trace instead, whose label is in the
-// color of the markers, or else of the line (see `scatter_label_color`).
+// color of the markers, or else of the line (see `scatter_label_color`). The `uid` of the trace is of the line, by its
+// `line_index` (if any).
 function push_line_trace(
     traces: PlotlyObject[],
     options: {
+        readonly line_index: number | null;
         readonly scaled_points_xs: ScaledData;
         readonly scaled_points_ys: ScaledData;
         readonly hover: EntityHover | null;
@@ -2363,6 +2384,7 @@ function push_line_trace(
     }
     traces.push({
         type: "scatter",
+        uid: trace_uid("Line", options.line_index, null),
         x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
         y: plotly_axis_values(scaled_points_ys.scale_configuration, scaled_points_ys.values),
         hoverinfo: "none",

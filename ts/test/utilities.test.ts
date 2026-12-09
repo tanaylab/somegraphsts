@@ -76,6 +76,7 @@ import {
     sub_graphs_overheads,
     type SubGraph,
     tick_labels_reach_before_start,
+    trace_uid,
     validate_colors,
     validate_graph_bands,
     validate_matrix_colors,
@@ -908,10 +909,32 @@ describe("the twin log axis", () => {
         push_twin_log_axis_traces(traces, { letter: "x", twin_index: 2 });
         push_twin_log_axis_traces(traces, { letter: "y", twin_index: 3, n_cross_axes: 2 });
         assert.deepEqual(traces, [
-            { type: "scatter", xaxis: "x2", yaxis: "y", hoverinfo: "skip", showlegend: false },
-            { type: "scatter", yaxis: "y3", xaxis: "x", hoverinfo: "skip", showlegend: false },
-            { type: "scatter", yaxis: "y3", xaxis: "x2", hoverinfo: "skip", showlegend: false },
+            {
+                type: "scatter",
+                uid: trace_uid("Twin x log axis", 1, null),
+                xaxis: "x2",
+                yaxis: "y",
+                hoverinfo: "skip",
+                showlegend: false,
+            },
+            {
+                type: "scatter",
+                uid: trace_uid("Twin y log axis", 1, null),
+                yaxis: "y3",
+                xaxis: "x",
+                hoverinfo: "skip",
+                showlegend: false,
+            },
+            {
+                type: "scatter",
+                uid: trace_uid("Twin y log axis", 2, null),
+                yaxis: "y3",
+                xaxis: "x2",
+                hoverinfo: "skip",
+                showlegend: false,
+            },
         ]);
+        assert.equal(new Set(traces.map((trace) => trace["uid"])).size, traces.length);
     });
 });
 
@@ -2258,5 +2281,25 @@ describe("scatter_label_color", () => {
             scatter_label_color(line_look("lines", { ...look, line_color: "rgba(0,128,0,0)" }, true)),
             "rgba(0, 128, 0, 0.5)",
         );
+    });
+});
+
+describe("trace_uid", () => {
+    it("is 16 hexadecimal digits, the same for the same role, item and part", () => {
+        assert.match(trace_uid("Points", "a", null), /^[0-9a-f]{16}$/);
+        assert.equal(trace_uid("Points", "a", "clamped"), trace_uid("Points", "a", "clamped"));
+    });
+
+    it("tells apart the roles, the items (a name from an index) and the parts", () => {
+        const uids = [
+            trace_uid("Points", "a", null),
+            trace_uid("Borders", "a", null),
+            trace_uid("Points", "b", null),
+            trace_uid("Points", null, null),
+            trace_uid("Points", "1", null),
+            trace_uid("Points", 1, null),
+            trace_uid("Points", "a", "clamped"),
+        ];
+        assert.equal(new Set(uids).size, uids.length);
     });
 });

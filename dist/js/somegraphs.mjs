@@ -76748,8 +76748,1245 @@ ${String(error)}`, { cause: error });
   return face;
 }
 
+// src/schema/keys.ts
+function write_tree_key(value, builder) {
+  builder.struct("Tree");
+  builder.array(value.lefts);
+  builder.array(value.rights);
+  builder.array(value.heights);
+  builder.array(value.sizes);
+  builder.array(value.order);
+  builder.string(value.linkage);
+}
+function write_pixel_size_key(value, builder) {
+  builder.struct("PixelSize");
+  builder.number(value.width);
+  builder.number(value.height);
+}
+function write_maybe_pixel_size_key(value, builder) {
+  builder.struct("MaybePixelSize");
+  builder.number(value.width);
+  builder.number(value.height);
+}
+function write_margins_configuration_key(value, builder) {
+  builder.struct("MarginsConfiguration");
+  builder.number(value.left);
+  builder.number(value.bottom);
+  builder.number(value.right);
+  builder.number(value.top);
+}
+function write_font_configuration_key(value, builder) {
+  builder.struct("FontConfiguration");
+  builder.number(value.size);
+  builder.boolean(value.is_bold);
+  builder.boolean(value.is_italic);
+}
+function write_bundled_font_key(value, builder) {
+  builder.struct("BundledFont");
+  builder.string(value.family);
+  builder.string(value.url);
+  builder.string(value.integrity);
+  builder.boolean(value.is_bold);
+  builder.boolean(value.is_italic);
+}
+function write_figure_configuration_key(value, builder) {
+  builder.struct("FigureConfiguration");
+  write_margins_configuration_key(value.margins, builder);
+  write_maybe_pixel_size_key(value.size, builder);
+  write_maybe_pixel_size_key(value.data_size, builder);
+  write_pixel_size_key(value.minimal_net_data_size, builder);
+  builder.string(value.background_color);
+  builder.string(value.paper_color);
+  write_font_configuration_key(value.title_font, builder);
+  builder.number(value.legends_gap);
+  builder.string(value.font_family);
+  builder.list(value.fonts.length);
+  for (const value_1 of value.fonts) {
+    write_bundled_font_key(value_1, builder);
+  }
+}
+function write_scale_configuration_key(value, builder) {
+  builder.struct("ScaleConfiguration");
+  builder.number(value.minimum);
+  builder.number(value.maximum);
+  builder.boolean(value.include_hidden);
+  builder.string(value.log_base);
+  builder.number(value.log_regularization);
+  builder.boolean(value.percent);
+  builder.number(value.ticks_digits);
+}
+function write_axis_configuration_key(value, builder) {
+  builder.struct("AxisConfiguration");
+  write_scale_configuration_key(value.scale, builder);
+  builder.string(value.position);
+  builder.number(value.position_value);
+  builder.boolean(value.show_ticks);
+  builder.number(value.ticks_angle);
+  write_font_configuration_key(value.ticks_font, builder);
+  builder.boolean(value.show_grid);
+  builder.string(value.grid_color);
+  builder.string(value.title);
+  write_font_configuration_key(value.title_font, builder);
+}
+function write_line_configuration_key(value, builder) {
+  builder.struct("LineConfiguration");
+  builder.number(value.width);
+  builder.string(value.style);
+  builder.boolean(value.is_filled);
+  builder.string(value.color);
+}
+function write_band_configuration_key(value, builder) {
+  builder.struct("BandConfiguration");
+  builder.number(value.offset);
+  write_line_configuration_key(value.line, builder);
+}
+function write_bands_configuration_key(value, builder) {
+  builder.struct("BandsConfiguration");
+  write_band_configuration_key(value.low, builder);
+  write_band_configuration_key(value.middle, builder);
+  write_band_configuration_key(value.high, builder);
+}
+function write_bands_data_key(value, builder) {
+  builder.struct("BandsData");
+  builder.number(value.low_offset);
+  builder.number(value.middle_offset);
+  builder.number(value.high_offset);
+}
+function write_automatic_colors_key(value, builder) {
+  builder.struct("AutomaticColors");
+  builder.string(value.empty_color);
+}
+function write_named_palette_key(value, builder) {
+  builder.struct("NamedPalette");
+  builder.string(value.name);
+}
+function write_continuous_palette_key(value, builder) {
+  builder.struct("ContinuousPalette");
+  builder.array(value.values);
+  builder.array(value.colors);
+}
+function write_categorical_palette_key(value, builder) {
+  builder.struct("CategoricalPalette");
+  builder.array(value.keys);
+  builder.array(value.colors);
+}
+function write_legend_configuration_key(value, builder) {
+  builder.struct("LegendConfiguration");
+  builder.boolean(value.show);
+  builder.number(value.width);
+  builder.number(value.height);
+  builder.number(value.column);
+  builder.number(value.order);
+  write_font_configuration_key(value.font, builder);
+  write_font_configuration_key(value.title_font, builder);
+}
+function write_sizes_configuration_key(value, builder) {
+  builder.struct("SizesConfiguration");
+  builder.number(value.fixed);
+  write_scale_configuration_key(value.scale, builder);
+  builder.number(value.smallest);
+  builder.number(value.span);
+  write_legend_configuration_key(value.legend, builder);
+  builder.string(value.title);
+}
+function write_colors_configuration_key(value, builder) {
+  builder.struct("ColorsConfiguration");
+  if (value.palette === null) {
+    builder.struct(null);
+  } else {
+    write_key(value.palette, builder);
+  }
+  builder.string(value.fixed);
+  write_scale_configuration_key(value.scale, builder);
+  write_legend_configuration_key(value.legend, builder);
+  builder.string(value.title);
+}
+function write_vector_values_data_key(value, builder) {
+  builder.struct("VectorValuesData");
+  builder.array(value.vector);
+  builder.string(value.title);
+}
+function write_number_format_key(value, builder) {
+  builder.struct("NumberFormat");
+  builder.number(value.digits);
+  builder.number(value.sigdigits);
+  builder.boolean(value.separated);
+}
+function write_percent_format_key(value, builder) {
+  builder.struct("PercentFormat");
+  builder.number(value.digits);
+  builder.number(value.sigdigits);
+  builder.boolean(value.separated);
+}
+function write_scientific_format_key(value, builder) {
+  builder.struct("ScientificFormat");
+  builder.number(value.digits);
+  builder.boolean(value.separated);
+}
+function write_log_format_key(value, builder) {
+  builder.struct("LogFormat");
+  write_key(value.format, builder);
+  builder.string(value.log_base);
+  builder.boolean(value.percent);
+}
+function write_vector_hover_texts_key(value, builder) {
+  builder.struct("VectorHoverTexts");
+  builder.array(value.texts);
+}
+function write_vector_hover_values_key(value, builder) {
+  builder.struct("VectorHoverValues");
+  builder.array(value.values);
+  builder.string(value.title);
+  if (value.hover_format === null) {
+    builder.struct(null);
+  } else {
+    write_key(value.hover_format, builder);
+  }
+}
+function write_matrix_hover_texts_key(value, builder) {
+  builder.struct("MatrixHoverTexts");
+  builder.matrix(value.texts);
+}
+function write_matrix_hover_values_key(value, builder) {
+  builder.struct("MatrixHoverValues");
+  builder.matrix(value.values);
+  builder.string(value.title);
+  if (value.hover_format === null) {
+    builder.struct(null);
+  } else {
+    write_key(value.hover_format, builder);
+  }
+}
+function write_vector_entities_data_key(value, builder) {
+  builder.struct("VectorEntitiesData");
+  builder.array(value.names);
+  builder.list(value.hover_lines.length);
+  for (const value_1 of value.hover_lines) {
+    write_key(value_1, builder);
+  }
+  builder.array(value.mask);
+  builder.array(value.order);
+}
+function write_arrangement_data_key(value, builder) {
+  builder.struct("ArrangementData");
+  if (value.hclust === null) {
+    builder.struct(null);
+  } else {
+    write_tree_key(value.hclust, builder);
+  }
+  write_vector_values_data_key(value.groups, builder);
+  write_vector_values_data_key(value.subgroups, builder);
+  write_vector_values_data_key(value.order_by, builder);
+  builder.matrix(value.arrange_by);
+}
+function write_matrix_values_data_key(value, builder) {
+  builder.struct("MatrixValuesData");
+  builder.matrix(value.matrix);
+  builder.string(value.title);
+}
+function write_matrix_entities_data_key(value, builder) {
+  builder.struct("MatrixEntitiesData");
+  builder.list(value.hover_lines.length);
+  for (const value_1 of value.hover_lines) {
+    write_key(value_1, builder);
+  }
+}
+function write_annotation_data_key(value, builder) {
+  builder.struct("AnnotationData");
+  write_vector_values_data_key(value.values, builder);
+  write_colors_configuration_key(value.colors, builder);
+  builder.boolean(value.is_shown);
+}
+function write_annotation_size_key(value, builder) {
+  builder.struct("AnnotationSize");
+  builder.number(value.size);
+  builder.number(value.gap);
+}
+function write_sub_graphs_configuration_key(value, builder) {
+  builder.struct("SubGraphsConfiguration");
+  builder.boolean(value.separate);
+  builder.number(value.gap);
+  builder.number(value.minimal_size);
+}
+function write_scatters_configuration_key(value, builder) {
+  builder.struct("ScattersConfiguration");
+  write_colors_configuration_key(value.colors, builder);
+  write_sizes_configuration_key(value.sizes, builder);
+  builder.number(value.outline_width);
+  builder.string(value.outline_color);
+}
+function write_labels_configuration_key(value, builder) {
+  builder.struct("LabelsConfiguration");
+  write_font_configuration_key(value.font, builder);
+  builder.string(value.color);
+  builder.string(value.background_color);
+  write_line_configuration_key(value.border, builder);
+  write_line_configuration_key(value.line, builder);
+}
+function write_points_graph_configuration_key(value, builder) {
+  builder.struct("PointsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.x_axis, builder);
+  write_axis_configuration_key(value.y_axis, builder);
+  builder.boolean(value.same_scale);
+  write_scatters_configuration_key(value.points, builder);
+  builder.string(value.points_title);
+  write_labels_configuration_key(value.labels, builder);
+  write_scatters_configuration_key(value.borders, builder);
+  write_scatters_configuration_key(value.edges, builder);
+  builder.string(value.edges_style);
+  builder.boolean(value.edges_over_points);
+  write_bands_configuration_key(value.vertical_bands, builder);
+  write_bands_configuration_key(value.horizontal_bands, builder);
+  write_bands_configuration_key(value.diagonal_bands, builder);
+}
+function write_points_data_key(value, builder) {
+  builder.struct("PointsData");
+  write_vector_values_data_key(value.colors, builder);
+  write_vector_values_data_key(value.sizes, builder);
+  write_vector_entities_data_key(value.entities, builder);
+  if (value.label_directions === null) {
+    builder.list(null);
+  } else {
+    builder.list(value.label_directions.length);
+    for (const value_1 of value.label_directions) {
+      builder.string(value_1);
+    }
+  }
+}
+function write_borders_data_key(value, builder) {
+  builder.struct("BordersData");
+  write_vector_values_data_key(value.colors, builder);
+  write_vector_values_data_key(value.sizes, builder);
+  builder.array(value.mask);
+}
+function write_edge_key(value, builder) {
+  builder.struct("Edge");
+  builder.number(value.source);
+  builder.number(value.target);
+}
+function write_edges_data_key(value, builder) {
+  builder.struct("EdgesData");
+  if (value.points === null) {
+    builder.list(null);
+  } else {
+    builder.list(value.points.length);
+    for (const value_1 of value.points) {
+      write_edge_key(value_1, builder);
+    }
+  }
+  write_vector_values_data_key(value.colors, builder);
+  write_vector_values_data_key(value.sizes, builder);
+  builder.array(value.styles);
+  write_vector_entities_data_key(value.entities, builder);
+}
+function write_box_key(value, builder) {
+  builder.struct("Box");
+  builder.number(value.x0);
+  builder.number(value.x1);
+  builder.number(value.y0);
+  builder.number(value.y1);
+}
+function write_point_key(value, builder) {
+  builder.struct("Point");
+  builder.number(value.x);
+  builder.number(value.y);
+}
+function write_selection_data_key(value, builder) {
+  builder.struct("SelectionData");
+  if (value.box === null) {
+    builder.struct(null);
+  } else {
+    write_box_key(value.box, builder);
+  }
+  if (value.polygon === null) {
+    builder.list(null);
+  } else {
+    builder.list(value.polygon.length);
+    for (const value_1 of value.polygon) {
+      write_point_key(value_1, builder);
+    }
+  }
+}
+function write_points_graph_data_key(value, builder) {
+  builder.struct("PointsGraphData");
+  builder.string(value.figure_title);
+  write_vector_values_data_key(value.x, builder);
+  write_vector_values_data_key(value.y, builder);
+  write_points_data_key(value.points, builder);
+  write_borders_data_key(value.borders, builder);
+  write_edges_data_key(value.edges, builder);
+  write_bands_data_key(value.vertical_bands, builder);
+  write_bands_data_key(value.horizontal_bands, builder);
+  write_bands_data_key(value.diagonal_bands, builder);
+  write_selection_data_key(value.selection, builder);
+}
+function write_points_graph_key(value, builder) {
+  builder.struct("PointsGraph");
+  write_points_graph_data_key(value.data, builder);
+  write_points_graph_configuration_key(value.configuration, builder);
+}
+function write_line_graph_configuration_key(value, builder) {
+  builder.struct("LineGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.x_axis, builder);
+  write_axis_configuration_key(value.y_axis, builder);
+  builder.boolean(value.same_scale);
+  write_line_configuration_key(value.line, builder);
+  builder.boolean(value.show_points);
+  builder.number(value.points_size);
+  builder.string(value.points_color);
+  builder.string(value.points_title);
+  write_bands_configuration_key(value.vertical_bands, builder);
+  write_bands_configuration_key(value.horizontal_bands, builder);
+  write_bands_configuration_key(value.diagonal_bands, builder);
+}
+function write_line_graph_data_key(value, builder) {
+  builder.struct("LineGraphData");
+  builder.string(value.figure_title);
+  write_vector_values_data_key(value.x, builder);
+  write_vector_values_data_key(value.y, builder);
+  write_vector_entities_data_key(value.points, builder);
+  write_bands_data_key(value.vertical_bands, builder);
+  write_bands_data_key(value.horizontal_bands, builder);
+  write_bands_data_key(value.diagonal_bands, builder);
+}
+function write_line_graph_key(value, builder) {
+  builder.struct("LineGraph");
+  write_line_graph_data_key(value.data, builder);
+  write_line_graph_configuration_key(value.configuration, builder);
+}
+function write_lines_graph_configuration_key(value, builder) {
+  builder.struct("LinesGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.x_axis, builder);
+  write_axis_configuration_key(value.y_axis, builder);
+  builder.boolean(value.same_scale);
+  write_line_configuration_key(value.line, builder);
+  builder.boolean(value.show_points);
+  builder.number(value.points_size);
+  builder.string(value.points_color);
+  builder.string(value.points_title);
+  write_bands_configuration_key(value.vertical_bands, builder);
+  write_bands_configuration_key(value.horizontal_bands, builder);
+  write_bands_configuration_key(value.diagonal_bands, builder);
+  write_legend_configuration_key(value.legend, builder);
+  builder.string(value.stacking);
+}
+function write_line_data_key(value, builder) {
+  builder.struct("LineData");
+  write_vector_values_data_key(value.x, builder);
+  write_vector_values_data_key(value.y, builder);
+  write_vector_entities_data_key(value.points, builder);
+  builder.string(value.name);
+  builder.string(value.hover);
+  builder.boolean(value.is_shown);
+  builder.string(value.color);
+  builder.number(value.width);
+  builder.string(value.style);
+  builder.number(value.points_size);
+  builder.string(value.points_color);
+}
+function write_lines_graph_data_key(value, builder) {
+  builder.struct("LinesGraphData");
+  builder.string(value.figure_title);
+  builder.list(value.lines.length);
+  for (const value_1 of value.lines) {
+    write_line_data_key(value_1, builder);
+  }
+  builder.array(value.order);
+  write_bands_data_key(value.vertical_bands, builder);
+  write_bands_data_key(value.horizontal_bands, builder);
+  write_bands_data_key(value.diagonal_bands, builder);
+}
+function write_lines_graph_key(value, builder) {
+  builder.struct("LinesGraph");
+  write_lines_graph_data_key(value.data, builder);
+  write_lines_graph_configuration_key(value.configuration, builder);
+}
+function write_bars_configuration_key(value, builder) {
+  builder.struct("BarsConfiguration");
+  builder.number(value.gap);
+}
+function write_bars_graph_configuration_key(value, builder) {
+  builder.struct("BarsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_axis_configuration_key(value.bar_axis, builder);
+  write_bands_configuration_key(value.value_bands, builder);
+  builder.string(value.values_orientation);
+  write_colors_configuration_key(value.colors, builder);
+  write_bars_configuration_key(value.bars, builder);
+  write_annotation_size_key(value.annotations, builder);
+  write_font_configuration_key(value.annotations_font, builder);
+}
+function write_bars_graph_data_key(value, builder) {
+  builder.struct("BarsGraphData");
+  builder.string(value.figure_title);
+  write_vector_values_data_key(value.values, builder);
+  write_vector_entities_data_key(value.bars, builder);
+  write_vector_values_data_key(value.colors, builder);
+  builder.list(value.annotations.length);
+  for (const value_1 of value.annotations) {
+    write_annotation_data_key(value_1, builder);
+  }
+  builder.array(value.annotations_order);
+  write_bands_data_key(value.value_bands, builder);
+}
+function write_bars_graph_key(value, builder) {
+  builder.struct("BarsGraph");
+  write_bars_graph_data_key(value.data, builder);
+  write_bars_graph_configuration_key(value.configuration, builder);
+}
+function write_series_bars_graph_configuration_key(value, builder) {
+  builder.struct("SeriesBarsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_axis_configuration_key(value.bar_axis, builder);
+  builder.string(value.values_orientation);
+  write_bars_configuration_key(value.bars, builder);
+  write_annotation_size_key(value.annotations, builder);
+  write_font_configuration_key(value.annotations_font, builder);
+  write_sub_graphs_configuration_key(value.sub_graphs, builder);
+  builder.string(value.stacking);
+  builder.boolean(value.mirrored);
+}
+function write_series_data_key(value, builder) {
+  builder.struct("SeriesData");
+  write_vector_values_data_key(value.values, builder);
+  write_vector_entities_data_key(value.bars, builder);
+  builder.string(value.name);
+  builder.string(value.hover);
+  builder.boolean(value.is_shown);
+  builder.string(value.color);
+}
+function write_series_bars_graph_data_key(value, builder) {
+  builder.struct("SeriesBarsGraphData");
+  builder.string(value.figure_title);
+  builder.list(value.series.length);
+  for (const value_1 of value.series) {
+    write_series_data_key(value_1, builder);
+  }
+  builder.array(value.order);
+  write_vector_entities_data_key(value.bars, builder);
+  builder.list(value.annotations.length);
+  for (const value_1 of value.annotations) {
+    write_annotation_data_key(value_1, builder);
+  }
+  builder.array(value.annotations_order);
+}
+function write_series_bars_graph_key(value, builder) {
+  builder.struct("SeriesBarsGraph");
+  write_series_bars_graph_data_key(value.data, builder);
+  write_series_bars_graph_configuration_key(value.configuration, builder);
+}
+function write_distribution_configuration_key(value, builder) {
+  builder.struct("DistributionConfiguration");
+  builder.string(value.values_orientation);
+  builder.string(value.style);
+  write_line_configuration_key(value.line, builder);
+  builder.boolean(value.normalize);
+  builder.boolean(value.cumulative_descending);
+  builder.string(value.points_title);
+}
+function write_distribution_graph_configuration_key(value, builder) {
+  builder.struct("DistributionGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_distribution_configuration_key(value.distribution, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_bands_configuration_key(value.value_bands, builder);
+  write_axis_configuration_key(value.density_axis, builder);
+  write_bands_configuration_key(value.cumulative_bands, builder);
+}
+function write_distributions_graph_configuration_key(value, builder) {
+  builder.struct("DistributionsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_distribution_configuration_key(value.distribution, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_bands_configuration_key(value.value_bands, builder);
+  write_axis_configuration_key(value.density_axis, builder);
+  write_axis_configuration_key(value.series_axis, builder);
+  write_sub_graphs_configuration_key(value.sub_graphs, builder);
+}
+function write_distribution_data_key(value, builder) {
+  builder.struct("DistributionData");
+  write_vector_values_data_key(value.values, builder);
+  write_vector_entities_data_key(value.points, builder);
+  builder.string(value.name);
+  builder.string(value.hover);
+  builder.boolean(value.is_shown);
+  builder.string(value.color);
+}
+function write_distribution_graph_data_key(value, builder) {
+  builder.struct("DistributionGraphData");
+  builder.string(value.figure_title);
+  write_distribution_data_key(value.distribution, builder);
+  write_bands_data_key(value.value_bands, builder);
+  write_bands_data_key(value.cumulative_bands, builder);
+}
+function write_distributions_graph_data_key(value, builder) {
+  builder.struct("DistributionsGraphData");
+  builder.string(value.figure_title);
+  builder.list(value.distributions.length);
+  for (const value_1 of value.distributions) {
+    write_distribution_data_key(value_1, builder);
+  }
+  builder.array(value.order);
+  builder.string(value.density_axis_title);
+  builder.string(value.series_axis_title);
+  write_bands_data_key(value.value_bands, builder);
+}
+function write_distribution_graph_key(value, builder) {
+  builder.struct("DistributionGraph");
+  write_distribution_graph_data_key(value.data, builder);
+  write_distribution_graph_configuration_key(value.configuration, builder);
+}
+function write_distributions_graph_key(value, builder) {
+  builder.struct("DistributionsGraph");
+  write_distributions_graph_data_key(value.data, builder);
+  write_distributions_graph_configuration_key(value.configuration, builder);
+}
+function write_heatmap_side_configuration_key(value, builder) {
+  builder.struct("HeatmapSideConfiguration");
+  builder.string(value.title);
+  write_font_configuration_key(value.title_font, builder);
+  builder.boolean(value.show_ticks);
+  builder.number(value.ticks_angle);
+  write_font_configuration_key(value.ticks_font, builder);
+  builder.boolean(value.alternate_names);
+  write_annotation_size_key(value.annotations, builder);
+  write_font_configuration_key(value.annotations_font, builder);
+  builder.string(value.tree_source);
+  builder.string(value.order_source);
+  builder.string(value.linkage);
+  builder.string(value.metric);
+  builder.boolean(value.include_hidden);
+  builder.number(value.groups_gap);
+  builder.number(value.subgroups_gap);
+  builder.number(value.dendogram_size);
+  write_line_configuration_key(value.dendogram_line, builder);
+  builder.number(value.max_entries_per_pixel);
+}
+function write_entries_configuration_key(value, builder) {
+  builder.struct("EntriesConfiguration");
+  write_colors_configuration_key(value.colors, builder);
+}
+function write_heatmap_graph_configuration_key(value, builder) {
+  builder.struct("HeatmapGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_entries_configuration_key(value.entries, builder);
+  write_heatmap_side_configuration_key(value.rows, builder);
+  write_heatmap_side_configuration_key(value.columns, builder);
+  builder.string(value.origin);
+}
+function write_heatmap_side_data_key(value, builder) {
+  builder.struct("HeatmapSideData");
+  write_vector_entities_data_key(value.entities, builder);
+  write_arrangement_data_key(value.arrangement, builder);
+  builder.list(value.annotations.length);
+  for (const value_1 of value.annotations) {
+    write_annotation_data_key(value_1, builder);
+  }
+  builder.array(value.annotations_order);
+}
+function write_heatmap_graph_data_key(value, builder) {
+  builder.struct("HeatmapGraphData");
+  builder.string(value.figure_title);
+  write_matrix_values_data_key(value.entries, builder);
+  write_matrix_entities_data_key(value.cells, builder);
+  write_heatmap_side_data_key(value.rows, builder);
+  write_heatmap_side_data_key(value.columns, builder);
+}
+function write_heatmap_graph_key(value, builder) {
+  builder.struct("HeatmapGraph");
+  write_heatmap_graph_data_key(value.data, builder);
+  write_heatmap_graph_configuration_key(value.configuration, builder);
+}
+function write_pixel_rectangle_key(value, builder) {
+  builder.struct("PixelRectangle");
+  builder.number(value.left);
+  builder.number(value.top);
+  builder.number(value.width);
+  builder.number(value.height);
+}
+function write_graph_sizes_key(value, builder) {
+  builder.struct("GraphSizes");
+  write_pixel_size_key(value.figure, builder);
+  write_pixel_rectangle_key(value.plot, builder);
+  write_pixel_rectangle_key(value.data, builder);
+  write_pixel_rectangle_key(value.used_data, builder);
+  write_pixel_size_key(value.net_data, builder);
+  write_pixel_size_key(value.minimal, builder);
+}
+function write_side_placement_key(value, builder) {
+  builder.struct("SidePlacement");
+  builder.array(value.order);
+  if (value.hclust === null) {
+    builder.struct(null);
+  } else {
+    write_tree_key(value.hclust, builder);
+  }
+}
+function write_heatmap_graph_placement_key(value, builder) {
+  builder.struct("HeatmapGraphPlacement");
+  write_side_placement_key(value.rows, builder);
+  write_side_placement_key(value.columns, builder);
+}
+function write_key(value, builder) {
+  if (value instanceof PixelSize) {
+    write_pixel_size_key(value, builder);
+    return;
+  }
+  if (value instanceof MaybePixelSize) {
+    write_maybe_pixel_size_key(value, builder);
+    return;
+  }
+  if (value instanceof MarginsConfiguration) {
+    write_margins_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof FontConfiguration) {
+    write_font_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BundledFont) {
+    write_bundled_font_key(value, builder);
+    return;
+  }
+  if (value instanceof FigureConfiguration) {
+    write_figure_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof ScaleConfiguration) {
+    write_scale_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof AxisConfiguration) {
+    write_axis_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LineConfiguration) {
+    write_line_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BandConfiguration) {
+    write_band_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BandsConfiguration) {
+    write_bands_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BandsData) {
+    write_bands_data_key(value, builder);
+    return;
+  }
+  if (value instanceof AutomaticColors) {
+    write_automatic_colors_key(value, builder);
+    return;
+  }
+  if (value instanceof NamedPalette) {
+    write_named_palette_key(value, builder);
+    return;
+  }
+  if (value instanceof ContinuousPalette) {
+    write_continuous_palette_key(value, builder);
+    return;
+  }
+  if (value instanceof CategoricalPalette) {
+    write_categorical_palette_key(value, builder);
+    return;
+  }
+  if (value instanceof LegendConfiguration) {
+    write_legend_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof SizesConfiguration) {
+    write_sizes_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof ColorsConfiguration) {
+    write_colors_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorValuesData) {
+    write_vector_values_data_key(value, builder);
+    return;
+  }
+  if (value instanceof NumberFormat) {
+    write_number_format_key(value, builder);
+    return;
+  }
+  if (value instanceof PercentFormat) {
+    write_percent_format_key(value, builder);
+    return;
+  }
+  if (value instanceof ScientificFormat) {
+    write_scientific_format_key(value, builder);
+    return;
+  }
+  if (value instanceof LogFormat) {
+    write_log_format_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorHoverTexts) {
+    write_vector_hover_texts_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorHoverValues) {
+    write_vector_hover_values_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixHoverTexts) {
+    write_matrix_hover_texts_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixHoverValues) {
+    write_matrix_hover_values_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorEntitiesData) {
+    write_vector_entities_data_key(value, builder);
+    return;
+  }
+  if (value instanceof ArrangementData) {
+    write_arrangement_data_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixValuesData) {
+    write_matrix_values_data_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixEntitiesData) {
+    write_matrix_entities_data_key(value, builder);
+    return;
+  }
+  if (value instanceof AnnotationData) {
+    write_annotation_data_key(value, builder);
+    return;
+  }
+  if (value instanceof AnnotationSize) {
+    write_annotation_size_key(value, builder);
+    return;
+  }
+  if (value instanceof SubGraphsConfiguration) {
+    write_sub_graphs_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof ScattersConfiguration) {
+    write_scatters_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LabelsConfiguration) {
+    write_labels_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsGraphConfiguration) {
+    write_points_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsData) {
+    write_points_data_key(value, builder);
+    return;
+  }
+  if (value instanceof BordersData) {
+    write_borders_data_key(value, builder);
+    return;
+  }
+  if (value instanceof Edge) {
+    write_edge_key(value, builder);
+    return;
+  }
+  if (value instanceof EdgesData) {
+    write_edges_data_key(value, builder);
+    return;
+  }
+  if (value instanceof Box) {
+    write_box_key(value, builder);
+    return;
+  }
+  if (value instanceof Point) {
+    write_point_key(value, builder);
+    return;
+  }
+  if (value instanceof SelectionData) {
+    write_selection_data_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsGraphData) {
+    write_points_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsGraph) {
+    write_points_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof LineGraphConfiguration) {
+    write_line_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LineGraphData) {
+    write_line_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof LineGraph) {
+    write_line_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof LinesGraphConfiguration) {
+    write_lines_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LineData) {
+    write_line_data_key(value, builder);
+    return;
+  }
+  if (value instanceof LinesGraphData) {
+    write_lines_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof LinesGraph) {
+    write_lines_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsConfiguration) {
+    write_bars_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsGraphConfiguration) {
+    write_bars_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsGraphData) {
+    write_bars_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsGraph) {
+    write_bars_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesBarsGraphConfiguration) {
+    write_series_bars_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesData) {
+    write_series_data_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesBarsGraphData) {
+    write_series_bars_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesBarsGraph) {
+    write_series_bars_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionConfiguration) {
+    write_distribution_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionGraphConfiguration) {
+    write_distribution_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionsGraphConfiguration) {
+    write_distributions_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionData) {
+    write_distribution_data_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionGraphData) {
+    write_distribution_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionsGraphData) {
+    write_distributions_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionGraph) {
+    write_distribution_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionsGraph) {
+    write_distributions_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapSideConfiguration) {
+    write_heatmap_side_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof EntriesConfiguration) {
+    write_entries_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraphConfiguration) {
+    write_heatmap_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapSideData) {
+    write_heatmap_side_data_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraphData) {
+    write_heatmap_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraph) {
+    write_heatmap_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof PixelRectangle) {
+    write_pixel_rectangle_key(value, builder);
+    return;
+  }
+  if (value instanceof GraphSizes) {
+    write_graph_sizes_key(value, builder);
+    return;
+  }
+  if (value instanceof SidePlacement) {
+    write_side_placement_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraphPlacement) {
+    write_heatmap_graph_placement_key(value, builder);
+    return;
+  }
+  throw type_error("write_key", "a value of a struct of the schema", value);
+}
+
 // src/render/utilities.ts
 var import_color3 = __toESM(require_color(), 1);
+
+// src/render/keys.ts
+var KEY_FORMAT_VERSION = 1;
+var NULL_TAG = 0;
+var NUMBER_TAG = 1;
+var STRING_TAG = 2;
+var BOOLEAN_TAG = 3;
+var ARRAY_TAG = 4;
+var MATRIX_TAG = 5;
+var TREE_TAG = 6;
+var STRUCT_TAG = 7;
+var LIST_TAG = 8;
+var LAYOUT_CODES = {
+  row_major: 0,
+  column_major: 1
+};
+var INITIAL_KEY_BYTES = 256;
+var ArrayHashes = class {
+  #hash_per_array = /* @__PURE__ */ new Map();
+  /**
+   * The hash of the contents of an array: the bytes of a typed array, the strings of an array of strings (see
+   * `hash_strings`), or a byte for each element of a mask (1 for true, 0 for false).
+   *
+   * @param values The array.
+   * @returns The hash of its contents.
+   */
+  hash(values) {
+    let hash = this.#hash_per_array.get(values);
+    if (hash === void 0) {
+      hash = contents_hash(values);
+      this.#hash_per_array.set(values, hash);
+    }
+    return hash;
+  }
+};
+function contents_hash(values) {
+  switch (dtype_of(values, false)) {
+    case "string":
+      return hash_strings(values);
+    case "bool":
+      return hash_bytes(Uint8Array.from(values, (flag) => flag ? 1 : 0));
+    default:
+      return hash_bytes(values);
+  }
+}
+var KeyBuilder = class {
+  #array_hashes;
+  #bytes = new Uint8Array(INITIAL_KEY_BYTES);
+  #view = new DataView(this.#bytes.buffer);
+  #n_bytes = 0;
+  /**
+   * Construct a builder which has written the version of the key format.
+   *
+   * @param array_hashes The hashes of the arrays, which the render shares among its keys.
+   */
+  constructor(array_hashes) {
+    this.#array_hashes = array_hashes;
+    this.#uint32(KEY_FORMAT_VERSION);
+  }
+  /**
+   * Write a number, by its Float64 bits (so -0 isn't 0).
+   *
+   * @param value The number, or `null`.
+   */
+  number(value) {
+    if (value === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(NUMBER_TAG);
+      const offset = this.#take(Float64Array.BYTES_PER_ELEMENT);
+      this.#view.setFloat64(offset, value, true);
+    }
+  }
+  /**
+   * Write a string: its length, then its UTF-16 code units.
+   *
+   * @param value The string, or `null`.
+   */
+  string(value) {
+    if (value === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(STRING_TAG);
+      this.#text(value);
+    }
+  }
+  /**
+   * Write a boolean.
+   *
+   * @param value The boolean, or `null`.
+   */
+  boolean(value) {
+    if (value === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(BOOLEAN_TAG);
+      this.#byte(value ? 1 : 0);
+    }
+  }
+  /**
+   * Write an array: its kind (its dtype, as the wire names it), its length and the hash of its contents.
+   *
+   * @param values The array, or `null`.
+   */
+  array(values) {
+    if (values === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(ARRAY_TAG);
+      this.#array_fields(values);
+    }
+  }
+  /**
+   * Write a matrix: its numbers of rows and columns, its layout, then its values as an array.
+   *
+   * @param matrix The matrix, or `null`.
+   */
+  matrix(matrix) {
+    if (matrix === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(MATRIX_TAG);
+      this.#uint32(matrix.rows);
+      this.#uint32(matrix.columns);
+      this.#byte(LAYOUT_CODES[matrix.layout]);
+      this.#array_fields(matrix.values);
+    }
+  }
+  /**
+   * Write the arrays of a tree, each as an array: its lefts, rights, heights, sizes and order.
+   *
+   * @param tree The tree, or `null`.
+   */
+  tree(tree) {
+    if (tree === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(TREE_TAG);
+      this.#array_fields(tree.lefts);
+      this.#array_fields(tree.rights);
+      this.#array_fields(tree.heights);
+      this.#array_fields(tree.sizes);
+      this.#array_fields(tree.order);
+    }
+  }
+  /**
+   * Write the start of a struct: its name. Its fields are written after it.
+   *
+   * @param name The name of the struct, or `null` for no struct.
+   */
+  struct(name) {
+    if (name === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(STRUCT_TAG);
+      this.#text(name);
+    }
+  }
+  /**
+   * Write the start of a list of inputs: its length. Its inputs are written after it.
+   *
+   * @param length The length of the list, or `null` for no list.
+   */
+  list(length) {
+    if (length === null) {
+      this.#byte(NULL_TAG);
+    } else {
+      this.#byte(LIST_TAG);
+      this.#uint32(length);
+    }
+  }
+  /**
+   * The key of what was written.
+   *
+   * @returns The hash of the buffer, as an unsigned 64-bit integer.
+   */
+  key() {
+    return hash_bytes(this.#bytes.subarray(0, this.#n_bytes));
+  }
+  /**
+   * The key of what was written, as text.
+   *
+   * @returns The hash of the buffer, as 16 lower case hexadecimal digits.
+   */
+  hex() {
+    return this.key().toString(16).padStart(16, "0");
+  }
+  // Write the kind, the length and the hash of the contents of an array.
+  #array_fields(values) {
+    this.#text(dtype_of(values, false));
+    this.#uint32(values.length);
+    const hash = this.#array_hashes.hash(values);
+    const offset = this.#take(BigUint64Array.BYTES_PER_ELEMENT);
+    this.#view.setBigUint64(offset, hash, true);
+  }
+  // Write the length of a text, then its UTF-16 code units.
+  #text(text) {
+    this.#uint32(text.length);
+    const offset = this.#take(text.length * Uint16Array.BYTES_PER_ELEMENT);
+    for (let index = 0; index < text.length; index += 1) {
+      this.#view.setUint16(offset + index * Uint16Array.BYTES_PER_ELEMENT, text.charCodeAt(index), true);
+    }
+  }
+  // Write a 32-bit count.
+  #uint32(count) {
+    const offset = this.#take(Uint32Array.BYTES_PER_ELEMENT);
+    this.#view.setUint32(offset, count, true);
+  }
+  // Write a byte.
+  #byte(byte) {
+    const offset = this.#take(1);
+    this.#view.setUint8(offset, byte);
+  }
+  // Take room for some bytes at the end of the buffer, and give its offset. A buffer which is too small grows to at
+  // least twice its size, with a new view, so a writer takes its room before it reads the view.
+  #take(n_bytes) {
+    const offset = this.#n_bytes;
+    this.#n_bytes += n_bytes;
+    if (this.#n_bytes > this.#bytes.length) {
+      const bytes = new Uint8Array(Math.max(2 * this.#bytes.length, this.#n_bytes));
+      bytes.set(this.#bytes);
+      this.#bytes = bytes;
+      this.#view = new DataView(bytes.buffer);
+    }
+    return offset;
+  }
+};
+
+// src/render/utilities.ts
 function validate_graph_bands(field, bands_configuration, bands_data, axis = null) {
   const configuration_where = ["configuration", field];
   const data_where = ["data", field];
@@ -77209,6 +78446,7 @@ function push_twin_log_axis_traces(traces, options) {
   for (let cross_axis_index = 1; cross_axis_index <= n_cross_axes; cross_axis_index += 1) {
     traces.push({
       type: "scatter",
+      uid: trace_uid(`Twin ${letter} log axis`, cross_axis_index, null),
       [`${letter}axis`]: plotly_axis(letter, twin_index, { is_short: true }),
       [`${other_letter}axis`]: plotly_axis(other_letter, cross_axis_index, { is_short: true, is_forced: true }),
       hoverinfo: "skip",
@@ -78076,13 +79314,25 @@ function too_small_error(where, options) {
   );
 }
 var PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, showLink: false, staticPlot: false };
+var PLOTLY_TEMPLATE = { data: {}, layout: {} };
 function plotly_figure(traces, layout) {
   return {
     data: traces.map(purged_nulls),
-    layout: { ...purged_nulls(layout), template: { data: {}, layout: {} } },
+    layout: { ...purged_nulls(layout), template: PLOTLY_TEMPLATE },
     config: { ...PLOTLY_CONFIG },
     frames: []
   };
+}
+function trace_uid(role, item, part) {
+  const builder = new KeyBuilder(new ArrayHashes());
+  builder.string(role);
+  if (typeof item === "number") {
+    builder.number(item);
+  } else {
+    builder.string(item);
+  }
+  builder.string(part);
+  return builder.hex();
 }
 var MISSING_VALUE = /* @__PURE__ */ Symbol("missing");
 function purged_nulls(object) {
@@ -79294,6 +80544,7 @@ function bars_graph_to_figure(graph, free_size, hover_per_trace) {
   });
   const traces = [];
   push_bar_trace(traces, {
+    uid: trace_uid("Bars", null, null),
     sub_graph: bars_sub_graph(1, sub_graphs),
     basis_sub_graph: null,
     values: masked_values(values, mask, order),
@@ -79750,6 +81001,7 @@ function series_bars_graph_to_figure(graph, free_size, hover_per_trace) {
     );
     has_hovers ||= bar_hover !== null;
     const bar_trace = push_bar_trace(traces, {
+      uid: trace_uid("Series", series_index, null),
       sub_graph: bars_sub_graph(axis_index, sub_graphs),
       basis_sub_graph: null,
       values,
@@ -79929,6 +81181,7 @@ function push_bar_trace(traces, options) {
   const is_vertical = values_orientation === "VerticalValues";
   const trace = {
     type: "bar",
+    uid: options.uid,
     x: is_vertical ? bar_positions : plotly_values,
     y: is_vertical ? plotly_values : bar_positions,
     x0,
@@ -79952,6 +81205,7 @@ function push_annotations_traces(traces, options) {
   return annotations_data.map(
     (annotation_data, annotation_index) => push_annotation_traces(traces, {
       ...options,
+      role: "Annotation",
       annotation_index: annotation_index + 1,
       annotation_data
     })
@@ -79976,6 +81230,7 @@ function push_annotation_traces(traces, options) {
     const final_categorical_palette = colors.final_categorical_palette;
     for (const value of legend_labels) {
       push_annotation_legend_trace(traces, {
+        uid: trace_uid(`${options.role} legend`, options.annotation_index, value),
         color: final_categorical_palette.get(value),
         value,
         legend
@@ -79985,6 +81240,7 @@ function push_annotation_traces(traces, options) {
   const final_colors_values = colors.final_colors_values;
   const names = options.names;
   push_bar_trace(traces, {
+    uid: trace_uid(options.role, options.annotation_index, null),
     sub_graph: bars_sub_graph(-options.annotation_index, options.sub_graphs),
     basis_sub_graph: options.basis_sub_graph ?? null,
     values: order.map(() => 1),
@@ -80007,6 +81263,7 @@ function annotation_legend_labels(colors) {
 function push_annotation_legend_trace(traces, options) {
   traces.push({
     type: "bar",
+    uid: options.uid,
     x: [0],
     y: [0],
     x0: 0,
@@ -80644,6 +81901,7 @@ function distribution_graph_to_figure(graph, free_size, hover_per_trace) {
       hover,
       hover_per_trace,
       trace_index: 0,
+      distribution_index: null,
       name: distribution.name ?? "Trace",
       color: distribution.color ?? line.color,
       width: line.width,
@@ -80687,6 +81945,7 @@ function distributions_graph_to_figure(graph, free_size, hover_per_trace) {
       hover,
       hover_per_trace,
       trace_index: position,
+      distribution_index,
       name: distribution.name,
       color: distribution.color ?? line.color,
       width: line.width,
@@ -80832,6 +82091,7 @@ function distribution_trace(options) {
     y0
   };
   const showlegend = options.has_legend && name === null ? false : null;
+  const uid = trace_uid("Distribution", options.distribution_index, null);
   if (style === "CumulativeDistribution") {
     const curve = cumulative_curve(scaled_values, {
       is_descending: distribution.cumulative_descending,
@@ -80856,6 +82116,7 @@ function distribution_trace(options) {
     }
     return {
       type: "scatter",
+      uid,
       x: is_vertical ? curve.cumulative_values : curve.scaled_values,
       y: is_vertical ? curve.scaled_values : curve.cumulative_values,
       ...axes,
@@ -80882,6 +82143,7 @@ function distribution_trace(options) {
   const overlaid_places = is_one_of_many && !is_histogram ? scaled_values.map(() => is_vertical ? "X" : "Y") : null;
   return {
     type: BOX_STYLES.has(style) ? "box" : is_histogram ? "histogram" : "violin",
+    uid,
     x: is_vertical ? overlaid_places : scaled_values,
     y: is_vertical ? scaled_values : overlaid_places,
     ...axes,
@@ -81971,6 +83233,7 @@ function dendogram_trace(graph, side, dendrogram, units_per_pixel) {
   const { width, style, color } = graph.configuration[side].dendogram_line;
   return {
     type: "scatter",
+    uid: trace_uid("Dendrogram", side, null),
     x: is_vertical ? values : dendrogram.heights,
     y: is_vertical ? dendrogram.heights : values,
     xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
@@ -82003,6 +83266,7 @@ function heatmap_sides_traces(graph, drawings, dendrograms, options) {
     side_annotations(graph.data[side]).forEach((annotation_data, annotation_index) => {
       annotations_colors[side].push(
         push_annotation_traces(traces, {
+          role: `Annotation of the ${side}`,
           names: null,
           is_grid_shown: true,
           values_orientation: SIDE_VALUES_ORIENTATIONS[side],
@@ -82208,6 +83472,7 @@ function push_far_names_trace(traces, graph, drawing) {
   const anchor_letter = SIDE_LETTERS[other_side(side)];
   traces.push({
     type: "scatter",
+    uid: trace_uid("Far names", side, null),
     [`${letter}axis`]: plotly_axis(letter, far_axes.index, { is_short: true, is_forced: true }),
     [`${anchor_letter}axis`]: plotly_axis(anchor_letter, far_axes.anchor_index, {
       is_short: true,
@@ -82267,6 +83532,7 @@ function heatmap_trace(graph, drawings, colors, plot_size) {
   const final_colors_values = colors.final_colors_values;
   return {
     type: "heatmap",
+    uid: trace_uid("Heatmap", null, null),
     name: "",
     x: affine_values_at(columns.boundaries, side_units_per_pixel(graph, columns, plot_size)),
     y: affine_values_at(rows.boundaries, side_units_per_pixel(graph, rows, plot_size)),
@@ -83373,6 +84639,7 @@ function push_sizes_legend(layout, traces, options) {
     }
     traces.push({
       type: "scatter",
+      uid: trace_uid("Sizes legend", kind, entry.label),
       mode: kind === "edges" ? "lines" : "markers",
       marker,
       line,
@@ -83441,6 +84708,7 @@ function push_edge_traces(traces, options) {
     if (configured_edges.outline_width > 0) {
       traces.push({
         type: "scatter",
+        uid: trace_uid("Edges", edge_index, "outline"),
         x: edge_xs,
         y: edge_ys,
         line: { width: edge_width + 2 * configured_edges.outline_width, color: configured_edges.outline_color },
@@ -83452,6 +84720,7 @@ function push_edge_traces(traces, options) {
     }
     traces.push({
       type: "scatter",
+      uid: trace_uid("Edges", edge_index, null),
       x: edge_xs,
       y: edge_ys,
       line: {
@@ -83679,6 +84948,7 @@ function push_points_trace(traces, options) {
     });
   }
   const point_numbers = scaled_points_xs.values.map((_value, index) => index + 1);
+  const points_uid = (is_clamped) => trace_uid(configured_points.legend_group, name, is_clamped ? "clamped" : null);
   const part_trace = (part_numbers, part_mask, is_clamped) => {
     const angles = is_clamped ? masked_values(
       x_clamping_per_point.map(
@@ -83689,6 +84959,7 @@ function push_points_trace(traces, options) {
     ) : null;
     return {
       type: "scatter",
+      uid: points_uid(is_clamped),
       x: plotly_axis_values(
         scaled_points_xs.scale_configuration,
         masked_values(scaled_points_xs.values, part_mask, order)
@@ -83756,6 +85027,7 @@ function push_points_trace(traces, options) {
   } else {
     traces.push({
       type: "scatter",
+      uid: points_uid(false),
       x: [MISSING_VALUE],
       y: [MISSING_VALUE],
       marker: {
@@ -83800,9 +85072,11 @@ function line_graph_to_figure(graph, free_size, hover_per_trace) {
   const fill = line.is_filled ? fill_to_bottom_mode(traces, {
     y_axis: configuration.y_axis,
     scaled_points_xs: shown_points_xs,
-    scaled_ys_range: scaled_points_ys.range
+    scaled_ys_range: scaled_points_ys.range,
+    line_index: null
   }) : null;
   push_line_trace(traces, {
+    line_index: null,
     scaled_points_xs: shown_points_xs,
     scaled_points_ys: shown_points_ys,
     hover,
@@ -83958,7 +85232,8 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace) {
       fill = fill_to_bottom_mode(traces, {
         y_axis: configuration.y_axis,
         scaled_points_xs: line_points_xs,
-        scaled_ys_range
+        scaled_ys_range,
+        line_index
       });
     } else {
       fill = line_position === 0 ? "tozeroy" : "tonexty";
@@ -83968,6 +85243,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace) {
     const hover = line_hover === null && points_hover === null ? null : (position) => parts_hover(line_hover, points_hover?.(position) ?? null);
     has_hovers ||= hover !== null;
     push_line_trace(traces, {
+      line_index,
       scaled_points_xs: line_points_xs,
       scaled_points_ys: line_points_ys,
       hover,
@@ -84134,6 +85410,7 @@ function fill_to_bottom_mode(traces, options) {
   const far_scaled_ys_range = far_range(scaled_ys_range, y_axis.scale, { spans: FAR_TRACE_RANGE_SPANS });
   traces.push({
     type: "scatter",
+    uid: trace_uid("Line", options.line_index, "baseline"),
     x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
     y: scaled_points_xs.values.map(() => far_scaled_ys_range.minimum),
     mode: "lines",
@@ -84164,6 +85441,7 @@ function push_line_trace(traces, options) {
   }
   traces.push({
     type: "scatter",
+    uid: trace_uid("Line", options.line_index, null),
     x: plotly_axis_values(scaled_points_xs.scale_configuration, scaled_points_xs.values),
     y: plotly_axis_values(scaled_points_ys.scale_configuration, scaled_points_ys.values),
     hoverinfo: "none",
@@ -84571,6 +85849,11 @@ function graph_to_figure(graph, options = {}) {
   return graph_to_labeled_figure(graph, options, null, /* @__PURE__ */ new Map());
 }
 function graph_to_labeled_figure(graph, options, labels, hover_per_trace) {
+  const figure = kind_figure(graph, options, labels, hover_per_trace);
+  figure.layout["uirevision"] = figure_uirevision(graph);
+  return figure;
+}
+function kind_figure(graph, options, labels, hover_per_trace) {
   const placement = options.placement;
   const free_size = options.size ?? null;
   if (free_size !== null) {
@@ -84593,6 +85876,32 @@ function graph_to_labeled_figure(graph, options, labels, hover_per_trace) {
     return any_distribution_graph_to_figure(graph, free_size, hover_per_trace);
   }
   throw not_drawn_graph_error();
+}
+function figure_uirevision(graph) {
+  let axes;
+  let values_orientation = null;
+  if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
+    axes = [graph.configuration.x_axis, graph.configuration.y_axis];
+  } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
+    axes = [graph.configuration.value_axis, graph.configuration.bar_axis];
+    values_orientation = graph.configuration.values_orientation;
+  } else if (graph instanceof DistributionGraph) {
+    axes = [graph.configuration.value_axis, graph.configuration.density_axis];
+    values_orientation = graph.configuration.distribution.values_orientation;
+  } else if (graph instanceof DistributionsGraph) {
+    axes = [graph.configuration.value_axis, graph.configuration.density_axis, graph.configuration.series_axis];
+    values_orientation = graph.configuration.distribution.values_orientation;
+  } else {
+    axes = [];
+  }
+  const builder = new KeyBuilder(new ArrayHashes());
+  builder.string(graph.kind);
+  for (const axis of axes) {
+    builder.string(axis.scale.log_base);
+  }
+  builder.string(values_orientation);
+  write_key(graph.data, builder);
+  return builder.hex();
 }
 function point_labels_annotations(graph, options, labels, shown_annotations) {
   const layout = graph_to_labeled_figure(graph, options, labels, /* @__PURE__ */ new Map()).layout;
@@ -84623,197 +85932,6 @@ function validate_free_size(free_size) {
     }
   }
 }
-
-// src/render/keys.ts
-var KEY_FORMAT_VERSION = 1;
-var NULL_TAG = 0;
-var NUMBER_TAG = 1;
-var STRING_TAG = 2;
-var BOOLEAN_TAG = 3;
-var ARRAY_TAG = 4;
-var MATRIX_TAG = 5;
-var TREE_TAG = 6;
-var LAYOUT_CODES = {
-  row_major: 0,
-  column_major: 1
-};
-var INITIAL_KEY_BYTES = 256;
-var ArrayHashes = class {
-  #hash_per_array = /* @__PURE__ */ new Map();
-  /**
-   * The hash of the contents of an array: the bytes of a typed array, the strings of an array of strings (see
-   * `hash_strings`), or a byte for each element of a mask (1 for true, 0 for false).
-   *
-   * @param values The array.
-   * @returns The hash of its contents.
-   */
-  hash(values) {
-    let hash = this.#hash_per_array.get(values);
-    if (hash === void 0) {
-      hash = contents_hash(values);
-      this.#hash_per_array.set(values, hash);
-    }
-    return hash;
-  }
-};
-function contents_hash(values) {
-  switch (dtype_of(values, false)) {
-    case "string":
-      return hash_strings(values);
-    case "bool":
-      return hash_bytes(Uint8Array.from(values, (flag) => flag ? 1 : 0));
-    default:
-      return hash_bytes(values);
-  }
-}
-var KeyBuilder = class {
-  #array_hashes;
-  #bytes = new Uint8Array(INITIAL_KEY_BYTES);
-  #view = new DataView(this.#bytes.buffer);
-  #n_bytes = 0;
-  /**
-   * Construct a builder which has written the version of the key format.
-   *
-   * @param array_hashes The hashes of the arrays, which the render shares among its keys.
-   */
-  constructor(array_hashes) {
-    this.#array_hashes = array_hashes;
-    this.#uint32(KEY_FORMAT_VERSION);
-  }
-  /**
-   * Write a number, by its Float64 bits (so -0 isn't 0).
-   *
-   * @param value The number, or `null`.
-   */
-  number(value) {
-    if (value === null) {
-      this.#byte(NULL_TAG);
-    } else {
-      this.#byte(NUMBER_TAG);
-      const offset = this.#take(Float64Array.BYTES_PER_ELEMENT);
-      this.#view.setFloat64(offset, value, true);
-    }
-  }
-  /**
-   * Write a string: its length, then its UTF-16 code units.
-   *
-   * @param value The string, or `null`.
-   */
-  string(value) {
-    if (value === null) {
-      this.#byte(NULL_TAG);
-    } else {
-      this.#byte(STRING_TAG);
-      this.#text(value);
-    }
-  }
-  /**
-   * Write a boolean.
-   *
-   * @param value The boolean, or `null`.
-   */
-  boolean(value) {
-    if (value === null) {
-      this.#byte(NULL_TAG);
-    } else {
-      this.#byte(BOOLEAN_TAG);
-      this.#byte(value ? 1 : 0);
-    }
-  }
-  /**
-   * Write an array: its kind (its dtype, as the wire names it), its length and the hash of its contents.
-   *
-   * @param values The array, or `null`.
-   */
-  array(values) {
-    if (values === null) {
-      this.#byte(NULL_TAG);
-    } else {
-      this.#byte(ARRAY_TAG);
-      this.#array_fields(values);
-    }
-  }
-  /**
-   * Write a matrix: its numbers of rows and columns, its layout, then its values as an array.
-   *
-   * @param matrix The matrix, or `null`.
-   */
-  matrix(matrix) {
-    if (matrix === null) {
-      this.#byte(NULL_TAG);
-    } else {
-      this.#byte(MATRIX_TAG);
-      this.#uint32(matrix.rows);
-      this.#uint32(matrix.columns);
-      this.#byte(LAYOUT_CODES[matrix.layout]);
-      this.#array_fields(matrix.values);
-    }
-  }
-  /**
-   * Write the arrays of a tree, each as an array: its lefts, rights, heights, sizes and order.
-   *
-   * @param tree The tree, or `null`.
-   */
-  tree(tree) {
-    if (tree === null) {
-      this.#byte(NULL_TAG);
-    } else {
-      this.#byte(TREE_TAG);
-      this.#array_fields(tree.lefts);
-      this.#array_fields(tree.rights);
-      this.#array_fields(tree.heights);
-      this.#array_fields(tree.sizes);
-      this.#array_fields(tree.order);
-    }
-  }
-  /**
-   * The key of what was written.
-   *
-   * @returns The hash of the buffer, as an unsigned 64-bit integer.
-   */
-  key() {
-    return hash_bytes(this.#bytes.subarray(0, this.#n_bytes));
-  }
-  // Write the kind, the length and the hash of the contents of an array.
-  #array_fields(values) {
-    this.#text(dtype_of(values, false));
-    this.#uint32(values.length);
-    const hash = this.#array_hashes.hash(values);
-    const offset = this.#take(BigUint64Array.BYTES_PER_ELEMENT);
-    this.#view.setBigUint64(offset, hash, true);
-  }
-  // Write the length of a text, then its UTF-16 code units.
-  #text(text) {
-    this.#uint32(text.length);
-    const offset = this.#take(text.length * Uint16Array.BYTES_PER_ELEMENT);
-    for (let index = 0; index < text.length; index += 1) {
-      this.#view.setUint16(offset + index * Uint16Array.BYTES_PER_ELEMENT, text.charCodeAt(index), true);
-    }
-  }
-  // Write a 32-bit count.
-  #uint32(count) {
-    const offset = this.#take(Uint32Array.BYTES_PER_ELEMENT);
-    this.#view.setUint32(offset, count, true);
-  }
-  // Write a byte.
-  #byte(byte) {
-    const offset = this.#take(1);
-    this.#view.setUint8(offset, byte);
-  }
-  // Take room for some bytes at the end of the buffer, and give its offset. A buffer which is too small grows to at
-  // least twice its size, with a new view, so a writer takes its room before it reads the view.
-  #take(n_bytes) {
-    const offset = this.#n_bytes;
-    this.#n_bytes += n_bytes;
-    if (this.#n_bytes > this.#bytes.length) {
-      const bytes = new Uint8Array(Math.max(2 * this.#bytes.length, this.#n_bytes));
-      bytes.set(this.#bytes);
-      this.#bytes = bytes;
-      this.#view = new DataView(bytes.buffer);
-    }
-    return offset;
-  }
-};
 
 // src/render/heatmap_placement.ts
 var HEATMAP_SIDES3 = ["rows", "columns"];
@@ -85267,7 +86385,6 @@ function error_box(kind, path, message) {
 }
 
 // src/render/show_graph.ts
-var AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
 var INVALID_GRAPH_KIND = "The graph is invalid.";
 var FONT_LOAD_KIND = "A font of the graph can't be loaded.";
 var INTERNAL_KIND = "Internal error.";
@@ -85321,11 +86438,14 @@ async function show_graph_placing_labels(element, graph, options, place) {
     hover_per_trace.clear();
     return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
   };
-  const first_figure = sized_figure(shown_size);
-  replaced_graph?.();
+  let shown_figure = sized_figure(shown_size);
+  const is_reacting = replaced_graph?.plotly === plotly;
+  replaced_graph?.replace(!is_reacting);
   hide_error(element);
-  const drawn = plotly.newPlot(element, first_figure);
+  const drawn = is_reacting ? plotly.react(element, plotly_copy(shown_figure)) : plotly.newPlot(element, plotly_copy(shown_figure));
   const plotly_element = element;
+  let is_closed = false;
+  let is_replaced = false;
   let is_hover_shown = false;
   const hide_hover = () => {
     if (is_hover_shown) {
@@ -85353,54 +86473,40 @@ async function show_graph_placing_labels(element, graph, options, place) {
     ["plotly_hover", show_hover],
     ["plotly_unhover", hide_hover]
   ];
-  const show_annotations = (annotations) => {
-    void plotly.react(element, {
-      data: [...plotly_element.data],
-      layout: { ...plotly_element.layout, annotations }
-    });
+  const draw_again = () => {
+    void plotly.react(element, plotly_copy(shown_figure)).then(follow_plotly);
   };
-  const show_labels_of_shown_traces = () => {
-    const annotations = plotly_element.layout["annotations"];
-    let changed_annotations = null;
-    for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
-      const is_shown = is_trace_shown(plotly_element.data[trace_index]);
-      const annotation = annotations[annotation_index];
-      if ((annotation["visible"] ?? true) !== is_shown) {
-        changed_annotations ??= [...annotations];
-        changed_annotations[annotation_index] = { ...annotation, visible: is_shown };
-      }
-    }
-    if (changed_annotations !== null) {
-      show_annotations(changed_annotations);
-    }
-  };
-  handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
-  const changed_axes = /* @__PURE__ */ new Set();
-  const kept_axis_range = (axis) => changed_axes.has(axis) ? labels_range(plotly_element.layout, axis) : null;
-  const follow_axes_ranges = (event) => {
-    let has_ranges = false;
-    for (const path of Object.keys(event)) {
-      const axis = AXIS_RANGE_PATH.exec(path)?.[1];
-      if (axis !== void 0) {
-        changed_axes.add(axis);
-        has_ranges = true;
-      }
-    }
+  const follow_plotly = () => {
     const placed = labels.placed;
-    if (!has_ranges || placed === null) {
+    if (is_closed || placed === null) {
       return;
     }
+    const shown_annotations = shown_figure.layout["annotations"];
+    let annotations = null;
     const xs_range = labels_range(plotly_element.layout, "xaxis");
     const ys_range = labels_range(plotly_element.layout, "yaxis");
     if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
       labels.shown_ranges = [xs_range, ys_range];
-      const annotations = plotly_element.layout["annotations"];
-      show_annotations(
-        point_labels_annotations(graph, { ...figure_options, size: shown_size }, labels, annotations)
-      );
+      const options2 = { ...figure_options, size: shown_size };
+      const placed_annotations = point_labels_annotations(graph, options2, labels, shown_annotations);
+      if (!are_same_offsets(placed_annotations, shown_annotations, labels.trace_per_label_annotation.keys())) {
+        annotations = placed_annotations;
+      }
+    }
+    for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
+      const is_shown = is_trace_shown(plotly_element.data[trace_index]);
+      const annotation = (annotations ?? shown_annotations)[annotation_index];
+      if ((annotation["visible"] ?? true) !== is_shown) {
+        annotations ??= [...shown_annotations];
+        annotations[annotation_index] = { ...annotation, visible: is_shown };
+      }
+    }
+    if (annotations !== null) {
+      shown_figure = { ...shown_figure, layout: { ...shown_figure.layout, annotations } };
+      draw_again();
     }
   };
-  handlers.push(["plotly_relayout", follow_axes_ranges]);
+  handlers.push(["plotly_restyle", follow_plotly], ["plotly_relayout", follow_plotly]);
   for (const [event_name, handler] of handlers) {
     plotly_element.on(event_name, handler);
   }
@@ -85411,22 +86517,15 @@ async function show_graph_placing_labels(element, graph, options, place) {
     if (size.width !== shown_size.width || size.height !== shown_size.height) {
       shown_size = size;
       hide_hover();
-      if (labels.placed !== null) {
-        labels.shown_ranges = [kept_axis_range("xaxis"), kept_axis_range("yaxis")];
-      }
-      const figure = sized_figure(size);
-      keep_traces_visibility(figure, plotly_element.data, labels.trace_per_label_annotation);
-      keep_axes_ranges(figure, plotly_element.layout, changed_axes);
-      void plotly.react(element, figure);
+      shown_figure = sized_figure(size);
+      draw_again();
     }
   };
   const observer = new ResizeObserver(() => {
     frame_request ??= requestAnimationFrame(draw_resized);
   });
   observer.observe(element);
-  let is_closed = false;
-  let is_replaced = false;
-  const stop = () => {
+  const stop = (is_purged) => {
     is_closed = true;
     observer.disconnect();
     if (frame_request !== null) {
@@ -85436,13 +86535,18 @@ async function show_graph_placing_labels(element, graph, options, place) {
     for (const [event_name, handler] of handlers) {
       plotly_element.removeListener(event_name, handler);
     }
-    plotly.purge(element);
+    if (is_purged) {
+      plotly.purge(element);
+    }
   };
-  const replace = () => {
-    is_replaced = true;
-    stop();
+  const element_graph = {
+    plotly,
+    replace: (is_purged) => {
+      is_replaced = true;
+      stop(is_purged);
+    }
   };
-  shown_graphs.set(element, replace);
+  shown_graphs.set(element, element_graph);
   const shown_graph = {
     close() {
       if (is_replaced) {
@@ -85453,17 +86557,18 @@ async function show_graph_placing_labels(element, graph, options, place) {
       }
       shown_graphs.delete(element);
       hide_error(element);
-      stop();
+      stop(true);
     }
   };
   try {
     await drawn;
   } catch (error) {
-    if (shown_graphs.get(element) === replace) {
+    if (shown_graphs.get(element) === element_graph) {
       shown_graph.close();
     }
     throw error;
   }
+  follow_plotly();
   return shown_graph;
 }
 function show_error(element, error) {
@@ -85532,22 +86637,27 @@ function is_trace_shown(trace) {
       throw new Error(`invalid visible of a Plotly trace: ${JSON.stringify(visible)}`);
   }
 }
-function keep_traces_visibility(figure, shown_traces, trace_per_label_annotation) {
-  if (shown_traces.length !== figure.data.length) {
-    throw new Error("internal error: the figure drawn again has another number of traces");
+function plotly_copy(figure) {
+  const layout_entries = Object.entries(figure.layout).map(
+    ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)]
+  );
+  return {
+    data: figure.data.map((trace) => copied_objects(trace, false)),
+    layout: Object.fromEntries(layout_entries),
+    config: { ...figure.config },
+    frames: [...figure.frames]
+  };
+}
+function copied_objects(value, is_array_copied) {
+  if (Array.isArray(value)) {
+    return is_array_copied ? value.map((item) => copied_objects(item, true)) : value;
   }
-  shown_traces.forEach((shown_trace, trace_index) => {
-    const visible = shown_trace["visible"];
-    if (visible !== void 0) {
-      figure.data[trace_index]["visible"] = visible;
-    }
-  });
-  const annotations = figure.layout["annotations"];
-  for (const [annotation_index, trace_index] of trace_per_label_annotation) {
-    if (!is_trace_shown(figure.data[trace_index])) {
-      annotations[annotation_index]["visible"] = false;
-    }
+  if (typeof value !== "object" || value === null || ArrayBuffer.isView(value)) {
+    return value;
   }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, copied_objects(item, is_array_copied)])
+  );
 }
 function layout_axis_range(layout, axis) {
   const range = layout[axis]?.["range"];
@@ -85563,15 +86673,17 @@ function labels_range(layout, axis) {
   }
   return { minimum, maximum };
 }
-function keep_axes_ranges(figure, shown_layout, changed_axes) {
-  for (const axis of changed_axes) {
-    const figure_axis = figure.layout[axis];
-    if (figure_axis === void 0) {
-      throw new Error(`internal error: the figure drawn again has no ${axis}`);
+function are_same_offsets(annotations, other_annotations, label_annotations) {
+  for (const annotation_index of label_annotations) {
+    const annotation = annotations[annotation_index];
+    const other_annotation = other_annotations[annotation_index];
+    for (const field of ["ax", "ay", "xshift", "yshift"]) {
+      if (annotation[field] !== other_annotation[field]) {
+        return false;
+      }
     }
-    figure_axis["range"] = [...layout_axis_range(shown_layout, axis)];
-    figure_axis["autorange"] = false;
   }
+  return true;
 }
 function hover_layer(element) {
   return plotly_part(element, "g.hoverlayer");

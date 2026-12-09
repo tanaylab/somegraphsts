@@ -46,23 +46,40 @@ type PlotlyCall = readonly [string, ...unknown[]];
 // A figure which Plotly's react draws.
 type ReactFigure = Parameters<PlotlyLibrary["react"]>[1];
 
-// A stub Plotly, which records its calls. As Plotly, it keeps the traces and the layout it shows in the element.
+// A stub Plotly, which records its calls, with a copy of each figure as it was given. As Plotly, it keeps the traces
+// and the layout it shows in the element, which are the objects it was given. It keeps the user's view (see
+// `StubElement`) only through a react of the same `uirevision`: it gives each axis the range which the user changed,
+// and each trace the visibility which the user changed, by its `uid`. Any other draw forgets the user's view.
 function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
-    const show_figure = (element: HTMLElement, figure: ReactFigure): void => {
+    const show_figure = (element: HTMLElement, figure: ReactFigure, is_reacting: boolean): void => {
         const stub_element = element as unknown as StubElement;
+        if (is_reacting && figure.layout["uirevision"] === stub_element.layout["uirevision"]) {
+            for (const [axis, range] of stub_element.user_ranges) {
+                Object.assign(figure.layout[axis] as PlotlyObject, { range: [...range], autorange: false });
+            }
+            for (const trace of figure.data) {
+                const uid = trace["uid"] as string;
+                if (stub_element.user_visibles.has(uid)) {
+                    trace["visible"] = stub_element.user_visibles.get(uid);
+                }
+            }
+        } else {
+            stub_element.user_ranges.clear();
+            stub_element.user_visibles.clear();
+        }
         stub_element.data = figure.data;
         stub_element.layout = figure.layout;
     };
     return {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
         newPlot: (element: HTMLElement, figure: PlotlyFigure) => {
-            calls.push(["newPlot", figure]);
-            show_figure(element, figure);
+            calls.push(["newPlot", structuredClone(figure)]);
+            show_figure(element, figure, false);
             return Promise.resolve();
         },
         react: (element: HTMLElement, figure: ReactFigure) => {
-            calls.push(["react", figure]);
-            show_figure(element, figure);
+            calls.push(["react", structuredClone(figure)]);
+            show_figure(element, figure, true);
             return Promise.resolve();
         },
         purge: () => {
@@ -85,13 +102,16 @@ function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
 type Handler = (event: unknown) => void;
 
 // A stub element of a page: its client size and position, the parts of the figure Plotly drew in it (each named by its
-// selector), the traces and the layout Plotly shows in it, and the handlers of Plotly's events. It holds the nodes of
-// an error box as a stub node does.
+// selector), the traces and the layout Plotly shows in it, the user's view (the range of each axis which the user
+// changed, and the visibility of each trace which the user changed, by its `uid`), and the handlers of Plotly's events.
+// It holds the nodes of an error box as a stub node does.
 class StubElement extends StubNode {
     client_width: number;
     client_height: number;
     data: PlotlyObject[] = [];
     layout: PlotlyObject = {};
+    readonly user_ranges = new Map<string, readonly [number, number]>();
+    readonly user_visibles = new Map<string, unknown>();
     readonly handlers = new Map<string, Handler[]>();
     readonly parts = new Map<string, { readonly selector: string }>([
         ["g.hoverlayer", { selector: "g.hoverlayer" }],
@@ -241,34 +261,21 @@ function the_observer(): StubResizeObserver {
     return observers[0] as StubResizeObserver;
 }
 
-// The traces and the layout which Plotly shows in an element now.
-function shown_figure(element: StubElement): ReactFigure {
-    return { data: element.data, layout: element.layout };
-}
-
-// Expect the calls of the stub Plotly to be a single react, which shows the `annotations` in the `shown` figure. Its
-// figure has the same traces, and the same objects in the other attributes of the layout, without a configuration and
-// frames.
+// Expect the calls of the stub Plotly to be a single react, of the built `figure` with the `annotations`. A label
+// update reacts with the figure as it was built, never with what Plotly shows.
 function assert_annotations_react(
     calls: readonly PlotlyCall[],
-    shown: ReactFigure,
+    figure: PlotlyFigure,
     annotations: readonly PlotlyObject[],
 ): void {
-    assert.equal(calls.length, 1);
-    const [call_name, figure] = calls[0] as readonly [string, ReactFigure];
-    assert.equal(call_name, "react");
-    assert.deepEqual(Object.keys(figure).sort(), ["data", "layout"]);
-    assert.equal(figure.data.length, shown.data.length);
-    figure.data.forEach((trace, trace_index) => {
-        assert.equal(trace, shown.data[trace_index]);
+    assert.deepEqual(calls, [["react", { ...figure, layout: { ...figure.layout, annotations } }]]);
+}
+
+// Wait until the promises of the draws so far settle, and what follows them is done.
+async function settled(): Promise<void> {
+    await new Promise((resolve) => {
+        setImmediate(resolve);
     });
-    assert.deepEqual(Object.keys(figure.layout).sort(), Object.keys(shown.layout).sort());
-    for (const [key, value] of Object.entries(figure.layout)) {
-        if (key !== "annotations") {
-            assert.equal(value, shown.layout[key]);
-        }
-    }
-    assert.deepEqual(figure.layout["annotations"], annotations);
 }
 
 describe("show_graph", () => {
@@ -348,6 +355,69 @@ describe("show_graph", () => {
         assert.throws(() => {
             shown.close();
         }, new Error("can't close a shown graph twice"));
+    });
+
+    it("draws a graph shown next by the same plotly.js over the shown one, without removing it", async () => {
+        const calls: PlotlyCall[] = [];
+        const plotly = stub_plotly(calls);
+        const element = new StubElement(640, 480);
+        const graph = fixture_graph("points");
+        const shown = await show_graph(element.element, graph, { plotly });
+        const [observer] = observers;
+        const next_graph = fixture_graph("points.continuous.log2.legend.width");
+        const next_shown = await show_graph(element.element, next_graph, { plotly });
+        assert.deepEqual(calls, [
+            ["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })],
+            ["react", graph_to_figure(next_graph, { size: { width: 640, height: 480 } })],
+        ]);
+        assert.equal(observer?.observed, null);
+        assert.equal(observers[1]?.observed, element);
+        assert.throws(() => {
+            shown.close();
+        }, new Error("can't close a shown graph which another show_graph replaced"));
+        next_shown.close();
+        assert.deepEqual(calls.slice(2), [["purge"]]);
+    });
+
+    it("draws a graph shown next by another plotly.js after removing the shown one", async () => {
+        const calls: PlotlyCall[] = [];
+        const element = new StubElement(640, 480);
+        await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly(calls) });
+        await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly(calls) });
+        assert.deepEqual(
+            calls.map(([name]) => name),
+            ["newPlot", "purge", "newPlot"],
+        );
+    });
+
+    it("gives Plotly a copy of each object it may change, with the shared template and data arrays", async () => {
+        const calls: PlotlyCall[] = [];
+        const element = new StubElement(640, 480);
+        const graph = fixture_graph("points.labels");
+        await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+        const drawn_layout = element.layout;
+        const drawn_trace = element.data[0] as PlotlyObject;
+        const drawn_x_axis = drawn_layout["xaxis"] as PlotlyObject;
+        const [low, high] = drawn_x_axis["range"] as readonly [number, number];
+        // A zoom, which Plotly writes into the layout it was given.
+        drawn_x_axis["range"] = [low, (low + high) / 2];
+        element.user_ranges.set("xaxis", [low, (low + high) / 2]);
+        element.emit("plotly_relayout", { "xaxis.range": [low, (low + high) / 2] });
+        assert.deepEqual(
+            calls.map(([name]) => name),
+            ["newPlot", "react"],
+        );
+        const [, reacted] = calls[1] as readonly [string, PlotlyFigure];
+        assert.deepEqual((reacted.layout["xaxis"] as PlotlyObject)["range"], [low, high]);
+        assert.notEqual(element.layout, drawn_layout);
+        assert.notEqual(element.layout["xaxis"], drawn_x_axis);
+        assert.notEqual(element.layout["annotations"], drawn_layout["annotations"]);
+        assert.equal(element.layout["template"], drawn_layout["template"]);
+        const trace = element.data[0] as PlotlyObject;
+        assert.notEqual(trace, drawn_trace);
+        assert.notEqual(trace["marker"], drawn_trace["marker"]);
+        assert.equal(trace["x"], drawn_trace["x"]);
+        assert.equal(trace["customdata"], drawn_trace["customdata"]);
     });
 
     describe("with errors", () => {
@@ -502,6 +572,42 @@ describe("show_graph", () => {
             assert.throws(() => {
                 shown.close();
             }, new Error("can't close a shown graph which another show_graph replaced"));
+        });
+
+        it("closes a graph which Plotly fails to draw over the shown one, and shows the error alone", async () => {
+            const calls: PlotlyCall[] = [];
+            const plotly: PlotlyLibrary = {
+                ...stub_plotly(calls),
+                react: () => {
+                    calls.push(["react"]);
+                    return Promise.reject(new Error("can't draw"));
+                },
+            };
+            const element = new StubElement(640, 480);
+            const shown = await show_graph(element.element, fixture_graph("points"), { plotly });
+            const error = await thrown_error(element, fixture_graph("points"), { plotly });
+            assert.deepEqual(error, new Error("can't draw"));
+            assert.deepEqual(
+                calls.map(([name]) => name),
+                ["newPlot", "react", "purge"],
+            );
+            assert.deepEqual(box_lines(element.children[0]), [
+                "This graph can't be drawn",
+                "Internal error.",
+                "can't draw",
+            ]);
+            assert.deepEqual(
+                observers.map((observer) => observer.observed),
+                [null, null],
+            );
+            assert.throws(() => {
+                shown.close();
+            }, new Error("can't close a shown graph which another show_graph replaced"));
+            await show_graph(element.element, fixture_graph("points"), { plotly });
+            assert.deepEqual(
+                calls.map(([name]) => name),
+                ["newPlot", "react", "purge", "newPlot"],
+            );
         });
 
         describe("of overlapping calls on an element", () => {
@@ -817,8 +923,21 @@ describe("show_graph", () => {
 
         // Change the visibility of a trace, as a click on the legend does.
         function restyle_trace(element: StubElement, trace_index: number, visible: unknown): void {
-            (element.data[trace_index] as PlotlyObject)["visible"] = visible;
+            const trace = element.data[trace_index] as PlotlyObject;
+            trace["visible"] = visible;
+            element.user_visibles.set(trace["uid"] as string, visible);
             element.emit("plotly_restyle", [{ visible: [visible] }, [trace_index]]);
+        }
+
+        // The annotations of a figure, with some of them shown or hidden.
+        function visible_annotations(
+            figure: PlotlyFigure,
+            annotation_indices: readonly number[],
+            is_visible: boolean,
+        ): PlotlyObject[] {
+            return (figure.layout["annotations"] as readonly PlotlyObject[]).map((annotation, annotation_index) =>
+                annotation_indices.includes(annotation_index) ? { ...annotation, visible: is_visible } : annotation,
+            );
         }
 
         it("shows the labels of a trace only while the trace is shown", async () => {
@@ -830,25 +949,20 @@ describe("show_graph", () => {
             const bar_trace = category_trace(figure, "Bar");
             const bar_annotations = labels_annotations(figure, ["B", "H"]);
             assert.equal(bar_annotations.length, 2);
-            // The annotations of a shown figure, with the labels of "Bar" shown or hidden.
-            const bar_visible_annotations = (shown: ReactFigure, is_visible: boolean): PlotlyObject[] =>
-                (shown.layout["annotations"] as readonly PlotlyObject[]).map((annotation, annotation_index) =>
-                    bar_annotations.includes(annotation_index) ? { ...annotation, visible: is_visible } : annotation,
-                );
 
-            const shown = shown_figure(element);
             restyle_trace(element, bar_trace, "legendonly");
-            assert_annotations_react(calls.slice(1), shown, bar_visible_annotations(shown, false));
+            assert_annotations_react(calls.slice(1), figure, visible_annotations(figure, bar_annotations, false));
             restyle_trace(element, bar_trace, false);
             assert.equal(calls.length, 2);
-            const hidden = shown_figure(element);
             restyle_trace(element, bar_trace, true);
-            assert_annotations_react(calls.slice(2), hidden, bar_visible_annotations(hidden, true));
+            assert_annotations_react(calls.slice(2), figure, visible_annotations(figure, bar_annotations, true));
             restyle_trace(element, category_trace(figure, "Foo"), undefined);
+            assert.equal(calls.length, 3);
+            await settled();
             assert.equal(calls.length, 3);
         });
 
-        it("keeps a hidden trace and its labels hidden when the figure is drawn again", async () => {
+        it("hides the labels of a trace which Plotly keeps hidden when the figure is drawn again", async () => {
             const calls: PlotlyCall[] = [];
             const graph = labeled_categories_graph();
             const element = new StubElement(640, 480);
@@ -859,16 +973,15 @@ describe("show_graph", () => {
             element.client_width = 700;
             the_observer().trigger();
             run_frames();
-            (figure.data[bar_trace] as PlotlyObject)["visible"] = "legendonly";
-            const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
-            for (const annotation_index of labels_annotations(figure, ["B", "H"])) {
-                (annotations[annotation_index] as PlotlyObject)["visible"] = false;
-            }
+            await settled();
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
-                ["newPlot", "react", "react"],
+                ["newPlot", "react", "react", "react"],
             );
             assert.deepEqual(calls[2], ["react", figure]);
+            const bar_annotations = labels_annotations(figure, ["B", "H"]);
+            assert_annotations_react(calls.slice(3), figure, visible_annotations(figure, bar_annotations, false));
+            assert.equal((element.data[bar_trace] as PlotlyObject)["visible"], "legendonly");
         });
 
         it("rejects an invalid visibility of a trace", async () => {
@@ -925,7 +1038,7 @@ describe("show_graph", () => {
         }
 
         // Show other ranges on some axes, as a zoom, a pan or a reset does: Plotly changes them in the layout which it
-        // shows in the element, and then emits the `event` of the relayout.
+        // shows in the element, keeps them as the user's view, and then emits the `event` of the relayout.
         function relayout_ranges(
             element: StubElement,
             ranges: Readonly<Record<string, readonly [number, number]>>,
@@ -933,6 +1046,7 @@ describe("show_graph", () => {
         ): void {
             for (const [axis, range] of Object.entries(ranges)) {
                 (element.layout[axis] as PlotlyObject)["range"] = [...range];
+                element.user_ranges.set(axis, range);
             }
             element.emit("plotly_relayout", event);
         }
@@ -1018,16 +1132,15 @@ describe("show_graph", () => {
                 assert.equal(n_shown_placements, 1);
                 const figure = graph_to_figure(graph, { size });
 
-                const shown = shown_figure(element);
                 const [[xs_range, ys_range], n_zoomed_placements] = counting_placements(() =>
                     zoom_middle(element, figure),
                 );
                 assert.equal(n_zoomed_placements, 1);
-                const zoomed_annotations = fresh_annotations(graph, size, [xs_range, ys_range], shown);
-                assert_annotations_react(calls.slice(1), shown, zoomed_annotations);
-                assert.deepEqual(changed_fields(shown, zoomed_annotations), fields);
+                const zoomed_annotations = fresh_annotations(graph, size, [xs_range, ys_range], figure);
+                assert_annotations_react(calls.slice(1), figure, zoomed_annotations);
+                assert.deepEqual(changed_fields(figure, zoomed_annotations), fields);
 
-                const zoomed = shown_figure(element);
+                const zoomed = { ...figure, layout: { ...figure.layout, annotations: zoomed_annotations } };
                 const span = xs_range.maximum - xs_range.minimum;
                 const panned_xs = [xs_range.minimum + span / 2, xs_range.maximum + span / 2] as const;
                 const [, n_panned_placements] = counting_placements(() => {
@@ -1036,7 +1149,7 @@ describe("show_graph", () => {
                 assert.equal(n_panned_placements, 1);
                 assert_annotations_react(
                     calls.slice(2),
-                    zoomed,
+                    figure,
                     fresh_annotations(graph, size, [scaled_range(panned_xs), ys_range], zoomed),
                 );
             }
@@ -1061,6 +1174,26 @@ describe("show_graph", () => {
             );
         });
 
+        it("draws nothing again when the labels placed again keep their offsets", () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            let n_placements = 0;
+            // Place each label at the same offsets, whatever the ranges.
+            const fixed_place: PointLabelsPlacer = (inputs) => {
+                n_placements += 1;
+                const n_labels = inputs.standoff_per_label.length;
+                return [new Array<number>(n_labels).fill(10), new Array<number>(n_labels).fill(-10)];
+            };
+            void show_graph_placing_labels(element.element, graph, { plotly: stub_plotly(calls) }, fixed_place);
+            zoom_middle(element, graph_to_figure(graph, { size }));
+            assert.equal(n_placements, 2);
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot"],
+            );
+        });
+
         it("places the labels for the full ranges on a reset", async () => {
             const calls: PlotlyCall[] = [];
             const graph = points_graph("points.labels");
@@ -1068,15 +1201,12 @@ describe("show_graph", () => {
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const figure = graph_to_figure(graph, { size });
             zoom_middle(element, figure);
-            const zoomed = shown_figure(element);
             relayout_ranges(
                 element,
                 { xaxis: figure_range(figure, "xaxis"), yaxis: figure_range(figure, "yaxis") },
                 { "xaxis.autorange": true, "yaxis.autorange": true },
             );
-            const full_annotations = fresh_annotations(graph, size, [null, null], zoomed);
-            assert_annotations_react(calls.slice(2), zoomed, full_annotations);
-            assert.deepEqual(full_annotations, figure.layout["annotations"]);
+            assert_annotations_react(calls.slice(2), figure, figure.layout["annotations"] as PlotlyObject[]);
         });
 
         it("places no labels when a resize keeps the data area", () => {
@@ -1105,7 +1235,7 @@ describe("show_graph", () => {
             assert.deepEqual(calls.slice(1), [["react", graph_to_figure(graph, { size: resized_size })]]);
         });
 
-        it("keeps the ranges which the axes show when a resize draws the figure again", () => {
+        it("places the labels for the ranges which Plotly keeps when a resize draws the figure again", async () => {
             const calls: PlotlyCall[] = [];
             const graph = points_graph("points.labels");
             const element = new StubElement(size.width, size.height);
@@ -1124,16 +1254,17 @@ describe("show_graph", () => {
                 { shown_ranges: [scaled_range(xs), null], placed: null, trace_per_label_annotation: new Map() },
                 new Map(),
             );
-            Object.assign(resized_figure.layout["xaxis"] as PlotlyObject, { range: [...xs], autorange: false });
             assert.deepEqual(calls.slice(2), [["react", resized_figure]]);
+            assert.deepEqual((element.layout["xaxis"] as PlotlyObject)["range"], xs);
+            await settled();
+            assert.equal(calls.length, 3);
 
-            const resized = shown_figure(element);
             const ys = middle_half(figure_range(resized_figure, "yaxis"));
             relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
             assert_annotations_react(
                 calls.slice(3),
-                resized,
-                fresh_annotations(graph, other_size, [scaled_range(xs), scaled_range(ys)], resized),
+                resized_figure,
+                fresh_annotations(graph, other_size, [scaled_range(xs), scaled_range(ys)], resized_figure),
             );
         });
 
@@ -1169,19 +1300,53 @@ describe("show_graph", () => {
             assert.deepEqual(shown_hovers(), label_hovers);
         });
 
-        it("keeps the ranges which the axes of a graph without labels show", async () => {
+        it("draws a graph without labels again with its figure, whose ranges Plotly keeps", async () => {
             const calls: PlotlyCall[] = [];
             const graph = points_graph("points");
             const element = new StubElement(size.width, size.height);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const ys = middle_half(figure_range(graph_to_figure(graph, { size }), "yaxis"));
             relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
+            assert.equal(calls.length, 1);
             element.client_width = other_size.width;
             the_observer().trigger();
             run_frames();
+            await settled();
             const resized_figure = graph_to_figure(graph, { size: { width: other_size.width, height: size.height } });
-            Object.assign(resized_figure.layout["yaxis"] as PlotlyObject, { range: [...ys], autorange: false });
             assert.deepEqual(calls.slice(1), [["react", resized_figure]]);
+            assert.deepEqual((element.layout["yaxis"] as PlotlyObject)["range"], ys);
+        });
+
+        it("places the labels for the ranges which Plotly keeps in a graph shown next", async () => {
+            const calls: PlotlyCall[] = [];
+            const plotly = stub_plotly(calls);
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            await show_graph(element.element, graph, { plotly });
+            const figure = graph_to_figure(graph, { size });
+            const zoomed_ranges = zoom_middle(element, figure);
+            const next_graph = points_graph("points.labels");
+            next_graph.configuration.figure.font_family = "Arimo, sans-serif";
+            await show_graph(element.element, next_graph, { plotly });
+            await settled();
+            const next_figure = graph_to_figure(next_graph, { size });
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot", "react", "react", "react"],
+            );
+            assert.deepEqual(calls[2], ["react", next_figure]);
+            assert_annotations_react(
+                calls.slice(3),
+                next_figure,
+                fresh_annotations(next_graph, size, zoomed_ranges, next_figure),
+            );
+
+            const data_graph = points_graph("points.labels");
+            data_graph.data.figure_title = "Another title";
+            await show_graph(element.element, data_graph, { plotly });
+            await settled();
+            assert.deepEqual(calls.slice(4), [["react", graph_to_figure(data_graph, { size })]]);
+            assert.deepEqual(element.layout["xaxis"], graph_to_figure(data_graph, { size }).layout["xaxis"]);
         });
 
         it("rejects an invalid range of an axis", async () => {

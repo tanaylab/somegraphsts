@@ -15,6 +15,9 @@
 // with the ajv check of its type, then reads it through a reader of each struct and union. The reader converts each
 // field at its path on the wire, then calls the constructor.
 //
+// A second module has the keys of the values, which the renderer uses, and the package doesn't export. `write_key`
+// writes a value to a key (see render/keys.ts) through a writer of the key of each struct, which writes each field.
+//
 // Values on the wire are complete, so the checks require every field. The checks are compiled from an augmented copy of
 // the inputs schema: each union gets ajv's `discriminator` on `kind` (with a `kind` enum of its leaf structs, which
 // nested unions need), so a bad value of a union gives a single error.
@@ -115,10 +118,13 @@ const WIRE_NAMES = [
     "unknown_kind",
     "value_from_wire",
 ];
+// The name the generated keys module imports from the keys module (render/keys.ts), which no definition may take.
+const KEY_BUILDER = "KeyBuilder";
 // The names the generated module defines or imports, which no definition may take.
 const MODULE_NAMES: ReadonlySet<string> = new Set([
     ...SUPPORT_NAMES,
     ...WIRE_NAMES,
+    KEY_BUILDER,
     "SCHEMA_VERSION",
     "SchemaTypes",
     INDEX_NAME,
@@ -1352,6 +1358,174 @@ function from_wire_text(context: Context): string {
             "}",
             `return ${value_from_wire}(WIRE_TYPES[type_name], json, buffers, name, SCHEMA_VERSION);`,
         ])}\n}`
+    );
+}
+
+// The method of a key builder which writes each scalar type.
+const KEY_SCALAR_METHODS: Readonly<Record<SingleScalar, string>> = {
+    boolean: "boolean",
+    integer: "number",
+    number: "number",
+    string: "string",
+};
+
+/**
+ * The TypeScript keys of the values (see `render/keys.ts`): a writer of the key of each struct (and of the tree), and
+ * `write_key`, which writes a value of any struct to a key. The module imports the classes of the types module
+ * (`types.ts`) beside it.
+ *
+ * @param model The model of the schema.
+ * @param support_module The path of the support module (`schema_support.ts`), relative to the generated module.
+ * @param keys_module The path of the keys module (`render/keys.ts`), relative to the generated module.
+ * @returns The (unformatted) source of the keys module.
+ * @throws {Error} If the schema can't be expressed in TypeScript (e.g. a definition named `KeyBuilder`).
+ */
+export function typescript_keys(model: Model, support_module: string, keys_module: string): string {
+    check_names(model);
+    const structs = [...model.definitions.values()].filter((definition) => definition.kind === "struct");
+    const blocks: string[] = [];
+    if (model.tree !== null) {
+        blocks.push(key_writer_text(tree_struct(model.tree)));
+    }
+    blocks.push(...structs.map(key_writer_text), write_key_text(structs));
+    // The classes are values, which `write_key` tells apart. The tree and the types by name are only types.
+    const types_imports = new Map<string, boolean>([
+        ["SchemaTypes", true],
+        ...structs.map(({ name }) => [name, false] as const),
+    ]);
+    if (model.tree !== null) {
+        types_imports.set(TREE_NAME, true);
+    }
+    // The keys module (`render/keys.ts`) sorts before the support module, which is beside its directory, and both sort
+    // before the types module beside the generated module.
+    const imports = [
+        `import type { ${KEY_BUILDER} } from ${quoted(keys_module)};`,
+        `import { type_error } from ${quoted(support_module)};`,
+        import_line(types_imports, "./types.ts"),
+    ].join("\n");
+    return `${[GENERATED_HEADER, imports, ...blocks].join("\n\n")}\n`;
+}
+
+// The writer of the key of a struct (or of the tree): its name, then each field.
+function key_writer_text(definition: StructDefinition): string {
+    const { name, fields } = definition;
+    const lines = [`builder.struct(${quoted(name)});`];
+    for (const field of fields) {
+        lines.push(...key_statements(field.type, `value.${field.name}`, 1));
+    }
+    const has_fields = fields.length > 0;
+    return (
+        `// Write ${article(name)} ${name} to a key: its name, then each field.\n` +
+        `function write_${snake_name(name)}_key(${has_fields ? "value" : "_value"}: ${name}, ` +
+        `builder: ${KEY_BUILDER}): void {\n${body_text(lines)}\n}`
+    );
+}
+
+// The statements which write a field's value to a key. Nested loops name their items by their depth.
+function key_statements(type: FieldType, value: string, depth: number): string[] {
+    switch (type.kind) {
+        case "scalar":
+            return [`builder.${KEY_SCALAR_METHODS[single_scalar(type.scalar)]}(${value});`];
+        case "index":
+            return [`builder.number(${value});`];
+        case "enum":
+            return [`builder.string(${value});`];
+        case "tree":
+            return [`write_${snake_name(TREE_NAME)}_key(${value}, builder);`];
+        case "struct":
+            return [`write_${snake_name(type.name)}_key(${value}, builder);`];
+        case "union":
+            return [`write_key(${value}, builder);`];
+        case "array": {
+            if (is_hashed_array(type)) {
+                return [`builder.array(${value});`];
+            }
+            const [item] = parameters(depth);
+            const element = key_statements(type.element, item, depth + 1);
+            return [
+                `builder.list(${value}.length);`,
+                `for (const ${item} of ${value}) {`,
+                ...element.map((line) => INDENT + line),
+                "}",
+            ];
+        }
+        case "matrix":
+            return [`builder.matrix(${value});`];
+        case "nullable": {
+            const inner = key_statements(type.inner, value, depth);
+            const null_statement = null_key_statement(type.inner);
+            if (null_statement === null) {
+                return inner;
+            }
+            return [
+                `if (${value} === null) {`,
+                INDENT + null_statement,
+                "} else {",
+                ...inner.map((line) => INDENT + line),
+                "}",
+            ];
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The statement which writes no value (`null`) of a type to a key, or `null` if the type's own statement writes it
+// (since its method of the key builder takes `null`).
+function null_key_statement(type: FieldType): string | null {
+    switch (type.kind) {
+        case "scalar":
+        case "index":
+        case "enum":
+        case "matrix":
+            return null;
+        case "tree":
+        case "struct":
+        case "union":
+            return "builder.struct(null);";
+        case "array":
+            return is_hashed_array(type) ? null : "builder.list(null);";
+        case "nullable":
+            throw new Error("internal error: a nullable nullable type"); // ONLY SEEMS TESTED
+        default:
+            return unreachable(type);
+    }
+}
+
+// Whether an array is written to a key by the hash of its contents: an array of numbers, integers, indices, numbers or
+// strings, booleans, strings or enums, none of them nullable. Any other array is written element by element.
+function is_hashed_array(type: Extract<FieldType, { kind: "array" }>): boolean {
+    return type.element.kind === "scalar" || type.element.kind === "index" || type.element.kind === "enum";
+}
+
+// The `write_key` function, which writes the key of a value of any struct, by its class.
+function write_key_text(structs: readonly StructDefinition[]): string {
+    const doc = tsdoc(
+        [
+            "Write a value of a struct of the schema to a key (see `KeyBuilder`), so the key changes with any change " +
+                "of the value. A struct writes its name, then each of its fields, in the order of the schema. A " +
+                "number is written by its bits, so it may be any number, unlike on the wire. An array of scalars or " +
+                "of enums, and a matrix, is written by the hash of its contents (see `KeyBuilder.array`). Any other " +
+                "array writes its length, then each of its elements.",
+            "@param value The value.",
+            "@param builder The builder of the key.",
+            "@throws {TypeError} If the value isn't of a struct of the schema.",
+        ],
+        "",
+    );
+    const lines = structs.flatMap(({ name }) => [
+        `if (value instanceof ${name}) {`,
+        `${INDENT}write_${snake_name(name)}_key(value, builder);`,
+        `${INDENT}return;`,
+        "}",
+    ]);
+    lines.push('throw type_error("write_key", "a value of a struct of the schema", value);');
+    const has_structs = structs.length > 0;
+    return (
+        doc +
+        (has_structs ? "" : UNUSED_PARAMETERS) +
+        `export function write_key(value: SchemaTypes[keyof SchemaTypes], ${has_structs ? "builder" : "_builder"}: ` +
+        `${KEY_BUILDER}): void {\n${body_text(lines)}\n}`
     );
 }
 

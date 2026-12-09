@@ -608,19 +608,8 @@ async function shown_labels(page: Page): Promise<ShownLabels> {
     });
 }
 
-// The middle half of a range.
-function middle_half([low, high]: readonly [number, number]): readonly [number, number] {
-    const quarter = (high - low) / 4;
-    return [low + quarter, high - quarter];
-}
-
-// A range twice as wide, around the same middle.
-function wider_range([low, high]: readonly [number, number]): readonly [number, number] {
-    const half = (high - low) / 2;
-    return [low - half, high + half];
-}
-
-// Change the layout of the shown figure with plotly.js itself, as an action of the user does.
+// Change the layout of the shown figure with plotly.js itself. Plotly doesn't keep such a change as the user's view
+// (see `zoom_middle`), so the tests change only the drag mode this way.
 async function relayout_shown(page: Page, update: Record<string, unknown>): Promise<void> {
     await page.evaluate(async (layout_update) => {
         const { Plotly: plotly, test_state } = window as unknown as TestWindow;
@@ -635,6 +624,22 @@ async function drag_plot(page: Page, from: readonly [number, number], to: readon
     await page.mouse.down();
     await page.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 10 });
     await page.mouse.up();
+}
+
+// Zoom into the middle of the plot area, by a drag of the mouse, as the user does. Plotly keeps the zoom of the user
+// (unlike a relayout which the test makes) when the figure is drawn again.
+async function zoom_middle(page: Page): Promise<void> {
+    await drag_plot(page, [0.25, 0.25], [0.75, 0.75]);
+}
+
+// Zoom out of the plot area, by turning the mouse wheel over its middle, as the user does. Plotly zooms out a bit for
+// each turn, so all the labels stay in the plot area.
+async function zoom_out_plot(page: Page): Promise<void> {
+    const box = await plot_area_box(page);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let turn = 0; turn < 5; turn += 1) {
+        await page.mouse.wheel(0, 100);
+    }
 }
 
 // The time to wait before a double click, in milliseconds. Plotly counts clicks across a drag or a double click which
@@ -1173,9 +1178,11 @@ test("show_graph keeps a hidden trace and its labels hidden when the figure is d
     await wait_calls(page, 2);
     const hidden_visibility = await traces_visibility(page);
     expect(hidden_visibility).toContain("legendonly");
+    // The figure drawn again shows the labels, and Plotly keeps the trace hidden, so the labels are hidden again.
     await resize_element(page, { width: 800, height: 500 });
-    await wait_calls(page, 3);
-    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
+    await wait_calls(page, 4);
+    await wait_frames(page, 3);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
     expect(await traces_visibility(page)).toEqual(hidden_visibility);
     expect(Object.keys(await drawn_annotations(page)).sort()).toEqual(["A", "C", "E", "I", "K"]);
 });
@@ -1194,36 +1201,31 @@ test("show_graph places the labels again for the ranges which a zoom, a pan or a
     const full_offsets = await expect_placed_labels(page, graph, 1);
     const full = await shown_labels(page);
 
-    await relayout_shown(page, {
-        "xaxis.range": middle_half(full.xs_range),
-        "yaxis.range": middle_half(full.ys_range),
-    });
+    await zoom_middle(page);
     expect(await expect_placed_labels(page, graph, 2)).not.toEqual(full_offsets);
 
     await drag_plot(page, [0.3, 0.3], [0.7, 0.6]);
     await expect_placed_labels(page, graph, 3);
 
+    // A pan moves the points and their labels together, so the labels placed again keep their offsets, and the figure
+    // isn't drawn again.
+    const zoomed = await shown_labels(page);
     await relayout_shown(page, { dragmode: "pan" });
     await drag_plot(page, [0.5, 0.5], [0.3, 0.4]);
-    await expect_placed_labels(page, graph, 4);
+    await expect.poll(async () => (await shown_labels(page)).xs_range).not.toEqual(zoomed.xs_range);
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    expect(await expect_placed_labels(page, graph, 3)).toEqual(zoomed.annotations);
 
     // The first double click resets the axes to the figure's ranges, and the next one autoranges them.
     await double_click_plot(page);
-    expect(await expect_placed_labels(page, graph, 5)).toEqual(full_offsets);
+    expect(await expect_placed_labels(page, graph, 4)).toEqual(full_offsets);
     const reset = await shown_labels(page);
     expect([reset.xs_range, reset.ys_range]).toEqual([full.xs_range, full.ys_range]);
     await double_click_plot(page);
-    await expect_placed_labels(page, graph, 6);
+    await expect_placed_labels(page, graph, 5);
     const autoranged = await shown_labels(page);
     expect(autoranged.xs_range).not.toEqual(full.xs_range);
-    expect((await plotly_calls(page)).map(([name]) => name)).toEqual([
-        "newPlot",
-        "react",
-        "react",
-        "react",
-        "react",
-        "react",
-    ]);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react", "react"]);
 });
 
 // Move the mouse to the center of the text of the label of a point, as Plotly draws it, by the label's text.
@@ -1265,19 +1267,12 @@ test("show_graph shows the hover of a label of a point on the point's color, als
     await page.mouse.move(0, 0);
     await wait_label(page, false);
 
-    const full = await shown_labels(page);
-    await relayout_shown(page, {
-        "xaxis.range": middle_half(full.xs_range),
-        "yaxis.range": middle_half(full.ys_range),
-    });
+    await zoom_middle(page);
     await wait_calls(page, 2);
     expect(await shown_hover_texts(page)).toEqual(["A", "C", "E", "I", "K"]);
 
-    // Zooming out keeps the label in the plot area.
-    await relayout_shown(page, {
-        "xaxis.range": wider_range(full.xs_range),
-        "yaxis.range": wider_range(full.ys_range),
-    });
+    // Resetting the axes shows the label in the plot area again.
+    await double_click_plot(page);
     await wait_calls(page, 3);
     await hover_point_label(page, "E");
     await wait_label(page, true);
@@ -1365,10 +1360,7 @@ test("show_graph moves the labels without a relayout, and without computing or p
     );
     await watch_reacts(page);
     const full = await shown_labels(page);
-    await relayout_shown(page, {
-        "xaxis.range": wider_range(full.xs_range),
-        "yaxis.range": wider_range(full.ys_range),
-    });
+    await zoom_middle(page);
     expect((await watched_redraws(page, 1)).redraws).toEqual([{ is_calculated: false, n_plots: 0 }]);
     expect((await shown_labels(page)).annotations).not.toEqual(full.annotations);
 
@@ -1427,10 +1419,7 @@ test("show_graph draws the labels after a zoom and a click on the legend as Plot
     const size = { width: 640, height: 480 };
     await show_fixture(page, "points.labels.categorical", size, { edit_input: edit_labeled_categories });
     const full = await shown_labels(page);
-    await relayout_shown(page, {
-        "xaxis.range": wider_range(full.xs_range),
-        "yaxis.range": wider_range(full.ys_range),
-    });
+    await zoom_out_plot(page);
     await wait_calls(page, 2);
     expect((await shown_labels(page)).annotations).not.toEqual(full.annotations);
     await click_legend_entry(page, "Bar");
@@ -1488,11 +1477,7 @@ test("show_graph keeps the ranges which the axes show, and places the labels for
             is_measured_by_length: true,
         },
     );
-    const full = await shown_labels(page);
-    await relayout_shown(page, {
-        "xaxis.range": middle_half(full.xs_range),
-        "yaxis.range": middle_half(full.ys_range),
-    });
+    await zoom_middle(page);
     await wait_calls(page, 2);
     const zoomed = await shown_labels(page);
     await resize_element(page, { width: 800, height: 500 });
@@ -1501,6 +1486,201 @@ test("show_graph keeps the ranges which the axes show, and places the labels for
     expect(resized.size).toEqual({ width: 800, height: 500 });
     expect([resized.xs_range, resized.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
+});
+
+// An edit of the wire case of a fixture.
+type InputEdit = (input: ReturnType<typeof read_graph_input>) => void;
+
+// The message of the graph of a fixture, after edits of its wire case.
+function edited_message(name: string, edits: readonly InputEdit[]): PageMessage {
+    const input = read_graph_input(name);
+    for (const edit of edits) {
+        edit(input);
+    }
+    return page_message(input);
+}
+
+// An edit of the configuration of a points fixture: the background color of its figure.
+function edit_background(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as { readonly configuration: { readonly figure: { background_color: string } } };
+    value.configuration.figure.background_color = "lightyellow";
+}
+
+// An edit of the data of a fixture: the title of its figure.
+function edit_title(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as { readonly data: { figure_title: string | null } };
+    value.data.figure_title = "A title";
+}
+
+// An edit of the configuration of a points fixture: its x axis has a log scale.
+function edit_log_x(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as {
+        readonly configuration: {
+            readonly x_axis: { readonly scale: { log_base: string | null; log_regularization: number } };
+        };
+    };
+    value.configuration.x_axis.scale.log_base = "Log10Base";
+    value.configuration.x_axis.scale.log_regularization = 1;
+}
+
+// Zoom out of the plot of the labeled categories, and hide the "Bar" category by a click on the legend. Each moves or
+// hides labels. Returns the ranges which the axes showed before.
+async function zoom_and_hide_bar(page: Page): Promise<ShownLabels> {
+    const full = await shown_labels(page);
+    await zoom_out_plot(page);
+    await wait_calls(page, 2);
+    await click_legend_entry(page, "Bar");
+    await wait_calls(page, 3);
+    return full;
+}
+
+// Expect the "Bar" category and its labels to be hidden, or all the categories and their labels to be shown.
+async function expect_bar_hidden(page: Page, is_hidden: boolean): Promise<void> {
+    expect((await traces_visibility(page)).includes("legendonly")).toBe(is_hidden);
+    const texts = is_hidden ? ["A", "C", "E", "I", "K"] : ["A", "B", "C", "E", "H", "I", "K"];
+    await expect.poll(async () => Object.keys(await drawn_annotations(page)).sort()).toEqual(texts);
+}
+
+test("show_graph keeps the user's zoom after a configuration edit, and places the labels for it", async ({ page }) => {
+    const edits = [edit_free_size, edit_background];
+    const graph = edited_points_graph("points.labels", (input) => {
+        for (const edit of edits) {
+            edit(input);
+        }
+    });
+    const size = { width: 640, height: 480 };
+    await show_fixture(page, "points.labels", size, { edit_input: edit_free_size, is_measured_by_length: true });
+    await zoom_middle(page);
+    await wait_calls(page, 2);
+    const zoomed = await shown_labels(page);
+    expect(await show_again(page, edited_message("points.labels", edits))).toBeNull();
+    // The figure drawn again places the labels for the figure's ranges, and Plotly keeps the zoom, so the labels are
+    // placed again for it.
+    await expect_placed_labels(page, graph, 4);
+    const shown = await shown_labels(page);
+    expect([shown.xs_range, shown.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
+    expect(shown.annotations).toEqual(zoomed.annotations);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
+});
+
+test("show_graph keeps a hidden category and its labels hidden after a configuration edit", async ({ page }) => {
+    await show_fixture(
+        page,
+        "points.labels.categorical",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_labeled_categories,
+        },
+    );
+    await click_legend_entry(page, "Bar");
+    await wait_calls(page, 2);
+    const edits = [edit_labeled_categories, edit_background];
+    expect(await show_again(page, edited_message("points.labels.categorical", edits))).toBeNull();
+    await wait_calls(page, 4);
+    await expect_bar_hidden(page, true);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
+});
+
+for (const [description, edit] of [
+    ["a data edit", edit_title],
+    ["a change of the log base of an axis", edit_log_x],
+] as const) {
+    test(`show_graph resets the user's zoom and hidden traces after ${description}`, async ({ page }) => {
+        await show_fixture(
+            page,
+            "points.labels.categorical",
+            { width: 640, height: 480 },
+            {
+                edit_input: edit_labeled_categories,
+            },
+        );
+        const full = await zoom_and_hide_bar(page);
+        const zoomed = await shown_labels(page);
+        expect(
+            await show_again(page, edited_message("points.labels.categorical", [edit_labeled_categories, edit])),
+        ).toBeNull();
+        await wait_calls(page, 4);
+        await wait_frames(page, 3);
+        await expect_bar_hidden(page, false);
+        const shown = await shown_labels(page);
+        expect(shown.xs_range).not.toEqual(zoomed.xs_range);
+        if (edit === edit_title) {
+            expect([shown.xs_range, shown.ys_range]).toEqual([full.xs_range, full.ys_range]);
+        }
+        expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
+    });
+}
+
+test("show_graph keeps the zoom and the hidden traces after a label update, when the figure is drawn again", async ({
+    page,
+}) => {
+    await show_fixture(
+        page,
+        "points.labels.categorical",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_labeled_categories,
+        },
+    );
+    await zoom_and_hide_bar(page);
+    // A label update after the zoom and the click on the legend: a pan of the zoomed plot.
+    await relayout_shown(page, { dragmode: "pan" });
+    await drag_plot(page, [0.5, 0.5], [0.4, 0.4]);
+    await wait_calls(page, 4);
+    const panned = await shown_labels(page);
+    const edits = [edit_labeled_categories, edit_background];
+    expect(await show_again(page, edited_message("points.labels.categorical", edits))).toBeNull();
+    await wait_calls(page, 6);
+    await wait_frames(page, 3);
+    const shown = await shown_labels(page);
+    expect([shown.xs_range, shown.ys_range]).toEqual([panned.xs_range, panned.ys_range]);
+    await expect_bar_hidden(page, true);
+    expect((await plotly_calls(page)).length).toBe(6);
+});
+
+test("show_graph keeps the zoom and the hidden traces on a resize, and places the labels for them", async ({
+    page,
+}) => {
+    await show_fixture(
+        page,
+        "points.labels.categorical",
+        { width: 640, height: 480 },
+        {
+            edit_input: edit_labeled_categories,
+        },
+    );
+    await zoom_and_hide_bar(page);
+    const zoomed = await shown_labels(page);
+    await resize_element(page, { width: 800, height: 500 });
+    // The figure drawn again shows the labels of the hidden category, which are hidden again.
+    await wait_calls(page, 5);
+    await wait_frames(page, 3);
+    const resized = await shown_labels(page);
+    expect(resized.size).toEqual({ width: 800, height: 500 });
+    expect([resized.xs_range, resized.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
+    await expect_bar_hidden(page, true);
+    expect((await plotly_calls(page)).length).toBe(5);
+});
+
+test("show_graph settles after a double click on a same_scale graph with labels", async ({ page }) => {
+    await show_fixture(page, "points.labels.same_scale", { width: 640, height: 480 }, { is_measured_by_length: true });
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot"]);
+    await zoom_middle(page);
+    await wait_calls(page, 2);
+    // The first double click resets the axes, and the next one autoranges them. Each places the labels once at most,
+    // and then nothing more is drawn.
+    let n_calls = 2;
+    for (let index = 0; index < 2; index += 1) {
+        await double_click_plot(page);
+        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+        const n_clicked_calls = (await plotly_calls(page)).length;
+        expect(n_clicked_calls - n_calls).toBeLessThanOrEqual(1);
+        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+        expect((await plotly_calls(page)).length).toBe(n_clicked_calls);
+        n_calls = n_clicked_calls;
+    }
+    expect((await plotly_calls(page)).slice(1).every(([name]) => name === "react")).toBe(true);
 });
 
 // The page's first use of the WebAssembly module places the labels, within the synchronous `graph_to_figure`, which
@@ -1562,12 +1742,8 @@ for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
             { edit_input, is_measured_by_length: true },
         );
         const full_offsets = await expect_same_scale_placed_labels(page, graph, 1);
-        const full = await shown_labels(page);
 
-        await relayout_shown(page, {
-            "xaxis.range": middle_half(full.xs_range),
-            "yaxis.range": middle_half(full.ys_range),
-        });
+        await zoom_middle(page);
         expect(await expect_same_scale_placed_labels(page, graph, 2)).not.toEqual(full_offsets);
 
         await double_click_plot(page);
@@ -1666,9 +1842,9 @@ test("show_graph keeps the shown figure, dimmed under an error box, when an upda
             return [element.style.position, element.style.isolation];
         }),
     ).toEqual(["", ""]);
+    // The same plotly.js draws the figure over the earlier one.
     expect((await plotly_calls(page)).slice(2)).toEqual([
-        ["purge", ""],
-        ["newPlot", await expected_figure(page, { width: 800, height: 500 })],
+        ["react", await expected_figure(page, { width: 800, height: 500 })],
     ]);
     await hover_cell(page, 2, 3);
     await wait_label(page, true);
@@ -1676,8 +1852,8 @@ test("show_graph keeps the shown figure, dimmed under an error box, when an upda
         'data-unformatted="YC&lt;br&gt;Y&lt;br&gt;R:Y&lt;br&gt;C&lt;br&gt;C:C"',
     );
     await resize_element(page, { width: 640, height: 480 });
-    await wait_calls(page, 5);
-    expect((await plotly_calls(page))[4]).toEqual(["react", await expected_figure(page, { width: 640, height: 480 })]);
+    await wait_calls(page, 4);
+    expect((await plotly_calls(page))[3]).toEqual(["react", await expected_figure(page, { width: 640, height: 480 })]);
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 

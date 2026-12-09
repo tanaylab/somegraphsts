@@ -25,14 +25,22 @@ texts in these fonts.</p>
 the element's client size (inside its borders), but never less than the graph needs (see the <code>size</code> of
 <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives keeps its size. The element may hold
 nothing else.</p>
-<p>The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
-which a click on the legend hid stays hidden when the figure is drawn again.</p>
+<p>The figure is drawn again whenever the element's client size changes, at most once per animation frame.</p>
+<p>The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
+legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
+again, and when a graph shown next in the element has the same data. So a configuration edit (e.g. the percent, a
+configured palette or the same scale) keeps it. A data edit resets it, and so does another kind of graph, another
+log base of an axis, or another orientation of the values (see the <code>uirevision</code> of <code>graph_to_figure</code>). The
+figure's title is data, and so are the titles which the data gives, so editing one resets the view. Editing a title
+which the configuration gives (e.g. an axis' title) keeps the view. A host which wants a fresh view closes the shown
+graph before it shows the next one. A trace which is new to a hidden group of the legend (e.g. the clamped points of
+a hidden category) is shown until it is clicked, as Plotly does.</p>
 <p>The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
 label doesn't move the other labels.</p>
 <p>A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
-points move: they are placed again for the ranges which the axes show. When the figure is drawn again, each axis
-which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
-placed again only when the size of the data area or the ranges differ from those of their last placement.</p>
+points move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a
+figure drawn again. The labels are placed again only when the size of the data area or the ranges differ from those
+of their last placement.</p>
 <p>The traces of the figure have no hovers (see <code>graph_to_figure</code>). Instead, the hover of the point, bar or cell
 closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
 for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a
@@ -41,7 +49,9 @@ hover text of each, and Plotly shows it when the label is hovered. Placing the l
 <p>Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
 <a href="show_error.html" class="tsd-kind-function">show_error</a>, then thrown.</p>
 <p>The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
-then the earlier graph is closed (see <a href="../interfaces/ShownGraph.html" class="tsd-kind-interface">ShownGraph</a>), and the new one is drawn. If the new graph fails before
+then the earlier graph is closed (see <a href="../interfaces/ShownGraph.html" class="tsd-kind-interface">ShownGraph</a>), and the new one is drawn. If the same plotly.js drew the
+earlier graph, the new figure is drawn over it (by Plotly's <code>react</code>), which keeps the user's view. Otherwise the
+earlier figure is removed first. If Plotly fails to draw, the new graph is closed. If the new graph fails before
 that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
 the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
 shows no graph is also removed by the next call which succeeds.</p>

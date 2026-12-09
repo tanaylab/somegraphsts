@@ -14,6 +14,7 @@ import {
     side_places,
 } from "../src/render/heatmaps.ts";
 import { text_width } from "../src/render/text_widths.ts";
+import { trace_uid } from "../src/render/utilities.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AnnotationData,
@@ -775,8 +776,22 @@ describe("graph_to_figure of a heatmap graph", () => {
         assert.equal(far_y_axis.ticks, "outside");
         assert.equal(far_y_axis.anchor, "x");
         assert.deepEqual(figure.data.slice(1), [
-            { type: "scatter", yaxis: "y3", xaxis: "x", hoverinfo: "skip", showlegend: false },
-            { type: "scatter", xaxis: "x3", yaxis: "y", hoverinfo: "skip", showlegend: false },
+            {
+                type: "scatter",
+                uid: trace_uid("Far names", "rows", null),
+                yaxis: "y3",
+                xaxis: "x",
+                hoverinfo: "skip",
+                showlegend: false,
+            },
+            {
+                type: "scatter",
+                uid: trace_uid("Far names", "columns", null),
+                xaxis: "x3",
+                yaxis: "y",
+                hoverinfo: "skip",
+                showlegend: false,
+            },
         ]);
     });
 
@@ -827,6 +842,7 @@ describe("graph_to_figure of a heatmap graph", () => {
         const figure = heatmap_figure(graph);
         assert.deepEqual(figure.data[1], {
             type: "scatter",
+            uid: trace_uid("Dendrogram", "columns", null),
             x: [1, 1, 2, 2, null, 1.5, 1.5, 3, 3, null, 2.25, 2.25, 4, 4, null],
             y: heights,
             yaxis: "y2",

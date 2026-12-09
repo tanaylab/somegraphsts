@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { typescript_types } from "../generator/emit_typescript.ts";
+import { typescript_keys, typescript_types } from "../generator/emit_typescript.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
     array_of,
@@ -27,13 +27,18 @@ function typescript_of(definitions: Json): string {
     return typescript_types(load_schema(inputs_file(definitions)), "./schema_support.ts", "./wire.ts");
 }
 
+// The TypeScript keys of the inputs schema with these definitions.
+function keys_of(definitions: Json): string {
+    return typescript_keys(load_schema(inputs_file(definitions)), "../schema_support.ts", "../render/keys.ts");
+}
+
 // A nullable type.
 function nullable(type: Json): Json {
     return { oneOf: [type, { type: "null" }] };
 }
 
-describe("typescript_types emits", () => {
-    const typescript = typescript_of({
+describe("typescript_types and typescript_keys emit", () => {
+    const definitions = {
         Index: INDEX,
         Buffer: BUFFER,
         Grids: struct({
@@ -55,7 +60,9 @@ describe("typescript_types emits", () => {
             points: field({ type: "array", items: nullable(ref("Point")) }, []),
             coloring: field(ref("Coloring"), { kind: "Stops" }),
         }),
-    });
+    };
+    const typescript = typescript_of(definitions);
+    const keys = keys_of(definitions);
 
     it("matrices of integers and of booleans", () => {
         assert.match(typescript, /#counts: Matrix<IntegerArray>;/);
@@ -83,11 +90,59 @@ describe("typescript_types emits", () => {
         assert.match(typescript, /ReadonlyMap<string, number>/);
     });
 
-    it("the wire form of a schema of only enums", () => {
-        const enums = typescript_of({ Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] } });
+    it("the keys of arrays of nullable unions, of nullable structs and of nullable strings", () => {
+        assert.match(
+            keys,
+            new RegExp(
+                [
+                    String.raw`builder\.list\(value\.marks\.length\);`,
+                    String.raw`for \(const value_1 of value\.marks\) \{`,
+                    String.raw`if \(value_1 === null\) \{`,
+                    String.raw`builder\.struct\(null\);`,
+                    String.raw`\} else \{`,
+                    String.raw`write_key\(value_1, builder\);`,
+                ].join(String.raw`\s*`),
+            ),
+        );
+        assert.match(keys, /for \(const value_1 of value\.points\) \{\s*if \(value_1 === null\) \{/);
+        assert.match(keys, /write_point_key\(value_1, builder\);/);
+        assert.match(keys, /builder\.list\(value\.names\.length\);\s*for \(const value_1 of value\.names\) \{/);
+        assert.match(keys, /builder\.string\(value_1\);/);
+        assert.match(keys, /builder\.array\(value\.keys\);/);
+        assert.match(keys, /builder\.matrix\(value\.flags\);/);
+        assert.doesNotMatch(typescript, /write_key/);
+    });
+
+    it("the imports of the keys: the key builder, the classes, and only the types of the tree and of the types", () => {
+        assert.match(keys, /^import type \{ KeyBuilder \} from "\.\.\/render\/keys\.ts";$/m);
+        assert.match(keys, /^import \{ type_error \} from "\.\.\/schema_support\.ts";$/m);
+        const with_tree = keys_of({
+            ...definitions,
+            Tree: TREE,
+            Box: struct({ tree: field(nullable(ref("Tree")), null) }),
+        });
+        assert.match(
+            with_tree,
+            /^import \{[^}]*\bBox,[^}]*type SchemaTypes,[^}]*type Tree\b[^}]*\} from "\.\/types\.ts";$/m,
+        );
+        assert.match(with_tree, /function write_tree_key\(value: Tree, builder: KeyBuilder\): void \{/);
+    });
+
+    it("the wire form and the keys of a schema of only enums", () => {
+        const enums_definitions = { Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] } };
+        const enums = typescript_of(enums_definitions);
         assert.match(enums, /^import \{ type_error \} from "\.\/schema_support\.ts";$/m);
         assert.match(enums, /export function to_wire\(/);
         assert.doesNotMatch(enums, /export type Index/);
+        assert.match(
+            keys_of(enums_definitions),
+            /export function write_key\(value: SchemaTypes\[keyof SchemaTypes\], _builder: KeyBuilder\)/,
+        );
+    });
+
+    it("the key of a struct without fields", () => {
+        const empty = keys_of({ Box: struct({}) });
+        assert.match(empty, /function write_box_key\(_value: Box, builder: KeyBuilder\): void \{\s*builder\.struct/);
     });
 
     it("an output matrix which can't be sent as a buffer", () => {

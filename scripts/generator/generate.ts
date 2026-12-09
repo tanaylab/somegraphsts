@@ -11,7 +11,7 @@ import { formatted } from "../typescript_tools.ts";
 import { JULIA_MODULE, julia_module } from "./emit_julia.ts";
 import { PYTHON_MODULE, python_module } from "./emit_python.ts";
 import { R_MODULE, r_module } from "./emit_r.ts";
-import { typescript_checks, typescript_types } from "./emit_typescript.ts";
+import { typescript_checks, typescript_keys, typescript_types } from "./emit_typescript.ts";
 import { load_schema, type SchemaFile } from "./load_schema.ts";
 import type { Model } from "./model.ts";
 
@@ -40,6 +40,9 @@ const TYPESCRIPT_SUPPORT = join(import.meta.dirname, "..", "..", "ts", "src", "s
 // The hand-written wire module of the generated TypeScript classes, which they import.
 const TYPESCRIPT_WIRE = join(import.meta.dirname, "..", "..", "ts", "src", "wire.ts");
 
+// The hand-written keys module of the renderer, whose key builder the generated keys of the classes import.
+const TYPESCRIPT_KEYS = join(import.meta.dirname, "..", "..", "ts", "src", "render", "keys.ts");
+
 // The generator of each language: the formatted content of each file, by its name, given the directory it goes to. The
 // table must cover every language.
 const GENERATORS: Readonly<
@@ -52,8 +55,11 @@ const GENERATORS: Readonly<
         const checks = typescript_checks(inputs, outputs, model);
         const support_module = relative(directory, TYPESCRIPT_SUPPORT);
         const wire_module = relative(directory, TYPESCRIPT_WIRE);
+        const keys_module = relative(directory, TYPESCRIPT_KEYS);
+        const keys = typescript_keys(model, support_module, keys_module);
         return new Map([
             ["types.ts", await formatted(typescript_types(model, support_module, wire_module), "types.ts")],
+            ["keys.ts", await formatted(keys, "keys.ts")],
             ["check_schema.js", await formatted(checks.code, "check_schema.js")],
             ["check_schema.d.ts", await formatted(checks.declarations, "check_schema.d.ts")],
         ]);

@@ -3,6 +3,8 @@
 // is a list of numbers or an SVG path. At a color path, the channels of a color may differ by 1. Everything else
 // compares exactly. A few values of a few fixtures differ deliberately, and are listed with our values.
 
+import type { PlotlyFigure } from "../src/render/common.ts";
+
 // A pattern of the paths of pixel values, where numbers may also differ by a pixel, and why. The path is written as
 // `first_difference` writes it, with `[*]` for any index (e.g. `layout.annotations[*].xshift`). It covers every path
 // under it.
@@ -412,9 +414,12 @@ function is_container(value: unknown): value is JsonContainer {
 // of the fixture, which is added to the `used_differences`. Our value there must differ from SomeGraphs.jl's. It may
 // be a field which SomeGraphs.jl's figure doesn't have, of an object which it has. Each added field is then added,
 // with the objects of its path which SomeGraphs.jl's figure lacks. SomeGraphs.jl's figure must not have the field.
+// Last, each trace gets the `uid` of the trace of the same index in `our_figure`, and the layout gets the `uirevision`
+// of its layout, where ours has them (see `copy_our_field`).
 export function expected_figure(
     fixture: string,
     julia_figure: unknown,
+    our_figure: unknown,
     used_differences: Set<DeliberateDifference>,
 ): unknown {
     const figure = structuredClone(julia_figure);
@@ -458,7 +463,36 @@ export function expected_figure(
         }
         container[last_key] = structuredClone(added_field.value);
     }
+    if (is_container(figure) && is_container(our_figure)) {
+        const traces = figure["data"];
+        const our_traces = our_figure["data"];
+        if (Array.isArray(traces) && Array.isArray(our_traces)) {
+            traces.forEach((trace: unknown, trace_index) => {
+                copy_our_field(fixture, trace, our_traces[trace_index], "uid", `data[${String(trace_index)}]`);
+            });
+        }
+        copy_our_field(fixture, figure["layout"], our_figure["layout"], "uirevision", "layout");
+    }
     return figure;
+}
+
+// Give an object of SomeGraphs.jl's figure (at a path) the value of a field of the same object of our figure, if both
+// objects exist and ours has the field (see `expected_figure`). SomeGraphs.jl's object must not have the field. A
+// missing object is a difference which the comparison of the figures reports.
+function copy_our_field(fixture: string, object: unknown, our_object: unknown, field: string, path: string): void {
+    if (!is_container(object) || !is_container(our_object) || !Object.hasOwn(our_object, field)) {
+        return;
+    }
+    if (Object.hasOwn(object, field)) {
+        throw new Error(`${fixture}: SomeGraphs.jl's figure has ${path}.${field}`);
+    }
+    object[field] = our_object[field];
+}
+
+// A figure without the `uirevision` of its layout, which is of its graph's whole data. The figures of 2 graphs whose
+// data differs only in what isn't drawn are the same without it.
+export function without_uirevision(figure: PlotlyFigure): PlotlyFigure {
+    return { ...figure, layout: { ...figure.layout, uirevision: null } };
 }
 
 // The patterns of the pixel paths and of the color paths.

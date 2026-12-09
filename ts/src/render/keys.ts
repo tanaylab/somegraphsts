@@ -17,6 +17,8 @@ const BOOLEAN_TAG = 3;
 const ARRAY_TAG = 4;
 const MATRIX_TAG = 5;
 const TREE_TAG = 6;
+const STRUCT_TAG = 7;
+const LIST_TAG = 8;
 
 // The code of each layout of a matrix in a key.
 const LAYOUT_CODES: Readonly<Record<MatrixLayout, number>> = {
@@ -177,12 +179,49 @@ export class KeyBuilder {
     }
 
     /**
+     * Write the start of a struct: its name. Its fields are written after it.
+     *
+     * @param name The name of the struct, or `null` for no struct.
+     */
+    struct(name: string | null): void {
+        if (name === null) {
+            this.#byte(NULL_TAG);
+        } else {
+            this.#byte(STRUCT_TAG);
+            this.#text(name);
+        }
+    }
+
+    /**
+     * Write the start of a list of inputs: its length. Its inputs are written after it.
+     *
+     * @param length The length of the list, or `null` for no list.
+     */
+    list(length: number | null): void {
+        if (length === null) {
+            this.#byte(NULL_TAG);
+        } else {
+            this.#byte(LIST_TAG);
+            this.#uint32(length);
+        }
+    }
+
+    /**
      * The key of what was written.
      *
      * @returns The hash of the buffer, as an unsigned 64-bit integer.
      */
     key(): bigint {
         return hash_bytes(this.#bytes.subarray(0, this.#n_bytes));
+    }
+
+    /**
+     * The key of what was written, as text.
+     *
+     * @returns The hash of the buffer, as 16 lower case hexadecimal digits.
+     */
+    hex(): string {
+        return this.key().toString(16).padStart(16, "0");
     }
 
     // Write the kind, the length and the hash of the contents of an array.

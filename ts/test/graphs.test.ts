@@ -21,7 +21,9 @@ import {
     LinesGraph,
     PointsGraph,
     SeriesBarsGraph,
+    type ValuesOrientation,
 } from "../src/schema/types.ts";
+import type { NumberArray } from "../src/schema_support.ts";
 import {
     COLOR_PATHS,
     DELIBERATE_DIFFERENCES,
@@ -137,13 +139,16 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
                 const hover_per_trace = new Map<number, TraceHover>();
                 const drawn_figure = graph_to_labeled_figure(graph, options, null, hover_per_trace);
                 const figure: unknown = JSON.parse(JSON.stringify(drawn_figure));
-                const expected = expected_figure(name, read_graph_figure(name), used_figure_differences);
+                const expected = expected_figure(name, read_graph_figure(name), figure, used_figure_differences);
                 const julia_hover_texts = removed_hover_texts(expected, figure);
                 assert.equal(first_difference(figure, expected, PIXEL_PATHS, COLOR_PATHS), null);
                 assert.deepEqual(
                     built_hover_texts(drawn_figure, hover_per_trace, julia_hover_texts),
                     julia_hover_texts,
                 );
+                const uids = drawn_figure.data.map((trace) => trace["uid"]);
+                assert.ok(uids.every((uid) => typeof uid === "string"));
+                assert.equal(new Set(uids).size, uids.length);
             });
         }
 
@@ -527,6 +532,89 @@ describe("the font family of a figure", () => {
                 "invalid graph.configuration.figure.font_family: 12px Lato\nis not a CSS font-family list",
             ),
         );
+    });
+});
+
+describe("the uirevision of a figure", () => {
+    // A fixture of each kind of graph, with its class.
+    const KIND_FIXTURES = [
+        ["points", PointsGraph],
+        ["line", LineGraph],
+        ["lines", LinesGraph],
+        ["bars.vertical", BarsGraph],
+        ["series_bars.vertical", SeriesBarsGraph],
+        ["distribution.name", DistributionGraph],
+        ["distributions.mask", DistributionsGraph],
+        ["heatmap", HeatmapGraph],
+    ] as const;
+
+    // The `uirevision` of the figure of a graph, placed as the graph of a fixture (if it is a heatmap), at a size (by
+    // default, Plotly's).
+    function uirevision_of(graph: DrawnGraph, name: string, size: Size | null = null): unknown {
+        const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
+        return graph_to_figure(graph, { ...placement, ...(size === null ? {} : { size }) }).layout["uirevision"];
+    }
+
+    // A points graph of positive coordinates.
+    function positive_points_graph(): PointsGraph {
+        return new PointsGraph({ data: { x: { vector: [1, 10, 100] }, y: { vector: [1, 2, 3] } } });
+    }
+
+    it("is the same after a configuration edit, and at another size", () => {
+        for (const [name, graph_class] of KIND_FIXTURES) {
+            const graph = fixture_graph<DrawnGraph>(name, graph_class);
+            const uirevision = uirevision_of(graph, name);
+            assert.match(String(uirevision), /^[0-9a-f]{16}$/, name);
+            graph.configuration.figure.font_family = "Arimo, sans-serif";
+            assert.equal(uirevision_of(graph, name), uirevision, name);
+            assert.equal(uirevision_of(graph, name, { width: 1000, height: 800 }), uirevision, name);
+        }
+    });
+
+    it("changes with the data", () => {
+        for (const [name, graph_class] of KIND_FIXTURES) {
+            const graph = fixture_graph<DrawnGraph>(name, graph_class);
+            const uirevision = uirevision_of(graph, name);
+            graph.data.figure_title = "Another title";
+            assert.notEqual(uirevision_of(graph, name), uirevision, name);
+        }
+        const graph = positive_points_graph();
+        const uirevision = uirevision_of(graph, "points");
+        const xs = graph.data.x.vector as NumberArray;
+        xs[0] = 2;
+        assert.notEqual(uirevision_of(graph, "points"), uirevision);
+    });
+
+    it("changes with the kind of the graph", () => {
+        const data = { x: { vector: [1, 10, 100] }, y: { vector: [1, 2, 3] } };
+        assert.notEqual(
+            uirevision_of(new PointsGraph({ data }), "points"),
+            uirevision_of(new LineGraph({ data }), "line"),
+        );
+    });
+
+    it("changes with the log base of each axis", () => {
+        const uirevision = uirevision_of(positive_points_graph(), "points");
+        for (const axis of ["x_axis", "y_axis"] as const) {
+            const graph = positive_points_graph();
+            graph.configuration[axis].scale.log_base = "Log10Base";
+            assert.notEqual(uirevision_of(graph, "points"), uirevision, axis);
+        }
+    });
+
+    it("changes with the orientation of the values", () => {
+        // The other orientation.
+        const flipped = (orientation: ValuesOrientation): ValuesOrientation =>
+            orientation === "VerticalValues" ? "HorizontalValues" : "VerticalValues";
+        const bars_graph = fixture_graph("bars.vertical", BarsGraph);
+        const bars_uirevision = uirevision_of(bars_graph, "bars.vertical");
+        bars_graph.configuration.values_orientation = flipped(bars_graph.configuration.values_orientation);
+        assert.notEqual(uirevision_of(bars_graph, "bars.vertical"), bars_uirevision);
+        const distribution_graph = fixture_graph("distribution.name", DistributionGraph);
+        const distribution = distribution_graph.configuration.distribution;
+        const distribution_uirevision = uirevision_of(distribution_graph, "distribution.name");
+        distribution.values_orientation = flipped(distribution.values_orientation);
+        assert.notEqual(uirevision_of(distribution_graph, "distribution.name"), distribution_uirevision);
     });
 });
 

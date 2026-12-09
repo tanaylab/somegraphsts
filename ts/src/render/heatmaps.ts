@@ -75,6 +75,7 @@ import {
     sub_graphs_overheads,
     type SubGraph,
     type SubGraphs,
+    trace_uid,
     validate_matrix_colors,
     validate_numeric_values,
 } from "./utilities.ts";
@@ -1262,7 +1263,8 @@ function dendogram_lines(tree: TreeArrays, value_per_shown_leaf: ReadonlyMap<num
 }
 
 // The Plotly trace of the dendrogram of a side of a heatmap, for the side's data units per pixel (see `SidePlaces`).
-// Its values are along the side's axis, and its heights are along the axis of the dendrogram (see `SubGraph`).
+// Its values are along the side's axis, and its heights are along the axis of the dendrogram (see `SubGraph`). Its
+// `uid` is of the side.
 function dendogram_trace(
     graph: HeatmapGraph,
     side: HeatmapSide,
@@ -1280,6 +1282,7 @@ function dendogram_trace(
     const { width, style, color } = graph.configuration[side].dendogram_line;
     return {
         type: "scatter",
+        uid: trace_uid("Dendrogram", side, null),
         x: is_vertical ? values : dendrogram.heights,
         y: is_vertical ? dendrogram.heights : values,
         xaxis: plotly_axis("x", x_axis_index, { is_short: true }),
@@ -1336,6 +1339,7 @@ function heatmap_sides_traces(
         side_annotations(graph.data[side]).forEach((annotation_data, annotation_index) => {
             annotations_colors[side].push(
                 push_annotation_traces(traces, {
+                    role: `Annotation of the ${side}`,
                     names: null,
                     is_grid_shown: true,
                     values_orientation: SIDE_VALUES_ORIENTATIONS[side],
@@ -1616,7 +1620,7 @@ function set_layout_side_axes(
 }
 
 // Push to the traces an empty trace on the far axis of the names of a side of a heatmap (if it has one), since Plotly
-// draws an axis only where a trace uses it.
+// draws an axis only where a trace uses it. Its `uid` is of the side.
 function push_far_names_trace(traces: PlotlyObject[], graph: HeatmapGraph, drawing: SideDrawing): void {
     const { side, letter } = drawing;
     if (!has_far_names(graph, drawing)) {
@@ -1626,6 +1630,7 @@ function push_far_names_trace(traces: PlotlyObject[], graph: HeatmapGraph, drawi
     const anchor_letter = SIDE_LETTERS[other_side(side)];
     traces.push({
         type: "scatter",
+        uid: trace_uid("Far names", side, null),
         [`${letter}axis`]: plotly_axis(letter, far_axes.index, { is_short: true, is_forced: true }),
         [`${anchor_letter}axis`]: plotly_axis(anchor_letter, far_axes.anchor_index, {
             is_short: true,
@@ -1696,7 +1701,7 @@ function gaps_shapes(graph: HeatmapGraph, drawing: SideDrawing, plot_size: Size)
 
 // The Plotly heatmap trace of a heatmap graph, for a plot of a size: its cells in the padded orders of the rows and the
 // columns (see `SidePlaces`), between their boundaries, with the colors of the entries as `z`. Plotly draws no hover
-// label for a cell, since the page shows the cell's hover (see `heatmap_cell_hover`).
+// label for a cell, since the page shows the cell's hover (see `heatmap_cell_hover`). Its `uid` is of its role alone.
 function heatmap_trace(
     graph: HeatmapGraph,
     drawings: SidesDrawings,
@@ -1708,6 +1713,7 @@ function heatmap_trace(
     const final_colors_values = colors.final_colors_values as readonly number[];
     return {
         type: "heatmap",
+        uid: trace_uid("Heatmap", null, null),
         name: "",
         x: affine_values_at(columns.boundaries, side_units_per_pixel(graph, columns, plot_size)),
         y: affine_values_at(rows.boundaries, side_units_per_pixel(graph, rows, plot_size)),

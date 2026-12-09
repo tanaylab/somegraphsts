@@ -5556,6 +5556,13 @@ export interface GraphToFigureOptions {
  * hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
  * (see below).
  *
+ * Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's
+ * `uirevision` is the hex of a key of the graph's kind, the log base of each of its axes, the orientation of its values
+ * (if it has one), and its whole data. So editing the figure's title, or a title which the data gives, changes the
+ * `uirevision`. Editing the configuration (e.g. an axis' title) doesn't. When a figure of the same `uirevision`
+ * replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which the user hid hidden, by its `uid`
+ * (see {@link show_graph}).
+ *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
  * the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
@@ -5861,16 +5868,25 @@ export interface ShownGraph {
  * {@link GraphToFigureOptions}). A dimension which the configuration gives keeps its size. The element may hold
  * nothing else.
  *
- * The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
- * which a click on the legend hid stays hidden when the figure is drawn again.
+ * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
+ *
+ * The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
+ * legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
+ * again, and when a graph shown next in the element has the same data. So a configuration edit (e.g. the percent, a
+ * configured palette or the same scale) keeps it. A data edit resets it, and so does another kind of graph, another
+ * log base of an axis, or another orientation of the values (see the `uirevision` of `graph_to_figure`). The
+ * figure's title is data, and so are the titles which the data gives, so editing one resets the view. Editing a title
+ * which the configuration gives (e.g. an axis' title) keeps the view. A host which wants a fresh view closes the shown
+ * graph before it shows the next one. A trace which is new to a hidden group of the legend (e.g. the clamped points of
+ * a hidden category) is shown until it is clicked, as Plotly does.
  *
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
  *
  * A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
- * points move: they are placed again for the ranges which the axes show. When the figure is drawn again, each axis
- * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
- * placed again only when the size of the data area or the ranges differ from those of their last placement.
+ * points move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a
+ * figure drawn again. The labels are placed again only when the size of the data area or the ranges differ from those
+ * of their last placement.
  *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
@@ -5882,7 +5898,9 @@ export interface ShownGraph {
  * {@link show_error}, then thrown.
  *
  * The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
- * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the new graph fails before
+ * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the same plotly.js drew the
+ * earlier graph, the new figure is drawn over it (by Plotly's `react`), which keeps the user's view. Otherwise the
+ * earlier figure is removed first. If Plotly fails to draw, the new graph is closed. If the new graph fails before
  * that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
  * the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
  * shows no graph is also removed by the next call which succeeds.

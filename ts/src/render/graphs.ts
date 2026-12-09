@@ -1,6 +1,8 @@
 // The graphs of every kind which is drawn: validating a graph, and drawing it as a Plotly figure, by its kind.
 
+import { write_key } from "../schema/keys.ts";
 import {
+    type AxisConfiguration,
     BarsGraph,
     DistributionGraph,
     DistributionsGraph,
@@ -10,11 +12,13 @@ import {
     LinesGraph,
     PointsGraph,
     SeriesBarsGraph,
+    type ValuesOrientation,
 } from "../schema/types.ts";
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
 import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
+import { ArrayHashes, KeyBuilder } from "./keys.ts";
 import { type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
 
 /** A graph of a kind which is drawn. */
@@ -83,6 +87,13 @@ function not_drawn_graph_error(): Error {
  * figure holds no hover texts for them. A page which shows the graph by {@link show_graph} shows the hover of the
  * hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
  * (see below).
+ *
+ * Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's
+ * `uirevision` is the hex of a key of the graph's kind, the log base of each of its axes, the orientation of its values
+ * (if it has one), and its whole data. So editing the figure's title, or a title which the data gives, changes the
+ * `uirevision`. Editing the configuration (e.g. an axis' title) doesn't. When a figure of the same `uirevision`
+ * replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which the user hid hidden, by its `uid`
+ * (see {@link show_graph}).
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
@@ -199,6 +210,18 @@ export function graph_to_labeled_figure(
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
 ): PlotlyFigure {
+    const figure = kind_figure(graph, options, labels, hover_per_trace);
+    figure.layout["uirevision"] = figure_uirevision(graph);
+    return figure;
+}
+
+// The Plotly figure of a graph by its kind (see `graph_to_labeled_figure`), without its `uirevision`.
+function kind_figure(
+    graph: DrawnGraph,
+    options: GraphToFigureOptions,
+    labels: PointLabels | null,
+    hover_per_trace: Map<number, TraceHover>,
+): PlotlyFigure {
     const placement = options.placement;
     const free_size = options.size ?? null;
     if (free_size !== null) {
@@ -221,6 +244,36 @@ export function graph_to_labeled_figure(
         return any_distribution_graph_to_figure(graph, free_size, hover_per_trace);
     }
     throw not_drawn_graph_error();
+}
+
+// The `uirevision` of the figure of a valid graph: the hex of a key of its kind, the log base of each of its axes, the
+// orientation of its values (if it has one), and its whole data. Plotly keeps the user's zoom and hidden traces while
+// the `uirevision` stays the same.
+function figure_uirevision(graph: DrawnGraph): string {
+    let axes: readonly AxisConfiguration[];
+    let values_orientation: ValuesOrientation | null = null;
+    if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
+        axes = [graph.configuration.x_axis, graph.configuration.y_axis];
+    } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
+        axes = [graph.configuration.value_axis, graph.configuration.bar_axis];
+        values_orientation = graph.configuration.values_orientation;
+    } else if (graph instanceof DistributionGraph) {
+        axes = [graph.configuration.value_axis, graph.configuration.density_axis];
+        values_orientation = graph.configuration.distribution.values_orientation;
+    } else if (graph instanceof DistributionsGraph) {
+        axes = [graph.configuration.value_axis, graph.configuration.density_axis, graph.configuration.series_axis];
+        values_orientation = graph.configuration.distribution.values_orientation;
+    } else {
+        axes = [];
+    }
+    const builder = new KeyBuilder(new ArrayHashes());
+    builder.string(graph.kind);
+    for (const axis of axes) {
+        builder.string(axis.scale.log_base);
+    }
+    builder.string(values_orientation);
+    write_key(graph.data, builder);
+    return builder.hex();
 }
 
 /**

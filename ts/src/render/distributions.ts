@@ -88,6 +88,7 @@ import {
     SidesContent,
     sub_graphs_gaps,
     type SubGraph,
+    trace_uid,
     validate_graph_bands,
     validate_numeric_values,
     validate_values,
@@ -574,6 +575,7 @@ function distribution_graph_to_figure(
             hover,
             hover_per_trace,
             trace_index: 0,
+            distribution_index: null,
             name: distribution.name ?? "Trace",
             color: distribution.color ?? line.color,
             width: line.width,
@@ -629,6 +631,7 @@ function distributions_graph_to_figure(
             hover,
             hover_per_trace,
             trace_index: position,
+            distribution_index,
             name: distribution.name,
             color: distribution.color ?? line.color,
             width: line.width,
@@ -830,12 +833,14 @@ export function cumulative_curve(
 // axis, and overlaid histograms are half-transparent. In a graph which `has_legend`, a trace without a name is left out
 // of the legend. Plotly draws no hover label for a value. If there is a `hover` of the values (by their position), the
 // `hover_per_trace` gets the hover of the trace instead, whose label is in the trace's color. The hovers are shown on
-// the values drawn as points: along a cumulative curve, or the outliers of a box. A histogram has no hovers.
+// the values drawn as points: along a cumulative curve, or the outliers of a box. A histogram has no hovers. The `uid`
+// of the trace is of its distribution, by its `distribution_index` (if any).
 function distribution_trace(options: {
     readonly values: readonly number[];
     readonly hover: EntityHover | null;
     readonly hover_per_trace: Map<number, TraceHover>;
     readonly trace_index: number;
+    readonly distribution_index: number | null;
     readonly name: string | null;
     readonly color: string | null;
     readonly width: number | null;
@@ -868,6 +873,7 @@ function distribution_trace(options: {
         y0,
     };
     const showlegend = options.has_legend && name === null ? false : null;
+    const uid = trace_uid("Distribution", options.distribution_index, null);
 
     if (style === "CumulativeDistribution") {
         const curve = cumulative_curve(scaled_values, {
@@ -893,6 +899,7 @@ function distribution_trace(options: {
         }
         return {
             type: "scatter",
+            uid,
             x: is_vertical ? curve.cumulative_values : curve.scaled_values,
             y: is_vertical ? curve.scaled_values : curve.cumulative_values,
             ...axes,
@@ -924,6 +931,7 @@ function distribution_trace(options: {
     const overlaid_places = is_one_of_many && !is_histogram ? scaled_values.map(() => (is_vertical ? "X" : "Y")) : null;
     return {
         type: BOX_STYLES.has(style) ? "box" : is_histogram ? "histogram" : "violin",
+        uid,
         x: is_vertical ? overlaid_places : scaled_values,
         y: is_vertical ? scaled_values : overlaid_places,
         ...axes,

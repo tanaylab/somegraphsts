@@ -45,6 +45,7 @@ import {
     sind,
     type Size,
 } from "./common.ts";
+import { ArrayHashes, KeyBuilder } from "./keys.ts";
 import { text_width } from "./text_widths.ts";
 import {
     InvalidGraphError,
@@ -900,7 +901,7 @@ export function set_layout_twin_log_axis(
 /**
  * Push to the `traces` an empty trace on the twin Plotly log axis (see {@link set_layout_twin_log_axis}) for each of
  * the cross axes (of the other letter), since Plotly only draws an axis (and its grid) in the sub-graphs where a trace
- * uses it.
+ * uses it. The `uid` of each trace is of the letter and of its cross axis, by its (1-based) index.
  *
  * @param traces The traces.
  * @param options The letter of the axes, the (1-based) index of the twin axis, and the number of the cross axes (by
@@ -916,6 +917,7 @@ export function push_twin_log_axis_traces(
     for (let cross_axis_index = 1; cross_axis_index <= n_cross_axes; cross_axis_index += 1) {
         traces.push({
             type: "scatter",
+            uid: trace_uid(`Twin ${letter} log axis`, cross_axis_index, null),
             [`${letter}axis`]: plotly_axis(letter, twin_index, { is_short: true }),
             [`${other_letter}axis`]: plotly_axis(other_letter, cross_axis_index, { is_short: true, is_forced: true }),
             hoverinfo: "skip",
@@ -2503,10 +2505,14 @@ function too_small_error(
 // Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it.
 const PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, showLink: false, staticPlot: false };
 
+// The empty template of every figure. It is one object, since Plotly draws the whole figure again when a `react` gives
+// it another template object, even an equal one.
+const PLOTLY_TEMPLATE = { data: {}, layout: {} };
+
 /**
  * The Plotly figure of `traces` and a `layout`. The `null` values (and the empty ones) are purged from them. The figure
  * has the configuration PlotlyBase gives it, no frames, and an empty template, since the graph is styled by the layout
- * itself.
+ * itself. Every figure has the same template object.
  *
  * @param traces The traces.
  * @param layout The layout.
@@ -2515,10 +2521,33 @@ const PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, sho
 export function plotly_figure(traces: readonly PlotlyObject[], layout: PlotlyLayout): PlotlyFigure {
     return {
         data: traces.map(purged_nulls),
-        layout: { ...purged_nulls(layout), template: { data: {}, layout: {} } },
+        layout: { ...purged_nulls(layout), template: PLOTLY_TEMPLATE },
         config: { ...PLOTLY_CONFIG },
         frames: [],
     };
+}
+
+/**
+ * The `uid` of a Plotly trace: the hex of a key of what identifies the thing the trace draws. Plotly keeps what the
+ * user did to a trace (e.g. hid it by a click on the legend) by its `uid` when the figure is drawn again. So the `uid`
+ * stays the same as long as the trace draws the same thing.
+ *
+ * @param role What the trace draws (e.g. `"Points"` or `"Line"`).
+ * @param item The item it draws, if the role has several: a category by its name, or a line, a series or a
+ * distribution by its (0-based) index in the graph's data.
+ * @param part The part of the item it draws, if the item has several traces (e.g. `"clamped"` or `"outline"`).
+ * @returns The `uid`.
+ */
+export function trace_uid(role: string, item: string | number | null, part: string | null): string {
+    const builder = new KeyBuilder(new ArrayHashes());
+    builder.string(role);
+    if (typeof item === "number") {
+        builder.number(item);
+    } else {
+        builder.string(item);
+    }
+    builder.string(part);
+    return builder.hex();
 }
 
 /**

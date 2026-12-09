@@ -1,7 +1,8 @@
 // Showing a graph in a page: loading the bundled fonts its figure uses, drawing its figure with Plotly at the size of
 // an element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
-// pan shows. Also showing why a graph can't be drawn, in a box in the element.
+// pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Also showing why a graph
+// can't be drawn, in a box in the element.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
@@ -146,10 +147,6 @@ interface PlotlyElement extends HTMLElement {
     removeListener(event_name: string, handler: PlotlyEventHandler): void;
 }
 
-// The path of an attribute of Plotly's layout which sets the range of an axis (e.g. `xaxis.range[0]`, `yaxis2.range`
-// or `xaxis.autorange`), with the name of the axis.
-const AXIS_RANGE_PATH = /^([xy]axis\d*)\.(?:range(?:\[[01]\])?|autorange)$/;
-
 // The kinds of errors, as an error box says them (see `show_error`).
 const INVALID_GRAPH_KIND = "The graph is invalid.";
 const FONT_LOAD_KIND = "A font of the graph can't be loaded.";
@@ -162,9 +159,15 @@ const ERROR_LAYER_STYLE =
     "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; " +
     "color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 
-// The graph which each element shows (see `show_graph`), as the function which stops showing it when another graph
-// replaces it.
-const shown_graphs = new WeakMap<HTMLElement, () => void>();
+// A graph which an element shows (see `show_graph`): the plotly.js which drew it, and the function which stops showing
+// it when another graph replaces it. This function removes the figure from the element only if `is_purged`.
+interface ElementGraph {
+    readonly plotly: PlotlyLibrary;
+    readonly replace: (is_purged: boolean) => void;
+}
+
+// The graph which each element shows.
+const shown_graphs = new WeakMap<HTMLElement, ElementGraph>();
 
 // The number of the latest call of `show_graph` on each element, counting from 1.
 const latest_calls = new WeakMap<HTMLElement, number>();
@@ -202,16 +205,25 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * {@link GraphToFigureOptions}). A dimension which the configuration gives keeps its size. The element may hold
  * nothing else.
  *
- * The figure is drawn again whenever the element's client size changes, at most once per animation frame. A trace
- * which a click on the legend hid stays hidden when the figure is drawn again.
+ * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
+ *
+ * The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
+ * legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
+ * again, and when a graph shown next in the element has the same data. So a configuration edit (e.g. the percent, a
+ * configured palette or the same scale) keeps it. A data edit resets it, and so does another kind of graph, another
+ * log base of an axis, or another orientation of the values (see the `uirevision` of `graph_to_figure`). The
+ * figure's title is data, and so are the titles which the data gives, so editing one resets the view. Editing a title
+ * which the configuration gives (e.g. an axis' title) keeps the view. A host which wants a fresh view closes the shown
+ * graph before it shows the next one. A trace which is new to a hidden group of the legend (e.g. the clamped points of
+ * a hidden category) is shown until it is clicked, as Plotly does.
  *
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
  *
  * A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
- * points move: they are placed again for the ranges which the axes show. When the figure is drawn again, each axis
- * which the user zoomed, panned or reset keeps the range it shows, and the labels are placed for it. The labels are
- * placed again only when the size of the data area or the ranges differ from those of their last placement.
+ * points move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a
+ * figure drawn again. The labels are placed again only when the size of the data area or the ranges differ from those
+ * of their last placement.
  *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
@@ -223,7 +235,9 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * {@link show_error}, then thrown.
  *
  * The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
- * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the new graph fails before
+ * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the same plotly.js drew the
+ * earlier graph, the new figure is drawn over it (by Plotly's `react`), which keeps the user's view. Otherwise the
+ * earlier figure is removed first. If Plotly fails to draw, the new graph is closed. If the new graph fails before
  * that, the earlier one stays, dimmed under the error box. It still follows the element's size, and closing it removes
  * the box too. The next call which succeeds removes the box and replaces the graph. The error box of an element which
  * shows no graph is also removed by the next call which succeeds.
@@ -315,11 +329,19 @@ export async function show_graph_placing_labels(
         hover_per_trace.clear();
         return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
     };
-    const first_figure = sized_figure(shown_size);
-    replaced_graph?.();
+    // The figure which Plotly shows, as it was built. Plotly is only given copies of it (see `plotly_copy`).
+    let shown_figure = sized_figure(shown_size);
+    // An element which shows a graph drawn by the same plotly.js draws the figure over it, which keeps the user's view.
+    const is_reacting = replaced_graph?.plotly === plotly;
+    replaced_graph?.replace(!is_reacting);
     hide_error(element);
-    const drawn = plotly.newPlot(element, first_figure);
+    const drawn = is_reacting
+        ? plotly.react(element, plotly_copy(shown_figure))
+        : plotly.newPlot(element, plotly_copy(shown_figure));
     const plotly_element = element as PlotlyElement;
+    // Whether the graph is closed, and whether it was closed by another graph which replaced it.
+    let is_closed = false;
+    let is_replaced = false;
 
     // Whether a hover label is shown.
     let is_hover_shown = false;
@@ -351,65 +373,48 @@ export async function show_graph_placing_labels(
         ["plotly_hover", show_hover],
         ["plotly_unhover", hide_hover],
     ];
-    // Show other annotations in the figure, with the same traces and the rest of the shown layout (e.g. the ranges
-    // which a zoom shows). Plotly's react draws only the annotations whose offsets differ, without computing the traces
-    // again. Showing or hiding an annotation computes the traces again, and plots the whole figure.
-    const show_annotations = (annotations: PlotlyObject[]): void => {
-        void plotly.react(element, {
-            data: [...plotly_element.data],
-            layout: { ...plotly_element.layout, annotations },
-        });
+    // Draw the shown figure again (e.g. with other annotations), then follow what Plotly shows. A label update reacts
+    // with the figure as it was built, so Plotly keeps the user's zoom and hidden traces (see `plotly_copy`).
+    const draw_again = (): void => {
+        void plotly.react(element, plotly_copy(shown_figure)).then(follow_plotly);
     };
-    // Show each label of a point only while Plotly shows its trace. A click on the legend hides or shows traces by a
-    // restyle.
-    const show_labels_of_shown_traces = (): void => {
-        const annotations = plotly_element.layout["annotations"] as readonly PlotlyObject[];
-        let changed_annotations: PlotlyObject[] | null = null;
-        for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
-            const is_shown = is_trace_shown(plotly_element.data[trace_index] as PlotlyObject);
-            const annotation = annotations[annotation_index] as PlotlyObject;
-            if ((annotation["visible"] ?? true) !== is_shown) {
-                changed_annotations ??= [...annotations];
-                changed_annotations[annotation_index] = { ...annotation, visible: is_shown };
-            }
-        }
-        if (changed_annotations !== null) {
-            show_annotations(changed_annotations);
-        }
-    };
-    handlers.push(["plotly_restyle", show_labels_of_shown_traces]);
-    // The axes whose range the user changed by a zoom, a pan or a reset. A resize keeps their ranges.
-    const changed_axes = new Set<string>();
-    // The range to place the labels for along an axis. It is the range the axis shows if the user changed it, and else
-    // `null` (the figure's range).
-    const kept_axis_range = (axis: string): Range | null =>
-        changed_axes.has(axis) ? labels_range(plotly_element.layout, axis) : null;
-    // Place the labels of the points again when a relayout changes the ranges which the axes show. Moving, showing or
-    // hiding the labels emits no relayout.
-    const follow_axes_ranges = (event: PlotlyObject): void => {
-        let has_ranges = false;
-        for (const path of Object.keys(event)) {
-            const axis = AXIS_RANGE_PATH.exec(path)?.[1];
-            if (axis !== undefined) {
-                changed_axes.add(axis);
-                has_ranges = true;
-            }
-        }
+    // Place the labels of the points again for the ranges which Plotly shows, and show each label only while Plotly
+    // shows its trace, unless they are so already. Plotly shows other ranges after a zoom, a pan or a reset, and when
+    // it keeps the user's zoom in a figure drawn again. It shows or hides traces after a click on the legend, and when
+    // it keeps the user's hidden traces.
+    const follow_plotly = (): void => {
         const placed = labels.placed;
-        if (!has_ranges || placed === null) {
+        if (is_closed || placed === null) {
             return;
         }
+        const shown_annotations = shown_figure.layout["annotations"] as readonly PlotlyObject[];
+        // The annotations to show instead, if any change.
+        let annotations: PlotlyObject[] | null = null;
         const xs_range = labels_range(plotly_element.layout, "xaxis");
         const ys_range = labels_range(plotly_element.layout, "yaxis");
         if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
             labels.shown_ranges = [xs_range, ys_range];
-            const annotations = plotly_element.layout["annotations"] as readonly PlotlyObject[];
-            show_annotations(
-                point_labels_annotations(graph, { ...figure_options, size: shown_size }, labels, annotations),
-            );
+            const options = { ...figure_options, size: shown_size };
+            const placed_annotations = point_labels_annotations(graph, options, labels, shown_annotations);
+            // With the same scale, Plotly lengthens the figure's ranges, for which the labels are placed as they are.
+            if (!are_same_offsets(placed_annotations, shown_annotations, labels.trace_per_label_annotation.keys())) {
+                annotations = placed_annotations;
+            }
+        }
+        for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
+            const is_shown = is_trace_shown(plotly_element.data[trace_index] as PlotlyObject);
+            const annotation = (annotations ?? shown_annotations)[annotation_index] as PlotlyObject;
+            if ((annotation["visible"] ?? true) !== is_shown) {
+                annotations ??= [...shown_annotations];
+                annotations[annotation_index] = { ...annotation, visible: is_shown };
+            }
+        }
+        if (annotations !== null) {
+            shown_figure = { ...shown_figure, layout: { ...shown_figure.layout, annotations } };
+            draw_again();
         }
     };
-    handlers.push(["plotly_relayout", follow_axes_ranges]);
+    handlers.push(["plotly_restyle", follow_plotly], ["plotly_relayout", follow_plotly]);
     for (const [event_name, handler] of handlers) {
         plotly_element.on(event_name, handler);
     }
@@ -422,13 +427,8 @@ export async function show_graph_placing_labels(
         if (size.width !== shown_size.width || size.height !== shown_size.height) {
             shown_size = size;
             hide_hover();
-            if (labels.placed !== null) {
-                labels.shown_ranges = [kept_axis_range("xaxis"), kept_axis_range("yaxis")];
-            }
-            const figure = sized_figure(size);
-            keep_traces_visibility(figure, plotly_element.data, labels.trace_per_label_annotation);
-            keep_axes_ranges(figure, plotly_element.layout, changed_axes);
-            void plotly.react(element, figure);
+            shown_figure = sized_figure(size);
+            draw_again();
         }
     };
     const observer = new ResizeObserver(() => {
@@ -436,10 +436,7 @@ export async function show_graph_placing_labels(
     });
     observer.observe(element);
 
-    // Whether the graph is closed, and whether it was closed by another graph which replaced it.
-    let is_closed = false;
-    let is_replaced = false;
-    const stop = (): void => {
+    const stop = (is_purged: boolean): void => {
         is_closed = true;
         observer.disconnect();
         if (frame_request !== null) {
@@ -449,13 +446,18 @@ export async function show_graph_placing_labels(
         for (const [event_name, handler] of handlers) {
             plotly_element.removeListener(event_name, handler);
         }
-        plotly.purge(element);
+        if (is_purged) {
+            plotly.purge(element);
+        }
     };
-    const replace = (): void => {
-        is_replaced = true;
-        stop();
+    const element_graph: ElementGraph = {
+        plotly,
+        replace: (is_purged) => {
+            is_replaced = true;
+            stop(is_purged);
+        },
     };
-    shown_graphs.set(element, replace);
+    shown_graphs.set(element, element_graph);
     const shown_graph: ShownGraph = {
         close(): void {
             if (is_replaced) {
@@ -466,18 +468,19 @@ export async function show_graph_placing_labels(
             }
             shown_graphs.delete(element);
             hide_error(element);
-            stop();
+            stop(true);
         },
     };
     try {
         await drawn;
     } catch (error) {
         // Another graph may have replaced this one while Plotly drew it.
-        if (shown_graphs.get(element) === replace) {
+        if (shown_graphs.get(element) === element_graph) {
             shown_graph.close();
         }
         throw error;
     }
+    follow_plotly();
     return shown_graph;
 }
 
@@ -580,28 +583,33 @@ function is_trace_shown(trace: PlotlyObject): boolean {
     }
 }
 
-// Give the traces of a `figure` the visibility of the `shown_traces`, which Plotly shows (as a click on the legend
-// changed them), and hide the label of each point whose trace is hidden (see `trace_per_label_annotation`).
-function keep_traces_visibility(
-    figure: PlotlyFigure,
-    shown_traces: readonly PlotlyObject[],
-    trace_per_label_annotation: ReadonlyMap<number, number>,
-): void {
-    if (shown_traces.length !== figure.data.length) {
-        throw new Error("internal error: the figure drawn again has another number of traces"); // UNTESTED
+// A copy of a figure to give Plotly. Plotly writes the user's zoom and clicks on the legend into the objects it is
+// given. The layout is copied whole, except its template, which every figure shares (see `plotly_figure`). Each trace
+// is copied with the objects it holds, which share their arrays (and their typed arrays) with the figure's.
+function plotly_copy(figure: PlotlyFigure): PlotlyFigure {
+    const layout_entries = Object.entries(figure.layout).map(
+        ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)] as const,
+    );
+    return {
+        data: figure.data.map((trace) => copied_objects(trace, false) as PlotlyObject),
+        layout: Object.fromEntries(layout_entries),
+        config: { ...figure.config },
+        frames: [...figure.frames],
+    };
+}
+
+// A copy of a value, with a copy of each object it holds. An array (but not a typed array) is copied too, with its
+// elements, if `is_array_copied`, and else is shared.
+function copied_objects(value: unknown, is_array_copied: boolean): unknown {
+    if (Array.isArray(value)) {
+        return is_array_copied ? value.map((item: unknown) => copied_objects(item, true)) : value;
     }
-    shown_traces.forEach((shown_trace, trace_index) => {
-        const visible = shown_trace["visible"];
-        if (visible !== undefined) {
-            (figure.data[trace_index] as PlotlyObject)["visible"] = visible;
-        }
-    });
-    const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
-    for (const [annotation_index, trace_index] of trace_per_label_annotation) {
-        if (!is_trace_shown(figure.data[trace_index] as PlotlyObject)) {
-            (annotations[annotation_index] as PlotlyObject)["visible"] = false;
-        }
+    if (typeof value !== "object" || value === null || ArrayBuffer.isView(value)) {
+        return value;
     }
+    return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, copied_objects(item, is_array_copied)] as const),
+    );
 }
 
 // The range which an axis shows in Plotly's `layout`. Plotly keeps it there, also when it computes it (autorange).
@@ -623,17 +631,23 @@ function labels_range(layout: PlotlyObject, axis: string): Range {
     return { minimum, maximum };
 }
 
-// Give each of the `changed_axes` of a `figure` (which the user zoomed, panned or reset) the range which it shows in
-// Plotly's `shown_layout`.
-function keep_axes_ranges(figure: PlotlyFigure, shown_layout: PlotlyObject, changed_axes: ReadonlySet<string>): void {
-    for (const axis of changed_axes) {
-        const figure_axis = figure.layout[axis] as PlotlyObject | undefined;
-        if (figure_axis === undefined) {
-            throw new Error(`internal error: the figure drawn again has no ${axis}`); // UNTESTED
+// Whether some labels of points (by the indices of their annotations) have the same offsets in two lists of
+// annotations (see `point_labels_annotations`).
+function are_same_offsets(
+    annotations: readonly PlotlyObject[],
+    other_annotations: readonly PlotlyObject[],
+    label_annotations: Iterable<number>,
+): boolean {
+    for (const annotation_index of label_annotations) {
+        const annotation = annotations[annotation_index] as PlotlyObject;
+        const other_annotation = other_annotations[annotation_index] as PlotlyObject;
+        for (const field of ["ax", "ay", "xshift", "yshift"]) {
+            if (annotation[field] !== other_annotation[field]) {
+                return false;
+            }
         }
-        figure_axis["range"] = [...layout_axis_range(shown_layout, axis)];
-        figure_axis["autorange"] = false;
     }
+    return true;
 }
 
 // The layer of the hover labels of the figure Plotly drew in an element.

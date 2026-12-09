@@ -40,7 +40,7 @@ SCRIPTS = $(shell git ls-files --cached --others --exclude-standard scripts)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
 SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
-SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
+SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
 GENERATED_TS = $(WASM_TS) $(SCHEMA_TS)
 WASM = dist/wasm/somegraphs.wasm
 # The npm package's entry is the unminified module, with its bundled declarations. The minified bundle beside them is
