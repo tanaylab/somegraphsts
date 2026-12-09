@@ -1021,6 +1021,37 @@ test("show_graph moves the labels without a relayout, and without computing or p
     expect(relayout_redraws).toEqual([relayout_redraw, relayout_redraw]);
 });
 
+// An edit of the configuration of the colors of the points of a fixture: a palette of other colors.
+function edit_blues_palette(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as { readonly configuration: { readonly points: { readonly colors: PlotlyObject } } };
+    value.configuration.points.colors["palette"] = { kind: "NamedPalette", name: "Blues" };
+}
+
+test("show_graph doesn't compute the traces again when the arrays keep their contents, and does when not", async ({
+    page,
+}) => {
+    const name = "points.continuous.named";
+    await show_fixture(page, name, { width: 640, height: 480 }, { edit_input: edit_free_size });
+    await watch_reacts(page);
+    const fills = await drawn_trace_fills(page);
+
+    // A resize which keeps the arrays, which plots the figure at its new size.
+    await resize_element(page, { width: 720, height: 480 });
+    expect((await watched_redraws(page, 1)).redraws[0]).toEqual({ is_calculated: false, n_plots: 1 });
+
+    // A configuration edit which keeps the arrays, whose graph has new arrays of the same contents.
+    expect(await show_again(page, edited_message(name, [edit_free_size, edit_background]))).toBeNull();
+    expect((await watched_redraws(page, 2)).redraws[1]?.is_calculated).toBe(false);
+    expect(await drawn_trace_fills(page)).toEqual(fills);
+
+    // An edit of the palette, which gives the points new colors.
+    expect(await show_again(page, edited_message(name, [edit_free_size, edit_blues_palette]))).toBeNull();
+    expect((await watched_redraws(page, 3)).redraws[2]?.is_calculated).toBe(true);
+    const blue_fills = await drawn_trace_fills(page);
+    expect(Object.keys(blue_fills)).toEqual(Object.keys(fills));
+    expect(blue_fills).not.toEqual(fills);
+});
+
 // The labels of the points which Plotly drew: the box of each (by its text), and the HTML of each, without the unique
 // id of the figure.
 async function drawn_labels(page: Page): Promise<{ boxes: Record<string, readonly number[]>; html: string[] }> {

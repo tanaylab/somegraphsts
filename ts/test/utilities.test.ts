@@ -34,6 +34,7 @@ import {
     legend_side_panel_item,
     masked_hover,
     masked_values,
+    MISSING_VALUE,
     n_sub_graph_gaps,
     NO_COLOR,
     numeric_values,
@@ -44,6 +45,7 @@ import {
     plotly_colors_range,
     plotly_continuous_color,
     plotly_default_colors_scale_name,
+    plotly_figure,
     plotly_legend,
     plotly_line_dash,
     plotly_sub_graph_axes,
@@ -2318,5 +2320,36 @@ describe("trace_uid", () => {
             trace_uid("Points", "a", "clamped"),
         ];
         assert.equal(new Set(uids).size, uids.length);
+    });
+});
+
+describe("plotly_figure", () => {
+    it("shares the arrays and the typed arrays of the traces and the layout", () => {
+        const xs = [1, 2, 3];
+        const rows = [new Float32Array([1, 2]), new Float32Array([3, Number.NaN])];
+        const values = new Float64Array([4, 5]);
+        const tickvals = [0, 1];
+        const figure = plotly_figure([{ x: xs, z: rows, marker: { size: values } }], {
+            margin: { l: 1, r: 2, t: 3, b: 4, autoexpand: false },
+            xaxis: { tickvals },
+        });
+        const trace = figure.data[0] as PlotlyObject;
+        assert.equal(trace["x"], xs);
+        assert.equal(trace["z"], rows);
+        assert.equal((trace["marker"] as PlotlyObject)["size"], values);
+        assert.equal((figure.layout["xaxis"] as PlotlyObject)["tickvals"], tickvals);
+    });
+
+    it("purges nulls and empty values, also in the objects of arrays, which are copied", () => {
+        const annotations = [{ text: "a", font: { color: null } }, { text: null }];
+        const figure = plotly_figure([{ x: [MISSING_VALUE, 1], y: [null, null], line: { color: null }, name: "" }], {
+            margin: { l: 1, r: 2, t: 3, b: 4, autoexpand: false },
+            annotations,
+            shapes: [],
+        });
+        assert.deepEqual(figure.data, [{ x: [null, 1], name: "" }]);
+        assert.deepEqual(figure.layout["annotations"], [{ text: "a" }, {}]);
+        assert.deepEqual(annotations, [{ text: "a", font: { color: null } }, { text: null }]);
+        assert.equal(Object.hasOwn(figure.layout, "shapes"), false);
     });
 });

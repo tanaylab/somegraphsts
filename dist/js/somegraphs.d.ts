@@ -5483,6 +5483,22 @@ export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], name?: st
  */
 export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Name, json: string, buffers: readonly ArrayBufferView[], name?: string): SchemaTypes[Name];
 /**
+ * A clone of a value of a struct of the schema, which shares its data. Every struct which it holds is a new value of
+ * its class, and so is every array of structs. Every other array, and every matrix, is the value's own. So setting a
+ * field of the clone, or of a struct it holds, leaves the value as it is. Each new struct checks its fields, as its
+ * constructor does.
+ *
+ * An array is never changed in place once it is in a value, so the clone and the value can share it. A caller which
+ * renders a value asynchronously renders such a clone, taken first, so the value may change while the render waits.
+ *
+ * @param value The value.
+ *
+ * @returns The clone.
+ *
+ * @throws {TypeError} If the value isn't of a struct of the schema.
+ */
+export declare function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>(value: Value): Value;
+/**
  * Sum Float32 values in the SomeGraphs WebAssembly module.
  *
  * The sum is accumulated in Float64, in a fixed order, so it is the same in every browser and on every server.
@@ -5566,6 +5582,16 @@ export interface GraphToFigureOptions {
  * a figure of the same `uirevision` replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
  * the user hid hidden, by its `uid` (see {@link show_graph}).
  *
+ * The layout's `datarevision` is the hex of a key of the contents of every array of scalars and every typed array in
+ * the figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of
+ * the layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have
+ * the same `datarevision`, as do 2 figures whose labels of points are placed differently. Any change to the contents
+ * of an array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same
+ * `datarevision` replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new
+ * objects. No trace attribute is a typed array, which Plotly would compare by identity whatever the `datarevision`.
+ * The hash of each array is computed once for its life, so an array is never changed in place once it is in a graph,
+ * or in a figure.
+ *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
  * the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
@@ -5648,8 +5674,10 @@ export interface GraphToFigureOptions {
  * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
  * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
  * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
- * at its range, and which a color bar may show. The hover of a cell shows its hover lines, then the hovers of its row
- * and of its column. The hover of an entry's part of an annotation strip shows the entry's hover.
+ * at its range, and which a color bar may show. The `z` of the heatmap trace is an array of its rows, each a
+ * `Float32Array` of the colors of its cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a
+ * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's part of an
+ * annotation strip shows the entry's hover.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
@@ -5695,7 +5723,13 @@ export declare class FontLoadError extends Error {
  * linkage.
  *
  * The placement of each side is kept in memory, for the last 64 sides placed. It is reused as long as nothing it reads
- * changes (see the table of what a side's placement reads in `HeatmapSideConfiguration`).
+ * changes (see the table of what a side's placement reads in `HeatmapSideConfiguration`). An array is known by the hash
+ * of its contents, which is computed once for the array's life. So an array is never changed in place once it is in a
+ * graph. A typed array given to a setter is kept, not copied, so a caller copies an array out of WebAssembly memory or
+ * scratch memory before setting it.
+ *
+ * The graph is placed from a snapshot: a {@link clone_sharing_data} of it, taken before anything else. So the caller
+ * may change the graph's structs right after the call, and the placement doesn't see the change.
  *
  * @param graph The graph.
  * @returns The placement of the rows and the columns, for {@link graph_to_figure}.
@@ -5938,6 +5972,17 @@ export interface ShownGraph {
  * fresh, may be drawn again at once. The element is hidden (its inline `visibility` is `hidden`) until then, so the
  * user sees only the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to
  * draw, and the call returns.
+ *
+ * The graph is rendered from a snapshot: a {@link clone_sharing_data} of it (and of the placement in the options),
+ * taken before anything else. So the caller may set any field of the graph's structs right after the call, also while
+ * the fonts load or the heatmap is placed, and this render doesn't see it. The snapshot shares the graph's arrays. An
+ * array is never changed in place once it is in a graph, since an array is known by the hash of its contents, which is
+ * computed once for the array's life. A typed array given to a setter is kept, not copied, so a caller copies an array
+ * out of WebAssembly memory or scratch memory before setting it.
+ *
+ * The figure's `datarevision` (see {@link graph_to_figure}) tells Plotly whether its data changed. So drawing it again
+ * after a resize which keeps its arrays, after a configuration edit which keeps them (e.g. the background color), or
+ * to place the labels of its points again doesn't compute its data again.
  *
  * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
  * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is

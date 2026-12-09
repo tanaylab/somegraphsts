@@ -37,6 +37,15 @@ numbers, and to an `Int32Array` for integers and indices. Booleans are `boolean[
 
 {@includeCode test/consumer/consumer.ts#dtypes}
 
+An array is never changed in place once it is in a graph. The renderer knows an array by the hash of its contents,
+which it computes once for the array's life, so it would miss a change in place. A setter keeps a typed array it is
+given, so copy an array out of WebAssembly memory or scratch memory before setting it. To change some values, set a
+new array.
+
+{@link show_graph} and {@link place_heatmap} render from a snapshot of the graph: a {@link clone_sharing_data} of it,
+taken before anything else. It has new structs, and shares the graph's arrays. So you may set any field of the graph
+right after the call, and the render doesn't see it.
+
 ## Drawing a graph
 
 {@link graph_to_figure} validates a graph, then lays it out as a Plotly figure. A graph which can't be drawn throws an

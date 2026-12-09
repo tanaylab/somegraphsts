@@ -81,6 +81,15 @@ axes which are drawn across the plot. So a graph with the same scale and such la
 fresh, may be drawn again at once. The element is hidden (its inline <code>visibility</code> is <code>hidden</code>) until then, so the
 user sees only the final figure. Then the element's own inline <code>visibility</code> is restored, also if Plotly fails to
 draw, and the call returns.</p>
+<p>The graph is rendered from a snapshot: a <a href="clone_sharing_data.html" class="tsd-kind-function">clone_sharing_data</a> of it (and of the placement in the options),
+taken before anything else. So the caller may set any field of the graph's structs right after the call, also while
+the fonts load or the heatmap is placed, and this render doesn't see it. The snapshot shares the graph's arrays. An
+array is never changed in place once it is in a graph, since an array is known by the hash of its contents, which is
+computed once for the array's life. A typed array given to a setter is kept, not copied, so a caller copies an array
+out of WebAssembly memory or scratch memory before setting it.</p>
+<p>The figure's <code>datarevision</code> (see <a href="graph_to_figure.html" class="tsd-kind-function">graph_to_figure</a>) tells Plotly whether its data changed. So drawing it again
+after a resize which keeps its arrays, after a configuration edit which keeps them (e.g. the background color), or
+to place the labels of its points again doesn't compute its data again.</p>
 <p>Only the latest call on an element changes it. A call is stale if a later call on the same element started before
 this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
 replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a

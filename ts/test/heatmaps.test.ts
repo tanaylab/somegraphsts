@@ -6,13 +6,7 @@ import { describe, it } from "node:test";
 
 import { EMPTY_CATEGORY_COLOR, type PlotlyFigure, type PlotlyObject, type TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
-import {
-    affine_values_at,
-    binary_cells,
-    heatmap_cell_hover,
-    padded_cells,
-    side_places,
-} from "../src/render/heatmaps.ts";
+import { affine_values_at, heatmap_cell_hover, padded_cells, side_places } from "../src/render/heatmaps.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import { trace_uid } from "../src/render/utilities.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
@@ -28,6 +22,7 @@ import {
     VectorHoverValues,
 } from "../src/schema/types.ts";
 import { Matrix } from "../src/schema_support.ts";
+import { json_figure } from "./figure_comparison.ts";
 import { entries_order_placement } from "./parity_fixtures.ts";
 
 // The rows of the entries of the heatmap graph of the tests.
@@ -590,50 +585,32 @@ describe("side_places", () => {
     });
 });
 
-// The numbers of a Plotly binary array of `f4` values, and its shape.
-function decoded_cells(binary_array: unknown): { readonly values: number[]; readonly shape: unknown } {
-    const { dtype, bdata, shape } = binary_array as { dtype: string; bdata: string; shape: unknown };
-    assert.equal(dtype, "f4");
-    const bytes = Uint8Array.from(atob(bdata), (character) => character.charCodeAt(0));
-    return { values: Array.from(new Float32Array(bytes.buffer)), shape };
-}
-
 describe("the cells of a heatmap", () => {
-    it("are given column by column, with a gap value in each blank row or column", () => {
+    it("are Float32 rows, with NaN in each blank row or column", () => {
+        const rows = padded_cells(
+            [1, null, 0],
+            [null, 0, 1],
+            (row_index, column_index) => row_index + column_index / 10,
+        );
+        assert.ok(rows.every((row) => row instanceof Float32Array));
         assert.deepEqual(
-            padded_cells(
-                [1, null, 0],
-                [null, 0, 1],
-                "",
-                (row_index, column_index) => `${String(row_index)}${String(column_index)}`,
-            ),
+            rows.map((row) => Array.from(row)),
             [
-                ["", "", ""],
-                ["10", "", "00"],
-                ["11", "", "01"],
+                [Number.NaN, 1, Math.fround(1.1)],
+                [Number.NaN, Number.NaN, Number.NaN],
+                [Number.NaN, 0, Math.fround(0.1)],
             ],
         );
     });
-
-    it("are Float32 values in a binary array, with NaN gaps", () => {
-        const binary_array = binary_cells([
-            [0.1, Number.NaN],
-            [2, 3],
-            [4, 5],
-        ]);
-        assert.deepEqual(decoded_cells(binary_array), {
-            values: [Math.fround(0.1), Number.NaN, 2, 3, 4, 5],
-            shape: "3,2",
-        });
-    });
 });
 
-// The figure of a heatmap graph, laid out by a placement (by default, with each side in the order of its entries).
+// The figure of a heatmap graph, laid out by a placement (by default, with each side in the order of its entries), as
+// JSON holds it. Each row of its `z` is a plain array, with `null` in the gaps.
 function heatmap_figure(
     graph: HeatmapGraph,
     placement: HeatmapGraphPlacement = entries_order_placement(graph),
 ): PlotlyFigure {
-    return JSON.parse(JSON.stringify(graph_to_figure(graph, { placement }))) as PlotlyFigure;
+    return json_figure(graph_to_figure(graph, { placement })) as PlotlyFigure;
 }
 
 // The heatmap trace of the figure of a heatmap graph.
@@ -655,19 +632,24 @@ function named_heatmap_graph(): HeatmapGraph {
 }
 
 describe("graph_to_figure of a heatmap graph", () => {
-    it("draws the entries as Float32 colors, column by column", () => {
+    it("draws the entries as rows of Float32 colors", () => {
         const trace = heatmap_trace(heatmap_graph());
-        assert.equal(trace.transpose, true);
+        assert.equal(trace.transpose, undefined);
         assert.deepEqual(trace.x, [0.5, 1.5, 2.5, 3.5, 4.5]);
         assert.deepEqual(trace.y, [0.5, 1.5, 2.5, 3.5]);
-        assert.deepEqual(decoded_cells(trace.z), {
-            values: [0, 7, 8, 1, 6, 9, 2, 5, 10, 3, 4, 11],
-            shape: "4,3",
-        });
+        assert.deepEqual(trace.z, ENTRIES_ROWS);
 
         const graph = heatmap_graph();
         graph.data.entries.matrix = new Matrix({ values: new Float64Array([0.1, 0.2, 0.3, 0.4]), rows: 2, columns: 2 });
-        assert.deepEqual(decoded_cells(heatmap_trace(graph).z).values, [0.1, 0.3, 0.2, 0.4].map(Math.fround));
+        const rows = (graph_to_figure(graph, { placement: entries_order_placement(graph) }).data[0] as PlotlyObject).z;
+        assert.ok(Array.isArray(rows) && rows.every((row) => row instanceof Float32Array));
+        assert.deepEqual(
+            rows.map((row) => Array.from(row)),
+            [
+                [0.1, 0.2],
+                [0.3, 0.4],
+            ].map((row) => row.map(Math.fround)),
+        );
     });
 
     it("shows the first entry of each side at the end of its origin", () => {
@@ -676,7 +658,11 @@ describe("graph_to_figure of a heatmap graph", () => {
         const figure = heatmap_figure(graph);
         assert.deepEqual(layout_object(figure, "yaxis").ticktext, ["Z", "Y", "X"]);
         assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["D", "C", "B", "A"]);
-        assert.deepEqual(decoded_cells(figure.data[0]?.z).values.slice(0, 3), [11, 4, 3]);
+        assert.deepEqual(figure.data[0]?.z, [
+            [11, 10, 9, 8],
+            [4, 5, 6, 7],
+            [3, 2, 1, 0],
+        ]);
         for (const [origin, rows_names, columns_names] of [
             ["HeatmapTopLeft", ["Z", "Y", "X"], ["A", "B", "C", "D"]],
             ["HeatmapBottomRight", ["X", "Y", "Z"], ["D", "C", "B", "A"]],
@@ -707,10 +693,12 @@ describe("graph_to_figure of a heatmap graph", () => {
         }
         assert.deepEqual(flipped_figure.data[0]?.x, figure.data[0]?.y);
         assert.deepEqual(flipped_figure.data[0]?.y, figure.data[0]?.x);
-        assert.deepEqual(decoded_cells(flipped_figure.data[0]?.z), {
-            values: [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11],
-            shape: "3,4",
-        });
+        assert.deepEqual(flipped_figure.data[0]?.z, [
+            [0, 7, 8],
+            [1, 6, 9],
+            [2, 5, 10],
+            [3, 4, 11],
+        ]);
     });
 
     it("leaves a blank gap between the groups, which a shape covers", () => {
@@ -722,9 +710,11 @@ describe("graph_to_figure of a heatmap graph", () => {
         const gap = 5 * units_per_pixel;
         const trace = figure.data[0] as PlotlyObject;
         assert.deepEqual(trace.x, [0.5, 1.5, 2.5, 2.5 + gap, 3.5 + gap, 4.5 + gap]);
-        const cells = decoded_cells(trace.z);
-        assert.equal(cells.shape, "5,3");
-        assert.deepEqual(cells.values.slice(6, 9), [Number.NaN, Number.NaN, Number.NaN]);
+        assert.deepEqual(trace.z, [
+            [0, 1, null, 2, 3],
+            [7, 6, null, 5, 4],
+            [8, 9, null, 10, 11],
+        ]);
         assert.deepEqual(layout_object(figure, "xaxis").range, [0.5, 4.5 + gap]);
         assert.deepEqual(figure.layout.shapes, [
             {

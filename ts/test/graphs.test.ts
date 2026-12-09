@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "../src/render/common.ts";
 import {
     type DrawnGraph,
+    figure_datarevision,
     graph_to_figure,
     graph_to_labeled_figure,
     type GraphToFigureOptions,
@@ -32,6 +33,7 @@ import {
     type DeliberateDifference,
     expected_figure,
     first_difference,
+    json_figure,
     PIXEL_PATHS,
     removed_hover_texts,
 } from "./figure_comparison.ts";
@@ -92,6 +94,26 @@ const DRAWN_SIZES: Readonly<Record<string, Size>> = {
     "points.same_scale.page": { width: 700, height: 450 },
 };
 
+// The paths of the typed arrays which are attributes of the traces (at a path), directly or in their objects. Plotly
+// compares such an array by identity, whatever the `datarevision`. A typed array inside an array (e.g. a row of a `z`)
+// isn't an attribute.
+function typed_attribute_paths(value: unknown, path: string): string[] {
+    if (ArrayBuffer.isView(value)) {
+        return [path];
+    }
+    if (Array.isArray(value)) {
+        return value.flatMap((item: unknown, index) =>
+            typeof item === "object" && item !== null && !ArrayBuffer.isView(item)
+                ? typed_attribute_paths(item, `${path}[${String(index)}]`)
+                : [],
+        );
+    }
+    if (typeof value === "object" && value !== null) {
+        return Object.entries(value).flatMap(([key, item]) => typed_attribute_paths(item, `${path}.${key}`));
+    }
+    return [];
+}
+
 // The hover text which the page builds (see `show_graph`) for each point of each trace whose hover texts the figure of
 // SomeGraphs.jl holds (the `julia_hover_texts`, by the trace's index). Every other trace with hovers is a heatmap's
 // cells, whose hovers SomeGraphs.jl's figures don't hold.
@@ -140,7 +162,8 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             it(`draw ${name}`, () => {
                 const hover_per_trace = new Map<number, TraceHover>();
                 const drawn_figure = graph_to_labeled_figure(graph, options, null, hover_per_trace);
-                const figure: unknown = JSON.parse(JSON.stringify(drawn_figure));
+                assert.deepEqual(typed_attribute_paths(drawn_figure.data, "data"), []);
+                const figure = json_figure(drawn_figure);
                 const expected = expected_figure(name, read_graph_figure(name), figure, used_figure_differences);
                 const julia_hover_texts = removed_hover_texts(expected, figure);
                 assert.equal(first_difference(figure, expected, PIXEL_PATHS, COLOR_PATHS), null);
@@ -537,29 +560,34 @@ describe("the font family of a figure", () => {
     });
 });
 
-describe("the uirevision of a figure", () => {
-    // A fixture of each kind of graph, with its class.
-    const KIND_FIXTURES = [
-        ["points", PointsGraph],
-        ["line", LineGraph],
-        ["lines", LinesGraph],
-        ["bars.vertical", BarsGraph],
-        ["series_bars.vertical", SeriesBarsGraph],
-        ["distribution.name", DistributionGraph],
-        ["distributions.mask", DistributionsGraph],
-        ["heatmap", HeatmapGraph],
-    ] as const;
+// A fixture of each kind of graph, with its class.
+const KIND_FIXTURES = [
+    ["points", PointsGraph],
+    ["line", LineGraph],
+    ["lines", LinesGraph],
+    ["bars.vertical", BarsGraph],
+    ["series_bars.vertical", SeriesBarsGraph],
+    ["distribution.name", DistributionGraph],
+    ["distributions.mask", DistributionsGraph],
+    ["heatmap", HeatmapGraph],
+] as const;
 
+// The figure of a graph, placed as the graph of a fixture (if it is a heatmap), at a size (by default, Plotly's).
+function fixture_figure(graph: DrawnGraph, name: string, size: Size | null = null): PlotlyFigure {
+    const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
+    return graph_to_figure(graph, { ...placement, ...(size === null ? {} : { size }) });
+}
+
+// A points graph of positive coordinates.
+function positive_points_graph(): PointsGraph {
+    return new PointsGraph({ data: { x: { vector: [1, 10, 100] }, y: { vector: [1, 2, 3] } } });
+}
+
+describe("the uirevision of a figure", () => {
     // The `uirevision` of the figure of a graph, placed as the graph of a fixture (if it is a heatmap), at a size (by
     // default, Plotly's).
     function uirevision_of(graph: DrawnGraph, name: string, size: Size | null = null): unknown {
-        const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
-        return graph_to_figure(graph, { ...placement, ...(size === null ? {} : { size }) }).layout["uirevision"];
-    }
-
-    // A points graph of positive coordinates.
-    function positive_points_graph(): PointsGraph {
-        return new PointsGraph({ data: { x: { vector: [1, 10, 100] }, y: { vector: [1, 2, 3] } } });
+        return fixture_figure(graph, name, size).layout["uirevision"];
     }
 
     it("is the same after a configuration edit which keeps the scales and the ranges, and at another size", () => {
@@ -712,8 +740,18 @@ describe("the uirevision of a figure", () => {
         }
         const graph = positive_points_graph();
         const uirevision = uirevision_of(graph, "points");
+        graph.data.x.vector = [2, 10, 100];
+        assert.notEqual(uirevision_of(graph, "points"), uirevision);
+    });
+
+    it("hashes each array of the graph once for its life, so an array changed in place keeps it", () => {
+        const graph = positive_points_graph();
+        const uirevision = uirevision_of(graph, "points");
+        // A change which keeps the ranges, which the `uirevision` holds too.
         const xs = graph.data.x.vector as NumberArray;
-        xs[0] = 2;
+        xs[1] = 20;
+        assert.equal(uirevision_of(graph, "points"), uirevision);
+        graph.data.x.vector = xs.slice();
         assert.notEqual(uirevision_of(graph, "points"), uirevision);
     });
 
@@ -747,6 +785,136 @@ describe("the uirevision of a figure", () => {
         const distribution_uirevision = uirevision_of(distribution_graph, "distribution.name");
         distribution.values_orientation = flipped(distribution.values_orientation);
         assert.notEqual(uirevision_of(distribution_graph, "distribution.name"), distribution_uirevision);
+    });
+});
+
+// A place in a figure which holds an array of scalars or a typed array: its container, and its key there.
+interface ArrayPlace {
+    readonly container: Record<string | number, unknown>;
+    readonly key: string | number;
+}
+
+// The places of the arrays of scalars and of the typed arrays which a value of a figure holds, at any depth.
+function array_places(value: unknown): ArrayPlace[] {
+    if (typeof value !== "object" || value === null || ArrayBuffer.isView(value)) {
+        return [];
+    }
+    const container = value as Record<string | number, unknown>;
+    return Object.entries(container).flatMap(([key, item]) => {
+        const place = { container, key: Array.isArray(container) ? Number(key) : key };
+        if (ArrayBuffer.isView(item)) {
+            return [place];
+        }
+        if (Array.isArray(item) && item.every((element: unknown) => typeof element !== "object" || element === null)) {
+            return [place];
+        }
+        return array_places(item);
+    });
+}
+
+// A copy of an array of scalars or a typed array, with its first element changed (or with an element, if it is empty).
+function changed_array(array: unknown): unknown {
+    if (ArrayBuffer.isView(array)) {
+        const values = (array as Float32Array).slice();
+        values[0] = (values[0] ?? 0) + 1;
+        return values;
+    }
+    const values = [...(array as readonly unknown[])];
+    const [first] = values;
+    values[0] =
+        typeof first === "number"
+            ? first + 1
+            : typeof first === "string"
+              ? `${first}x`
+              : typeof first === "boolean"
+                ? !first
+                : 0;
+    return values;
+}
+
+describe("the datarevision of a figure", () => {
+    // The `datarevision` of the figure of a graph, placed as the graph of a fixture (if it is a heatmap).
+    function datarevision_of(graph: DrawnGraph, name: string): unknown {
+        return fixture_figure(graph, name).layout["datarevision"];
+    }
+
+    it("is the hash of the figure's arrays, the same for 2 builds of a graph", () => {
+        for (const [name, graph_class] of KIND_FIXTURES) {
+            const graph = fixture_graph<DrawnGraph>(name, graph_class);
+            const figure = fixture_figure(graph, name);
+            const datarevision = figure.layout["datarevision"];
+            assert.match(String(datarevision), /^[0-9a-f]{16}$/, name);
+            assert.equal(figure_datarevision(figure), datarevision, name);
+            assert.equal(datarevision_of(graph, name), datarevision, name);
+        }
+    });
+
+    it("is the same after a configuration edit which keeps the arrays, and after the labels are placed again", () => {
+        for (const [name, graph_class] of KIND_FIXTURES) {
+            const graph = fixture_graph<DrawnGraph>(name, graph_class);
+            const datarevision = datarevision_of(graph, name);
+            graph.configuration.figure.background_color = "#eeeeee";
+            assert.equal(datarevision_of(graph, name), datarevision, name);
+        }
+        const figure = fixture_figure(fixture_graph("points.labels", PointsGraph), "points.labels");
+        const annotations = figure.layout["annotations"] as readonly PlotlyObject[];
+        assert.ok(annotations.length > 0);
+        const moved_figure = {
+            ...figure,
+            layout: {
+                ...figure.layout,
+                annotations: annotations.map((annotation) => ({ ...annotation, ax: 7, ay: -7, visible: false })),
+            },
+        };
+        assert.equal(figure_datarevision(moved_figure), figure.layout["datarevision"]);
+    });
+
+    it("changes with the colors of a palette edit", () => {
+        const name = "points.continuous.log10.legend";
+        const graph = fixture_graph(name, PointsGraph);
+        const datarevision = datarevision_of(graph, name);
+        graph.configuration.points.colors.palette = new NamedPalette({ name: "Blues" });
+        assert.notEqual(datarevision_of(graph, name), datarevision);
+    });
+
+    it("changes with the values of the data, but not with its scalars, which aren't arrays", () => {
+        const graph = positive_points_graph();
+        const datarevision = datarevision_of(graph, "points");
+        graph.data.figure_title = "A title";
+        assert.equal(datarevision_of(graph, "points"), datarevision);
+        graph.data.x.vector = [1, 20, 100];
+        assert.notEqual(datarevision_of(graph, "points"), datarevision);
+    });
+
+    it("changes with the contents of each array of the figure", () => {
+        for (const name of ["points.labels", "points.edges", "heatmap.annotations.dendogram", "bars.vertical"]) {
+            const graph = wire_case_value(read_graph_input(name)) as DrawnGraph;
+            const figure = fixture_figure(graph, name);
+            const datarevision = figure_datarevision(figure);
+            const places = array_places({ data: figure.data, layout: figure.layout });
+            assert.ok(places.length > 0, name);
+            for (const { container, key } of places) {
+                const array = container[key];
+                container[key] = changed_array(array);
+                assert.notEqual(figure_datarevision(figure), datarevision, `${name} ${String(key)}`);
+                container[key] = array;
+            }
+            assert.equal(figure_datarevision(figure), datarevision, name);
+        }
+    });
+
+    it("rejects an array which holds a value which isn't a scalar", () => {
+        const figure = graph_to_figure(positive_points_graph());
+        (figure.data[0] as PlotlyObject)["x"] = [1, undefined];
+        assert.throws(
+            () => figure_datarevision(figure),
+            /^Error: internal error: a key of a value which isn't a scalar/,
+        );
+        (figure.data[0] as PlotlyObject)["x"] = [{ a: 1 }, Symbol("not a scalar")];
+        assert.throws(
+            () => figure_datarevision(figure),
+            /^Error: internal error: a key of a value which isn't a scalar/,
+        );
     });
 });
 

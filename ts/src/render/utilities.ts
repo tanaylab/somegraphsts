@@ -45,7 +45,7 @@ import {
     sind,
     type Size,
 } from "./common.ts";
-import { ArrayHashes, KeyBuilder } from "./keys.ts";
+import { KeyBuilder } from "./keys.ts";
 import { text_width } from "./text_widths.ts";
 import {
     InvalidGraphError,
@@ -2539,9 +2539,10 @@ const PLOTLY_TEMPLATE = { data: {}, layout: {} };
 
 /**
  * The Plotly figure of `traces` and a `layout`. The `null` values (and the empty ones) are purged from them. The figure
- * has the configuration PlotlyBase gives it (without the button which uploads the figure to Plotly Cloud, and with a
- * double click which resets the axes), no frames, and an empty template, since the graph is styled by the layout
- * itself. Every figure has the same template object.
+ * shares their arrays, and their typed arrays, except for an array which holds an object or a missing value (see
+ * {@link MISSING_VALUE}), whose copy is purged too. The figure has the configuration PlotlyBase gives it (without the
+ * button which uploads the figure to Plotly Cloud, and with a double click which resets the axes), no frames, and an
+ * empty template, since the graph is styled by the layout itself. Every figure has the same template object.
  *
  * @param traces The traces.
  * @param layout The layout.
@@ -2568,7 +2569,7 @@ export function plotly_figure(traces: readonly PlotlyObject[], layout: PlotlyLay
  * @returns The `uid`.
  */
 export function trace_uid(role: string, item: string | number | null, part: string | null): string {
-    const builder = new KeyBuilder(new ArrayHashes());
+    const builder = new KeyBuilder();
     builder.string(role);
     if (typeof item === "number") {
         builder.number(item);
@@ -2587,37 +2588,48 @@ export function trace_uid(role: string, item: string | number | null, part: stri
 export const MISSING_VALUE: unique symbol = Symbol("missing");
 
 // An object without its `null` values (and its empty ones: an empty object, or an array of only `null`s), and so the
-// objects nested in it, and in its arrays. A missing value in an array becomes `null`.
+// objects nested in it, and in its arrays. A missing value in an array becomes `null`. An array which holds no object
+// and no missing value is shared, and so is a typed array.
 function purged_nulls(object: Readonly<PlotlyObject>): PlotlyObject {
-    const entries = Object.entries(object).map(([key, value]) => {
-        if (Array.isArray(value)) {
-            return [key, value.map((item: unknown) => (is_plotly_object(item) ? purged_nulls(item) : item))] as const;
+    const purged: PlotlyObject = {};
+    for (const [key, value] of Object.entries(object)) {
+        const purged_value = purged_value_of(value);
+        if (purged_value !== null) {
+            purged[key] = purged_value;
         }
-        return [key, is_plotly_object(value) ? purged_nulls(value) : value] as const;
-    });
-    return Object.fromEntries(
-        entries
-            .filter(
-                ([, value]) =>
-                    value !== null &&
-                    !(is_plotly_object(value) && Object.keys(value).length === 0) &&
-                    !(Array.isArray(value) && value.every((item: unknown) => item === null)),
-            )
-            .map(([key, value]) => [
-                key,
-                Array.isArray(value) ? value.map((item: unknown) => (item === MISSING_VALUE ? null : item)) : value,
-            ]),
-    );
+    }
+    return purged;
+}
+
+// A value of a Plotly object without its `null` values (see `purged_nulls`), or `null` if it is empty.
+function purged_value_of(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        const items = value as readonly unknown[];
+        if (items.every((item) => item === null)) {
+            return null;
+        }
+        if (items.some((item) => item === MISSING_VALUE || is_plotly_object(item))) {
+            return items.map((item) =>
+                item === MISSING_VALUE ? null : is_plotly_object(item) ? purged_nulls(item) : item,
+            );
+        }
+        return items;
+    }
+    if (is_plotly_object(value)) {
+        const purged = purged_nulls(value);
+        return Object.keys(purged).length === 0 ? null : purged;
+    }
+    return value;
 }
 
 /**
- * Whether a value is a Plotly object (rather than an array, or a plain value).
+ * Whether a value is a Plotly object (rather than an array, a typed array, or a plain value).
  *
  * @param value The value.
  * @returns Whether it is a Plotly object.
  */
 export function is_plotly_object(value: unknown): value is PlotlyObject {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
+    return typeof value === "object" && value !== null && !Array.isArray(value) && !ArrayBuffer.isView(value);
 }
 
 /**

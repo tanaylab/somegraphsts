@@ -32,6 +32,15 @@ ranges of the axes (e.g. an axis at its <code>ZeroPosition</code>). Any other co
 palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its <code>uirevision</code>. When
 a figure of the same <code>uirevision</code> replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
 the user hid hidden, by its <code>uid</code> (see <a href="show_graph.html" class="tsd-kind-function">show_graph</a>).</p>
+<p>The layout's <code>datarevision</code> is the hex of a key of the contents of every array of scalars and every typed array in
+the figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of
+the layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have
+the same <code>datarevision</code>, as do 2 figures whose labels of points are placed differently. Any change to the contents
+of an array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same
+<code>datarevision</code> replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new
+objects. No trace attribute is a typed array, which Plotly would compare by identity whatever the <code>datarevision</code>.
+The hash of each array is computed once for its life, so an array is never changed in place once it is in a graph,
+or in a figure.</p>
 <p>In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
 axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
 the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.</p>
@@ -102,8 +111,10 @@ side is a strip of colors beside the heatmap, at the near side of the plot. A si
 the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
 dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
 strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
-at its range, and which a color bar may show. The hover of a cell shows its hover lines, then the hovers of its row
-and of its column. The hover of an entry's part of an annotation strip shows the entry's hover.</p>
+at its range, and which a color bar may show. The <code>z</code> of the heatmap trace is an array of its rows, each a
+<code>Float32Array</code> of the colors of its cells, with <code>NaN</code> in the gaps. So the figure isn't plain JSON. The hover of a
+cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's part of an
+annotation strip shows the entry's hover.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>

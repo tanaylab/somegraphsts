@@ -36,7 +36,7 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
-import { first_difference, without_uirevision } from "./figure_comparison.ts";
+import { first_difference, without_revisions } from "./figure_comparison.ts";
 import { read_graph_input, wire_case_value } from "./parity_fixtures.ts";
 
 // A valid points graph: 11 points, on a parabola.
@@ -588,22 +588,22 @@ describe("graph_to_figure of a points graph", () => {
 
     it("sizes a categorical legend without a category whose points are all hidden", () => {
         assert.deepEqual(
-            without_uirevision(
+            without_revisions(
                 categorical_points_figure(
                     points_categories(UNSHOWN_CATEGORY),
                     category_palette([UNSHOWN_CATEGORY, "Foo", "Bar"]),
                     LAST_HIDDEN_MASK,
                 ),
             ),
-            without_uirevision(
+            without_revisions(
                 categorical_points_figure(points_categories(), category_palette(["Foo", "Bar"]), LAST_HIDDEN_MASK),
             ),
         );
         assert.deepEqual(
-            without_uirevision(
+            without_revisions(
                 categorical_points_figure(points_categories(UNSHOWN_CATEGORY), new AutomaticColors(), LAST_HIDDEN_MASK),
             ),
-            without_uirevision(categorical_points_figure(points_categories(), new AutomaticColors(), LAST_HIDDEN_MASK)),
+            without_revisions(categorical_points_figure(points_categories(), new AutomaticColors(), LAST_HIDDEN_MASK)),
         );
     });
 
@@ -618,8 +618,8 @@ describe("graph_to_figure of a points graph", () => {
             ],
         );
         assert.deepEqual(
-            without_uirevision(figure).layout,
-            without_uirevision(categorical_points_figure(points_categories(), category_palette(["Foo", "Bar"]))).layout,
+            without_revisions(figure).layout,
+            without_revisions(categorical_points_figure(points_categories(), category_palette(["Foo", "Bar"]))).layout,
         );
     });
 
@@ -680,7 +680,7 @@ describe("graph_to_figure of a points graph", () => {
             empty_figure.data.filter((trace) => trace.name === "").map((trace) => trace.showlegend),
             [false],
         );
-        assert.deepEqual(without_uirevision(empty_figure).layout, without_uirevision(figure).layout);
+        assert.deepEqual(without_revisions(empty_figure).layout, without_revisions(figure).layout);
     });
 
     it("draws the points of the empty value of automatic colors in its color, keeping the other colors", () => {
@@ -804,7 +804,7 @@ describe("graph_to_figure of a points graph", () => {
     });
 
     it("draws nothing of borders or edges which are all hidden, whether their scales include hidden ones", () => {
-        const plain_figure = without_uirevision(graph_to_figure(points_graph()));
+        const plain_figure = without_revisions(graph_to_figure(points_graph()));
         for (const is_hidden_included of [true, false]) {
             const borders_graph = points_graph();
             borders_graph.data.borders.colors.vector = borders_graph.data.x.vector;
@@ -815,7 +815,7 @@ describe("graph_to_figure of a points graph", () => {
             borders_graph.configuration.borders.colors.scale.include_hidden = is_hidden_included;
             borders_graph.configuration.borders.sizes.scale.include_hidden = is_hidden_included;
             assert.deepEqual(
-                without_uirevision(graph_to_figure(borders_graph)),
+                without_revisions(graph_to_figure(borders_graph)),
                 plain_figure,
                 `borders ${String(is_hidden_included)}`,
             );
@@ -834,7 +834,7 @@ describe("graph_to_figure of a points graph", () => {
             edges_graph.configuration.edges.colors.scale.include_hidden = is_hidden_included;
             edges_graph.configuration.edges.sizes.scale.include_hidden = is_hidden_included;
             assert.deepEqual(
-                without_uirevision(graph_to_figure(edges_graph)),
+                without_revisions(graph_to_figure(edges_graph)),
                 plain_figure,
                 `edges ${String(is_hidden_included)}`,
             );

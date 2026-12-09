@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import { load_schema, type SchemaFile } from "../../scripts/generator/load_schema.ts";
-import type { FieldType } from "../../scripts/generator/model.ts";
+import { type FieldType, TREE_FIELD_NAMES } from "../../scripts/generator/model.ts";
 import { leaf_structs, struct_named } from "../../scripts/generator/order.ts";
 import { hash_bytes, hash_strings } from "../src/numerics.ts";
-import { ArrayHashes, KeyBuilder } from "../src/render/keys.ts";
+import { array_hash, KeyBuilder, type KeyScalar } from "../src/render/keys.ts";
 import { write_key } from "../src/schema/keys.ts";
 import * as schema from "../src/schema/types.ts";
 import { Matrix, type TreeArrays } from "../src/schema_support.ts";
@@ -15,16 +15,11 @@ import { Matrix, type TreeArrays } from "../src/schema_support.ts";
 // What a test writes into a builder.
 type Write = (builder: KeyBuilder) => void;
 
-// The key of what a function writes into a new builder, with some array hashes.
-function key_with(array_hashes: ArrayHashes, write: Write): bigint {
-    const builder = new KeyBuilder(array_hashes);
+// The key of what a function writes into a new builder.
+function key_of(write: Write): bigint {
+    const builder = new KeyBuilder();
     write(builder);
     return builder.key();
-}
-
-// The key of what a function writes into a new builder, with new array hashes.
-function key_of(write: Write): bigint {
-    return key_with(new ArrayHashes(), write);
 }
 
 // Check that the keys of what the functions write all differ.
@@ -170,7 +165,7 @@ describe("KeyBuilder", () => {
     });
 
     it("gives the key as 16 hexadecimal digits", () => {
-        const builder = new KeyBuilder(new ArrayHashes());
+        const builder = new KeyBuilder();
         builder.string("text");
         assert.match(builder.hex(), /^[0-9a-f]{16}$/);
         assert.equal(BigInt(`0x${builder.hex()}`), builder.key());
@@ -285,25 +280,87 @@ describe("KeyBuilder", () => {
     });
 });
 
-describe("ArrayHashes", () => {
-    it("hashes the bytes of a typed array, a mask as a byte per element, and strings by hash_strings", () => {
-        const array_hashes = new ArrayHashes();
-        const values = new Float64Array([1, 2, 3]);
-        assert.equal(array_hashes.hash(values), hash_bytes(values));
-        assert.equal(array_hashes.hash([true, false, true]), hash_bytes(new Uint8Array([1, 0, 1])));
-        assert.equal(array_hashes.hash(["a", "bc"]), hash_strings(["a", "bc"]));
+describe("KeyBuilder.scalars", () => {
+    it("gives the same key for arrays of the same scalars", () => {
+        const scalars: readonly KeyScalar[] = [1, "a", true, null];
+        assert.equal(
+            key_of((builder) => {
+                builder.scalars(scalars);
+            }),
+            key_of((builder) => {
+                builder.scalars([...scalars]);
+            }),
+        );
     });
 
-    it("hashes each array once, so a change in place needs new hashes to change the key", () => {
+    it("changes the key with the length, the kind and the value of each scalar", () => {
+        const scalars_writes = (
+            [
+                [1, 2],
+                [1, 3],
+                [1, 2, 0],
+                ["1", "2"],
+                [true, false],
+                [1, null],
+                [null, 1],
+                ["a", null],
+                [],
+                [1, "1"],
+            ] as readonly (readonly KeyScalar[])[]
+        ).map((scalars): Write => (builder) => {
+            builder.scalars(scalars);
+        });
+        assert_distinct_keys([
+            ...scalars_writes,
+            (builder) => {
+                builder.array(["a", "b"]);
+            },
+            (builder) => {
+                builder.scalars(["a", "b"]);
+            },
+        ]);
+    });
+
+    it("rejects a value which isn't a scalar", () => {
+        assert.throws(
+            () =>
+                key_of((builder) => {
+                    builder.scalars([1, undefined as unknown as KeyScalar]);
+                }),
+            /^Error: internal error: a key of a value which isn't a scalar: undefined$/,
+        );
+    });
+});
+
+describe("array_hash", () => {
+    it("hashes the bytes of a typed array, a byte per boolean, strings by hash_strings, and numbers as Float64", () => {
+        const values = new Float64Array([1, 2, 3]);
+        assert.equal(array_hash(values), hash_bytes(values));
+        assert.equal(array_hash([true, false, true]), hash_bytes(new Uint8Array([1, 0, 1])));
+        assert.equal(array_hash(["a", "bc"]), hash_strings(["a", "bc"]));
+        assert.equal(array_hash([1, 2, 3]), hash_bytes(values));
+    });
+
+    it("hashes any other array of scalars by each element, as a key writes it", () => {
+        const builder = new KeyBuilder();
+        builder.number(1);
+        builder.string("a");
+        builder.boolean(false);
+        builder.scalar(null);
+        assert.equal(array_hash([1, "a", false, null]), builder.key());
+    });
+
+    it("hashes each array once for its life, so a change in place keeps its key, and a new array changes it", () => {
         const values = new Float32Array([1, 2, 3]);
-        const write: Write = (builder) => {
-            builder.array(values);
-        };
-        const array_hashes = new ArrayHashes();
-        const key = key_with(array_hashes, write);
+        const write_values =
+            (array: Float32Array): Write =>
+            (builder) => {
+                builder.array(array);
+            };
+        const key = key_of(write_values(values));
         values[1] = 5;
-        assert.equal(key_with(array_hashes, write), key);
-        assert.notEqual(key_with(new ArrayHashes(), write), key);
+        assert.equal(key_of(write_values(values)), key);
+        assert.notEqual(key_of(write_values(values.slice())), key);
     });
 });
 
@@ -408,7 +465,7 @@ function changed_values(type: FieldType, value: unknown): unknown[] {
 
 // The key of a value of the schema.
 function value_key(value: SchemaValue): bigint {
-    const builder = new KeyBuilder(new ArrayHashes());
+    const builder = new KeyBuilder();
     write_key(value as unknown as Parameters<typeof write_key>[0], builder);
     return builder.key();
 }
@@ -488,9 +545,118 @@ describe("write_key", () => {
     });
 
     it("rejects a value which isn't of a struct of the schema", () => {
-        const builder = new KeyBuilder(new ArrayHashes());
+        const builder = new KeyBuilder();
         assert.throws(() => {
             write_key({} as unknown as schema.PointsGraphData, builder);
         }, TypeError);
+    });
+});
+
+// Whether a value of a type holds a struct (or a union, or the tree), which its clone clones.
+function holds_struct(type: FieldType): boolean {
+    switch (type.kind) {
+        case "tree":
+        case "struct":
+        case "union":
+            return true;
+        case "array":
+            return holds_struct(type.element);
+        case "nullable":
+            return holds_struct(type.inner);
+        default:
+            return false;
+    }
+}
+
+// Check the clone of a value of a type, at a path: it is a new value wherever the type holds a struct, with the same
+// fields, and the same value everywhere else. Setting a field of a struct of the clone, or an element of an array of
+// structs, leaves the value as it is. Each path is added to the `paths`.
+function check_clone(type: FieldType, clone: unknown, value: unknown, path: string, paths: Set<string>): void {
+    paths.add(path);
+    if (type.kind === "nullable" && value === null) {
+        assert.equal(clone, null, path);
+        return;
+    }
+    const inner = type.kind === "nullable" ? type.inner : type;
+    if (!holds_struct(inner)) {
+        assert.equal(clone, value, path);
+        return;
+    }
+    assert.notEqual(clone, value, path);
+    switch (inner.kind) {
+        case "tree":
+            for (const name of TREE_FIELD_NAMES) {
+                paths.add(`${path}.${name}`);
+                assert.equal((clone as SchemaValue)[name], (value as SchemaValue)[name], `${path}.${name}`);
+            }
+            (clone as SchemaValue)["linkage"] = "other";
+            assert.notEqual((value as SchemaValue)["linkage"], "other", path);
+            break;
+        case "struct":
+            check_clone_fields(inner.name, clone as SchemaValue, value as SchemaValue, path, paths);
+            break;
+        case "union": {
+            const name = (value as SchemaValue)["kind"] as string;
+            assert.equal((clone as SchemaValue)["kind"], name, path);
+            check_clone_fields(name, clone as SchemaValue, value as SchemaValue, `${path}(${name})`, paths);
+            break;
+        }
+        case "array": {
+            const clone_items = clone as unknown[];
+            const items = value as readonly unknown[];
+            assert.equal(clone_items.length, items.length, path);
+            items.forEach((item, index) => {
+                check_clone(inner.element, clone_items[index], item, `${path}[${String(index)}]`, paths);
+            });
+            const first = items[0];
+            clone_items[0] = sample_value(inner.element);
+            assert.equal(items[0], first, path);
+            break;
+        }
+        default:
+            throw new Error(`a clone of a ${inner.kind}, which holds no struct`);
+    }
+}
+
+// Check the clone of a value of a struct (see `check_clone`), by its name: each of its fields, then setting each.
+function check_clone_fields(
+    name: string,
+    clone: SchemaValue,
+    struct_value: SchemaValue,
+    path: string,
+    paths: Set<string>,
+): void {
+    const { fields } = struct_named(MODEL, name);
+    for (const field of fields) {
+        check_clone(field.type, clone[field.name], struct_value[field.name], `${path}.${field.name}`, paths);
+    }
+    for (const field of fields) {
+        const value = struct_value[field.name];
+        const [changed = sample_value(field.type)] = changed_values(field.type, value);
+        clone[field.name] = changed;
+        assert.equal(struct_value[field.name], value, `${path}.${field.name}`);
+    }
+}
+
+describe("clone_sharing_data", () => {
+    it("clones every struct of a value of each struct, and shares every other value", () => {
+        const paths = new Set<string>();
+        for (const definition of MODEL.definitions.values()) {
+            if (definition.kind === "struct") {
+                const value = sample_struct(definition.name);
+                const clone = schema.clone_sharing_data(value as unknown as schema.PointsGraph);
+                check_clone({ kind: "struct", name: definition.name }, clone, value, definition.name, paths);
+            }
+        }
+        assert.ok(paths.has("PointsGraphData.edges.points[0].source"));
+        assert.ok(paths.has("HeatmapGraphData.rows.arrangement.hclust.lefts"));
+        assert.ok(paths.has("HeatmapGraphData.rows.entities.hover_lines[0](VectorHoverTexts).texts"));
+        assert.ok(paths.has("VectorHoverValues.hover_format"));
+    });
+
+    it("rejects a value which isn't of a struct of the schema", () => {
+        assert.throws(() => {
+            schema.clone_sharing_data({} as unknown as schema.PointsGraph);
+        }, /^TypeError: clone_sharing_data: /);
     });
 });

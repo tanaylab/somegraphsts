@@ -22,12 +22,18 @@ function binary_array(dtype: string, values: ArrayBufferView, shape?: unknown): 
     return shape === undefined ? { dtype, bdata } : { dtype, bdata, shape };
 }
 
-// A small figure, with a trace of plain arrays and a trace of a binary matrix.
+// A small figure, with a trace of plain arrays and a trace of a matrix as rows.
 function figure(): Record<string, unknown> {
     return {
         data: [
             { type: "scatter", x: [1, 2.5, 3], y: [0.1, -0.5, null], marker: { size: 6 } },
-            { type: "heatmap", z: binary_array("f4", new Float32Array([1, 2, 3, 4, 5, 6]), "2,3") },
+            {
+                type: "heatmap",
+                z: [
+                    [1, 2, 3],
+                    [4, 5, 6],
+                ],
+            },
         ],
         layout: { xaxis: { range: [0, 10] }, title: { text: "Title" }, showlegend: false },
     };
@@ -121,90 +127,109 @@ describe("first_difference", () => {
     });
 });
 
-describe("first_difference of binary arrays", () => {
-    it("finds a different decoded value at its index", () => {
-        assert.deepEqual(
-            changed_difference((changed) => {
-                trace(changed, 1).z = binary_array("f4", new Float32Array([1, 2, 3, 4, 5, 7]), "2,3");
-            }),
-            { path: "data[1].z[5]", actual: 7, expected: 6 },
-        );
+describe("expected_figure of a binary z", () => {
+    // The `z` of the expected trace of a trace of SomeGraphs.jl, and whether it has a `transpose`.
+    function expected_z(julia_trace: Record<string, unknown>): [unknown, boolean] {
+        const our_figure = { data: [], layout: {} };
+        const expected = expected_figure("points", { data: [julia_trace] }, our_figure, new Set());
+        const trace = (expected as { data: Record<string, unknown>[] }).data[0] as Record<string, unknown>;
+        return [trace["z"], Object.hasOwn(trace, "transpose")];
+    }
+
+    it("decodes the values into rows by the shape, with null for NaN", () => {
+        assert.deepEqual(expected_z({ z: binary_array("f4", new Float32Array([1, 2, 3, 4, 5, Number.NaN]), "2,3") }), [
+            [
+                [1, 2, 3],
+                [4, 5, null],
+            ],
+            false,
+        ]);
     });
 
-    it("finds a different dtype", () => {
-        assert.deepEqual(
-            changed_difference((changed) => {
-                trace(changed, 1).z = binary_array("f8", new Float64Array([1, 2, 3, 4, 5, 6]), "2,3");
-            }),
-            { path: "data[1].z.dtype", actual: "f8", expected: "f4" },
-        );
+    it("transposes the values given column by column, which lose their transpose", () => {
+        const z = binary_array("f4", new Float32Array([1, 2, 3, 4, 5, 6]), "2,3");
+        assert.deepEqual(expected_z({ z, transpose: true }), [
+            [
+                [1, 4],
+                [2, 5],
+                [3, 6],
+            ],
+            false,
+        ]);
+        assert.deepEqual(expected_z({ z, transpose: false }), [
+            [
+                [1, 2, 3],
+                [4, 5, 6],
+            ],
+            true,
+        ]);
     });
 
-    it("finds a different shape", () => {
-        assert.deepEqual(
-            changed_difference((changed) => {
-                trace(changed, 1).z = binary_array("f4", new Float32Array([1, 2, 3, 4, 5, 6]), "3,2");
-            }),
-            { path: "data[1].z.shape", actual: [3, 2], expected: [2, 3] },
-        );
-    });
-
-    it("takes a shape as text or as an array, and a vector without a shape", () => {
-        const values = new Int16Array([-1, 2, 3]);
-        assert.equal(first_difference(binary_array("i2", values, [3]), binary_array("i2", values, "3")), null);
-        assert.equal(first_difference(binary_array("i2", values), binary_array("i2", values, "3")), null);
+    it("takes a shape as text or as an array", () => {
+        const values = new Int16Array([-1, 2, 3, 4]);
+        const rows = [
+            [-1, 2],
+            [3, 4],
+        ];
+        assert.deepEqual(expected_z({ z: binary_array("i2", values, [2, 2]) }), [rows, false]);
+        assert.deepEqual(expected_z({ z: binary_array("i2", values, "2,2") }), [rows, false]);
     });
 
     it("decodes every dtype", () => {
-        const arrays: [string, ArrayBufferView][] = [
-            ["f4", new Float32Array([0.5, Number.NaN])],
-            ["f8", new Float64Array([0.1, -2])],
-            ["i1", new Int8Array([-1, 2])],
-            ["u1", new Uint8Array([255, 0])],
-            ["i2", new Int16Array([-300, 2])],
-            ["u2", new Uint16Array([65_535, 1])],
-            ["i4", new Int32Array([-70_000, 2])],
-            ["u4", new Uint32Array([4_000_000_000, 1])],
+        const arrays: [string, ArrayBufferView, number[]][] = [
+            ["f4", new Float32Array([0.5, -2]), [0.5, -2]],
+            ["f8", new Float64Array([0.1, -2]), [0.1, -2]],
+            ["i1", new Int8Array([-1, 2]), [-1, 2]],
+            ["u1", new Uint8Array([255, 0]), [255, 0]],
+            ["i2", new Int16Array([-300, 2]), [-300, 2]],
+            ["u2", new Uint16Array([65_535, 1]), [65_535, 1]],
+            ["i4", new Int32Array([-70_000, 2]), [-70_000, 2]],
+            ["u4", new Uint32Array([4_000_000_000, 1]), [4_000_000_000, 1]],
         ];
-        for (const [dtype, values] of arrays) {
-            assert.equal(first_difference(binary_array(dtype, values), binary_array(dtype, values)), null, dtype);
-            const other = binary_array(dtype, new Uint8Array(values.byteLength));
-            assert.equal(first_difference(binary_array(dtype, values), other)?.path, "[0]", dtype);
+        for (const [dtype, values, numbers] of arrays) {
+            assert.deepEqual(expected_z({ z: binary_array(dtype, values, "1,2") }), [[numbers], false], dtype);
         }
     });
 
-    it("differs from a plain array of the same values", () => {
-        const binary = binary_array("f8", new Float64Array([1, 2]));
-        assert.deepEqual(first_difference({ z: binary }, { z: [1, 2] }), {
-            path: "z",
-            actual: binary,
-            expected: [1, 2],
-        });
-        assert.deepEqual(first_difference({ z: [1, 2] }, { z: binary }), {
-            path: "z",
-            actual: [1, 2],
-            expected: binary,
-        });
+    it("is the same as our rows within the relative tolerance", () => {
+        const [z] = expected_z({ z: binary_array("f8", new Float64Array([1, 2.000_000_1]), "1,2") });
+        assert.equal(first_difference([[1, 2]], z), null);
+        assert.deepEqual(first_difference([[1, 2.1]], z)?.path, "[0][1]");
     });
 
     it("fails on an unknown dtype", () => {
-        const binary = { dtype: "f2", bdata: "AAAA" };
-        assert.throws(() => first_difference({ z: binary }, { z: binary }), /^Error: z: .* unknown dtype: f2$/);
+        assert.throws(
+            () => expected_z({ z: { dtype: "f2", bdata: "AAAA", shape: "1,1" } }),
+            /^Error: data\[0\]\.z: a binary array of an unknown dtype: f2$/,
+        );
     });
 
     it("fails on bytes which aren't whole values", () => {
-        const binary = binary_array("f4", new Uint8Array([1, 2, 3]));
-        assert.throws(() => first_difference({ z: binary }, { z: binary }), /^Error: z: .* of 3 bytes of f4$/);
+        assert.throws(
+            () => expected_z({ z: binary_array("f4", new Uint8Array([1, 2, 3]), "1,1") }),
+            /^Error: data\[0\]\.z: a binary array of 3 bytes of f4$/,
+        );
     });
 
     it("fails on an invalid shape", () => {
-        const binary = binary_array("u1", new Uint8Array([1, 2]), { rows: 2 });
         assert.throws(
-            () => first_difference({ z: binary }, { z: binary }),
-            /^Error: z: .* invalid shape: \{"rows":2\}$/,
+            () => expected_z({ z: binary_array("u1", new Uint8Array([1, 2]), { rows: 2 }) }),
+            /^Error: data\[0\]\.z: a binary array of an invalid shape: \{"rows":2\}$/,
         );
-        const texts = binary_array("u1", new Uint8Array([1, 2]), ["2"]);
-        assert.throws(() => first_difference({ z: texts }, { z: texts }), /^Error: z: .* invalid shape: \["2"\]$/);
+        assert.throws(
+            () => expected_z({ z: binary_array("u1", new Uint8Array([1, 2]), ["2"]) }),
+            /^Error: data\[0\]\.z: a binary array of an invalid shape: \["2"\]$/,
+        );
+    });
+
+    it("fails on a shape which isn't of a matrix of its values", () => {
+        for (const shape of [undefined, "2", "2,2"]) {
+            assert.throws(
+                () => expected_z({ z: binary_array("u1", new Uint8Array([1, 2]), shape) }),
+                /^Error: data\[0\]\.z: a binary z of 2 values of the shape: \[2(,2)?\]$/,
+                String(shape),
+            );
+        }
     });
 });
 
@@ -219,11 +244,6 @@ describe("first_difference with the relative tolerance", () => {
 
     it("finds any difference from 0", () => {
         assert.deepEqual(first_difference([1e-300], [0]), { path: "[0]", actual: 1e-300, expected: 0 });
-    });
-
-    it("applies to the values of a binary array", () => {
-        const values = new Float64Array([1, 2.000_000_1]);
-        assert.equal(first_difference(binary_array("f8", values), binary_array("f8", new Float64Array([1, 2]))), null);
     });
 });
 
@@ -311,11 +331,14 @@ describe("first_difference with pixel paths", () => {
         );
     });
 
-    it("applies to the values of a binary array", () => {
+    it("applies to the values of the rows of a matrix", () => {
         assert.equal(
             changed_difference(
                 (changed) => {
-                    trace(changed, 1).z = binary_array("f4", new Float32Array([1, 2, 3, 4, 5, 7]), "2,3");
+                    trace(changed, 1).z = [
+                        [1, 2, 3],
+                        [4, 5, 7],
+                    ];
                 },
                 [{ path: "data[1].z", reason: "a test" }],
             ),
@@ -488,22 +511,25 @@ describe("expected_figure", () => {
         );
     });
 
-    it("copies the uid of each trace and the uirevision of the layout from our figure, by index", () => {
-        const our_figure = { data: [{ uid: "a" }, { x: [1] }, { uid: "c" }], layout: { uirevision: "r" } };
+    it("copies the uid of each trace, and the uirevision and datarevision of the layout, from our figure", () => {
+        const our_figure = {
+            data: [{ uid: "a" }, { x: [1] }, { uid: "c" }],
+            layout: { uirevision: "r", datarevision: "s" },
+        };
         const [expected] = expected_of("points", { data: [{ x: [1] }, { x: [2] }] }, our_figure);
         assert.deepEqual(expected, {
             data: [{ x: [1], uid: "a" }, { x: [2] }],
-            layout: { ...added_layout(), uirevision: "r" },
+            layout: { ...added_layout(), uirevision: "r", datarevision: "s" },
         });
     });
 
-    it("replaces the uid and the uirevision which SomeGraphs.jl's figure has with ours", () => {
-        const julia_figure = { data: [{ uid: "b" }, { uid: "d" }], layout: { uirevision: "q" } };
-        const our_figure = { data: [{ uid: "a" }, {}], layout: { uirevision: "r" } };
+    it("replaces the uid, the uirevision and the datarevision which SomeGraphs.jl's figure has with ours", () => {
+        const julia_figure = { data: [{ uid: "b" }, { uid: "d" }], layout: { uirevision: "q", datarevision: 1 } };
+        const our_figure = { data: [{ uid: "a" }, {}], layout: { uirevision: "r", datarevision: "s" } };
         const [expected] = expected_of("points", julia_figure, our_figure);
         assert.deepEqual(expected, {
             data: [{ uid: "a" }, { uid: "d" }],
-            layout: { ...added_layout(), uirevision: "r" },
+            layout: { ...added_layout(), uirevision: "r", datarevision: "s" },
         });
     });
 

@@ -9,6 +9,7 @@ import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, Range, Size } from "../src/render/common.ts";
 import {
     type DrawnGraph,
+    figure_datarevision,
     graph_to_figure,
     graph_to_labeled_figure,
     point_labels_annotations,
@@ -612,6 +613,50 @@ describe("show_graph", () => {
         assert.notEqual(colorbar, drawn_colorbar);
         assert.equal(colorbar["tickvals"], drawn_ticks_values);
         assert.equal(colorbar["ticktext"], drawn_ticks_labels);
+    });
+
+    it("keeps the datarevision of its arrays when it places the labels again, and after a resize", async () => {
+        const calls: PlotlyCall[] = [];
+        const element = new StubElement(640, 480);
+        const graph = fixture_graph("points.labels");
+        await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+        const [, drawn] = calls[0] as readonly [string, PlotlyFigure];
+        const drawn_x_axis = element.layout["xaxis"] as PlotlyObject;
+        const [low, high] = drawn_x_axis["range"] as readonly [number, number];
+        drawn_x_axis["range"] = [low, (low + high) / 2];
+        element.user_ranges.set("xaxis", [low, (low + high) / 2]);
+        element.emit("plotly_relayout", { "xaxis.range": [low, (low + high) / 2] });
+        await settled();
+        element.client_width = 800;
+        the_observer().trigger();
+        run_frames();
+        await settled();
+        const figures = calls.map(([, figure]) => figure as PlotlyFigure);
+        assert.deepEqual(
+            calls.map(([name]) => name),
+            ["newPlot", "react", "react"],
+        );
+        const [, labeled] = figures as [PlotlyFigure, PlotlyFigure];
+        assert.notDeepEqual(labeled.layout["annotations"], drawn.layout["annotations"]);
+        assert.equal(labeled.layout["datarevision"], drawn.layout["datarevision"]);
+        for (const figure of figures) {
+            assert.equal(figure_datarevision(figure), figure.layout["datarevision"]);
+        }
+    });
+
+    it("renders a snapshot of the graph, without a change while the fonts load or a heatmap is placed", async () => {
+        for (const name of ["points.labels", "heatmap.annotations.dendogram"]) {
+            const calls: PlotlyCall[] = [];
+            const element = new StubElement(640, 480);
+            const graph = fixture_graph(name);
+            const placement = graph instanceof HeatmapGraph ? { placement: await place_heatmap(graph) } : {};
+            const figure = graph_to_figure(graph, { ...placement, size: { width: 640, height: 480 } });
+            const shown = show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+            graph.data.figure_title = "Another title";
+            graph.configuration.figure.background_color = "#eeeeee";
+            await shown;
+            assert.deepEqual(calls, [["newPlot", figure]], name);
+        }
     });
 
     describe("with errors", () => {

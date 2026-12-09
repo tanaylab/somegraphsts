@@ -14187,6 +14187,1107 @@ export function from_wire<Name extends keyof SchemaTypes>(
     return value_from_wire(WIRE_TYPES[type_name], json, buffers, name, SCHEMA_VERSION);
 }
 
+// Clone a Tree: a new value, of the clone of each field.
+function clone_tree(value: Tree): Tree {
+    return new Tree({
+        lefts: value.lefts,
+        rights: value.rights,
+        heights: value.heights,
+        sizes: value.sizes,
+        order: value.order,
+        linkage: value.linkage,
+    });
+}
+
+// Clone a PixelSize: a new value, of the clone of each field.
+function clone_pixel_size(value: PixelSize): PixelSize {
+    return new PixelSize({ width: value.width, height: value.height });
+}
+
+// Clone a MaybePixelSize: a new value, of the clone of each field.
+function clone_maybe_pixel_size(value: MaybePixelSize): MaybePixelSize {
+    return new MaybePixelSize({ width: value.width, height: value.height });
+}
+
+// Clone a MarginsConfiguration: a new value, of the clone of each field.
+function clone_margins_configuration(value: MarginsConfiguration): MarginsConfiguration {
+    return new MarginsConfiguration({ left: value.left, bottom: value.bottom, right: value.right, top: value.top });
+}
+
+// Clone a FontConfiguration: a new value, of the clone of each field.
+function clone_font_configuration(value: FontConfiguration): FontConfiguration {
+    return new FontConfiguration({ size: value.size, is_bold: value.is_bold, is_italic: value.is_italic });
+}
+
+// Clone a BundledFont: a new value, of the clone of each field.
+function clone_bundled_font(value: BundledFont): BundledFont {
+    return new BundledFont({
+        family: value.family,
+        url: value.url,
+        integrity: value.integrity,
+        is_bold: value.is_bold,
+        is_italic: value.is_italic,
+    });
+}
+
+// Clone a FigureConfiguration: a new value, of the clone of each field.
+function clone_figure_configuration(value: FigureConfiguration): FigureConfiguration {
+    return new FigureConfiguration({
+        margins: clone_margins_configuration(value.margins),
+        size: clone_maybe_pixel_size(value.size),
+        data_size: clone_maybe_pixel_size(value.data_size),
+        minimal_net_data_size: clone_pixel_size(value.minimal_net_data_size),
+        background_color: value.background_color,
+        paper_color: value.paper_color,
+        title_font: clone_font_configuration(value.title_font),
+        legends_gap: value.legends_gap,
+        font_family: value.font_family,
+        fonts: value.fonts.map((value_1) => clone_bundled_font(value_1)),
+    });
+}
+
+// Clone a ScaleConfiguration: a new value, of the clone of each field.
+function clone_scale_configuration(value: ScaleConfiguration): ScaleConfiguration {
+    return new ScaleConfiguration({
+        minimum: value.minimum,
+        maximum: value.maximum,
+        include_hidden: value.include_hidden,
+        log_base: value.log_base,
+        log_regularization: value.log_regularization,
+        percent: value.percent,
+        ticks_digits: value.ticks_digits,
+    });
+}
+
+// Clone an AxisConfiguration: a new value, of the clone of each field.
+function clone_axis_configuration(value: AxisConfiguration): AxisConfiguration {
+    return new AxisConfiguration({
+        scale: clone_scale_configuration(value.scale),
+        position: value.position,
+        position_value: value.position_value,
+        show_ticks: value.show_ticks,
+        ticks_angle: value.ticks_angle,
+        ticks_font: clone_font_configuration(value.ticks_font),
+        show_grid: value.show_grid,
+        grid_color: value.grid_color,
+        title: value.title,
+        title_font: clone_font_configuration(value.title_font),
+    });
+}
+
+// Clone a LineConfiguration: a new value, of the clone of each field.
+function clone_line_configuration(value: LineConfiguration): LineConfiguration {
+    return new LineConfiguration({
+        width: value.width,
+        style: value.style,
+        is_filled: value.is_filled,
+        color: value.color,
+    });
+}
+
+// Clone a BandConfiguration: a new value, of the clone of each field.
+function clone_band_configuration(value: BandConfiguration): BandConfiguration {
+    return new BandConfiguration({ offset: value.offset, line: clone_line_configuration(value.line) });
+}
+
+// Clone a BandsConfiguration: a new value, of the clone of each field.
+function clone_bands_configuration(value: BandsConfiguration): BandsConfiguration {
+    return new BandsConfiguration({
+        low: clone_band_configuration(value.low),
+        middle: clone_band_configuration(value.middle),
+        high: clone_band_configuration(value.high),
+    });
+}
+
+// Clone a BandsData: a new value, of the clone of each field.
+function clone_bands_data(value: BandsData): BandsData {
+    return new BandsData({
+        low_offset: value.low_offset,
+        middle_offset: value.middle_offset,
+        high_offset: value.high_offset,
+    });
+}
+
+// Clone an AutomaticColors: a new value, of the clone of each field.
+function clone_automatic_colors(value: AutomaticColors): AutomaticColors {
+    return new AutomaticColors({ empty_color: value.empty_color });
+}
+
+// Clone a NamedPalette: a new value, of the clone of each field.
+function clone_named_palette(value: NamedPalette): NamedPalette {
+    return new NamedPalette({ name: value.name });
+}
+
+// Clone a ContinuousPalette: a new value, of the clone of each field.
+function clone_continuous_palette(value: ContinuousPalette): ContinuousPalette {
+    return new ContinuousPalette({ values: value.values, colors: value.colors });
+}
+
+// Clone a CategoricalPalette: a new value, of the clone of each field.
+function clone_categorical_palette(value: CategoricalPalette): CategoricalPalette {
+    return new CategoricalPalette({ keys: value.keys, colors: value.colors });
+}
+
+// Clone a LegendConfiguration: a new value, of the clone of each field.
+function clone_legend_configuration(value: LegendConfiguration): LegendConfiguration {
+    return new LegendConfiguration({
+        show: value.show,
+        width: value.width,
+        height: value.height,
+        column: value.column,
+        order: value.order,
+        font: clone_font_configuration(value.font),
+        title_font: clone_font_configuration(value.title_font),
+    });
+}
+
+// Clone a SizesConfiguration: a new value, of the clone of each field.
+function clone_sizes_configuration(value: SizesConfiguration): SizesConfiguration {
+    return new SizesConfiguration({
+        fixed: value.fixed,
+        scale: clone_scale_configuration(value.scale),
+        smallest: value.smallest,
+        span: value.span,
+        legend: clone_legend_configuration(value.legend),
+        title: value.title,
+    });
+}
+
+// Clone a ColorsConfiguration: a new value, of the clone of each field.
+function clone_colors_configuration(value: ColorsConfiguration): ColorsConfiguration {
+    return new ColorsConfiguration({
+        palette: value.palette === null ? null : clone_palette(value.palette),
+        fixed: value.fixed,
+        scale: clone_scale_configuration(value.scale),
+        legend: clone_legend_configuration(value.legend),
+        title: value.title,
+    });
+}
+
+// Clone a VectorValuesData: a new value, of the clone of each field.
+function clone_vector_values_data(value: VectorValuesData): VectorValuesData {
+    return new VectorValuesData({ vector: value.vector, title: value.title });
+}
+
+// Clone a NumberFormat: a new value, of the clone of each field.
+function clone_number_format(value: NumberFormat): NumberFormat {
+    return new NumberFormat({ digits: value.digits, sigdigits: value.sigdigits, separated: value.separated });
+}
+
+// Clone a PercentFormat: a new value, of the clone of each field.
+function clone_percent_format(value: PercentFormat): PercentFormat {
+    return new PercentFormat({ digits: value.digits, sigdigits: value.sigdigits, separated: value.separated });
+}
+
+// Clone a ScientificFormat: a new value, of the clone of each field.
+function clone_scientific_format(value: ScientificFormat): ScientificFormat {
+    return new ScientificFormat({ digits: value.digits, separated: value.separated });
+}
+
+// Clone a LogFormat: a new value, of the clone of each field.
+function clone_log_format(value: LogFormat): LogFormat {
+    return new LogFormat({
+        format: clone_base_hover_format(value.format),
+        log_base: value.log_base,
+        percent: value.percent,
+    });
+}
+
+// Clone a VectorHoverTexts: a new value, of the clone of each field.
+function clone_vector_hover_texts(value: VectorHoverTexts): VectorHoverTexts {
+    return new VectorHoverTexts({ texts: value.texts });
+}
+
+// Clone a VectorHoverValues: a new value, of the clone of each field.
+function clone_vector_hover_values(value: VectorHoverValues): VectorHoverValues {
+    return new VectorHoverValues({
+        values: value.values,
+        title: value.title,
+        hover_format: value.hover_format === null ? null : clone_hover_format(value.hover_format),
+    });
+}
+
+// Clone a MatrixHoverTexts: a new value, of the clone of each field.
+function clone_matrix_hover_texts(value: MatrixHoverTexts): MatrixHoverTexts {
+    return new MatrixHoverTexts({ texts: value.texts });
+}
+
+// Clone a MatrixHoverValues: a new value, of the clone of each field.
+function clone_matrix_hover_values(value: MatrixHoverValues): MatrixHoverValues {
+    return new MatrixHoverValues({
+        values: value.values,
+        title: value.title,
+        hover_format: value.hover_format === null ? null : clone_hover_format(value.hover_format),
+    });
+}
+
+// Clone a VectorEntitiesData: a new value, of the clone of each field.
+function clone_vector_entities_data(value: VectorEntitiesData): VectorEntitiesData {
+    return new VectorEntitiesData({
+        names: value.names,
+        hover_lines: value.hover_lines.map((value_1) => clone_vector_hover_line(value_1)),
+        mask: value.mask,
+        order: value.order,
+    });
+}
+
+// Clone an ArrangementData: a new value, of the clone of each field.
+function clone_arrangement_data(value: ArrangementData): ArrangementData {
+    return new ArrangementData({
+        hclust: value.hclust === null ? null : clone_tree(value.hclust),
+        groups: clone_vector_values_data(value.groups),
+        subgroups: clone_vector_values_data(value.subgroups),
+        order_by: clone_vector_values_data(value.order_by),
+        arrange_by: value.arrange_by,
+    });
+}
+
+// Clone a MatrixValuesData: a new value, of the clone of each field.
+function clone_matrix_values_data(value: MatrixValuesData): MatrixValuesData {
+    return new MatrixValuesData({ matrix: value.matrix, title: value.title });
+}
+
+// Clone a MatrixEntitiesData: a new value, of the clone of each field.
+function clone_matrix_entities_data(value: MatrixEntitiesData): MatrixEntitiesData {
+    return new MatrixEntitiesData({
+        hover_lines: value.hover_lines.map((value_1) => clone_matrix_hover_line(value_1)),
+    });
+}
+
+// Clone an AnnotationData: a new value, of the clone of each field.
+function clone_annotation_data(value: AnnotationData): AnnotationData {
+    return new AnnotationData({
+        values: clone_vector_values_data(value.values),
+        colors: clone_colors_configuration(value.colors),
+        is_shown: value.is_shown,
+    });
+}
+
+// Clone an AnnotationSize: a new value, of the clone of each field.
+function clone_annotation_size(value: AnnotationSize): AnnotationSize {
+    return new AnnotationSize({ size: value.size, gap: value.gap });
+}
+
+// Clone a SubGraphsConfiguration: a new value, of the clone of each field.
+function clone_sub_graphs_configuration(value: SubGraphsConfiguration): SubGraphsConfiguration {
+    return new SubGraphsConfiguration({ separate: value.separate, gap: value.gap, minimal_size: value.minimal_size });
+}
+
+// Clone a ScattersConfiguration: a new value, of the clone of each field.
+function clone_scatters_configuration(value: ScattersConfiguration): ScattersConfiguration {
+    return new ScattersConfiguration({
+        colors: clone_colors_configuration(value.colors),
+        sizes: clone_sizes_configuration(value.sizes),
+        outline_width: value.outline_width,
+        outline_color: value.outline_color,
+    });
+}
+
+// Clone a LabelsConfiguration: a new value, of the clone of each field.
+function clone_labels_configuration(value: LabelsConfiguration): LabelsConfiguration {
+    return new LabelsConfiguration({
+        font: clone_font_configuration(value.font),
+        color: value.color,
+        background_color: value.background_color,
+        border: clone_line_configuration(value.border),
+        line: clone_line_configuration(value.line),
+    });
+}
+
+// Clone a PointsGraphConfiguration: a new value, of the clone of each field.
+function clone_points_graph_configuration(value: PointsGraphConfiguration): PointsGraphConfiguration {
+    return new PointsGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        x_axis: clone_axis_configuration(value.x_axis),
+        y_axis: clone_axis_configuration(value.y_axis),
+        same_scale: value.same_scale,
+        points: clone_scatters_configuration(value.points),
+        points_title: value.points_title,
+        labels: clone_labels_configuration(value.labels),
+        borders: clone_scatters_configuration(value.borders),
+        edges: clone_scatters_configuration(value.edges),
+        edges_style: value.edges_style,
+        edges_over_points: value.edges_over_points,
+        vertical_bands: clone_bands_configuration(value.vertical_bands),
+        horizontal_bands: clone_bands_configuration(value.horizontal_bands),
+        diagonal_bands: clone_bands_configuration(value.diagonal_bands),
+    });
+}
+
+// Clone a PointsData: a new value, of the clone of each field.
+function clone_points_data(value: PointsData): PointsData {
+    return new PointsData({
+        colors: clone_vector_values_data(value.colors),
+        sizes: clone_vector_values_data(value.sizes),
+        entities: clone_vector_entities_data(value.entities),
+        label_directions: value.label_directions,
+    });
+}
+
+// Clone a BordersData: a new value, of the clone of each field.
+function clone_borders_data(value: BordersData): BordersData {
+    return new BordersData({
+        colors: clone_vector_values_data(value.colors),
+        sizes: clone_vector_values_data(value.sizes),
+        mask: value.mask,
+    });
+}
+
+// Clone an Edge: a new value, of the clone of each field.
+function clone_edge(value: Edge): Edge {
+    return new Edge({ source: value.source, target: value.target });
+}
+
+// Clone an EdgesData: a new value, of the clone of each field.
+function clone_edges_data(value: EdgesData): EdgesData {
+    return new EdgesData({
+        points: value.points === null ? null : value.points.map((value_1) => clone_edge(value_1)),
+        colors: clone_vector_values_data(value.colors),
+        sizes: clone_vector_values_data(value.sizes),
+        styles: value.styles,
+        entities: clone_vector_entities_data(value.entities),
+    });
+}
+
+// Clone a Box: a new value, of the clone of each field.
+function clone_box(value: Box): Box {
+    return new Box({ x0: value.x0, x1: value.x1, y0: value.y0, y1: value.y1 });
+}
+
+// Clone a Point: a new value, of the clone of each field.
+function clone_point(value: Point): Point {
+    return new Point({ x: value.x, y: value.y });
+}
+
+// Clone a SelectionData: a new value, of the clone of each field.
+function clone_selection_data(value: SelectionData): SelectionData {
+    return new SelectionData({
+        box: value.box === null ? null : clone_box(value.box),
+        polygon: value.polygon === null ? null : value.polygon.map((value_1) => clone_point(value_1)),
+    });
+}
+
+// Clone a PointsGraphData: a new value, of the clone of each field.
+function clone_points_graph_data(value: PointsGraphData): PointsGraphData {
+    return new PointsGraphData({
+        figure_title: value.figure_title,
+        x: clone_vector_values_data(value.x),
+        y: clone_vector_values_data(value.y),
+        points: clone_points_data(value.points),
+        borders: clone_borders_data(value.borders),
+        edges: clone_edges_data(value.edges),
+        vertical_bands: clone_bands_data(value.vertical_bands),
+        horizontal_bands: clone_bands_data(value.horizontal_bands),
+        diagonal_bands: clone_bands_data(value.diagonal_bands),
+        selection: clone_selection_data(value.selection),
+    });
+}
+
+// Clone a PointsGraph: a new value, of the clone of each field.
+function clone_points_graph(value: PointsGraph): PointsGraph {
+    return new PointsGraph({
+        data: clone_points_graph_data(value.data),
+        configuration: clone_points_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a LineGraphConfiguration: a new value, of the clone of each field.
+function clone_line_graph_configuration(value: LineGraphConfiguration): LineGraphConfiguration {
+    return new LineGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        x_axis: clone_axis_configuration(value.x_axis),
+        y_axis: clone_axis_configuration(value.y_axis),
+        same_scale: value.same_scale,
+        line: clone_line_configuration(value.line),
+        show_points: value.show_points,
+        points_size: value.points_size,
+        points_color: value.points_color,
+        points_title: value.points_title,
+        vertical_bands: clone_bands_configuration(value.vertical_bands),
+        horizontal_bands: clone_bands_configuration(value.horizontal_bands),
+        diagonal_bands: clone_bands_configuration(value.diagonal_bands),
+    });
+}
+
+// Clone a LineGraphData: a new value, of the clone of each field.
+function clone_line_graph_data(value: LineGraphData): LineGraphData {
+    return new LineGraphData({
+        figure_title: value.figure_title,
+        x: clone_vector_values_data(value.x),
+        y: clone_vector_values_data(value.y),
+        points: clone_vector_entities_data(value.points),
+        vertical_bands: clone_bands_data(value.vertical_bands),
+        horizontal_bands: clone_bands_data(value.horizontal_bands),
+        diagonal_bands: clone_bands_data(value.diagonal_bands),
+    });
+}
+
+// Clone a LineGraph: a new value, of the clone of each field.
+function clone_line_graph(value: LineGraph): LineGraph {
+    return new LineGraph({
+        data: clone_line_graph_data(value.data),
+        configuration: clone_line_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a LinesGraphConfiguration: a new value, of the clone of each field.
+function clone_lines_graph_configuration(value: LinesGraphConfiguration): LinesGraphConfiguration {
+    return new LinesGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        x_axis: clone_axis_configuration(value.x_axis),
+        y_axis: clone_axis_configuration(value.y_axis),
+        same_scale: value.same_scale,
+        line: clone_line_configuration(value.line),
+        show_points: value.show_points,
+        points_size: value.points_size,
+        points_color: value.points_color,
+        points_title: value.points_title,
+        vertical_bands: clone_bands_configuration(value.vertical_bands),
+        horizontal_bands: clone_bands_configuration(value.horizontal_bands),
+        diagonal_bands: clone_bands_configuration(value.diagonal_bands),
+        legend: clone_legend_configuration(value.legend),
+        stacking: value.stacking,
+    });
+}
+
+// Clone a LineData: a new value, of the clone of each field.
+function clone_line_data(value: LineData): LineData {
+    return new LineData({
+        x: clone_vector_values_data(value.x),
+        y: clone_vector_values_data(value.y),
+        points: clone_vector_entities_data(value.points),
+        name: value.name,
+        hover: value.hover,
+        is_shown: value.is_shown,
+        color: value.color,
+        width: value.width,
+        style: value.style,
+        points_size: value.points_size,
+        points_color: value.points_color,
+    });
+}
+
+// Clone a LinesGraphData: a new value, of the clone of each field.
+function clone_lines_graph_data(value: LinesGraphData): LinesGraphData {
+    return new LinesGraphData({
+        figure_title: value.figure_title,
+        lines: value.lines.map((value_1) => clone_line_data(value_1)),
+        order: value.order,
+        vertical_bands: clone_bands_data(value.vertical_bands),
+        horizontal_bands: clone_bands_data(value.horizontal_bands),
+        diagonal_bands: clone_bands_data(value.diagonal_bands),
+    });
+}
+
+// Clone a LinesGraph: a new value, of the clone of each field.
+function clone_lines_graph(value: LinesGraph): LinesGraph {
+    return new LinesGraph({
+        data: clone_lines_graph_data(value.data),
+        configuration: clone_lines_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a BarsConfiguration: a new value, of the clone of each field.
+function clone_bars_configuration(value: BarsConfiguration): BarsConfiguration {
+    return new BarsConfiguration({ gap: value.gap });
+}
+
+// Clone a BarsGraphConfiguration: a new value, of the clone of each field.
+function clone_bars_graph_configuration(value: BarsGraphConfiguration): BarsGraphConfiguration {
+    return new BarsGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        value_axis: clone_axis_configuration(value.value_axis),
+        bar_axis: clone_axis_configuration(value.bar_axis),
+        value_bands: clone_bands_configuration(value.value_bands),
+        values_orientation: value.values_orientation,
+        colors: clone_colors_configuration(value.colors),
+        bars: clone_bars_configuration(value.bars),
+        annotations: clone_annotation_size(value.annotations),
+        annotations_font: clone_font_configuration(value.annotations_font),
+    });
+}
+
+// Clone a BarsGraphData: a new value, of the clone of each field.
+function clone_bars_graph_data(value: BarsGraphData): BarsGraphData {
+    return new BarsGraphData({
+        figure_title: value.figure_title,
+        values: clone_vector_values_data(value.values),
+        bars: clone_vector_entities_data(value.bars),
+        colors: clone_vector_values_data(value.colors),
+        annotations: value.annotations.map((value_1) => clone_annotation_data(value_1)),
+        annotations_order: value.annotations_order,
+        value_bands: clone_bands_data(value.value_bands),
+    });
+}
+
+// Clone a BarsGraph: a new value, of the clone of each field.
+function clone_bars_graph(value: BarsGraph): BarsGraph {
+    return new BarsGraph({
+        data: clone_bars_graph_data(value.data),
+        configuration: clone_bars_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a SeriesBarsGraphConfiguration: a new value, of the clone of each field.
+function clone_series_bars_graph_configuration(value: SeriesBarsGraphConfiguration): SeriesBarsGraphConfiguration {
+    return new SeriesBarsGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        value_axis: clone_axis_configuration(value.value_axis),
+        bar_axis: clone_axis_configuration(value.bar_axis),
+        values_orientation: value.values_orientation,
+        bars: clone_bars_configuration(value.bars),
+        annotations: clone_annotation_size(value.annotations),
+        annotations_font: clone_font_configuration(value.annotations_font),
+        sub_graphs: clone_sub_graphs_configuration(value.sub_graphs),
+        stacking: value.stacking,
+        mirrored: value.mirrored,
+    });
+}
+
+// Clone a SeriesData: a new value, of the clone of each field.
+function clone_series_data(value: SeriesData): SeriesData {
+    return new SeriesData({
+        values: clone_vector_values_data(value.values),
+        bars: clone_vector_entities_data(value.bars),
+        name: value.name,
+        hover: value.hover,
+        is_shown: value.is_shown,
+        color: value.color,
+    });
+}
+
+// Clone a SeriesBarsGraphData: a new value, of the clone of each field.
+function clone_series_bars_graph_data(value: SeriesBarsGraphData): SeriesBarsGraphData {
+    return new SeriesBarsGraphData({
+        figure_title: value.figure_title,
+        series: value.series.map((value_1) => clone_series_data(value_1)),
+        order: value.order,
+        bars: clone_vector_entities_data(value.bars),
+        annotations: value.annotations.map((value_1) => clone_annotation_data(value_1)),
+        annotations_order: value.annotations_order,
+    });
+}
+
+// Clone a SeriesBarsGraph: a new value, of the clone of each field.
+function clone_series_bars_graph(value: SeriesBarsGraph): SeriesBarsGraph {
+    return new SeriesBarsGraph({
+        data: clone_series_bars_graph_data(value.data),
+        configuration: clone_series_bars_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a DistributionConfiguration: a new value, of the clone of each field.
+function clone_distribution_configuration(value: DistributionConfiguration): DistributionConfiguration {
+    return new DistributionConfiguration({
+        values_orientation: value.values_orientation,
+        style: value.style,
+        line: clone_line_configuration(value.line),
+        normalize: value.normalize,
+        cumulative_descending: value.cumulative_descending,
+        points_title: value.points_title,
+    });
+}
+
+// Clone a DistributionGraphConfiguration: a new value, of the clone of each field.
+function clone_distribution_graph_configuration(value: DistributionGraphConfiguration): DistributionGraphConfiguration {
+    return new DistributionGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        distribution: clone_distribution_configuration(value.distribution),
+        value_axis: clone_axis_configuration(value.value_axis),
+        value_bands: clone_bands_configuration(value.value_bands),
+        density_axis: clone_axis_configuration(value.density_axis),
+        cumulative_bands: clone_bands_configuration(value.cumulative_bands),
+    });
+}
+
+// Clone a DistributionsGraphConfiguration: a new value, of the clone of each field.
+function clone_distributions_graph_configuration(
+    value: DistributionsGraphConfiguration,
+): DistributionsGraphConfiguration {
+    return new DistributionsGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        distribution: clone_distribution_configuration(value.distribution),
+        value_axis: clone_axis_configuration(value.value_axis),
+        value_bands: clone_bands_configuration(value.value_bands),
+        density_axis: clone_axis_configuration(value.density_axis),
+        series_axis: clone_axis_configuration(value.series_axis),
+        sub_graphs: clone_sub_graphs_configuration(value.sub_graphs),
+    });
+}
+
+// Clone a DistributionData: a new value, of the clone of each field.
+function clone_distribution_data(value: DistributionData): DistributionData {
+    return new DistributionData({
+        values: clone_vector_values_data(value.values),
+        points: clone_vector_entities_data(value.points),
+        name: value.name,
+        hover: value.hover,
+        is_shown: value.is_shown,
+        color: value.color,
+    });
+}
+
+// Clone a DistributionGraphData: a new value, of the clone of each field.
+function clone_distribution_graph_data(value: DistributionGraphData): DistributionGraphData {
+    return new DistributionGraphData({
+        figure_title: value.figure_title,
+        distribution: clone_distribution_data(value.distribution),
+        value_bands: clone_bands_data(value.value_bands),
+        cumulative_bands: clone_bands_data(value.cumulative_bands),
+    });
+}
+
+// Clone a DistributionsGraphData: a new value, of the clone of each field.
+function clone_distributions_graph_data(value: DistributionsGraphData): DistributionsGraphData {
+    return new DistributionsGraphData({
+        figure_title: value.figure_title,
+        distributions: value.distributions.map((value_1) => clone_distribution_data(value_1)),
+        order: value.order,
+        density_axis_title: value.density_axis_title,
+        series_axis_title: value.series_axis_title,
+        value_bands: clone_bands_data(value.value_bands),
+    });
+}
+
+// Clone a DistributionGraph: a new value, of the clone of each field.
+function clone_distribution_graph(value: DistributionGraph): DistributionGraph {
+    return new DistributionGraph({
+        data: clone_distribution_graph_data(value.data),
+        configuration: clone_distribution_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a DistributionsGraph: a new value, of the clone of each field.
+function clone_distributions_graph(value: DistributionsGraph): DistributionsGraph {
+    return new DistributionsGraph({
+        data: clone_distributions_graph_data(value.data),
+        configuration: clone_distributions_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a HeatmapSideConfiguration: a new value, of the clone of each field.
+function clone_heatmap_side_configuration(value: HeatmapSideConfiguration): HeatmapSideConfiguration {
+    return new HeatmapSideConfiguration({
+        title: value.title,
+        title_font: clone_font_configuration(value.title_font),
+        show_ticks: value.show_ticks,
+        ticks_angle: value.ticks_angle,
+        ticks_font: clone_font_configuration(value.ticks_font),
+        alternate_names: value.alternate_names,
+        annotations: clone_annotation_size(value.annotations),
+        annotations_font: clone_font_configuration(value.annotations_font),
+        tree_source: value.tree_source,
+        order_source: value.order_source,
+        linkage: value.linkage,
+        metric: value.metric,
+        include_hidden: value.include_hidden,
+        groups_gap: value.groups_gap,
+        subgroups_gap: value.subgroups_gap,
+        dendogram_size: value.dendogram_size,
+        dendogram_line: clone_line_configuration(value.dendogram_line),
+        max_entries_per_pixel: value.max_entries_per_pixel,
+    });
+}
+
+// Clone an EntriesConfiguration: a new value, of the clone of each field.
+function clone_entries_configuration(value: EntriesConfiguration): EntriesConfiguration {
+    return new EntriesConfiguration({ colors: clone_colors_configuration(value.colors) });
+}
+
+// Clone a HeatmapGraphConfiguration: a new value, of the clone of each field.
+function clone_heatmap_graph_configuration(value: HeatmapGraphConfiguration): HeatmapGraphConfiguration {
+    return new HeatmapGraphConfiguration({
+        figure: clone_figure_configuration(value.figure),
+        entries: clone_entries_configuration(value.entries),
+        rows: clone_heatmap_side_configuration(value.rows),
+        columns: clone_heatmap_side_configuration(value.columns),
+        origin: value.origin,
+    });
+}
+
+// Clone a HeatmapSideData: a new value, of the clone of each field.
+function clone_heatmap_side_data(value: HeatmapSideData): HeatmapSideData {
+    return new HeatmapSideData({
+        entities: clone_vector_entities_data(value.entities),
+        arrangement: clone_arrangement_data(value.arrangement),
+        annotations: value.annotations.map((value_1) => clone_annotation_data(value_1)),
+        annotations_order: value.annotations_order,
+    });
+}
+
+// Clone a HeatmapGraphData: a new value, of the clone of each field.
+function clone_heatmap_graph_data(value: HeatmapGraphData): HeatmapGraphData {
+    return new HeatmapGraphData({
+        figure_title: value.figure_title,
+        entries: clone_matrix_values_data(value.entries),
+        cells: clone_matrix_entities_data(value.cells),
+        rows: clone_heatmap_side_data(value.rows),
+        columns: clone_heatmap_side_data(value.columns),
+    });
+}
+
+// Clone a HeatmapGraph: a new value, of the clone of each field.
+function clone_heatmap_graph(value: HeatmapGraph): HeatmapGraph {
+    return new HeatmapGraph({
+        data: clone_heatmap_graph_data(value.data),
+        configuration: clone_heatmap_graph_configuration(value.configuration),
+    });
+}
+
+// Clone a PixelRectangle: a new value, of the clone of each field.
+function clone_pixel_rectangle(value: PixelRectangle): PixelRectangle {
+    return new PixelRectangle({ left: value.left, top: value.top, width: value.width, height: value.height });
+}
+
+// Clone a GraphSizes: a new value, of the clone of each field.
+function clone_graph_sizes(value: GraphSizes): GraphSizes {
+    return new GraphSizes({
+        figure: clone_pixel_size(value.figure),
+        plot: clone_pixel_rectangle(value.plot),
+        data: clone_pixel_rectangle(value.data),
+        used_data: clone_pixel_rectangle(value.used_data),
+        net_data: clone_pixel_size(value.net_data),
+        minimal: clone_pixel_size(value.minimal),
+    });
+}
+
+// Clone a SidePlacement: a new value, of the clone of each field.
+function clone_side_placement(value: SidePlacement): SidePlacement {
+    return new SidePlacement({ order: value.order, hclust: value.hclust === null ? null : clone_tree(value.hclust) });
+}
+
+// Clone a HeatmapGraphPlacement: a new value, of the clone of each field.
+function clone_heatmap_graph_placement(value: HeatmapGraphPlacement): HeatmapGraphPlacement {
+    return new HeatmapGraphPlacement({
+        rows: clone_side_placement(value.rows),
+        columns: clone_side_placement(value.columns),
+    });
+}
+
+// Clone a Palette, by its kind.
+function clone_palette(value: Palette): Palette {
+    switch (value.kind) {
+        case "AutomaticColors":
+            return clone_automatic_colors(value);
+        case "NamedPalette":
+            return clone_named_palette(value);
+        case "ContinuousPalette":
+            return clone_continuous_palette(value);
+        case "CategoricalPalette":
+            return clone_categorical_palette(value);
+    }
+}
+
+// Clone a HoverFormat, by its kind.
+function clone_hover_format(value: HoverFormat): HoverFormat {
+    switch (value.kind) {
+        case "NumberFormat":
+            return clone_number_format(value);
+        case "PercentFormat":
+            return clone_percent_format(value);
+        case "ScientificFormat":
+            return clone_scientific_format(value);
+        case "LogFormat":
+            return clone_log_format(value);
+    }
+}
+
+// Clone a BaseHoverFormat, by its kind.
+function clone_base_hover_format(value: BaseHoverFormat): BaseHoverFormat {
+    switch (value.kind) {
+        case "NumberFormat":
+            return clone_number_format(value);
+        case "PercentFormat":
+            return clone_percent_format(value);
+        case "ScientificFormat":
+            return clone_scientific_format(value);
+    }
+}
+
+// Clone a VectorHoverLine, by its kind.
+function clone_vector_hover_line(value: VectorHoverLine): VectorHoverLine {
+    switch (value.kind) {
+        case "VectorHoverTexts":
+            return clone_vector_hover_texts(value);
+        case "VectorHoverValues":
+            return clone_vector_hover_values(value);
+    }
+}
+
+// Clone a MatrixHoverLine, by its kind.
+function clone_matrix_hover_line(value: MatrixHoverLine): MatrixHoverLine {
+    switch (value.kind) {
+        case "MatrixHoverTexts":
+            return clone_matrix_hover_texts(value);
+        case "MatrixHoverValues":
+            return clone_matrix_hover_values(value);
+    }
+}
+
+// Clone a value of any struct of the schema.
+function clone_value(value: unknown): unknown {
+    if (value instanceof PixelSize) {
+        return clone_pixel_size(value);
+    }
+    if (value instanceof MaybePixelSize) {
+        return clone_maybe_pixel_size(value);
+    }
+    if (value instanceof MarginsConfiguration) {
+        return clone_margins_configuration(value);
+    }
+    if (value instanceof FontConfiguration) {
+        return clone_font_configuration(value);
+    }
+    if (value instanceof BundledFont) {
+        return clone_bundled_font(value);
+    }
+    if (value instanceof FigureConfiguration) {
+        return clone_figure_configuration(value);
+    }
+    if (value instanceof ScaleConfiguration) {
+        return clone_scale_configuration(value);
+    }
+    if (value instanceof AxisConfiguration) {
+        return clone_axis_configuration(value);
+    }
+    if (value instanceof LineConfiguration) {
+        return clone_line_configuration(value);
+    }
+    if (value instanceof BandConfiguration) {
+        return clone_band_configuration(value);
+    }
+    if (value instanceof BandsConfiguration) {
+        return clone_bands_configuration(value);
+    }
+    if (value instanceof BandsData) {
+        return clone_bands_data(value);
+    }
+    if (value instanceof AutomaticColors) {
+        return clone_automatic_colors(value);
+    }
+    if (value instanceof NamedPalette) {
+        return clone_named_palette(value);
+    }
+    if (value instanceof ContinuousPalette) {
+        return clone_continuous_palette(value);
+    }
+    if (value instanceof CategoricalPalette) {
+        return clone_categorical_palette(value);
+    }
+    if (value instanceof LegendConfiguration) {
+        return clone_legend_configuration(value);
+    }
+    if (value instanceof SizesConfiguration) {
+        return clone_sizes_configuration(value);
+    }
+    if (value instanceof ColorsConfiguration) {
+        return clone_colors_configuration(value);
+    }
+    if (value instanceof VectorValuesData) {
+        return clone_vector_values_data(value);
+    }
+    if (value instanceof NumberFormat) {
+        return clone_number_format(value);
+    }
+    if (value instanceof PercentFormat) {
+        return clone_percent_format(value);
+    }
+    if (value instanceof ScientificFormat) {
+        return clone_scientific_format(value);
+    }
+    if (value instanceof LogFormat) {
+        return clone_log_format(value);
+    }
+    if (value instanceof VectorHoverTexts) {
+        return clone_vector_hover_texts(value);
+    }
+    if (value instanceof VectorHoverValues) {
+        return clone_vector_hover_values(value);
+    }
+    if (value instanceof MatrixHoverTexts) {
+        return clone_matrix_hover_texts(value);
+    }
+    if (value instanceof MatrixHoverValues) {
+        return clone_matrix_hover_values(value);
+    }
+    if (value instanceof VectorEntitiesData) {
+        return clone_vector_entities_data(value);
+    }
+    if (value instanceof ArrangementData) {
+        return clone_arrangement_data(value);
+    }
+    if (value instanceof MatrixValuesData) {
+        return clone_matrix_values_data(value);
+    }
+    if (value instanceof MatrixEntitiesData) {
+        return clone_matrix_entities_data(value);
+    }
+    if (value instanceof AnnotationData) {
+        return clone_annotation_data(value);
+    }
+    if (value instanceof AnnotationSize) {
+        return clone_annotation_size(value);
+    }
+    if (value instanceof SubGraphsConfiguration) {
+        return clone_sub_graphs_configuration(value);
+    }
+    if (value instanceof ScattersConfiguration) {
+        return clone_scatters_configuration(value);
+    }
+    if (value instanceof LabelsConfiguration) {
+        return clone_labels_configuration(value);
+    }
+    if (value instanceof PointsGraphConfiguration) {
+        return clone_points_graph_configuration(value);
+    }
+    if (value instanceof PointsData) {
+        return clone_points_data(value);
+    }
+    if (value instanceof BordersData) {
+        return clone_borders_data(value);
+    }
+    if (value instanceof Edge) {
+        return clone_edge(value);
+    }
+    if (value instanceof EdgesData) {
+        return clone_edges_data(value);
+    }
+    if (value instanceof Box) {
+        return clone_box(value);
+    }
+    if (value instanceof Point) {
+        return clone_point(value);
+    }
+    if (value instanceof SelectionData) {
+        return clone_selection_data(value);
+    }
+    if (value instanceof PointsGraphData) {
+        return clone_points_graph_data(value);
+    }
+    if (value instanceof PointsGraph) {
+        return clone_points_graph(value);
+    }
+    if (value instanceof LineGraphConfiguration) {
+        return clone_line_graph_configuration(value);
+    }
+    if (value instanceof LineGraphData) {
+        return clone_line_graph_data(value);
+    }
+    if (value instanceof LineGraph) {
+        return clone_line_graph(value);
+    }
+    if (value instanceof LinesGraphConfiguration) {
+        return clone_lines_graph_configuration(value);
+    }
+    if (value instanceof LineData) {
+        return clone_line_data(value);
+    }
+    if (value instanceof LinesGraphData) {
+        return clone_lines_graph_data(value);
+    }
+    if (value instanceof LinesGraph) {
+        return clone_lines_graph(value);
+    }
+    if (value instanceof BarsConfiguration) {
+        return clone_bars_configuration(value);
+    }
+    if (value instanceof BarsGraphConfiguration) {
+        return clone_bars_graph_configuration(value);
+    }
+    if (value instanceof BarsGraphData) {
+        return clone_bars_graph_data(value);
+    }
+    if (value instanceof BarsGraph) {
+        return clone_bars_graph(value);
+    }
+    if (value instanceof SeriesBarsGraphConfiguration) {
+        return clone_series_bars_graph_configuration(value);
+    }
+    if (value instanceof SeriesData) {
+        return clone_series_data(value);
+    }
+    if (value instanceof SeriesBarsGraphData) {
+        return clone_series_bars_graph_data(value);
+    }
+    if (value instanceof SeriesBarsGraph) {
+        return clone_series_bars_graph(value);
+    }
+    if (value instanceof DistributionConfiguration) {
+        return clone_distribution_configuration(value);
+    }
+    if (value instanceof DistributionGraphConfiguration) {
+        return clone_distribution_graph_configuration(value);
+    }
+    if (value instanceof DistributionsGraphConfiguration) {
+        return clone_distributions_graph_configuration(value);
+    }
+    if (value instanceof DistributionData) {
+        return clone_distribution_data(value);
+    }
+    if (value instanceof DistributionGraphData) {
+        return clone_distribution_graph_data(value);
+    }
+    if (value instanceof DistributionsGraphData) {
+        return clone_distributions_graph_data(value);
+    }
+    if (value instanceof DistributionGraph) {
+        return clone_distribution_graph(value);
+    }
+    if (value instanceof DistributionsGraph) {
+        return clone_distributions_graph(value);
+    }
+    if (value instanceof HeatmapSideConfiguration) {
+        return clone_heatmap_side_configuration(value);
+    }
+    if (value instanceof EntriesConfiguration) {
+        return clone_entries_configuration(value);
+    }
+    if (value instanceof HeatmapGraphConfiguration) {
+        return clone_heatmap_graph_configuration(value);
+    }
+    if (value instanceof HeatmapSideData) {
+        return clone_heatmap_side_data(value);
+    }
+    if (value instanceof HeatmapGraphData) {
+        return clone_heatmap_graph_data(value);
+    }
+    if (value instanceof HeatmapGraph) {
+        return clone_heatmap_graph(value);
+    }
+    if (value instanceof PixelRectangle) {
+        return clone_pixel_rectangle(value);
+    }
+    if (value instanceof GraphSizes) {
+        return clone_graph_sizes(value);
+    }
+    if (value instanceof SidePlacement) {
+        return clone_side_placement(value);
+    }
+    if (value instanceof HeatmapGraphPlacement) {
+        return clone_heatmap_graph_placement(value);
+    }
+    throw type_error("clone_sharing_data", "a value of a struct of the schema", value);
+}
+
+/**
+ * A clone of a value of a struct of the schema, which shares its data. Every struct which it holds is a new value of
+ * its class, and so is every array of structs. Every other array, and every matrix, is the value's own. So setting a
+ * field of the clone, or of a struct it holds, leaves the value as it is. Each new struct checks its fields, as its
+ * constructor does.
+ *
+ * An array is never changed in place once it is in a value, so the clone and the value can share it. A caller which
+ * renders a value asynchronously renders such a clone, taken first, so the value may change while the render waits.
+ *
+ * @param value The value.
+ *
+ * @returns The clone.
+ *
+ * @throws {TypeError} If the value isn't of a struct of the schema.
+ */
+export function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>(value: Value): Value {
+    return clone_value(value) as Value;
+}
+
 // The shape of PixelSize.
 const PIXEL_SIZE_STRUCT: StructShape<PixelSize> = {
     name: "PixelSize",

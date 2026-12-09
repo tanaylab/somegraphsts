@@ -14,6 +14,7 @@ import {
     type SidePlacementArrays,
 } from "../numerics.ts";
 import {
+    clone_sharing_data,
     type HeatmapGraph,
     HeatmapGraphPlacement,
     type HeatmapLinkage,
@@ -34,7 +35,7 @@ import {
     type SideSources,
     validate_heatmap_graph,
 } from "./heatmaps.ts";
-import { ArrayHashes, KeyBuilder } from "./keys.ts";
+import { KeyBuilder } from "./keys.ts";
 import { InvalidGraphError, is_string_vector, location } from "./validations.ts";
 
 // The sides of a heatmap, in the order of the numbers of their placed entries.
@@ -78,7 +79,13 @@ const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
  * linkage.
  *
  * The placement of each side is kept in memory, for the last 64 sides placed. It is reused as long as nothing it reads
- * changes (see the table of what a side's placement reads in `HeatmapSideConfiguration`).
+ * changes (see the table of what a side's placement reads in `HeatmapSideConfiguration`). An array is known by the hash
+ * of its contents, which is computed once for the array's life. So an array is never changed in place once it is in a
+ * graph. A typed array given to a setter is kept, not copied, so a caller copies an array out of WebAssembly memory or
+ * scratch memory before setting it.
+ *
+ * The graph is placed from a snapshot: a {@link clone_sharing_data} of it, taken before anything else. So the caller
+ * may change the graph's structs right after the call, and the placement doesn't see the change.
  *
  * @param graph The graph.
  * @returns The placement of the rows and the columns, for {@link graph_to_figure}.
@@ -87,7 +94,7 @@ const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
  * @throws {Error} If the memory of WebAssembly can't grow to what the placement needs.
  */
 export async function place_heatmap(graph: HeatmapGraph): Promise<HeatmapGraphPlacement> {
-    return await place_heatmap_using(graph, placement_per_side_key, WASM_PLACERS);
+    return await place_heatmap_using(clone_sharing_data(graph), placement_per_side_key, WASM_PLACERS);
 }
 
 /** The functions which place a heatmap, or one of its sides (see {@link place_heatmap_using}). */
@@ -145,10 +152,9 @@ export async function place_heatmap_using(
         columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns),
     };
     const dependent_sides = heatmap_dependent_sides(graph, sources_per_side);
-    const array_hashes = new ArrayHashes();
     const keys: Readonly<Record<HeatmapSide, bigint>> = {
-        rows: side_key(array_hashes, inputs, "rows", dependent_sides),
-        columns: side_key(array_hashes, inputs, "columns", dependent_sides),
+        rows: side_key(inputs, "rows", dependent_sides),
+        columns: side_key(inputs, "columns", dependent_sides),
     };
     const arrays = await placed_sides({ inputs, dependent_sides, keys, cache, place }, (memory) => {
         check_memory(sources_per_side, memory);
@@ -174,13 +180,8 @@ interface KeyedHeatmapInputs extends HeatmapInputs {
 // The key of the placement of a side of a heatmap: the side, and what its placement reads (see `write_side_reads`). A
 // side which depends on the other side also holds what the other side's placement reads, which decides the other
 // side's placement.
-function side_key(
-    array_hashes: ArrayHashes,
-    inputs: KeyedHeatmapInputs,
-    side: HeatmapSide,
-    dependent_sides: DependentSides,
-): bigint {
-    const builder = new KeyBuilder(array_hashes);
+function side_key(inputs: KeyedHeatmapInputs, side: HeatmapSide, dependent_sides: DependentSides): bigint {
+    const builder = new KeyBuilder();
     builder.string(side);
     write_side_reads(builder, inputs, side);
     const is_dependent = dependent_sides === side || dependent_sides === "both";

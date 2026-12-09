@@ -74323,6 +74323,915 @@ function from_wire(type_name2, json, buffers, name = "value") {
   }
   return value_from_wire(WIRE_TYPES[type_name2], json, buffers, name, SCHEMA_VERSION);
 }
+function clone_tree(value) {
+  return new Tree({
+    lefts: value.lefts,
+    rights: value.rights,
+    heights: value.heights,
+    sizes: value.sizes,
+    order: value.order,
+    linkage: value.linkage
+  });
+}
+function clone_pixel_size(value) {
+  return new PixelSize({ width: value.width, height: value.height });
+}
+function clone_maybe_pixel_size(value) {
+  return new MaybePixelSize({ width: value.width, height: value.height });
+}
+function clone_margins_configuration(value) {
+  return new MarginsConfiguration({ left: value.left, bottom: value.bottom, right: value.right, top: value.top });
+}
+function clone_font_configuration(value) {
+  return new FontConfiguration({ size: value.size, is_bold: value.is_bold, is_italic: value.is_italic });
+}
+function clone_bundled_font(value) {
+  return new BundledFont({
+    family: value.family,
+    url: value.url,
+    integrity: value.integrity,
+    is_bold: value.is_bold,
+    is_italic: value.is_italic
+  });
+}
+function clone_figure_configuration(value) {
+  return new FigureConfiguration({
+    margins: clone_margins_configuration(value.margins),
+    size: clone_maybe_pixel_size(value.size),
+    data_size: clone_maybe_pixel_size(value.data_size),
+    minimal_net_data_size: clone_pixel_size(value.minimal_net_data_size),
+    background_color: value.background_color,
+    paper_color: value.paper_color,
+    title_font: clone_font_configuration(value.title_font),
+    legends_gap: value.legends_gap,
+    font_family: value.font_family,
+    fonts: value.fonts.map((value_1) => clone_bundled_font(value_1))
+  });
+}
+function clone_scale_configuration(value) {
+  return new ScaleConfiguration({
+    minimum: value.minimum,
+    maximum: value.maximum,
+    include_hidden: value.include_hidden,
+    log_base: value.log_base,
+    log_regularization: value.log_regularization,
+    percent: value.percent,
+    ticks_digits: value.ticks_digits
+  });
+}
+function clone_axis_configuration(value) {
+  return new AxisConfiguration({
+    scale: clone_scale_configuration(value.scale),
+    position: value.position,
+    position_value: value.position_value,
+    show_ticks: value.show_ticks,
+    ticks_angle: value.ticks_angle,
+    ticks_font: clone_font_configuration(value.ticks_font),
+    show_grid: value.show_grid,
+    grid_color: value.grid_color,
+    title: value.title,
+    title_font: clone_font_configuration(value.title_font)
+  });
+}
+function clone_line_configuration(value) {
+  return new LineConfiguration({
+    width: value.width,
+    style: value.style,
+    is_filled: value.is_filled,
+    color: value.color
+  });
+}
+function clone_band_configuration(value) {
+  return new BandConfiguration({ offset: value.offset, line: clone_line_configuration(value.line) });
+}
+function clone_bands_configuration(value) {
+  return new BandsConfiguration({
+    low: clone_band_configuration(value.low),
+    middle: clone_band_configuration(value.middle),
+    high: clone_band_configuration(value.high)
+  });
+}
+function clone_bands_data(value) {
+  return new BandsData({
+    low_offset: value.low_offset,
+    middle_offset: value.middle_offset,
+    high_offset: value.high_offset
+  });
+}
+function clone_automatic_colors(value) {
+  return new AutomaticColors({ empty_color: value.empty_color });
+}
+function clone_named_palette(value) {
+  return new NamedPalette({ name: value.name });
+}
+function clone_continuous_palette(value) {
+  return new ContinuousPalette({ values: value.values, colors: value.colors });
+}
+function clone_categorical_palette(value) {
+  return new CategoricalPalette({ keys: value.keys, colors: value.colors });
+}
+function clone_legend_configuration(value) {
+  return new LegendConfiguration({
+    show: value.show,
+    width: value.width,
+    height: value.height,
+    column: value.column,
+    order: value.order,
+    font: clone_font_configuration(value.font),
+    title_font: clone_font_configuration(value.title_font)
+  });
+}
+function clone_sizes_configuration(value) {
+  return new SizesConfiguration({
+    fixed: value.fixed,
+    scale: clone_scale_configuration(value.scale),
+    smallest: value.smallest,
+    span: value.span,
+    legend: clone_legend_configuration(value.legend),
+    title: value.title
+  });
+}
+function clone_colors_configuration(value) {
+  return new ColorsConfiguration({
+    palette: value.palette === null ? null : clone_palette(value.palette),
+    fixed: value.fixed,
+    scale: clone_scale_configuration(value.scale),
+    legend: clone_legend_configuration(value.legend),
+    title: value.title
+  });
+}
+function clone_vector_values_data(value) {
+  return new VectorValuesData({ vector: value.vector, title: value.title });
+}
+function clone_number_format(value) {
+  return new NumberFormat({ digits: value.digits, sigdigits: value.sigdigits, separated: value.separated });
+}
+function clone_percent_format(value) {
+  return new PercentFormat({ digits: value.digits, sigdigits: value.sigdigits, separated: value.separated });
+}
+function clone_scientific_format(value) {
+  return new ScientificFormat({ digits: value.digits, separated: value.separated });
+}
+function clone_log_format(value) {
+  return new LogFormat({
+    format: clone_base_hover_format(value.format),
+    log_base: value.log_base,
+    percent: value.percent
+  });
+}
+function clone_vector_hover_texts(value) {
+  return new VectorHoverTexts({ texts: value.texts });
+}
+function clone_vector_hover_values(value) {
+  return new VectorHoverValues({
+    values: value.values,
+    title: value.title,
+    hover_format: value.hover_format === null ? null : clone_hover_format(value.hover_format)
+  });
+}
+function clone_matrix_hover_texts(value) {
+  return new MatrixHoverTexts({ texts: value.texts });
+}
+function clone_matrix_hover_values(value) {
+  return new MatrixHoverValues({
+    values: value.values,
+    title: value.title,
+    hover_format: value.hover_format === null ? null : clone_hover_format(value.hover_format)
+  });
+}
+function clone_vector_entities_data(value) {
+  return new VectorEntitiesData({
+    names: value.names,
+    hover_lines: value.hover_lines.map((value_1) => clone_vector_hover_line(value_1)),
+    mask: value.mask,
+    order: value.order
+  });
+}
+function clone_arrangement_data(value) {
+  return new ArrangementData({
+    hclust: value.hclust === null ? null : clone_tree(value.hclust),
+    groups: clone_vector_values_data(value.groups),
+    subgroups: clone_vector_values_data(value.subgroups),
+    order_by: clone_vector_values_data(value.order_by),
+    arrange_by: value.arrange_by
+  });
+}
+function clone_matrix_values_data(value) {
+  return new MatrixValuesData({ matrix: value.matrix, title: value.title });
+}
+function clone_matrix_entities_data(value) {
+  return new MatrixEntitiesData({
+    hover_lines: value.hover_lines.map((value_1) => clone_matrix_hover_line(value_1))
+  });
+}
+function clone_annotation_data(value) {
+  return new AnnotationData({
+    values: clone_vector_values_data(value.values),
+    colors: clone_colors_configuration(value.colors),
+    is_shown: value.is_shown
+  });
+}
+function clone_annotation_size(value) {
+  return new AnnotationSize({ size: value.size, gap: value.gap });
+}
+function clone_sub_graphs_configuration(value) {
+  return new SubGraphsConfiguration({ separate: value.separate, gap: value.gap, minimal_size: value.minimal_size });
+}
+function clone_scatters_configuration(value) {
+  return new ScattersConfiguration({
+    colors: clone_colors_configuration(value.colors),
+    sizes: clone_sizes_configuration(value.sizes),
+    outline_width: value.outline_width,
+    outline_color: value.outline_color
+  });
+}
+function clone_labels_configuration(value) {
+  return new LabelsConfiguration({
+    font: clone_font_configuration(value.font),
+    color: value.color,
+    background_color: value.background_color,
+    border: clone_line_configuration(value.border),
+    line: clone_line_configuration(value.line)
+  });
+}
+function clone_points_graph_configuration(value) {
+  return new PointsGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    x_axis: clone_axis_configuration(value.x_axis),
+    y_axis: clone_axis_configuration(value.y_axis),
+    same_scale: value.same_scale,
+    points: clone_scatters_configuration(value.points),
+    points_title: value.points_title,
+    labels: clone_labels_configuration(value.labels),
+    borders: clone_scatters_configuration(value.borders),
+    edges: clone_scatters_configuration(value.edges),
+    edges_style: value.edges_style,
+    edges_over_points: value.edges_over_points,
+    vertical_bands: clone_bands_configuration(value.vertical_bands),
+    horizontal_bands: clone_bands_configuration(value.horizontal_bands),
+    diagonal_bands: clone_bands_configuration(value.diagonal_bands)
+  });
+}
+function clone_points_data(value) {
+  return new PointsData({
+    colors: clone_vector_values_data(value.colors),
+    sizes: clone_vector_values_data(value.sizes),
+    entities: clone_vector_entities_data(value.entities),
+    label_directions: value.label_directions
+  });
+}
+function clone_borders_data(value) {
+  return new BordersData({
+    colors: clone_vector_values_data(value.colors),
+    sizes: clone_vector_values_data(value.sizes),
+    mask: value.mask
+  });
+}
+function clone_edge(value) {
+  return new Edge({ source: value.source, target: value.target });
+}
+function clone_edges_data(value) {
+  return new EdgesData({
+    points: value.points === null ? null : value.points.map((value_1) => clone_edge(value_1)),
+    colors: clone_vector_values_data(value.colors),
+    sizes: clone_vector_values_data(value.sizes),
+    styles: value.styles,
+    entities: clone_vector_entities_data(value.entities)
+  });
+}
+function clone_box(value) {
+  return new Box({ x0: value.x0, x1: value.x1, y0: value.y0, y1: value.y1 });
+}
+function clone_point(value) {
+  return new Point({ x: value.x, y: value.y });
+}
+function clone_selection_data(value) {
+  return new SelectionData({
+    box: value.box === null ? null : clone_box(value.box),
+    polygon: value.polygon === null ? null : value.polygon.map((value_1) => clone_point(value_1))
+  });
+}
+function clone_points_graph_data(value) {
+  return new PointsGraphData({
+    figure_title: value.figure_title,
+    x: clone_vector_values_data(value.x),
+    y: clone_vector_values_data(value.y),
+    points: clone_points_data(value.points),
+    borders: clone_borders_data(value.borders),
+    edges: clone_edges_data(value.edges),
+    vertical_bands: clone_bands_data(value.vertical_bands),
+    horizontal_bands: clone_bands_data(value.horizontal_bands),
+    diagonal_bands: clone_bands_data(value.diagonal_bands),
+    selection: clone_selection_data(value.selection)
+  });
+}
+function clone_points_graph(value) {
+  return new PointsGraph({
+    data: clone_points_graph_data(value.data),
+    configuration: clone_points_graph_configuration(value.configuration)
+  });
+}
+function clone_line_graph_configuration(value) {
+  return new LineGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    x_axis: clone_axis_configuration(value.x_axis),
+    y_axis: clone_axis_configuration(value.y_axis),
+    same_scale: value.same_scale,
+    line: clone_line_configuration(value.line),
+    show_points: value.show_points,
+    points_size: value.points_size,
+    points_color: value.points_color,
+    points_title: value.points_title,
+    vertical_bands: clone_bands_configuration(value.vertical_bands),
+    horizontal_bands: clone_bands_configuration(value.horizontal_bands),
+    diagonal_bands: clone_bands_configuration(value.diagonal_bands)
+  });
+}
+function clone_line_graph_data(value) {
+  return new LineGraphData({
+    figure_title: value.figure_title,
+    x: clone_vector_values_data(value.x),
+    y: clone_vector_values_data(value.y),
+    points: clone_vector_entities_data(value.points),
+    vertical_bands: clone_bands_data(value.vertical_bands),
+    horizontal_bands: clone_bands_data(value.horizontal_bands),
+    diagonal_bands: clone_bands_data(value.diagonal_bands)
+  });
+}
+function clone_line_graph(value) {
+  return new LineGraph({
+    data: clone_line_graph_data(value.data),
+    configuration: clone_line_graph_configuration(value.configuration)
+  });
+}
+function clone_lines_graph_configuration(value) {
+  return new LinesGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    x_axis: clone_axis_configuration(value.x_axis),
+    y_axis: clone_axis_configuration(value.y_axis),
+    same_scale: value.same_scale,
+    line: clone_line_configuration(value.line),
+    show_points: value.show_points,
+    points_size: value.points_size,
+    points_color: value.points_color,
+    points_title: value.points_title,
+    vertical_bands: clone_bands_configuration(value.vertical_bands),
+    horizontal_bands: clone_bands_configuration(value.horizontal_bands),
+    diagonal_bands: clone_bands_configuration(value.diagonal_bands),
+    legend: clone_legend_configuration(value.legend),
+    stacking: value.stacking
+  });
+}
+function clone_line_data(value) {
+  return new LineData({
+    x: clone_vector_values_data(value.x),
+    y: clone_vector_values_data(value.y),
+    points: clone_vector_entities_data(value.points),
+    name: value.name,
+    hover: value.hover,
+    is_shown: value.is_shown,
+    color: value.color,
+    width: value.width,
+    style: value.style,
+    points_size: value.points_size,
+    points_color: value.points_color
+  });
+}
+function clone_lines_graph_data(value) {
+  return new LinesGraphData({
+    figure_title: value.figure_title,
+    lines: value.lines.map((value_1) => clone_line_data(value_1)),
+    order: value.order,
+    vertical_bands: clone_bands_data(value.vertical_bands),
+    horizontal_bands: clone_bands_data(value.horizontal_bands),
+    diagonal_bands: clone_bands_data(value.diagonal_bands)
+  });
+}
+function clone_lines_graph(value) {
+  return new LinesGraph({
+    data: clone_lines_graph_data(value.data),
+    configuration: clone_lines_graph_configuration(value.configuration)
+  });
+}
+function clone_bars_configuration(value) {
+  return new BarsConfiguration({ gap: value.gap });
+}
+function clone_bars_graph_configuration(value) {
+  return new BarsGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    value_axis: clone_axis_configuration(value.value_axis),
+    bar_axis: clone_axis_configuration(value.bar_axis),
+    value_bands: clone_bands_configuration(value.value_bands),
+    values_orientation: value.values_orientation,
+    colors: clone_colors_configuration(value.colors),
+    bars: clone_bars_configuration(value.bars),
+    annotations: clone_annotation_size(value.annotations),
+    annotations_font: clone_font_configuration(value.annotations_font)
+  });
+}
+function clone_bars_graph_data(value) {
+  return new BarsGraphData({
+    figure_title: value.figure_title,
+    values: clone_vector_values_data(value.values),
+    bars: clone_vector_entities_data(value.bars),
+    colors: clone_vector_values_data(value.colors),
+    annotations: value.annotations.map((value_1) => clone_annotation_data(value_1)),
+    annotations_order: value.annotations_order,
+    value_bands: clone_bands_data(value.value_bands)
+  });
+}
+function clone_bars_graph(value) {
+  return new BarsGraph({
+    data: clone_bars_graph_data(value.data),
+    configuration: clone_bars_graph_configuration(value.configuration)
+  });
+}
+function clone_series_bars_graph_configuration(value) {
+  return new SeriesBarsGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    value_axis: clone_axis_configuration(value.value_axis),
+    bar_axis: clone_axis_configuration(value.bar_axis),
+    values_orientation: value.values_orientation,
+    bars: clone_bars_configuration(value.bars),
+    annotations: clone_annotation_size(value.annotations),
+    annotations_font: clone_font_configuration(value.annotations_font),
+    sub_graphs: clone_sub_graphs_configuration(value.sub_graphs),
+    stacking: value.stacking,
+    mirrored: value.mirrored
+  });
+}
+function clone_series_data(value) {
+  return new SeriesData({
+    values: clone_vector_values_data(value.values),
+    bars: clone_vector_entities_data(value.bars),
+    name: value.name,
+    hover: value.hover,
+    is_shown: value.is_shown,
+    color: value.color
+  });
+}
+function clone_series_bars_graph_data(value) {
+  return new SeriesBarsGraphData({
+    figure_title: value.figure_title,
+    series: value.series.map((value_1) => clone_series_data(value_1)),
+    order: value.order,
+    bars: clone_vector_entities_data(value.bars),
+    annotations: value.annotations.map((value_1) => clone_annotation_data(value_1)),
+    annotations_order: value.annotations_order
+  });
+}
+function clone_series_bars_graph(value) {
+  return new SeriesBarsGraph({
+    data: clone_series_bars_graph_data(value.data),
+    configuration: clone_series_bars_graph_configuration(value.configuration)
+  });
+}
+function clone_distribution_configuration(value) {
+  return new DistributionConfiguration({
+    values_orientation: value.values_orientation,
+    style: value.style,
+    line: clone_line_configuration(value.line),
+    normalize: value.normalize,
+    cumulative_descending: value.cumulative_descending,
+    points_title: value.points_title
+  });
+}
+function clone_distribution_graph_configuration(value) {
+  return new DistributionGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    distribution: clone_distribution_configuration(value.distribution),
+    value_axis: clone_axis_configuration(value.value_axis),
+    value_bands: clone_bands_configuration(value.value_bands),
+    density_axis: clone_axis_configuration(value.density_axis),
+    cumulative_bands: clone_bands_configuration(value.cumulative_bands)
+  });
+}
+function clone_distributions_graph_configuration(value) {
+  return new DistributionsGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    distribution: clone_distribution_configuration(value.distribution),
+    value_axis: clone_axis_configuration(value.value_axis),
+    value_bands: clone_bands_configuration(value.value_bands),
+    density_axis: clone_axis_configuration(value.density_axis),
+    series_axis: clone_axis_configuration(value.series_axis),
+    sub_graphs: clone_sub_graphs_configuration(value.sub_graphs)
+  });
+}
+function clone_distribution_data(value) {
+  return new DistributionData({
+    values: clone_vector_values_data(value.values),
+    points: clone_vector_entities_data(value.points),
+    name: value.name,
+    hover: value.hover,
+    is_shown: value.is_shown,
+    color: value.color
+  });
+}
+function clone_distribution_graph_data(value) {
+  return new DistributionGraphData({
+    figure_title: value.figure_title,
+    distribution: clone_distribution_data(value.distribution),
+    value_bands: clone_bands_data(value.value_bands),
+    cumulative_bands: clone_bands_data(value.cumulative_bands)
+  });
+}
+function clone_distributions_graph_data(value) {
+  return new DistributionsGraphData({
+    figure_title: value.figure_title,
+    distributions: value.distributions.map((value_1) => clone_distribution_data(value_1)),
+    order: value.order,
+    density_axis_title: value.density_axis_title,
+    series_axis_title: value.series_axis_title,
+    value_bands: clone_bands_data(value.value_bands)
+  });
+}
+function clone_distribution_graph(value) {
+  return new DistributionGraph({
+    data: clone_distribution_graph_data(value.data),
+    configuration: clone_distribution_graph_configuration(value.configuration)
+  });
+}
+function clone_distributions_graph(value) {
+  return new DistributionsGraph({
+    data: clone_distributions_graph_data(value.data),
+    configuration: clone_distributions_graph_configuration(value.configuration)
+  });
+}
+function clone_heatmap_side_configuration(value) {
+  return new HeatmapSideConfiguration({
+    title: value.title,
+    title_font: clone_font_configuration(value.title_font),
+    show_ticks: value.show_ticks,
+    ticks_angle: value.ticks_angle,
+    ticks_font: clone_font_configuration(value.ticks_font),
+    alternate_names: value.alternate_names,
+    annotations: clone_annotation_size(value.annotations),
+    annotations_font: clone_font_configuration(value.annotations_font),
+    tree_source: value.tree_source,
+    order_source: value.order_source,
+    linkage: value.linkage,
+    metric: value.metric,
+    include_hidden: value.include_hidden,
+    groups_gap: value.groups_gap,
+    subgroups_gap: value.subgroups_gap,
+    dendogram_size: value.dendogram_size,
+    dendogram_line: clone_line_configuration(value.dendogram_line),
+    max_entries_per_pixel: value.max_entries_per_pixel
+  });
+}
+function clone_entries_configuration(value) {
+  return new EntriesConfiguration({ colors: clone_colors_configuration(value.colors) });
+}
+function clone_heatmap_graph_configuration(value) {
+  return new HeatmapGraphConfiguration({
+    figure: clone_figure_configuration(value.figure),
+    entries: clone_entries_configuration(value.entries),
+    rows: clone_heatmap_side_configuration(value.rows),
+    columns: clone_heatmap_side_configuration(value.columns),
+    origin: value.origin
+  });
+}
+function clone_heatmap_side_data(value) {
+  return new HeatmapSideData({
+    entities: clone_vector_entities_data(value.entities),
+    arrangement: clone_arrangement_data(value.arrangement),
+    annotations: value.annotations.map((value_1) => clone_annotation_data(value_1)),
+    annotations_order: value.annotations_order
+  });
+}
+function clone_heatmap_graph_data(value) {
+  return new HeatmapGraphData({
+    figure_title: value.figure_title,
+    entries: clone_matrix_values_data(value.entries),
+    cells: clone_matrix_entities_data(value.cells),
+    rows: clone_heatmap_side_data(value.rows),
+    columns: clone_heatmap_side_data(value.columns)
+  });
+}
+function clone_heatmap_graph(value) {
+  return new HeatmapGraph({
+    data: clone_heatmap_graph_data(value.data),
+    configuration: clone_heatmap_graph_configuration(value.configuration)
+  });
+}
+function clone_pixel_rectangle(value) {
+  return new PixelRectangle({ left: value.left, top: value.top, width: value.width, height: value.height });
+}
+function clone_graph_sizes(value) {
+  return new GraphSizes({
+    figure: clone_pixel_size(value.figure),
+    plot: clone_pixel_rectangle(value.plot),
+    data: clone_pixel_rectangle(value.data),
+    used_data: clone_pixel_rectangle(value.used_data),
+    net_data: clone_pixel_size(value.net_data),
+    minimal: clone_pixel_size(value.minimal)
+  });
+}
+function clone_side_placement(value) {
+  return new SidePlacement({ order: value.order, hclust: value.hclust === null ? null : clone_tree(value.hclust) });
+}
+function clone_heatmap_graph_placement(value) {
+  return new HeatmapGraphPlacement({
+    rows: clone_side_placement(value.rows),
+    columns: clone_side_placement(value.columns)
+  });
+}
+function clone_palette(value) {
+  switch (value.kind) {
+    case "AutomaticColors":
+      return clone_automatic_colors(value);
+    case "NamedPalette":
+      return clone_named_palette(value);
+    case "ContinuousPalette":
+      return clone_continuous_palette(value);
+    case "CategoricalPalette":
+      return clone_categorical_palette(value);
+  }
+}
+function clone_hover_format(value) {
+  switch (value.kind) {
+    case "NumberFormat":
+      return clone_number_format(value);
+    case "PercentFormat":
+      return clone_percent_format(value);
+    case "ScientificFormat":
+      return clone_scientific_format(value);
+    case "LogFormat":
+      return clone_log_format(value);
+  }
+}
+function clone_base_hover_format(value) {
+  switch (value.kind) {
+    case "NumberFormat":
+      return clone_number_format(value);
+    case "PercentFormat":
+      return clone_percent_format(value);
+    case "ScientificFormat":
+      return clone_scientific_format(value);
+  }
+}
+function clone_vector_hover_line(value) {
+  switch (value.kind) {
+    case "VectorHoverTexts":
+      return clone_vector_hover_texts(value);
+    case "VectorHoverValues":
+      return clone_vector_hover_values(value);
+  }
+}
+function clone_matrix_hover_line(value) {
+  switch (value.kind) {
+    case "MatrixHoverTexts":
+      return clone_matrix_hover_texts(value);
+    case "MatrixHoverValues":
+      return clone_matrix_hover_values(value);
+  }
+}
+function clone_value(value) {
+  if (value instanceof PixelSize) {
+    return clone_pixel_size(value);
+  }
+  if (value instanceof MaybePixelSize) {
+    return clone_maybe_pixel_size(value);
+  }
+  if (value instanceof MarginsConfiguration) {
+    return clone_margins_configuration(value);
+  }
+  if (value instanceof FontConfiguration) {
+    return clone_font_configuration(value);
+  }
+  if (value instanceof BundledFont) {
+    return clone_bundled_font(value);
+  }
+  if (value instanceof FigureConfiguration) {
+    return clone_figure_configuration(value);
+  }
+  if (value instanceof ScaleConfiguration) {
+    return clone_scale_configuration(value);
+  }
+  if (value instanceof AxisConfiguration) {
+    return clone_axis_configuration(value);
+  }
+  if (value instanceof LineConfiguration) {
+    return clone_line_configuration(value);
+  }
+  if (value instanceof BandConfiguration) {
+    return clone_band_configuration(value);
+  }
+  if (value instanceof BandsConfiguration) {
+    return clone_bands_configuration(value);
+  }
+  if (value instanceof BandsData) {
+    return clone_bands_data(value);
+  }
+  if (value instanceof AutomaticColors) {
+    return clone_automatic_colors(value);
+  }
+  if (value instanceof NamedPalette) {
+    return clone_named_palette(value);
+  }
+  if (value instanceof ContinuousPalette) {
+    return clone_continuous_palette(value);
+  }
+  if (value instanceof CategoricalPalette) {
+    return clone_categorical_palette(value);
+  }
+  if (value instanceof LegendConfiguration) {
+    return clone_legend_configuration(value);
+  }
+  if (value instanceof SizesConfiguration) {
+    return clone_sizes_configuration(value);
+  }
+  if (value instanceof ColorsConfiguration) {
+    return clone_colors_configuration(value);
+  }
+  if (value instanceof VectorValuesData) {
+    return clone_vector_values_data(value);
+  }
+  if (value instanceof NumberFormat) {
+    return clone_number_format(value);
+  }
+  if (value instanceof PercentFormat) {
+    return clone_percent_format(value);
+  }
+  if (value instanceof ScientificFormat) {
+    return clone_scientific_format(value);
+  }
+  if (value instanceof LogFormat) {
+    return clone_log_format(value);
+  }
+  if (value instanceof VectorHoverTexts) {
+    return clone_vector_hover_texts(value);
+  }
+  if (value instanceof VectorHoverValues) {
+    return clone_vector_hover_values(value);
+  }
+  if (value instanceof MatrixHoverTexts) {
+    return clone_matrix_hover_texts(value);
+  }
+  if (value instanceof MatrixHoverValues) {
+    return clone_matrix_hover_values(value);
+  }
+  if (value instanceof VectorEntitiesData) {
+    return clone_vector_entities_data(value);
+  }
+  if (value instanceof ArrangementData) {
+    return clone_arrangement_data(value);
+  }
+  if (value instanceof MatrixValuesData) {
+    return clone_matrix_values_data(value);
+  }
+  if (value instanceof MatrixEntitiesData) {
+    return clone_matrix_entities_data(value);
+  }
+  if (value instanceof AnnotationData) {
+    return clone_annotation_data(value);
+  }
+  if (value instanceof AnnotationSize) {
+    return clone_annotation_size(value);
+  }
+  if (value instanceof SubGraphsConfiguration) {
+    return clone_sub_graphs_configuration(value);
+  }
+  if (value instanceof ScattersConfiguration) {
+    return clone_scatters_configuration(value);
+  }
+  if (value instanceof LabelsConfiguration) {
+    return clone_labels_configuration(value);
+  }
+  if (value instanceof PointsGraphConfiguration) {
+    return clone_points_graph_configuration(value);
+  }
+  if (value instanceof PointsData) {
+    return clone_points_data(value);
+  }
+  if (value instanceof BordersData) {
+    return clone_borders_data(value);
+  }
+  if (value instanceof Edge) {
+    return clone_edge(value);
+  }
+  if (value instanceof EdgesData) {
+    return clone_edges_data(value);
+  }
+  if (value instanceof Box) {
+    return clone_box(value);
+  }
+  if (value instanceof Point) {
+    return clone_point(value);
+  }
+  if (value instanceof SelectionData) {
+    return clone_selection_data(value);
+  }
+  if (value instanceof PointsGraphData) {
+    return clone_points_graph_data(value);
+  }
+  if (value instanceof PointsGraph) {
+    return clone_points_graph(value);
+  }
+  if (value instanceof LineGraphConfiguration) {
+    return clone_line_graph_configuration(value);
+  }
+  if (value instanceof LineGraphData) {
+    return clone_line_graph_data(value);
+  }
+  if (value instanceof LineGraph) {
+    return clone_line_graph(value);
+  }
+  if (value instanceof LinesGraphConfiguration) {
+    return clone_lines_graph_configuration(value);
+  }
+  if (value instanceof LineData) {
+    return clone_line_data(value);
+  }
+  if (value instanceof LinesGraphData) {
+    return clone_lines_graph_data(value);
+  }
+  if (value instanceof LinesGraph) {
+    return clone_lines_graph(value);
+  }
+  if (value instanceof BarsConfiguration) {
+    return clone_bars_configuration(value);
+  }
+  if (value instanceof BarsGraphConfiguration) {
+    return clone_bars_graph_configuration(value);
+  }
+  if (value instanceof BarsGraphData) {
+    return clone_bars_graph_data(value);
+  }
+  if (value instanceof BarsGraph) {
+    return clone_bars_graph(value);
+  }
+  if (value instanceof SeriesBarsGraphConfiguration) {
+    return clone_series_bars_graph_configuration(value);
+  }
+  if (value instanceof SeriesData) {
+    return clone_series_data(value);
+  }
+  if (value instanceof SeriesBarsGraphData) {
+    return clone_series_bars_graph_data(value);
+  }
+  if (value instanceof SeriesBarsGraph) {
+    return clone_series_bars_graph(value);
+  }
+  if (value instanceof DistributionConfiguration) {
+    return clone_distribution_configuration(value);
+  }
+  if (value instanceof DistributionGraphConfiguration) {
+    return clone_distribution_graph_configuration(value);
+  }
+  if (value instanceof DistributionsGraphConfiguration) {
+    return clone_distributions_graph_configuration(value);
+  }
+  if (value instanceof DistributionData) {
+    return clone_distribution_data(value);
+  }
+  if (value instanceof DistributionGraphData) {
+    return clone_distribution_graph_data(value);
+  }
+  if (value instanceof DistributionsGraphData) {
+    return clone_distributions_graph_data(value);
+  }
+  if (value instanceof DistributionGraph) {
+    return clone_distribution_graph(value);
+  }
+  if (value instanceof DistributionsGraph) {
+    return clone_distributions_graph(value);
+  }
+  if (value instanceof HeatmapSideConfiguration) {
+    return clone_heatmap_side_configuration(value);
+  }
+  if (value instanceof EntriesConfiguration) {
+    return clone_entries_configuration(value);
+  }
+  if (value instanceof HeatmapGraphConfiguration) {
+    return clone_heatmap_graph_configuration(value);
+  }
+  if (value instanceof HeatmapSideData) {
+    return clone_heatmap_side_data(value);
+  }
+  if (value instanceof HeatmapGraphData) {
+    return clone_heatmap_graph_data(value);
+  }
+  if (value instanceof HeatmapGraph) {
+    return clone_heatmap_graph(value);
+  }
+  if (value instanceof PixelRectangle) {
+    return clone_pixel_rectangle(value);
+  }
+  if (value instanceof GraphSizes) {
+    return clone_graph_sizes(value);
+  }
+  if (value instanceof SidePlacement) {
+    return clone_side_placement(value);
+  }
+  if (value instanceof HeatmapGraphPlacement) {
+    return clone_heatmap_graph_placement(value);
+  }
+  throw type_error("clone_sharing_data", "a value of a struct of the schema", value);
+}
+function clone_sharing_data(value) {
+  return clone_value(value);
+}
 var PIXEL_SIZE_STRUCT = {
   name: "PixelSize",
   type: PixelSize,
@@ -77760,7 +78669,6 @@ function write_key(value, builder) {
 var import_color3 = __toESM(require_color(), 1);
 
 // src/render/keys.ts
-var KEY_FORMAT_VERSION = 1;
 var NULL_TAG = 0;
 var NUMBER_TAG = 1;
 var STRING_TAG = 2;
@@ -77770,53 +78678,45 @@ var MATRIX_TAG = 5;
 var TREE_TAG = 6;
 var STRUCT_TAG = 7;
 var LIST_TAG = 8;
+var SCALARS_TAG = 9;
 var LAYOUT_CODES = {
   row_major: 0,
   column_major: 1
 };
 var INITIAL_KEY_BYTES = 256;
-var ArrayHashes = class {
-  #hash_per_array = /* @__PURE__ */ new Map();
-  /**
-   * The hash of the contents of an array: the bytes of a typed array, the strings of an array of strings (see
-   * `hash_strings`), or a byte for each element of a mask (1 for true, 0 for false).
-   *
-   * @param values The array.
-   * @returns The hash of its contents.
-   */
-  hash(values) {
-    let hash = this.#hash_per_array.get(values);
-    if (hash === void 0) {
-      hash = contents_hash(values);
-      this.#hash_per_array.set(values, hash);
-    }
-    return hash;
+var hash_per_array = /* @__PURE__ */ new WeakMap();
+function array_hash(values) {
+  let hash = hash_per_array.get(values);
+  if (hash === void 0) {
+    hash = contents_hash(values);
+    hash_per_array.set(values, hash);
   }
-};
+  return hash;
+}
 function contents_hash(values) {
-  switch (dtype_of(values, false)) {
-    case "string":
-      return hash_strings(values);
-    case "bool":
-      return hash_bytes(Uint8Array.from(values, (flag) => flag ? 1 : 0));
-    default:
-      return hash_bytes(values);
+  if (!Array.isArray(values)) {
+    return hash_bytes(values);
   }
+  const scalars = values;
+  if (scalars.every((value) => typeof value === "string")) {
+    return hash_strings(scalars);
+  }
+  if (scalars.every((value) => typeof value === "boolean")) {
+    return hash_bytes(Uint8Array.from(scalars, (flag) => flag ? 1 : 0));
+  }
+  if (scalars.every((value) => typeof value === "number")) {
+    return hash_bytes(Float64Array.from(scalars));
+  }
+  const builder = new KeyBuilder();
+  for (const value of scalars) {
+    builder.scalar(value);
+  }
+  return builder.key();
 }
 var KeyBuilder = class {
-  #array_hashes;
   #bytes = new Uint8Array(INITIAL_KEY_BYTES);
   #view = new DataView(this.#bytes.buffer);
   #n_bytes = 0;
-  /**
-   * Construct a builder which has written the version of the key format.
-   *
-   * @param array_hashes The hashes of the arrays, which the render shares among its keys.
-   */
-  constructor(array_hashes) {
-    this.#array_hashes = array_hashes;
-    this.#uint32(KEY_FORMAT_VERSION);
-  }
   /**
    * Write a number, by its Float64 bits (so -0 isn't 0).
    *
@@ -77858,7 +78758,28 @@ var KeyBuilder = class {
     }
   }
   /**
-   * Write an array: its kind (its dtype, as the wire names it), its length and the hash of its contents.
+   * Write a scalar of an array of a Plotly figure, as {@link KeyBuilder.number}, {@link KeyBuilder.string} or
+   * {@link KeyBuilder.boolean} writes it.
+   *
+   * @param value The scalar (see {@link KeyScalar}).
+   * @throws {Error} If the value isn't a scalar.
+   */
+  scalar(value) {
+    if (value === null) {
+      this.#byte(NULL_TAG);
+    } else if (typeof value === "number") {
+      this.number(value);
+    } else if (typeof value === "string") {
+      this.string(value);
+    } else if (typeof value === "boolean") {
+      this.boolean(value);
+    } else {
+      throw new Error(`internal error: a key of a value which isn't a scalar: ${typeof value}`);
+    }
+  }
+  /**
+   * Write an array: its kind (its dtype, as the wire names it), its length and the hash of its contents (see
+   * {@link array_hash}).
    *
    * @param values The array, or `null`.
    */
@@ -77869,6 +78790,16 @@ var KeyBuilder = class {
       this.#byte(ARRAY_TAG);
       this.#array_fields(values);
     }
+  }
+  /**
+   * Write an array of scalars of a Plotly figure: its length and the hash of its contents (see {@link array_hash}).
+   *
+   * @param values The array.
+   */
+  scalars(values) {
+    this.#byte(SCALARS_TAG);
+    this.#uint32(values.length);
+    this.#hash(array_hash(values));
   }
   /**
    * Write a matrix: its numbers of rows and columns, its layout, then its values as an array.
@@ -77949,7 +78880,10 @@ var KeyBuilder = class {
   #array_fields(values) {
     this.#text(dtype_of(values, false));
     this.#uint32(values.length);
-    const hash = this.#array_hashes.hash(values);
+    this.#hash(array_hash(values));
+  }
+  // Write a hash, as an unsigned 64-bit integer.
+  #hash(hash) {
     const offset = this.#take(BigUint64Array.BYTES_PER_ELEMENT);
     this.#view.setBigUint64(offset, hash, true);
   }
@@ -79338,7 +80272,7 @@ function plotly_figure(traces, layout) {
   };
 }
 function trace_uid(role, item, part) {
-  const builder = new KeyBuilder(new ArrayHashes());
+  const builder = new KeyBuilder();
   builder.string(role);
   if (typeof item === "number") {
     builder.number(item);
@@ -79350,23 +80284,36 @@ function trace_uid(role, item, part) {
 }
 var MISSING_VALUE = /* @__PURE__ */ Symbol("missing");
 function purged_nulls(object) {
-  const entries = Object.entries(object).map(([key, value]) => {
-    if (Array.isArray(value)) {
-      return [key, value.map((item) => is_plotly_object(item) ? purged_nulls(item) : item)];
+  const purged = {};
+  for (const [key, value] of Object.entries(object)) {
+    const purged_value = purged_value_of(value);
+    if (purged_value !== null) {
+      purged[key] = purged_value;
     }
-    return [key, is_plotly_object(value) ? purged_nulls(value) : value];
-  });
-  return Object.fromEntries(
-    entries.filter(
-      ([, value]) => value !== null && !(is_plotly_object(value) && Object.keys(value).length === 0) && !(Array.isArray(value) && value.every((item) => item === null))
-    ).map(([key, value]) => [
-      key,
-      Array.isArray(value) ? value.map((item) => item === MISSING_VALUE ? null : item) : value
-    ])
-  );
+  }
+  return purged;
+}
+function purged_value_of(value) {
+  if (Array.isArray(value)) {
+    const items = value;
+    if (items.every((item) => item === null)) {
+      return null;
+    }
+    if (items.some((item) => item === MISSING_VALUE || is_plotly_object(item))) {
+      return items.map(
+        (item) => item === MISSING_VALUE ? null : is_plotly_object(item) ? purged_nulls(item) : item
+      );
+    }
+    return items;
+  }
+  if (is_plotly_object(value)) {
+    const purged = purged_nulls(value);
+    return Object.keys(purged).length === 0 ? null : purged;
+  }
+  return value;
 }
 function is_plotly_object(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value) && !ArrayBuffer.isView(value);
 }
 function axis_ticks_prefix(scale) {
   switch (scale.log_base) {
@@ -83566,16 +84513,11 @@ function heatmap_trace(graph, drawings, colors, plot_size) {
     name: "",
     x: affine_values_at(columns.boundaries, side_units_per_pixel(graph, columns, plot_size)),
     y: affine_values_at(rows.boundaries, side_units_per_pixel(graph, rows, plot_size)),
-    z: binary_cells(
-      padded_cells(
-        rows.padded_order,
-        columns.padded_order,
-        Number.NaN,
-        (row_index, column_index) => final_colors_values[row_index * n_columns + column_index]
-      )
+    z: padded_cells(
+      rows.padded_order,
+      columns.padded_order,
+      (row_index, column_index) => final_colors_values[row_index * n_columns + column_index]
     ),
-    // The `z` is given column by column.
-    transpose: true,
     xaxis: plotly_axis("x", columns.axis_index, { is_short: true }),
     yaxis: plotly_axis("y", rows.axis_index, { is_short: true }),
     hoverinfo: "none",
@@ -83584,24 +84526,14 @@ function heatmap_trace(graph, drawings, colors, plot_size) {
     coloraxis: plotly_axis("color", colors.colors_scale_index)
   };
 }
-function padded_cells(rows_padded_order, columns_padded_order, gap_value, value_of) {
-  return columns_padded_order.map(
-    (column_index) => rows_padded_order.map(
-      (row_index) => row_index === null || column_index === null ? gap_value : value_of(row_index, column_index)
-    )
-  );
-}
-function binary_cells(cells) {
-  const values = Float32Array.from(cells.flat());
-  let bytes_text = "";
-  for (const byte of new Uint8Array(values.buffer)) {
-    bytes_text += String.fromCharCode(byte);
-  }
-  return {
-    dtype: "f4",
-    bdata: btoa(bytes_text),
-    shape: `${String(cells.length)},${String(cells[0].length)}`
-  };
+function padded_cells(rows_padded_order, columns_padded_order, value_of) {
+  return rows_padded_order.map((row_index) => {
+    const row = new Float32Array(columns_padded_order.length);
+    columns_padded_order.forEach((column_index, position) => {
+      row[position] = row_index === null || column_index === null ? Number.NaN : value_of(row_index, column_index);
+    });
+    return row;
+  });
 }
 function cell_hover(graph, drawings, row, column) {
   const row_index = padded_entry_index(drawings.rows, row);
@@ -85900,6 +86832,7 @@ function graph_to_figure(graph, options = {}) {
 function graph_to_labeled_figure(graph, options, labels, hover_per_trace, axis_lines = null) {
   const figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
   figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
+  figure.layout["datarevision"] = figure_datarevision(figure);
   return figure;
 }
 function kind_figure(graph, options, labels, hover_per_trace, axis_lines) {
@@ -85944,7 +86877,7 @@ function figure_uirevision(graph, layout) {
   } else {
     axes = [];
   }
-  const builder = new KeyBuilder(new ArrayHashes());
+  const builder = new KeyBuilder();
   builder.string(graph.kind);
   for (const axis of axes) {
     write_key(axis.scale, builder);
@@ -85965,8 +86898,40 @@ function figure_uirevision(graph, layout) {
   }
   return builder.hex();
 }
+function figure_datarevision(figure) {
+  const builder = new KeyBuilder();
+  write_figure_arrays(builder, "data", figure.data);
+  write_figure_arrays(builder, "layout", figure.layout);
+  return builder.hex();
+}
+function write_figure_arrays(builder, path, value) {
+  if (ArrayBuffer.isView(value)) {
+    builder.string(path);
+    builder.array(value);
+  } else if (Array.isArray(value)) {
+    const items = value;
+    if (items.some((item) => typeof item === "object" && item !== null)) {
+      items.forEach((item, index) => {
+        const item_path = `${path}[${String(index)}]`;
+        if (typeof item === "object" && item !== null) {
+          write_figure_arrays(builder, item_path, item);
+        } else {
+          builder.string(item_path);
+          builder.scalar(item);
+        }
+      });
+    } else {
+      builder.string(path);
+      builder.scalars(items);
+    }
+  } else if (typeof value === "object" && value !== null) {
+    for (const [key, item] of Object.entries(value)) {
+      write_figure_arrays(builder, `${path}.${key}`, item);
+    }
+  }
+}
 function point_labels_annotations(graph, options, labels, shown_annotations) {
-  const layout = graph_to_labeled_figure(graph, options, labels, /* @__PURE__ */ new Map()).layout;
+  const layout = kind_figure(graph, options, labels, /* @__PURE__ */ new Map(), null).layout;
   if (labels.trace_per_label_annotation.size === 0) {
     throw new Error("internal error: the offsets of the labels of a graph without labels of points");
   }
@@ -86006,7 +86971,7 @@ var LINKAGE_NAMES = {
   WardPreSquaredLinkage: "ward_presquared"
 };
 async function place_heatmap(graph) {
-  return await place_heatmap_using(graph, placement_per_side_key, WASM_PLACERS);
+  return await place_heatmap_using(clone_sharing_data(graph), placement_per_side_key, WASM_PLACERS);
 }
 var WASM_PLACERS = {
   place_heatmap_arrays,
@@ -86027,10 +86992,9 @@ async function place_heatmap_using(graph, cache, place) {
     columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns)
   };
   const dependent_sides = heatmap_dependent_sides(graph, sources_per_side);
-  const array_hashes = new ArrayHashes();
   const keys = {
-    rows: side_key(array_hashes, inputs, "rows", dependent_sides),
-    columns: side_key(array_hashes, inputs, "columns", dependent_sides)
+    rows: side_key(inputs, "rows", dependent_sides),
+    columns: side_key(inputs, "columns", dependent_sides)
   };
   const arrays = await placed_sides({ inputs, dependent_sides, keys, cache, place }, (memory) => {
     check_memory(sources_per_side, memory);
@@ -86040,8 +87004,8 @@ async function place_heatmap_using(graph, cache, place) {
     columns: side_placement(graph, "columns", sources_per_side, copied_side(arrays.columns))
   });
 }
-function side_key(array_hashes, inputs, side, dependent_sides) {
-  const builder = new KeyBuilder(array_hashes);
+function side_key(inputs, side, dependent_sides) {
+  const builder = new KeyBuilder();
   builder.string(side);
   write_side_reads(builder, inputs, side);
   const is_dependent = dependent_sides === side || dependent_sides === "both";
@@ -86547,13 +87511,15 @@ async function show_graph(element, graph, options = {}) {
   latest_calls.set(element, call);
   const is_stale = () => latest_calls.get(element) !== call;
   try {
-    validate_graph(graph);
-    await load_fonts(used_fonts(graph), options.fonts);
-    const placed_options = graph instanceof HeatmapGraph && options.placement === void 0 ? { ...options, placement: await place_heatmap(graph) } : options;
+    const snapshot = clone_sharing_data(graph);
+    const snapshot_options = options.placement === void 0 ? options : { ...options, placement: clone_sharing_data(options.placement) };
+    validate_graph(snapshot);
+    await load_fonts(used_fonts(snapshot), snapshot_options.fonts);
+    const placed_options = snapshot instanceof HeatmapGraph && snapshot_options.placement === void 0 ? { ...snapshot_options, placement: await place_heatmap(snapshot) } : snapshot_options;
     if (is_stale()) {
       return STALE_GRAPH;
     }
-    return await show_graph_placing_labels(element, graph, placed_options, place_point_labels);
+    return await show_graph_placing_labels(element, snapshot, placed_options, place_point_labels);
   } catch (error) {
     if (!is_stale()) {
       show_error(element, error);
@@ -86707,6 +87673,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
       const resized_figure = sized_figure(size);
       resized_figure.layout["uirevision"] = uirevision;
       keep_user_ranges(resized_figure.layout, shown_figure.layout, plotly_element.layout);
+      resized_figure.layout["datarevision"] = figure_datarevision(resized_figure);
       shown_figure = resized_figure;
       void draw_again();
     }
@@ -87123,6 +88090,7 @@ export {
   VectorHoverTexts,
   VectorHoverValues,
   VectorValuesData,
+  clone_sharing_data,
   from_wire,
   graph_to_figure,
   graph_to_html,

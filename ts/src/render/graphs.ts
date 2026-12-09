@@ -14,11 +14,12 @@ import {
     SeriesBarsGraph,
     type ValuesOrientation,
 } from "../schema/types.ts";
+import type { NumberArray } from "../schema_support.ts";
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
 import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
-import { ArrayHashes, KeyBuilder } from "./keys.ts";
+import { KeyBuilder, type KeyScalar } from "./keys.ts";
 import { type AxisLine, type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
 
 /** A graph of a kind which is drawn. */
@@ -97,6 +98,16 @@ function not_drawn_graph_error(): Error {
  * palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its `uirevision`. When
  * a figure of the same `uirevision` replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
  * the user hid hidden, by its `uid` (see {@link show_graph}).
+ *
+ * The layout's `datarevision` is the hex of a key of the contents of every array of scalars and every typed array in
+ * the figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of
+ * the layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have
+ * the same `datarevision`, as do 2 figures whose labels of points are placed differently. Any change to the contents
+ * of an array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same
+ * `datarevision` replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new
+ * objects. No trace attribute is a typed array, which Plotly would compare by identity whatever the `datarevision`.
+ * The hash of each array is computed once for its life, so an array is never changed in place once it is in a graph,
+ * or in a figure.
  *
  * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
  * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
@@ -180,8 +191,10 @@ function not_drawn_graph_error(): Error {
  * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
  * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
  * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
- * at its range, and which a color bar may show. The hover of a cell shows its hover lines, then the hovers of its row
- * and of its column. The hover of an entry's part of an annotation strip shows the entry's hover.
+ * at its range, and which a color bar may show. The `z` of the heatmap trace is an array of its rows, each a
+ * `Float32Array` of the colors of its cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a
+ * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's part of an
+ * annotation strip shows the entry's hover.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
@@ -218,10 +231,12 @@ export function graph_to_labeled_figure(
 ): PlotlyFigure {
     const figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
     figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
+    figure.layout["datarevision"] = figure_datarevision(figure);
     return figure;
 }
 
-// The Plotly figure of a graph by its kind (see `graph_to_labeled_figure`), without its `uirevision`.
+// The Plotly figure of a graph by its kind (see `graph_to_labeled_figure`), without its `uirevision` and its
+// `datarevision`.
 function kind_figure(
     graph: DrawnGraph,
     options: GraphToFigureOptions,
@@ -277,7 +292,7 @@ function figure_uirevision(graph: DrawnGraph, layout: PlotlyObject): string {
     } else {
         axes = [];
     }
-    const builder = new KeyBuilder(new ArrayHashes());
+    const builder = new KeyBuilder();
     builder.string(graph.kind);
     for (const axis of axes) {
         write_key(axis.scale, builder);
@@ -300,6 +315,55 @@ function figure_uirevision(graph: DrawnGraph, layout: PlotlyObject): string {
 }
 
 /**
+ * The `datarevision` of a Plotly figure: the hex of a key of every array of scalars and every typed array in its traces
+ * and its layout, each with its path. An array which holds objects or arrays (e.g. the annotations of the layout, or
+ * the rows of the `z` of a heatmap) is walked into, rather than hashed whole. So the `datarevision` changes with the
+ * contents of any of these arrays, and only with them. Moving a label changes only an offset of its annotation, which
+ * keeps the `datarevision`. Plotly computes the data of the figure again only when its `datarevision` changes, and
+ * otherwise ignores which arrays are new.
+ *
+ * @param figure The figure.
+ * @returns The `datarevision`.
+ * @throws {Error} If an array of the figure holds a value which is neither a scalar nor an object.
+ */
+export function figure_datarevision(figure: PlotlyFigure): string {
+    const builder = new KeyBuilder();
+    write_figure_arrays(builder, "data", figure.data);
+    write_figure_arrays(builder, "layout", figure.layout);
+    return builder.hex();
+}
+
+// Write each array of scalars and each typed array which a value of a figure at a path holds to a key, after its path.
+// An array which holds an object or an array is walked into: each object or array it holds is written by its own path,
+// and so is each scalar.
+function write_figure_arrays(builder: KeyBuilder, path: string, value: unknown): void {
+    if (ArrayBuffer.isView(value)) {
+        builder.string(path);
+        builder.array(value as NumberArray);
+    } else if (Array.isArray(value)) {
+        const items = value as readonly unknown[];
+        if (items.some((item) => typeof item === "object" && item !== null)) {
+            items.forEach((item, index) => {
+                const item_path = `${path}[${String(index)}]`;
+                if (typeof item === "object" && item !== null) {
+                    write_figure_arrays(builder, item_path, item);
+                } else {
+                    builder.string(item_path);
+                    builder.scalar(item);
+                }
+            });
+        } else {
+            builder.string(path);
+            builder.scalars(items as readonly KeyScalar[]);
+        }
+    } else if (typeof value === "object" && value !== null) {
+        for (const [key, item] of Object.entries(value)) {
+            write_figure_arrays(builder, `${path}.${key}`, item);
+        }
+    }
+}
+
+/**
  * The annotations of the figure of a points graph, with the labels of its points placed for the ranges which its axes
  * show (see {@link graph_to_labeled_figure}). They are copies of the annotations which Plotly shows. Each label gets
  * the offsets of its new placement: its `ax` and `ay` if it has a line, or else its `xshift` and `yshift`. Every other
@@ -318,7 +382,7 @@ export function point_labels_annotations(
     labels: PointLabels,
     shown_annotations: readonly PlotlyObject[],
 ): PlotlyObject[] {
-    const layout = graph_to_labeled_figure(graph, options, labels, new Map()).layout;
+    const layout = kind_figure(graph, options, labels, new Map(), null).layout;
     if (labels.trace_per_label_annotation.size === 0) {
         throw new Error("internal error: the offsets of the labels of a graph without labels of points"); // UNTESTED
     }

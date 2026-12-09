@@ -1,13 +1,13 @@
 // The keys of the costly results of rendering. A key is a hash of the inputs a result was computed from, so a result is
-// reused only when its key matches. It covers the version of the key format, then each input a builder was given, in
-// order. An array contributes its kind, its length and the hash of its contents.
+// reused only when its key matches. It covers each input a builder was given, in order. An array contributes its kind,
+// its length and the hash of its contents.
+//
+// The hash of an array is computed once for its life, when a key first needs it, and kept with the array. So an array
+// is never changed in place once it is in a graph or a figure: a change in place doesn't change its hash.
 
 import { hash_bytes, hash_strings } from "../numerics.ts";
 import type { Matrix, MatrixLayout, MatrixValues, NumberArray, TreeArrays } from "../schema_support.ts";
 import { dtype_of } from "../wire.ts";
-
-// The version of the format of the keys. A key of another version never matches one of this version.
-const KEY_FORMAT_VERSION = 1;
 
 // The tag of each kind of input of a key, which comes before its value.
 const NULL_TAG = 0;
@@ -19,6 +19,7 @@ const MATRIX_TAG = 5;
 const TREE_TAG = 6;
 const STRUCT_TAG = 7;
 const LIST_TAG = 8;
+const SCALARS_TAG = 9;
 
 // The code of each layout of a matrix in a key.
 const LAYOUT_CODES: Readonly<Record<MatrixLayout, number>> = {
@@ -29,62 +30,60 @@ const LAYOUT_CODES: Readonly<Record<MatrixLayout, number>> = {
 // The number of bytes of the buffer of a new builder.
 const INITIAL_KEY_BYTES = 256;
 
+/** A scalar of an array of a Plotly figure, which {@link KeyBuilder.scalars} writes. */
+export type KeyScalar = number | string | boolean | null;
+
+// The hash of the contents of each array which a key needed, by the array.
+const hash_per_array = new WeakMap<object, bigint>();
+
 /**
- * The hashes of the contents of arrays. Each array is hashed on its first request only, and is known by its identity.
- * A render makes its own, so an array changed in place since the last render is hashed again.
+ * The hash of the contents of an array: the bytes of a typed array, the strings of an array of strings (see
+ * `hash_strings`), a byte for each element of an array of booleans (1 for true, 0 for false), the bytes of the Float64
+ * values of an array of numbers, or else each element as a key writes it. It is computed on the first request only,
+ * and kept for the array's life, so an array changed in place keeps its old hash.
+ *
+ * @param values The array.
+ * @returns The hash of its contents.
  */
-export class ArrayHashes {
-    readonly #hash_per_array = new Map<object, bigint>();
-
-    /**
-     * The hash of the contents of an array: the bytes of a typed array, the strings of an array of strings (see
-     * `hash_strings`), or a byte for each element of a mask (1 for true, 0 for false).
-     *
-     * @param values The array.
-     * @returns The hash of its contents.
-     */
-    hash(values: MatrixValues): bigint {
-        let hash = this.#hash_per_array.get(values);
-        if (hash === undefined) {
-            hash = contents_hash(values);
-            this.#hash_per_array.set(values, hash);
-        }
-        return hash;
+export function array_hash(values: MatrixValues | readonly KeyScalar[]): bigint {
+    let hash = hash_per_array.get(values);
+    if (hash === undefined) {
+        hash = contents_hash(values);
+        hash_per_array.set(values, hash);
     }
+    return hash;
 }
 
-// The hash of the contents of an array.
-function contents_hash(values: MatrixValues): bigint {
-    switch (dtype_of(values, false)) {
-        case "string":
-            return hash_strings(values as string[]);
-        case "bool":
-            return hash_bytes(Uint8Array.from(values as boolean[], (flag) => (flag ? 1 : 0)));
-        default:
-            return hash_bytes(values as NumberArray);
+// The hash of the contents of an array (see `array_hash`).
+function contents_hash(values: MatrixValues | readonly KeyScalar[]): bigint {
+    if (!Array.isArray(values)) {
+        return hash_bytes(values as NumberArray);
     }
+    const scalars = values as readonly KeyScalar[];
+    if (scalars.every((value) => typeof value === "string")) {
+        return hash_strings(scalars);
+    }
+    if (scalars.every((value) => typeof value === "boolean")) {
+        return hash_bytes(Uint8Array.from(scalars, (flag) => (flag ? 1 : 0)));
+    }
+    if (scalars.every((value) => typeof value === "number")) {
+        return hash_bytes(Float64Array.from(scalars));
+    }
+    const builder = new KeyBuilder();
+    for (const value of scalars) {
+        builder.scalar(value);
+    }
+    return builder.key();
 }
 
 /**
- * The builder of a key. It writes the version of the key format, then each input it is given, into one buffer. Each
- * input starts with a tag of its kind, and an input of no value (`null`) is just a tag. The key is the hash of the
- * buffer.
+ * The builder of a key. It writes each input it is given into one buffer. Each input starts with a tag of its kind, and
+ * an input of no value (`null`) is just a tag. The key is the hash of the buffer.
  */
 export class KeyBuilder {
-    readonly #array_hashes: ArrayHashes;
     #bytes = new Uint8Array(INITIAL_KEY_BYTES);
     #view = new DataView(this.#bytes.buffer);
     #n_bytes = 0;
-
-    /**
-     * Construct a builder which has written the version of the key format.
-     *
-     * @param array_hashes The hashes of the arrays, which the render shares among its keys.
-     */
-    constructor(array_hashes: ArrayHashes) {
-        this.#array_hashes = array_hashes;
-        this.#uint32(KEY_FORMAT_VERSION);
-    }
 
     /**
      * Write a number, by its Float64 bits (so -0 isn't 0).
@@ -130,7 +129,29 @@ export class KeyBuilder {
     }
 
     /**
-     * Write an array: its kind (its dtype, as the wire names it), its length and the hash of its contents.
+     * Write a scalar of an array of a Plotly figure, as {@link KeyBuilder.number}, {@link KeyBuilder.string} or
+     * {@link KeyBuilder.boolean} writes it.
+     *
+     * @param value The scalar (see {@link KeyScalar}).
+     * @throws {Error} If the value isn't a scalar.
+     */
+    scalar(value: unknown): void {
+        if (value === null) {
+            this.#byte(NULL_TAG);
+        } else if (typeof value === "number") {
+            this.number(value);
+        } else if (typeof value === "string") {
+            this.string(value);
+        } else if (typeof value === "boolean") {
+            this.boolean(value);
+        } else {
+            throw new Error(`internal error: a key of a value which isn't a scalar: ${typeof value}`);
+        }
+    }
+
+    /**
+     * Write an array: its kind (its dtype, as the wire names it), its length and the hash of its contents (see
+     * {@link array_hash}).
      *
      * @param values The array, or `null`.
      */
@@ -141,6 +162,17 @@ export class KeyBuilder {
             this.#byte(ARRAY_TAG);
             this.#array_fields(values);
         }
+    }
+
+    /**
+     * Write an array of scalars of a Plotly figure: its length and the hash of its contents (see {@link array_hash}).
+     *
+     * @param values The array.
+     */
+    scalars(values: readonly KeyScalar[]): void {
+        this.#byte(SCALARS_TAG);
+        this.#uint32(values.length);
+        this.#hash(array_hash(values));
     }
 
     /**
@@ -228,7 +260,11 @@ export class KeyBuilder {
     #array_fields(values: MatrixValues): void {
         this.#text(dtype_of(values, false));
         this.#uint32(values.length);
-        const hash = this.#array_hashes.hash(values);
+        this.#hash(array_hash(values));
+    }
+
+    // Write a hash, as an unsigned 64-bit integer.
+    #hash(hash: bigint): void {
         const offset = this.#take(BigUint64Array.BYTES_PER_ELEMENT);
         this.#view.setBigUint64(offset, hash, true);
     }

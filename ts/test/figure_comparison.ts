@@ -1,7 +1,8 @@
 // The comparison of 2 Plotly figures, as parsed JSON, for the parity of the renderer with SomeGraphs.jl. Numbers
 // compare within a relative tolerance, and at a pixel path also within a pixel. So do the numbers inside a text which
 // is a list of numbers or an SVG path. At a color path, the channels of a color may differ by 1. Everything else
-// compares exactly. A few values of a few fixtures differ deliberately, and are listed with our values.
+// compares exactly. A few values of a few fixtures differ deliberately, and are listed with our values. SomeGraphs.jl
+// gives the `z` of a heatmap as a binary array, which is decoded into rows, as ours are.
 
 import type { PlotlyFigure } from "../src/render/common.ts";
 
@@ -137,11 +138,6 @@ const INTEGER_HOVERS_REASON =
     "SomeGraphs.jl's hover values are integers, which it shows in full. The fixture holds them as Float64 values, " +
     "which ours show with 3 significant digits, as SomeGraphs.jl shows Float64 values.";
 
-// Why the colors of the cells of a heatmap are Float32.
-const FLOAT32_CELLS_REASON =
-    "SomeGraphs.jl writes the `z` of a heatmap in the element type of its colors, so an unscaled Float64 matrix " +
-    "gives `f8`. Ours is always `f4` (Float32), which colors need no more than.";
-
 // Why the sizes of a figure whose texts have other widths differ.
 const TEXT_WIDTHS_REASON =
     "The tests measure texts by HarfBuzz in Lato 2.015 (a page measures them in the browser), while SomeGraphs.jl " +
@@ -273,18 +269,6 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         path: "data[1].customdata",
         value: ["1.00", "3.00", "2.00", "4.00"],
         reason: INTEGER_HOVERS_REASON,
-    },
-    {
-        fixture: "heatmap.subgroups.gaps",
-        path: "data[0].z",
-        value: {
-            dtype: "f4",
-            bdata:
-                "MzMDQDMzg0BmZoY/ZmYGQAAAwH8AAMB/uB6FP7geBUBcjwJAXI+CQAAAwH8AAMB/hesBQIXrgUAK14M/CtcDQAAAwH8" +
-                "AAMB/XI+CP1yPAkCuRwFArkeBQAAAwH8AAMB/16MAQNejgECuR4E/rkcBQAAAwH8AAMB/AACAPwAAAEAAAABAAACAQA==",
-            shape: "17,2",
-        },
-        reason: FLOAT32_CELLS_REASON,
     },
     ...(
         [
@@ -419,12 +403,13 @@ function is_container(value: unknown): value is JsonContainer {
     return typeof value === "object" && value !== null;
 }
 
-// The figure we expect for a fixture: SomeGraphs.jl's figure, with our value at the path of each deliberate difference
-// of the fixture, which is added to the `used_differences`. Our value there must differ from SomeGraphs.jl's. It may
-// be a field which SomeGraphs.jl's figure doesn't have, of an object which it has. Each added field is then added,
-// with the objects of its path which SomeGraphs.jl's figure lacks. SomeGraphs.jl's figure must not have the field.
-// Last, each trace gets the `uid` of the trace of the same index in `our_figure`, and the layout gets the `uirevision`
-// of its layout, where ours has them, in place of SomeGraphs.jl's (see `copy_our_field`).
+// The figure we expect for a fixture: SomeGraphs.jl's figure, whose binary `z`s are decoded into rows (see
+// `decoded_rows`), with our value at the path of each deliberate difference of the fixture, which is added to the
+// `used_differences`. Our value there must differ from SomeGraphs.jl's. It may be a field which SomeGraphs.jl's figure
+// doesn't have, of an object which it has. Each added field is then added, with the objects of its path which
+// SomeGraphs.jl's figure lacks. SomeGraphs.jl's figure must not have the field. Last, each trace gets the `uid` of the
+// trace of the same index in `our_figure`, and the layout gets the `uirevision` and the `datarevision` of its layout,
+// where ours has them, in place of SomeGraphs.jl's (see `copy_our_field`).
 export function expected_figure(
     fixture: string,
     julia_figure: unknown,
@@ -432,6 +417,18 @@ export function expected_figure(
     used_differences: Set<DeliberateDifference>,
 ): unknown {
     const figure = structuredClone(julia_figure);
+    const julia_traces = is_container(figure) ? figure["data"] : undefined;
+    if (Array.isArray(julia_traces)) {
+        julia_traces.forEach((trace: unknown, trace_index) => {
+            if (is_container(trace) && is_binary_array(trace["z"])) {
+                const is_transposed = trace["transpose"] === true;
+                trace["z"] = decoded_rows(trace["z"], is_transposed, `data[${String(trace_index)}].z`);
+                if (is_transposed) {
+                    delete trace["transpose"];
+                }
+            }
+        });
+    }
     for (const difference of DELIBERATE_DIFFERENCES) {
         if (difference.fixture === fixture) {
             const keys = Array.from(difference.path.matchAll(PATH_PARTS), ([, field, index]) => field ?? Number(index));
@@ -481,8 +478,44 @@ export function expected_figure(
             });
         }
         copy_our_field(figure["layout"], our_figure["layout"], "uirevision");
+        copy_our_field(figure["layout"], our_figure["layout"], "datarevision");
     }
     return figure;
+}
+
+// The rows of the matrix of a binary `z` at a path, as JSON holds the rows of our `z` (see `json_figure`): an array of
+// numbers per row, with `null` for a `NaN`. A transposed `z` holds the matrix column by column, so the first dimension
+// of its shape is the columns.
+function decoded_rows(binary_array: BinaryArray, is_transposed: boolean, path: string): (number | null)[][] {
+    const values = decoded_values(binary_array, path);
+    const shape = shape_of(binary_array, values.length, path);
+    const [n_outer, n_inner] = shape;
+    if (shape.length !== 2 || n_outer === undefined || n_inner === undefined || n_outer * n_inner !== values.length) {
+        throw new Error(
+            `${path}: a binary z of ${String(values.length)} values of the shape: ${JSON.stringify(shape)}`,
+        );
+    }
+    // The value at the indices of the shape, as JSON holds it.
+    const value_at = (outer: number, inner: number): number | null => {
+        const value = values[outer * n_inner + inner] as number;
+        return Number.isNaN(value) ? null : value;
+    };
+    const [n_rows, n_columns] = is_transposed ? [n_inner, n_outer] : [n_outer, n_inner];
+    return Array.from({ length: n_rows }, (_row, row) =>
+        Array.from({ length: n_columns }, (_column, column) =>
+            is_transposed ? value_at(column, row) : value_at(row, column),
+        ),
+    );
+}
+
+// A figure as JSON holds it: a parsed copy of its JSON text, in which each typed array (e.g. a row of the `z` of a
+// heatmap) is a plain array, so a `NaN` in it is `null`.
+export function json_figure(figure: PlotlyFigure): unknown {
+    return JSON.parse(
+        JSON.stringify(figure, (_key, value: unknown) =>
+            ArrayBuffer.isView(value) ? Array.from(value as Float32Array) : value,
+        ),
+    );
 }
 
 // Give an object of SomeGraphs.jl's figure the value of a field of the same object of our figure, if both objects exist
@@ -494,10 +527,11 @@ function copy_our_field(object: unknown, our_object: unknown, field: string): vo
     }
 }
 
-// A figure without the `uirevision` of its layout, which is of its graph's whole data. The figures of 2 graphs whose
-// data differs only in what isn't drawn are the same without it.
-export function without_uirevision(figure: PlotlyFigure): PlotlyFigure {
-    return { ...figure, layout: { ...figure.layout, uirevision: null } };
+// A figure without the `uirevision` of its layout, which is of its graph's whole data, and without its `datarevision`,
+// which is of all its arrays. The figures of 2 graphs whose data differs only in what isn't drawn are the same without
+// them, and so are their layouts.
+export function without_revisions(figure: PlotlyFigure): PlotlyFigure {
+    return { ...figure, layout: { ...figure.layout, uirevision: null, datarevision: null } };
 }
 
 // The patterns of the pixel paths and of the color paths.
@@ -548,8 +582,7 @@ const BINARY_ARRAY_TYPES: Readonly<Record<string, NumbersArrayType>> = {
 
 // The first difference between an actual figure and an expected one, or `null` if they are the same. Objects are the
 // same if they have the same keys, with the same values. Their keys are compared in sorted order. Arrays are the same
-// if they have the same length, and the same values in the same order. A binary array is the same as another binary
-// array with the same dtype, the same shape, and the same decoded values. Numbers are the same if they are equal (so
+// if they have the same length, and the same values in the same order. Numbers are the same if they are equal (so
 // `0` and `-0` are), both `NaN`, or within the relative tolerance. At a path which a pixel path covers, they are also
 // the same if they differ by at most a pixel. Texts which are lists of numbers or SVG paths are the same if they have
 // the same tokens, except that their numbers are compared as numbers (so `1.0e37` is the same as `1e+37`). At a path
@@ -581,12 +614,6 @@ function difference_at(
     path: string,
     patterns: PathPatterns,
 ): FigureDifference | null {
-    if (is_binary_array(actual) && is_binary_array(expected)) {
-        return binary_arrays_difference(actual, expected, path, patterns);
-    }
-    if (is_binary_array(actual) || is_binary_array(expected)) {
-        return { path, actual, expected };
-    }
     if (Array.isArray(actual) && Array.isArray(expected)) {
         return arrays_difference(actual, expected, path, patterns);
     }
@@ -745,27 +772,6 @@ function objects_difference(
         }
     }
     return null;
-}
-
-// The first difference between 2 binary arrays at a path, or `null`. A difference of values is at the index of the
-// value, in the order of the bytes.
-function binary_arrays_difference(
-    actual: BinaryArray,
-    expected: BinaryArray,
-    path: string,
-    patterns: PathPatterns,
-): FigureDifference | null {
-    if (actual.dtype !== expected.dtype) {
-        return { path: `${path}.dtype`, actual: actual.dtype, expected: expected.dtype };
-    }
-    const actual_values = decoded_values(actual, path);
-    const expected_values = decoded_values(expected, path);
-    const actual_shape = shape_of(actual, actual_values.length, path);
-    const expected_shape = shape_of(expected, expected_values.length, path);
-    if (actual_shape.join(",") !== expected_shape.join(",")) {
-        return { path: `${path}.shape`, actual: actual_shape, expected: expected_shape };
-    }
-    return arrays_difference(Array.from(actual_values), Array.from(expected_values), path, patterns);
 }
 
 // Whether 2 numbers at a path are the same.

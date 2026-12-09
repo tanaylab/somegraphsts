@@ -15,6 +15,10 @@
 // with the ajv check of its type, then reads it through a reader of each struct and union. The reader converts each
 // field at its path on the wire, then calls the constructor.
 //
+// The module also has `clone_sharing_data`, which clones a value through a clone of each struct and union. The clone of
+// a struct calls the constructor with the clone of each field: a new struct for each struct, and the same array for
+// each array of scalars.
+//
 // A second module has the keys of the values, which the renderer uses, and the package doesn't export. `write_key`
 // writes a value to a key (see render/keys.ts) through a writer of the key of each struct, which writes each field.
 //
@@ -189,8 +193,9 @@ interface Context {
 }
 
 /**
- * The TypeScript classes of the values, of the inputs and of the outputs, with the types of their fields, and their
- * wire form (`to_wire` and `from_wire`). The module imports the checks of `check_schema.js` beside it.
+ * The TypeScript classes of the values, of the inputs and of the outputs, with the types of their fields, their wire
+ * form (`to_wire` and `from_wire`), and their clones which share their data (`clone_sharing_data`). The module imports
+ * the checks of `check_schema.js` beside it.
  *
  * @param model The model of the schema.
  * @param support_module The path of the support module (`schema_support.ts`), relative to the generated module.
@@ -242,7 +247,7 @@ export function typescript_types(model: Model, support_module: string, wire_modu
                 unreachable(definition);
         }
     }
-    blocks.push(...input_types(context), ...wire_blocks(context), ...constants(context));
+    blocks.push(...input_types(context), ...wire_blocks(context), ...clone_blocks(context), ...constants(context));
     const imports = [
         import_line(context.imports, support_module),
         import_line(context.wire_imports, wire_module),
@@ -1358,6 +1363,155 @@ function from_wire_text(context: Context): string {
             "}",
             `return ${value_from_wire}(WIRE_TYPES[type_name], json, buffers, name, SCHEMA_VERSION);`,
         ])}\n}`
+    );
+}
+
+// The clones of the module: a clone of each struct (and of the tree), a clone of each union which a field holds, the
+// clone of any struct, and `clone_sharing_data`.
+function clone_blocks(context: Context): string[] {
+    const definitions = [...context.model.definitions.values()];
+    const structs = definitions.filter((definition) => definition.kind === "struct");
+    const held_unions = new Set(structs.flatMap(({ fields }) => fields.flatMap(({ type }) => unions_of(type))));
+    const unions = definitions
+        .filter((definition) => definition.kind === "union")
+        .filter((union) => held_unions.has(union.name));
+    const blocks: string[] = [];
+    if (context.model.tree !== null) {
+        blocks.push(clone_text(tree_struct(context.model.tree)));
+    }
+    blocks.push(
+        ...structs.map(clone_text),
+        ...unions.map((union) => union_clone_text(union, context.model)),
+        clone_value_text(structs, context),
+        clone_sharing_data_text(),
+    );
+    return blocks;
+}
+
+// The lint exception of the clone of a struct without fields, which doesn't use its parameter.
+const UNUSED_CLONE_PARAMETER =
+    "// eslint-disable-next-line @typescript-eslint/no-unused-vars -- every clone takes its value.\n";
+
+// The clone of a struct (or of the tree): a new value, of the clone of each field.
+function clone_text(definition: StructDefinition): string {
+    const { name, fields } = definition;
+    const items = fields.map((field) => `${field.name}: ${clone_expression(field.type, `value.${field.name}`, 1)}`);
+    const has_fields = fields.length > 0;
+    return (
+        `// Clone ${article(name)} ${name}: a new value, of the clone of each field.\n` +
+        (has_fields ? "" : UNUSED_CLONE_PARAMETER) +
+        `function clone_${snake_name(name)}(${has_fields ? "value" : "_value"}: ${name}): ${name} {\n` +
+        `${body_text([`return new ${name}({ ${items.join(", ")} });`])}\n}`
+    );
+}
+
+// The expression of the clone of a field's value: a clone of each struct and union it holds, in a new array of them.
+// Any other value is shared. Nested functions name their parameters by their depth.
+function clone_expression(type: FieldType, value: string, depth: number): string {
+    if (!holds_struct(type)) {
+        return value;
+    }
+    switch (type.kind) {
+        case "tree":
+        case "struct":
+        case "union":
+            return `clone_${snake_name(type.kind === "tree" ? TREE_NAME : type.name)}(${value})`;
+        case "array": {
+            const [item] = parameters(depth);
+            return `${value}.map((${item}) => ${clone_expression(type.element, item, depth + 1)})`;
+        }
+        case "nullable":
+            return `${value} === null ? null : ${clone_expression(type.inner, value, depth)}`;
+        default:
+            throw new Error(`internal error: a clone of ${type.kind}, which holds no struct`); // ONLY SEEMS TESTED
+    }
+}
+
+// Whether a value of a type holds a struct (or a union, or the tree), which its clone clones.
+function holds_struct(type: FieldType): boolean {
+    switch (type.kind) {
+        case "scalar":
+        case "index":
+        case "enum":
+        case "matrix":
+            return false;
+        case "tree":
+        case "struct":
+        case "union":
+            return true;
+        case "array":
+            return holds_struct(type.element);
+        case "nullable":
+            return holds_struct(type.inner);
+        default:
+            return unreachable(type);
+    }
+}
+
+// The names of the unions which a value of a type holds directly (not inside a struct).
+function unions_of(type: FieldType): string[] {
+    switch (type.kind) {
+        case "union":
+            return [type.name];
+        case "array":
+            return unions_of(type.element);
+        case "nullable":
+            return unions_of(type.inner);
+        default:
+            return [];
+    }
+}
+
+// The clone of a union: the clone of its member of the value's kind.
+function union_clone_text(union: UnionDefinition, model: Model): string {
+    const { name } = union;
+    const cases = leaf_structs(name, model).flatMap((member) => [
+        `${INDENT}case ${quoted(member)}:`,
+        `${INDENT}${INDENT}return clone_${snake_name(member)}(value);`,
+    ]);
+    return (
+        `// Clone ${article(name)} ${name}, by its kind.\n` +
+        `function clone_${snake_name(name)}(value: ${name}): ${name} {\n` +
+        `${body_text(["switch (value.kind) {", ...cases, "}"])}\n}`
+    );
+}
+
+// The clone of a value of any struct, by its class.
+function clone_value_text(structs: readonly StructDefinition[], context: Context): string {
+    const lines = structs.flatMap(({ name }) => [
+        `if (value instanceof ${name}) {`,
+        `${INDENT}return clone_${snake_name(name)}(value);`,
+        "}",
+    ]);
+    lines.push(
+        `throw ${use(context, "type_error", false)}("clone_sharing_data", "a value of a struct of the schema", value);`,
+    );
+    return (
+        "// Clone a value of any struct of the schema.\n" +
+        `function clone_value(value: unknown): unknown {\n${body_text(lines)}\n}`
+    );
+}
+
+// The `clone_sharing_data` function.
+function clone_sharing_data_text(): string {
+    const doc = tsdoc(
+        [
+            "A clone of a value of a struct of the schema, which shares its data. Every struct which it holds is a " +
+                "new value of its class, and so is every array of structs. Every other array, and every matrix, is " +
+                "the value's own. So setting a field of the clone, or of a struct it holds, leaves the value as it " +
+                "is. Each new struct checks its fields, as its constructor does.",
+            "An array is never changed in place once it is in a value, so the clone and the value can share it. A " +
+                "caller which renders a value asynchronously renders such a clone, taken first, so the value may " +
+                "change while the render waits.",
+            "@param value The value.",
+            "@returns The clone.",
+            "@throws {TypeError} If the value isn't of a struct of the schema.",
+        ],
+        "",
+    );
+    return (
+        `${doc}export function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>(` +
+        `value: Value): Value {\n${body_text(["return clone_value(value) as Value;"])}\n}`
     );
 }
 

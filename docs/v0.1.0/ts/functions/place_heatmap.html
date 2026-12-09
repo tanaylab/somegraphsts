@@ -36,7 +36,12 @@ order of the merges. A computed tree's merges are in the order they were made, a
 Clustering.jl names it (e.g. <code>ward</code>). A given or copied given tree keeps its merges' order, its heights and its
 linkage.</p>
 <p>The placement of each side is kept in memory, for the last 64 sides placed. It is reused as long as nothing it reads
-changes (see the table of what a side's placement reads in <code>HeatmapSideConfiguration</code>).</p>
+changes (see the table of what a side's placement reads in <code>HeatmapSideConfiguration</code>). An array is known by the hash
+of its contents, which is computed once for the array's life. So an array is never changed in place once it is in a
+graph. A typed array given to a setter is kept, not copied, so a caller copies an array out of WebAssembly memory or
+scratch memory before setting it.</p>
+<p>The graph is placed from a snapshot: a <a href="clone_sharing_data.html" class="tsd-kind-function">clone_sharing_data</a> of it, taken before anything else. So the caller
+may change the graph's structs right after the call, and the placement doesn't see the change.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>

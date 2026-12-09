@@ -5,12 +5,13 @@
 // the plot area stay there, also over an axis inside it. Also showing why a graph can't be drawn, in a box in the
 // element.
 
-import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
+import { clone_sharing_data, HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, PlotlyPointNumber, PointHover, Range, Size, TraceHover } from "./common.ts";
 import { error_box } from "./error_box.ts";
 import {
     type DrawnGraph,
+    figure_datarevision,
     graph_to_labeled_figure,
     type GraphToFigureOptions,
     point_labels_annotations,
@@ -409,6 +410,17 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * user sees only the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to
  * draw, and the call returns.
  *
+ * The graph is rendered from a snapshot: a {@link clone_sharing_data} of it (and of the placement in the options),
+ * taken before anything else. So the caller may set any field of the graph's structs right after the call, also while
+ * the fonts load or the heatmap is placed, and this render doesn't see it. The snapshot shares the graph's arrays. An
+ * array is never changed in place once it is in a graph, since an array is known by the hash of its contents, which is
+ * computed once for the array's life. A typed array given to a setter is kept, not copied, so a caller copies an array
+ * out of WebAssembly memory or scratch memory before setting it.
+ *
+ * The figure's `datarevision` (see {@link graph_to_figure}) tells Plotly whether its data changed. So drawing it again
+ * after a resize which keeps its arrays, after a configuration edit which keeps them (e.g. the background color), or
+ * to place the labels of its points again doesn't compute its data again.
+ *
  * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
  * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
  * replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a
@@ -432,17 +444,22 @@ export async function show_graph(
     // Whether a later call on the element started since this one did.
     const is_stale = (): boolean => latest_calls.get(element) !== call;
     try {
-        validate_graph(graph);
-        await load_fonts(used_fonts(graph), options.fonts);
+        const snapshot = clone_sharing_data(graph);
+        const snapshot_options =
+            options.placement === undefined
+                ? options
+                : { ...options, placement: clone_sharing_data(options.placement) };
+        validate_graph(snapshot);
+        await load_fonts(used_fonts(snapshot), snapshot_options.fonts);
         const placed_options =
-            graph instanceof HeatmapGraph && options.placement === undefined
-                ? { ...options, placement: await place_heatmap(graph) }
-                : options;
+            snapshot instanceof HeatmapGraph && snapshot_options.placement === undefined
+                ? { ...snapshot_options, placement: await place_heatmap(snapshot) }
+                : snapshot_options;
         // Nothing awaits between this check and the drawing, so no later call can start in between.
         if (is_stale()) {
             return STALE_GRAPH;
         }
-        return await show_graph_placing_labels(element, graph, placed_options, place_point_labels);
+        return await show_graph_placing_labels(element, snapshot, placed_options, place_point_labels);
     } catch (error) {
         if (!is_stale()) {
             show_error(element, error);
@@ -666,6 +683,8 @@ export async function show_graph_placing_labels(
             const resized_figure = sized_figure(size);
             resized_figure.layout["uirevision"] = uirevision;
             keep_user_ranges(resized_figure.layout, shown_figure.layout, plotly_element.layout);
+            // The `datarevision` covers the kept ranges too.
+            resized_figure.layout["datarevision"] = figure_datarevision(resized_figure);
             shown_figure = resized_figure;
             void draw_again();
         }

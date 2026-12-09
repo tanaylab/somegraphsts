@@ -1717,16 +1717,11 @@ function heatmap_trace(
         name: "",
         x: affine_values_at(columns.boundaries, side_units_per_pixel(graph, columns, plot_size)),
         y: affine_values_at(rows.boundaries, side_units_per_pixel(graph, rows, plot_size)),
-        z: binary_cells(
-            padded_cells(
-                rows.padded_order,
-                columns.padded_order,
-                Number.NaN,
-                (row_index, column_index) => final_colors_values[row_index * n_columns + column_index] as number,
-            ),
+        z: padded_cells(
+            rows.padded_order,
+            columns.padded_order,
+            (row_index, column_index) => final_colors_values[row_index * n_columns + column_index] as number,
         ),
-        // The `z` is given column by column.
-        transpose: true,
         xaxis: plotly_axis("x", columns.axis_index, { is_short: true }),
         yaxis: plotly_axis("y", rows.axis_index, { is_short: true }),
         hoverinfo: "none",
@@ -1737,48 +1732,28 @@ function heatmap_trace(
 }
 
 /**
- * The values of the cells of a heatmap in the padded orders of its rows and its columns (see {@link SidePlaces}), as
- * JSON holds a matrix: an array per column, each of the column's rows. A blank row or column gives a gap cell.
+ * The numbers of the cells of a heatmap in the padded orders of its rows and its columns (see {@link SidePlaces}), as
+ * the `z` of its trace: a `Float32Array` per row, of the row's cells, which colors need no more precision than. A cell
+ * in a blank row or column (a gap) is `NaN`, which Plotly draws as blank.
  *
  * @param rows_padded_order The padded order of the rows.
  * @param columns_padded_order The padded order of the columns.
- * @param gap_value The value of a gap cell.
- * @param value_of The value of the cell of a (0-based) row and column of the matrix.
- * @returns The values of the cells.
+ * @param value_of The number of the cell of a (0-based) row and column of the matrix.
+ * @returns The rows of the numbers of the cells.
  */
-export function padded_cells<Value>(
+export function padded_cells(
     rows_padded_order: readonly (number | null)[],
     columns_padded_order: readonly (number | null)[],
-    gap_value: Value,
-    value_of: (row_index: number, column_index: number) => Value,
-): Value[][] {
-    return columns_padded_order.map((column_index) =>
-        rows_padded_order.map((row_index) =>
-            row_index === null || column_index === null ? gap_value : value_of(row_index, column_index),
-        ),
-    );
-}
-
-/**
- * The numbers of the cells of a heatmap (see {@link padded_cells}) as a Plotly binary array of `Float32` values (dtype
- * `f4`), which colors need no more than. A binary array is much smaller and faster to read than JSON numbers. Its bytes
- * are the values column by column, so its shape is the columns by the rows. A gap cell is given as `NaN`, which Plotly
- * draws as blank.
- *
- * @param cells The numbers of the cells, column by column.
- * @returns The binary array.
- */
-export function binary_cells(cells: readonly (readonly number[])[]): PlotlyObject {
-    const values = Float32Array.from(cells.flat());
-    let bytes_text = "";
-    for (const byte of new Uint8Array(values.buffer)) {
-        bytes_text += String.fromCharCode(byte);
-    }
-    return {
-        dtype: "f4",
-        bdata: btoa(bytes_text),
-        shape: `${String(cells.length)},${String((cells[0] as readonly number[]).length)}`,
-    };
+    value_of: (row_index: number, column_index: number) => number,
+): Float32Array[] {
+    return rows_padded_order.map((row_index) => {
+        const row = new Float32Array(columns_padded_order.length);
+        columns_padded_order.forEach((column_index, position) => {
+            row[position] =
+                row_index === null || column_index === null ? Number.NaN : value_of(row_index, column_index);
+        });
+        return row;
+    });
 }
 
 /**

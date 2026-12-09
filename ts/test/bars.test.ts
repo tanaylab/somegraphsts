@@ -18,7 +18,7 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
-import { without_uirevision } from "./figure_comparison.ts";
+import { without_revisions } from "./figure_comparison.ts";
 
 // A valid bars graph: 4 bars, from -1 to 2.
 function bars_graph(): BarsGraph {
@@ -781,8 +781,8 @@ describe("graph_to_figure of a bars graph", () => {
         const figure = figure_of(["yes", "", "no", "yes"], ["no", "A key of no bar", "", "yes"]);
         assert.deepEqual(legend_names(figure), ["no", "yes"]);
         assert.deepEqual(
-            without_uirevision(figure).layout,
-            without_uirevision(figure_of(["yes", "yes", "no", "yes"], ["no", "yes"])).layout,
+            without_revisions(figure).layout,
+            without_revisions(figure_of(["yes", "yes", "no", "yes"], ["no", "yes"])).layout,
         );
         // A category of only hidden bars gets no entry.
         const mask = [true, false, true, true];
@@ -791,14 +791,14 @@ describe("graph_to_figure of a bars graph", () => {
         // An annotation whose shown bars are all of the empty key has no legend.
         const empty_values = ["", "", "", ""];
         assert.deepEqual(
-            without_uirevision(figure_of(empty_values, [""])),
-            without_uirevision(figure_of(empty_values, [""], false)),
+            without_revisions(figure_of(empty_values, [""])),
+            without_revisions(figure_of(empty_values, [""], false)),
         );
         const hidden_values = ["maybe", "", "", ""];
         const hidden_mask = [false, true, true, true];
         assert.deepEqual(
-            without_uirevision(figure_of(hidden_values, ["maybe", ""], true, hidden_mask)),
-            without_uirevision(figure_of(hidden_values, ["maybe", ""], false, hidden_mask)),
+            without_revisions(figure_of(hidden_values, ["maybe", ""], true, hidden_mask)),
+            without_revisions(figure_of(hidden_values, ["maybe", ""], false, hidden_mask)),
         );
     });
 
