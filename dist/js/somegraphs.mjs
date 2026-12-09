@@ -78263,8 +78263,14 @@ function plotly_font(font) {
 function plotly_legend(index) {
   return index === 1 ? "legend" : `legend${String(index)}`;
 }
-function set_layout_legend(layout, index, title) {
-  layout[plotly_legend(index)] = { title: plotly_title(title), itemdoubleclick: false, tracegroupgap: 0 };
+function set_layout_legend(layout, index, title, kind) {
+  layout[plotly_legend(index)] = kind === "traces" ? { title: plotly_title(title), itemdoubleclick: "toggleothers", tracegroupgap: 0 } : {
+    title: plotly_title(title),
+    itemclick: false,
+    itemdoubleclick: false,
+    titleclick: false,
+    tracegroupgap: 0
+  };
 }
 function plotly_axis(prefix, index, options = {}) {
   const is_short = options.is_short ?? false;
@@ -79313,7 +79319,14 @@ function too_small_error(where, options) {
     ].join("\n")
   );
 }
-var PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, showLink: false, staticPlot: false };
+var PLOTLY_CONFIG = {
+  editable: false,
+  responsive: true,
+  scrollZoom: true,
+  showLink: false,
+  showSendToCloud: false,
+  staticPlot: false
+};
 var PLOTLY_TEMPLATE = { data: {}, layout: {} };
 function plotly_figure(traces, layout) {
   return {
@@ -81315,7 +81328,7 @@ function bars_layout(graph, options) {
   }
   const legends = [];
   if (options.series_legend_labels.length > 0) {
-    legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null });
+    legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null, kind: "traces" });
   }
   legends.push(...annotations_legends(annotations_data, annotations_colors));
   const layout = plotly_layout(figure, {
@@ -81442,7 +81455,14 @@ function annotations_legends(annotations_data, annotations_colors) {
     if (labels.length === 0) {
       return [];
     }
-    return [{ title: annotation_colors.colors_title, labels, legend_configuration: annotation_data.colors.legend }];
+    return [
+      {
+        title: annotation_colors.colors_title,
+        labels,
+        legend_configuration: annotation_data.colors.legend,
+        kind: "symbols"
+      }
+    ];
   });
 }
 function set_layout_annotations(layout, options) {
@@ -81475,8 +81495,8 @@ function set_layout_annotations(layout, options) {
 }
 function set_layout_legends(layout, legends, options) {
   const { side_panel_items, sides_content, font_family } = options;
-  legends.forEach(({ title, labels, legend_configuration }, legend_index) => {
-    set_layout_legend(layout, legend_index + 1, title);
+  legends.forEach(({ title, labels, legend_configuration, kind }, legend_index) => {
+    set_layout_legend(layout, legend_index + 1, title, kind);
     side_panel_items.push(
       legend_side_panel_item({
         legend: plotly_legend(legend_index + 1),
@@ -82232,7 +82252,7 @@ function distribution_layout(graph, options) {
     }
   }
   if (has_legend) {
-    set_layout_legend(layout, 1, null);
+    set_layout_legend(layout, 1, null, "traces");
     const item = legend_side_panel_item({
       legend: plotly_legend(1),
       labels: legend_labels,
@@ -84307,17 +84327,17 @@ function validate_selection_coordinate(where, value, axis_where, scale) {
 function are_same_ranges(range, other_range) {
   return range.minimum === other_range.minimum && range.maximum === other_range.maximum;
 }
-function scatters_graph_to_figure(graph, free_size, labels, hover_per_trace) {
+function scatters_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines = null) {
   validate_scatters_graph(graph);
   if (graph instanceof PointsGraph) {
-    return points_graph_to_figure(graph, free_size, labels, hover_per_trace);
+    return points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines);
   } else if (graph instanceof LineGraph) {
-    return line_graph_to_figure(graph, free_size, hover_per_trace);
+    return line_graph_to_figure(graph, free_size, hover_per_trace, axis_lines);
   } else {
-    return lines_graph_to_figure(graph, free_size, hover_per_trace);
+    return lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines);
   }
 }
-function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
+function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines) {
   const data = graph.data;
   const configuration = graph.configuration;
   const points = data.points;
@@ -84474,7 +84494,8 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
       has_legend: n_legends > 0,
       has_hovers: point_hover !== null,
       sides_content,
-      markers
+      markers,
+      axis_lines
     });
     set_layout_selection(layout2, graph);
     const side_panel_items = [];
@@ -84483,7 +84504,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace) {
       if (configured.legend !== null) {
         legend_index += 1;
         const colors = configured.colors;
-        set_layout_legend(layout2, legend_index, colors.colors_title);
+        set_layout_legend(layout2, legend_index, colors.colors_title, "traces");
         side_panel_items.push(
           legend_side_panel_item({
             legend: configured.legend,
@@ -84652,10 +84673,9 @@ function push_sizes_legend(layout, traces, options) {
       hoverinfo: "skip"
     });
   }
-  set_layout_legend(layout, legend_index, title);
+  set_layout_legend(layout, legend_index, title, "symbols");
   const plotly_legend_layout = layout[legend];
   plotly_legend_layout.itemsizing = "trace";
-  plotly_legend_layout.itemclick = false;
   layout.showlegend = true;
 }
 function add_pixel_sizes(configured_points, configured_borders) {
@@ -84687,15 +84707,14 @@ function push_edge_traces(traces, options) {
     const edge = edges_points[edge_index];
     const name = edges_names?.[edge_index] ?? null;
     let is_shown_in_legend = configured_edges.is_shown_in_legend;
-    let legend_group = "Edges";
     if (name !== null) {
-      legend_group = `Edges ${name}`;
       if (name === "" || seen_names.has(name)) {
         is_shown_in_legend = false;
       } else {
         seen_names.add(name);
       }
     }
+    const legend_group = name === null ? "Edges" : `Edges ${name}`;
     const edge_xs = plotly_axis_values(scaled_points_xs.scale_configuration, [
       scaled_points_xs.values[edge.source],
       scaled_points_xs.values[edge.target]
@@ -84713,7 +84732,7 @@ function push_edge_traces(traces, options) {
         y: edge_ys,
         line: { width: edge_width + 2 * configured_edges.outline_width, color: configured_edges.outline_color },
         mode: "lines",
-        legendgroup: is_shown_in_legend ? legend_group : null,
+        legendgroup: legend_group,
         showlegend: false,
         hoverinfo: "skip"
       });
@@ -84730,7 +84749,7 @@ function push_edge_traces(traces, options) {
       },
       name,
       mode: "lines",
-      legendgroup: is_shown_in_legend ? legend_group : null,
+      legendgroup: legend_group,
       legend: is_shown_in_legend ? configured_edges.legend : null,
       showlegend: is_shown_in_legend,
       // A two points line is hovered only at its ends, where its points hide it, so edges have no hovers.
@@ -85045,7 +85064,7 @@ function push_points_trace(traces, options) {
   }
   push_part_trace(is_clamped_per_point, true);
 }
-function line_graph_to_figure(graph, free_size, hover_per_trace) {
+function line_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
   const data = graph.data;
   const configuration = graph.configuration;
   const mask = data.points.mask;
@@ -85129,7 +85148,8 @@ function line_graph_to_figure(graph, free_size, hover_per_trace) {
       has_legend: false,
       has_hovers: hover !== null,
       sides_content,
-      markers
+      markers,
+      axis_lines
     });
     set_layout_margins(layout2, configuration.figure, sides_content);
     fit_same_scale_domains(layout2, configuration, { plot_size, free_size });
@@ -85138,7 +85158,7 @@ function line_graph_to_figure(graph, free_size, hover_per_trace) {
   return plotly_figure(traces, layout);
 }
 var STACK_GROUP = "stacked";
-function lines_graph_to_figure(graph, free_size, hover_per_trace) {
+function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
   const data = graph.data;
   const configuration = graph.configuration;
   const x_scale = configuration.x_axis.scale;
@@ -85306,10 +85326,11 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace) {
       has_legend: configuration.legend.show,
       has_hovers,
       sides_content,
-      markers
+      markers,
+      axis_lines
     });
     if (configuration.legend.show) {
-      set_layout_legend(layout2, 1, null);
+      set_layout_legend(layout2, 1, null, "traces");
       const item = legend_side_panel_item({
         legend: plotly_legend(1),
         labels: legend_labels,
@@ -85514,6 +85535,16 @@ function scatters_layout(graph, options) {
     other_range: shown_xs_range,
     other_least_pixel_length: sides_content.least_plot_size.width
   });
+  const axis_lines = options.axis_lines;
+  if (axis_lines !== null) {
+    axis_lines.clear();
+    if (x_line_place !== null) {
+      axis_lines.set("xaxis", { other_axis: "yaxis", value: x_line_place.value });
+    }
+    if (y_line_place !== null) {
+      axis_lines.set("yaxis", { other_axis: "xaxis", value: y_line_place.value });
+    }
+  }
   set_layout_axis(layout, "xaxis", x_axis, {
     sides_content,
     font_family: configuration.figure.font_family,
@@ -85535,7 +85566,7 @@ function scatters_layout(graph, options) {
 }
 function range_fractions(values, range) {
   const span = range.maximum - range.minimum;
-  return values.map((value) => span > 0 ? (value - range.minimum) / span : 0.5);
+  return values.map((value) => span !== 0 ? (value - range.minimum) / span : 0.5);
 }
 function shown_ranges(configuration, scaled_xs_range, scaled_ys_range) {
   const x_axis = configuration.x_axis;
@@ -85546,9 +85577,9 @@ function shown_ranges(configuration, scaled_xs_range, scaled_ys_range) {
   ];
 }
 function same_scale_shown_ranges(configuration, shown_xs_range, shown_ys_range, plot_size) {
-  const xs_span = shown_xs_range.maximum - shown_xs_range.minimum;
-  const ys_span = shown_ys_range.maximum - shown_ys_range.minimum;
-  if (xs_span <= 0 || ys_span <= 0) {
+  const xs_span = Math.abs(shown_xs_range.maximum - shown_xs_range.minimum);
+  const ys_span = Math.abs(shown_ys_range.maximum - shown_ys_range.minimum);
+  if (xs_span === 0 || ys_span === 0) {
     return [shown_xs_range, shown_ys_range];
   }
   const pixels_per_unit = Math.min(plot_size.width / xs_span, plot_size.height / ys_span);
@@ -85558,6 +85589,14 @@ function same_scale_shown_ranges(configuration, shown_xs_range, shown_ys_range, 
   ];
 }
 function same_scale_shown_range(scale, shown_range, span) {
+  if (shown_range.maximum < shown_range.minimum) {
+    const lengthened = same_scale_shown_range(
+      scale,
+      { minimum: shown_range.maximum, maximum: shown_range.minimum },
+      span
+    );
+    return { minimum: lengthened.maximum, maximum: lengthened.minimum };
+  }
   const has_minimum = scale.minimum !== null;
   const has_maximum = scale.maximum !== null;
   if (has_minimum && !has_maximum) {
@@ -85848,12 +85887,12 @@ function not_drawn_graph_error() {
 function graph_to_figure(graph, options = {}) {
   return graph_to_labeled_figure(graph, options, null, /* @__PURE__ */ new Map());
 }
-function graph_to_labeled_figure(graph, options, labels, hover_per_trace) {
-  const figure = kind_figure(graph, options, labels, hover_per_trace);
+function graph_to_labeled_figure(graph, options, labels, hover_per_trace, axis_lines = null) {
+  const figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
   figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
   return figure;
 }
-function kind_figure(graph, options, labels, hover_per_trace) {
+function kind_figure(graph, options, labels, hover_per_trace, axis_lines) {
   const placement = options.placement;
   const free_size = options.size ?? null;
   if (free_size !== null) {
@@ -85869,7 +85908,7 @@ function kind_figure(graph, options, labels, hover_per_trace) {
     throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
   }
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-    return scatters_graph_to_figure(graph, free_size, labels, hover_per_trace);
+    return scatters_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines);
   } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
     return any_bars_graph_to_figure(graph, free_size, hover_per_trace);
   } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {
@@ -86403,6 +86442,88 @@ var FONT_LOAD_KIND = "A font of the graph can't be loaded.";
 var INTERNAL_KIND = "Internal error.";
 var ERROR_LAYER_STYLE = "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 var shown_graphs = /* @__PURE__ */ new WeakMap();
+var element_draws = /* @__PURE__ */ new WeakMap();
+function request_draw(element, request) {
+  let draws = element_draws.get(element);
+  if (draws === void 0) {
+    draws = { is_pending: false, next: null };
+    element_draws.set(element, draws);
+  }
+  if (!draws.is_pending) {
+    return run_draw(element, draws, request);
+  }
+  const waiting_draws = draws;
+  return new Promise((resolve, reject) => {
+    const next = waiting_draws.next;
+    const merged = next === null ? request : {
+      purge: request.purge ?? next.request.purge,
+      draw: request.draw,
+      is_fresh: request.is_fresh || next.request.is_fresh
+    };
+    const settle = (outcome) => {
+      if (outcome.status === "fulfilled") {
+        resolve(outcome.value);
+      } else {
+        const reason = outcome.reason;
+        reject(reason instanceof Error ? reason : new Error(String(reason)));
+      }
+    };
+    waiting_draws.next = { request: merged, settles: [...next?.settles ?? [], settle] };
+  });
+}
+function run_draw(element, draws, request) {
+  draws.is_pending = true;
+  let drawn;
+  try {
+    request.purge?.();
+    drawn = request.draw === null ? Promise.resolve() : request.draw(request.is_fresh);
+  } catch (error) {
+    drawn = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+  const run_next = () => {
+    draws.is_pending = false;
+    const next = draws.next;
+    draws.next = null;
+    if (next !== null) {
+      void run_draw(element, draws, next.request).then(
+        (value) => {
+          for (const settle of next.settles) {
+            settle({ status: "fulfilled", value });
+          }
+        },
+        (reason) => {
+          for (const settle of next.settles) {
+            settle({ status: "rejected", reason });
+          }
+        }
+      );
+    }
+  };
+  void drawn.then(run_next, run_next);
+  return drawn;
+}
+var hidden_elements = /* @__PURE__ */ new WeakMap();
+function hide_element(element) {
+  let hidden = hidden_elements.get(element);
+  if (hidden === void 0) {
+    hidden = { visibility: element.style.visibility, n_hiding_draws: 0 };
+    hidden_elements.set(element, hidden);
+    element.style.visibility = "hidden";
+  }
+  hidden.n_hiding_draws += 1;
+  const element_hidden = hidden;
+  return () => {
+    element_hidden.n_hiding_draws -= 1;
+    if (element_hidden.n_hiding_draws === 0) {
+      hidden_elements.delete(element);
+      element.style.visibility = element_hidden.visibility;
+    }
+  };
+}
+function may_follow_fresh_draw(figure, axis_lines, labels) {
+  const y_axis_layout = figure.layout["yaxis"];
+  return y_axis_layout?.["scaleanchor"] !== void 0 && (axis_lines.size > 0 || labels.placed !== null);
+}
 var latest_calls = /* @__PURE__ */ new WeakMap();
 var REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show_graph replaced";
 var STALE_GRAPH = {
@@ -86446,17 +86567,28 @@ async function show_graph_placing_labels(element, graph, options, place) {
     trace_per_label_annotation: /* @__PURE__ */ new Map()
   };
   const hover_per_trace = /* @__PURE__ */ new Map();
+  const axis_lines = /* @__PURE__ */ new Map();
   const sized_figure = (size) => {
     labels.trace_per_label_annotation.clear();
     hover_per_trace.clear();
-    return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
+    axis_lines.clear();
+    return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace, axis_lines);
   };
   let shown_figure = sized_figure(shown_size);
   const uirevision = shown_figure.layout["uirevision"];
   const is_reacting = replaced_graph?.plotly === plotly && replaced_graph.uirevision === uirevision;
-  replaced_graph?.replace(!is_reacting);
+  replaced_graph?.replace();
   hide_error(element);
-  const drawn = is_reacting ? plotly.react(element, plotly_copy(shown_figure)) : plotly.newPlot(element, plotly_copy(shown_figure));
+  const draw_figure = (is_fresh) => is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure)) : plotly.react(element, plotly_copy(shown_figure));
+  const replaced_plotly = replaced_graph?.plotly ?? null;
+  const end_hiding = !is_reacting && may_follow_fresh_draw(shown_figure, axis_lines, labels) ? hide_element(element) : null;
+  const drawn = request_draw(element, {
+    purge: is_reacting || replaced_plotly === null ? null : () => {
+      replaced_plotly.purge(element);
+    },
+    draw: draw_figure,
+    is_fresh: !is_reacting
+  });
   const plotly_element = element;
   let is_closed = false;
   let is_replaced = false;
@@ -86487,19 +86619,50 @@ async function show_graph_placing_labels(element, graph, options, place) {
     ["plotly_hover", show_hover],
     ["plotly_unhover", hide_hover]
   ];
-  const draw_again = () => {
-    void plotly.react(element, plotly_copy(shown_figure)).then(follow_plotly);
+  const free_strips = () => {
+    if (!is_closed) {
+      free_interior_axis_strips(element);
+    }
   };
+  handlers.push(["plotly_relayout", free_strips], ["plotly_afterplot", free_strips]);
+  const draw_again = () => request_draw(element, { purge: null, draw: draw_figure, is_fresh: false }).then(async () => {
+    free_strips();
+    await follow_plotly();
+  });
   const follow_plotly = () => {
+    if (is_closed) {
+      return null;
+    }
+    const positions = moved_axis_lines(
+      axis_lines,
+      shown_figure.layout,
+      plotly_element.layout,
+      plotly_element._fullLayout
+    );
+    const annotations = followed_annotations();
+    if (positions === null && annotations === null) {
+      return null;
+    }
+    const layout = { ...shown_figure.layout };
+    if (annotations !== null) {
+      layout["annotations"] = annotations;
+    }
+    for (const [axis, position] of positions ?? []) {
+      layout[axis] = { ...layout[axis], position };
+    }
+    shown_figure = { ...shown_figure, layout };
+    return draw_again();
+  };
+  const followed_annotations = () => {
     const placed = labels.placed;
-    if (is_closed || placed === null) {
-      return;
+    if (placed === null) {
+      return null;
     }
     const shown_annotations = shown_figure.layout["annotations"];
     let annotations = null;
     const xs_range = labels_range(plotly_element.layout, "xaxis");
     const ys_range = labels_range(plotly_element.layout, "yaxis");
-    if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
+    if (xs_range !== null && ys_range !== null && (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range))) {
       labels.shown_ranges = [xs_range, ys_range];
       const options2 = { ...figure_options, size: shown_size };
       const placed_annotations = point_labels_annotations(graph, options2, labels, shown_annotations);
@@ -86515,12 +86678,12 @@ async function show_graph_placing_labels(element, graph, options, place) {
         annotations[annotation_index] = { ...annotation, visible: is_shown };
       }
     }
-    if (annotations !== null) {
-      shown_figure = { ...shown_figure, layout: { ...shown_figure.layout, annotations } };
-      draw_again();
-    }
+    return annotations;
   };
-  handlers.push(["plotly_restyle", follow_plotly], ["plotly_relayout", follow_plotly]);
+  const follow_plotly_event = () => {
+    void follow_plotly();
+  };
+  handlers.push(["plotly_restyle", follow_plotly_event], ["plotly_relayout", follow_plotly_event]);
   for (const [event_name, handler] of handlers) {
     plotly_element.on(event_name, handler);
   }
@@ -86531,9 +86694,11 @@ async function show_graph_placing_labels(element, graph, options, place) {
     if (size.width !== shown_size.width || size.height !== shown_size.height) {
       shown_size = size;
       hide_hover();
-      shown_figure = sized_figure(size);
-      shown_figure.layout["uirevision"] = uirevision;
-      draw_again();
+      const resized_figure = sized_figure(size);
+      resized_figure.layout["uirevision"] = uirevision;
+      keep_user_ranges(resized_figure.layout, shown_figure.layout, plotly_element.layout);
+      shown_figure = resized_figure;
+      void draw_again();
     }
   };
   const observer = new ResizeObserver(() => {
@@ -86551,15 +86716,21 @@ async function show_graph_placing_labels(element, graph, options, place) {
       plotly_element.removeListener(event_name, handler);
     }
     if (is_purged) {
-      plotly.purge(element);
+      void request_draw(element, {
+        purge: () => {
+          plotly.purge(element);
+        },
+        draw: null,
+        is_fresh: false
+      });
     }
   };
   const element_graph = {
     plotly,
     uirevision,
-    replace: (is_purged) => {
+    replace: () => {
       is_replaced = true;
-      stop(is_purged);
+      stop(false);
     }
   };
   shown_graphs.set(element, element_graph);
@@ -86578,13 +86749,21 @@ async function show_graph_placing_labels(element, graph, options, place) {
   };
   try {
     await drawn;
+    free_strips();
+    const followed = follow_plotly();
+    if (end_hiding !== null && followed !== null) {
+      await followed;
+    } else {
+      void followed;
+    }
   } catch (error) {
     if (shown_graphs.get(element) === element_graph) {
       shown_graph.close();
     }
     throw error;
+  } finally {
+    end_hiding?.();
   }
-  follow_plotly();
   return shown_graph;
 }
 function show_error(element, error) {
@@ -86678,6 +86857,44 @@ function copied_objects(value, is_array_copied) {
     )
   );
 }
+var PLOTLY_AXIS_KEY2 = /^[xy]axis\d*$/;
+function keep_user_ranges(layout, shown_layout, plotly_layout2) {
+  for (const [axis, axis_layout] of Object.entries(layout)) {
+    if (!PLOTLY_AXIS_KEY2.test(axis)) {
+      continue;
+    }
+    const shown_range = shown_layout[axis]?.["range"];
+    const plotly_range = plotly_layout2[axis]?.["range"];
+    if (Array.isArray(shown_range) && Array.isArray(plotly_range) && (shown_range[0] !== plotly_range[0] || shown_range[1] !== plotly_range[1])) {
+      axis_layout["range"] = [...shown_range];
+    }
+  }
+}
+function moved_axis_lines(axis_lines, shown_layout, plotly_layout2, plotly_full_layout) {
+  let positions = null;
+  for (const [axis, line] of axis_lines) {
+    const other_axis_layout = plotly_layout2[line.other_axis];
+    const other_axis_full_layout = plotly_full_layout?.[line.other_axis];
+    const range = other_axis_layout?.["range"];
+    if (!Array.isArray(range) || typeof range[0] !== "number" || typeof range[1] !== "number") {
+      continue;
+    }
+    const [start, end] = range;
+    if (start === end) {
+      continue;
+    }
+    const [low, high] = other_axis_full_layout?.["domain"] ?? other_axis_layout?.["domain"] ?? [0, 1];
+    const fraction = Math.min(Math.max((line.value - start) / (end - start), 0), 1);
+    const position = low + fraction * (high - low);
+    const shown_position = shown_layout[axis]["position"];
+    if (Math.abs(position - shown_position) > POSITION_TOLERANCE) {
+      positions ??= /* @__PURE__ */ new Map();
+      positions.set(axis, position);
+    }
+  }
+  return positions;
+}
+var POSITION_TOLERANCE = 1e-9;
 function layout_axis_range(layout, axis) {
   const range = layout[axis]?.["range"];
   if (!Array.isArray(range) || range.length !== 2 || typeof range[0] !== "number" || typeof range[1] !== "number") {
@@ -86687,10 +86904,7 @@ function layout_axis_range(layout, axis) {
 }
 function labels_range(layout, axis) {
   const [minimum, maximum] = layout_axis_range(layout, axis);
-  if (!(minimum < maximum)) {
-    throw new Error(`can't place the labels of the points for an empty or reversed range of the Plotly ${axis}`);
-  }
-  return { minimum, maximum };
+  return minimum === maximum ? null : { minimum, maximum };
 }
 function are_same_offsets(annotations, other_annotations, label_annotations) {
   for (const annotation_index of label_annotations) {
@@ -86703,6 +86917,17 @@ function are_same_offsets(annotations, other_annotations, label_annotations) {
     }
   }
   return true;
+}
+var AXIS_STRIPS_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
+function free_interior_axis_strips(element) {
+  for (const subplot of element.querySelectorAll(".draglayer > g")) {
+    const plot_area = subplot.querySelector(".nsewdrag")?.getBoundingClientRect();
+    for (const strip of subplot.querySelectorAll(AXIS_STRIPS_SELECTOR)) {
+      const box = strip.getBoundingClientRect();
+      const is_inside = plot_area !== void 0 && Math.min(box.right, plot_area.right) - Math.max(box.left, plot_area.left) > 1 && Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
+      strip.style.pointerEvents = is_inside ? "none" : "";
+    }
+  }
 }
 function hover_layer(element) {
   return plotly_part(element, "g.hoverlayer");

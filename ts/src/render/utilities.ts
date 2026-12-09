@@ -551,15 +551,33 @@ export function plotly_legend(index: number): string {
 }
 
 /**
- * Set the Plotly legend of an index (see {@link plotly_legend}) in a layout, with its title (if any). Its place is set
- * by {@link place_side_panel}.
+ * What the entries of a legend stand for. `"traces"` entries are groups of the data (e.g. the points of a category, a
+ * line, a series or a distribution). A click on such an entry hides or shows its group, and a double click shows only
+ * its group (or all groups again). `"symbols"` entries are colors or sizes inside traces (e.g. the categories of an
+ * annotation, or the sizes of points). No click on such a legend (on an entry or on its title) changes anything.
+ */
+export type LegendKind = "traces" | "symbols";
+
+/**
+ * Set the Plotly legend of an index (see {@link plotly_legend}) in a layout, with its title (if any), and what a click
+ * on it does by its kind (see {@link LegendKind}). Its place is set by {@link place_side_panel}.
  *
  * @param layout The layout.
  * @param index The (1-based) index of the legend.
  * @param title The title of the legend, if any.
+ * @param kind What the entries of the legend stand for.
  */
-export function set_layout_legend(layout: PlotlyLayout, index: number, title: string | null): void {
-    layout[plotly_legend(index)] = { title: plotly_title(title), itemdoubleclick: false, tracegroupgap: 0 };
+export function set_layout_legend(layout: PlotlyLayout, index: number, title: string | null, kind: LegendKind): void {
+    layout[plotly_legend(index)] =
+        kind === "traces"
+            ? { title: plotly_title(title), itemdoubleclick: "toggleothers", tracegroupgap: 0 }
+            : {
+                  title: plotly_title(title),
+                  itemclick: false,
+                  itemdoubleclick: false,
+                  titleclick: false,
+                  tracegroupgap: 0,
+              };
 }
 
 /**
@@ -2502,8 +2520,16 @@ function too_small_error(
     );
 }
 
-// Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it.
-const PLOTLY_CONFIG = { editable: false, responsive: true, scrollZoom: true, showLink: false, staticPlot: false };
+// Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it, without the button of the mode bar
+// which uploads the figure to Plotly Cloud.
+const PLOTLY_CONFIG = {
+    editable: false,
+    responsive: true,
+    scrollZoom: true,
+    showLink: false,
+    showSendToCloud: false,
+    staticPlot: false,
+};
 
 // The empty template of every figure. It is one object, since Plotly draws the whole figure again when a `react` gives
 // it another template object, even an equal one.
@@ -2511,8 +2537,8 @@ const PLOTLY_TEMPLATE = { data: {}, layout: {} };
 
 /**
  * The Plotly figure of `traces` and a `layout`. The `null` values (and the empty ones) are purged from them. The figure
- * has the configuration PlotlyBase gives it, no frames, and an empty template, since the graph is styled by the layout
- * itself. Every figure has the same template object.
+ * has the configuration PlotlyBase gives it (without the button which uploads the figure to Plotly Cloud), no frames,
+ * and an empty template, since the graph is styled by the layout itself. Every figure has the same template object.
  *
  * @param traces The traces.
  * @param layout The layout.

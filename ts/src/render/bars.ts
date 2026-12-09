@@ -67,6 +67,7 @@ import {
     finalize_layout,
     least_plot_pixel_size,
     legend_side_panel_item,
+    type LegendKind,
     masked_hover,
     masked_indices,
     masked_values,
@@ -1478,7 +1479,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     // The series have a legend of their own, and so does each categorical annotation shown in a legend.
     const legends: SidePanelLegend[] = [];
     if (options.series_legend_labels.length > 0) {
-        legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null });
+        legends.push({ title: null, labels: options.series_legend_labels, legend_configuration: null, kind: "traces" });
     }
     legends.push(...annotations_legends(annotations_data, annotations_colors));
 
@@ -1627,7 +1628,10 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     return layout;
 }
 
-/** A legend in the side panel: its title (if any), its labels, and its configuration (if any). */
+/**
+ * A legend in the side panel: its title (if any), its labels, its configuration (if any), and what its entries stand
+ * for.
+ */
 export interface SidePanelLegend {
     /** The title, if any. */
     readonly title: string | null;
@@ -1635,6 +1639,8 @@ export interface SidePanelLegend {
     readonly labels: readonly string[];
     /** The configuration, if any. */
     readonly legend_configuration: LegendConfiguration | null;
+    /** What the entries stand for: the series (`"traces"`), or the colors of an annotation (`"symbols"`). */
+    readonly kind: LegendKind;
 }
 
 /**
@@ -1656,7 +1662,14 @@ export function annotations_legends(
         if (labels.length === 0) {
             return [];
         }
-        return [{ title: annotation_colors.colors_title, labels, legend_configuration: annotation_data.colors.legend }];
+        return [
+            {
+                title: annotation_colors.colors_title,
+                labels,
+                legend_configuration: annotation_data.colors.legend,
+                kind: "symbols",
+            },
+        ];
     });
 }
 
@@ -1731,8 +1744,8 @@ export function set_layout_legends(
     },
 ): void {
     const { side_panel_items, sides_content, font_family } = options;
-    legends.forEach(({ title, labels, legend_configuration }, legend_index) => {
-        set_layout_legend(layout, legend_index + 1, title);
+    legends.forEach(({ title, labels, legend_configuration, kind }, legend_index) => {
+        set_layout_legend(layout, legend_index + 1, title, kind);
         side_panel_items.push(
             legend_side_panel_item({
                 legend: plotly_legend(legend_index + 1),

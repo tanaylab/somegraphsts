@@ -1051,7 +1051,7 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
     }
 
     if (has_legend) {
-        set_layout_legend(layout, 1, null);
+        set_layout_legend(layout, 1, null, "traces");
         const item = legend_side_panel_item({
             legend: plotly_legend(1),
             labels: legend_labels,

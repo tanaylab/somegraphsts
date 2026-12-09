@@ -19,7 +19,7 @@ import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { ArrayHashes, KeyBuilder } from "./keys.ts";
-import { type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
+import { type AxisLine, type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
 
 /** A graph of a kind which is drawn. */
 export type DrawnGraph =
@@ -204,6 +204,8 @@ export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions
  * Other graphs have no labels of points.
  * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index. A trace without
  * hovers has no entry.
+ * @param axis_lines If given, gets the line of each axis of a scatter graph which is drawn across the plot, by the axis
+ * (e.g. `xaxis`). Other graphs have no such lines.
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
@@ -212,8 +214,9 @@ export function graph_to_labeled_figure(
     options: GraphToFigureOptions,
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
+    axis_lines: Map<string, AxisLine> | null = null,
 ): PlotlyFigure {
-    const figure = kind_figure(graph, options, labels, hover_per_trace);
+    const figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
     figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
     return figure;
 }
@@ -224,6 +227,7 @@ function kind_figure(
     options: GraphToFigureOptions,
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
+    axis_lines: Map<string, AxisLine> | null,
 ): PlotlyFigure {
     const placement = options.placement;
     const free_size = options.size ?? null;
@@ -240,7 +244,7 @@ function kind_figure(
         throw new Error("can't draw a graph with a placement, unless it is a HeatmapGraph");
     }
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
-        return scatters_graph_to_figure(graph, free_size, labels, hover_per_trace);
+        return scatters_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines);
     } else if (graph instanceof BarsGraph || graph instanceof SeriesBarsGraph) {
         return any_bars_graph_to_figure(graph, free_size, hover_per_trace);
     } else if (graph instanceof DistributionGraph || graph instanceof DistributionsGraph) {

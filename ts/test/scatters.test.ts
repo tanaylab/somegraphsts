@@ -508,6 +508,21 @@ const EMPTY_COLOR_CASES = [
 ] as const;
 
 describe("graph_to_figure of a points graph", () => {
+    it("puts every edge of a category and its outline in the category's legend group", () => {
+        // The groups of the edges of each fixture, the first of which has several edges.
+        for (const [name, groups] of [
+            ["points.edges.categorical.legend", ["Edges Bar", "Edges Baz", "Edges Foo"]],
+            ["points.edges.categorical.legend.empty", ["Edges ", "Edges Baz", "Edges Foo"]],
+            ["points.edges", ["Edges"]],
+        ] as const) {
+            const figure = graph_to_figure(wire_case_value(read_graph_input(name)) as PointsGraph);
+            const edges = figure.data.filter((trace) => trace["mode"] === "lines");
+            assert.ok(edges.length > 0, name);
+            assert.deepEqual([...new Set(edges.map((trace) => trace["legendgroup"]))].sort(), [...groups], name);
+            assert.ok(edges.filter((trace) => trace["legendgroup"] === groups[0]).length > 1, name);
+        }
+    });
+
     it("titles the figure above the plot", () => {
         const layout = changed_layout((graph) => {
             graph.data.figure_title = "Title";
@@ -1588,6 +1603,21 @@ describe("same_scale_shown_ranges", () => {
         assert.deepEqual(same_scale_ranges(TALL_PLOT, [0, 100], [0, 100]), [
             { minimum: 0, maximum: 100 },
             { minimum: -100, maximum: 100 },
+        ]);
+    });
+
+    it("grows a reversed axis as the same range in increasing order, and keeps it reversed", () => {
+        const reversed_ranges: readonly [Range, Range] = [
+            { minimum: 100, maximum: 0 },
+            { minimum: 0, maximum: 100 },
+        ];
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, FREE_BOUNDS, FREE_BOUNDS, reversed_ranges), [
+            { minimum: 150, maximum: -50 },
+            { minimum: 0, maximum: 100 },
+        ]);
+        assert.deepEqual(same_scale_ranges(WIDE_PLOT, [0, null], FREE_BOUNDS, reversed_ranges), [
+            { minimum: 200, maximum: 0 },
+            { minimum: 0, maximum: 100 },
         ]);
     });
 

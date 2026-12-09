@@ -49,6 +49,15 @@ class StubElement extends StubNode {
     on(): void {
         // Nothing is emitted.
     }
+
+    // The layout which Plotly shows, which has no ranges here.
+    readonly layout = {};
+
+    // The parts of the figure, of which Plotly draws none here.
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
+    querySelectorAll(): readonly unknown[] {
+        return [];
+    }
 }
 
 // The elements of the stub page, by their ids.

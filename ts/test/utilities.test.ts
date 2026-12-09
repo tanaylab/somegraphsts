@@ -721,12 +721,24 @@ describe("plotly_ticks", () => {
 });
 
 describe("the legends", () => {
-    it("are named by their index", () => {
+    it("are named by their index, and take the clicks of their kind", () => {
         assert.equal(plotly_legend(1), "legend");
         assert.equal(plotly_legend(3), "legend3");
         const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
-        set_layout_legend(layout, 2, "Title");
-        assert.deepEqual(layout.legend2, { title: { text: "Title" }, itemdoubleclick: false, tracegroupgap: 0 });
+        set_layout_legend(layout, 2, "Title", "traces");
+        assert.deepEqual(layout.legend2, {
+            title: { text: "Title" },
+            itemdoubleclick: "toggleothers",
+            tracegroupgap: 0,
+        });
+        set_layout_legend(layout, 3, null, "symbols");
+        assert.deepEqual(layout.legend3, {
+            title: null,
+            itemclick: false,
+            itemdoubleclick: false,
+            titleclick: false,
+            tracegroupgap: 0,
+        });
     });
 
     it("are as wide as their labels or their title", () => {
@@ -1291,7 +1303,7 @@ describe("place_side_panel", () => {
         const figure = new FigureConfiguration({ legends_gap: 16 });
         const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 512 });
         const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
-        set_layout_legend(layout, 1, "Title");
+        set_layout_legend(layout, 1, "Title", "traces");
         layout.coloraxis = { colorbar: {} };
         place_side_panel(
             layout,
@@ -1332,7 +1344,7 @@ describe("place_side_panel", () => {
         });
         assert.deepEqual(layout.legend, {
             title: { text: "Title", font: { size: 20, weight: "bold", style: "normal", color: NO_COLOR } },
-            itemdoubleclick: false,
+            itemdoubleclick: "toggleothers",
             tracegroupgap: 0,
             x: 1,
             xanchor: "left",

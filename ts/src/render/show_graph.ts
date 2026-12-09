@@ -1,8 +1,9 @@
 // Showing a graph in a page: loading the bundled fonts its figure uses, drawing its figure with Plotly at the size of
 // an element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
-// pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Also showing why a graph
-// can't be drawn, in a box in the element.
+// pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Drags which start inside
+// the plot area stay there, also over an axis inside it. Also showing why a graph can't be drawn, in a box in the
+// element.
 
 import { HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
@@ -17,7 +18,7 @@ import {
 } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
 import { place_point_labels } from "./label_placement.ts";
-import { are_same_ranges, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
+import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 import { InvalidGraphError } from "./validations.ts";
 
 /**
@@ -142,6 +143,10 @@ type PlotlyEventHandler = (event: never) => void;
 interface PlotlyElement extends HTMLElement {
     readonly data: readonly PlotlyObject[];
     readonly layout: PlotlyObject;
+    // The layout which Plotly computed (internal to Plotly). With the same scale, Plotly may shrink the domain of an
+    // axis. It keeps the shrunk domain here, but not always in the `layout`.
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout?: PlotlyObject;
     on(event_name: string, handler: PlotlyEventHandler): void;
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     removeListener(event_name: string, handler: PlotlyEventHandler): void;
@@ -160,16 +165,145 @@ const ERROR_LAYER_STYLE =
     "color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 
 // A graph which an element shows (see `show_graph`): the plotly.js which drew it, the `uirevision` of its figure, and
-// the function which stops showing it when another graph replaces it. This function removes the figure from the
-// element only if `is_purged`.
+// the function which stops showing it when another graph replaces it. The graph which replaces it removes its figure
+// from the element, if needed (see `DrawRequest`).
 interface ElementGraph {
     readonly plotly: PlotlyLibrary;
     readonly uirevision: string;
-    readonly replace: (is_purged: boolean) => void;
+    readonly replace: () => void;
 }
 
 // The graph which each element shows.
 const shown_graphs = new WeakMap<HTMLElement, ElementGraph>();
+
+// A request to draw in an element (see `request_draw`): the removal of the figure which it shows (by Plotly's `purge`),
+// if any, then the drawing of a figure, if any, fresh (by Plotly's `newPlot`) if `is_fresh`, else over the shown one
+// (by Plotly's `react`).
+interface DrawRequest {
+    readonly purge: (() => void) | null;
+    readonly draw: ((is_fresh: boolean) => Promise<unknown>) | null;
+    readonly is_fresh: boolean;
+}
+
+// The draws of an element: whether one is pending, and the request which waits for it to settle (if any), with the
+// functions which settle the promises of the requests which it merged.
+interface ElementDraws {
+    is_pending: boolean;
+    next: {
+        readonly request: DrawRequest;
+        readonly settles: ((outcome: PromiseSettledResult<unknown>) => void)[];
+    } | null;
+}
+
+// The draws of each element.
+const element_draws = new WeakMap<HTMLElement, ElementDraws>();
+
+// Draw in an element, with at most one call of Plotly pending in it at a time. Plotly may show the ranges of an earlier
+// figure when it is called while another call is pending. A request while a draw is pending waits until it settles.
+// The requests which wait are merged. When the pending draw settles, one draw runs, with the drawing of the latest
+// request (which draws what is shown then). It is fresh if any merged request is fresh. It first removes the shown
+// figure if any merged request removes it. The returned promise settles with the draw which runs the request.
+function request_draw(element: HTMLElement, request: DrawRequest): Promise<unknown> {
+    let draws = element_draws.get(element);
+    if (draws === undefined) {
+        draws = { is_pending: false, next: null };
+        element_draws.set(element, draws);
+    }
+    if (!draws.is_pending) {
+        return run_draw(element, draws, request);
+    }
+    const waiting_draws = draws;
+    return new Promise((resolve, reject) => {
+        const next = waiting_draws.next;
+        const merged: DrawRequest =
+            next === null
+                ? request
+                : {
+                      purge: request.purge ?? next.request.purge,
+                      draw: request.draw,
+                      is_fresh: request.is_fresh || next.request.is_fresh,
+                  };
+        const settle = (outcome: PromiseSettledResult<unknown>): void => {
+            if (outcome.status === "fulfilled") {
+                resolve(outcome.value);
+            } else {
+                const reason: unknown = outcome.reason;
+                reject(reason instanceof Error ? reason : new Error(String(reason)));
+            }
+        };
+        waiting_draws.next = { request: merged, settles: [...(next?.settles ?? []), settle] };
+    });
+}
+
+// Run a request to draw in an element (see `request_draw`), and when it settles, run the request which waits for it, if
+// any. Plotly is called at once.
+function run_draw(element: HTMLElement, draws: ElementDraws, request: DrawRequest): Promise<unknown> {
+    draws.is_pending = true;
+    let drawn: Promise<unknown>;
+    try {
+        request.purge?.();
+        drawn = request.draw === null ? Promise.resolve() : request.draw(request.is_fresh);
+    } catch (error) {
+        drawn = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+    const run_next = (): void => {
+        draws.is_pending = false;
+        const next = draws.next;
+        draws.next = null;
+        if (next !== null) {
+            void run_draw(element, draws, next.request).then(
+                (value: unknown) => {
+                    for (const settle of next.settles) {
+                        settle({ status: "fulfilled", value });
+                    }
+                },
+                (reason: unknown) => {
+                    for (const settle of next.settles) {
+                        settle({ status: "rejected", reason });
+                    }
+                },
+            );
+        }
+    };
+    void drawn.then(run_next, run_next);
+    return drawn;
+}
+
+// The inline visibility of each element which first draws hide (see `hide_element`), and how many of these hide it.
+const hidden_elements = new WeakMap<HTMLElement, { readonly visibility: string; n_hiding_draws: number }>();
+
+// Hide an element (`visibility: hidden`, which keeps its layout) while a first draw draws in it. Returns the function
+// which ends the hiding by this draw, to call once. The element is shown again, with its own inline visibility, once no
+// draw hides it.
+function hide_element(element: HTMLElement): () => void {
+    let hidden = hidden_elements.get(element);
+    if (hidden === undefined) {
+        hidden = { visibility: element.style.visibility, n_hiding_draws: 0 };
+        hidden_elements.set(element, hidden);
+        element.style.visibility = "hidden";
+    }
+    hidden.n_hiding_draws += 1;
+    const element_hidden = hidden;
+    return () => {
+        element_hidden.n_hiding_draws -= 1;
+        if (element_hidden.n_hiding_draws === 0) {
+            hidden_elements.delete(element);
+            element.style.visibility = element_hidden.visibility;
+        }
+    };
+}
+
+// Whether a figure drawn fresh may be drawn again at once, to follow what Plotly shows (see `follow_plotly`). With the
+// same scale, Plotly lengthens the ranges of the figure, which may move the lines of its axes (see `AxisLine`) and the
+// labels of its points.
+function may_follow_fresh_draw(
+    figure: PlotlyFigure,
+    axis_lines: ReadonlyMap<string, AxisLine>,
+    labels: PointLabels,
+): boolean {
+    const y_axis_layout = figure.layout["yaxis"] as PlotlyObject | undefined;
+    return y_axis_layout?.["scaleanchor"] !== undefined && (axis_lines.size > 0 || labels.placed !== null);
+}
 
 // The number of the latest call of `show_graph` on each element, counting from 1.
 const latest_calls = new WeakMap<HTMLElement, number>();
@@ -223,8 +357,9 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  *
  * A double click on the plot resets the axes to the ranges of the figure which Plotly drew first in the element. A
  * graph shown next which resets the view is drawn fresh (see below), so a double click returns to its ranges. A resize
- * keeps the view. After a resize, a double click returns to the ranges of the size the graph was shown at. These
- * differ only for a heatmap with gaps, whose ranges depend on the plot's size.
+ * keeps the view. Each axis which the user zoomed or panned keeps its range, and every other axis shows the range for
+ * the new size. After a resize, a double click returns to the ranges of the size the graph was shown at. The ranges
+ * differ by the size only for a heatmap with gaps.
  *
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
@@ -232,7 +367,16 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
  * points move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a
  * figure drawn again. The labels are placed again only when the size of the data area or the ranges differ from those
- * of their last placement.
+ * of their last placement. An axis which the user reverses (by typing an end into its range box) gets the labels placed
+ * for its reversed range. While an axis shows an empty range (whose ends are equal), the labels stay as they are.
+ *
+ * The line of an axis which is drawn across the plot (at a `MinimumPosition`, a `ZeroPosition` or a `ValuePosition`)
+ * stays at its value of the other axis through a zoom or a pan. While that value is out of view, the line is at the
+ * nearest edge of the plot. The lines move in the same draw as the labels of the points.
+ *
+ * A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis
+ * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
+ * So such an axis can't be dragged by its middle or its ends.
  *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
@@ -253,6 +397,17 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * one stays, dimmed under the error box. It still follows the element's size, and closing it removes the box too. The
  * next call which succeeds removes the box and replaces the graph. The error box of an element which shows no graph is
  * also removed by the next call which succeeds.
+ *
+ * Plotly draws in an element one call at a time, since a call while another is pending may show the ranges of an
+ * earlier figure. A draw which is needed while Plotly draws (e.g. to place the labels again after a zoom, after a
+ * resize, or of a graph shown next) waits until Plotly is done. The draws which wait are done as one, of what is shown
+ * then.
+ *
+ * With the same scale, Plotly lengthens the ranges of a points graph, which may move its labels and the lines of its
+ * axes which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn
+ * fresh, may be drawn again at once. The element is hidden (its inline `visibility` is `hidden`) until then, so the
+ * user sees only the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to
+ * draw, and the call returns.
  *
  * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
  * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
@@ -336,10 +491,13 @@ export async function show_graph_placing_labels(
     };
     // The hover of each trace with hovers in the shown figure, by the trace's (0-based) index.
     const hover_per_trace = new Map<number, TraceHover>();
+    // The line of each axis which is drawn across the plot of the shown figure, by the axis.
+    const axis_lines = new Map<string, AxisLine>();
     const sized_figure = (size: Size): PlotlyFigure => {
         labels.trace_per_label_annotation.clear();
         hover_per_trace.clear();
-        return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace);
+        axis_lines.clear();
+        return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace, axis_lines);
     };
     // The figure which Plotly shows, as it was built. Plotly is only given copies of it (see `plotly_copy`).
     let shown_figure = sized_figure(shown_size);
@@ -350,11 +508,28 @@ export async function show_graph_placing_labels(
     // which keeps the user's view. Otherwise the figure is drawn fresh, so a double click resets the axes to its
     // ranges.
     const is_reacting = replaced_graph?.plotly === plotly && replaced_graph.uirevision === uirevision;
-    replaced_graph?.replace(!is_reacting);
+    replaced_graph?.replace();
     hide_error(element);
-    const drawn = is_reacting
-        ? plotly.react(element, plotly_copy(shown_figure))
-        : plotly.newPlot(element, plotly_copy(shown_figure));
+    // Draw the shown figure, fresh or over the figure which Plotly shows.
+    const draw_figure = (is_fresh: boolean): Promise<unknown> =>
+        is_fresh
+            ? plotly.newPlot(element, plotly_copy(shown_figure))
+            : plotly.react(element, plotly_copy(shown_figure));
+    const replaced_plotly = replaced_graph?.plotly ?? null;
+    // A figure drawn fresh which is drawn again at once (to follow what Plotly shows) is hidden until then, so the user
+    // sees only the second draw.
+    const end_hiding =
+        !is_reacting && may_follow_fresh_draw(shown_figure, axis_lines, labels) ? hide_element(element) : null;
+    const drawn = request_draw(element, {
+        purge:
+            is_reacting || replaced_plotly === null
+                ? null
+                : () => {
+                      replaced_plotly.purge(element);
+                  },
+        draw: draw_figure,
+        is_fresh: !is_reacting,
+    });
     const plotly_element = element as PlotlyElement;
     // Whether the graph is closed, and whether it was closed by another graph which replaced it.
     let is_closed = false;
@@ -390,26 +565,69 @@ export async function show_graph_placing_labels(
         ["plotly_hover", show_hover],
         ["plotly_unhover", hide_hover],
     ];
-    // Draw the shown figure again (e.g. with other annotations), then follow what Plotly shows. A label update reacts
-    // with the figure as it was built, so Plotly keeps the user's zoom and hidden traces (see `plotly_copy`).
-    const draw_again = (): void => {
-        void plotly.react(element, plotly_copy(shown_figure)).then(follow_plotly);
+    // Free the drags which start inside the plot area from the strips of the axes there (see
+    // `free_interior_axis_strips`), unless the graph is closed.
+    const free_strips = (): void => {
+        if (!is_closed) {
+            free_interior_axis_strips(element);
+        }
     };
-    // Place the labels of the points again for the ranges which Plotly shows, and show each label only while Plotly
-    // shows its trace, unless they are so already. Plotly shows other ranges after a zoom, a pan or a reset, and when
-    // it keeps the user's zoom in a figure drawn again. It shows or hides traces after a click on the legend, and when
-    // it keeps the user's hidden traces.
-    const follow_plotly = (): void => {
+    handlers.push(["plotly_relayout", free_strips], ["plotly_afterplot", free_strips]);
+    // Draw the shown figure again (e.g. with other annotations), then follow what Plotly shows. A label update reacts
+    // with the figure as it was built, so Plotly keeps the user's zoom and hidden traces (see `plotly_copy`). The
+    // returned promise settles when this draw, and the draws which follow it, do.
+    const draw_again = (): Promise<void> =>
+        request_draw(element, { purge: null, draw: draw_figure, is_fresh: false }).then(async () => {
+            free_strips();
+            await follow_plotly();
+        });
+    // Place the lines of the axes which are drawn across the plot, and the labels of the points, for the ranges which
+    // Plotly shows. Show each label only while Plotly shows its trace. Draw these changes together, if any. Plotly
+    // shows other ranges after a zoom, a pan or a reset, and when it keeps the user's zoom in a figure drawn again. It
+    // shows or hides traces after a click on the legend, and when it keeps the user's hidden traces. Returns the
+    // promise of the draw of these changes (see `draw_again`), or `null` if nothing changes.
+    const follow_plotly = (): Promise<void> | null => {
+        if (is_closed) {
+            return null;
+        }
+        const positions = moved_axis_lines(
+            axis_lines,
+            shown_figure.layout,
+            plotly_element.layout,
+            plotly_element._fullLayout,
+        );
+        const annotations = followed_annotations();
+        if (positions === null && annotations === null) {
+            return null;
+        }
+        const layout = { ...shown_figure.layout };
+        if (annotations !== null) {
+            layout["annotations"] = annotations;
+        }
+        for (const [axis, position] of positions ?? []) {
+            layout[axis] = { ...(layout[axis] as PlotlyObject), position };
+        }
+        shown_figure = { ...shown_figure, layout };
+        return draw_again();
+    };
+    // The annotations of the labels of the points, placed again for the ranges which Plotly shows, and each shown only
+    // while Plotly shows its trace, if any of them changes.
+    const followed_annotations = (): PlotlyObject[] | null => {
         const placed = labels.placed;
-        if (is_closed || placed === null) {
-            return;
+        if (placed === null) {
+            return null;
         }
         const shown_annotations = shown_figure.layout["annotations"] as readonly PlotlyObject[];
         // The annotations to show instead, if any change.
         let annotations: PlotlyObject[] | null = null;
         const xs_range = labels_range(plotly_element.layout, "xaxis");
         const ys_range = labels_range(plotly_element.layout, "yaxis");
-        if (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range)) {
+        // The labels stay as they are placed while an axis shows an empty range, which has no place for them.
+        if (
+            xs_range !== null &&
+            ys_range !== null &&
+            (!are_same_ranges(placed.xs_range, xs_range) || !are_same_ranges(placed.ys_range, ys_range))
+        ) {
             labels.shown_ranges = [xs_range, ys_range];
             const options = { ...figure_options, size: shown_size };
             const placed_annotations = point_labels_annotations(graph, options, labels, shown_annotations);
@@ -426,12 +644,13 @@ export async function show_graph_placing_labels(
                 annotations[annotation_index] = { ...annotation, visible: is_shown };
             }
         }
-        if (annotations !== null) {
-            shown_figure = { ...shown_figure, layout: { ...shown_figure.layout, annotations } };
-            draw_again();
-        }
+        return annotations;
     };
-    handlers.push(["plotly_restyle", follow_plotly], ["plotly_relayout", follow_plotly]);
+    // Follow what Plotly shows after an event of Plotly. An invalid figure which Plotly shows throws here.
+    const follow_plotly_event = (): void => {
+        void follow_plotly();
+    };
+    handlers.push(["plotly_restyle", follow_plotly_event], ["plotly_relayout", follow_plotly_event]);
     for (const [event_name, handler] of handlers) {
         plotly_element.on(event_name, handler);
     }
@@ -444,9 +663,11 @@ export async function show_graph_placing_labels(
         if (size.width !== shown_size.width || size.height !== shown_size.height) {
             shown_size = size;
             hide_hover();
-            shown_figure = sized_figure(size);
-            shown_figure.layout["uirevision"] = uirevision;
-            draw_again();
+            const resized_figure = sized_figure(size);
+            resized_figure.layout["uirevision"] = uirevision;
+            keep_user_ranges(resized_figure.layout, shown_figure.layout, plotly_element.layout);
+            shown_figure = resized_figure;
+            void draw_again();
         }
     };
     const observer = new ResizeObserver(() => {
@@ -465,15 +686,21 @@ export async function show_graph_placing_labels(
             plotly_element.removeListener(event_name, handler);
         }
         if (is_purged) {
-            plotly.purge(element);
+            void request_draw(element, {
+                purge: () => {
+                    plotly.purge(element);
+                },
+                draw: null,
+                is_fresh: false,
+            });
         }
     };
     const element_graph: ElementGraph = {
         plotly,
         uirevision,
-        replace: (is_purged) => {
+        replace: () => {
             is_replaced = true;
-            stop(is_purged);
+            stop(false);
         },
     };
     shown_graphs.set(element, element_graph);
@@ -492,14 +719,23 @@ export async function show_graph_placing_labels(
     };
     try {
         await drawn;
+        free_strips();
+        const followed = follow_plotly();
+        // A hidden figure is shown once it is drawn again, if it is.
+        if (end_hiding !== null && followed !== null) {
+            await followed;
+        } else {
+            void followed;
+        }
     } catch (error) {
         // Another graph may have replaced this one while Plotly drew it.
         if (shown_graphs.get(element) === element_graph) {
             shown_graph.close();
         }
         throw error;
+    } finally {
+        end_hiding?.();
     }
-    follow_plotly();
     return shown_graph;
 }
 
@@ -639,6 +875,70 @@ function copied_objects(value: unknown, is_array_copied: boolean): unknown {
     );
 }
 
+// The keys of the axes of a Plotly layout.
+const PLOTLY_AXIS_KEY = /^[xy]axis\d*$/;
+
+// Keep the range of each axis which the user zoomed or panned, in a figure built again for another size. Such an axis
+// shows another range in Plotly's `layout` than in the `shown_layout`, and the built `layout` gets the shown range for
+// it. Plotly keeps an end of the user's range only where the figure's range has the same end as before, so this keeps
+// the user's range. Every other axis gets the range built for the new size.
+function keep_user_ranges(layout: PlotlyObject, shown_layout: PlotlyObject, plotly_layout: PlotlyObject): void {
+    for (const [axis, axis_layout] of Object.entries(layout)) {
+        if (!PLOTLY_AXIS_KEY.test(axis)) {
+            continue;
+        }
+        const shown_range = (shown_layout[axis] as PlotlyObject | undefined)?.["range"];
+        const plotly_range = (plotly_layout[axis] as PlotlyObject | undefined)?.["range"];
+        if (
+            Array.isArray(shown_range) &&
+            Array.isArray(plotly_range) &&
+            (shown_range[0] !== plotly_range[0] || shown_range[1] !== plotly_range[1])
+        ) {
+            (axis_layout as PlotlyObject)["range"] = [...(shown_range as unknown[])];
+        }
+    }
+}
+
+// The positions which a zoom or a pan moves the lines of the axes drawn across the plot to (see `AxisLine`), by the
+// axis, or `null` if none moves. A line stays at its value of the other axis. That value is at its fraction of the
+// range which Plotly shows on the other axis (in its `plotly_layout`), along the domain of the other axis which Plotly
+// computed (in its `plotly_full_layout`, if any, else in its `plotly_layout`). A value outside the range puts the line
+// at the nearest edge of the plot. A line stays where it is while the other axis shows an empty range, or no range. A
+// position moves only if it differs from the one in the `shown_layout` by more than a rounding error.
+function moved_axis_lines(
+    axis_lines: ReadonlyMap<string, AxisLine>,
+    shown_layout: PlotlyObject,
+    plotly_layout: PlotlyObject,
+    plotly_full_layout: PlotlyObject | undefined,
+): Map<string, number> | null {
+    let positions: Map<string, number> | null = null;
+    for (const [axis, line] of axis_lines) {
+        const other_axis_layout = plotly_layout[line.other_axis] as PlotlyObject | undefined;
+        const other_axis_full_layout = plotly_full_layout?.[line.other_axis] as PlotlyObject | undefined;
+        const range = other_axis_layout?.["range"];
+        if (!Array.isArray(range) || typeof range[0] !== "number" || typeof range[1] !== "number") {
+            continue;
+        }
+        const [start, end] = range as unknown as readonly [number, number];
+        if (start === end) {
+            continue;
+        }
+        const [low, high] = (other_axis_full_layout?.["domain"] ??
+            other_axis_layout?.["domain"] ?? [0, 1]) as readonly [number, number];
+        const fraction = Math.min(Math.max((line.value - start) / (end - start), 0), 1);
+        const position = low + fraction * (high - low);
+        const shown_position = (shown_layout[axis] as PlotlyObject)["position"] as number;
+        if (Math.abs(position - shown_position) > POSITION_TOLERANCE) {
+            positions ??= new Map();
+            positions.set(axis, position);
+        }
+    }
+    return positions;
+}
+
+// The largest difference between positions of an axis line (as fractions of the plot) which is a rounding error.
+const POSITION_TOLERANCE = 1e-9;
+
 // The range which an axis shows in Plotly's `layout`. Plotly keeps it there, also when it computes it (autorange).
 function layout_axis_range(layout: PlotlyObject, axis: string): readonly [number, number] {
     const range = (layout[axis] as PlotlyObject | undefined)?.["range"];
@@ -648,14 +948,13 @@ function layout_axis_range(layout: PlotlyObject, axis: string): readonly [number
     return [range[0], range[1]];
 }
 
-// The (scaled) range which an axis of a points graph shows in Plotly's `layout`, to place the labels of the points for.
-// The axes of a points graph aren't reversed.
-function labels_range(layout: PlotlyObject, axis: string): Range {
+// The (scaled) range which an axis of a points graph shows in Plotly's `layout`, to place the labels of the points for,
+// from the left (or the bottom) of the plot area to its right (or its top). The user may reverse an axis (by typing an
+// end into its range box), so its `minimum` is above its `maximum` (see `PointLabels`). An empty range (whose ends are
+// equal) is `null`.
+function labels_range(layout: PlotlyObject, axis: string): Range | null {
     const [minimum, maximum] = layout_axis_range(layout, axis);
-    if (!(minimum < maximum)) {
-        throw new Error(`can't place the labels of the points for an empty or reversed range of the Plotly ${axis}`);
-    }
-    return { minimum, maximum };
+    return minimum === maximum ? null : { minimum, maximum };
 }
 
 // Whether some labels of points (by the indices of their annotations) have the same offsets in two lists of
@@ -675,6 +974,30 @@ function are_same_offsets(
         }
     }
     return true;
+}
+
+// The CSS selector of the strips which Plotly draws to drag the middle or an end of an axis.
+const AXIS_STRIPS_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
+
+// Let the drags which start inside the plot area of a subplot zoom, pan or select there, also over the strip which
+// drags an axis inside it. This is a workaround of Plotly, which has no option for it, so it relies on the classes of
+// the parts which Plotly draws. Plotly puts the strip of an axis beside the axis' line, also when the line is inside
+// the plot area (e.g. at the other axis' zero), so a drag which starts on the strip drags only that axis. Each strip of
+// a subplot (a `.draglayer > g`) which overlaps the subplot's plot area (its `.nsewdrag`) by more than a pixel in both
+// directions takes no events of the mouse. Every other strip takes them as Plotly sets. The handles of the corners
+// stay as they are.
+function free_interior_axis_strips(element: HTMLElement): void {
+    for (const subplot of element.querySelectorAll(".draglayer > g")) {
+        const plot_area = subplot.querySelector(".nsewdrag")?.getBoundingClientRect();
+        for (const strip of subplot.querySelectorAll<SVGElement>(AXIS_STRIPS_SELECTOR)) {
+            const box = strip.getBoundingClientRect();
+            const is_inside =
+                plot_area !== undefined &&
+                Math.min(box.right, plot_area.right) - Math.max(box.left, plot_area.left) > 1 &&
+                Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
+            strip.style.pointerEvents = is_inside ? "none" : "";
+        }
+    }
 }
 
 // The layer of the hover labels of the figure Plotly drew in an element.

@@ -1,0 +1,2075 @@
+// The interactions which Plotly offers on the figures which `show_graph` draws, done by the real mouse and keyboard:
+// the mode bar's buttons, drags in the plot and on the axes, double clicks, the mouse wheel, the axes' range boxes,
+// clicks on the legends, hovers and selections. Each test also checks that the page logs no errors, and that the figure
+// settles after each interaction. The tests whose titles have `@gate` are the gate's tier: a few tests, which do
+// several interactions each, in one page. The other tests are the full matrix of the interactions and the graphs.
+import "../test/plotly_globals.ts";
+
+import { readFileSync } from "node:fs";
+
+import { expect, type Page, test } from "@playwright/test";
+
+import type * as somegraphs_module from "../src/index.ts";
+import type { PlotlyPointNumber, TraceHover } from "../src/render/common.ts";
+import { graph_to_labeled_figure } from "../src/render/graphs.ts";
+import { set_text_measurer } from "../src/render/text_widths.ts";
+import { HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import { read_graph_input, read_placement_input, wire_case_value } from "../test/parity_fixtures.ts";
+import {
+    click_legend_entry,
+    double_click_plot,
+    DOUBLE_CLICK_WAIT,
+    drag_plot,
+    drawn_annotations,
+    edit_background,
+    edit_labeled_categories,
+    edited_message,
+    expect_labels_placed_for,
+    hover_cell,
+    hover_point,
+    type InputEdit,
+    length_text_width,
+    page_message,
+    plot_area_box,
+    plotly_calls,
+    resize_element,
+    scaled_range,
+    show_again,
+    show_fixture,
+    shown_labels,
+    TEST_ELEMENT_ID,
+    type TestWindow,
+    traces_visibility,
+    wait_label,
+} from "./page_tools.ts";
+
+// Where the mouse hovers to show a hover: a drawn point or bar of a trace (see `hover_point`), a point on the line of a
+// trace (see `hover_line_point`), or a cell of a heatmap (see `hover_cell`).
+type HoverTarget =
+    | { readonly kind: "point"; readonly trace: number; readonly point: number }
+    | { readonly kind: "line"; readonly trace: number; readonly point: number }
+    | { readonly kind: "cell"; readonly row: number; readonly column: number };
+
+// A graph the tests act on: a description, its fixture, an edit of its wire case (if any), where to hover it, whether
+// Plotly can select its points, its labels of points (none, placed for the ranges of its axes, or placed for the
+// lengthened ranges of the same scale), and whether lines of its axes are drawn across the plot (which follow a zoom
+// or a pan).
+interface GraphCase {
+    readonly description: string;
+    readonly fixture: string;
+    readonly edit: InputEdit | null;
+    readonly hover: HoverTarget;
+    readonly is_selectable: boolean;
+    readonly labels: "none" | "placed" | "same_scale";
+    readonly has_axis_lines: boolean;
+}
+
+// The graphs of the tests of each interaction, one of each kind.
+const GRAPH_CASES: readonly GraphCase[] = [
+    {
+        description: "a points graph with labels",
+        fixture: "points.labels.categorical",
+        edit: edit_labeled_categories,
+        hover: { kind: "point", trace: 1, point: 1 },
+        is_selectable: true,
+        labels: "placed",
+        has_axis_lines: true,
+    },
+    {
+        description: "a same_scale points graph with labels",
+        fixture: "points.labels.same_scale",
+        edit: null,
+        hover: { kind: "point", trace: 0, point: 3 },
+        is_selectable: true,
+        labels: "same_scale",
+        has_axis_lines: true,
+    },
+    {
+        description: "a lines graph",
+        fixture: "lines.hovers.lines",
+        edit: null,
+        hover: { kind: "line", trace: 0, point: 5 },
+        is_selectable: false,
+        labels: "none",
+        has_axis_lines: true,
+    },
+    {
+        description: "a bars graph",
+        fixture: "bars.vertical.hovers",
+        edit: null,
+        hover: { kind: "point", trace: 0, point: 2 },
+        is_selectable: true,
+        labels: "none",
+        has_axis_lines: false,
+    },
+    {
+        description: "a series bars graph",
+        fixture: "series_bars.vertical.hovers.both",
+        edit: null,
+        hover: { kind: "point", trace: 0, point: 3 },
+        is_selectable: true,
+        labels: "none",
+        has_axis_lines: false,
+    },
+    {
+        description: "a distribution graph",
+        fixture: "distribution.hovers.box_outliers",
+        edit: null,
+        hover: { kind: "point", trace: 0, point: 0 },
+        is_selectable: false,
+        labels: "none",
+        has_axis_lines: false,
+    },
+    {
+        description: "a distributions graph",
+        fixture: "distributions.hovers",
+        edit: null,
+        hover: { kind: "line", trace: 0, point: 10 },
+        is_selectable: false,
+        labels: "none",
+        has_axis_lines: false,
+    },
+    {
+        description: "a heatmap with names",
+        fixture: "heatmap.names",
+        edit: null,
+        hover: { kind: "cell", row: 0, column: 0 },
+        is_selectable: false,
+        labels: "none",
+        has_axis_lines: false,
+    },
+    {
+        description: "a heatmap with a dendrogram",
+        fixture: "heatmap.names.alternate.dendogram",
+        edit: null,
+        hover: { kind: "cell", row: 1, column: 1 },
+        is_selectable: false,
+        labels: "none",
+        has_axis_lines: false,
+    },
+    {
+        description: "a heatmap with gaps",
+        fixture: "heatmap.hovers.both.gaps",
+        edit: null,
+        hover: { kind: "cell", row: 0, column: 0 },
+        is_selectable: false,
+        labels: "none",
+        has_axis_lines: false,
+    },
+];
+
+// The size of the element which shows the graph.
+const ELEMENT_SIZE = { width: 640, height: 480 } as const;
+
+// The time to wait for the figure to settle, in milliseconds. It is longer than Plotly's delay of a click on the legend
+// (its `doubleClickDelay` is 500), after which the click hides or shows the trace. A figure which settled draws nothing
+// in a second wait as long.
+const SETTLE_WAIT = 750;
+
+// The title of each button of the mode bar of a cartesian figure, by its role.
+const BUTTONS = {
+    download: "Download plot as a PNG",
+    share: "Share chart...",
+    zoom: "Zoom",
+    pan: "Pan",
+    box_select: "Box Select",
+    lasso_select: "Lasso Select",
+    zoom_in: "Zoom in",
+    zoom_out: "Zoom out",
+    autoscale: "Autoscale",
+    reset: "Reset axes",
+} as const;
+
+// The bytes which every PNG file starts with.
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+// Each test shows its graph in a page of its own, so the tests of this file run in parallel.
+test.describe.configure({ mode: "parallel" });
+
+// The errors which the page of each test logged: its uncaught errors, and the errors of its console.
+const page_errors = new WeakMap<Page, string[]>();
+
+test.beforeEach(({ page }) => {
+    const errors: string[] = [];
+    page_errors.set(page, errors);
+    page.on("pageerror", (error) => {
+        errors.push(`page error: ${error.message}`);
+    });
+    page.on("console", (message) => {
+        if (message.type() === "error") {
+            errors.push(`console error: ${message.text()}`);
+        }
+    });
+});
+
+// Each test ends with no errors in its page.
+test.afterEach(async ({ page }) => {
+    expect(page_errors.get(page)).toEqual([]);
+    expect(await overlapping_calls(page)).toEqual([]);
+});
+
+// The calls of plotly.js which started while an earlier one was pending (see `listen_to_plotly`).
+async function overlapping_calls(page: Page): Promise<string[]> {
+    return page.evaluate(() => (window as unknown as { plotly_overlaps?: string[] }).plotly_overlaps ?? []);
+}
+
+// The handler of a Plotly event, whose argument depends on the event.
+type PlotlyEventHandler = (event: never) => void;
+
+// An element which Plotly drew a figure in, as the emitter of its events.
+interface PlotlyEmitter {
+    on(event_name: string, handler: PlotlyEventHandler): void;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    removeListener(event_name: string, handler: PlotlyEventHandler): void;
+}
+
+// A point of a Plotly hover or selection event: the (0-based) index of its trace, its number in its trace, its x and
+// y, its custom data, and its trace with Plotly's defaults.
+interface PlotlyEventPoint {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly curveNumber: number;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly pointNumber: PlotlyPointNumber;
+    readonly x: number;
+    readonly y: number;
+    readonly customdata?: unknown;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly fullData: { readonly xaxis: string; readonly yaxis: string };
+}
+
+// A point which a selection selected: the (0-based) index of its trace, its number in its trace, its x and y, its
+// custom data, and the ids of the axes of its trace.
+interface SelectedPoint {
+    readonly curve_number: number;
+    readonly point_number: PlotlyPointNumber;
+    readonly x: number;
+    readonly y: number;
+    readonly customdata: unknown;
+    readonly xaxis: string;
+    readonly yaxis: string;
+}
+
+// What Plotly's events told the test: the number of full plots (`plotly_afterplot`), relayouts and restyles, the
+// (0-based) index of the trace and the number of the last hovered point, the points of each selection, and the number
+// of deselections.
+interface PlotlyEvents {
+    n_plots: number;
+    n_relayouts: number;
+    n_restyles: number;
+    hovered: readonly [number, PlotlyPointNumber] | null;
+    selections: SelectedPoint[][];
+    n_deselections: number;
+}
+
+// The page's window, with what Plotly's events told the test, and the test's handlers of these events.
+interface EventsWindow extends TestWindow {
+    plotly_events?: PlotlyEvents;
+    plotly_handlers?: Readonly<Record<string, PlotlyEventHandler>>;
+    plotly_overlaps?: string[];
+}
+
+// Listen to Plotly's events in the element which shows the graph. A figure drawn fresh (by `purge` and `newPlot`) has
+// no listeners, so this is done again after each graph shown fresh. It is done once for each event. Also record each
+// call of plotly.js (`newPlot`, `react`, `relayout` or `purge`) which starts while the promise of an earlier one is
+// pending, from now on.
+async function listen_to_plotly(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const test_window = window as unknown as EventsWindow;
+        if (test_window.plotly_overlaps === undefined) {
+            const overlaps: string[] = [];
+            test_window.plotly_overlaps = overlaps;
+            const plotly = test_window.Plotly as unknown as Record<string, (...args: unknown[]) => unknown>;
+            let n_pending = 0;
+            for (const call_name of ["newPlot", "react", "relayout", "purge"]) {
+                const call = (plotly[call_name] as (...args: unknown[]) => unknown).bind(plotly);
+                plotly[call_name] = (...args: unknown[]): unknown => {
+                    if (n_pending > 0) {
+                        overlaps.push(`${call_name} while ${String(n_pending)} pending`);
+                    }
+                    const result = call(...args);
+                    if (result instanceof Promise) {
+                        n_pending += 1;
+                        const done = (): void => {
+                            n_pending -= 1;
+                        };
+                        void result.then(done, done);
+                    }
+                    return result;
+                };
+            }
+        }
+        const events = (test_window.plotly_events ??= {
+            n_plots: 0,
+            n_relayouts: 0,
+            n_restyles: 0,
+            hovered: null,
+            selections: [],
+            n_deselections: 0,
+        });
+        const handlers = (test_window.plotly_handlers ??= {
+            plotly_afterplot: () => {
+                events.n_plots += 1;
+            },
+            plotly_relayout: () => {
+                events.n_relayouts += 1;
+            },
+            plotly_restyle: () => {
+                events.n_restyles += 1;
+            },
+            plotly_hover: (event: { readonly points: readonly PlotlyEventPoint[] }) => {
+                const point = event.points[0];
+                events.hovered = point === undefined ? null : [point.curveNumber, point.pointNumber];
+            },
+            plotly_selected: (event: { readonly points: readonly PlotlyEventPoint[] } | undefined) => {
+                events.selections.push(
+                    (event?.points ?? []).map((point) => ({
+                        curve_number: point.curveNumber,
+                        point_number: point.pointNumber,
+                        x: point.x,
+                        y: point.y,
+                        customdata: point.customdata ?? null,
+                        xaxis: point.fullData.xaxis,
+                        yaxis: point.fullData.yaxis,
+                    })),
+                );
+            },
+            plotly_deselect: () => {
+                events.n_deselections += 1;
+            },
+        });
+        const element = test_window.test_state.element as unknown as PlotlyEmitter;
+        for (const [event_name, handler] of Object.entries(handlers)) {
+            element.removeListener(event_name, handler);
+            element.on(event_name, handler);
+        }
+    });
+}
+
+// What Plotly's events told the test so far.
+async function plotly_events(page: Page): Promise<PlotlyEvents> {
+    return page.evaluate(() => {
+        const events = (window as unknown as EventsWindow).plotly_events;
+        if (events === undefined) {
+            throw new Error("no listeners of Plotly's events");
+        }
+        return events;
+    });
+}
+
+// What drew the figure so far: the calls of plotly.js, and Plotly's full plots, relayouts and restyles.
+interface DrawCounts {
+    readonly n_calls: number;
+    readonly n_plots: number;
+    readonly n_relayouts: number;
+    readonly n_restyles: number;
+}
+
+// What drew the figure so far.
+async function draw_counts(page: Page): Promise<DrawCounts> {
+    const events = await plotly_events(page);
+    return {
+        n_calls: (await plotly_calls(page)).length,
+        n_plots: events.n_plots,
+        n_relayouts: events.n_relayouts,
+        n_restyles: events.n_restyles,
+    };
+}
+
+// Expect the figure to settle after an interaction: after a wait, nothing draws it during a second wait. Since the
+// counts `before` the interaction, the page called plotly.js at most `most_calls` times, and Plotly emitted at most one
+// relayout and one restyle.
+async function expect_settled(page: Page, before: DrawCounts, most_calls: number): Promise<void> {
+    await page.waitForTimeout(SETTLE_WAIT);
+    const settled = await draw_counts(page);
+    await page.waitForTimeout(SETTLE_WAIT);
+    expect(await draw_counts(page)).toEqual(settled);
+    expect(settled.n_calls - before.n_calls).toBeLessThanOrEqual(most_calls);
+    expect(settled.n_relayouts - before.n_relayouts).toBeLessThanOrEqual(1);
+    expect(settled.n_restyles - before.n_restyles).toBeLessThanOrEqual(1);
+}
+
+// The names of the calls of plotly.js after the first `n_calls`.
+async function call_names_after(page: Page, n_calls: number): Promise<string[]> {
+    return (await plotly_calls(page)).slice(n_calls).map(([name]) => name);
+}
+
+// Resize the element which shows the graph, wait until the figure is drawn again for the new size, and expect it to
+// settle, after at most `most_new_calls` calls of plotly.js.
+async function resize_and_settle(page: Page, most_new_calls: number): Promise<void> {
+    const before = await draw_counts(page);
+    await resize_element(page, { width: 700, height: 500 });
+    await expect.poll(async () => (await plotly_calls(page)).length).toBeGreaterThan(before.n_calls);
+    await expect_settled(page, before, most_new_calls);
+}
+
+// The most calls of plotly.js which an interaction with the view makes: one which places the labels and the lines of
+// the axes again, if any.
+function most_calls(graph_case: GraphCase): number {
+    return graph_case.labels === "none" && !graph_case.has_axis_lines ? 0 : 1;
+}
+
+// The edits of the wire case of the graph which the page of each test shows, after the edit of its case (if any).
+const shown_edits = new WeakMap<Page, InputEdit[]>();
+
+// Show the graph of a case in a new element, measuring texts by their lengths, and listen to Plotly's events.
+async function show_case(page: Page, graph_case: GraphCase): Promise<void> {
+    const edit = graph_case.edit;
+    await show_fixture(page, graph_case.fixture, ELEMENT_SIZE, {
+        ...(edit === null ? {} : { edit_input: edit }),
+        is_measured_by_length: true,
+    });
+    shown_edits.set(page, []);
+    await listen_to_plotly(page);
+}
+
+// Show the graph of a case again in its element, after another edit of its wire case (see `show_again`), and listen to
+// Plotly's events. The graph keeps the earlier edits.
+async function show_case_again(page: Page, graph_case: GraphCase, edit: InputEdit): Promise<void> {
+    const shown = [...(shown_edits.get(page) ?? []), edit];
+    shown_edits.set(page, shown);
+    const edits = graph_case.edit === null ? shown : [graph_case.edit, ...shown];
+    const placement_message = graph_case.fixture.startsWith("heatmap")
+        ? page_message(read_placement_input(graph_case.fixture))
+        : null;
+    expect(await show_again(page, edited_message(graph_case.fixture, edits), placement_message)).toBeNull();
+    await listen_to_plotly(page);
+}
+
+// The number of data edits so far (see `data_edit`).
+let n_data_edits = 0;
+
+// An edit of the data of a fixture: a title of its figure which no earlier data edit gave. So showing it again resets
+// the view, and draws it fresh.
+function data_edit(): InputEdit {
+    n_data_edits += 1;
+    const title = `Title ${String(n_data_edits)}`;
+    return (input) => {
+        (input.value as { readonly data: { figure_title: string | null } }).data.figure_title = title;
+    };
+}
+
+// The graph of a case, as the tests in Node read it.
+function case_graph(graph_case: GraphCase): somegraphs_module.DrawnGraph {
+    const input = read_graph_input(graph_case.fixture);
+    graph_case.edit?.(input);
+    return wire_case_value(input) as somegraphs_module.DrawnGraph;
+}
+
+// The range of each axis which the figure shows, by the axis' name (e.g. `xaxis2`). Plotly writes into the layout the
+// ranges which it computes.
+async function shown_ranges(page: Page): Promise<Record<string, readonly [number, number]>> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as {
+            readonly layout: Record<string, { readonly range?: readonly [number, number] } | undefined>;
+        };
+        const ranges: Record<string, readonly [number, number]> = {};
+        for (const [key, axis] of Object.entries(element.layout)) {
+            const range = axis?.range;
+            if (/^[xy]axis\d*$/.test(key) && range !== undefined) {
+                ranges[key] = [range[0], range[1]];
+            }
+        }
+        return ranges;
+    });
+}
+
+// The range which an axis shows.
+async function axis_range(page: Page, axis: string): Promise<readonly [number, number]> {
+    const range = (await shown_ranges(page))[axis];
+    if (range === undefined) {
+        throw new Error(`no range of the ${axis}`);
+    }
+    return range;
+}
+
+// The span of a range.
+function span(range: readonly [number, number]): number {
+    return range[1] - range[0];
+}
+
+// Expect a range to be within a tiny fraction of its span of the expected one.
+function expect_close_range(range: readonly [number, number], expected_range: readonly [number, number]): void {
+    const tolerance = 1e-6 * Math.abs(span(expected_range));
+    expect(Math.abs(range[0] - expected_range[0])).toBeLessThanOrEqual(tolerance);
+    expect(Math.abs(range[1] - expected_range[1])).toBeLessThanOrEqual(tolerance);
+}
+
+// Expect the main axes (`xaxis` and `yaxis`) to show the ranges they showed before.
+async function expect_ranges_of(page: Page, ranges: Record<string, readonly [number, number]>): Promise<void> {
+    for (const axis of ["xaxis", "yaxis"]) {
+        expect_close_range(await axis_range(page, axis), ranges[axis] ?? [Number.NaN, Number.NaN]);
+    }
+}
+
+// Expect the labels of the points of a case (if any) to be placed for the ranges which the axes show. The labels of a
+// graph with the same scale are placed for the ranges which Plotly lengthens, which the tests of `show_graph` check.
+async function expect_labels_follow(page: Page, graph_case: GraphCase): Promise<void> {
+    if (graph_case.labels !== "placed") {
+        return;
+    }
+    const graph = case_graph(graph_case);
+    if (!(graph instanceof PointsGraph)) {
+        throw new Error(`not a points graph: ${graph_case.fixture}`);
+    }
+    const shown = await shown_labels(page);
+    expect_labels_placed_for(graph, shown, [scaled_range(shown.xs_range), scaled_range(shown.ys_range)]);
+}
+
+// An element which Plotly drew a figure in, with the internals of Plotly which place the points of the traces.
+interface PlotlyPlaceInternals {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullData: readonly {
+        readonly type: string;
+        readonly mode?: string;
+        readonly visible: unknown;
+        readonly x: ArrayLike<number>;
+        readonly y: ArrayLike<number>;
+        readonly xaxis: string;
+        readonly yaxis: string;
+    }[];
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout: Readonly<
+        Record<string, { readonly _offset: number; readonly d2p: (value: number) => number } | undefined>
+    >;
+}
+
+// Move the mouse to a (0-based) point of the line of a trace (of a 0-based index). This uses Plotly's internals, which
+// place the points.
+async function hover_line_point(page: Page, trace_index: number, point_index: number): Promise<void> {
+    const place = await page.evaluate(
+        ([trace_number, point]) => {
+            const element = (window as unknown as TestWindow).test_state.element;
+            const internals = element as unknown as PlotlyPlaceInternals;
+            const trace = internals._fullData[trace_number];
+            if (trace === undefined) {
+                throw new Error(`no trace ${String(trace_number)}`);
+            }
+            const x_axis = internals._fullLayout[`xaxis${trace.xaxis.slice(1)}`];
+            const y_axis = internals._fullLayout[`yaxis${trace.yaxis.slice(1)}`];
+            if (x_axis === undefined || y_axis === undefined) {
+                throw new Error("no axes of the trace");
+            }
+            const box = element.getBoundingClientRect();
+            return {
+                x: box.left + element.clientLeft + x_axis._offset + x_axis.d2p(trace.x[point] as number),
+                y: box.top + element.clientTop + y_axis._offset + y_axis.d2p(trace.y[point] as number),
+            };
+        },
+        [trace_index, point_index] as const,
+    );
+    await page.mouse.move(place.x, place.y);
+}
+
+// Move the mouse to where a case is hovered.
+async function hover_target(page: Page, target: HoverTarget): Promise<void> {
+    switch (target.kind) {
+        case "point":
+            await hover_point(page, target.trace, target.point);
+            break;
+        case "line":
+            await hover_line_point(page, target.trace, target.point);
+            break;
+        case "cell":
+            await hover_cell(page, target.row, target.column);
+            break;
+    }
+}
+
+// The hover text which the page shows for a point (by its number) of a trace (by its 0-based index) of the graph of a
+// case, as the renderer builds it in Node.
+function expected_hover_text(graph_case: GraphCase, trace_index: number, point_number: PlotlyPointNumber): string {
+    set_text_measurer(length_text_width);
+    const graph = case_graph(graph_case);
+    const options =
+        graph instanceof HeatmapGraph
+            ? {
+                  placement: wire_case_value(
+                      read_placement_input(graph_case.fixture),
+                  ) as somegraphs_module.HeatmapGraphPlacement,
+              }
+            : {};
+    const hover_per_trace = new Map<number, TraceHover>();
+    graph_to_labeled_figure(graph, { ...options, size: ELEMENT_SIZE }, null, hover_per_trace);
+    const trace_hover = hover_per_trace.get(trace_index);
+    if (trace_hover === undefined) {
+        throw new Error(`no hovers of the trace ${String(trace_index)} of ${graph_case.fixture}`);
+    }
+    return trace_hover(point_number).text;
+}
+
+// The text of the hover label which the figure shows, as Plotly keeps it in the label.
+async function shown_hover_text(page: Page): Promise<string | null> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return (
+            element.querySelector("g.hoverlayer g.hovertext [data-unformatted]")?.getAttribute("data-unformatted") ??
+            null
+        );
+    });
+}
+
+// Expect hovering where a case is hovered to show the hover of the hovered point, as the renderer builds it.
+async function expect_hover(page: Page, graph_case: GraphCase): Promise<void> {
+    await page.mouse.move(0, 0);
+    await wait_label(page, false);
+    await page.evaluate(() => {
+        const events = (window as unknown as EventsWindow).plotly_events;
+        if (events !== undefined) {
+            events.hovered = null;
+        }
+    });
+    await hover_target(page, graph_case.hover);
+    await wait_label(page, true);
+    const hovered = (await plotly_events(page)).hovered;
+    if (hovered === null) {
+        throw new Error("no hovered point");
+    }
+    expect(await shown_hover_text(page)).toBe(expected_hover_text(graph_case, hovered[0], hovered[1]));
+    await page.mouse.move(0, 0);
+    await wait_label(page, false);
+}
+
+// The titles of the buttons of the mode bar, in their order, with the title of Plotly's logo last.
+async function modebar_titles(page: Page): Promise<string[]> {
+    return page.evaluate((element_id) => {
+        const element = document.getElementById(element_id);
+        return [...(element?.querySelectorAll(".modebar [data-title]") ?? [])].map(
+            (button) => button.getAttribute("data-title") ?? "",
+        );
+    }, TEST_ELEMENT_ID);
+}
+
+// Click a button of the mode bar, by its title. The mouse moves over the figure first, which shows the mode bar.
+async function click_modebar(page: Page, title: string): Promise<void> {
+    const box = await plot_area_box(page);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="${title}"]`).click();
+}
+
+// The drag mode of the figure, as Plotly uses it.
+async function drag_mode(page: Page): Promise<string> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as {
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+            readonly _fullLayout: { readonly dragmode: string };
+        };
+        return element._fullLayout.dragmode;
+    });
+}
+
+// The box of a dragger of the main subplot (`xy`), by its class: `nsewdrag` covers the plot area, `ewdrag` and `nsdrag`
+// the middles of the x and y axes, and `wdrag`, `edrag`, `sdrag` and `ndrag` their ends.
+async function dragger_box(
+    page: Page,
+    dragger: string,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+    const box = await page.locator(`#${TEST_ELEMENT_ID} .draglayer .xy .${dragger}`).boundingBox();
+    if (box === null) {
+        throw new Error(`no ${dragger}`);
+    }
+    return box;
+}
+
+// Drag a dragger of the main subplot (see `dragger_box`) from its center by some pixels.
+async function drag_dragger(page: Page, dragger: string, dx: number, dy: number): Promise<void> {
+    const box = await dragger_box(page, dragger);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 10 });
+    await page.mouse.up();
+}
+
+// Turn the mouse wheel over the middle of the plot area, away from the user, which zooms out.
+async function wheel_plot(page: Page): Promise<void> {
+    const box = await plot_area_box(page);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let turn = 0; turn < 3; turn += 1) {
+        await page.mouse.wheel(0, 100);
+    }
+}
+
+// Type an end of the range of the x axis into the box which a click on the end of the axis opens, as the user does.
+// The waits keep Plotly from counting the click as part of a double click.
+async function type_x_range_end(page: Page, value: number): Promise<void> {
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const box = await dragger_box(page, "edrag");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const editable = page.locator(".plugin-editable");
+    await editable.waitFor();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(String(value));
+    await page.keyboard.press("Enter");
+    await editable.waitFor({ state: "detached" });
+}
+
+// A box of the page, in pixels: its left, top, right and bottom.
+type PixelBox = readonly [number, number, number, number];
+
+// Drag a selection over the plot area, in the box mode or the lasso mode of the mode bar, from a fraction of its width
+// and its height to another. A lasso goes around the box. Returns the box in pixels.
+async function drag_selection(
+    page: Page,
+    from: readonly [number, number],
+    to: readonly [number, number],
+    is_lasso: boolean,
+): Promise<PixelBox> {
+    const plot = await plot_area_box(page);
+    const left = plot.x + from[0] * plot.width;
+    const top = plot.y + from[1] * plot.height;
+    const right = plot.x + to[0] * plot.width;
+    const bottom = plot.y + to[1] * plot.height;
+    await page.mouse.move(left, top);
+    await page.mouse.down();
+    if (is_lasso) {
+        for (const [x, y] of [
+            [right, top],
+            [right, bottom],
+            [left, bottom],
+            [left, top + 1],
+        ] as const) {
+            await page.mouse.move(x, y, { steps: 10 });
+        }
+    } else {
+        await page.mouse.move(right, bottom, { steps: 10 });
+    }
+    await page.mouse.up();
+    return [Math.min(left, right), Math.min(top, bottom), Math.max(left, right), Math.max(top, bottom)];
+}
+
+// The points which a selection in a box of the page got wrong, with a margin in pixels: each selected point outside the
+// box, and each point of a trace of markers inside it which isn't selected. This uses Plotly's internals, which place
+// the points.
+async function wrongly_selected(page: Page, selected: readonly SelectedPoint[], box: PixelBox): Promise<string[]> {
+    return page.evaluate(
+        ({ selected_points, pixel_box }) => {
+            const margin = 3;
+            const element = (window as unknown as TestWindow).test_state.element;
+            const internals = element as unknown as PlotlyPlaceInternals;
+            const element_box = element.getBoundingClientRect();
+            const pixel = (axis_id: string, value: number, is_x: boolean): number => {
+                const axis = internals._fullLayout[`${is_x ? "x" : "y"}axis${axis_id.slice(1)}`];
+                if (axis === undefined) {
+                    throw new Error(`no axis ${axis_id}`);
+                }
+                return (
+                    (is_x ? element_box.left + element.clientLeft : element_box.top + element.clientTop) +
+                    axis._offset +
+                    axis.d2p(value)
+                );
+            };
+            const [left, top, right, bottom] = pixel_box;
+            // 1 if inside the box by more than the margin, -1 if outside it by more than the margin, else 0.
+            const side = (x: number, y: number): number => {
+                const distance = Math.min(x - left, right - x, y - top, bottom - y);
+                return distance > margin ? 1 : distance < -margin ? -1 : 0;
+            };
+            const wrong: string[] = [];
+            const selected_keys = new Set<string>();
+            for (const point of selected_points) {
+                selected_keys.add(`${String(point.curve_number)}:${JSON.stringify(point.point_number)}`);
+                const x = pixel(point.xaxis, point.x, true);
+                const y = pixel(point.yaxis, point.y, false);
+                if (side(x, y) < 0) {
+                    wrong.push(`selected outside: ${JSON.stringify(point)}`);
+                }
+            }
+            internals._fullData.forEach((trace, trace_index) => {
+                if (trace.type !== "scatter" || trace.visible !== true || !(trace.mode ?? "").includes("markers")) {
+                    return;
+                }
+                for (let point_index = 0; point_index < trace.x.length; point_index += 1) {
+                    const x = pixel(trace.xaxis, trace.x[point_index] as number, true);
+                    const y = pixel(trace.yaxis, trace.y[point_index] as number, false);
+                    const key = `${String(trace_index)}:${String(point_index)}`;
+                    if (side(x, y) > 0 && !selected_keys.has(key)) {
+                        wrong.push(`not selected inside: ${key}`);
+                    }
+                }
+            });
+            return wrong;
+        },
+        { selected_points: selected, pixel_box: box },
+    );
+}
+
+// Select by a drag in the box mode or the lasso mode (whichever the mode bar shows now) over a box of the plot area,
+// from a fraction of its width and its height to another (by default, over its top left), and expect Plotly to emit the
+// selected points, which are those in the box. Returns the selected points.
+async function expect_selection(
+    page: Page,
+    is_lasso: boolean,
+    from: readonly [number, number] = [0.02, 0.02],
+    to: readonly [number, number] = [0.7, 0.7],
+): Promise<readonly SelectedPoint[]> {
+    const n_selections = (await plotly_events(page)).selections.length;
+    const box = await drag_selection(page, from, to, is_lasso);
+    await expect.poll(async () => (await plotly_events(page)).selections.length).toBe(n_selections + 1);
+    const selected = (await plotly_events(page)).selections[n_selections] ?? [];
+    expect(selected.length).toBeGreaterThan(0);
+    expect(await wrongly_selected(page, selected, box)).toEqual([]);
+    return selected;
+}
+
+// Deselect by a double click, and expect the hover to show. While a selection is shown, Plotly emits no hover over the
+// bars of a bars graph (also without `show_graph`), so the hover is checked after the deselection.
+async function expect_hover_after_deselecting(page: Page, graph_case: GraphCase): Promise<void> {
+    const n_deselections = (await plotly_events(page)).n_deselections;
+    await double_click_plot(page);
+    await expect.poll(async () => (await plotly_events(page)).n_deselections).toBe(n_deselections + 1);
+    await expect_settled(page, await draw_counts(page), 0);
+    await expect_hover(page, graph_case);
+}
+
+// The selections which Plotly shows (in its layout), and the selected points of each trace (`null` if none).
+async function shown_selections(page: Page): Promise<{ selections: unknown[]; selected_points: unknown[] }> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as {
+            readonly layout: { readonly selections?: unknown[] };
+            readonly data: readonly { readonly selectedpoints?: unknown }[];
+        };
+        return {
+            selections: element.layout.selections ?? [],
+            selected_points: element.data.map((trace) => trace.selectedpoints ?? null),
+        };
+    });
+}
+
+// Reset the view by a double click, and expect the main axes to show the ranges they showed before.
+async function reset_view(
+    page: Page,
+    graph_case: GraphCase,
+    initial: Record<string, readonly [number, number]>,
+): Promise<void> {
+    const before = await draw_counts(page);
+    await double_click_plot(page);
+    await expect.poll(async () => axis_range(page, "xaxis")).toEqual(initial["xaxis"]);
+    await expect_settled(page, before, most_calls(graph_case));
+    await expect_ranges_of(page, initial);
+    await expect_labels_follow(page, graph_case);
+}
+
+// Each step below does an interaction with a shown graph and checks it. A step starts with the view the graph was shown
+// with, in the zoom mode, and ends so, unless it says otherwise.
+
+// Expect the mode bar to have Plotly's buttons of a cartesian figure, with those of the selections if Plotly can select
+// the graph's points.
+async function expect_modebar_buttons(page: Page, graph_case: GraphCase): Promise<void> {
+    const select_buttons = graph_case.is_selectable ? [BUTTONS.box_select, BUTTONS.lasso_select] : [];
+    expect(await modebar_titles(page)).toEqual([
+        BUTTONS.download,
+        BUTTONS.zoom,
+        BUTTONS.pan,
+        ...select_buttons,
+        BUTTONS.zoom_in,
+        BUTTONS.zoom_out,
+        BUTTONS.autoscale,
+        BUTTONS.reset,
+        "Produced with Plotly.js (v4.3.1)",
+    ]);
+}
+
+// Zoom by a drag in the plot, then reset the zoom by a double click.
+async function zoom_by_drag(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    const before = await draw_counts(page);
+    await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(span(initial["xaxis"] ?? [0, 0]));
+    await expect_settled(page, before, most_calls(graph_case));
+    const zoomed = await shown_ranges(page);
+    for (const axis of ["xaxis", "yaxis"]) {
+        const range = zoomed[axis] ?? [0, 0];
+        const initial_range = initial[axis] ?? [0, 0];
+        expect(span(range)).toBeLessThan(span(initial_range));
+        expect(range[0]).toBeGreaterThanOrEqual(Math.min(...initial_range));
+        expect(range[1]).toBeLessThanOrEqual(Math.max(...initial_range));
+    }
+    await expect_labels_follow(page, graph_case);
+    await reset_view(page, graph_case, initial);
+    await expect_hover(page, graph_case);
+}
+
+// Pan by a drag in the pan mode, then go back to the zoom mode, and reset the view.
+async function pan_by_drag(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    await click_modebar(page, BUTTONS.pan);
+    expect(await drag_mode(page)).toBe("pan");
+    const before = await draw_counts(page);
+    await drag_plot(page, [0.5, 0.5], [0.3, 0.4]);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, before, most_calls(graph_case));
+    // The drag moved the mouse left and up, so the plot shows larger xs and smaller ys.
+    const panned_x = await axis_range(page, "xaxis");
+    const panned_y = await axis_range(page, "yaxis");
+    const initial_x = initial["xaxis"] ?? [Number.NaN, Number.NaN];
+    const initial_y = initial["yaxis"] ?? [Number.NaN, Number.NaN];
+    expect(panned_x[0]).toBeGreaterThan(initial_x[0]);
+    expect(panned_y[0]).toBeLessThan(initial_y[0]);
+    expect(span(panned_x)).toBeCloseTo(span(initial_x), 6);
+    expect(span(panned_y)).toBeCloseTo(span(initial_y), 6);
+    await expect_labels_follow(page, graph_case);
+    await click_modebar(page, BUTTONS.zoom);
+    expect(await drag_mode(page)).toBe("zoom");
+    await reset_view(page, graph_case, initial);
+}
+
+// Zoom in and out, autoscale, and reset the axes, by the mode bar.
+async function zoom_by_modebar(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    const initial_x = initial["xaxis"] ?? [0, 0];
+    let before = await draw_counts(page);
+    await click_modebar(page, BUTTONS.zoom_in);
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(span(initial_x));
+    await expect_settled(page, before, most_calls(graph_case));
+    expect(span(await axis_range(page, "xaxis")) / span(initial_x)).toBeCloseTo(0.5, 6);
+    await expect_labels_follow(page, graph_case);
+
+    before = await draw_counts(page);
+    await click_modebar(page, BUTTONS.zoom_out);
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeGreaterThan(0.75 * span(initial_x));
+    await expect_settled(page, before, most_calls(graph_case));
+    await expect_ranges_of(page, initial);
+    await expect_labels_follow(page, graph_case);
+
+    await click_modebar(page, BUTTONS.zoom_out);
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeGreaterThan(1.5 * span(initial_x));
+    before = await draw_counts(page);
+    await click_modebar(page, BUTTONS.autoscale);
+    await expect
+        .poll(async () =>
+            page.evaluate(
+                () =>
+                    (
+                        (window as unknown as TestWindow).test_state.element as unknown as {
+                            readonly layout: { readonly xaxis: { readonly autorange?: unknown } };
+                        }
+                    ).layout.xaxis.autorange,
+            ),
+        )
+        .toBe(true);
+    await expect_settled(page, before, most_calls(graph_case));
+    await expect_labels_follow(page, graph_case);
+
+    before = await draw_counts(page);
+    await click_modebar(page, BUTTONS.reset);
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeCloseTo(span(initial_x), 6);
+    await expect_settled(page, before, most_calls(graph_case));
+    await expect_ranges_of(page, initial);
+    await expect_labels_follow(page, graph_case);
+    await expect_hover(page, graph_case);
+}
+
+// Zoom out by the mouse wheel, then reset the view.
+async function zoom_by_wheel(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    const initial_x = await axis_range(page, "xaxis");
+    const before = await draw_counts(page);
+    await wheel_plot(page);
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeGreaterThan(span(initial_x));
+    // Each turn of the wheel relayouts, so the settling counts start after them.
+    await page.waitForTimeout(SETTLE_WAIT);
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    expect((await draw_counts(page)).n_calls - before.n_calls).toBeLessThanOrEqual(3 * most_calls(graph_case));
+    await expect_labels_follow(page, graph_case);
+    await expect_hover(page, graph_case);
+    await reset_view(page, graph_case, initial);
+}
+
+// Pan each axis alone by a drag of its middle, then reset the view.
+async function drag_axes_middles(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    let before = await draw_counts(page);
+    await drag_dragger(page, "ewdrag", -60, 0);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, before, most_calls(graph_case));
+    const x_panned = await shown_ranges(page);
+    expect(span(x_panned["xaxis"] ?? [0, 0])).toBeCloseTo(span(initial["xaxis"] ?? [0, 0]), 6);
+    expect(x_panned["yaxis"]).toEqual(initial["yaxis"]);
+    await expect_labels_follow(page, graph_case);
+
+    before = await draw_counts(page);
+    await drag_dragger(page, "nsdrag", 0, 40);
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial["yaxis"]);
+    await expect_settled(page, before, most_calls(graph_case));
+    const y_panned = await shown_ranges(page);
+    expect(span(y_panned["yaxis"] ?? [0, 0])).toBeCloseTo(span(initial["yaxis"] ?? [0, 0]), 6);
+    expect(y_panned["xaxis"]).toEqual(x_panned["xaxis"]);
+    await expect_labels_follow(page, graph_case);
+    await reset_view(page, graph_case, initial);
+}
+
+// Stretch each end of each axis alone by a drag of the end, then reset the view.
+async function drag_axes_ends(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    const initial_x = initial["xaxis"] ?? [0, 0];
+    const initial_y = initial["yaxis"] ?? [0, 0];
+    let before = await draw_counts(page);
+    await drag_dragger(page, "edrag", -40, 0);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial_x);
+    await expect_settled(page, before, most_calls(graph_case));
+    // With the same scale, Plotly lengthens the range of the other axis to keep the scale.
+    const is_same_scale = graph_case.labels === "same_scale";
+    const x_stretched = await shown_ranges(page);
+    expect(x_stretched["xaxis"]?.[0]).toBe(initial_x[0]);
+    expect(x_stretched["xaxis"]?.[1]).not.toBe(initial_x[1]);
+    if (!is_same_scale) {
+        expect(x_stretched["yaxis"]).toEqual(initial_y);
+    }
+    await expect_labels_follow(page, graph_case);
+
+    const stretched_y = x_stretched["yaxis"] ?? [Number.NaN, Number.NaN];
+    before = await draw_counts(page);
+    await drag_dragger(page, "ndrag", 0, 30);
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(stretched_y);
+    await expect_settled(page, before, most_calls(graph_case));
+    const y_stretched = await shown_ranges(page);
+    expect(y_stretched["yaxis"]?.[1]).not.toBe(stretched_y[1]);
+    if (!is_same_scale) {
+        expect(y_stretched["yaxis"]?.[0]).toBe(stretched_y[0]);
+        expect(y_stretched["xaxis"]).toEqual(x_stretched["xaxis"]);
+    }
+    await expect_labels_follow(page, graph_case);
+    await reset_view(page, graph_case, initial);
+}
+
+// Type an end of the x axis into its range box, then reset the view.
+async function type_range_end(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    const [low, high] = await axis_range(page, "xaxis");
+    const middle = Number(((low + high) / 2).toPrecision(4));
+    const before = await draw_counts(page);
+    await type_x_range_end(page, middle);
+    if (graph_case.labels === "same_scale") {
+        // Plotly moves the range to keep the same scale, so the typed end moves only part of the way. Plotly moves
+        // it after the labels are placed for the typed end, so they are placed again for the moved range (see
+        // `draw_again` in show_graph.ts).
+        await expect.poll(async () => (await axis_range(page, "xaxis"))[1]).toBeLessThan(high);
+        await expect_settled(page, before, 2);
+    } else {
+        await expect.poll(async () => (await axis_range(page, "xaxis"))[1]).toBe(middle);
+        await expect_settled(page, before, most_calls(graph_case));
+        expect((await axis_range(page, "xaxis"))[0]).toBe(low);
+    }
+    await expect_labels_follow(page, graph_case);
+    await reset_view(page, graph_case, initial);
+}
+
+// Type an end of the x axis into its range box past its other end, which reverses the axis, then reset the view by a
+// double click. This ends with the x axis reversed if it was autoranged.
+async function type_reversed_range_end(page: Page, graph_case: GraphCase): Promise<void> {
+    const [low, high] = await axis_range(page, "xaxis");
+    const below = Number((low - (high - low) / 2).toPrecision(4));
+    const before = await draw_counts(page);
+    await type_x_range_end(page, below);
+    if (graph_case.labels === "same_scale") {
+        // Plotly moves the reversed range to keep the same scale, and the labels are placed again for it, as for a
+        // typed end (see `type_range_end`).
+        await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(0);
+        await expect_settled(page, before, 2);
+    } else {
+        await expect.poll(async () => (await axis_range(page, "xaxis"))[1]).toBe(below);
+        await expect_settled(page, before, most_calls(graph_case));
+        expect((await axis_range(page, "xaxis"))[0]).toBe(low);
+    }
+    await expect_labels_follow(page, graph_case);
+    // A double click returns to the initial range, or autoranges an axis which had none. Plotly keeps an
+    // autoranged axis reversed.
+    await double_click_plot(page);
+    await expect
+        .poll(async () => [...(await axis_range(page, "xaxis"))].sort((left, right) => left - right))
+        .toEqual([low, high]);
+    await expect_hover(page, graph_case);
+}
+
+// Type an end of the x axis into its range box equal to its other end, which empties its range, then reset the view by
+// a double click. Plotly shows the empty range, and the labels of the points (if any) stay as they are.
+async function type_empty_range_end(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    const [low] = await axis_range(page, "xaxis");
+    const annotations = graph_case.labels === "none" ? null : (await shown_labels(page)).annotations;
+    const before = await draw_counts(page);
+    await type_x_range_end(page, low);
+    await expect.poll(async () => axis_range(page, "xaxis")).toEqual([low, low]);
+    await expect_settled(page, before, 0);
+    if (annotations !== null) {
+        expect((await shown_labels(page)).annotations).toEqual(annotations);
+    }
+    await reset_view(page, graph_case, initial);
+}
+
+// Download the figure as a PNG by the mode bar.
+async function download_png(page: Page, graph_case: GraphCase): Promise<void> {
+    const before = await draw_counts(page);
+    const download = page.waitForEvent("download");
+    await click_modebar(page, BUTTONS.download);
+    const downloaded = await download;
+    expect(downloaded.suggestedFilename()).toBe("plot-image.png");
+    const bytes = readFileSync(await downloaded.path());
+    expect(bytes.length).toBeGreaterThan(1000);
+    expect([...bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
+    await expect_settled(page, before, 0);
+    await expect_hover(page, graph_case);
+}
+
+// Hover after a zoom, a configuration edit, a resize and a data edit. This ends with the graph resized, and drawn fresh
+// by the data edit.
+async function hover_after_changes(page: Page, graph_case: GraphCase): Promise<void> {
+    await expect_hover(page, graph_case);
+    const n_relayouts = (await draw_counts(page)).n_relayouts;
+    await click_modebar(page, BUTTONS.zoom_out);
+    await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBe(n_relayouts + 1);
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    await expect_hover(page, graph_case);
+    // A configuration edit keeps the view, so the figure is drawn by `react`.
+    let n_calls = (await plotly_calls(page)).length;
+    await show_case_again(page, graph_case, edit_background);
+    expect(await call_names_after(page, n_calls)).not.toContain("purge");
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    await expect_hover(page, graph_case);
+    await resize_and_settle(page, 1 + most_calls(graph_case));
+    await expect_hover(page, graph_case);
+    // A data edit resets the view, so the figure is drawn fresh.
+    n_calls = (await plotly_calls(page)).length;
+    await show_case_again(page, graph_case, data_edit());
+    expect(await call_names_after(page, n_calls)).toContain("purge");
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    await expect_hover(page, graph_case);
+}
+
+// Resize the page's window, which keeps the figure as it is, since the element's size is fixed.
+async function resize_window(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    const before = await draw_counts(page);
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expect_settled(page, before, 0);
+    expect(await draw_counts(page)).toEqual(before);
+    expect(await shown_ranges(page)).toEqual(initial);
+    await expect_hover(page, graph_case);
+}
+
+// Zoom, then show the graph again after a configuration edit, which keeps the zoom, then reset it by a double click.
+// This ends with the graph's configuration edited.
+async function zoom_then_configuration_edit(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    const zoomed = await shown_ranges(page);
+    const n_calls = (await plotly_calls(page)).length;
+    await show_case_again(page, graph_case, edit_background);
+    expect(await call_names_after(page, n_calls)).not.toContain("purge");
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    await expect_ranges_of(page, zoomed);
+    await expect_labels_follow(page, graph_case);
+    await reset_view(page, graph_case, initial);
+}
+
+// Choose the pan mode, then show the graph again after a configuration edit, which keeps the pan mode, then pan, then
+// show the graph again after a data edit, which draws it fresh in the zoom mode. Plotly keeps the drag mode which the
+// user chose while the `uirevision` stays the same (its `modebar.uirevision` defaults to it). This ends with the graph
+// drawn fresh by the data edit.
+async function pan_mode_across_shows(page: Page, graph_case: GraphCase): Promise<void> {
+    await click_modebar(page, BUTTONS.pan);
+    expect(await drag_mode(page)).toBe("pan");
+    await show_case_again(page, graph_case, edit_background);
+    expect(await drag_mode(page)).toBe("pan");
+    const initial = await shown_ranges(page);
+    await drag_plot(page, [0.5, 0.5], [0.3, 0.4]);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    const panned = await shown_ranges(page);
+    expect(span(panned["xaxis"] ?? [0, 0])).toBeCloseTo(span(initial["xaxis"] ?? [0, 0]), 6);
+    await show_case_again(page, graph_case, data_edit());
+    expect(await drag_mode(page)).toBe("zoom");
+}
+
+// Select by a box, then deselect by a double click.
+async function box_select_and_deselect(page: Page, graph_case: GraphCase): Promise<void> {
+    const initial = await shown_ranges(page);
+    await click_modebar(page, BUTTONS.box_select);
+    expect(await drag_mode(page)).toBe("select");
+    const before = await draw_counts(page);
+    await expect_selection(page, false);
+    await expect_settled(page, before, 0);
+    expect((await shown_selections(page)).selections).toHaveLength(1);
+    const n_deselections = (await plotly_events(page)).n_deselections;
+    await double_click_plot(page);
+    await expect.poll(async () => (await plotly_events(page)).n_deselections).toBe(n_deselections + 1);
+    await expect_settled(page, await draw_counts(page), 0);
+    expect((await shown_selections(page)).selections).toEqual([]);
+    expect(await shown_ranges(page)).toEqual(initial);
+    await expect_hover(page, graph_case);
+    await click_modebar(page, BUTTONS.zoom);
+}
+
+// Select by a lasso, then deselect by a double click.
+async function lasso_select_and_deselect(page: Page, graph_case: GraphCase): Promise<void> {
+    await click_modebar(page, BUTTONS.lasso_select);
+    expect(await drag_mode(page)).toBe("lasso");
+    const before = await draw_counts(page);
+    await expect_selection(page, true);
+    await expect_settled(page, before, 0);
+    await expect_hover_after_deselecting(page, graph_case);
+    await click_modebar(page, BUTTONS.zoom);
+}
+
+// Select by a box, then zoom by the wheel and resize the element, which keep the selection. This ends with the
+// selection shown, in the box selection mode, and the element resized.
+async function keep_selection_on_redraw(page: Page, graph_case: GraphCase): Promise<void> {
+    await click_modebar(page, BUTTONS.box_select);
+    await expect_selection(page, false);
+    const selected = await shown_selections(page);
+    // A zoom by the wheel places the labels again (if any), and a resize draws the figure again.
+    await wheel_plot(page);
+    await page.waitForTimeout(SETTLE_WAIT);
+    await expect_settled(page, await draw_counts(page), most_calls(graph_case));
+    expect(await shown_selections(page)).toEqual(selected);
+    await resize_and_settle(page, 1 + most_calls(graph_case));
+    expect(await shown_selections(page)).toEqual(selected);
+    expect(await drag_mode(page)).toBe("select");
+}
+
+// Select by a box, then show the graph again after a data edit, which draws it fresh, then select by a box again, and
+// deselect. This ends with the graph drawn fresh by the data edit.
+async function select_after_fresh_draw(page: Page, graph_case: GraphCase): Promise<void> {
+    await click_modebar(page, BUTTONS.box_select);
+    await expect_selection(page, false);
+    const n_calls = (await plotly_calls(page)).length;
+    await show_case_again(page, graph_case, data_edit());
+    expect(await call_names_after(page, n_calls)).toContain("purge");
+    expect((await shown_selections(page)).selections).toEqual([]);
+    await click_modebar(page, BUTTONS.box_select);
+    await expect_selection(page, false);
+    await expect_settled(page, await draw_counts(page), 0);
+    await expect_hover_after_deselecting(page, graph_case);
+    await click_modebar(page, BUTTONS.zoom);
+}
+
+// An interaction which a test of each graph does: the title of the test (given the graph's description), the step
+// which does and checks it (see `expect_modebar_buttons`), whether it selects points, and the reason it fails on a
+// graph, if it does.
+interface Interaction {
+    readonly title: (description: string) => string;
+    readonly step: (page: Page, graph_case: GraphCase) => Promise<void>;
+    readonly is_selection: boolean;
+    readonly failure: (graph_case: GraphCase) => string | null;
+}
+
+// The interactions of the tests of each graph.
+const INTERACTIONS: readonly Interaction[] = [
+    {
+        title: (description) => `the mode bar of ${description} has Plotly's buttons of a cartesian figure`,
+        step: expect_modebar_buttons,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `a drag zooms ${description}, and a double click resets the zoom`,
+        step: zoom_by_drag,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `a drag in the pan mode pans ${description}`,
+        step: pan_by_drag,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `the mode bar zooms ${description} in and out, autoscales it, and resets its axes`,
+        step: zoom_by_modebar,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `the mouse wheel zooms ${description} out`,
+        step: zoom_by_wheel,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `dragging the middles of the axes of ${description} pans each axis alone`,
+        step: drag_axes_middles,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `dragging the ends of the axes of ${description} stretches each end alone`,
+        step: drag_axes_ends,
+        is_selection: false,
+        // The corner dragger of the subplot of the dendrogram above the heatmap covers the top end of the heatmap's y
+        // axis, so a drag there stretches the dendrogram's axes instead.
+        failure: (graph_case) =>
+            graph_case.fixture === "heatmap.names.alternate.dendogram"
+                ? "the dendrogram's subplot covers the top end of the heatmap's y axis"
+                : null,
+    },
+    {
+        title: (description) => `typing an end of the x axis of ${description} into its range box shows it`,
+        step: type_range_end,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `typing an end of the x axis of ${description} past its other end reverses it`,
+        step: type_reversed_range_end,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `typing an end of the x axis of ${description} equal to its other end keeps it`,
+        step: type_empty_range_end,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `the mode bar downloads ${description} as a PNG`,
+        step: download_png,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) =>
+            `${description} shows its hover after a zoom, a configuration edit, a resize and a data edit`,
+        step: hover_after_changes,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) => `resizing the window keeps ${description} as it is`,
+        step: resize_window,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) =>
+            `${description} keeps the zoom after a configuration edit, until a double click resets it`,
+        step: zoom_then_configuration_edit,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) =>
+            `${description} keeps the pan mode after a configuration edit, but not after a data edit`,
+        step: pan_mode_across_shows,
+        is_selection: false,
+        failure: () => null,
+    },
+    {
+        title: (description) =>
+            `a box selection selects the points of ${description}, and a double click deselects them`,
+        step: box_select_and_deselect,
+        is_selection: true,
+        failure: () => null,
+    },
+    {
+        title: (description) => `a lasso selection selects the points of ${description}`,
+        step: lasso_select_and_deselect,
+        is_selection: true,
+        failure: () => null,
+    },
+    {
+        title: (description) => `${description} keeps a selection when the figure is drawn again`,
+        step: keep_selection_on_redraw,
+        is_selection: true,
+        failure: () => null,
+    },
+    {
+        title: (description) => `a box selection of ${description} still works after a data edit draws it fresh`,
+        step: select_after_fresh_draw,
+        is_selection: true,
+        failure: () => null,
+    },
+];
+
+for (const graph_case of GRAPH_CASES) {
+    for (const interaction of INTERACTIONS) {
+        if (interaction.is_selection && !graph_case.is_selectable) {
+            continue;
+        }
+        test(interaction.title(graph_case.description), async ({ page }) => {
+            const failure = interaction.failure(graph_case);
+            test.fail(failure !== null, failure ?? "");
+            await show_case(page, graph_case);
+            await interaction.step(page, graph_case);
+        });
+    }
+}
+
+// The gate's tier of the tests: each does several steps in one page, on the graphs where the additions of `show_graph`
+// differ most. These are a points graph with labels placed for the ranges of its axes, a points graph with labels
+// placed for the lengthened ranges of the same scale, and a heatmap with gaps, whose ranges depend on the plot's size.
+const GATE_CASES = GRAPH_CASES.filter((graph_case) =>
+    ["points.labels.categorical", "points.labels.same_scale", "heatmap.hovers.both.gaps"].includes(graph_case.fixture),
+);
+
+// The longest time of a test of the gate's tier, in milliseconds.
+const GATE_TIMEOUT = 300_000;
+
+// Do some steps on the graph of a case, in one page.
+async function do_steps(
+    page: Page,
+    graph_case: GraphCase,
+    steps: readonly ((page: Page, graph_case: GraphCase) => Promise<void>)[],
+): Promise<void> {
+    await show_case(page, graph_case);
+    for (const step of steps) {
+        await step(page, graph_case);
+    }
+}
+
+for (const graph_case of GATE_CASES) {
+    const description = graph_case.description;
+
+    test(`@gate ${description} follows the mode bar, the drags in the plot, and the wheel`, async ({ page }) => {
+        test.setTimeout(GATE_TIMEOUT);
+        await do_steps(page, graph_case, [
+            expect_modebar_buttons,
+            zoom_by_drag,
+            pan_by_drag,
+            zoom_by_modebar,
+            zoom_by_wheel,
+            download_png,
+        ]);
+    });
+
+    test(`@gate ${description} follows the drags of the axes, their range boxes, and a resize of the window`, async ({
+        page,
+    }) => {
+        test.setTimeout(GATE_TIMEOUT);
+        await do_steps(page, graph_case, [drag_axes_middles, drag_axes_ends, type_range_end, resize_window]);
+    });
+
+    test(`@gate ${description} keeps its view and its hover when shown again and resized`, async ({ page }) => {
+        test.setTimeout(GATE_TIMEOUT);
+        await do_steps(page, graph_case, [zoom_then_configuration_edit, pan_mode_across_shows, hover_after_changes]);
+    });
+
+    if (graph_case.is_selectable) {
+        test(`@gate ${description} selects by a box and a lasso, also when drawn again`, async ({ page }) => {
+            test.setTimeout(GATE_TIMEOUT);
+            await do_steps(page, graph_case, [
+                box_select_and_deselect,
+                lasso_select_and_deselect,
+                select_after_fresh_draw,
+                keep_selection_on_redraw,
+            ]);
+        });
+    }
+}
+
+// A graph with a legend which the tests click: a description, its fixture, an edit of its wire case (if any), the
+// name of an entry of its legend, what the entries of the legend stand for (see `LegendKind`), the (0-based) indices of
+// the traces which a click on the entry hides (none for a legend of symbols), and the texts of the labels of its points
+// which stay shown then (if it has labels). A click on an entry of a legend of traces hides its group, and a double
+// click shows only its group. No click on a legend of symbols changes anything.
+interface LegendCase {
+    readonly description: string;
+    readonly fixture: string;
+    readonly edit: InputEdit | null;
+    readonly entry: string;
+    readonly kind: "traces" | "symbols";
+    readonly hidden_traces: readonly number[];
+    readonly shown_labels: readonly string[] | null;
+}
+
+// The graphs of the tests of the clicks on the legend.
+const LEGEND_CASES: readonly LegendCase[] = [
+    {
+        description: "a points graph with labels",
+        fixture: "points.labels.categorical",
+        edit: edit_labeled_categories,
+        entry: "Bar",
+        kind: "traces",
+        hidden_traces: [0],
+        shown_labels: ["A", "C", "E", "I", "K"],
+    },
+    {
+        description: "a points graph with clamped points",
+        fixture: "points.clamped",
+        edit: null,
+        entry: "Bar",
+        kind: "traces",
+        hidden_traces: [2, 3],
+        shown_labels: null,
+    },
+    {
+        description: "a lines graph",
+        fixture: "lines.legend",
+        edit: null,
+        entry: "Foo",
+        kind: "traces",
+        hidden_traces: [0],
+        shown_labels: null,
+    },
+    {
+        description: "a bars graph with a legend of the colors of an annotation",
+        fixture: "bars.vertical.categorical.legend",
+        edit: null,
+        entry: "yes",
+        kind: "symbols",
+        hidden_traces: [],
+        shown_labels: null,
+    },
+    {
+        description: "a series bars graph with a legend of the colors of an annotation",
+        fixture: "series_bars.vertical.categorical.legend",
+        edit: null,
+        entry: "yes",
+        kind: "symbols",
+        hidden_traces: [],
+        shown_labels: null,
+    },
+];
+
+// Show the graph of a legend case in a new element, measuring texts by their lengths, and listen to Plotly's events.
+async function show_legend_case(page: Page, legend_case: LegendCase): Promise<void> {
+    const edit = legend_case.edit;
+    await show_fixture(page, legend_case.fixture, ELEMENT_SIZE, {
+        ...(edit === null ? {} : { edit_input: edit }),
+        is_measured_by_length: true,
+    });
+    await listen_to_plotly(page);
+}
+
+// Whether Plotly shows each trace. A click on the legend hides a trace (`"legendonly"`), and another shows it (`true`).
+async function shown_traces(page: Page): Promise<boolean[]> {
+    return (await traces_visibility(page)).map((visible) => visible !== "legendonly" && visible !== false);
+}
+
+// Whether each trace is shown after hiding some of the traces, given whether each was shown before.
+function hidden_visibility(shown: readonly boolean[], hidden_traces: readonly number[]): boolean[] {
+    return shown.map((is_shown, index) => is_shown && !hidden_traces.includes(index));
+}
+
+// Expect the labels of the points (if any) which the figure shows to be those of a legend case.
+async function expect_shown_labels(page: Page, texts: readonly string[] | null): Promise<void> {
+    if (texts !== null) {
+        await expect.poll(async () => Object.keys(await drawn_annotations(page)).sort()).toEqual(texts);
+    }
+}
+
+for (const legend_case of LEGEND_CASES) {
+    const description = legend_case.description;
+    const most_legend_calls = legend_case.shown_labels === null ? 0 : 1;
+    // The gate's tier clicks the legend of the points graph with labels.
+    const tag = legend_case === LEGEND_CASES[0] ? "@gate " : "";
+
+    test(`${tag}a click on the legend of ${description} hides a group (if any), and another shows it`, async ({
+        page,
+    }) => {
+        await show_legend_case(page, legend_case);
+        const initial = await shown_traces(page);
+        const all_labels = Object.keys(await drawn_annotations(page)).sort();
+        let before = await draw_counts(page);
+        await click_legend_entry(page, legend_case.entry);
+        const hidden = hidden_visibility(initial, legend_case.hidden_traces);
+        await expect.poll(async () => shown_traces(page)).toEqual(hidden);
+        await expect_settled(page, before, most_legend_calls);
+        expect(await shown_traces(page)).toEqual(hidden);
+        await expect_shown_labels(page, legend_case.shown_labels);
+        before = await draw_counts(page);
+        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+        await click_legend_entry(page, legend_case.entry);
+        await expect.poll(async () => shown_traces(page)).toEqual(initial);
+        await expect_settled(page, before, most_legend_calls);
+        await expect_shown_labels(page, legend_case.shown_labels === null ? null : all_labels);
+    });
+
+    test(`${tag}a double click on the legend of ${description} shows only a group (if any), and another all`, async ({
+        page,
+    }) => {
+        await show_legend_case(page, legend_case);
+        const initial = await shown_traces(page);
+        let before = await draw_counts(page);
+        await page.locator("g.traces", { hasText: legend_case.entry }).dblclick();
+        await expect_settled(page, before, most_legend_calls);
+        const isolated = await shown_traces(page);
+        if (legend_case.kind === "symbols") {
+            expect(isolated).toEqual(initial);
+            return;
+        }
+        for (const trace_index of legend_case.hidden_traces) {
+            expect(isolated[trace_index]).toBe(true);
+        }
+        expect(isolated.filter((is_shown, trace_index) => is_shown !== initial[trace_index]).length).toBeGreaterThan(0);
+        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+        before = await draw_counts(page);
+        await page.locator("g.traces", { hasText: legend_case.entry }).dblclick();
+        await expect_settled(page, before, most_legend_calls);
+        expect(await shown_traces(page)).toEqual(initial);
+    });
+
+    test(`${description} keeps a trace which a click on the legend hid hidden on a resize`, async ({ page }) => {
+        await show_legend_case(page, legend_case);
+        const initial = await shown_traces(page);
+        await click_legend_entry(page, legend_case.entry);
+        const hidden = hidden_visibility(initial, legend_case.hidden_traces);
+        await expect.poll(async () => shown_traces(page)).toEqual(hidden);
+        await expect_settled(page, await draw_counts(page), most_legend_calls);
+        await resize_and_settle(page, 1 + most_legend_calls);
+        expect(await shown_traces(page)).toEqual(hidden);
+        await expect_shown_labels(page, legend_case.shown_labels);
+    });
+}
+
+// The legend group of each trace which Plotly shows (`null` if it has none).
+async function traces_legend_groups(page: Page): Promise<(string | null)[]> {
+    return page.evaluate(() =>
+        (
+            (window as unknown as TestWindow).test_state.element as unknown as {
+                readonly data: readonly { readonly legendgroup?: string }[];
+            }
+        ).data.map((trace) => trace.legendgroup ?? null),
+    );
+}
+
+// An entry of a legend which Plotly drew, which holds its trace.
+interface PlotlyLegendEntry {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
+    readonly __data__: readonly { readonly trace: { readonly legendgroup?: string } }[];
+}
+
+// Click the entry of a legend group in the legend. This uses Plotly's internals: each entry holds its trace.
+async function click_legend_group(page: Page, group: string): Promise<void> {
+    const place = await page.evaluate(
+        ([element_id, legend_group]) => {
+            const element = document.getElementById(element_id);
+            const entry = [...(element?.querySelectorAll("g.traces") ?? [])].find(
+                (node) => (node as unknown as PlotlyLegendEntry).__data__[0]?.trace.legendgroup === legend_group,
+            );
+            const box = entry?.getBoundingClientRect();
+            if (box === undefined) {
+                throw new Error(`no entry of the legend group ${legend_group}`);
+            }
+            return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+        },
+        [TEST_ELEMENT_ID, group] as const,
+    );
+    await page.mouse.click(place.x, place.y);
+}
+
+// Every edge of a category, and its outline, is in the category's legend group.
+test("a click on the legend of the edges of a category hides all its edges and their outlines", async ({ page }) => {
+    await show_fixture(page, "points.edges.categorical.legend", ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    const groups = await traces_legend_groups(page);
+    const bar_traces = groups.flatMap((group, trace_index) => (group === "Edges Bar" ? [trace_index] : []));
+    expect(bar_traces.length).toBeGreaterThan(1);
+    const initial = await shown_traces(page);
+    const before = await draw_counts(page);
+    await click_legend_group(page, "Edges Bar");
+    await expect.poll(async () => shown_traces(page)).toEqual(hidden_visibility(initial, bar_traces));
+    await expect_settled(page, before, 0);
+});
+
+// The points graph with labels and a legend, after a click on the legend, still shows the hover of a point of a shown
+// trace.
+test("@gate a points graph with labels shows its hover after a click on the legend", async ({ page }) => {
+    const graph_case = GRAPH_CASES[0] as GraphCase;
+    await show_case(page, graph_case);
+    await click_legend_entry(page, "Bar");
+    await expect.poll(async () => shown_traces(page)).toContain(false);
+    await expect_settled(page, await draw_counts(page), 1);
+    await expect_hover(page, graph_case);
+    await expect_labels_follow(page, graph_case);
+});
+
+// The mode bar has no button which uploads the figure's data to Plotly Cloud (see `PLOTLY_CONFIG`).
+test("the mode bar has no button which shares a graph", async ({ page }) => {
+    await show_case(page, GRAPH_CASES[0] as GraphCase);
+    expect(await modebar_titles(page)).toContain(BUTTONS.download);
+    expect(await modebar_titles(page)).not.toContain(BUTTONS.share);
+    expect(await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="${BUTTONS.share}"]`).count()).toBe(0);
+});
+
+// Click the title of a legend, by its text, at the annotation which shows it.
+async function click_legend_title(page: Page, title: string): Promise<void> {
+    const box = await page.locator(`#${TEST_ELEMENT_ID} g.annotation`, { hasText: title }).boundingBox();
+    if (box === null) {
+        throw new Error(`no title ${title} of a legend`);
+    }
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+// With several legends, Plotly toggles all the entries of a legend by a click on its title.
+test("a click on the title of the legend of the colors of a points graph hides all its categories", async ({
+    page,
+}) => {
+    await show_fixture(page, "points.sizes.legend.categorical", ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    const initial = await shown_traces(page);
+    const before = await draw_counts(page);
+    await click_legend_title(page, "Colors");
+    await expect.poll(async () => shown_traces(page)).toEqual(hidden_visibility(initial, [0, 1, 2]));
+    await expect_settled(page, before, 0);
+});
+
+// The entries of the legend of the sizes of the points can't be clicked, and neither can its title.
+test("a click on the title of the legend of the sizes of a points graph changes nothing", async ({ page }) => {
+    await show_fixture(page, "points.sizes.legend.categorical", ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    const initial = await shown_traces(page);
+    const before = await draw_counts(page);
+    await click_legend_title(page, "Sizes");
+    await expect_settled(page, before, 0);
+    expect(await shown_traces(page)).toEqual(initial);
+});
+
+// Edit the wire case of the points.automatic.legend fixture: each point is of another category, so its legend has
+// more entries than fit in a short plot.
+function edit_many_categories(input: ReturnType<typeof read_graph_input>): void {
+    const categories = input.buffers[2] as unknown as { values: string[] };
+    categories.values = categories.values.map((_value, index) => `Category ${String(index)}`);
+}
+
+// The vertical translation of the entries of the first legend, which its scroll bar moves.
+async function legend_scroll(page: Page): Promise<string | null> {
+    return page.evaluate((element_id) => {
+        const element = document.getElementById(element_id);
+        return element?.querySelector("g.legend g.scrollbox")?.getAttribute("transform") ?? null;
+    }, TEST_ELEMENT_ID);
+}
+
+test("the mouse wheel scrolls a legend with more entries than fit", async ({ page }) => {
+    await show_fixture(
+        page,
+        "points.automatic.legend",
+        { width: 640, height: 200 },
+        { edit_input: edit_many_categories },
+    );
+    await listen_to_plotly(page);
+    expect(await page.locator(`#${TEST_ELEMENT_ID} g.legend rect.scrollbar`).count()).toBe(1);
+    const initial = await legend_scroll(page);
+    const before = await draw_counts(page);
+    const box = await page.locator(`#${TEST_ELEMENT_ID} g.legend rect.bg`).boundingBox();
+    if (box === null) {
+        throw new Error("no legend");
+    }
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(async () => legend_scroll(page)).not.toEqual(initial);
+    await expect_settled(page, before, 0);
+});
+
+// The graph which gives a selection: a points graph whose data has a box selection.
+const SELECTION_FIXTURE = "points.selection.box";
+
+test("a box selection replaces the selection which a points graph gives, also when it is drawn again", async ({
+    page,
+}) => {
+    await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    const given = await shown_selections(page);
+    expect(given.selections).toHaveLength(1);
+    await click_modebar(page, BUTTONS.box_select);
+    await expect_selection(page, false);
+    const selected = await shown_selections(page);
+    expect(selected.selections).toHaveLength(1);
+    expect(selected.selections).not.toEqual(given.selections);
+    await resize_element(page, { width: 700, height: 500 });
+    await expect.poll(async () => (await plotly_calls(page)).length).toBe(2);
+    await expect_settled(page, await draw_counts(page), 1);
+    expect(await shown_selections(page)).toEqual(selected);
+});
+
+// Plotly deselects by a double click only a selection which the user made (also without `show_graph`).
+test("a double click deselects the user's selection, not the one a points graph gives, also when drawn again", async ({
+    page,
+}) => {
+    // A `react` with the figure which gives the selection, after the user deselected, leaves a selection without
+    // coordinates in Plotly's layout. Plotly does so also without `show_graph`, but `show_graph` reacts on each resize.
+    test.fail(true, "a resize after deselecting a given selection leaves a selection without coordinates");
+    await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    const given = await shown_selections(page);
+    await click_modebar(page, BUTTONS.box_select);
+    await double_click_plot(page);
+    await expect_settled(page, await draw_counts(page), 0);
+    expect((await plotly_events(page)).n_deselections).toBe(0);
+    expect(await shown_selections(page)).toEqual(given);
+    await expect_selection(page, false);
+    await double_click_plot(page);
+    await expect.poll(async () => (await plotly_events(page)).n_deselections).toBe(1);
+    await expect_settled(page, await draw_counts(page), 0);
+    expect((await shown_selections(page)).selections).toEqual([]);
+    await resize_element(page, { width: 700, height: 500 });
+    await expect.poll(async () => (await plotly_calls(page)).length).toBe(2);
+    await expect_settled(page, await draw_counts(page), 1);
+    expect((await shown_selections(page)).selections).toEqual([]);
+});
+
+// The heatmap whose rows and columns have groups with gaps between them. The ranges of its axes depend on the plot's
+// size.
+const GAPS_CASE = GRAPH_CASES.find((graph_case) => graph_case.fixture === "heatmap.hovers.both.gaps") as GraphCase;
+
+// The ranges of the axes of the figure of the shown graph, built for a size of the element.
+async function figure_ranges(
+    page: Page,
+    size: { width: number; height: number },
+): Promise<Record<string, readonly [number, number] | undefined>> {
+    return page.evaluate((free_size) => {
+        const { somegraphs, test_state } = window as unknown as TestWindow;
+        const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
+        const layout = somegraphs.graph_to_figure(test_state.graph, { ...options, size: free_size }).layout;
+        return Object.fromEntries(
+            ["xaxis", "yaxis"].map((axis) => [axis, (layout[axis] as { range?: [number, number] }).range]),
+        );
+    }, size);
+}
+
+// The size of the element after the resizes of the tests of the heatmap with gaps.
+const RESIZED_SIZE = { width: 800, height: 600 } as const;
+
+// The resize draws the figure again while the label update of the zoom may be pending.
+test("a resize right after a zoom keeps the zoom, and starts no Plotly call while another is pending", async ({
+    page,
+}) => {
+    const graph_case = GRAPH_CASES[0] as GraphCase;
+    await show_case(page, graph_case);
+    const initial = await shown_ranges(page);
+    await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
+    await resize_element(page, RESIZED_SIZE);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, await draw_counts(page), 2);
+    expect(await overlapping_calls(page)).toEqual([]);
+    await expect_labels_follow(page, graph_case);
+});
+
+test("@gate a heatmap with gaps keeps the zoom on a resize", async ({ page }) => {
+    await show_case(page, GAPS_CASE);
+    const initial = await shown_ranges(page);
+    await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, await draw_counts(page), 0);
+    const zoomed = await shown_ranges(page);
+    await resize_element(page, RESIZED_SIZE);
+    await expect.poll(async () => (await plotly_calls(page)).length).toBe(2);
+    await expect_settled(page, await draw_counts(page), 1);
+    const resized = await shown_ranges(page);
+    expect([resized["xaxis"], resized["yaxis"]]).toEqual([zoomed["xaxis"], zoomed["yaxis"]]);
+    await page.waitForTimeout(SETTLE_WAIT);
+    expect(await shown_ranges(page)).toEqual(resized);
+});
+
+// Panning the x axis alone keeps the y axis as the figure gives it, so a resize shows its range for the new size.
+test("@gate a heatmap with gaps keeps a panned axis on a resize, and resizes the other one", async ({ page }) => {
+    await show_case(page, GAPS_CASE);
+    const initial = await shown_ranges(page);
+    const new_ranges = await figure_ranges(page, RESIZED_SIZE);
+    expect(new_ranges["yaxis"]).not.toEqual(initial["yaxis"]);
+    await drag_dragger(page, "ewdrag", -60, 0);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, await draw_counts(page), 0);
+    const panned = await shown_ranges(page);
+    expect(panned["yaxis"]).toEqual(initial["yaxis"]);
+    await resize_element(page, RESIZED_SIZE);
+    await expect.poll(async () => (await plotly_calls(page)).length).toBe(2);
+    await expect_settled(page, await draw_counts(page), 1);
+    const resized = await shown_ranges(page);
+    expect([resized["xaxis"], resized["yaxis"]]).toEqual([panned["xaxis"], new_ranges["yaxis"]]);
+});
+
+// A double click returns to the ranges of the size the graph was shown at (see `show_graph`).
+test("@gate a double click on a heatmap with gaps after a resize returns to the ranges it was shown with", async ({
+    page,
+}) => {
+    await show_case(page, GAPS_CASE);
+    const initial = await shown_ranges(page);
+    await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
+    await expect_settled(page, await draw_counts(page), 0);
+    await resize_element(page, { width: 800, height: 600 });
+    await expect.poll(async () => (await plotly_calls(page)).length).toBe(2);
+    await expect_settled(page, await draw_counts(page), 1);
+    await double_click_plot(page);
+    await expect.poll(async () => axis_range(page, "xaxis")).toEqual(initial["xaxis"]);
+    await expect_settled(page, await draw_counts(page), 0);
+    await expect_ranges_of(page, initial);
+    await expect_hover(page, GAPS_CASE);
+    const reset = await shown_ranges(page);
+    await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(reset["xaxis"]);
+    await expect_settled(page, await draw_counts(page), 0);
+    const zoomed = await shown_ranges(page);
+    expect(span(zoomed["xaxis"] ?? [0, 0])).toBeLessThan(span(reset["xaxis"] ?? [0, 0]));
+    expect(span(zoomed["yaxis"] ?? [0, 0])).toBeLessThan(span(reset["yaxis"] ?? [0, 0]));
+});
+
+// The fractions of the width and the height of the plot area at a point of the strip which drags the middle of the x
+// axis (see `dragger_box`), a quarter of the way into it.
+async function x_strip_fractions(page: Page): Promise<readonly [number, number]> {
+    const plot = await plot_area_box(page);
+    const strip = await dragger_box(page, "ewdrag");
+    return [(strip.x + strip.width / 4 - plot.x) / plot.width, (strip.y + strip.height / 2 - plot.y) / plot.height];
+}
+
+// A points graph whose x axis is at the zero of its y axis, inside the plot. Plotly draws the strips which drag the x
+// axis inside the plot too.
+const INTERIOR_AXIS_CASE: GraphCase = {
+    description: "a points graph with an axis inside the plot",
+    fixture: "points.position.zero",
+    edit: null,
+    hover: { kind: "point", trace: 0, point: 0 },
+    is_selectable: true,
+    labels: "none",
+    has_axis_lines: true,
+};
+
+// A box selection which starts on the strip of the x axis selects the points of the box, as one of the same box which
+// starts elsewhere does.
+test("a box selection which starts on an axis inside the plot selects its points", async ({ page }) => {
+    await show_case(page, INTERIOR_AXIS_CASE);
+    await click_modebar(page, BUTTONS.box_select);
+    const strip = await x_strip_fractions(page);
+    expect(strip[1]).toBeGreaterThan(0.1);
+    expect(strip[1]).toBeLessThan(0.9);
+    const on_strip = await expect_selection(page, false, strip, [0.98, 0.98]);
+    // The selection is cleared first, so the next one doesn't start on its outline.
+    await double_click_plot(page);
+    await expect.poll(async () => (await plotly_events(page)).n_deselections).toBe(1);
+    expect(await expect_selection(page, false, [0.98, 0.98], strip)).toHaveLength(on_strip.length);
+});
+
+// The inline `pointer-events` of each strip which drags the middle or an end of an axis of the main subplot, by its
+// class.
+async function strips_pointer_events(page: Page): Promise<Record<string, string>> {
+    return page.evaluate((element_id) => {
+        const strips = ["ewdrag", "wdrag", "edrag", "nsdrag", "sdrag", "ndrag"];
+        return Object.fromEntries(
+            strips.map((strip) => {
+                const node = document.querySelector<SVGElement>(`#${element_id} .draglayer .xy .${strip}`);
+                return [strip, node?.style.pointerEvents ?? "missing"];
+            }),
+        );
+    }, TEST_ELEMENT_ID);
+}
+
+test("@gate the strips of an axis inside the plot take no drags, also after a zoom and when shown again", async ({
+    page,
+}) => {
+    // The strips of the x axis are inside the plot. Those of the y axis are beside it.
+    const expected = { ewdrag: "none", wdrag: "none", edrag: "none", nsdrag: "", sdrag: "", ndrag: "" };
+    await show_case(page, INTERIOR_AXIS_CASE);
+    expect(await strips_pointer_events(page)).toEqual(expected);
+    // Zooming in keeps the 0 of the y axis in view, and the 0 of the x axis (where the y axis is) out of view, so the
+    // y axis stays at the edge of the plot.
+    const before = await draw_counts(page);
+    await click_modebar(page, BUTTONS.zoom_in);
+    await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
+    await expect_settled(page, before, 0);
+    expect(await strips_pointer_events(page)).toEqual(expected);
+    await show_case_again(page, INTERIOR_AXIS_CASE, edit_background);
+    await expect_settled(page, await draw_counts(page), 0);
+    expect(await strips_pointer_events(page)).toEqual(expected);
+    await show_case_again(page, INTERIOR_AXIS_CASE, data_edit());
+    await expect_settled(page, await draw_counts(page), 0);
+    expect(await strips_pointer_events(page)).toEqual(expected);
+    // The y axis is at the edge of the plot, so it can still be stretched from its end.
+    const initial_y = await axis_range(page, "yaxis");
+    await drag_dragger(page, "ndrag", 0, 30);
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
+});
+
+// Where the line of the x axis is drawn, and where the 0 of the y axis is (`null` if it is out of view), in pixels from
+// the top of the page. Also the top and the bottom of the plot area. This uses Plotly's internals, which place the y
+// axis.
+async function x_axis_line_pixels(page: Page): Promise<{
+    line: number;
+    zero: number | null;
+    top: number;
+    bottom: number;
+}> {
+    return page.evaluate((element_id) => {
+        const element = document.getElementById(element_id) as HTMLElement;
+        const line = element.querySelector(".xlines-above")?.getBoundingClientRect();
+        if (line === undefined) {
+            throw new Error("no line of the x axis");
+        }
+        const y_axis = (
+            element as unknown as {
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                readonly _fullLayout: {
+                    readonly yaxis: {
+                        readonly range: readonly [number, number];
+                        readonly _offset: number;
+                        readonly _length: number;
+                        readonly l2p: (value: number) => number;
+                    };
+                };
+            }
+        )._fullLayout.yaxis;
+        const box = element.getBoundingClientRect();
+        const top = box.top + element.clientTop + y_axis._offset;
+        const [low, high] = y_axis.range;
+        const is_zero_shown = Math.min(low, high) <= 0 && 0 <= Math.max(low, high);
+        return {
+            line: line.top + line.height / 2,
+            zero: is_zero_shown ? top + y_axis.l2p(0) : null,
+            top,
+            bottom: top + y_axis._length,
+        };
+    }, TEST_ELEMENT_ID);
+}
+
+// Expect the line of the x axis to be at the 0 of the y axis, or at the nearest edge of the plot if the 0 is out of
+// view.
+async function expect_x_axis_line_at_zero(page: Page): Promise<void> {
+    const pixels = await x_axis_line_pixels(page);
+    const [low, high] = await axis_range(page, "yaxis");
+    const expected = pixels.zero ?? (high < 0 ? pixels.top : pixels.bottom);
+    expect(Math.abs(pixels.line - expected)).toBeLessThanOrEqual(1.5);
+    expect(low).not.toBe(high);
+}
+
+// The x axis of this graph is at the 0 of its y axis. Each gesture places it there, or at the nearest edge if the 0
+// is out of view, in at most one draw.
+test("@gate the line of an axis inside the plot follows its value through a zoom and a pan", async ({ page }) => {
+    await show_case(page, INTERIOR_AXIS_CASE);
+    await expect_x_axis_line_at_zero(page);
+    const initial_y = await axis_range(page, "yaxis");
+    let before = await draw_counts(page);
+    // Stretching the top of the y axis keeps its 0 in view, and moves it.
+    await drag_dragger(page, "ndrag", 0, 60);
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
+    await expect_settled(page, before, 1);
+    expect((await x_axis_line_pixels(page)).zero).not.toBeNull();
+    await expect_x_axis_line_at_zero(page);
+    // Panning the y axis up puts its 0 below the plot.
+    const stretched_y = await axis_range(page, "yaxis");
+    before = await draw_counts(page);
+    await drag_dragger(page, "nsdrag", 0, 300);
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(stretched_y);
+    await expect_settled(page, before, 1);
+    expect((await x_axis_line_pixels(page)).zero).toBeNull();
+    await expect_x_axis_line_at_zero(page);
+    // Panning back shows the 0 again.
+    const panned_y = await axis_range(page, "yaxis");
+    before = await draw_counts(page);
+    await drag_dragger(page, "nsdrag", 0, -300);
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(panned_y);
+    await expect_settled(page, before, 1);
+    expect((await x_axis_line_pixels(page)).zero).not.toBeNull();
+    await expect_x_axis_line_at_zero(page);
+});
+
+// With the same scale, the x range of this graph is widened below its data, but its y axis is at the left of the plot,
+// so the strip which drags it is outside the plot.
+test("a box selection inside a same_scale graph widened below its data selects its points", async ({ page }) => {
+    await show_fixture(page, "points.labels.same_scale.maximum", ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    await click_modebar(page, BUTTONS.box_select);
+    await expect_selection(page, false, [0.2, 0.2], [0.9, 0.9]);
+});
+
+// Without tick labels, the margin below the plot is too small for the strip which drags the x axis. Most of the strip
+// is outside the figure, where Plotly gets no events of the mouse.
+test("a drag of the middle of the x axis of a graph without tick labels pans it", async ({ page }) => {
+    test.fail(true, "the drag strip of the x axis is mostly outside a figure without tick labels");
+    await show_fixture(page, "distribution.box.horizontal.!ticks", ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    const initial = await axis_range(page, "xaxis");
+    await drag_dragger(page, "ewdrag", -60, 0);
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial);
+});

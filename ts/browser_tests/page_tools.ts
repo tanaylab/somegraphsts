@@ -1,13 +1,24 @@
-// The code which the tests of the standalone and the small pages share: their fixtures, what a page drew, and the error
-// box it shows (which the tests of `show_graph` also read).
+// The code which the browser tests share. The tests of the standalone and the small pages share their fixtures, what a
+// page drew, and the error box it shows (which the tests of `show_graph` also read). The tests of `show_graph` share
+// how a test page shows a graph, and how the mouse acts on the figure, as the user does.
 import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
-import { type DrawnGraph, validate_graph } from "../src/render/graphs.ts";
+import type * as somegraphs_module from "../src/index.ts";
+import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
+import { type DrawnGraph, point_labels_annotations, validate_graph } from "../src/render/graphs.ts";
+import { set_text_measurer } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import type { BundledFont } from "../src/schema/types.ts";
-import { read_graph_input, read_invalid_fixture, wire_case_value } from "../test/parity_fixtures.ts";
+import type { BundledFont, FontConfiguration, PointsGraph } from "../src/schema/types.ts";
+import {
+    read_graph_input,
+    read_invalid_fixture,
+    read_placement_input,
+    wire_case_message,
+    wire_case_value,
+    type WireMessage,
+} from "../test/parity_fixtures.ts";
 
 /** The root of the repository. */
 export const ROOT = join(import.meta.dirname, "..", "..");
@@ -215,4 +226,642 @@ export async function shown_error_box(page: Page, selector = "#somegraphs-graph"
             message_white_space: message === null ? "" : getComputedStyle(message).whiteSpace,
         };
     }, selector);
+}
+
+/**
+ * A message of a value which the page reads with `from_wire`: the name of its type, its JSON text, and the bytes of
+ * its buffers.
+ */
+export interface PageMessage {
+    /** The name of the value's type. */
+    readonly type: keyof somegraphs_module.SchemaTypes;
+    /** The JSON text of the value. */
+    readonly json: string;
+    /** The bytes of each of its buffers. */
+    readonly buffers: readonly (readonly number[])[];
+}
+
+/** A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure (if any). */
+export type PlotlyCall = readonly [string, string];
+
+/**
+ * What a test keeps in the page: the element which shows the graph, the graph and its placement, the calls of
+ * plotly.js, the plotly.js which records them, and the shown graph.
+ */
+export interface TestState {
+    /** The element which shows the graph. */
+    readonly element: HTMLElement;
+    /** The shown graph. */
+    readonly graph: somegraphs_module.DrawnGraph;
+    /** The placement of a heatmap graph, if any. */
+    readonly placement: somegraphs_module.HeatmapGraphPlacement | undefined;
+    /**
+     * The calls of plotly.js so far, as the user sees them. A react while the element is hidden, right after a draw
+     * while it is hidden, is seen as part of that draw: the call keeps the draw's name, and has the react's figure.
+     */
+    readonly calls: PlotlyCall[];
+    /** All the calls of plotly.js so far. */
+    readonly all_calls: PlotlyCall[];
+    /** The plotly.js which records the calls. */
+    readonly plotly: somegraphs_module.PlotlyLibrary;
+    /** What `show_graph` returned. */
+    readonly shown: somegraphs_module.ShownGraph;
+}
+
+/**
+ * The plotly.js of the page: the parts which `show_graph` uses, and the relayout by which a test acts as the user does.
+ */
+export interface PagePlotly extends somegraphs_module.PlotlyLibrary {
+    /**
+     * Change the layout of the figure which an element shows.
+     *
+     * @param element The element.
+     * @param update The changes of the layout.
+     * @returns When the figure is drawn.
+     */
+    relayout(element: HTMLElement, update: PlotlyObject): Promise<unknown>;
+}
+
+/** The page's window, with the bundle, plotly.js and the state of the test. */
+export interface TestWindow {
+    /** The published bundle. */
+    readonly somegraphs: typeof somegraphs_module;
+    /** The pinned plotly.js. */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly Plotly: PagePlotly;
+    /** The state of the test. */
+    test_state: TestState;
+}
+
+// An element which Plotly drew a figure in, with the internals of Plotly which place the cells of a heatmap.
+interface PlotlyInternals {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullData: readonly {
+        readonly type: string;
+        readonly hoverinfo: string;
+        readonly x: readonly number[];
+        readonly y: readonly number[];
+        readonly xaxis: string;
+        readonly yaxis: string;
+    }[];
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout: Readonly<
+        Record<string, { readonly _offset: number; readonly l2p: (value: number) => number } | undefined>
+    >;
+}
+
+/**
+ * The group of a trace which Plotly drew, which holds the trace's calculated points. The first one has the trace, with
+ * its index and its name.
+ */
+export interface PlotlyTraceGroup {
+    /** The calculated points. */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
+    readonly __data__: readonly { readonly trace: { readonly index: number; readonly name: string } }[];
+}
+
+// A point which Plotly drew, which holds its calculated point, with the point's number in its trace.
+interface PlotlyDrawnPoint {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
+    readonly __data__: { readonly i: number };
+}
+
+/** The id of the element of a test which shows the graph. */
+export const TEST_ELEMENT_ID = "test-graph";
+
+/** The width of each character of a text which is measured by its length, in units of the font size. */
+export const LENGTH_WIDTH = 0.6;
+
+/**
+ * The width of a text in a font, measured by its length. A page and the tests in Node both measure with it, so the
+ * renderer lays out the same figure in both.
+ *
+ * @param text The text.
+ * @param font The font.
+ * @returns The width in pixels.
+ */
+export function length_text_width(text: string, font: FontConfiguration): number {
+    return text.length * font.size * LENGTH_WIDTH;
+}
+
+/**
+ * The page's message of the value of a wire case.
+ *
+ * @param wire_case The wire case.
+ * @returns The message.
+ */
+export function page_message(wire_case: Parameters<typeof wire_case_message>[0]): PageMessage {
+    const message: WireMessage = wire_case_message(wire_case);
+    return {
+        type: wire_case.type,
+        json: message.json,
+        buffers: message.buffers.map((buffer) =>
+            Array.from(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)),
+        ),
+    };
+}
+
+/**
+ * Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls. The `edit_input`
+ * (if any) changes the wire case of the graph first. If the page `is_measured_by_length`, it measures the width of each
+ * text by its length (see {@link length_text_width}), as the tests can in Node.
+ *
+ * @param page The page.
+ * @param name The fixture's name.
+ * @param size The size of the element.
+ * @param options The edit of the wire case, and whether texts are measured by their lengths.
+ */
+export async function show_fixture(
+    page: Page,
+    name: string,
+    size: { width: number; height: number },
+    options: {
+        readonly edit_input?: (input: ReturnType<typeof read_graph_input>) => void;
+        readonly is_measured_by_length?: boolean;
+    } = {},
+): Promise<void> {
+    const graph_input = read_graph_input(name);
+    options.edit_input?.(graph_input);
+    const graph_message = page_message(graph_input);
+    const placement_message = name.startsWith("heatmap") ? page_message(read_placement_input(name)) : null;
+    const length_width = (options.is_measured_by_length ?? false) ? LENGTH_WIDTH : null;
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    await page.evaluate(
+        async ({ graph_message, placement_message, size, length_width, element_id }) => {
+            const test_window = window as unknown as TestWindow;
+            const { somegraphs, Plotly: plotly } = test_window;
+            if (length_width !== null) {
+                somegraphs.set_text_measurer((text, font) => text.length * font.size * length_width);
+            }
+            const value_of = (message: PageMessage) =>
+                somegraphs.from_wire(
+                    message.type,
+                    message.json,
+                    message.buffers.map((bytes) => Uint8Array.from(bytes)),
+                );
+            const graph = value_of(graph_message) as somegraphs_module.DrawnGraph;
+            const placement =
+                placement_message === null
+                    ? undefined
+                    : (value_of(placement_message) as somegraphs_module.HeatmapGraphPlacement);
+            const element = document.createElement("div");
+            element.id = element_id;
+            element.style.width = `${String(size.width)}px`;
+            element.style.height = `${String(size.height)}px`;
+            document.body.append(element);
+            const calls: PlotlyCall[] = [];
+            const all_calls: PlotlyCall[] = [];
+            // Whether the latest call drew while the element was hidden.
+            let is_last_drawn_hidden = false;
+            // Record a call, in all the calls, and in the calls as the user sees them (see `TestState.calls`).
+            const record = (call: PlotlyCall, plot_element: HTMLElement): void => {
+                all_calls.push(call);
+                const is_hidden = getComputedStyle(plot_element).visibility === "hidden";
+                const last_call = calls.at(-1);
+                if (call[0] === "react" && is_hidden && is_last_drawn_hidden && last_call !== undefined) {
+                    calls[calls.length - 1] = [last_call[0], call[1]];
+                } else {
+                    calls.push(call);
+                }
+                is_last_drawn_hidden = is_hidden && call[0] !== "purge";
+            };
+            const recording_plotly: somegraphs_module.PlotlyLibrary = {
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                newPlot: (plot_element, figure) => {
+                    record(["newPlot", JSON.stringify(figure)], plot_element);
+                    return plotly.newPlot(plot_element, figure);
+                },
+                react: (plot_element, figure) => {
+                    record(["react", JSON.stringify(figure)], plot_element);
+                    return plotly.react(plot_element, figure);
+                },
+                purge: (plot_element) => {
+                    record(["purge", ""], plot_element);
+                    plotly.purge(plot_element);
+                },
+                Fx: plotly.Fx,
+            };
+            const options = placement === undefined ? {} : { placement };
+            const shown = await somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
+            test_window.test_state = { element, graph, placement, calls, all_calls, plotly: recording_plotly, shown };
+        },
+        { graph_message, placement_message, size, length_width, element_id: TEST_ELEMENT_ID },
+    );
+    await page.waitForFunction(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return element.querySelector("svg.main-svg") !== null;
+    });
+}
+
+/**
+ * Show a graph (and its placement, if any) in the element of the test, which shows a graph already, as an update of
+ * an editor does. Keep it as the test's graph if it is shown.
+ *
+ * @param page The page.
+ * @param graph_message The message of the graph.
+ * @param placement_message The message of the placement of a heatmap graph, if any.
+ * @returns The text of the error it threw, or null.
+ */
+export async function show_again(
+    page: Page,
+    graph_message: PageMessage,
+    placement_message: PageMessage | null = null,
+): Promise<string | null> {
+    return page.evaluate(
+        async ({ shown_graph_message, shown_placement_message }) => {
+            const test_window = window as unknown as TestWindow;
+            const { somegraphs, test_state } = test_window;
+            const value_of = (message: PageMessage) =>
+                somegraphs.from_wire(
+                    message.type,
+                    message.json,
+                    message.buffers.map((bytes) => Uint8Array.from(bytes)),
+                );
+            const graph = value_of(shown_graph_message) as somegraphs_module.DrawnGraph;
+            const placement =
+                shown_placement_message === null
+                    ? undefined
+                    : (value_of(shown_placement_message) as somegraphs_module.HeatmapGraphPlacement);
+            const options = placement === undefined ? {} : { placement };
+            try {
+                const shown = await somegraphs.show_graph(test_state.element, graph, {
+                    ...options,
+                    plotly: test_state.plotly,
+                });
+                test_window.test_state = { ...test_state, graph, placement, shown };
+                return null;
+            } catch (error) {
+                return String(error);
+            }
+        },
+        { shown_graph_message: graph_message, shown_placement_message: placement_message },
+    );
+}
+
+/**
+ * Wait for some animation frames of the page.
+ *
+ * @param page The page.
+ * @param n_frames The number of frames.
+ */
+export async function wait_frames(page: Page, n_frames: number): Promise<void> {
+    await page.evaluate(async (n_frames_left) => {
+        for (let frame = 0; frame < n_frames_left; frame += 1) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+    }, n_frames);
+}
+
+/**
+ * Resize the element which shows the graph.
+ *
+ * @param page The page.
+ * @param size The new size.
+ */
+export async function resize_element(page: Page, size: { width: number; height: number }): Promise<void> {
+    await page.evaluate((new_size) => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        element.style.width = `${String(new_size.width)}px`;
+        element.style.height = `${String(new_size.height)}px`;
+    }, size);
+}
+
+/**
+ * The calls of plotly.js so far, as the user sees them (see `TestState.calls`).
+ *
+ * @param page The page.
+ * @returns The calls.
+ */
+export async function plotly_calls(page: Page): Promise<readonly PlotlyCall[]> {
+    return page.evaluate(() => (window as unknown as TestWindow).test_state.calls);
+}
+
+/**
+ * All the calls of plotly.js so far, including those which the user doesn't see (see `TestState.calls`).
+ *
+ * @param page The page.
+ * @returns The calls.
+ */
+export async function all_plotly_calls(page: Page): Promise<readonly PlotlyCall[]> {
+    return page.evaluate(() => (window as unknown as TestWindow).test_state.all_calls);
+}
+
+/**
+ * Wait until plotly.js was called some times, as the user sees the calls (see `TestState.calls`).
+ *
+ * @param page The page.
+ * @param n_calls The number of calls.
+ */
+export async function wait_calls(page: Page, n_calls: number): Promise<void> {
+    await page.waitForFunction(
+        (n_calls_so_far) => (window as unknown as TestWindow).test_state.calls.length === n_calls_so_far,
+        n_calls,
+    );
+}
+
+/**
+ * Move the mouse to the center of the cell of a (0-based) row and column of the heatmap's cells trace. This uses
+ * Plotly's internals, which place the cells.
+ *
+ * @param page The page.
+ * @param row_index The index of the row.
+ * @param column_index The index of the column.
+ */
+export async function hover_cell(page: Page, row_index: number, column_index: number): Promise<void> {
+    const place = await page.evaluate(
+        ([row, column]) => {
+            const element = (window as unknown as TestWindow).test_state.element;
+            const internals = element as unknown as PlotlyInternals;
+            // The other heatmaps (the annotations) are skipped by the hovers.
+            const trace = internals._fullData.find((data) => data.type === "heatmap" && data.hoverinfo !== "skip");
+            if (trace === undefined) {
+                throw new Error("no cells trace");
+            }
+            const x_axis = internals._fullLayout[`xaxis${trace.xaxis.slice(1)}`];
+            const y_axis = internals._fullLayout[`yaxis${trace.yaxis.slice(1)}`];
+            if (x_axis === undefined || y_axis === undefined) {
+                throw new Error("no axes of the cells trace");
+            }
+            const x = ((trace.x[column] as number) + (trace.x[column + 1] as number)) / 2;
+            const y = ((trace.y[row] as number) + (trace.y[row + 1] as number)) / 2;
+            const box = element.getBoundingClientRect();
+            return {
+                x: box.left + element.clientLeft + x_axis._offset + x_axis.l2p(x),
+                y: box.top + element.clientTop + y_axis._offset + y_axis.l2p(y),
+            };
+        },
+        [row_index, column_index] as const,
+    );
+    await page.mouse.move(place.x, place.y);
+}
+
+/**
+ * Wait until the figure shows a hover label, or none.
+ *
+ * @param page The page.
+ * @param is_shown Whether to wait for a label, or for none.
+ */
+export async function wait_label(page: Page, is_shown: boolean): Promise<void> {
+    await page.waitForFunction((is_label_shown) => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return (element.querySelector("g.hoverlayer g.hovertext") !== null) === is_label_shown;
+    }, is_shown);
+}
+
+/**
+ * Move the mouse to the center of a (0-based) point of a trace (of a 0-based index), as Plotly draws it. This uses
+ * Plotly's internals: the group of each trace holds the trace's calculated points, whose first one has the trace, and
+ * each drawn point holds its calculated point.
+ *
+ * @param page The page.
+ * @param trace_index The index of the trace.
+ * @param point_index The index of the drawn point.
+ * @returns The point's number in its trace.
+ */
+export async function hover_point(page: Page, trace_index: number, point_index: number): Promise<number> {
+    const place = await page.evaluate(
+        ([trace, point]) => {
+            const element = (window as unknown as TestWindow).test_state.element;
+            const trace_group = [...element.querySelectorAll("g.trace")].find(
+                (group) => (group as unknown as PlotlyTraceGroup).__data__[0]?.trace.index === trace,
+            );
+            const drawn_point = trace_group?.querySelectorAll(".point")[point];
+            if (drawn_point === undefined) {
+                throw new Error(`no point ${String(point)} of the trace ${String(trace)}`);
+            }
+            const box = drawn_point.getBoundingClientRect();
+            const point_number = (drawn_point as unknown as PlotlyDrawnPoint).__data__.i;
+            return { x: box.left + box.width / 2, y: box.top + box.height / 2, point_number };
+        },
+        [trace_index, point_index] as const,
+    );
+    await page.mouse.move(place.x, place.y);
+    return place.point_number;
+}
+
+/**
+ * Edit the wire case of the points.labels.categorical fixture: its legend shows a trace per category, and points of
+ * both categories have labels: "Bar" (B and H), and "Foo" (A, C, E, I and K).
+ *
+ * @param input The wire case.
+ */
+export function edit_labeled_categories(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as {
+        readonly data: { readonly points: { readonly label_directions: (string | null)[] } };
+        readonly configuration: { readonly points: { readonly colors: { readonly legend: { show: boolean } } } };
+    };
+    value.configuration.points.colors.legend.show = true;
+    value.data.points.label_directions[1] = "UpDirection";
+    value.data.points.label_directions[7] = "UpDirection";
+}
+
+/**
+ * The box (left, top, width and height) of each annotation which Plotly drew, by its text.
+ *
+ * @param page The page.
+ * @returns The boxes.
+ */
+export async function drawn_annotations(page: Page): Promise<Record<string, readonly number[]>> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        return Object.fromEntries(
+            [...element.querySelectorAll("g.annotation")].map((annotation) => {
+                const box = annotation.getBoundingClientRect();
+                return [annotation.textContent, [box.x, box.y, box.width, box.height]];
+            }),
+        );
+    });
+}
+
+/**
+ * The `visible` of each trace which Plotly shows (`null` if it has none).
+ *
+ * @param page The page.
+ * @returns The `visible` of each trace.
+ */
+export async function traces_visibility(page: Page): Promise<readonly unknown[]> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as {
+            readonly data: readonly Record<string, unknown>[];
+        };
+        return element.data.map((trace) => trace["visible"] ?? null);
+    });
+}
+
+/**
+ * Click the entry of a trace in the legend.
+ *
+ * @param page The page.
+ * @param name The name of the trace.
+ */
+export async function click_legend_entry(page: Page, name: string): Promise<void> {
+    await page.locator("g.traces", { hasText: name }).click();
+}
+
+/**
+ * What the page shows of the labels of the points: the element's client size, the ranges which the axes show, and the
+ * offsets of the annotations.
+ */
+export interface ShownLabels {
+    /** The element's client size. */
+    readonly size: Size;
+    /** The range which the x axis shows. */
+    readonly xs_range: readonly [number, number];
+    /** The range which the y axis shows. */
+    readonly ys_range: readonly [number, number];
+    /** The offsets of the annotations. */
+    readonly annotations: readonly PlotlyObject[];
+}
+
+/**
+ * What the page shows of the labels of the points now.
+ *
+ * @param page The page.
+ * @returns What it shows.
+ */
+export async function shown_labels(page: Page): Promise<ShownLabels> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const layout = (element as unknown as { readonly layout: unknown }).layout as {
+            readonly xaxis: { readonly range: readonly [number, number] };
+            readonly yaxis: { readonly range: readonly [number, number] };
+            readonly annotations: readonly Record<string, unknown>[];
+        };
+        return {
+            size: { width: element.clientWidth, height: element.clientHeight },
+            xs_range: [layout.xaxis.range[0], layout.xaxis.range[1]] as const,
+            ys_range: [layout.yaxis.range[0], layout.yaxis.range[1]] as const,
+            annotations: layout.annotations.map(({ ax, ay, xshift, yshift }) => ({ ax, ay, xshift, yshift })),
+        };
+    });
+}
+
+/**
+ * Expect the labels of the points which the page shows to be placed for the size of the element and the (scaled)
+ * `shown_ranges`. The fresh placement is made by the renderer in Node, which measures texts as the page does (see
+ * {@link show_fixture}).
+ *
+ * @param graph The points graph.
+ * @param shown What the page shows of the labels.
+ * @param shown_ranges The ranges which the x and the y axes show.
+ * @returns The offsets of the annotations.
+ */
+export function expect_labels_placed_for(
+    graph: PointsGraph,
+    shown: ShownLabels,
+    shown_ranges: readonly [Range, Range],
+): readonly PlotlyObject[] {
+    set_text_measurer(length_text_width);
+    const placed_annotations = point_labels_annotations(
+        graph,
+        { size: shown.size },
+        {
+            shown_ranges,
+            placed: null,
+            trace_per_label_annotation: new Map(),
+        },
+        shown.annotations,
+    );
+    expect(shown.annotations).toEqual(placed_annotations);
+    return placed_annotations;
+}
+
+/**
+ * The (scaled) range of a range of a Plotly axis.
+ *
+ * @param range The range of the Plotly axis.
+ * @returns The scaled range.
+ */
+export function scaled_range([minimum, maximum]: readonly [number, number]): Range {
+    return { minimum, maximum };
+}
+
+/**
+ * Drag the mouse over the plot area, which zooms or pans it, from a fraction of its width and its height to another.
+ *
+ * @param page The page.
+ * @param from The fractions of the width and the height to start at.
+ * @param to The fractions of the width and the height to end at.
+ */
+export async function drag_plot(
+    page: Page,
+    from: readonly [number, number],
+    to: readonly [number, number],
+): Promise<void> {
+    const box = await plot_area_box(page);
+    await page.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
+    await page.mouse.down();
+    await page.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 10 });
+    await page.mouse.up();
+}
+
+/**
+ * The time to wait before a double click, in milliseconds. Plotly counts clicks across a drag or a double click which
+ * came shortly before (its `doubleClickDelay` is 500). With double clicks about 420 milliseconds apart, it emitted no
+ * double click, or two, for the later one. With double clicks a second apart, it emitted one each time.
+ */
+export const DOUBLE_CLICK_WAIT = 1000;
+
+/**
+ * Double-click the middle of the plot area, after waiting long enough for Plotly to count only its two clicks.
+ *
+ * @param page The page.
+ */
+export async function double_click_plot(page: Page): Promise<void> {
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const box = await plot_area_box(page);
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/**
+ * The box of the plot area of the main subplot (`xy`), which Plotly covers with the element of its drags.
+ *
+ * @param page The page.
+ * @returns The box.
+ */
+export async function plot_area_box(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
+    const box = await page.locator(".draglayer .xy .nsewdrag").boundingBox();
+    if (box === null) {
+        throw new Error("no plot area");
+    }
+    return box;
+}
+
+/** An edit of the wire case of a fixture. */
+export type InputEdit = (input: ReturnType<typeof read_graph_input>) => void;
+
+/**
+ * The message of the graph of a fixture, after edits of its wire case.
+ *
+ * @param name The fixture's name.
+ * @param edits The edits.
+ * @returns The message.
+ */
+export function edited_message(name: string, edits: readonly InputEdit[]): PageMessage {
+    const input = read_graph_input(name);
+    for (const edit of edits) {
+        edit(input);
+    }
+    return page_message(input);
+}
+
+/**
+ * An edit of the configuration of a fixture: the background color of its figure.
+ *
+ * @param input The wire case.
+ */
+export function edit_background(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as { readonly configuration: { readonly figure: { background_color: string } } };
+    value.configuration.figure.background_color = "lightyellow";
+}
+
+/**
+ * An edit of the data of a fixture: the title of its figure.
+ *
+ * @param input The wire case.
+ */
+export function edit_title(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as { readonly data: { figure_title: string | null } };
+    value.data.figure_title = "A title";
 }

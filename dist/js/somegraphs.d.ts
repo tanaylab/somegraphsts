@@ -5887,8 +5887,9 @@ export interface ShownGraph {
  *
  * A double click on the plot resets the axes to the ranges of the figure which Plotly drew first in the element. A
  * graph shown next which resets the view is drawn fresh (see below), so a double click returns to its ranges. A resize
- * keeps the view. After a resize, a double click returns to the ranges of the size the graph was shown at. These
- * differ only for a heatmap with gaps, whose ranges depend on the plot's size.
+ * keeps the view. Each axis which the user zoomed or panned keeps its range, and every other axis shows the range for
+ * the new size. After a resize, a double click returns to the ranges of the size the graph was shown at. The ranges
+ * differ by the size only for a heatmap with gaps.
  *
  * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
  * label doesn't move the other labels.
@@ -5896,7 +5897,16 @@ export interface ShownGraph {
  * A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
  * points move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a
  * figure drawn again. The labels are placed again only when the size of the data area or the ranges differ from those
- * of their last placement.
+ * of their last placement. An axis which the user reverses (by typing an end into its range box) gets the labels placed
+ * for its reversed range. While an axis shows an empty range (whose ends are equal), the labels stay as they are.
+ *
+ * The line of an axis which is drawn across the plot (at a `MinimumPosition`, a `ZeroPosition` or a `ValuePosition`)
+ * stays at its value of the other axis through a zoom or a pan. While that value is out of view, the line is at the
+ * nearest edge of the plot. The lines move in the same draw as the labels of the points.
+ *
+ * A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis
+ * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
+ * So such an axis can't be dragged by its middle or its ends.
  *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
@@ -5917,6 +5927,17 @@ export interface ShownGraph {
  * one stays, dimmed under the error box. It still follows the element's size, and closing it removes the box too. The
  * next call which succeeds removes the box and replaces the graph. The error box of an element which shows no graph is
  * also removed by the next call which succeeds.
+ *
+ * Plotly draws in an element one call at a time, since a call while another is pending may show the ranges of an
+ * earlier figure. A draw which is needed while Plotly draws (e.g. to place the labels again after a zoom, after a
+ * resize, or of a graph shown next) waits until Plotly is done. The draws which wait are done as one, of what is shown
+ * then.
+ *
+ * With the same scale, Plotly lengthens the ranges of a points graph, which may move its labels and the lines of its
+ * axes which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn
+ * fresh, may be drawn again at once. The element is hidden (its inline `visibility` is `hidden`) until then, so the
+ * user sees only the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to
+ * draw, and the call returns.
  *
  * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
  * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is

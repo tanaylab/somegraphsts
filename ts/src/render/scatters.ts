@@ -730,13 +730,26 @@ export interface PlacedPointLabels {
 /** A function which places the labels of points (as `place_point_labels` does). */
 export type PointLabelsPlacer = (inputs: PointLabelsPlacementInputs) => readonly [number[], number[]];
 
+/**
+ * The line of an axis of a scatter graph which is drawn across the plot (at a `MinimumPosition`, a `ZeroPosition` or a
+ * `ValuePosition`, see `axis_line_place`): the other axis (e.g. `yaxis` for the line of the `xaxis`), and the (scaled)
+ * value of the other axis at which the line is.
+ */
+export interface AxisLine {
+    /** The other axis. */
+    readonly other_axis: "xaxis" | "yaxis";
+    /** The (scaled) value of the other axis at which the line is. */
+    readonly value: number;
+}
+
 /** The labels of the points of a points graph, when its axes may show other ranges than those of its figure. */
 export interface PointLabels {
     /** The function which places the labels. By default, `place_point_labels`. The tests count its calls. */
     readonly place?: PointLabelsPlacer;
     /**
      * The (scaled) ranges which the x and the y axes show, to place the labels for. A `null` one is the range of the
-     * figure's axis.
+     * figure's axis. Each goes from the left (or the bottom) of the plot area to its right (or its top). An axis which
+     * the user reversed has a `minimum` above its `maximum`.
      */
     shown_ranges: readonly [Range | null, Range | null];
     /**
@@ -767,6 +780,7 @@ export function are_same_ranges(range: Range, other_range: Range): boolean {
  * @param labels If given, the labels of the points of a points graph: the ranges to place them for, their last
  * placement, and the trace of each.
  * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index.
+ * @param axis_lines If given, gets the line of each axis which is drawn across the plot, by the axis (e.g. `xaxis`).
  * @returns The figure.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
@@ -775,25 +789,28 @@ export function scatters_graph_to_figure(
     free_size: Size | null,
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
+    axis_lines: Map<string, AxisLine> | null = null,
 ): PlotlyFigure {
     validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
-        return points_graph_to_figure(graph, free_size, labels, hover_per_trace);
+        return points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines);
     } else if (graph instanceof LineGraph) {
-        return line_graph_to_figure(graph, free_size, hover_per_trace);
+        return line_graph_to_figure(graph, free_size, hover_per_trace, axis_lines);
     } else {
-        return lines_graph_to_figure(graph, free_size, hover_per_trace);
+        return lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines);
     }
 }
 
 // The Plotly figure of a valid points graph (see `graph_to_figure`). The `labels` (if any) give the ranges to place the
 // labels of the points for, and their last placement, and get their placement and the trace of each. The
-// `hover_per_trace` gets the hover of each trace with hovers.
+// `hover_per_trace` gets the hover of each trace with hovers. The `axis_lines` (if any) get the line of each axis which
+// is drawn across the plot.
 function points_graph_to_figure(
     graph: PointsGraph,
     free_size: Size | null,
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
+    axis_lines: Map<string, AxisLine> | null,
 ): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
@@ -982,6 +999,7 @@ function points_graph_to_figure(
             has_hovers: point_hover !== null,
             sides_content,
             markers,
+            axis_lines,
         });
 
         set_layout_selection(layout, graph);
@@ -993,7 +1011,7 @@ function points_graph_to_figure(
             if (configured.legend !== null) {
                 legend_index += 1;
                 const colors = configured.colors;
-                set_layout_legend(layout, legend_index, colors.colors_title);
+                set_layout_legend(layout, legend_index, colors.colors_title, "traces");
                 side_panel_items.push(
                     legend_side_panel_item({
                         legend: configured.legend,
@@ -1196,10 +1214,9 @@ function push_sizes_legend(
         });
     }
 
-    set_layout_legend(layout, legend_index, title);
+    set_layout_legend(layout, legend_index, title, "symbols");
     const plotly_legend_layout = layout[legend] as PlotlyObject;
     plotly_legend_layout.itemsizing = "trace";
-    plotly_legend_layout.itemclick = false;
     layout.showlegend = true;
 }
 
@@ -1226,8 +1243,10 @@ function add_pixel_sizes(configured_points: ConfiguredScatters, configured_borde
 // points, of its own width, color and style. Plotly lines have no outline, so an outline is a wider solid line drawn
 // just before its edge. The `uid` of a trace is of its edge (by its index) and whether it is the outline. The edges of
 // a category are shown in the legend by their first edge, except the edges of the empty category, which aren't shown
-// in it. The traces of the edges of the empty value of `AutomaticColors` are counted in the `n_empty_value_traces` (see
-// `push_points_traces`).
+// in it. Every edge of a category and its outline are in the category's legend group (`Edges <category>`, also for the
+// empty category), so a click on the legend hides or shows them all. Edges without categories are in the legend group
+// `Edges`. The traces of the edges of the empty value of `AutomaticColors` are counted in the `n_empty_value_traces`
+// (see `push_points_traces`).
 function push_edge_traces(
     traces: PlotlyObject[],
     options: {
@@ -1258,15 +1277,14 @@ function push_edge_traces(
         const edge = edges_points[edge_index] as Edge;
         const name = edges_names?.[edge_index] ?? null;
         let is_shown_in_legend = configured_edges.is_shown_in_legend;
-        let legend_group = "Edges";
         if (name !== null) {
-            legend_group = `Edges ${name}`;
             if (name === "" || seen_names.has(name)) {
                 is_shown_in_legend = false;
             } else {
                 seen_names.add(name);
             }
         }
+        const legend_group = name === null ? "Edges" : `Edges ${name}`;
 
         const edge_xs = plotly_axis_values(scaled_points_xs.scale_configuration, [
             scaled_points_xs.values[edge.source] as number,
@@ -1286,7 +1304,7 @@ function push_edge_traces(
                 y: edge_ys,
                 line: { width: edge_width + 2 * configured_edges.outline_width, color: configured_edges.outline_color },
                 mode: "lines",
-                legendgroup: is_shown_in_legend ? legend_group : null,
+                legendgroup: legend_group,
                 showlegend: false,
                 hoverinfo: "skip",
             });
@@ -1304,7 +1322,7 @@ function push_edge_traces(
             },
             name,
             mode: "lines",
-            legendgroup: is_shown_in_legend ? legend_group : null,
+            legendgroup: legend_group,
             legend: is_shown_in_legend ? configured_edges.legend : null,
             showlegend: is_shown_in_legend,
             // A two points line is hovered only at its ends, where its points hide it, so edges have no hovers.
@@ -1860,11 +1878,13 @@ function push_points_trace(
     push_part_trace(is_clamped_per_point, true);
 }
 
-// The Plotly figure of a valid line graph (see `graph_to_figure`).
+// The Plotly figure of a valid line graph (see `graph_to_figure`). The `axis_lines` (if any) get the line of each axis
+// which is drawn across the plot.
 function line_graph_to_figure(
     graph: LineGraph,
     free_size: Size | null,
     hover_per_trace: Map<number, TraceHover>,
+    axis_lines: Map<string, AxisLine> | null,
 ): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
@@ -1962,6 +1982,7 @@ function line_graph_to_figure(
             has_hovers: hover !== null,
             sides_content,
             markers,
+            axis_lines,
         });
         set_layout_margins(layout, configuration.figure, sides_content);
         fit_same_scale_domains(layout, configuration, { plot_size, free_size });
@@ -1974,11 +1995,13 @@ function line_graph_to_figure(
 // The Plotly stack group of the stacked lines.
 const STACK_GROUP = "stacked";
 
-// The Plotly figure of a valid lines graph (see `graph_to_figure`).
+// The Plotly figure of a valid lines graph (see `graph_to_figure`). The `axis_lines` (if any) get the line of each axis
+// which is drawn across the plot.
 function lines_graph_to_figure(
     graph: LinesGraph,
     free_size: Size | null,
     hover_per_trace: Map<number, TraceHover>,
+    axis_lines: Map<string, AxisLine> | null,
 ): PlotlyFigure {
     const data = graph.data;
     const configuration = graph.configuration;
@@ -2171,10 +2194,11 @@ function lines_graph_to_figure(
             has_hovers,
             sides_content,
             markers,
+            axis_lines,
         });
 
         if (configuration.legend.show) {
-            set_layout_legend(layout, 1, null);
+            set_layout_legend(layout, 1, null, "traces");
             const item = legend_side_panel_item({
                 legend: plotly_legend(1),
                 labels: legend_labels,
@@ -2427,7 +2451,8 @@ function data_axes_titles(graph: ScattersGraph): readonly [string | null, string
 }
 
 // The layout of a scatter graph of a figure `size`: the figure, its shapes, the axes, and the markers (if any) which
-// extend past the plot's border, whose content is added to the `sides_content`.
+// extend past the plot's border, whose content is added to the `sides_content`. The `axis_lines` (if any) get the line
+// of each axis which is drawn across the plot.
 function scatters_layout(
     graph: ScattersGraph,
     options: {
@@ -2439,6 +2464,7 @@ function scatters_layout(
         readonly has_hovers: boolean;
         readonly sides_content: SidesContent;
         readonly markers: ScatterMarkers | null;
+        readonly axis_lines: Map<string, AxisLine> | null;
     },
 ): PlotlyLayout {
     const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, markers } = options;
@@ -2477,6 +2503,16 @@ function scatters_layout(
         other_range: shown_xs_range,
         other_least_pixel_length: sides_content.least_plot_size.width,
     });
+    const axis_lines = options.axis_lines;
+    if (axis_lines !== null) {
+        axis_lines.clear();
+        if (x_line_place !== null) {
+            axis_lines.set("xaxis", { other_axis: "yaxis", value: x_line_place.value });
+        }
+        if (y_line_place !== null) {
+            axis_lines.set("yaxis", { other_axis: "xaxis", value: y_line_place.value });
+        }
+    }
 
     set_layout_axis(layout, "xaxis", x_axis, {
         sides_content,
@@ -2500,10 +2536,11 @@ function scatters_layout(
     return layout;
 }
 
-// The fraction of the `range` (from 0 to 1) at which each of the (scaled) `values` is.
+// The fraction of the `range` (0 at its `minimum`, 1 at its `maximum`) at which each of the (scaled) `values` is. The
+// range may be reversed (see `PointLabels`). Every value is in the middle of an empty range.
 function range_fractions(values: readonly number[], range: Range): number[] {
     const span = range.maximum - range.minimum;
-    return values.map((value) => (span > 0 ? (value - range.minimum) / span : 0.5));
+    return values.map((value) => (span !== 0 ? (value - range.minimum) / span : 0.5));
 }
 
 // The (scaled) ranges which the x and y axes of a scatter graph show. The line of an axis at a `ZeroPosition` is at the
@@ -2526,7 +2563,8 @@ function shown_ranges(
  * size. Plotly lengthens the `shown_xs_range` or the `shown_ys_range`, so both axes have the same pixels per unit (see
  * `set_layout_same_scale`). A free axis grows around its middle, or away from its only given bound. An axis with an
  * explicit range keeps it, but Plotly shrinks the plot area along it toward its high end. Within the whole plot area,
- * this is the same as a range which grows below its minimum. If either range has a zero span, both are kept.
+ * this is the same as a range which grows below its minimum. If either range has a zero span, both are kept. A range
+ * which the user reversed (see `PointLabels`) is lengthened as the same range in increasing order, and stays reversed.
  *
  * @param configuration The configuration of the graph.
  * @param shown_xs_range The (scaled) range of the x axis.
@@ -2540,9 +2578,9 @@ export function same_scale_shown_ranges(
     shown_ys_range: Range,
     plot_size: Size,
 ): readonly [Range, Range] {
-    const xs_span = shown_xs_range.maximum - shown_xs_range.minimum;
-    const ys_span = shown_ys_range.maximum - shown_ys_range.minimum;
-    if (xs_span <= 0 || ys_span <= 0) {
+    const xs_span = Math.abs(shown_xs_range.maximum - shown_xs_range.minimum);
+    const ys_span = Math.abs(shown_ys_range.maximum - shown_ys_range.minimum);
+    if (xs_span === 0 || ys_span === 0) {
         return [shown_xs_range, shown_ys_range];
     }
     const pixels_per_unit = Math.min(plot_size.width / xs_span, plot_size.height / ys_span);
@@ -2555,6 +2593,14 @@ export function same_scale_shown_ranges(
 // The (scaled) `shown_range` of an axis, lengthened to the `span` as Plotly does with the `same_scale` (see
 // `same_scale_shown_ranges`).
 function same_scale_shown_range(scale: ScaleConfiguration, shown_range: Range, span: number): Range {
+    if (shown_range.maximum < shown_range.minimum) {
+        const lengthened = same_scale_shown_range(
+            scale,
+            { minimum: shown_range.maximum, maximum: shown_range.minimum },
+            span,
+        );
+        return { minimum: lengthened.maximum, maximum: lengthened.minimum };
+    }
     const has_minimum = scale.minimum !== null;
     const has_maximum = scale.maximum !== null;
     if (has_minimum && !has_maximum) {

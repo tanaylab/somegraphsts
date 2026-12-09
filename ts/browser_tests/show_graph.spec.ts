@@ -11,81 +11,57 @@ import {
     type Size,
     type TraceHover,
 } from "../src/render/common.ts";
-import { graph_to_figure, graph_to_labeled_figure, point_labels_annotations } from "../src/render/graphs.ts";
+import { graph_to_figure, graph_to_labeled_figure } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
-import { BundledFont, type FontConfiguration, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { BundledFont, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import {
     graph_fixture_names,
     read_graph_input,
     read_invalid_fixture,
     read_placement_input,
-    wire_case_message,
     wire_case_value,
-    type WireMessage,
 } from "../test/parity_fixtures.ts";
 import { LATO_FONTS } from "../test/text_measurer.ts";
-import { INVALID_FIXTURE, invalid_graph, invalid_graph_lines, shown_error_box } from "./page_tools.ts";
-
-// A message of a value which the page reads with `from_wire`: the name of its type, its JSON text, and the bytes of
-// its buffers.
-interface PageMessage {
-    readonly type: keyof somegraphs_module.SchemaTypes;
-    readonly json: string;
-    readonly buffers: readonly (readonly number[])[];
-}
-
-// A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure (if any).
-type PlotlyCall = readonly [string, string];
-
-// What a test keeps in the page: the element which shows the graph, the graph and its placement, the calls of
-// plotly.js, the plotly.js which records them, and the shown graph.
-interface TestState {
-    readonly element: HTMLElement;
-    readonly graph: somegraphs_module.DrawnGraph;
-    readonly placement: somegraphs_module.HeatmapGraphPlacement | undefined;
-    readonly calls: PlotlyCall[];
-    readonly plotly: somegraphs_module.PlotlyLibrary;
-    readonly shown: somegraphs_module.ShownGraph;
-}
-
-// The plotly.js of the page: the parts which `show_graph` uses, and the relayout by which a test acts as the user does.
-interface PagePlotly extends somegraphs_module.PlotlyLibrary {
-    relayout(element: HTMLElement, update: PlotlyObject): Promise<unknown>;
-}
-
-// The page's window, with the bundle, plotly.js and the state of the test.
-interface TestWindow {
-    readonly somegraphs: typeof somegraphs_module;
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    readonly Plotly: PagePlotly;
-    test_state: TestState;
-}
-
-// An element which Plotly drew a figure in, with the internals of Plotly which place the cells of a heatmap.
-interface PlotlyInternals {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    readonly _fullData: readonly {
-        readonly type: string;
-        readonly hoverinfo: string;
-        readonly x: readonly number[];
-        readonly y: readonly number[];
-        readonly xaxis: string;
-        readonly yaxis: string;
-    }[];
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    readonly _fullLayout: Readonly<
-        Record<string, { readonly _offset: number; readonly l2p: (value: number) => number } | undefined>
-    >;
-}
-
-// The group of a trace which Plotly drew, which holds the trace's calculated points. The first one has the trace, with
-// its index and its name.
-interface PlotlyTraceGroup {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
-    readonly __data__: readonly { readonly trace: { readonly index: number; readonly name: string } }[];
-}
+import {
+    all_plotly_calls,
+    click_legend_entry,
+    double_click_plot,
+    DOUBLE_CLICK_WAIT,
+    drag_plot,
+    drawn_annotations,
+    edit_background,
+    edit_labeled_categories,
+    edit_title,
+    edited_message,
+    expect_labels_placed_for,
+    hover_cell,
+    hover_point,
+    INVALID_FIXTURE,
+    invalid_graph,
+    invalid_graph_lines,
+    length_text_width,
+    LENGTH_WIDTH,
+    page_message,
+    type PageMessage,
+    plot_area_box,
+    plotly_calls,
+    type PlotlyTraceGroup,
+    resize_element,
+    scaled_range,
+    show_again,
+    show_fixture,
+    shown_error_box,
+    shown_labels,
+    type ShownLabels,
+    TEST_ELEMENT_ID,
+    type TestWindow,
+    traces_visibility,
+    wait_calls,
+    wait_frames,
+    wait_label,
+} from "./page_tools.ts";
 
 // An element which Plotly drew a figure in, with the internals of Plotly which size its first legend: the legend's
 // greatest height (as a fraction of the plot's height), and the plot's height in pixels.
@@ -95,12 +71,6 @@ interface PlotlyLegendInternals {
         readonly legend: { readonly maxheight: number };
         readonly _size: { readonly h: number };
     };
-}
-
-// A point which Plotly drew, which holds its calculated point, with the point's number in its trace.
-interface PlotlyDrawnPoint {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
-    readonly __data__: { readonly i: number };
 }
 
 // A point of a Plotly hover event: the (0-based) index of its trace.
@@ -133,139 +103,6 @@ interface HoverLabel {
 
 // The heatmap fixture of the hover tests, whose rows and columns have groups with gaps between them, and hovers.
 const HEATMAP = "heatmap.hovers.both.gaps";
-
-// The id of the element of a test which shows the graph.
-const TEST_ELEMENT_ID = "test-graph";
-
-// The width of each character of a text which is measured by its length, in units of the font size.
-const LENGTH_WIDTH = 0.6;
-
-// The width of a text in a font, measured by its length. A page and the tests in Node both measure with it, so the
-// renderer lays out the same figure in both.
-function length_text_width(text: string, font: FontConfiguration): number {
-    return text.length * font.size * LENGTH_WIDTH;
-}
-
-// The page's message of the value of a wire case.
-function page_message(wire_case: Parameters<typeof wire_case_message>[0]): PageMessage {
-    const message: WireMessage = wire_case_message(wire_case);
-    return {
-        type: wire_case.type,
-        json: message.json,
-        buffers: message.buffers.map((buffer) =>
-            Array.from(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)),
-        ),
-    };
-}
-
-// Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls. The `edit_input`
-// (if any) changes the wire case of the graph first. If the page `is_measured_by_length`, it measures the width of each
-// text by its length (see `length_text_width`), as the tests can in Node.
-async function show_fixture(
-    page: Page,
-    name: string,
-    size: { width: number; height: number },
-    options: {
-        readonly edit_input?: (input: ReturnType<typeof read_graph_input>) => void;
-        readonly is_measured_by_length?: boolean;
-    } = {},
-): Promise<void> {
-    const graph_input = read_graph_input(name);
-    options.edit_input?.(graph_input);
-    const graph_message = page_message(graph_input);
-    const placement_message = name.startsWith("heatmap") ? page_message(read_placement_input(name)) : null;
-    const length_width = (options.is_measured_by_length ?? false) ? LENGTH_WIDTH : null;
-    await page.goto("/ts/browser_tests/page.html");
-    await page.waitForFunction(() => "somegraphs" in window);
-    await page.evaluate(
-        async ({ graph_message, placement_message, size, length_width, element_id }) => {
-            const test_window = window as unknown as TestWindow;
-            const { somegraphs, Plotly: plotly } = test_window;
-            if (length_width !== null) {
-                somegraphs.set_text_measurer((text, font) => text.length * font.size * length_width);
-            }
-            const value_of = (message: PageMessage) =>
-                somegraphs.from_wire(
-                    message.type,
-                    message.json,
-                    message.buffers.map((bytes) => Uint8Array.from(bytes)),
-                );
-            const graph = value_of(graph_message) as somegraphs_module.DrawnGraph;
-            const placement =
-                placement_message === null
-                    ? undefined
-                    : (value_of(placement_message) as somegraphs_module.HeatmapGraphPlacement);
-            const element = document.createElement("div");
-            element.id = element_id;
-            element.style.width = `${String(size.width)}px`;
-            element.style.height = `${String(size.height)}px`;
-            document.body.append(element);
-            const calls: PlotlyCall[] = [];
-            const recording_plotly: somegraphs_module.PlotlyLibrary = {
-                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-                newPlot: (plot_element, figure) => {
-                    calls.push(["newPlot", JSON.stringify(figure)]);
-                    return plotly.newPlot(plot_element, figure);
-                },
-                react: (plot_element, figure) => {
-                    calls.push(["react", JSON.stringify(figure)]);
-                    return plotly.react(plot_element, figure);
-                },
-                purge: (plot_element) => {
-                    calls.push(["purge", ""]);
-                    plotly.purge(plot_element);
-                },
-                Fx: plotly.Fx,
-            };
-            const options = placement === undefined ? {} : { placement };
-            const shown = await somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
-            test_window.test_state = { element, graph, placement, calls, plotly: recording_plotly, shown };
-        },
-        { graph_message, placement_message, size, length_width, element_id: TEST_ELEMENT_ID },
-    );
-    await page.waitForFunction(() => {
-        const element = (window as unknown as TestWindow).test_state.element;
-        return element.querySelector("svg.main-svg") !== null;
-    });
-}
-
-// Show a graph (and its placement, if any) in the element of the test, which shows a graph already, as an update of
-// an editor does. Keep it as the test's graph if it is shown. Return the text of the error it threw, or null.
-async function show_again(
-    page: Page,
-    graph_message: PageMessage,
-    placement_message: PageMessage | null = null,
-): Promise<string | null> {
-    return page.evaluate(
-        async ({ shown_graph_message, shown_placement_message }) => {
-            const test_window = window as unknown as TestWindow;
-            const { somegraphs, test_state } = test_window;
-            const value_of = (message: PageMessage) =>
-                somegraphs.from_wire(
-                    message.type,
-                    message.json,
-                    message.buffers.map((bytes) => Uint8Array.from(bytes)),
-                );
-            const graph = value_of(shown_graph_message) as somegraphs_module.DrawnGraph;
-            const placement =
-                shown_placement_message === null
-                    ? undefined
-                    : (value_of(shown_placement_message) as somegraphs_module.HeatmapGraphPlacement);
-            const options = placement === undefined ? {} : { placement };
-            try {
-                const shown = await somegraphs.show_graph(test_state.element, graph, {
-                    ...options,
-                    plotly: test_state.plotly,
-                });
-                test_window.test_state = { ...test_state, graph, placement, shown };
-                return null;
-            } catch (error) {
-                return String(error);
-            }
-        },
-        { shown_graph_message: graph_message, shown_placement_message: placement_message },
-    );
-}
 
 // Show a graph in a new element of a size, with the page's plotly.js, which fails. Return the text of its error.
 async function show_failing(page: Page, graph_message: PageMessage, size: Size): Promise<string> {
@@ -304,37 +141,6 @@ function brightness(color: string): number {
     return (Number(channels[1]) + Number(channels[2]) + Number(channels[3])) / (3 * 255);
 }
 
-// Wait for some animation frames of the page.
-async function wait_frames(page: Page, n_frames: number): Promise<void> {
-    await page.evaluate(async (n_frames_left) => {
-        for (let frame = 0; frame < n_frames_left; frame += 1) {
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-        }
-    }, n_frames);
-}
-
-// Resize the element which shows the graph.
-async function resize_element(page: Page, size: { width: number; height: number }): Promise<void> {
-    await page.evaluate((new_size) => {
-        const element = (window as unknown as TestWindow).test_state.element;
-        element.style.width = `${String(new_size.width)}px`;
-        element.style.height = `${String(new_size.height)}px`;
-    }, size);
-}
-
-// The calls of plotly.js so far.
-async function plotly_calls(page: Page): Promise<readonly PlotlyCall[]> {
-    return page.evaluate(() => (window as unknown as TestWindow).test_state.calls);
-}
-
-// Wait until plotly.js was called some times.
-async function wait_calls(page: Page, n_calls: number): Promise<void> {
-    await page.waitForFunction(
-        (n_calls_so_far) => (window as unknown as TestWindow).test_state.calls.length === n_calls_so_far,
-        n_calls,
-    );
-}
-
 // The JSON of the figure of the graph for the size of its free dimensions.
 async function expected_figure(page: Page, size: { width: number; height: number }): Promise<string> {
     return page.evaluate((free_size) => {
@@ -350,44 +156,6 @@ async function drawn_size(page: Page): Promise<readonly [number, number]> {
         const svg = (window as unknown as TestWindow).test_state.element.querySelector("svg.main-svg");
         return [Number(svg?.getAttribute("width")), Number(svg?.getAttribute("height"))] as const;
     });
-}
-
-// Move the mouse to the center of the cell of a (0-based) row and column of the heatmap's cells trace. This uses
-// Plotly's internals, which place the cells.
-async function hover_cell(page: Page, row_index: number, column_index: number): Promise<void> {
-    const place = await page.evaluate(
-        ([row, column]) => {
-            const element = (window as unknown as TestWindow).test_state.element;
-            const internals = element as unknown as PlotlyInternals;
-            // The other heatmaps (the annotations) are skipped by the hovers.
-            const trace = internals._fullData.find((data) => data.type === "heatmap" && data.hoverinfo !== "skip");
-            if (trace === undefined) {
-                throw new Error("no cells trace");
-            }
-            const x_axis = internals._fullLayout[`xaxis${trace.xaxis.slice(1)}`];
-            const y_axis = internals._fullLayout[`yaxis${trace.yaxis.slice(1)}`];
-            if (x_axis === undefined || y_axis === undefined) {
-                throw new Error("no axes of the cells trace");
-            }
-            const x = ((trace.x[column] as number) + (trace.x[column + 1] as number)) / 2;
-            const y = ((trace.y[row] as number) + (trace.y[row + 1] as number)) / 2;
-            const box = element.getBoundingClientRect();
-            return {
-                x: box.left + element.clientLeft + x_axis._offset + x_axis.l2p(x),
-                y: box.top + element.clientTop + y_axis._offset + y_axis.l2p(y),
-            };
-        },
-        [row_index, column_index] as const,
-    );
-    await page.mouse.move(place.x, place.y);
-}
-
-// Wait until the figure shows a hover label, or none.
-async function wait_label(page: Page, is_shown: boolean): Promise<void> {
-    await page.waitForFunction((is_label_shown) => {
-        const element = (window as unknown as TestWindow).test_state.element;
-        return (element.querySelector("g.hoverlayer g.hovertext") !== null) === is_label_shown;
-    }, is_shown);
 }
 
 // The hover label which the figure shows.
@@ -423,30 +191,6 @@ async function shown_label(page: Page): Promise<HoverLabel> {
             }),
         };
     });
-}
-
-// Move the mouse to the center of a (0-based) point of a trace (of a 0-based index), as Plotly draws it, and return the
-// point's number in its trace. This uses Plotly's internals: the group of each trace holds the trace's calculated
-// points, whose first one has the trace, and each drawn point holds its calculated point.
-async function hover_point(page: Page, trace_index: number, point_index: number): Promise<number> {
-    const place = await page.evaluate(
-        ([trace, point]) => {
-            const element = (window as unknown as TestWindow).test_state.element;
-            const trace_group = [...element.querySelectorAll("g.trace")].find(
-                (group) => (group as unknown as PlotlyTraceGroup).__data__[0]?.trace.index === trace,
-            );
-            const drawn_point = trace_group?.querySelectorAll(".point")[point];
-            if (drawn_point === undefined) {
-                throw new Error(`no point ${String(point)} of the trace ${String(trace)}`);
-            }
-            const box = drawn_point.getBoundingClientRect();
-            const point_number = (drawn_point as unknown as PlotlyDrawnPoint).__data__.i;
-            return { x: box.left + box.width / 2, y: box.top + box.height / 2, point_number };
-        },
-        [trace_index, point_index] as const,
-    );
-    await page.mouse.move(place.x, place.y);
-    return place.point_number;
 }
 
 // The hover texts of the points of a trace of the figure of a fixture, which the page builds when they are hovered.
@@ -514,46 +258,6 @@ function escaped_attribute(text: string): string {
     return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-// Edit the wire case of the points.labels.categorical fixture: its legend shows a trace per category, and points of
-// both categories have labels: "Bar" (B and H), and "Foo" (A, C, E, I and K).
-function edit_labeled_categories(input: ReturnType<typeof read_graph_input>): void {
-    const value = input.value as {
-        readonly data: { readonly points: { readonly label_directions: (string | null)[] } };
-        readonly configuration: { readonly points: { readonly colors: { readonly legend: { show: boolean } } } };
-    };
-    value.configuration.points.colors.legend.show = true;
-    value.data.points.label_directions[1] = "UpDirection";
-    value.data.points.label_directions[7] = "UpDirection";
-}
-
-// The box (left, top, width and height) of each annotation which Plotly drew, by its text.
-async function drawn_annotations(page: Page): Promise<Record<string, readonly number[]>> {
-    return page.evaluate(() => {
-        const element = (window as unknown as TestWindow).test_state.element;
-        return Object.fromEntries(
-            [...element.querySelectorAll("g.annotation")].map((annotation) => {
-                const box = annotation.getBoundingClientRect();
-                return [annotation.textContent, [box.x, box.y, box.width, box.height]];
-            }),
-        );
-    });
-}
-
-// The `visible` of each trace which Plotly shows (`null` if it has none).
-async function traces_visibility(page: Page): Promise<readonly unknown[]> {
-    return page.evaluate(() => {
-        const element = (window as unknown as TestWindow).test_state.element as unknown as {
-            readonly data: readonly Record<string, unknown>[];
-        };
-        return element.data.map((trace) => trace["visible"] ?? null);
-    });
-}
-
-// Click the entry of a trace in the legend.
-async function click_legend_entry(page: Page, name: string): Promise<void> {
-    await page.locator("g.traces", { hasText: name }).click();
-}
-
 // Edit the wire case of a fixture: the size of its figure is free.
 function edit_free_size(input: ReturnType<typeof read_graph_input>): void {
     const value = input.value as {
@@ -582,33 +286,6 @@ function edited_points_graph(
     return graph;
 }
 
-// What the page shows of the labels of the points: the element's client size, the ranges which the axes show, and the
-// offsets of the annotations.
-interface ShownLabels {
-    readonly size: Size;
-    readonly xs_range: readonly [number, number];
-    readonly ys_range: readonly [number, number];
-    readonly annotations: readonly PlotlyObject[];
-}
-
-// What the page shows of the labels of the points now.
-async function shown_labels(page: Page): Promise<ShownLabels> {
-    return page.evaluate(() => {
-        const element = (window as unknown as TestWindow).test_state.element;
-        const layout = (element as unknown as { readonly layout: unknown }).layout as {
-            readonly xaxis: { readonly range: readonly [number, number] };
-            readonly yaxis: { readonly range: readonly [number, number] };
-            readonly annotations: readonly Record<string, unknown>[];
-        };
-        return {
-            size: { width: element.clientWidth, height: element.clientHeight },
-            xs_range: [layout.xaxis.range[0], layout.xaxis.range[1]] as const,
-            ys_range: [layout.yaxis.range[0], layout.yaxis.range[1]] as const,
-            annotations: layout.annotations.map(({ ax, ay, xshift, yshift }) => ({ ax, ay, xshift, yshift })),
-        };
-    });
-}
-
 // Change the layout of the shown figure with plotly.js itself. Plotly doesn't keep such a change as the user's view
 // (see `zoom_middle`), so the tests change only the drag mode this way.
 async function relayout_shown(page: Page, update: Record<string, unknown>): Promise<void> {
@@ -616,15 +293,6 @@ async function relayout_shown(page: Page, update: Record<string, unknown>): Prom
         const { Plotly: plotly, test_state } = window as unknown as TestWindow;
         await plotly.relayout(test_state.element, layout_update);
     }, update);
-}
-
-// Drag the mouse over the plot area, which zooms or pans it, from a fraction of its width and its height to another.
-async function drag_plot(page: Page, from: readonly [number, number], to: readonly [number, number]): Promise<void> {
-    const box = await plot_area_box(page);
-    await page.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
-    await page.mouse.down();
-    await page.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 10 });
-    await page.mouse.up();
 }
 
 // Zoom into the middle of the plot area, by a drag of the mouse, as the user does. Plotly keeps the zoom of the user
@@ -641,27 +309,6 @@ async function zoom_out_plot(page: Page): Promise<void> {
     for (let turn = 0; turn < 5; turn += 1) {
         await page.mouse.wheel(0, 100);
     }
-}
-
-// The time to wait before a double click, in milliseconds. Plotly counts clicks across a drag or a double click which
-// came shortly before (its `doubleClickDelay` is 300). With double clicks about 420 milliseconds apart, it emitted no
-// double click, or two, for the later one. With double clicks a second apart, it emitted one each time.
-const DOUBLE_CLICK_WAIT = 1000;
-
-// Double-click the middle of the plot area, after waiting long enough for Plotly to count only its two clicks.
-async function double_click_plot(page: Page): Promise<void> {
-    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
-    const box = await plot_area_box(page);
-    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-}
-
-// The box of the plot area, which Plotly covers with the element of its drags.
-async function plot_area_box(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
-    const box = await page.locator(".draglayer .nsewdrag").boundingBox();
-    if (box === null) {
-        throw new Error("no plot area");
-    }
-    return box;
 }
 
 // Wait until plotly.js was called some times, and expect the labels of the points which the page shows to be placed
@@ -685,34 +332,6 @@ async function expect_same_scale_placed_labels(
     const shown = await shown_labels(page);
     const [x_axis, y_axis] = figure_axes(graph, shown.size);
     return expect_labels_placed_for(graph, shown, await plotly_shown_ranges(page, [x_axis.domain, y_axis.domain]));
-}
-
-// Expect the labels of the points which the page shows to be placed for the size of the element and the (scaled)
-// `shown_ranges`. The fresh placement is made by the renderer in Node, which measures texts as the page does (see
-// `show_fixture`). Returns the offsets of the annotations.
-function expect_labels_placed_for(
-    graph: PointsGraph,
-    shown: ShownLabels,
-    shown_ranges: readonly [Range, Range],
-): readonly PlotlyObject[] {
-    set_text_measurer(length_text_width);
-    const placed_annotations = point_labels_annotations(
-        graph,
-        { size: shown.size },
-        {
-            shown_ranges,
-            placed: null,
-            trace_per_label_annotation: new Map(),
-        },
-        shown.annotations,
-    );
-    expect(shown.annotations).toEqual(placed_annotations);
-    return placed_annotations;
-}
-
-// The (scaled) range of a range of a Plotly axis.
-function scaled_range([minimum, maximum]: readonly [number, number]): Range {
-    return { minimum, maximum };
 }
 
 // An axis of a figure: the (scaled) range which it gives Plotly (explicitly, or to autorange to), and its domain.
@@ -1489,30 +1108,6 @@ test("show_graph keeps the ranges which the axes show, and places the labels for
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
 });
 
-// An edit of the wire case of a fixture.
-type InputEdit = (input: ReturnType<typeof read_graph_input>) => void;
-
-// The message of the graph of a fixture, after edits of its wire case.
-function edited_message(name: string, edits: readonly InputEdit[]): PageMessage {
-    const input = read_graph_input(name);
-    for (const edit of edits) {
-        edit(input);
-    }
-    return page_message(input);
-}
-
-// An edit of the configuration of a points fixture: the background color of its figure.
-function edit_background(input: ReturnType<typeof read_graph_input>): void {
-    const value = input.value as { readonly configuration: { readonly figure: { background_color: string } } };
-    value.configuration.figure.background_color = "lightyellow";
-}
-
-// An edit of the data of a fixture: the title of its figure.
-function edit_title(input: ReturnType<typeof read_graph_input>): void {
-    const value = input.value as { readonly data: { figure_title: string | null } };
-    value.data.figure_title = "A title";
-}
-
 // An edit of the configuration of a points fixture: its x axis has a log scale.
 function edit_log_x(input: ReturnType<typeof read_graph_input>): void {
     const value = input.value as {
@@ -1705,10 +1300,230 @@ test("show_graph keeps the zoom and the hidden traces on a resize, and places th
     expect((await plotly_calls(page)).length).toBe(5);
 });
 
+// The graphs with the same scale which show_graph draws again at once when it draws them fresh. Plotly lengthens their
+// ranges, which moves the lines of their axes.
+const REDRAWN_SAME_SCALE_FIXTURES = [
+    "points.labels.same_scale",
+    "points.labels.same_scale.maximum",
+    "points.same_scale",
+    "points.same_scale.minimum",
+] as const;
+
+// The id of an element which a test adds to compare with the test's element.
+const OTHER_ELEMENT_ID = "other-element";
+
+// An element which Plotly drew a figure in, with the layout which Plotly computed.
+interface PlotlyFullLayoutElement {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly _fullLayout: Readonly<Record<string, unknown>>;
+}
+
+// The layout of the axes which Plotly computed in an element (by its id): the range, the domain, the position, and the
+// offset and the length in pixels of each axis, and the size of the plot area.
+async function full_axes(page: Page, element_id: string): Promise<Record<string, unknown>> {
+    return page.evaluate((id) => {
+        const element = document.getElementById(id) as unknown as PlotlyFullLayoutElement;
+        const axes: Record<string, unknown> = { size: element._fullLayout["_size"] };
+        for (const [key, value] of Object.entries(element._fullLayout)) {
+            if (/^[xy]axis\d*$/.test(key)) {
+                const axis = value as Readonly<Record<string, unknown>>;
+                axes[key] = [axis["range"], axis["domain"], axis["position"], axis["_offset"], axis["_length"]];
+            }
+        }
+        return axes;
+    }, element_id);
+}
+
+// The largest difference between the numbers of two values of the same shape, or infinity if their shapes differ.
+function largest_difference(value: unknown, other_value: unknown): number {
+    if (typeof value === "number" && typeof other_value === "number") {
+        return Math.abs(value - other_value);
+    }
+    if (Array.isArray(value) && Array.isArray(other_value)) {
+        return value.length === other_value.length
+            ? Math.max(0, ...value.map((item, index) => largest_difference(item, other_value[index])))
+            : Number.POSITIVE_INFINITY;
+    }
+    if (value !== null && other_value !== null && typeof value === "object" && typeof other_value === "object") {
+        const keys = Object.keys(value).sort();
+        return JSON.stringify(keys) === JSON.stringify(Object.keys(other_value).sort())
+            ? Math.max(
+                  0,
+                  ...keys.map((key) =>
+                      largest_difference(
+                          (value as Record<string, unknown>)[key],
+                          (other_value as Record<string, unknown>)[key],
+                      ),
+                  ),
+              )
+            : Number.POSITIVE_INFINITY;
+    }
+    return value === other_value ? 0 : Number.POSITIVE_INFINITY;
+}
+
+// Go to the test page, and give it the graph of a fixture, as `test_graph`.
+async function load_graph(page: Page, name: string): Promise<void> {
+    const graph_message = page_message(read_graph_input(name));
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    await page.evaluate((message: PageMessage) => {
+        const test_window = window as unknown as TestWindow & { test_graph?: somegraphs_module.DrawnGraph };
+        test_window.test_graph = test_window.somegraphs.from_wire(
+            message.type,
+            message.json,
+            message.buffers.map((bytes) => Uint8Array.from(bytes)),
+        ) as somegraphs_module.DrawnGraph;
+    }, graph_message);
+}
+
+for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
+    // show_graph hides the element while it draws such a graph fresh, which must not change how Plotly lays it out.
+    test(`Plotly lays out ${name} in a hidden element as in a shown one`, async ({ page }) => {
+        await load_graph(page, name);
+        await page.evaluate(
+            async ({ element_ids, size }) => {
+                const test_window = window as unknown as TestWindow & { test_graph: somegraphs_module.DrawnGraph };
+                const figure = test_window.somegraphs.graph_to_figure(test_window.test_graph, { size });
+                for (const [element_id, visibility] of element_ids) {
+                    const element = document.createElement("div");
+                    element.id = element_id;
+                    element.style.width = `${String(size.width)}px`;
+                    element.style.height = `${String(size.height)}px`;
+                    element.style.visibility = visibility;
+                    document.body.append(element);
+                    await test_window.Plotly.newPlot(element, structuredClone(figure));
+                }
+            },
+            {
+                element_ids: [
+                    [TEST_ELEMENT_ID, "hidden"],
+                    [OTHER_ELEMENT_ID, ""],
+                ] as const,
+                size: { width: 640, height: 480 },
+            },
+        );
+        expect(
+            largest_difference(await full_axes(page, TEST_ELEMENT_ID), await full_axes(page, OTHER_ELEMENT_ID)),
+        ).toBe(0);
+    });
+
+    test(`show_graph draws ${name} in its hidden element as Plotly draws the final figure in a shown one`, async ({
+        page,
+    }) => {
+        await show_fixture(page, name, { width: 640, height: 480 });
+        expect((await all_plotly_calls(page)).map(([call_name]) => call_name)).toEqual(["newPlot", "react"]);
+        await page.evaluate(
+            async ({ element_id, other_element_id }) => {
+                const test_window = window as unknown as TestWindow;
+                const shown = document.getElementById(element_id) as unknown as PlotlyFigure;
+                const element = document.createElement("div");
+                element.id = other_element_id;
+                element.style.width = "640px";
+                element.style.height = "480px";
+                document.body.append(element);
+                await test_window.Plotly.newPlot(element, {
+                    data: structuredClone(shown.data),
+                    layout: structuredClone(shown.layout),
+                    config: {},
+                    frames: [],
+                });
+            },
+            { element_id: TEST_ELEMENT_ID, other_element_id: OTHER_ELEMENT_ID },
+        );
+        expect(
+            largest_difference(await full_axes(page, TEST_ELEMENT_ID), await full_axes(page, OTHER_ELEMENT_ID)),
+        ).toBeLessThanOrEqual(1e-9);
+        expect(
+            await page.evaluate(
+                (element_id) => getComputedStyle(document.getElementById(element_id) as HTMLElement).visibility,
+                TEST_ELEMENT_ID,
+            ),
+        ).toBe("visible");
+    });
+
+    test(`show_graph shows ${name} in no animation frame before it draws it again`, async ({ page }) => {
+        await load_graph(page, name);
+        const when_shown = await page.evaluate(
+            async ({ element_id, size }) => {
+                const test_window = window as unknown as TestWindow & {
+                    test_graph: somegraphs_module.DrawnGraph;
+                    test_frames: { visibility: string; n_started: number; n_done: number }[];
+                    is_recording_frames: boolean;
+                };
+                const plotly = test_window.Plotly;
+                const element = document.createElement("div");
+                element.id = element_id;
+                element.style.width = `${String(size.width)}px`;
+                element.style.height = `${String(size.height)}px`;
+                document.body.append(element);
+                // The element's visibility when each call of Plotly starts, and the numbers of calls started and done.
+                const call_visibilities: string[] = [];
+                let n_started = 0;
+                let n_done = 0;
+                const draw = async (drawing: () => Promise<unknown>): Promise<void> => {
+                    call_visibilities.push(getComputedStyle(element).visibility);
+                    n_started += 1;
+                    await drawing();
+                    n_done += 1;
+                };
+                const recording_plotly: somegraphs_module.PlotlyLibrary = {
+                    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                    newPlot: (plot_element, figure) => draw(() => plotly.newPlot(plot_element, figure)),
+                    react: (plot_element, figure) => draw(() => plotly.react(plot_element, figure)),
+                    purge: (plot_element) => {
+                        plotly.purge(plot_element);
+                    },
+                    Fx: plotly.Fx,
+                };
+                // Record the element's visibility, and the calls of Plotly so far, in each animation frame.
+                test_window.test_frames = [];
+                test_window.is_recording_frames = true;
+                const record_frame = (): void => {
+                    test_window.test_frames.push({
+                        visibility: getComputedStyle(element).visibility,
+                        n_started,
+                        n_done,
+                    });
+                    if (test_window.is_recording_frames) {
+                        requestAnimationFrame(record_frame);
+                    }
+                };
+                requestAnimationFrame(record_frame);
+                await test_window.somegraphs.show_graph(element, test_window.test_graph, { plotly: recording_plotly });
+                return { call_visibilities, visibility: getComputedStyle(element).visibility, n_started, n_done };
+            },
+            { element_id: TEST_ELEMENT_ID, size: { width: 640, height: 480 } },
+        );
+        expect(when_shown).toEqual({
+            call_visibilities: ["hidden", "hidden"],
+            visibility: "visible",
+            n_started: 2,
+            n_done: 2,
+        });
+        await wait_frames(page, 3);
+        const frames = await page.evaluate(() => {
+            const test_window = window as unknown as {
+                test_frames: { visibility: string; n_started: number; n_done: number }[];
+                is_recording_frames: boolean;
+            };
+            test_window.is_recording_frames = false;
+            return test_window.test_frames;
+        });
+        const shown_frames = frames.filter((frame) => frame.visibility === "visible");
+        expect(shown_frames.length).toBeGreaterThan(0);
+        for (const frame of shown_frames) {
+            expect(frame).toEqual({ visibility: "visible", n_started: 2, n_done: 2 });
+        }
+    });
+}
+
 test("show_graph settles after a double click on a same_scale graph with labels", async ({ page }) => {
     await show_fixture(page, "points.labels.same_scale", { width: 640, height: 480 }, { is_measured_by_length: true });
     await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    // The user sees one draw. Plotly lengthens the x axis, which moves the line of the y axis while the element is
+    // hidden.
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot"]);
+    expect((await all_plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react"]);
     await zoom_middle(page);
     await wait_calls(page, 2);
     // The first double click resets the axes, and the next one autoranges them. Each places the labels once at most,
@@ -1791,6 +1606,8 @@ for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
 
         await double_click_plot(page);
         expect(await expect_same_scale_placed_labels(page, graph, 3)).toEqual(full_offsets);
+        // Each of the zoom and the reset draws once, also when Plotly shrinks the domain of an axis.
+        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
         expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
     });
 }
